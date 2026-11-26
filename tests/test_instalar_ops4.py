@@ -48,6 +48,9 @@ def test_instala_clave_dirs_modulos_y_unidades_sin_activar(tmp_path: Path) -> No
     assert (tmp_path / "data" / "ops4" / "intentos").is_dir()
     assert (tmp_path / "data" / "update-home").is_dir()
     assert (tmp_path / "data" / "update-docker").is_dir()
+    gitconfig = tmp_path / "data" / "update-home" / ".gitconfig"
+    assert gitconfig.is_file()
+    assert stat.S_IMODE(gitconfig.stat().st_mode) == 0o600
     assert (tmp_path / "backups").is_dir()
     assert stat.S_IMODE((tmp_path / "data" / "ops4" / "intentos").stat().st_mode) == 0o700
     assert (tmp_path / "bin" / "actualizar-aux").is_file()

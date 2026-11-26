@@ -105,6 +105,9 @@ crear_dirs() {
     run install -d -m 0700 "${OPS4_DIR}/intentos"
     run install -d -m 0700 "${DATA_DIR}/update-home"
     run install -d -m 0700 "${DATA_DIR}/update-docker"
+    if [[ ! -f "${DATA_DIR}/update-home/.gitconfig" ]]; then
+        run install -m 0600 /dev/null "${DATA_DIR}/update-home/.gitconfig"
+    fi
     run install -d -m 0700 "${BACKUP_DIR}"
     # H-5: la app (PUID:PGID, montaje ro) debe leer el estado 0640 root:<grupo>;
     # el grupo del fichero lo toma el escritor del directorio. Si no se puede
