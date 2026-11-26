@@ -9,6 +9,12 @@ from deploy.ops import zascarr_actualizar_aux as auxiliar
 from deploy.ops.escritor_estado_actualizar_ops4 import (
     UNIDAD,
     ResultadoEscritura,
+    ResultadoLectura,
+    calcular_transicion,
+    escribir_estado,
+    estado_inicial,
+    leer_estado_estricto,
+    publicar_inicial_condicional,
 )
 from deploy.ops.zascarr_actualizar_aux import procesar
 from zascarr.services.autorizacion_actualizacion import crear_autorizacion
@@ -64,7 +70,7 @@ class Dobles:
     def borrar_intento(self, id_: str) -> None:
         self.llamadas.append(("borrar_intento", id_))
 
-    def escribir(self, datos: dict):
+    def escribir(self, datos: dict, esperado):
         self.llamadas.append(("escribir", datos["estado"]))
         return self.escritura
 
@@ -245,6 +251,70 @@ def test_reserva_no_confirmada_conserva_intento_y_no_arranca(resultado) -> None:
     assert ("iniciar", UNIDAD) not in dobles.llamadas
     assert ("borrar_intento", ID) not in dobles.llamadas
     assert not any(n == "consumo" for n, _ in dobles.llamadas)
+
+
+@pytest.mark.parametrize("previo_terminal", [False, True])
+@pytest.mark.parametrize("intercalar", [False, True])
+def test_cas_reserva_observada_y_carrera_con_escritor_real(
+    tmp_path, previo_terminal, intercalar,
+) -> None:
+    from deploy.ops.registro_repeticiones_ops4 import reclamar_intento
+
+    ruta = tmp_path / "estado.json"
+    anterior = None
+    if previo_terminal:
+        anterior = calcular_transicion(
+            estado_inicial("b" * 32, AHORA - 2), "hecha", ahora=AHORA - 1,
+            fase="fin", codigo="success:exited:0",
+        )
+        assert escribir_estado(ruta, anterior) is ResultadoEscritura.OK
+    intruso = estado_inicial("c" * 32, AHORA)
+    dobles = Dobles()
+    fd = os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY)
+
+    def leer():
+        lectura, datos = leer_estado_estricto(ruta)
+        assert lectura is (ResultadoLectura.OK if previo_terminal else ResultadoLectura.AUSENTE)
+        return datos
+
+    def escribir(nuevo, esperado):
+        assert esperado == anterior
+        if intercalar:
+            assert escribir_estado(ruta, intruso) is ResultadoEscritura.OK
+        return publicar_inicial_condicional(ruta, nuevo, esperado)
+
+    dobles.leer_estado = leer
+    dobles.crear_intento = lambda id_: reclamar_intento(id_, directorio_fd=fd)
+    dobles.escribir = escribir
+    try:
+        respuesta = ejecutar(dobles)
+        assert (tmp_path / ID).is_file()
+        lectura, actual = leer_estado_estricto(ruta)
+        assert lectura is ResultadoLectura.OK
+        if intercalar:
+            assert respuesta.codigo == "no_disponible"
+            assert actual == intruso
+            assert not any(
+                n in {"iniciar", "consumo", "borrar_intento"} for n, _ in dobles.llamadas
+            )
+        else:
+            assert respuesta.codigo == "aceptada"
+            assert actual == estado_inicial(ID, AHORA)
+    finally:
+        os.close(fd)
+
+
+def test_excepcion_escritura_conserva_marca_y_no_arranca() -> None:
+    dobles = Dobles()
+
+    def fallar(_nuevo, _esperado):
+        raise OSError("fallo simulado")
+
+    dobles.escribir = fallar
+    assert ejecutar(dobles).codigo == "no_disponible"
+    assert ("intento", ID) in dobles.llamadas
+    assert not any(n in {"iniciar", "consumo", "borrar_intento"} for n, _ in dobles.llamadas)
+    assert dobles.llamadas[-1] == ("liberar", "adm")
 
 
 def test_escritura_incierta_conserva_marca_real_y_bloquea_reintento(tmp_path) -> None:

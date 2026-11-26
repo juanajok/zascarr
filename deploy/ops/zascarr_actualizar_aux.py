@@ -8,7 +8,7 @@ shell; no registra el testigo ni la contraseña. El instalador lo copia sin
 activarlo por defecto.
 
 La instantánea del intento es la v2 del contrato B1 (`estado_inicial`), se
-publica con `escribir_estado` bajo el cerrojo del directorio y, si esa
+publica condicionalmente bajo el cerrojo del directorio y, si esa
 escritura no confirma, no se inicia la unidad. Un fallo o timeout del start no
 prueba que el trabajo no se haya encolado: se conserva la reserva y se responde
 incierta. Los estados activos no se reemplazan por antigüedad; pueden requerir
@@ -31,10 +31,10 @@ try:  # importado como paquete (pruebas): una sola identidad de módulo
         ESTADOS_TERMINALES,
         ResultadoEscritura,
         ResultadoLectura,
-        escribir_estado,
         estado_inicial,
         leer_estado_estricto,
         propietario_servicio,
+        publicar_inicial_condicional,
         publicar_transicion,
     )
     from .protocolo_actualizar_v4_ops4 import (  # noqa: E402
@@ -59,10 +59,10 @@ except ImportError:  # instalado como script suelto en /usr/local/lib/zascarr
         ESTADOS_TERMINALES,
         ResultadoEscritura,
         ResultadoLectura,
-        escribir_estado,
         estado_inicial,
         leer_estado_estricto,
         propietario_servicio,
+        publicar_inicial_condicional,
         publicar_transicion,
     )
     from protocolo_actualizar_v4_ops4 import (  # noqa: E402
@@ -210,7 +210,11 @@ def _procesar_b2(
             inicial = estado_inicial(id_, ahora)
         except ValueError:
             return rechazo("no_disponible", id_)
-        if escribir(inicial) != ResultadoEscritura.OK:
+        try:
+            resultado_escritura = escribir(inicial, datos)
+        except Exception:  # noqa: BLE001 — una publicación dudosa no autoriza el arranque
+            return rechazo("no_disponible", id_)
+        if resultado_escritura is not ResultadoEscritura.OK:
             # Incluso INCIERTO puede significar que el estado ya se publicó.
             # Conservar siempre la marca evita reutilizar esta autorización tras
             # una caída o una reconciliación cuyo resultado no conocemos.
@@ -433,8 +437,8 @@ def main() -> int:
         respuesta = procesar(
             linea, clave=clave or b"", ahora=int(time.time()),
             reclamar_uso=reclamar, iniciar=_iniciar, cerrojo_ocupado=_cerrojo_ocupado,
-            escribir=lambda datos: escribir_estado(
-                ruta_estado, datos, propietario=propietario,
+            escribir=lambda nuevo, esperado: publicar_inicial_condicional(
+                ruta_estado, nuevo, esperado, propietario=propietario,
             ),
             transicionar=transicionar,
             admitir=lambda: tomar_admision(ruta_admision),
