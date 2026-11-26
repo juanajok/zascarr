@@ -5,8 +5,8 @@ import os
 
 from deploy.ops.escritor_estado_actualizar_ops4 import (
     ResultadoLectura,
-    escribir_estado,
     leer_estado_estricto,
+    publicar_inicial_condicional,
 )
 from deploy.ops.registro_repeticiones_ops4 import reclamar_intento
 from deploy.ops.zascarr_actualizar_aux import procesar
@@ -40,7 +40,7 @@ def test_timeout_con_reserva_durable_bloquea_otra_peticion_tras_reapertura(tmp_p
             cerrojo_ocupado=lambda: False, admitir=lambda: "admision",
             liberar=lambda _admision: None, leer_estado=leer,
             crear_intento=lambda id_: reclamar_intento(id_, directorio_fd=fd),
-            escribir=lambda datos: escribir_estado(estado, datos),
+            escribir=lambda datos, esperado: publicar_inicial_condicional(estado, datos, esperado),
             reclamar_consumo=lambda id_: consumos.append(id_) or True,
             esperar=lambda _id: "sin",
         )

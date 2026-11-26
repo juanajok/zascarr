@@ -11,7 +11,7 @@ from deploy.ops import zascarr_actualizar_aux as auxiliar
 from deploy.ops.escritor_estado_actualizar_ops4 import (
     UNIDAD,
     ResultadoEscritura,
-    escribir_estado,
+    publicar_inicial_condicional,
     publicar_transicion,
 )
 from deploy.ops.zascarr_actualizar_aux import Respuesta
@@ -61,7 +61,7 @@ class Dobles:
         self.llamadas.append(("iniciar", unidad))
         return self.inicio
 
-    def escribir(self, datos: dict):
+    def escribir(self, datos: dict, esperado):
         self.llamadas.append(("escribir", datos["estado"]))
         self.estados.append(datos)
         return self.escritura
@@ -268,7 +268,9 @@ def test_fchown_eperm_rechaza_sin_iniciar_unidad(tmp_path, monkeypatch) -> None:
     respuesta = procesar(
         peticion(), clave=CLAVE, ahora=AHORA, reclamar_uso=dobles.reclamar,
         iniciar=dobles.iniciar, cerrojo_ocupado=dobles.ocupado,
-        escribir=lambda datos: escribir_estado(ruta, datos, propietario=(0, 12345)),
+        escribir=lambda datos, esperado: publicar_inicial_condicional(
+            ruta, datos, esperado, propietario=(0, 12345),
+        ),
     )
     assert respuesta.codigo == "no_disponible"
     assert ID not in dobles.usados
@@ -291,8 +293,8 @@ def _ruta_estado(tmp_path):
 
 
 def _callbacks_reales(ruta):
-    def escribir(datos: dict):
-        return escribir_estado(ruta, datos)
+    def escribir(datos: dict, esperado):
+        return publicar_inicial_condicional(ruta, datos, esperado)
 
     def transicionar(estado: str, *, ahora: int, id_: str,
                      inicio_epoch: int, fase: str, codigo: str):
