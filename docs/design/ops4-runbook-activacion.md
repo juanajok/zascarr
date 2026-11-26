@@ -103,6 +103,8 @@ sudo systemctl start zascarr-actualizar.socket
 Solo si no hay unidad ni trabajo vivo y el operador ha confirmado la ventana:
 
 ```bash
+# Si instalaste con OPS4_DATA_DIR no estándar, exporta las mismas rutas:
+#   ZASCARR_OPS_DIR=<DATA_DIR>/ops ZASCARR_OPS4_DIR=<DATA_DIR>/ops4
 sudo zascarr-reconciliar-reserva-ops4 --id <32-hex> --seco
 # Revisar el JSON: resultado seco, motivo ok, estado propuesto.
 sudo zascarr-reconciliar-reserva-ops4 --id <32-hex> --si
