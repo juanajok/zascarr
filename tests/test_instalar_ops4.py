@@ -256,7 +256,7 @@ def _fake_systemctl(tmp_path: Path, caso: str) -> Path:
     return bin_dir
 
 @pytest.mark.parametrize("caso,mensaje", [
-    ("activa", "unidad OPS4 activa"),
+    ("activa", "unidad OPS4 viva"),
     ("job", "trabajos OPS4 encolados"),
 ])
 def test_no_instala_con_unidad_o_job_ops4_vivo(tmp_path, caso, mensaje) -> None:
@@ -267,3 +267,6 @@ def test_no_instala_con_unidad_o_job_ops4_vivo(tmp_path, caso, mensaje) -> None:
     assert mensaje in r.stderr
     assert not (tmp_path / "data").exists()
     assert not (tmp_path / "units").exists()
+    retirada = ejecutar(tmp_path, "--quitar", extra_env=entorno)
+    assert retirada.returncode == 1
+    assert mensaje in retirada.stderr
