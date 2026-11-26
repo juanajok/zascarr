@@ -39,3 +39,14 @@ No se probaron: guarda de drenaje con systemd real, migración desde la unidad
 antigua, trabajos ya encolados, actualización real, Docker/PostgreSQL,
 recuperación de reservas huérfanas con systemd real (el reconciliador solo se
 probó con dobles) ni rollback.
+
+## Evidencia VM de fases B6 (2026-11-26)
+
+VM Debian 13 aislada, instalación `--sin-systemd`, estado `aceptada` con su
+marca `inv-…` y finalizador real instalado. Se ejecutaron `preparacion`,
+`copia`, `git`, `build`, `migracion` y `arranque` mediante `_fase.sh`; el
+estado quedó en `arranque` con `sha_destino` y `sha_actual` de 40 hex. La
+consola mostró `fases=PASS arranque`; el marcador final se truncó al apagar.
+
+No se ejecutó `update.sh` completo, ni Docker/PostgreSQL, ni una unidad
+systemd; las fases se llamaron de forma controlada. Sigue siendo parcial.
