@@ -32,6 +32,7 @@ set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_comun.sh"
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_exposicion.sh"
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_fase.sh"
 
 # Rama: `--rama <nombre>` o la variable BRANCH. Sin ninguna de las dos, se para ANTES de tocar nada.
 # (`--rama` existe porque `sudo` no siempre deja pasar variables de entorno.)
@@ -57,6 +58,7 @@ echo -e "${B}====================================${N}\n"
 
 # ── Cerrojo único de operaciones (BL-OPS1): una operación de mantenimiento a la vez ────────────────
 tomar_cerrojo_operaciones || exit $?
+anotar_fase preparacion
 
 # ── 1. Requisitos ────────────────────────────────────────────────────────────
 comprobar_requisitos
@@ -99,6 +101,7 @@ info "Referencia de rescate: ${UPDATE_REF}"
 
 # ── 4. Backup OBLIGATORIO y verificado ANTES de tocar nada ───────────────────
 info "Copia de seguridad de PostgreSQL (antes de actualizar)..."
+anotar_fase copia
 mkdir -p "${BACKUP_DIR}" || die "No puedo crear ${BACKUP_DIR}. ¿Permisos sobre el disco de backups?"
 TAMANO_KB="$(tamano_bd_kb)"
 exigir_espacio_kb "$(espacio_libre_kb "${BACKUP_DIR}")" "${TAMANO_KB}" \
@@ -122,6 +125,7 @@ aplicar_retencion
 
 # ── 5. Actualizar código (fast-forward, sin merges sucios) ───────────────────
 info "Descargando la última versión..."
+anotar_fase git
 git -C "${REPO_DIR}" fetch origin "${BRANCH}" || die \
     "No pude contactar con GitHub. ¿Red caída? Reintenta cuando vuelva."
 if ! git -C "${REPO_DIR}" merge --ff-only "origin/${BRANCH}"; then
@@ -162,6 +166,7 @@ if GIT_STATUS="$(git -C "${REPO_DIR}" status --porcelain --untracked-files=all 2
    [[ -z "${GIT_STATUS}" ]]; then
     BUILD_SHA="${NEW_SHA}"
 fi
+anotar_fase build
 ZASCARR_BUILD_SHA="${BUILD_SHA}" "${COMPOSE[@]}" build zascarr || die \
     "Falló la construcción de la imagen. El CÓDIGO ya está actualizado (${NEW_SHA:0:7}) pero
   la imagen no se ha reconstruido y la BD NO se ha migrado. Para volver atrás:
@@ -170,6 +175,7 @@ ZASCARR_BUILD_SHA="${BUILD_SHA}" "${COMPOSE[@]}" build zascarr || die \
 
 # ── 7. Migraciones DENTRO del contenedor (sin pip en el host) ────────────────
 info "Aplicando migraciones de base de datos..."
+anotar_fase migracion
 "${COMPOSE[@]}" run --rm zascarr alembic upgrade head || die \
     "Las migraciones fallaron. El código está actualizado, pero la BD puede quedar a medias.
   Para volver atrás (restaura el dump y revierte el código):
@@ -191,6 +197,7 @@ chmod 750 "${DATA_DIR}/lector" 2>/dev/null || true
 info "Reiniciando ZascArr..."
 # `--remove-orphans`: una instalación anterior a ADR 0011 tiene un contenedor `zascarr-cache` (Redis) que ya no está en el
 # compose; sin esto seguiría vivo, gastando RAM, sin que nada lo use.
+anotar_fase arranque
 "${COMPOSE[@]}" up -d --remove-orphans zascarr || die \
     "No pude arrancar ZascArr. Revisa: sudo docker compose -f ${COMPOSE_FILE} --env-file ${ENV_FILE} logs zascarr"
 # Si Docker creó el bind en este arranque, se ajusta también DESPUÉS de crearlo.

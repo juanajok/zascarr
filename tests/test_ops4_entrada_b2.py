@@ -31,7 +31,8 @@ def _repo(tmp_path: Path) -> Path:
         "echo \"fd9=$(test -e /proc/self/fd/9 && echo si || echo no)\" > \"$MARCA\"\n"
         "flock -n 9 && echo \"flock9=si\" >> \"$MARCA\"\n"
         "echo \"lock_fds=$(ls -l /proc/self/fd | grep -c ops.lock)\" >> \"$MARCA\"\n"
-        "echo \"rama=$2\" >> \"$MARCA\"\n",
+        "echo \"rama=$2\" >> \"$MARCA\"\n"
+        "echo \"intento=$ZASCARR_ACTUALIZAR_INTENTO\" >> \"$MARCA\"\n",
         encoding="utf-8",
     )
     (repo / "scripts" / "update.sh").chmod(0o755)
@@ -110,6 +111,7 @@ def test_toma_cerrojo_y_reserva_antes_de_update(tmp_path) -> None:
     assert "flock9=si" in marca
     assert "rama=main" in marca
     assert "lock_fds=1" in marca
+    assert f"intento={tmp_path}/ops4/intentos/inv-{'b' * 32}" in marca
     assert (tmp_path / "ops4" / "intentos" / ("inv-" + "b" * 32)).read_text() == ID + "\n"
     datos = json.loads(estado.read_text(encoding="utf-8"))
     assert (datos["estado"], datos["fase"]) == ("en_curso", "reservada")
