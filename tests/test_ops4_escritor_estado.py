@@ -55,6 +55,18 @@ def _leer(ruta):
 # ── Publicación atómica ─────────────────────────────────────────────────────
 
 
+def test_hecha_no_admite_codigo_reconciliada() -> None:
+    inicial = estado_inicial(ID, AHORA)
+    assert calcular_transicion(
+        inicial, "hecha", ahora=AHORA + 1, fase="fin",
+        codigo="reconciliada",
+    ) is None
+    assert calcular_transicion(
+        inicial, "incierta", ahora=AHORA + 1, fase="fin",
+        codigo="reconciliada",
+    ) is not None
+
+
 def test_publica_json_canonico(tmp_path) -> None:
     destino = tmp_path / "estado.json"
     assert escribir_estado(destino, ESTADO) is ResultadoEscritura.OK

@@ -126,6 +126,28 @@ crear_clave() {
     say "Clave de actualización creada."
 }
 
+# La retirada tampoco puede ejecutarse con unidades o trabajos vivos.
+if (( ! DRY_RUN && ! SIN_SYSTEMD )); then
+    if ! command -v systemctl >/dev/null 2>&1; then
+        echo "No se pudo consultar systemd; no se toca OPS4." >&2; exit 1
+    fi
+    if ! activas="$(systemctl list-units --all \
+        --state=active,activating,deactivating,reloading \
+        --no-legend 'zascarr-actualizar*' 2>/dev/null)"; then
+        echo "No se pudo consultar las unidades OPS4; no se toca OPS4." >&2; exit 1
+    fi
+    if [[ -n "${activas}" ]]; then
+        echo "Hay una unidad OPS4 viva; detén y drena antes de continuar." >&2
+        exit 1
+    fi
+    if ! trabajos="$(systemctl list-jobs --no-legend 2>/dev/null)"; then
+        echo "No se pudo consultar los trabajos de systemd; no se toca OPS4." >&2; exit 1
+    fi
+    if grep -q 'zascarr-actualizar' <<<"${trabajos}"; then
+        echo "Hay trabajos OPS4 encolados; no se toca OPS4." >&2; exit 1
+    fi
+fi
+
 if (( QUITAR )); then
     say "Retirando OPS4..."
     if (( ! SIN_SYSTEMD )); then
@@ -159,7 +181,7 @@ if (( ! DRY_RUN && ! SIN_SYSTEMD )); then
     if ! command -v systemctl >/dev/null 2>&1; then
         echo "No se pudo consultar systemd; no se instala nada." >&2; exit 1
     fi
-    if ! activas="$(systemctl list-units --all --state=active,activating \
+    if ! activas="$(systemctl list-units --all --state=active,activating,deactivating,reloading \
         --no-legend 'zascarr-actualizar*' 2>/dev/null)"; then
         echo "No se pudo consultar las unidades OPS4; no se instala nada." >&2; exit 1
     fi

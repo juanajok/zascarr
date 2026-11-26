@@ -196,6 +196,8 @@ def _validar_v2(datos: dict[str, object]) -> bool:
     if estado in ESTADOS_TERMINALES:
         if fase != _FASE_FINAL or type(resultado) is not str or resultado != estado:
             return False
+        if codigo == CODIGO_RECONCILIADA and estado == "hecha":
+            return False
         return type(codigo) is str and codigo in CODIGOS
     if fase == _FASE_FINAL:
         return False
