@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3 -I
 """Reconcilia a mano una reserva OPS4 activa que quedó huérfana.
 
 Prototipo de operador, **no automático**: no lo llama la app, ni el socket, ni
@@ -674,7 +674,6 @@ def _flujo(
     except Exception:  # noqa: BLE001 — pudo escribirse o no; no se afirma éxito
         return Informe(
             CodigoSalida.ERROR, Motivo.PUBLICACION, Resultado.INCIERTO,
-            estado=objetivo,
         )
     if resultado is ResultadoEscritura.OK:
         return Informe(
@@ -683,7 +682,6 @@ def _flujo(
     if resultado is ResultadoEscritura.INCIERTO:
         return Informe(
             CodigoSalida.ERROR, Motivo.PUBLICACION, Resultado.INCIERTO,
-            estado=objetivo,
         )
     if resultado is ResultadoEscritura.INVALIDO:
         return Informe(CodigoSalida.DATOS, Motivo.CAS)
