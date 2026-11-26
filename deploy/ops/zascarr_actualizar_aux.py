@@ -3,7 +3,7 @@
 
 Socket-activado por `zascarr-actualizar.socket`, lee una línea v4, verifica
 firma, frescura, testigo y consumo durable, comprueba el cerrojo y ordena
-iniciar la unidad fija `zascarr-actualizar.service`. No recibe rama, rutas ni
+iniciar la plantilla `zascarr-actualizar-trabajo@<id>.service`. No recibe rama, rutas ni
 shell; no registra el testigo ni la contraseña. El instalador lo copia sin
 activarlo por defecto.
 
@@ -29,7 +29,6 @@ try:  # importado como paquete (pruebas): una sola identidad de módulo
     from .admision_ops4 import liberar_admision, tomar_admision  # noqa: E402
     from .escritor_estado_actualizar_ops4 import (  # noqa: E402
         ESTADOS_TERMINALES,
-        UNIDAD,
         ResultadoEscritura,
         ResultadoLectura,
         escribir_estado,
@@ -58,7 +57,6 @@ except ImportError:  # instalado como script suelto en /usr/local/lib/zascarr
     from admision_ops4 import liberar_admision, tomar_admision  # noqa: E402
     from escritor_estado_actualizar_ops4 import (  # noqa: E402
         ESTADOS_TERMINALES,
-        UNIDAD,
         ResultadoEscritura,
         ResultadoLectura,
         escribir_estado,
@@ -218,7 +216,7 @@ def _procesar_b2(
             # una caída o una reconciliación cuyo resultado no conocemos.
             return rechazo("no_disponible", id_)
         try:
-            iniciada = iniciar(UNIDAD)
+            iniciada = iniciar(f"zascarr-actualizar-trabajo@{id_}.service")
         except Exception:  # noqa: BLE001
             iniciada = False
         if iniciada is not True:

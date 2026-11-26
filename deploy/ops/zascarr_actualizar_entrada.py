@@ -133,6 +133,9 @@ def _head0(repo: str) -> str | None:
 
 
 def main() -> int:
+    if len(sys.argv) != 2 or not _INVOCACION.fullmatch(sys.argv[1]):
+        return _fallo("identificador no válido")
+    id_trabajo = sys.argv[1]
     repo = os.environ.get("ZASCARR_REPO", "/opt/zascarr/zascarr")
     ops = os.environ.get("ZASCARR_OPS_DIR", "/var/lib/zascarr/ops")
     ruta_estado = os.path.join(ops, "actualizar-status.json")
@@ -148,7 +151,7 @@ def main() -> int:
         datos.get("schema") != 2
         or datos.get("estado") != "aceptada"
         or datos.get("fase") != "aceptada"
-        or not isinstance(datos.get("id"), str)
+        or datos.get("id") != id_trabajo
     ):
         return _fallo("reserva: no vigente")
     ahora = int(time.time())
