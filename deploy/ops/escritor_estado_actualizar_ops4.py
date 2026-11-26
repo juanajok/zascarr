@@ -171,7 +171,7 @@ def _validar_v2(datos: dict[str, object]) -> bool:
     identidad = datos["id"]
     if type(identidad) is not str or _ID.fullmatch(identidad) is None:
         return False
-    if datos["unidad"] != UNIDAD:
+    if type(datos["unidad"]) is not str or datos["unidad"] != UNIDAD:
         return False
     estado = datos["estado"]
     if type(estado) is not str or estado not in ESTADOS:
@@ -185,7 +185,7 @@ def _validar_v2(datos: dict[str, object]) -> bool:
         return False
     resultado, codigo = datos["resultado"], datos["codigo"]
     if estado in ESTADOS_TERMINALES:
-        if fase != _FASE_FINAL or resultado != estado:
+        if fase != _FASE_FINAL or type(resultado) is not str or resultado != estado:
             return False
         return type(codigo) is str and codigo in CODIGOS
     if fase == _FASE_FINAL:
@@ -204,7 +204,7 @@ def validar_estado(datos: object) -> bool:
     cerrada, hash mal formado y épocas invertidas o fuera de rango. No lee el
     reloj: comparar con `ahora` es del llamador.
     """
-    if type(datos) is not dict:
+    if type(datos) is not dict or any(type(clave) is not str for clave in datos):
         return False
     esquema = datos.get("schema")
     if type(esquema) is not int:
@@ -326,9 +326,11 @@ def calcular_transicion(
     previa = cast(str, base["fase"])
     if base["estado"] in ESTADOS_TERMINALES:
         return None
-    if id_ is not None and id_ != base["id"]:
+    if id_ is not None and (type(id_) is not str or id_ != base["id"]):
         return None
-    if inicio_epoch is not None and inicio_epoch != base["inicio_epoch"]:
+    if inicio_epoch is not None and (
+        type(inicio_epoch) is not int or inicio_epoch != base["inicio_epoch"]
+    ):
         return None
     if ahora < base["actualizado_epoch"]:
         return None
@@ -406,6 +408,69 @@ def escribir_estado(
             fd_dir,
             fsync=fsync,
             replace=replace,
+            propietario=propietario,
+        )
+    finally:
+        os.close(fd_dir)
+
+
+def publicar_inicial_condicional(
+    ruta: str | Path,
+    nuevo: object,
+    esperado: object,
+    *,
+    propietario: tuple[int, int] | None = None,
+    fsync: Callable[[int], None] = os.fsync,
+    replace: Callable[[str, str, int], None] = _reemplazar,
+) -> ResultadoEscritura:
+    """Publica un inicio solo si coincide la instantánea observada bajo flock.
+
+    `esperado=None` exige ausencia; en otro caso exige el estado terminal v1 o
+    v2 completo, sin normalizar, y un ID distinto del inicio nuevo. `nuevo`
+    debe ser exactamente un inicio v2 canónico. INVALIDO incluye lectura
+    inválida o discrepancia; INCIERTO indica
+    fallo de cerrojo o publicación durable y nunca debe interpretarse como OK.
+    El cerrojo solo coordina escritores que participan en este protocolo.
+    """
+    if type(nuevo) is not dict:
+        return ResultadoEscritura.INVALIDO
+    candidato = nuevo.copy()
+    if not validar_estado(candidato):
+        return ResultadoEscritura.INVALIDO
+    try:
+        inicial = estado_inicial(cast(str, candidato["id"]), cast(int, candidato["inicio_epoch"]))
+        if candidato != inicial:
+            return ResultadoEscritura.INVALIDO
+    except (KeyError, ValueError):
+        return ResultadoEscritura.INVALIDO
+    if esperado is not None:
+        if type(esperado) is not dict:
+            return ResultadoEscritura.INVALIDO
+        esperado = esperado.copy()
+        if not validar_estado(esperado):
+            return ResultadoEscritura.INVALIDO
+        if (
+            esperado["estado"] not in ESTADOS_TERMINALES
+            or esperado["id"] == candidato["id"]
+        ):
+            return ResultadoEscritura.INVALIDO
+    try:
+        destino = Path(ruta)
+        fd_dir = _abrir_directorio(destino.parent)
+    except (OSError, TypeError, ValueError):
+        return ResultadoEscritura.INVALIDO
+    try:
+        if not _tomar_cerrojo(fd_dir):
+            return ResultadoEscritura.INCIERTO
+        lectura, actual = _leer_en_directorio(fd_dir, destino.name)
+        if esperado is None:
+            coincide = lectura is ResultadoLectura.AUSENTE
+        else:
+            coincide = lectura is ResultadoLectura.OK and actual == esperado
+        if not coincide:
+            return ResultadoEscritura.INVALIDO
+        return _publicar(
+            destino, candidato, fd_dir, fsync=fsync, replace=replace,
             propietario=propietario,
         )
     finally:
