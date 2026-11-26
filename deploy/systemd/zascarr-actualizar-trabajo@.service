@@ -16,6 +16,8 @@ Environment=ZASCARR_OPS4_DIR=@ZASCARR_DATA_DIR@/ops4
 Environment=ZASCARR_OPS_GRUPO=@GRUPO@
 Environment=HOME=@ZASCARR_DATA_DIR@/update-home
 Environment=DOCKER_CONFIG=@ZASCARR_DATA_DIR@/update-docker
+Environment=GIT_CONFIG_GLOBAL=@ZASCARR_DATA_DIR@/update-home/.gitconfig
+Environment=GIT_CONFIG_NOSYSTEM=1
 ExecStart=/usr/local/lib/zascarr/zascarr-actualizar-entrada %i
 # A1: sin ExecStartPost. Un único cierre de último recurso, con `-`: un fallo
 # del finalizador no convierte en fallida una actualización correcta (T-10).
