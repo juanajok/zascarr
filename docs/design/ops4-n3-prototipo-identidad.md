@@ -4,7 +4,7 @@ El auxiliar construye la instancia `zascarr-actualizar-trabajo@<id>.service` a p
 
 **No instalar ni activar este prototipo.** El instalador ya copia la plantilla nueva y aborta si hay unidades activas o trabajos OPS4, pero **sigue instalando la unidad antigua** (deprecada e inservible con la entrada nueva) y no demuestra quiescencia de trabajos que arranquen tras la consulta. Mezclar versiones o sustituir unidades con trabajos encolados no es seguro. Falta diseñar y probar una migración fail-closed completa, retirar la unidad antigua y drenar de forma verificable. El auxiliar usa una publicación inicial CAS frente a la instantánea observada; solo coordina a escritores que respetan el cerrojo y no demuestra quiescencia. Las fases también exigen la marca de invocación, pero aún no están conectadas a `update.sh`. La quiescencia, el ciclo completo de systemd y la revisión de seguridad siguen pendientes. La vigencia temporal tampoco demuestra que un trabajo antiguo haya terminado. El nombre `unidad` del esquema v2 permanece como identificador lógico legado, no como nombre de instancia real; cambiarlo exige coordinar lectores y compatibilidad.
 
-No se ha ejecutado systemctl del host, desplegado, habilitado ni publicado el prototipo. Esto no constituye cierre N3.
+No se ha ejecutado systemctl del host ni una actualización real; la VM aislada usó systemd real con un fixture. No se ha desplegado, habilitado ni publicado el prototipo. Esto no constituye cierre N3.
 
 ## Reconciliador manual de reservas activas
 

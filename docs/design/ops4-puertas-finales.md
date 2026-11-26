@@ -25,7 +25,7 @@ que la actualización real sea segura.
 
 ## Prototipo local (sin publicar)
 
-Rama local `feat-ops4-identidad-trabajo`, HEAD `0bee125d`, no fusionada:
+Rama local `feat-ops4-identidad-trabajo`, HEAD `d7786752`, no fusionada:
 
 - trabajo ligado al ID de la petición;
 - reserva inicial CAS y fases ligadas a la marca;
@@ -47,7 +47,7 @@ sobre `main`, no tiene PR, no ha pasado CI y no debe instalarse.
 | B2 auxiliar/socket | Parcial en `main` | flujo B2b, VM con fixture; sin actualización real |
 | B3 sandbox/rutas | Parcial en `main` | entorno y `ReadWritePaths`; sin VM del SHA final |
 | N2 cierre ligado | En `main` | marca de invocación y CAS terminal |
-| N3 identidad/quiescencia | **Abierto** | prototipo local; sin systemd real ni quiescencia demostrada |
+| N3 identidad/quiescencia | **Abierto** | prototipo local; VM con systemd real solo para reconciliador; sin quiescencia ni actualización real |
 | B4 actualización real | **No ejecutada** | sin Git/Docker/PostgreSQL/migraciones/salud reales |
 | B5 aislamiento Git | Prototipo local | `GIT_CONFIG_GLOBAL`/`NOSYSTEM`; sin VM |
 | B6 fases | Prototipo local | dobles; sin `update.sh` real |

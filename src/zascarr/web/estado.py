@@ -63,18 +63,27 @@ def _fecha(epoch: int) -> str:
 
 def _texto_actualizacion(intento: IntentoActualizacion) -> tuple[str, str]:
     """Traduce el intento a texto cerrado; nunca pinta id, rutas ni comandos."""
-    if intento.estado is EstadoActualizacion.HECHA:
+    if (intento.estado is EstadoActualizacion.HECHA
+            and intento.codigo == "success:exited:0"):
         texto = f"Última actualización terminada el {_fecha(intento.actualizado_epoch)}"
         if intento.head0 and intento.sha_actual:
             texto += f": de {intento.head0[:7]} a {intento.sha_actual[:7]}"
         return texto + ".", "ok"
+    if intento.estado is EstadoActualizacion.HECHA:
+        return (
+            "No se puede confirmar qué quedó instalado. No vuelvas a intentarlo: "
+            "revisa el estado del host antes de actuar."
+        ), "warn"
     if intento.estado is EstadoActualizacion.FALLIDA:
         causas = {
             "exit-code:exited:75": "el host estaba ocupado con otra operación",
-            "reconciliada": "se cerró manualmente una reserva sin trabajador",
+            "reconciliada": "se cerró manualmente una reserva sin poder confirmar si hubo efectos",
         }
-        causa = causas.get(intento.codigo or "", "no se pudo preparar la actualización")
-        return f"La última actualización no llegó a ejecutarse: {causa}. No se cambió nada.", "warn"
+        causa = causas.get(intento.codigo or "", "no se pudo confirmar que llegara a ejecutarse")
+        return (
+            f"La última actualización figura como fallida: {causa}. "
+            "Revisa el estado del host antes de actuar."
+        ), "warn"
     if intento.estado is EstadoActualizacion.INCIERTA:
         if intento.sin_noticias:
             return (
@@ -87,7 +96,10 @@ def _texto_actualizacion(intento: IntentoActualizacion) -> tuple[str, str]:
             "revisa el estado del host antes de actuar."
         ), "warn"
     fase = _FASES_LLANAS.get(intento.fase, "en curso")
-    return f"Actualización en marcha desde el {_fecha(intento.inicio_epoch)}: {fase}.", "warn"
+    return (
+        f"Última noticia de la actualización, {_fecha(intento.actualizado_epoch)}: {fase}. "
+        "No confirma que el trabajo siga vivo; si tarda, revisa el estado del host."
+    ), "warn"
 
 
 @router.get("/ui/version/estado")
