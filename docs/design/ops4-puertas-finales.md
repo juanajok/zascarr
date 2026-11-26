@@ -25,7 +25,7 @@ que la actualización real sea segura.
 
 ## Prototipo local (sin publicar)
 
-Rama local `feat-ops4-identidad-trabajo`, HEAD `d7786752`, no fusionada:
+Rama local `feat-ops4-identidad-trabajo`, HEAD `9c10e0b8`, no fusionada:
 
 - trabajo ligado al ID de la petición;
 - reserva inicial CAS y fases ligadas a la marca;
@@ -36,7 +36,7 @@ Rama local `feat-ops4-identidad-trabajo`, HEAD `d7786752`, no fusionada:
 - `GIT_CONFIG_GLOBAL` aislado (B5 parcial);
 - cerrojo de publicación acotado.
 
-**603 pruebas** OPS4/instalador/UI en local y `ruff` limpio. No está rebasado
+**603 pruebas** OPS4/instalador/UI propias y `ruff` limpio; QA midió **607** en su filtro y **9406** en la suite completa (0 fallos). No está rebasado
 sobre `main`, no tiene PR, no ha pasado CI y no debe instalarse.
 
 ## Puertas y estado
