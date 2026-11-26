@@ -214,3 +214,17 @@ que el comando instalado arranca sin unidad de systemd.
 
 Verificación local: `pytest` de los ficheros afectados y `ruff` limpios.
 **NOT RUN:** systemd real, VM/Pi, instalación real y despliegue.
+
+## Evidencia VM (2026-11-26)
+
+VM Debian 13 aislada, sin NIC, instalación real con `--sin-systemd`, systemd
+real (sin socket) y estado `aceptada` sintético con su marca de intento:
+
+- `--seco` devolvió `resultado=seco`, `estado=fallida`, código 0 y no escribió.
+- `--si` devolvió `resultado=hecho` y el estado quedó `fallida/fin/reconciliada`.
+- Con una unidad OPS4 viva, `--seco` devolvió 75 y no escribió.
+
+La instalación usó `OPS4_DATA_DIR=/var/lib/ops4test`; el comando necesitó
+`ZASCARR_OPS_DIR`/`ZASCARR_OPS4_DIR` explícitos porque el prototipo no fija la
+ruta en un wrapper. **No se probó** una actualización real, Docker, PostgreSQL,
+rollback ni la Pi. Sigue siendo un prototipo manual, no B1.5.
