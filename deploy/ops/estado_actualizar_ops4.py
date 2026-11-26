@@ -41,6 +41,7 @@ import time
 
 try:  # importado como paquete (pruebas, `python -m`): una sola identidad de módulo
     from .escritor_estado_actualizar_ops4 import (  # noqa: E402
+        CODIGO_RECONCILIADA,
         CODIGOS,
         ESTADO_EN_CURSO,
         ESTADOS_TERMINALES,
@@ -54,6 +55,7 @@ try:  # importado como paquete (pruebas, `python -m`): una sola identidad de mó
 except ImportError:  # instalado como script suelto en /usr/local/lib/zascarr
     sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
     from escritor_estado_actualizar_ops4 import (  # noqa: E402
+        CODIGO_RECONCILIADA,
         CODIGOS,
         ESTADO_EN_CURSO,
         ESTADOS_TERMINALES,
@@ -169,7 +171,7 @@ def main(argv: list[str] | None = None) -> int:
             return _aviso(
                 "--codigo debe ser success:exited:0, exit-code:exited:75 u otro"
             )
-        if args.codigo == "reconciliada":
+        if args.codigo == CODIGO_RECONCILIADA:
             return _aviso("--codigo reconciliada solo lo usa el reconciliador manual")
         if args.head0 is not None or args.sha_destino is not None or args.sha_actual is not None:
             return _aviso("el cierre terminal no acepta --head0, --sha-destino ni --sha-actual")
