@@ -5,6 +5,7 @@ import hashlib
 import os
 import stat
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -21,6 +22,7 @@ def ejecutar(tmp_path: Path, *args: str, extra_env: dict | None = None,
         "OPS4_DATA_DIR": str(tmp_path / "data"),
         "OPS4_DEST_AUX": str(tmp_path / "bin" / "actualizar-aux"),
         "OPS4_DEST_LIB": str(tmp_path / "lib"),
+        "OPS4_DEST_SBIN": str(tmp_path / "sbin"),
         "OPS4_DEST_UNIDADES": str(tmp_path / "units"),
         "OPS4_DEST_TMPFILES": str(tmp_path / "tmpfiles"),
         "ZASCARR_BACKUP_DIR": str(tmp_path / "backups"),
@@ -51,6 +53,12 @@ def test_instala_clave_dirs_modulos_y_unidades_sin_activar(tmp_path: Path) -> No
     assert (tmp_path / "bin" / "actualizar-aux").is_file()
     assert (tmp_path / "lib" / "zascarr-estado-actualizar-ops4").is_file()
     assert (tmp_path / "lib" / "zascarr-actualizar-entrada").is_file()
+    assert (tmp_path / "lib" / "zascarr-reconciliar-reserva-ops4").is_file()
+    comando = tmp_path / "sbin" / "zascarr-reconciliar-reserva-ops4"
+    assert comando.is_symlink()
+    assert comando.resolve() == (tmp_path / "lib" / "zascarr-reconciliar-reserva-ops4")
+    assert stat.S_IMODE(comando.stat().st_mode) & 0o111
+    assert not list((tmp_path / "units").glob("*reconciliar*"))
     for modulo in ("protocolo_actualizar_v4_ops4.py",
                    "verificador_autorizacion_ops4.py",
                    "registro_repeticiones_ops4.py",
@@ -78,6 +86,21 @@ def test_instala_clave_dirs_modulos_y_unidades_sin_activar(tmp_path: Path) -> No
     assert "@REPO@" not in plantilla
     assert "systemd omitido" in r.stdout
     assert "OPS4_ACTUALIZACION_HABILITADA (por defecto false)" in r.stdout
+
+
+def test_comando_reconciliador_instalado_arranca_sin_systemd(tmp_path: Path) -> None:
+    """El comando de `sbin` encuentra sus módulos y no necesita una unidad."""
+    r = ejecutar(tmp_path, "--yes", "--sin-systemd")
+    assert r.returncode == 0, r.stderr
+    comando = tmp_path / "sbin" / "zascarr-reconciliar-reserva-ops4"
+    proceso = subprocess.run(
+        [sys.executable, str(comando), "--help"], capture_output=True,
+        text=True, timeout=30,
+    )
+    assert proceso.returncode == 0, proceso.stderr
+    assert "--id" in proceso.stdout
+    assert "--si" in proceso.stdout
+    assert "--seco" in proceso.stdout
 
 
 def test_unidad_instalada_sustituye_grupo_sin_activar(tmp_path: Path) -> None:
@@ -109,6 +132,7 @@ def test_dry_run_no_escribe(tmp_path: Path) -> None:
     assert r.returncode == 0
     assert not (tmp_path / "data").exists()
     assert not (tmp_path / "units").exists()
+    assert not (tmp_path / "sbin").exists()
     assert "dry-run" in r.stdout
 
 
@@ -119,6 +143,8 @@ def test_quitar_conserva_clave_y_borrar_clave_la_elimina(tmp_path: Path) -> None
     assert key.exists()
     assert not (tmp_path / "units" / "zascarr-actualizar.socket").exists()
     assert not (tmp_path / "units" / "zascarr-actualizar-trabajo@.service").exists()
+    assert not (tmp_path / "lib" / "zascarr-reconciliar-reserva-ops4").exists()
+    assert not (tmp_path / "sbin" / "zascarr-reconciliar-reserva-ops4").exists()
     assert ejecutar(
         tmp_path, "--quitar", "--sin-systemd", "--borrar-clave",
     ).returncode == 0

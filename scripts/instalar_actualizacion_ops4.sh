@@ -18,6 +18,7 @@ OPS_DIR="${DATA_DIR}/ops"
 OPS4_DIR="${DATA_DIR}/ops4"
 DEST_AUX="/usr/local/lib/zascarr/zascarr-actualizar-aux"
 DEST_LIB="/usr/local/lib/zascarr"
+DEST_SBIN="/usr/local/sbin"
 DEST_UNITS="/etc/systemd/system"
 leer_env() { [[ -f "${ENV_FILE}" ]] && sed -n "s/^$1=//p" "${ENV_FILE}" | tail -1 | tr -d "\"'" || true; }
 GRUPO="${OPS4_GROUP:-${OPS_GROUP:-}}"
@@ -36,6 +37,7 @@ fi
 if [[ "${ZASCARR_PRUEBAS:-}" == "1" ]]; then
     DEST_AUX="${OPS4_DEST_AUX:-${DEST_AUX}}"
     DEST_LIB="${OPS4_DEST_LIB:-${DEST_LIB}}"
+    DEST_SBIN="${OPS4_DEST_SBIN:-${DEST_SBIN}}"
     DEST_UNITS="${OPS4_DEST_UNIDADES:-${DEST_UNITS}}"
     DEST_TMPFILES="${OPS4_DEST_TMPFILES:-${DEST_TMPFILES}}"
 fi
@@ -139,7 +141,10 @@ if (( QUITAR )); then
         "${DEST_LIB}/admision_ops4.py" \
         "${DEST_LIB}/zascarr-actualizar-entrada" \
         "${DEST_LIB}/escritor_estado_actualizar_ops4.py" \
-        "${DEST_LIB}/zascarr-estado-actualizar-ops4"
+        "${DEST_LIB}/zascarr-estado-actualizar-ops4" \
+        "${DEST_LIB}/reconciliador_reserva_ops4.py" \
+        "${DEST_LIB}/zascarr-reconciliar-reserva-ops4" \
+        "${DEST_SBIN}/zascarr-reconciliar-reserva-ops4"
     if (( ! SIN_SYSTEMD )); then run systemctl daemon-reload || true; fi
     if (( BORRAR_CLAVE )); then run rm -f "${OPS_DIR}/actualizar.key"; say "Clave borrada."; else
         say "Se conserva ${OPS_DIR}/actualizar.key."
@@ -187,11 +192,18 @@ copiar "${REPO_DIR}/deploy/ops/estado_actualizar_ops4.py" \
     "${DEST_LIB}/zascarr-estado-actualizar-ops4" 0755
 copiar "${REPO_DIR}/deploy/ops/zascarr_actualizar_entrada.py" \
     "${DEST_LIB}/zascarr-actualizar-entrada" 0755
+copiar "${REPO_DIR}/deploy/ops/reconciliador_reserva_ops4.py" \
+    "${DEST_LIB}/zascarr-reconciliar-reserva-ops4" 0755
 for modulo in protocolo_actualizar_v4_ops4.py verificador_autorizacion_ops4.py \
               registro_repeticiones_ops4.py admision_ops4.py \
               escritor_estado_actualizar_ops4.py; do
     copiar "${REPO_DIR}/deploy/ops/${modulo}" "${DEST_LIB}/${modulo}" 0644
 done
+# El comando de operador es el nombre fijo de `sbin`; el cuerpo vive en `lib`
+# para que encuentre sus módulos y no dependa del PATH de quien lo invoca.
+run install -d -m 0755 "${DEST_SBIN}"
+run ln -sfn "${DEST_LIB}/zascarr-reconciliar-reserva-ops4" \
+    "${DEST_SBIN}/zascarr-reconciliar-reserva-ops4"
 for unidad in zascarr-actualizar.socket zascarr-actualizar@.service \
               zascarr-actualizar.service zascarr-actualizar-trabajo@.service; do
     copiar "${REPO_DIR}/deploy/systemd/${unidad}" "${DEST_UNITS}/${unidad}" 0644
@@ -218,3 +230,4 @@ else
     say "Instalación de archivos completada; systemd omitido (--sin-systemd)."
 fi
 say "La bandera de UI es OPS4_ACTUALIZACION_HABILITADA (por defecto false)."
+say "Reconciliador manual de reservas (solo root, no automático): zascarr-reconciliar-reserva-ops4"

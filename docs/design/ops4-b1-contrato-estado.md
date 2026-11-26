@@ -21,7 +21,7 @@ Un objeto JSON UTF-8 de **como máximo 4096 bytes**, canónico (`sort_keys`, sin
 | `sha_destino` | texto o `null` | SHA-1 completo fijado para el intento; una vez fijado no cambia |
 | `sha_actual` | texto o `null` | SHA-1 completo realmente instalado; puede cambiar, nunca volver a `null` |
 | `resultado` | texto o `null` | `null` mientras no hay terminal; en terminal, igual a `estado` |
-| `codigo` | texto o `null` | `null` mientras no hay terminal; en terminal, `success:exited:0`, `exit-code:exited:75` u `otro` |
+| `codigo` | texto o `null` | `null` mientras no hay terminal; en terminal, `success:exited:0`, `exit-code:exited:75`, `otro` o `reconciliada` |
 
 Estados terminales: `hecha`, `fallida`, `incierta`. Orden de fases (monótono, nunca retrocede):
 `aceptada` < `reservada` < `preparacion` < `copia` < `git` < `build` < `migracion` < `arranque` < `fin`.
@@ -40,13 +40,14 @@ El lector estricto del host y el lector de la app **siguen aceptando el esquema 
 - `validar_estado(datos) -> bool`: acepta un v1 válido o un v2 válido y rechaza cualquier otra cosa (claves, tipos, `unidad`, hashes, épocas, fase, resultado o código). Es el único punto de validación: lo usan `escribir_estado`, `leer_estado_estricto` y `calcular_transicion`.
 - `leer_estado_estricto(ruta)`: acepta v1 y v2 con las mismas garantías actuales (sin seguir enlaces, sin abrir FIFO, sin aceptar escritura de grupo u otros, tamaño doble comprobado). Devuelve `OK` y el objeto validado.
 - `calcular_transicion(actual, estado, *, ahora, id_=None, inicio_epoch=None, fase=None, head0=_NO_CAMBIA, sha_destino=_NO_CAMBIA, sha_actual=_NO_CAMBIA, codigo=None) -> dict | None`: **núcleo puro** que decide la siguiente instantánea sin tocar disco ni mutar `actual`; devuelve `None` cuando la transición es inválida (reglas de abajo). Es la única fuente de la decisión; `publicar_transicion` solo lee, delega en él y escribe.
+- `publicar_terminal_condicional(ruta, esperado, *, ahora, id_, inicio_epoch, estado, codigo, ...)`: CAS de operador. Bajo el cerrojo de publicación vuelve a leer, exige igualdad exacta con `esperado` y solo entonces publica una transición terminal. Solo admite `estado` `fallida` o `incierta` y `codigo=reconciliada`; nunca `hecha` ni otros códigos. No demuestra quiescencia del host y solo coordina a escritores que respetan el cerrojo del directorio.
 - `publicar_transicion(ruta, estado, *, ahora, id_=None, inicio_epoch=None, fase=None, head0=_NO_CAMBIA, sha_destino=_NO_CAMBIA, sha_actual=_NO_CAMBIA, codigo=None, propietario=None, fsync=..., replace=...)`: mantiene el cerrojo de publicación tomado mientras lee, decide y escribe, y delega la publicación en el **publicador interno sin cerrojo** (nunca vuelve a llamar a `escribir_estado`, que lo volvería a tomar y se autobloquearía):
   - Exige estado válido, `ahora` entero, fichero previo válido y mismo `id`/`inicio_epoch` si se pasan; si no, `INVALIDO` sin escribir.
   - Si el previo es terminal, `INVALIDO` sin escribir (nunca se pisa un terminal).
   - No baja `actualizado_epoch`; un `ahora` anterior es `INVALIDO`.
   - La fase nueva no puede ser anterior a la actual (v1 equivale a `aceptada`); un `fase=None` conserva la actual.
   - `head0` y `sha_destino` no se pueden cambiar una vez fijados (un valor distinto es `INVALIDO`); `sha_actual` puede cambiar pero no volver a `None`. Un `_NO_CAMBIA` conserva el valor previo.
-  - En terminal exige `fase="fin"`, fija `resultado=estado` y `codigo` (solo `None`, `success:exited:0`, `exit-code:exited:75` u `otro`); en no terminal deja `resultado=None` y `codigo=None`.
+  - En terminal exige `fase="fin"`, fija `resultado=estado` y `codigo` (solo `None`, `success:exited:0`, `exit-code:exited:75`, `otro` o `reconciliada`); en no terminal deja `resultado=None` y `codigo=None`. `reconciliada` es exclusivo del reconciliador manual de reservas y no lo emite la unidad.
   - Publica con la misma atomicidad y monotonía actuales y solo devuelve `OK` si todas las fases durables confirman.
 
 ### 3.1 Cerrojo de publicación (B1, obligatorio)
