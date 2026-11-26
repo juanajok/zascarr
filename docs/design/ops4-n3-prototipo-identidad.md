@@ -4,4 +4,4 @@ El auxiliar construye la instancia `zascarr-actualizar-trabajo@<id>.service` a p
 
 **No instalar ni activar este prototipo.** El instalador aún copia la unidad antigua y no instala la plantilla nueva; mezclar versiones o sustituir unidades con trabajos encolados no es seguro. Falta diseñar y probar una migración fail-closed con quiescencia de unidades antiguas y trabajos pendientes. La publicación inicial todavía no es CAS: el cerrojo de admisión no serializa a todos los escritores del estado. La quiescencia, el ciclo completo de systemd y la revisión de seguridad siguen pendientes. La vigencia temporal tampoco demuestra que un trabajo antiguo haya terminado. El nombre `unidad` del esquema v2 permanece como identificador lógico legado, no como nombre de instancia real; cambiarlo exige coordinar lectores y compatibilidad. El modo de fase no está ligado a la invocación y no debe conectarse a `update.sh`.
 
-No se ha ejecutado systemctl del host, desplegado, habilitado, commiteado ni hecho push. Esto no constituye cierre N3.
+No se ha ejecutado systemctl del host, desplegado, habilitado ni publicado el prototipo. Esto no constituye cierre N3.
