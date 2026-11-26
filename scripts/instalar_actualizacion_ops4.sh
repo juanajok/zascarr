@@ -132,6 +132,7 @@ if (( QUITAR )); then
     run rm -f "${DEST_UNITS}/zascarr-actualizar.socket" \
         "${DEST_UNITS}/zascarr-actualizar@.service" \
         "${DEST_UNITS}/zascarr-actualizar.service" \
+        "${DEST_UNITS}/zascarr-actualizar-trabajo@.service" \
         "${DEST_AUX}" "${DEST_LIB}/protocolo_actualizar_v4_ops4.py" \
         "${DEST_LIB}/verificador_autorizacion_ops4.py" \
         "${DEST_LIB}/registro_repeticiones_ops4.py" \
@@ -144,6 +145,31 @@ if (( QUITAR )); then
         say "Se conserva ${OPS_DIR}/actualizar.key."
     fi
     exit 0
+fi
+
+# La sustitución de unidades con trabajos vivos no es segura. Se exige una
+# consulta correcta a systemd y cero unidades/jobs de OPS4; en caso de duda,
+# no se escribe nada. Es un prototipo: la migración sigue pendiente.
+if (( ! DRY_RUN && ! SIN_SYSTEMD )); then
+    if ! command -v systemctl >/dev/null 2>&1; then
+        echo "No se pudo consultar systemd; no se instala nada." >&2; exit 1
+    fi
+    if ! activas="$(systemctl list-units --all --state=active,activating \
+        --no-legend 'zascarr-actualizar*' 2>/dev/null)"; then
+        echo "No se pudo consultar las unidades OPS4; no se instala nada." >&2; exit 1
+    fi
+    if [[ -n "${activas}" ]]; then
+        echo "Hay una unidad OPS4 activa; detén y drena antes de instalar." >&2
+        exit 1
+    fi
+    if ! trabajos="$(systemctl list-jobs --no-legend 2>/dev/null)"; then
+        echo "No se pudo consultar los trabajos de systemd; no se instala nada." >&2
+        exit 1
+    fi
+    if grep -q 'zascarr-actualizar' <<<"${trabajos}"; then
+        echo "Hay trabajos OPS4 encolados; no se instala nada." >&2
+        exit 1
+    fi
 fi
 
 say "Repo: ${REPO_DIR}"
@@ -167,7 +193,7 @@ for modulo in protocolo_actualizar_v4_ops4.py verificador_autorizacion_ops4.py \
     copiar "${REPO_DIR}/deploy/ops/${modulo}" "${DEST_LIB}/${modulo}" 0644
 done
 for unidad in zascarr-actualizar.socket zascarr-actualizar@.service \
-              zascarr-actualizar.service; do
+              zascarr-actualizar.service zascarr-actualizar-trabajo@.service; do
     copiar "${REPO_DIR}/deploy/systemd/${unidad}" "${DEST_UNITS}/${unidad}" 0644
 done
 if (( ! DRY_RUN )); then

@@ -58,17 +58,24 @@ def test_instala_clave_dirs_modulos_y_unidades_sin_activar(tmp_path: Path) -> No
         assert (tmp_path / "lib" / modulo).is_file()
     assert (tmp_path / "tmpfiles" / "zascarr-ops.conf").is_file()
     for unidad in ("zascarr-actualizar.socket", "zascarr-actualizar@.service",
-                   "zascarr-actualizar.service"):
+                   "zascarr-actualizar.service",
+                   "zascarr-actualizar-trabajo@.service"):
         destino = tmp_path / "units" / unidad
         assert destino.is_file()
         texto = destino.read_text(encoding="utf-8")
-        if unidad != "zascarr-actualizar.service":
+        if unidad not in ("zascarr-actualizar.service",
+                         "zascarr-actualizar-trabajo@.service"):
             assert str(tmp_path / "data") in texto
     unit_actualizar = (
         tmp_path / "units" / "zascarr-actualizar.service"
     ).read_text(encoding="utf-8")
     assert str(RAIZ) in unit_actualizar
     assert "@REPO@" not in unit_actualizar
+    plantilla = (tmp_path / "units" / "zascarr-actualizar-trabajo@.service").read_text(
+        encoding="utf-8",
+    )
+    assert "ExecStart=/usr/local/lib/zascarr/zascarr-actualizar-entrada %i" in plantilla
+    assert "@REPO@" not in plantilla
     assert "systemd omitido" in r.stdout
     assert "OPS4_ACTUALIZACION_HABILITADA (por defecto false)" in r.stdout
 
@@ -111,6 +118,7 @@ def test_quitar_conserva_clave_y_borrar_clave_la_elimina(tmp_path: Path) -> None
     assert ejecutar(tmp_path, "--quitar", "--sin-systemd").returncode == 0
     assert key.exists()
     assert not (tmp_path / "units" / "zascarr-actualizar.socket").exists()
+    assert not (tmp_path / "units" / "zascarr-actualizar-trabajo@.service").exists()
     assert ejecutar(
         tmp_path, "--quitar", "--sin-systemd", "--borrar-clave",
     ).returncode == 0
@@ -191,3 +199,45 @@ def test_unidad_instalada_cierra_estado_sin_execstartpost(tmp_path: Path) -> Non
     assert "-/run/zascarr-ops.lock" in texto
     assert str(tmp_path / "data") in texto
     assert "@ZASCARR_DATA_DIR@" not in texto
+
+
+def _fake_systemctl(tmp_path: Path, caso: str) -> Path:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    script = bin_dir / "systemctl"
+    unidades = (
+        'echo "zascarr-actualizar.service loaded active running"'
+        if caso == "activa" else "true"
+    )
+    trabajos = (
+        'echo "123 zascarr-actualizar.service start running"'
+        if caso == "job" else "true"
+    )
+    script.write_text(
+        "#!/bin/bash\n"
+        "case \"$1\" in\n"
+        "  list-units)\n"
+        f"    {unidades}\n"
+        "    ;;\n"
+        "  list-jobs)\n"
+        f"    {trabajos}\n"
+        "    ;;\n"
+        "  *) exit 0 ;;\n"
+        "esac\n",
+        encoding="utf-8",
+    )
+    script.chmod(0o755)
+    return bin_dir
+
+@pytest.mark.parametrize("caso,mensaje", [
+    ("activa", "unidad OPS4 activa"),
+    ("job", "trabajos OPS4 encolados"),
+])
+def test_no_instala_con_unidad_o_job_ops4_vivo(tmp_path, caso, mensaje) -> None:
+    bin_dir = _fake_systemctl(tmp_path, caso)
+    entorno = {"PATH": f"{bin_dir}:{os.environ['PATH']}"}
+    r = ejecutar(tmp_path, "--yes", extra_env=entorno)
+    assert r.returncode == 1
+    assert mensaje in r.stderr
+    assert not (tmp_path / "data").exists()
+    assert not (tmp_path / "units").exists()
