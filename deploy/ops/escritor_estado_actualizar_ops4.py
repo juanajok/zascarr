@@ -40,6 +40,7 @@ import os
 import re
 import secrets
 import stat
+import time
 from collections.abc import Callable
 from enum import StrEnum
 from pathlib import Path
@@ -684,11 +685,17 @@ def _tomar_cerrojo(fd_dir: int) -> bool:
     llamador devuelva INCIERTO sin escribir. El cerrojo se libera al cerrar el
     descriptor, en todas las salidas.
     """
-    try:
-        fcntl.flock(fd_dir, fcntl.LOCK_EX)
-    except OSError:
-        return False
-    return True
+    limite = time.monotonic() + 1.0
+    while True:
+        try:
+            fcntl.flock(fd_dir, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except BlockingIOError:
+            if time.monotonic() >= limite:
+                return False
+            time.sleep(0.01)
+        except OSError:
+            return False
 
 
 def _leer_en_directorio(

@@ -67,6 +67,21 @@ def test_hecha_no_admite_codigo_reconciliada() -> None:
     ) is not None
 
 
+def test_cerrojo_ocupado_no_bloquea_indefinidamente(tmp_path, monkeypatch) -> None:
+    import time as reloj
+
+    def ocupado(_fd, _operacion):
+        raise BlockingIOError
+
+    monkeypatch.setattr("deploy.ops.escritor_estado_actualizar_ops4.fcntl.flock", ocupado)
+    inicio = reloj.monotonic()
+    assert escribir_estado(
+        tmp_path / "estado.json", {"schema": 1, "id": ID, "estado": "aceptada",
+                                   "inicio_epoch": AHORA, "actualizado_epoch": AHORA},
+    ) is ResultadoEscritura.INCIERTO
+    assert reloj.monotonic() - inicio < 2.0
+
+
 def test_publica_json_canonico(tmp_path) -> None:
     destino = tmp_path / "estado.json"
     assert escribir_estado(destino, ESTADO) is ResultadoEscritura.OK
