@@ -42,7 +42,7 @@ ESTADOS: frozenset[str] = frozenset(
 )
 ESTADOS_TERMINALES: frozenset[str] = frozenset({"hecha", "fallida", "incierta"})
 CODIGOS: frozenset[str] = frozenset(
-    {"success:exited:0", "exit-code:exited:75", "otro"}
+    {"success:exited:0", "exit-code:exited:75", "otro", "reconciliada"}
 )
 _FASES: frozenset[str] = frozenset(
     {

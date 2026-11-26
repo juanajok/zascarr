@@ -6,6 +6,25 @@ El auxiliar construye la instancia `zascarr-actualizar-trabajo@<id>.service` a p
 
 No se ha ejecutado systemctl del host, desplegado, habilitado ni publicado el prototipo. Esto no constituye cierre N3.
 
+## Reconciliador manual de reservas activas
+
+En la misma rama local se añadió un prototipo de operador para cerrar una
+reserva activa huérfana: comando fijo `zascarr-reconciliar-reserva-ops4`, solo
+root, un `--id`, y `--seco` (simula) o `--si` (escribe). Toma el cerrojo de
+admisión y el de operaciones —este último se mantiene hasta publicar—, consulta
+systemd dos veces sin shell (unidades OPS4 y trabajos OPS4; el socket activo no
+bloquea), lee el estado estricto, exige edad >300 s y marcas durables
+(`intentos/<id>` vacía, `0600`, root; `inv-...` con el id en `en_curso`),
+consume la autorización **antes** del terminal y publica por CAS exacto
+`fallida`/`reconciliada` o `incierta`/`reconciliada`, nunca `hecha`. La salida
+es un JSON cerrado; códigos `0/64/65/69/70/75/77`, flujo y límites en
+[`ops4-n3-reconciliador-reserva.md`](ops4-n3-reconciliador-reserva.md).
+
+No se ha ejecutado contra systemd real, no se ha desplegado y no cierra B1.5
+ni N3: no clasifica efectos ni demuestra quiescencia futura. La recuperación
+de reservas huérfanas con systemd real sigue sin probarse; solo hay pruebas
+con dobles.
+
 ## Evidencia VM del prototipo (2026-11-26)
 
 VM Debian 13 aislada, sin NIC, material en CD-ROM, instalador real con
@@ -18,4 +37,5 @@ truncó durante el apagado, así que no se cita como PASS completo.
 
 No se probaron: guarda de drenaje con systemd real, migración desde la unidad
 antigua, trabajos ya encolados, actualización real, Docker/PostgreSQL,
-recuperación de reservas huérfanas ni rollback.
+recuperación de reservas huérfanas con systemd real (el reconciliador solo se
+probó con dobles) ni rollback.

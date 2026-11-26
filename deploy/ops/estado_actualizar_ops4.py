@@ -166,7 +166,10 @@ def main(argv: list[str] | None = None) -> int:
             # cierra igualmente con el código cerrado más honesto.
             args.codigo = _CODIGO_POR_DEFECTO
         elif type(args.codigo) is not str or args.codigo not in _CODIGOS:
-            return _aviso("--codigo debe ser success:exited:0, exit-code:exited:75 u otro")
+            return _aviso(
+                "--codigo debe ser success:exited:0, exit-code:exited:75, "
+                "otro o reconciliada"
+            )
         if args.head0 is not None or args.sha_destino is not None or args.sha_actual is not None:
             return _aviso("el cierre terminal no acepta --head0, --sha-destino ni --sha-actual")
     else:

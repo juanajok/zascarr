@@ -262,3 +262,16 @@ def test_ultimo_intento_rechaza_invalido_y_futuro(tmp_path) -> None:
     assert interpretar_ultimo_intento({**ini, "head0": "corta"}, ahora_epoch=1_700_000_001) is None
     assert interpretar_ultimo_intento(ini, ahora_epoch=1_699_999_999) is None
     assert leer_ultimo_intento(tmp_path / "no-existe.json", ahora_epoch=1_700_000_001) is None
+
+
+def test_codigo_reconciliada_es_un_terminal_valido(tmp_path: Path) -> None:
+    """El reconciliador manual deja `reconciliada`; la app no debe rechazarlo."""
+    path = tmp_path / "estado.json"
+    path.write_text(json.dumps({
+        "schema": 2, "id": ID, "unidad": "zascarr-actualizar.service",
+        "estado": "fallida", "fase": "fin",
+        "inicio_epoch": NOW - 10, "actualizado_epoch": NOW - 1,
+        "head0": None, "sha_destino": None, "sha_actual": None,
+        "resultado": "fallida", "codigo": "reconciliada",
+    }), encoding="utf-8")
+    assert read(path) is EstadoActualizacion.FALLIDA
