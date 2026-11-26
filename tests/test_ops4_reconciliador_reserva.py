@@ -630,8 +630,8 @@ def test_publicacion_incierta_o_excepcion(tmp_path) -> None:
     informe = _reconciliar_en(
         incierta, publicar=lambda *_args, **_kwargs: ResultadoEscritura.INCIERTO,
     )
-    assert (informe.codigo, informe.resultado) == (
-        CodigoSalida.ERROR, Resultado.INCIERTO,
+    assert (informe.codigo, informe.resultado, informe.estado) == (
+        CodigoSalida.ERROR, Resultado.INCIERTO, None,
     )
     assert _bytes(incierta[0]) == antes
 
@@ -640,8 +640,8 @@ def test_publicacion_incierta_o_excepcion(tmp_path) -> None:
 
     rota = _preparar(tmp_path / "rota")
     informe = _reconciliar_en(rota, publicar=publicar_roto)
-    assert (informe.codigo, informe.resultado) == (
-        CodigoSalida.ERROR, Resultado.INCIERTO,
+    assert (informe.codigo, informe.resultado, informe.estado) == (
+        CodigoSalida.ERROR, Resultado.INCIERTO, None,
     )
 
 

@@ -332,6 +332,16 @@ def test_fase_no_adopta_otro_intento_en_carrera(tmp_path, monkeypatch) -> None:
     assert _leer(ruta)["schema"] == 1
 
 
+def test_cli_no_admite_codigo_reconciliada(tmp_path) -> None:
+    ruta = _estado(tmp_path)
+    antes = _leer(ruta)
+    assert estado.main([
+        "--ruta", str(ruta), "--resultado", "hecha",
+        "--codigo", "reconciliada", *_intento(tmp_path),
+    ]) == 2
+    assert _leer(ruta) == antes
+
+
 def test_modo_terminal_sin_intento_se_rechaza(tmp_path) -> None:
     ruta = _estado(tmp_path)
     antes = _leer(ruta)
