@@ -133,6 +133,7 @@ if ! git -C "${REPO_DIR}" merge --ff-only "origin/${BRANCH}"; then
   Resuélvelo a mano (git status) y reintenta. La BD NO se ha tocado."
 fi
 NEW_SHA="$(git -C "${REPO_DIR}" rev-parse HEAD)"
+anotar_fase git "${NEW_SHA}" "${NEW_SHA}"
 
 HIZO_UPDATE=0
 if [[ "${NEW_SHA}" == "${PREV_SHA}" ]]; then
@@ -166,7 +167,7 @@ if GIT_STATUS="$(git -C "${REPO_DIR}" status --porcelain --untracked-files=all 2
    [[ -z "${GIT_STATUS}" ]]; then
     BUILD_SHA="${NEW_SHA}"
 fi
-anotar_fase build
+anotar_fase build "${NEW_SHA}" "${NEW_SHA}"
 ZASCARR_BUILD_SHA="${BUILD_SHA}" "${COMPOSE[@]}" build zascarr || die \
     "Falló la construcción de la imagen. El CÓDIGO ya está actualizado (${NEW_SHA:0:7}) pero
   la imagen no se ha reconstruido y la BD NO se ha migrado. Para volver atrás:
@@ -175,7 +176,7 @@ ZASCARR_BUILD_SHA="${BUILD_SHA}" "${COMPOSE[@]}" build zascarr || die \
 
 # ── 7. Migraciones DENTRO del contenedor (sin pip en el host) ────────────────
 info "Aplicando migraciones de base de datos..."
-anotar_fase migracion
+anotar_fase migracion "${NEW_SHA}" "${NEW_SHA}"
 "${COMPOSE[@]}" run --rm zascarr alembic upgrade head || die \
     "Las migraciones fallaron. El código está actualizado, pero la BD puede quedar a medias.
   Para volver atrás (restaura el dump y revierte el código):
@@ -197,7 +198,7 @@ chmod 750 "${DATA_DIR}/lector" 2>/dev/null || true
 info "Reiniciando ZascArr..."
 # `--remove-orphans`: una instalación anterior a ADR 0011 tiene un contenedor `zascarr-cache` (Redis) que ya no está en el
 # compose; sin esto seguiría vivo, gastando RAM, sin que nada lo use.
-anotar_fase arranque
+anotar_fase arranque "${NEW_SHA}" "${NEW_SHA}"
 "${COMPOSE[@]}" up -d --remove-orphans zascarr || die \
     "No pude arrancar ZascArr. Revisa: sudo docker compose -f ${COMPOSE_FILE} --env-file ${ENV_FILE} logs zascarr"
 # Si Docker creó el bind en este arranque, se ajusta también DESPUÉS de crearlo.
