@@ -1,8 +1,8 @@
 # OPS4 N3 — reconciliador manual de reservas activas (prototipo)
 
 > **Estado:** prototipo local, **no desplegado**, **no es cierre N3** y no
-> habilita la actualización. No se ha ejecutado contra systemd real ni en la
-> Pi. No sustituye al reconciliador completo de B1.5
+> habilita la actualización. No se ha ejecutado una actualización real ni en la Pi; el reconciliador sí
+> se probó en una VM con systemd real (sin socket). No sustituye al reconciliador completo de B1.5
 > ([especificación](especificacion-ops4-cierre.md#L567-L620)): no clasifica
 > efectos de código, imagen, servicio ni base de datos, y nunca escribe
 > `hecha`.
@@ -178,12 +178,12 @@ revisar el estado antes de repetir.
   imprima algo inesperado provoca `69`; no se intenta adivinar. Los pies
   conocidos (`0 loaded units listed.`, `No jobs running.`) se ignoran.
 - **No prueba la quiescencia real de la Pi.** Las pruebas usan dobles; no se
-  ejecutó systemd real, ni una reserva huérfana en VM, ni una actualización
+  ejecutó systemd real en la VM del reconciliador; no se probó una actualización
   real. No es cierre N3 ni autoriza desplegar.
 
 ## 8. Pruebas
 
-`tests/test_ops4_reconciliador_reserva.py` cubre, sin systemd real:
+`tests/test_ops4_reconciliador_reserva.py` cubre, con dobles de systemd:
 
 - foto de systemd: socket permitido, unidad/plantilla/trabajo OPS4, trabajos
   ajenos, pies conocidos, líneas malformadas, error de systemctl y ausencia de
@@ -213,7 +213,8 @@ instalador copia el comando, crea el enlace fijo, lo retira con `--quitar` y
 que el comando instalado arranca sin unidad de systemd.
 
 Verificación local: `pytest` de los ficheros afectados y `ruff` limpios.
-**NOT RUN:** systemd real, VM/Pi, instalación real y despliegue.
+**NOT RUN:** actualización real, Docker/PostgreSQL, Pi, instalación real y despliegue.
+**VM:** systemd real (sin socket) para el reconciliador; ver §Evidencia VM.
 
 ## Evidencia VM (2026-11-26)
 

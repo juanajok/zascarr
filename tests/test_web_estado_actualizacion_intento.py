@@ -53,7 +53,11 @@ def test_textos_cerrados_sin_id_ni_rutas() -> None:
         EstadoActualizacion.FALLIDA, codigo="exit-code:exited:75",
         resultado="fallida", sha_actual=None,
     ))[0]
-    assert "estaba ocupado" in fallida and "No se cambió nada" in fallida
+    assert "estaba ocupado" in fallida and "Revisa el estado del host" in fallida
+    reconciliada = web_estado._texto_actualizacion(_intento(
+        EstadoActualizacion.FALLIDA, codigo="reconciliada", resultado="fallida",
+    ))[0]
+    assert "sin poder confirmar" in reconciliada and "No se cambió nada" not in reconciliada
 
     incierta = web_estado._texto_actualizacion(_intento(
         EstadoActualizacion.INCIERTA, resultado="incierta",
@@ -65,7 +69,13 @@ def test_textos_cerrados_sin_id_ni_rutas() -> None:
         EstadoActualizacion.EN_CURSO, fase="git", resultado=None, codigo=None,
         head0=None, sha_actual=None,
     ))[0]
-    assert "en marcha" in en_curso and "actualizando el código" in en_curso
+    assert "Última noticia" in en_curso and "actualizando el código" in en_curso
+    assert "en marcha" not in en_curso
+
+    hecha_sin_codigo = web_estado._texto_actualizacion(_intento(
+        EstadoActualizacion.HECHA, codigo="otro",
+    ))[0]
+    assert "No se puede confirmar" in hecha_sin_codigo
 
 
 @pytest.fixture

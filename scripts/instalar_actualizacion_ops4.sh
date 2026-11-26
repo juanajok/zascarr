@@ -99,6 +99,15 @@ copiar() {
     rm -f "${tmp}"
 }
 crear_dirs() {
+    local d
+    for d in "${DATA_DIR}/update-home" "${DATA_DIR}/update-docker"; do
+        if [[ -L "${d}" ]]; then
+            echo "${d} es un enlace; no se instala nada." >&2; exit 1
+        fi
+    done
+    if [[ -L "${DATA_DIR}/update-home/.gitconfig" ]]; then
+        echo "La configuración de Git es un enlace; no se instala nada." >&2; exit 1
+    fi
     run install -d -m 0750 "${OPS_DIR}"
     run install -d -m 0700 "${OPS4_DIR}"
     run install -d -m 0700 "${OPS4_DIR}/consumidos"
@@ -107,6 +116,12 @@ crear_dirs() {
     run install -d -m 0700 "${DATA_DIR}/update-docker"
     if [[ ! -f "${DATA_DIR}/update-home/.gitconfig" ]]; then
         run install -m 0600 /dev/null "${DATA_DIR}/update-home/.gitconfig"
+    fi
+    if (( ! DRY_RUN )) && [[ "${ZASCARR_PRUEBAS:-}" != "1" ]]; then
+        chown root:root "${DATA_DIR}/update-home" "${DATA_DIR}/update-docker" \
+            "${DATA_DIR}/update-home/.gitconfig"
+        chmod 0700 "${DATA_DIR}/update-home" "${DATA_DIR}/update-docker"
+        chmod 0600 "${DATA_DIR}/update-home/.gitconfig"
     fi
     run install -d -m 0700 "${BACKUP_DIR}"
     # H-5: la app (PUID:PGID, montaje ro) debe leer el estado 0640 root:<grupo>;
