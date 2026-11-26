@@ -28,6 +28,11 @@
   <p id="actualizacion-no-disponible">La actualización desde esta página no está disponible. No se instalará nada.</p>
   <button type="button" disabled aria-describedby="actualizacion-no-disponible">Actualizar ZascArr</button>
   {% endif %}
+  {% if actualizacion_habilitada and actualizacion_texto %}
+  <div class="estado-ultima-actualizacion">
+    {% call ui.aviso(actualizacion_clase) %}{{ actualizacion_texto }}{% endcall %}
+  </div>
+  {% endif %}
 </section>
 
 <div class="pending-card estado-summary">
