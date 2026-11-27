@@ -247,6 +247,43 @@ class RespuestaVinculacion(BaseModel):
     motivo_sin_token: str | None
 
 
+def propuesta_inicial(r: RespuestaVinculacion) -> list[str]:
+    """Propone solo archivos inequívocos, sin decidir entre publicaciones o duplicados.
+
+    Ocurre sin ninguna acción de la persona, así que es más estricta que «Marcar todos»:
+    solo número del nombre, ninguna publicación pendiente de elegir, ningún repetido en la
+    página (esté marcado o no) y ninguna señal de conflicto, ni del archivo ni del grupo.
+    """
+    if any(s.severidad == "conflicto" for s in r.avisos_de_grupo):
+        return []
+    return [a.id for a in r.archivos if a.marcable and a.numero_origen == "nombre"
+            and (not a.issue_existente or a.eleccion is not None)
+            and not a.repetido_con
+            and not any(s.severidad == "conflicto" for s in a.conflictos)]
+
+
+def elegibles_para_marcar_todos(r: RespuestaVinculacion) -> tuple[list[str], int]:
+    """Respeta la selección explícita: admite números escritos y duplicados bloqueados.
+
+    «Marcar todos» es una decisión de la persona en esa página: un número que ella escribió
+    manda aunque haya conflicto, y un número repetido con un archivo que no se marcaría no
+    impide marcar el otro. La propuesta inicial, en cambio, no decide por ella.
+    """
+    ya = {a.id for a in r.archivos if a.marcado}
+    candidatos = [a for a in r.archivos if a.marcable and not a.marcado
+                  and not (a.numero_origen != "persona"
+                           and any(c.severidad == "conflicto" for c in a.conflictos))]
+    conjunto = ya | {a.id for a in candidatos}
+    elegidos = []
+    repetidos = 0
+    for a in candidatos:
+        if any(otro in conjunto for otro in a.repetido_con):
+            repetidos += 1
+        else:
+            elegidos.append(a.id)
+    return elegidos, repetidos
+
+
 # ── Comprobación de los orígenes (solo `stat`) ───────────────────────────────────────────────────
 
 @dataclass(frozen=True)

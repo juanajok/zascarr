@@ -1,16 +1,18 @@
 {#- La revisión completa (lo que se renueva con cada cambio). Un solo objetivo de htmx: al sustituirlo, el token y el
     estado «pendiente» de la revisión anterior desaparecen con él. -#}
-<div id="revision" class="vinculacion">
+<div id="revision" class="vinculacion"
+     hx-on::error="this.closest('.vinculacion').classList.add('pendiente')">
 {% if error %}
 {{ ui.aviso("warn", error, foco=true) }}
 <p><a class="btn ghost sm" href="{{ url_reabrir or url_reabrir_vista }}">Volver a abrir la vista previa</a></p>
 {% else %}
 {% set s = r.serie %}
+{% if vista != 'editor' %}
+{% include '_vinculacion_resumen.html' %}
+{% else %}
 <form id="vinculacion-form" method="post" action="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion/revisar') }}"
-      hx-post="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion/revisar') }}" hx-trigger="change, submit"
-      hx-target="#revision" hx-swap="outerHTML" hx-sync="this:replace"
-      hx-on::before-request="this.closest('.vinculacion').classList.add('pendiente')"
-      hx-on::send-error="this.closest('.vinculacion').classList.add('pendiente')">
+      hx-post="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion/revisar') }}" hx-trigger="submit"
+      hx-target="#revision" hx-swap="outerHTML" hx-sync="this:replace">
   <input type="hidden" name="clave" value="{{ r.clave }}">
   <input type="hidden" name="series_id" value="{{ s.series_id }}">
   {% for n, v in contexto_campos %}<input type="hidden" name="{{ n }}" value="{{ v }}">{% endfor %}
@@ -18,6 +20,7 @@
   <input type="hidden" name="pagina_desde" value="{{ r.pagina.desde }}">
   <input type="hidden" name="pagina_hasta" value="{{ r.pagina.hasta }}">
   <input type="hidden" name="borradores" value="{{ borradores_json }}">
+  <input type="hidden" name="propuestos" value="{{ propuestos_json }}">
 
   <div class="vinc-borrador-acciones" role="group" aria-label="Guardar la revisión">
     <button type="button" class="btn ghost sm"
@@ -62,7 +65,7 @@
     <span class="vinc-barra-contexto">{{ r.clave }}</span>
     <span>Página {{ r.pagina.desde }}–{{ r.pagina.hasta }} de {{ r.pagina.en_el_grupo }}</span>
     <span><strong>{{ n_marcados }}</strong> marcado{{ "s" if n_marcados != 1 }} · <strong>{{ n_incluidos }}</strong> listo{{ "s" if n_incluidos != 1 }}{% if n_bloqueados %} · {{ n_bloqueados }} bloqueado{{ "s" if n_bloqueados != 1 }}{% endif %}</span>
-    {% if n_incluidos %}<a class="btn primary sm" href="#vinc-lote">Revisar y vincular</a>{% endif %}
+
   </div>
 
   {% if pendientes %}
@@ -79,7 +82,7 @@
   </section>
   {% endif %}
 
-  <p class="vinculacion-pendiente" role="status">Actualizando la revisión… Hasta que termine, no se puede vincular.</p>
+  <p class="vinculacion-pendiente" role="status"><span class="vinc-actualizando">Actualizando la revisión… Hasta que termine, no se puede vincular.</span><span class="vinc-interrumpida">No se pudo actualizar la revisión. <a href="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion?clave=' ~ (r.clave | urlencode) ~ '&series_id=' ~ s.series_id) }}">Volver a abrirla</a>; los cambios sin guardar se perderán.</span></p>
 
   {% if accion %}<div class="vinc-accion-resultado" tabindex="-1" autofocus data-accion="{{ accion.accion }}" data-n="{{ accion.n }}"{% if accion.repetidos is defined %} data-repetidos="{{ accion.repetidos }}"{% endif %}>{{ ui.aviso(accion.tipo, accion.texto, viva=false) }}</div>{% endif %}
 
@@ -104,7 +107,7 @@
       <div class="vinc-cab">
         {% if editable %}
         <label class="vinc-marca">
-          <input id="marca-{{ a.id }}" type="checkbox" name="marcar" value="{{ a.id }}"{% if a.marcado %} checked{% endif %}{% if not a.marcable and not a.marcado %} disabled{% endif %}>
+          <input id="marca-{{ a.id }}" type="checkbox" name="marcar" value="{{ a.id }}"{% if a.marcado %} checked{% endif %}{% if not a.marcable and not a.marcado %} disabled{% endif %}{% if foco == a.id and (a.marcable or a.marcado) %} autofocus{% endif %}>
           <span class="nombre-archivo">{{ a.nombre }}</span>
         </label>
         {% else %}
@@ -120,7 +123,7 @@
       {% if editable %}
       <div class="vinc-numero">
         <label for="n-{{ a.id }}">Número</label>
-        <input id="n-{{ a.id }}" type="text" name="numero:{{ a.id }}" value="{{ a.numero or '' }}" maxlength="20" autocomplete="off">
+        <input id="n-{{ a.id }}" type="text" name="numero:{{ a.id }}" value="{{ numeros_invalidos.get(a.id, a.numero or '') }}" maxlength="20" autocomplete="off"{% if foco == a.id and not a.marcable and not a.marcado %} autofocus{% endif %}>
         <input type="hidden" name="numero_base:{{ a.id }}" value="{{ a.numero or '' }}">
         <input type="hidden" name="numero_origen:{{ a.id }}" value="{{ a.numero_origen }}">
         <small class="vinc-origen">
@@ -165,8 +168,7 @@
           <li class="vinc-candidata{% if a.eleccion and a.eleccion.issue_id == c.issue_id %} elegida{% endif %}">
             <input type="radio" name="candidata:{{ a.id }}" id="cand-{{ a.id }}-{{ c.issue_id }}"
                    value="{{ c.candidate_id }}"{% if a.eleccion and a.eleccion.issue_id == c.issue_id %} checked{% endif %}
-                   {% if not c.elegible %}disabled{% endif %}
-                   required>
+                   {% if not c.elegible %}disabled{% endif %}>
             <label for="cand-{{ a.id }}-{{ c.issue_id }}">
               Publicación {{ c.numero }} · {{ formatos.get(c.formato, c.formato) }}{% if c.volumen is not none %} · volumen {{ c.volumen }} (registrado){% endif %}.
               Serie: {{ s.titulo }}{% if s.anio %} ({{ s.anio }}){% endif %} · Editorial: {{ c.editorial or "No consta" }} · Sello: {{ c.sello or "No consta" }} · Tradición: {{ tradiciones.get(c.tradicion, c.tradicion) }} · Fuente: {{ fuentes.get(c.source, c.source or "No consta") }}{% if c.external_id %} · ID de fuente: {{ c.external_id }}{% else %} · ID de fuente: no consta{% endif %}{% if c.con_archivos %} · ya tiene {{ c.con_archivos }} archivo{{ "s" if c.con_archivos != 1 }}{% endif %}
@@ -204,7 +206,7 @@
         {% if a.marcado %}
         <div class="vinc-acciones">
           <button type="submit" name="quitar" value="{{ a.id }}" class="btn ghost sm"
-                  id="quitar-{{ a.id }}">Quitar este del lote</button>
+                  id="quitar-{{ a.id }}">Quitar este de la selección</button>
           {% for otro in a.repetido_con %}
           <button type="submit" name="quitar" value="{{ otro }}" class="btn ghost sm"
                   id="dejar-{{ a.id }}-{{ otro }}">Dejar este y quitar «{{ nombres_de([otro]) | join(", ") }}»</button>
@@ -233,46 +235,10 @@
   </nav>
   {% endif %}
 
-  <section class="card vinculacion-resumen" aria-labelledby="vinc-resumen">
-    <h3 id="vinc-resumen" class="titulo-frase">Resumen de esta página</h3>
-    <ul class="carpetas-resumen">
-      <li data-total="marcados">{{ ui.chip("neutro", r.totales.marcados ~ " marcados") }}</li>
-      <li data-total="a_vincular">{{ ui.chip("ok" if r.totales.a_vincular else "neutro", r.totales.a_vincular ~ " a vincular") }}</li>
-      <li data-total="marcados_bloqueados">{{ ui.chip("warn" if r.totales.marcados_bloqueados else "neutro", r.totales.marcados_bloqueados ~ " marcados que no se pueden vincular") }}</li>
-    </ul>
-    {% if not r.token %}
-    {{ ui.aviso("info", r.motivo_sin_token) }}
-    {% if excluidos %}
-    <ul>{% for a in excluidos %}<li><span class="nombre-archivo">{{ a.nombre }}</span> — {{ texto_legible(a.texto) }}</li>{% endfor %}</ul>
-    {% endif %}
-    {% endif %}
-  </section>
+  <button type="submit" name="vista" value="resumen" class="btn">Actualizar propuesta</button>
 </form>
+{% endif %}
 
-{% if r.token %}
-<section class="card lote-listo" data-token="{{ r.token }}" data-n="{{ incluidos | length }}" aria-labelledby="vinc-lote">
-  <h3 id="vinc-lote">Listo para vincular</h3>
-  {{ ui.aviso("ok", "Listo para vincular: " ~ (incluidos | length) ~ " archivo" ~ ("s" if incluidos | length != 1) ~ " de esta página. Todavía no se ha vinculado nada.") }}
-  <p>Se vincularán:</p>
-  <ul>{% for a in incluidos %}<li class="nombre-archivo">{{ a.nombre }} — número {{ a.numero }}</li>{% endfor %}</ul>
-  {% if excluidos %}
-  <p>Marcados, pero <strong>no se vincularán</strong>:</p>
-  <ul>{% for a in excluidos %}<li><span class="nombre-archivo">{{ a.nombre }}</span> — {{ texto_legible(a.texto) }}</li>{% endfor %}</ul>
-  {% endif %}
-  <form class="vinculacion-confirmar" method="post" action="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion/confirmar') }}"
-        hx-post="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion/confirmar') }}" hx-target="#revision" hx-swap="outerHTML"
-        hx-disable="find button">
-    <input type="hidden" name="token" value="{{ r.token }}">
-    <input type="hidden" name="cursor_actual" value="{{ cursor_actual }}">
-    {% for n, v in contexto_campos %}<input type="hidden" name="{{ n }}" value="{{ v }}">{% endfor %}
-    <input type="hidden" name="pagina_desde" value="{{ r.pagina.desde }}">
-    <input type="hidden" name="pagina_hasta" value="{{ r.pagina.hasta }}">
-    <p class="caption">Al pulsar «Vincular», estos {{ incluidos | length }} archivo{{ "s" if incluidos | length != 1 }} quedarán vinculados a
-      «{{ s.titulo }}» <strong>en su sitio</strong>: conservan su nombre y su carpeta, no se mueve ni se renombra nada y no
-      se crea ninguna serie. Es una acción distinta de revisar: hasta que la pulses, no cambia nada.</p>
-    <button type="submit" class="primary">Vincular {{ incluidos | length }} archivo{{ "s" if incluidos | length != 1 }}</button>
-  </form>
-</section>
 {% endif %}
-{% endif %}
+{% if not error %}{% from "_asistente_macros.html" import indicador_de_pasos %}{{ indicador_de_pasos(2) }}{% endif %}
 </div>
