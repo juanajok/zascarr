@@ -1688,6 +1688,7 @@ def _valores_serie(series: Series, valores: dict | None = None) -> dict:
         "description": series.description or "",
         "total_issues": "" if series.total_issues is None else str(series.total_issues),
         "language": getattr(series, "language", "") or "",
+        "volume": "" if getattr(series, "volume", None) is None else str(series.volume),
         "edition_kind": (getattr(series, "edition_kind", None).value
                          if getattr(series, "edition_kind", None) else ""),
     }
@@ -1715,12 +1716,13 @@ async def editar_serie_guardar(
     end_year: str = Form(default=""), publisher: str = Form(default=""),
     description: str = Form(default=""), total_issues: str = Form(default=""),
     language: str = Form(default=""), edition_kind: str = Form(default=""),
+    volume: str = Form(default=""),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     resultado = await guardar_serie_manual(
         db, series_id, title=title, start_year=start_year, end_year=end_year,
         publisher=publisher, description=description, total_issues=total_issues,
-        language=language, edition_kind=edition_kind)
+        language=language, edition_kind=edition_kind, volume=volume)
     if not resultado.ok:
         # Primero el rollback y DESPUÉS la serie: tras el rollback los atributos caducan y la
         # plantilla los pedía fuera del contexto asíncrono (MissingGreenlet → 500 en cualquier
@@ -1733,7 +1735,7 @@ async def editar_serie_guardar(
                 "title": title, "start_year": start_year, "end_year": end_year,
                 "publisher": publisher, "description": description,
                 "total_issues": total_issues, "language": language,
-                "edition_kind": edition_kind},
+                "edition_kind": edition_kind, "volume": volume},
             "errores": resultado.errores, "campos_manuales": campos_manuales(series.metadata_),
         })
         respuesta.headers["Cache-Control"] = "no-store"
