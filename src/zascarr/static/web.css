@@ -772,6 +772,8 @@ button[type="submit"].btn-sugerencia {
 .audit-detail { font-size: var(--text-secundario); color: var(--ink-faint); margin-top: 2px; }
 .audit-resumen { margin: 6px 0 0; padding-left: 18px; font-size: var(--text-didascalia); }
 .audit-adoptar { border-color: var(--ok); }
+/* BL-VINC1: rutas y nombres largos se parten en vez de ensanchar la página. */
+.vinculo-grupo { min-width: 0; overflow-wrap: anywhere; }
 
 /* ── 11. LISTA DE DESEOS (D1) ────────────────────────────────────────────── */
 .series-result-item {
