@@ -28,7 +28,7 @@ def normalizar(texto: str | None) -> str:
 
 
 def base_titulo(texto: str | None) -> str:
-    """El título sin el volumen (ni lo que le sigue), los paréntesis ni los corchetes, normalizado."""
+    """El título sin volumen (ni lo que le sigue), paréntesis ni corchetes, normalizado."""
     return normalizar(_VOLUMEN_HASTA_EL_FINAL.sub("", texto or ""))
 
 
