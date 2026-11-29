@@ -1,6 +1,6 @@
 # Especificación BL-MATCH1 — Guarda de volumen del matcher
 
-> **Estado:** **borrador, pendiente de aprobación del PO** (decisiones D1–D4 en §7). Sin código.
+> **Estado:** **aprobada por el PO el 2026-11-30**, con D1–D4 según la propuesta de §7.
 > **Origen:** [BL-VINC1](especificacion-BL-VINC1.md) §5.4 y §7: el matcher de hoy volvería a hacer 80 de los
 > 161 enlaces erróneos de su clasificación provisional.
 > **Código de referencia:** `main` en `d1ec7760`.
@@ -191,6 +191,10 @@ Postgres real para C1, C2, C9, C11 y C17; el resto, unitarias o web con `FakeSes
 - PASS, FAIL y NOT RUN por separado.
 
 ## 7. Decisiones para el PO
+
+> **Fijadas el 2026-11-30:** el PO aprobó la especificación sin corregir ninguna propuesta. D1: solo la regla
+> A. D2: campo «Volumen» dentro de esta historia. D3: la guarda vale para los alias. D4: motivo en la tarjeta,
+> sin ocultar la sugerencia.
 
 - **D1. Qué frena.** Propuesta: **solo A** (datos explícitos) y D2 para llegar a las otras cuatro fichas.
   - A favor de C: frena 11 erróneos más sin pérdidas en esta captura y sin que el PO haga nada.
