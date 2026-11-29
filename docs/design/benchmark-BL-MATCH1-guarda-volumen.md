@@ -44,7 +44,7 @@ falla, **el año de publicación del número** que diga el nombre puede aceptar 
 |---|---|---|---|
 | Un volumen que es «el propio número» no se compara como volumen de serie | Kapowarr | **Construir sobre lo propio** | R1 ya lo excluye (C5) |
 | Un volumen de cuatro cifras es un año, no un ordinal | Las dos | **Adaptar** (enmienda E1) | El parser de ZascArr lee «v2016» y «Vol 2016» como volumen 2016: con la especificación actual, frenaría una serie `volume = 2` correcta. Ellas lo comparan con el año; aquí se propone **no compararlo**, que deja el comportamiento de hoy. En la captura hay 0 casos entre 2.210 vinculados con volumen declarado |
-| «Tomo» no es el volumen de una serie | Kapowarr no lo reconoce (según lo leído) | **Mejorar** (enmienda E2) | Una carpeta «Serie Tomo 2» suele ser un tomo. La carpeta de §5 hoy lo cuenta como volumen. En la captura, 0 archivos dependen de una carpeta así y A sigue frenando 51. El criterio de mejora es una prueba: no frena |
+| «Tomo» no es el volumen de una serie | Kapowarr no lo reconoce (según lo leído) | **Mejorar** (enmienda E2) | Una carpeta «Serie Tomo 2» suele ser un tomo. La especificación aprobada lo cuenta hoy como volumen. En la captura, 0 archivos dependen de una carpeta así y A sigue frenando 51. El criterio de mejora es una prueba: no frena |
 | El año puede rescatar un volumen que no coincide | Las dos | **Descartar** por ahora | Con año de carpeta o del nombre, A sigue frenando 51: no cambia ningún caso medido. El año del nombre es el de la grapa, no el de inicio (BL-VINC1 §5.3). Sin ningún caso, añadiría una vía de enlace sin prueba |
 | Serie sin volumen = vol. 1 | Mylar3 | **Descartar** | Frenaría 601 enlaces: los 80 erróneos y **521 no erróneos** |
 | Más permisivo si solo hay una serie con ese título | Mylar3 | **Descartar** | Es justo el fallo medido: una única candidata se enlaza aunque el volumen contradiga |
@@ -64,7 +64,7 @@ Puntuación de 1 a 5. Es un **juicio** sobre lo leído, no una medición, y comp
 | Adaptabilidad al stack y al modelo (10) | 5 | 3 | 2 |
 | Mantenimiento de la referencia (5) | 5 | 4 | 3 |
 | Lock-in y coste de salida (5) | 5 | 5 | 5 |
-| **Total (sobre 500)** | **450** | **395** | **345** |
+| **Total (sobre 500)** | **445** | **395** | **350** |
 
 La columna de Mylar3 cubre más porque con «vol. 1 por defecto» frena los 80, a costa de 521 no erróneos.
 
