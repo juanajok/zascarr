@@ -183,6 +183,33 @@ async def test_colision_entre_lecturas_no_firma_ninguno_pg(entorno, monkeypatch)
     assert "Flash 03 (1987).cbz" in respuesta.text
 
 
+async def test_propuesto_que_cae_a_otra_pagina_conserva_fila_pg(entorno, monkeypatch):
+    serie = await serie_de_prueba(entorno)
+    await archivos(entorno, *(f"Flash {i:03d} (1987).cbz" for i in range(1, 101)))
+    original = asistente_vinculacion.VistaPreviaDeVinculacion.previsualizar
+    llamadas = 0
+
+    async def agregar_al_principio(self, *args, **kwargs):
+        nonlocal llamadas
+        resultado = await original(self, *args, **kwargs)
+        llamadas += 1
+        if llamadas == 1:
+            await archivos(entorno, "AAA Flash 00 (1987).cbz")
+        return resultado
+
+    monkeypatch.setattr(
+        asistente_vinculacion.VistaPreviaDeVinculacion, "previsualizar", agregar_al_principio
+    )
+    async with cliente() as c:
+        respuesta = await c.get(
+            RUTA, params={"clave": CLAVE, "series_id": str(serie), "preparar": 1}
+        )
+    assert llamadas == 2
+    assert 'name="token"' not in respuesta.text
+    assert "Esta carpeta ocupa varias páginas" in respuesta.text
+    assert "Flash 100 (1987).cbz" in respuesta.text
+
+
 async def test_grupo_desaparece_entre_lecturas_no_confirma_pg(entorno, monkeypatch):
     serie = await serie_de_prueba(entorno)
     ids = await archivos(entorno, "Flash 01 (1987).cbz")
