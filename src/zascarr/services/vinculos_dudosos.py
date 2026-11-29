@@ -43,6 +43,7 @@ from zascarr.core.matcher import (
     _anio_de_carpeta,
     _volumen_en_carpeta,
 )
+from zascarr.core.volumen import base_titulo, habla_de, normalizar, volumen_explicito
 from zascarr.models import File, ImportRun, Issue, Series
 from zascarr.services import tareas
 from zascarr.utils.naming import clave_de_coleccion, es_titulo_de_anual
@@ -51,12 +52,6 @@ logger = structlog.get_logger()
 
 KIND = "vinculos_dudosos"
 ORIGEN_MANUAL = "manual"
-
-#: El volumen en un título o una carpeta («Vol. 3», «Volume 2», «v2», «Tomo 1»).
-_VOLUMEN = re.compile(r"\b(?:vol(?:ume|umen)?|v|tomo)\.?\s*(\d+)\b", re.IGNORECASE)
-#: Lo mismo, hasta el final: para comparar títulos sin su volumen (R6).
-_VOLUMEN_HASTA_EL_FINAL = re.compile(r"\b(?:vol(?:ume|umen)?|v|tomo)\.?\s*\d+\b.*$", re.IGNORECASE)
-
 
 # ── Datos ──
 
@@ -73,10 +68,7 @@ class Ficha:
     @property
     def volumen_explicito(self) -> int | None:
         """`Series.volume` o el del título («Batman Vol 1»). Nunca la mayoría de sus archivos (R4)."""
-        if self.volumen is not None:
-            return self.volumen
-        m = _VOLUMEN.search(self.titulo or "")
-        return int(m.group(1)) if m else None
+        return volumen_explicito(self.volumen, self.titulo)
 
     @property
     def anual(self) -> bool:
@@ -217,23 +209,6 @@ class Informe:
 def _sin_ceros(numero: str | None) -> str:
     n = (numero or "").strip()
     return n.lstrip("0") or ("0" if n else "")
-
-
-def normalizar(texto: str | None) -> str:
-    t = unicodedata.normalize("NFKD", texto or "").encode("ascii", "ignore").decode().lower()
-    t = re.sub(r"\(.*?\)|\[.*?\]", " ", t)
-    return re.sub(r"[^a-z0-9]+", " ", t).strip()
-
-
-def base_titulo(texto: str | None) -> str:
-    """El título sin el volumen (ni lo que le sigue), los paréntesis ni los corchetes, normalizado."""
-    return normalizar(_VOLUMEN_HASTA_EL_FINAL.sub("", texto or ""))
-
-
-def habla_de(nombre_carpeta: str, titulo: str) -> bool:
-    """R6: el título de la carpeta habla de la serie si uno empieza por el otro."""
-    bc, bs = base_titulo(nombre_carpeta), base_titulo(titulo)
-    return bool(bc and bs and (bc.startswith(bs) or bs.startswith(bc)))
 
 
 def volumen_declarado(a: Archivo, titulo: str) -> int | None:

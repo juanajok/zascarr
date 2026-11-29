@@ -358,6 +358,9 @@ class ParsedComicName:
     # la serie — solo informa qué `Issue.format` corresponde al confirmar
     # la asignación, y qué no debe contar como grapa suelta en los huecos.
     edition_kind: str | None = None
+    #: BL-MATCH1: el número del archivo salió de su marcador de volumen («Serie Tomo 2»), así que
+    #: ese `volume` no es el volumen de la serie.
+    volumen_es_el_numero: bool = False
 
 
 #: Marcador de volumen con su número («Vol 02», «Vol. 2», «Volumen 2», «Volume 2», «v2»,
@@ -891,6 +894,7 @@ def parse_comic_filename(
         # el "2" del volumen ahí habría sido fabricar una identidad falsa
         # para tapar el hueco, exactamente lo que este proyecto evita.
         result.issue_number = str(result.volume)
+        result.volumen_es_el_numero = True
         # Desde que se quitó el volumen `working` no ha cambiado (no se encontró otro número).
         working = working[:posicion_volumen] + _MARCA_DE_TOMO + working[posicion_volumen:]
         numero_de_marcador = True

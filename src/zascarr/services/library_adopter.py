@@ -77,6 +77,7 @@ from zascarr.services.importer import (
     _fichero_de_la_fila_existe,
     _reenlazar_fila,
     _triage_and_match,
+    anotar_motivo_de_guarda,
     serialize_candidates,
 )
 from zascarr.services.raices import FotoDeRaices, es_componente_de, raiz_de
@@ -784,7 +785,8 @@ class LibraryAdopter:
             fila.metadata_ = meta
             return
 
-        fila.metadata_ = meta
+        # BL-MATCH1: el motivo de la guarda va y viene con la clasificación; el protegido no cambia.
+        fila.metadata_ = anotar_motivo_de_guarda(meta, result.motivo_revision)
         if is_unsorted:
             if fila.issue_id is not None:
                 fila.issue_id = None
@@ -1053,6 +1055,7 @@ class LibraryAdopter:
             "adopted": True,
             "candidates": serialize_candidates(result.candidates),
         }
+        metadata = anotar_motivo_de_guarda(metadata, result.motivo_revision)
         if outcome.cohorte_explicacion:
             metadata["cohorte"] = outcome.cohorte_explicacion
         if outcome.edition_kind:
