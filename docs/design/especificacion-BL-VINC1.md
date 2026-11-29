@@ -2,6 +2,8 @@
 
 > **Estado:** **aprobada por el PO el 2026-11-27** (versión `2e6c22a0`), con D1–D5 según la propuesta de §7.
 > Siguen SDD + TDD: pruebas en rojo, implementación mínima y refactor.
+> **Hecha:** fusionada en #1340 (`abaffb7b`), **aceptada en la Pi el 2026-11-29** y con los grupos revisados por
+> el PO (resultado al final de §6).
 > **Origen:** el [embudo del 2026-11-26](embudo-parser-matcher-2026-11-26.md) destapó vínculos guardados que
 > parecen mal hechos (§2.1: 22 grapas de Green Lantern Corps en Green Lantern) y BL-PARSE2 dejó otros dos
 > grupos «a revisar por el PO» ([§5](especificacion-BL-PARSE2.md)). El PO preguntó si un algoritmo
@@ -449,6 +451,24 @@ Además, revisas los lotes en el bloque, en el navegador. Se anotan las dos prop
 del archivo y con R4b por separado: la proporción que merece revisión de las señales del archivo tiene que ser
 **≥ 90 %** (hoy, 94,8 % según la clasificación provisional). R4b se anota **por serie** (hoy, 6 de 6
 merecen revisión) y no tiene umbral por archivo: es una pista sobre la serie.
+
+**Resultado (2026-11-29, código `abaffb7b` desplegado en la Pi).** Script de solo lectura (`READ ONLY` y
+`ROLLBACK`) que llama al servicio desplegado, sobre 4.506 archivos vinculados:
+
+| Criterio | Resultado |
+|---|---|
+| Los 128 archivos concretos, por id | **PASS**: los 128 marcados, ninguno con el vínculo cambiado desde la captura |
+| 76 en un lote y 52 como evidencia de su serie | **PASS** |
+| Las 6 series de R4b, cada una una vez, con su desglose | **PASS**: 6 series, 14 líneas de desglose, 263 archivos |
+| Orden de lectura: ninguna grapa marcada solo por R2 | **PASS**: en 10 el matcher elige otra serie y ninguna se marca por R2 |
+| Green Lantern Corps, el primer lote y con destino; ningún otro destino | **PASS**: 22 archivos, dos motivos y el chip de R4b; único lote con destino de los 16 |
+| 0 cambios en vínculos (conjunto de pares) | **PASS**: 5.099 pares idénticos antes y después |
+| Menos de 60 s | **PASS**: 21,0 s en el script y 20,3 s en la búsqueda lanzada desde Duplicados |
+| El informe se guarda y se ve | **PASS**: el que lanzó el PO tiene las mismas cifras y los mismos archivos que una búsqueda posterior |
+| Revisión del PO: ≥ 90 % de lo marcado por señales del archivo merece revisión | **PASS**: el PO confirmó que al menos 105 de los 116 la merecen; no se anotó el recuento exacto ni la clasificación archivo a archivo |
+
+La proporción exacta de erróneos y de los que merecen revisión sigue siendo la provisional de §5: la revisión del
+PO solo confirmó el umbral. Esta historia no corrigió ningún vínculo.
 
 ## 7. Decisiones para el PO y seguimiento
 
