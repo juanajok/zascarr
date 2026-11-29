@@ -67,6 +67,388 @@ async def test_abrir_prepara_solo_los_claros_y_no_escribe(entorno):
     assert huella_disco(entorno.lib) == disco
 
 
+async def test_carpeta_crece_a_101_entre_lecturas_no_prepara_pg(entorno, monkeypatch):
+    serie = await serie_de_prueba(entorno)
+    await archivos(entorno, *(f"Flash {i:03d} (1987).cbz" for i in range(1, 101)))
+    original = asistente_vinculacion.VistaPreviaDeVinculacion.previsualizar
+    llamadas = 0
+
+    async def agregar_archivo(self, *args, **kwargs):
+        nonlocal llamadas
+        resultado = await original(self, *args, **kwargs)
+        llamadas += 1
+        if llamadas == 1:
+            await archivos(entorno, "ZZ Flash 01 (1987).cbz")
+        return resultado
+
+    monkeypatch.setattr(
+        asistente_vinculacion.VistaPreviaDeVinculacion, "previsualizar", agregar_archivo
+    )
+    async with cliente() as c:
+        respuesta = await c.get(
+            RUTA, params={"clave": CLAVE, "series_id": str(serie), "preparar": 1}
+        )
+    assert llamadas == 2
+    assert 'name="token"' not in respuesta.text
+    assert "Esta carpeta ocupa varias páginas" in respuesta.text
+
+
+async def test_cambio_de_snapshot_editorial_no_se_firma_pg(entorno, monkeypatch):
+    import json
+
+    from sqlalchemy import select
+
+    from zascarr.models import Series
+    from zascarr.services.vinculacion_previa import VistaPreviaDeVinculacion
+
+    serie = await serie_de_prueba(entorno)
+    iid = await sembrar_issue(entorno.banco, serie, "1")
+    ids = await archivos(entorno, "Flash 01 (1987).cbz", "Flash 02 (1987).cbz")
+    fid = ids["Flash 01 (1987).cbz"]
+    estable = str(ids["Flash 02 (1987).cbz"])
+
+    async def guardar_eleccion(s):
+        obj = (await s.execute(select(Series).where(Series.id == serie))).scalar_one()
+        servicio = VistaPreviaDeVinculacion(s, secret=SECRETO, biblioteca=entorno.lib)
+        candidata = (await servicio._candidatas(obj, "1"))[0]
+        eleccion = json.dumps({"issue_id": str(iid), "snapshot": candidata.snapshot})
+        await s.execute(
+            text("UPDATE files SET metadata = jsonb_set(metadata, '{publicacion_identificada}', "
+                 "CAST(:eleccion AS jsonb)) WHERE id=:fid"),
+            {"eleccion": eleccion, "fid": fid},
+        )
+
+    async with entorno.banco.fabrica() as s:
+        await guardar_eleccion(s)
+        await s.commit()
+    original = VistaPreviaDeVinculacion.previsualizar
+    llamadas = 0
+
+    async def cambiar_publicacion(self, *args, **kwargs):
+        nonlocal llamadas
+        resultado = await original(self, *args, **kwargs)
+        llamadas += 1
+        if llamadas == 1:
+            async with entorno.banco.fabrica() as s:
+                await s.execute(text("UPDATE issues SET volume=2 WHERE id=:iid"), {"iid": iid})
+                await guardar_eleccion(s)
+                await s.commit()
+        return resultado
+
+    monkeypatch.setattr(VistaPreviaDeVinculacion, "previsualizar", cambiar_publicacion)
+    async with cliente() as c:
+        respuesta = await c.get(
+            RUTA, params={"clave": CLAVE, "series_id": str(serie), "preparar": 1}
+        )
+    assert llamadas == 2
+    assert "cambió durante la preparación" in respuesta.text
+    coincidencia = re.search(r'name="token" value="([^\"]+)"', respuesta.text)
+    assert coincidencia
+    firmado = verificar_token_vinculacion(html.unescape(coincidencia.group(1)), SECRETO)
+    assert [a.id for a in firmado.archivos] == [estable]
+
+
+async def test_colision_entre_lecturas_no_firma_ninguno_pg(entorno, monkeypatch):
+    serie = await serie_de_prueba(entorno)
+    ids = await archivos(entorno, "Flash 01 (1987).cbz", "Flash 03 (1987).cbz")
+    fid = ids["Flash 01 (1987).cbz"]
+    nueva_ruta = entorno.lib / "Comics/Flash (1987)/Flash 3 (1987).cbz"
+    nueva_ruta.write_bytes(b"archivo sintetico de prueba")
+    original = asistente_vinculacion.VistaPreviaDeVinculacion.previsualizar
+    llamadas = 0
+
+    async def provocar_colision(self, *args, **kwargs):
+        nonlocal llamadas
+        resultado = await original(self, *args, **kwargs)
+        llamadas += 1
+        if llamadas == 1:
+            async with entorno.banco.fabrica() as s:
+                await s.execute(
+                    text("UPDATE files SET file_name=:nombre, file_path=:ruta WHERE id=:fid"),
+                    {"nombre": nueva_ruta.name, "ruta": str(nueva_ruta), "fid": fid},
+                )
+                await s.commit()
+        return resultado
+
+    monkeypatch.setattr(
+        asistente_vinculacion.VistaPreviaDeVinculacion, "previsualizar", provocar_colision
+    )
+    async with cliente() as c:
+        respuesta = await c.get(
+            RUTA, params={"clave": CLAVE, "series_id": str(serie), "preparar": 1}
+        )
+    assert llamadas == 2
+    assert 'name="token"' not in respuesta.text
+    assert "Flash 3 (1987).cbz" in respuesta.text
+    assert "Flash 03 (1987).cbz" in respuesta.text
+
+
+async def test_grupo_desaparece_entre_lecturas_no_confirma_pg(entorno, monkeypatch):
+    serie = await serie_de_prueba(entorno)
+    ids = await archivos(entorno, "Flash 01 (1987).cbz")
+    fid = ids["Flash 01 (1987).cbz"]
+    original = asistente_vinculacion.VistaPreviaDeVinculacion.previsualizar
+    llamadas = 0
+
+    async def retirar_unico(self, *args, **kwargs):
+        nonlocal llamadas
+        resultado = await original(self, *args, **kwargs)
+        llamadas += 1
+        if llamadas == 1:
+            async with entorno.banco.fabrica() as s:
+                await s.execute(
+                    text("UPDATE files SET review_dismissed=true WHERE id=:fid"), {"fid": fid}
+                )
+                await s.commit()
+        return resultado
+
+    monkeypatch.setattr(
+        asistente_vinculacion.VistaPreviaDeVinculacion, "previsualizar", retirar_unico
+    )
+    async with cliente() as c:
+        respuesta = await c.get(
+            RUTA, params={"clave": CLAVE, "series_id": str(serie), "preparar": 1}
+        )
+    assert llamadas == 1  # la segunda evaluación falla antes de volver del servicio
+    assert 'name="token"' not in respuesta.text
+    assert "No se pudo" in respuesta.text or "ya no" in respuesta.text
+
+
+async def test_desaparecido_conserva_fila_y_candidato_estable_pg(entorno, monkeypatch):
+    serie = await serie_de_prueba(entorno)
+    ids = await archivos(entorno, "Flash 01 (1987).cbz", "Flash 03 (1987).cbz")
+    fid = ids["Flash 01 (1987).cbz"]
+    estable = str(ids["Flash 03 (1987).cbz"])
+    original = asistente_vinculacion.VistaPreviaDeVinculacion.previsualizar
+    llamadas = 0
+
+    async def retirar_del_grupo(self, *args, **kwargs):
+        nonlocal llamadas
+        resultado = await original(self, *args, **kwargs)
+        llamadas += 1
+        if llamadas == 1:
+            async with entorno.banco.fabrica() as s:
+                await s.execute(
+                    text("UPDATE files SET review_dismissed=true WHERE id=:fid"), {"fid": fid}
+                )
+                await s.commit()
+        return resultado
+
+    monkeypatch.setattr(
+        asistente_vinculacion.VistaPreviaDeVinculacion, "previsualizar", retirar_del_grupo
+    )
+    async with cliente() as c:
+        respuesta = await c.get(
+            RUTA, params={"clave": CLAVE, "series_id": str(serie), "preparar": 1}
+        )
+    assert llamadas == 2
+    assert "Flash 01 (1987).cbz" in respuesta.text
+    assert "salió de esta carpeta" in respuesta.text
+    assert 'aria-label="Revisar Flash 01 (1987).cbz"' not in respuesta.text
+    assert f'name="numero:{fid}"' not in respuesta.text
+    coincidencia = re.search(r'name="token" value="([^\"]+)"', respuesta.text)
+    assert coincidencia
+    firmado = verificar_token_vinculacion(html.unescape(coincidencia.group(1)), SECRETO)
+    assert [a.id for a in firmado.archivos] == [estable]
+
+    class CamposFormulario(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.en_formulario = False
+            self.campos = []
+
+        def handle_starttag(self, tag, attrs):
+            datos = dict(attrs)
+            if tag == "form" and datos.get("id") == "vinculacion-form":
+                self.en_formulario = True
+            elif self.en_formulario and tag == "input" and datos.get("name"):
+                self.campos.append((datos["name"], datos.get("value", "")))
+
+        def handle_endtag(self, tag):
+            if tag == "form" and self.en_formulario:
+                self.en_formulario = False
+
+    from urllib.parse import urlencode
+
+    formulario = CamposFormulario()
+    formulario.feed(respuesta.text)
+    async with cliente() as c:
+        editor = await c.post(
+            RUTA + "/revisar", content=urlencode(formulario.campos),
+            headers={"Content-Type": "application/x-www-form-urlencoded", "HX-Request": "true"},
+        )
+    assert "Borrador descartado" not in editor.text
+    assert "Flash 03 (1987).cbz" in editor.text
+    assert re.search(rf'name="marcar" value="{estable}" checked', editor.text)
+    assert 'name="token"' not in editor.text
+
+
+async def test_cambio_selectivo_conserva_el_candidato_estable_pg(entorno, monkeypatch):
+    serie = await serie_de_prueba(entorno)
+    ids = await archivos(entorno, "Flash 01 (1987).cbz", "Flash 03 (1987).cbz")
+    fid = ids["Flash 01 (1987).cbz"]
+    estable = str(ids["Flash 03 (1987).cbz"])
+    nueva_ruta = entorno.lib / "Comics/Flash (1987)/Flash 02 (1987).cbz"
+    nueva_ruta.write_bytes(b"archivo sintetico de prueba")
+    original = asistente_vinculacion.VistaPreviaDeVinculacion.previsualizar
+    llamadas = 0
+
+    async def intercalar_cambio(self, *args, **kwargs):
+        nonlocal llamadas
+        resultado = await original(self, *args, **kwargs)
+        llamadas += 1
+        if llamadas == 1:
+            async with entorno.banco.fabrica() as s:
+                await s.execute(
+                    text("UPDATE files SET file_name=:nombre, file_path=:ruta WHERE id=:fid"),
+                    {"nombre": nueva_ruta.name, "ruta": str(nueva_ruta), "fid": fid},
+                )
+                await s.commit()
+        return resultado
+
+    monkeypatch.setattr(
+        asistente_vinculacion.VistaPreviaDeVinculacion, "previsualizar", intercalar_cambio
+    )
+    async with cliente() as c:
+        respuesta = await c.get(
+            RUTA, params={"clave": CLAVE, "series_id": str(serie), "preparar": 1}
+        )
+    assert llamadas == 2
+    assert "Flash 02 (1987).cbz" in respuesta.text
+    assert "cambió" in respuesta.text
+    coincidencia = re.search(r'name="token" value="([^\"]+)"', respuesta.text)
+    assert coincidencia
+    firmado = verificar_token_vinculacion(html.unescape(coincidencia.group(1)), SECRETO)
+    assert [a.id for a in firmado.archivos] == [estable]
+
+
+async def test_cambio_de_stat_entre_lecturas_bloquea_confirmacion_pg(entorno, monkeypatch):
+    serie = await serie_de_prueba(entorno)
+    await archivos(entorno, "Flash 01 (1987).cbz")
+    ruta = entorno.lib / "Comics/Flash (1987)/Flash 01 (1987).cbz"
+    original = asistente_vinculacion.VistaPreviaDeVinculacion.previsualizar
+    llamadas = 0
+
+    async def intercalar_cambio(self, *args, **kwargs):
+        nonlocal llamadas
+        resultado = await original(self, *args, **kwargs)
+        llamadas += 1
+        if llamadas == 1:
+            ruta.write_bytes(b"contenido sintetico nuevo y de distinto tamano")
+        return resultado
+
+    monkeypatch.setattr(
+        asistente_vinculacion.VistaPreviaDeVinculacion, "previsualizar", intercalar_cambio
+    )
+    async with cliente() as c:
+        respuesta = await c.get(
+            RUTA, params={"clave": CLAVE, "series_id": str(serie), "preparar": 1}
+        )
+    assert llamadas == 2
+    assert 'name="token"' not in respuesta.text
+    assert "cambió durante la preparación" in respuesta.text
+
+
+async def test_cambio_de_numero_entre_lecturas_bloquea_confirmacion_pg(entorno, monkeypatch):
+    serie = await serie_de_prueba(entorno)
+    ids = await archivos(entorno, "Flash 01 (1987).cbz")
+    fid = ids["Flash 01 (1987).cbz"]
+    nueva_ruta = entorno.lib / "Comics/Flash (1987)/Flash 02 (1987).cbz"
+    nueva_ruta.write_bytes(b"archivo sintetico de prueba")
+    original = asistente_vinculacion.VistaPreviaDeVinculacion.previsualizar
+    llamadas = 0
+
+    async def intercalar_cambio(self, *args, **kwargs):
+        nonlocal llamadas
+        resultado = await original(self, *args, **kwargs)
+        llamadas += 1
+        if llamadas == 1:
+            async with entorno.banco.fabrica() as s:
+                await s.execute(
+                    text("UPDATE files SET file_name=:nombre, file_path=:ruta WHERE id=:fid"),
+                    {"nombre": nueva_ruta.name, "ruta": str(nueva_ruta), "fid": fid},
+                )
+                await s.commit()
+        return resultado
+
+    monkeypatch.setattr(
+        asistente_vinculacion.VistaPreviaDeVinculacion, "previsualizar", intercalar_cambio
+    )
+    async with cliente() as c:
+        respuesta = await c.get(
+            RUTA, params={"clave": CLAVE, "series_id": str(serie), "preparar": 1}
+        )
+    assert llamadas == 2
+    assert 'name="token"' not in respuesta.text
+    assert "cambió durante la preparación" in respuesta.text
+
+
+async def test_fallo_de_descarte_no_borra_borrador_real(entorno, monkeypatch):
+    from urllib.parse import urlencode
+
+    serie = await serie_de_prueba(entorno)
+    ids = await archivos(entorno, "Flash 01 (1987).cbz")
+    fid = str(ids["Flash 01 (1987).cbz"])
+    headers = {"Content-Type": "application/x-www-form-urlencoded", "HX-Request": "true"}
+    async with cliente() as c:
+        guardado = await c.post(
+            RUTA + "/guardar",
+            content=urlencode({"clave": CLAVE, "series_id": str(serie), "cursor_actual": "inicio",
+                               "marcar": fid, "salir": "0"}),
+            headers=headers,
+        )
+        assert guardado.status_code == 200
+        async with entorno.banco.fabrica() as s:
+            antes = (await s.execute(text("SELECT count(*) FROM revision_borradores"))).scalar_one()
+        assert antes == 1
+
+        async def fallo(self, **kwargs):
+            raise RuntimeError("fallo simulado")
+
+        monkeypatch.setattr(asistente_vinculacion.BorradoresRevision, "borrar", fallo)
+        respuesta = await c.post(
+            RUTA + "/descartar", content=urlencode({"clave": CLAVE, "series_id": str(serie)}),
+            headers=headers,
+        )
+    assert "No se pudo descartar" in respuesta.text
+    assert "Borrador descartado." not in respuesta.text
+    assert 'name="token"' not in respuesta.text
+    async with entorno.banco.fabrica() as s:
+        total = (await s.execute(text("SELECT count(*) FROM revision_borradores"))).scalar_one()
+        assert total == antes
+
+
+async def test_propuestos_manipulado_no_altera_el_contenido_del_token_real(entorno):
+    import json
+    from urllib.parse import urlencode
+    from uuid import uuid4
+
+    serie = await serie_de_prueba(entorno)
+    ids = await archivos(entorno, "Flash 01 (1987).cbz", "Flash 02 (1987).cbz")
+    elegido = str(ids["Flash 01 (1987).cbz"])
+    otro = str(ids["Flash 02 (1987).cbz"])
+    base = [
+        ("clave", CLAVE),
+        ("series_id", str(serie)),
+        ("cursor_actual", "inicio"),
+        ("vista", "resumen"),
+        ("marcar", elegido),
+    ]
+    headers = {"Content-Type": "application/x-www-form-urlencoded", "HX-Request": "true"}
+    async with cliente() as c:
+        for propuestos in ([], [otro, str(uuid4())]):
+            respuesta = await c.post(
+                RUTA + "/revisar",
+                content=urlencode(base + [("propuestos", json.dumps(propuestos))]),
+                headers=headers,
+            )
+            assert respuesta.status_code == 200
+            coincidencia = re.search(r'name="token" value="([^"]+)"', respuesta.text)
+            assert coincidencia
+            firmado = verificar_token_vinculacion(html.unescape(coincidencia.group(1)), SECRETO)
+            assert [(a.id, a.numero) for a in firmado.archivos] == [(elegido, "1")]
+
+
 async def test_marcado_explicito_excluye_repetidos_y_confirma_solo_al_actualizar(entorno):
     from urllib.parse import urlencode
 

@@ -24,8 +24,11 @@ def contexto(monkeypatch):
         "multipagina": False,
         "borrador": None,
         "cambio": False,
+        "cambio_numero": False,
+        "conflicto_final": False,
         "sin_candidatos": False,
         "destino_elegido": False,
+        "candidata_no_elegible": False,
         "vacio": False,
         "numeros_recibidos": [],
     }
@@ -40,7 +43,8 @@ def contexto(monkeypatch):
             pass
 
         async def previsualizar(
-            self, clave, series_id, *, numeros=None, marcados=None, cursor=None
+            self, clave, series_id, *, numeros=None, marcados=None, cursor=None,
+            propuesta_original=None,
         ):
             marcados = marcados or set()
             llamadas.append(set(marcados))
@@ -49,7 +53,7 @@ def contexto(monkeypatch):
             fila = SimpleNamespace(
                 id=fid,
                 nombre="Flash 01.cbz",
-                numero="1",
+                numero="2" if opciones["cambio_numero"] and marcados else "1",
                 numero_origen="nombre",
                 numero_del_nombre="1",
                 marcable=valido,
@@ -65,9 +69,21 @@ def contexto(monkeypatch):
                 motivos=[],
                 ruta_actual="Flash/Flash 01.cbz",
                 fuera_de_la_biblioteca=False,
-                candidatas=[],
+                candidatas=(
+                    [SimpleNamespace(elegible=False, motivo="No se puede elegir esta publicación")]
+                    if opciones["candidata_no_elegible"] else []
+                ),
                 ocupante=None,
             )
+            cambiado = bool(propuesta_original and (opciones["cambio_numero"]
+                             or opciones["conflicto_final"]))
+            if cambiado:
+                fila.marcado = False
+                fila.marcable = False
+                fila.incluido_en_token = False
+                fila.texto = (
+                    "El archivo o su destino cambió durante la preparación. Revísalo de nuevo."
+                )
             return SimpleNamespace(
                 clave=clave,
                 serie=SimpleNamespace(series_id=serie, titulo="Flash", anio=1987),
@@ -82,8 +98,10 @@ def contexto(monkeypatch):
                     maximo=100,
                 ),
                 archivos=[] if opciones["vacio"] else [fila],
-                avisos_de_grupo=[],
-                token="firma" if marcados and valido and not opciones["vacio"] else None,
+                avisos_de_grupo=([SimpleNamespace(severidad="conflicto", texto="Conflicto")]
+                                  if opciones["conflicto_final"] and marcados else []),
+                token=("firma" if marcados and valido and not opciones["vacio"] and not cambiado
+                       else None),
                 motivo_sin_token="Sin marcar",
                 totales=SimpleNamespace(
                     marcados=len(marcados), a_vincular=len(marcados), marcados_bloqueados=0
@@ -102,6 +120,71 @@ def contexto(monkeypatch):
     app.dependency_overrides[get_db] = lambda: None
     with TestClient(app) as cliente:
         yield cliente, fid, serie, llamadas, opciones
+
+
+@pytest.mark.parametrize("fallo", ["borrar", "commit"])
+def test_error_al_descartar_borrador_no_anuncia_exito(contexto, monkeypatch, fallo):
+    from unittest.mock import AsyncMock
+
+    cliente, _, serie, _, _ = contexto
+    db = SimpleNamespace(
+        rollback=AsyncMock(),
+        commit=AsyncMock(side_effect=RuntimeError("fallo simulado") if fallo == "commit" else None),
+    )
+    cliente.app.dependency_overrides[get_db] = lambda: db
+
+    class FalloAlBorrar:
+        def __init__(self, db):
+            pass
+
+        async def borrar(self, **kwargs):
+            if fallo == "borrar":
+                raise RuntimeError("fallo simulado")
+
+    monkeypatch.setattr(web, "BorradoresRevision", FalloAlBorrar)
+    respuesta = cliente.post(
+        web.RUTA + "/descartar", data={"clave": "Flash", "series_id": serie},
+        headers={"HX-Request": "true"},
+    )
+    assert "Borrador descartado." not in respuesta.text
+    assert "No se pudo descartar" in respuesta.text
+    assert 'name="token"' not in respuesta.text
+    db.rollback.assert_awaited_once()
+
+
+def test_guardar_conserva_grupo_de_propuesto_retirado(contexto, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    cliente, fid, serie, _, _ = contexto
+    db = SimpleNamespace(commit=AsyncMock())
+    cliente.app.dependency_overrides[get_db] = lambda: db
+
+    class BorradorSimulado:
+        def __init__(self, db):
+            pass
+
+        async def guardar(self, **kwargs):
+            return SimpleNamespace(total_marcados=0)
+
+    monkeypatch.setattr(web, "BorradoresRevision", BorradorSimulado)
+    respuesta = cliente.post(
+        web.RUTA + "/guardar",
+        data={"clave": "Flash", "series_id": serie, "cursor_actual": "inicio",
+              "propuestos": f'["{fid}"]', "salir": "0"},
+        headers={"HX-Request": "true"},
+    )
+    assert "Borrador guardado" in respuesta.text
+    assert "Fuera de esta vinculación" in respuesta.text
+    assert 'name="token"' not in respuesta.text
+
+
+def test_publicacion_no_elegible_permite_revisar_numero(contexto):
+    cliente, fid, serie, _, opciones = contexto
+    opciones["candidata_no_elegible"] = True
+    respuesta = cliente.get(web.RUTA, params={"clave": "Flash", "series_id": serie})
+    assert "No se puede elegir esta publicación" in respuesta.text
+    assert 'aria-label="Revisar Flash 01.cbz"' in respuesta.text
+    assert f'value="{fid}"' in respuesta.text
 
 
 def test_abrir_sin_preparar_no_marca_automaticamente(contexto):
@@ -327,6 +410,24 @@ def test_propuestos_manipulado_no_decide_que_se_firma(contexto):
     assert 'name="token" value="firma"' in uno.text
     assert 'name="token" value="firma"' in otro.text
     assert "Fuera de esta vinculación" not in otro.text
+
+
+def test_conflicto_de_grupo_entre_evaluaciones_no_se_firma(contexto):
+    cliente, fid, serie, llamadas, opciones = contexto
+    opciones["conflicto_final"] = True
+    respuesta = cliente.get(web.RUTA, params={"clave": "Flash", "series_id": serie, "preparar": 1})
+    assert llamadas == [set(), {fid}]
+    assert 'name="token"' not in respuesta.text
+    assert "cambi" in respuesta.text.lower()
+
+
+def test_cambio_de_numero_entre_evaluaciones_no_se_firma(contexto):
+    cliente, fid, serie, llamadas, opciones = contexto
+    opciones["cambio_numero"] = True
+    respuesta = cliente.get(web.RUTA, params={"clave": "Flash", "series_id": serie, "preparar": 1})
+    assert llamadas == [set(), {fid}]
+    assert 'name="token"' not in respuesta.text
+    assert "cambi" in respuesta.text.lower()
 
 
 def test_la_propuesta_refleja_la_segunda_evaluacion(contexto):
