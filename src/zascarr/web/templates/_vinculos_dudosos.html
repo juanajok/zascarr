@@ -4,7 +4,7 @@
          {% if estado_busqueda.en_curso %}hx-get="/ui/auditoria/vinculos-dudosos" hx-trigger="every 5s"
          hx-target="#vinculos-dudosos" hx-swap="outerHTML"{% endif %}>
   <h2 id="vinculos-titulo" class="seccion">Vínculos dudosos</h2>
-  <p class="subtitle">Archivos que están en una serie, pero cuyo nombre o carpeta apuntan a otra.</p>
+  <p>Archivos que están en una serie, pero cuyo nombre o carpeta apuntan a otra.</p>
 
   <form class="audit-lanzar" hx-post="/ui/auditoria/vinculos-dudosos"
         hx-target="#vinculos-dudosos" hx-swap="outerHTML" hx-disable="find button">

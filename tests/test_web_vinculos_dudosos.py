@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import re
 from datetime import datetime, timezone
+from pathlib import Path
 
 import httpx
 import pytest
@@ -170,3 +171,19 @@ async def test_vocabulario_del_glosario(monkeypatch):
     texto = _texto(r.text).lower()
     for prohibida in ("colección", "registro", "token", "lote", "ficha", "matcher", "auditoría"):
         assert prohibida not in texto, prohibida
+
+
+def test_una_ruta_larga_no_ensancha_la_pagina_en_el_movil():
+    """Visto en el navegador a 375 px: la cabecera de grupo con una ruta larga desbordaba (351 → 404 px)."""
+    css = Path(__file__).resolve().parents[1].joinpath("src/zascarr/static/web.css").read_text(encoding="utf-8")
+    regla = re.search(r"\.vinculo-grupo\s*\{([^}]*)\}", css)
+    assert regla and "overflow-wrap: anywhere" in regla.group(1) and "min-width: 0" in regla.group(1)
+
+
+@pytest.mark.asyncio
+async def test_la_frase_de_entrada_no_se_monta_sobre_el_rotulo(monkeypatch):
+    """`.subtitle` tiene margen negativo pensado para el `h1`: bajo un `h2` de sección, se pegaba."""
+    _con_informe(monkeypatch, None)
+    async with cliente() as c:
+        html = (await c.get(RUTA)).text
+    assert 'class="subtitle"' not in html
