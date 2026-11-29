@@ -1,6 +1,7 @@
 # Especificación BL-MATCH1 — Guarda de volumen del matcher
 
-> **Estado:** **aprobada por el PO el 2026-11-30**, con D1–D4 según la propuesta de §7.
+> **Estado:** **aprobada por el PO el 2026-11-30**, con D1–D4 según la propuesta de §7 y las enmiendas E1 y E2
+> del [benchmark](benchmark-BL-MATCH1-guarda-volumen.md).
 > **Origen:** [BL-VINC1](especificacion-BL-VINC1.md) §5.4 y §7: el matcher de hoy volvería a hacer 80 de los
 > 161 enlaces erróneos de su clasificación provisional.
 > **Código de referencia:** `main` en `d1ec7760`.
@@ -44,6 +45,13 @@ Se usan las mismas reglas que BL-VINC1 R4, con una sola implementación:
   tomo 2, no el volumen 2 de la serie);
 - si el nombre no declara ninguno, el de la **carpeta**, y solo si el título de la carpeta habla de la serie
   de destino (guarda de título, BL-VINC1 R6).
+
+Dos excepciones, **solo para la guarda** (BL-VINC1 no cambia):
+
+- **E1.** Un número **entre 1900 y 2099** es un año («v2016», «Vol 2016»), no un volumen ordinal: no se
+  compara. Si viene del nombre, tampoco se pasa a la carpeta: el nombre ya dijo lo suyo.
+- **E2.** Un **«Tomo N» de la carpeta** no es el volumen de la serie: la carpeta solo cuenta con «Vol»,
+  «Volumen», «Volume» o «v».
 
 El `<Volume>` de ComicInfo **no** cuenta para la guarda: no se ha medido, y la captura no abre archivos. El
 desempate que ya lo usa no cambia.
@@ -175,6 +183,8 @@ Datos sintéticos. Cada criterio, una prueba con su nombre; rojo acreditado ante
 | C15 | BL-VINC1: sus pruebas pasan sin cambios usando las funciones comunes (R5) |
 | C16 | (D2) La edición guarda, vacía y valida el volumen; los errores se ven junto al campo |
 | C17 | (D2) Cambiar el volumen no cambia vínculos ni dispara el aviso de series parecidas |
+| C18 | (E1) «… v2016» en el nombre o «Vol 2016» en la carpeta contra una ficha `volume = 2`: no frena |
+| C19 | (E2) Carpeta «Serie Tomo 2» y archivo sin volumen contra una ficha `volume = 1`: no frena |
 
 Postgres real para C1, C2, C9, C11 y C17; el resto, unitarias o web con `FakeSession`.
 
@@ -211,20 +221,14 @@ Postgres real para C1, C2, C9, C11 y C17; el resto, unitarias o web con `FakeSes
 - **D4. Motivo en la tarjeta.** Propuesta: el de §4, sin ocultar la sugerencia. Alternativa: no sugerir la
   serie frenada; se perdería la pista cuando la ficha es la correcta y el «Vol» del archivo no lo es.
 
-**Benchmark** (CLAUDE.md §13): [ficha](benchmark-BL-MATCH1-guarda-volumen.md), hecha el 2026-11-30, después de la
-aprobación. Propone dos enmiendas, **pendientes del PO** y todavía fuera de las reglas:
-
-- **E1.** La guarda no compara un volumen declarado **de cuatro cifras entre 1900 y 2099** («v2016» es un año):
-  el parser lo lee hoy como volumen y R3 frenaría una serie correcta. Prueba C18.
-- **E2.** La guarda no toma como volumen un **«Tomo N» de la carpeta**: suele ser un tomo. BL-VINC1 no cambia.
-  Prueba C19.
-
-En la captura, ninguna de las dos cambia el resultado: A sigue frenando 51 y ningún no erróneo.
+**Benchmark** (CLAUDE.md §13): [ficha](benchmark-BL-MATCH1-guarda-volumen.md), hecha el 2026-11-30. El PO
+**aprobó el mismo día** sus dos enmiendas, E1 y E2, recogidas en R1. En la captura ninguna cambia el
+resultado: A sigue frenando 51 y ningún no erróneo.
 
 ## 8. Orden de los commits (SDD + TDD)
 
 1. `spec:` esta especificación, aprobada.
-2. `test:` C1–C17 en rojo.
+2. `test:` C1–C19 en rojo.
 3. Implementación: funciones comunes en `core/`, guarda, motivo y, con D2, el campo.
 4. `refactor:` con todo en verde.
 5. Comprobación en el navegador (datos sintéticos) y tanda de aceptación en la Pi.
