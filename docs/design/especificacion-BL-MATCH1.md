@@ -211,8 +211,15 @@ Postgres real para C1, C2, C9, C11 y C17; el resto, unitarias o web con `FakeSes
 - **D4. Motivo en la tarjeta.** Propuesta: el de §4, sin ocultar la sugerencia. Alternativa: no sugerir la
   serie frenada; se perdería la pista cuando la ficha es la correcta y el «Vol» del archivo no lo es.
 
-**Antes de implementar:** CLAUDE.md §13 pide benchmark en las historias que tocan el ciclo de importación.
-**No está hecho.** Falta ver cómo tratan Kapowarr y Mylar3 un volumen contradictorio.
+**Benchmark** (CLAUDE.md §13): [ficha](benchmark-BL-MATCH1-guarda-volumen.md), hecha el 2026-11-30, después de la
+aprobación. Propone dos enmiendas, **pendientes del PO** y todavía fuera de las reglas:
+
+- **E1.** La guarda no compara un volumen declarado **de cuatro cifras entre 1900 y 2099** («v2016» es un año):
+  el parser lo lee hoy como volumen y R3 frenaría una serie correcta. Prueba C18.
+- **E2.** La guarda no toma como volumen un **«Tomo N» de la carpeta**: suele ser un tomo. BL-VINC1 no cambia.
+  Prueba C19.
+
+En la captura, ninguna de las dos cambia el resultado: A sigue frenando 51 y ningún no erróneo.
 
 ## 8. Orden de los commits (SDD + TDD)
 
