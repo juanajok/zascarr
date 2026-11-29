@@ -433,7 +433,10 @@ async def _revisar(request: Request, db: AsyncSession, clave: str, series_id: st
         cursor = ""
         resultado_accion = None            # la página que se pidió ya no vale: no se cuenta una acción sobre otra
     ctx = _contexto_de_la_revision(r, cursor, otros, avisos, resultado_accion, borrador_guardado)
-    archivos_pagina = [a for a in r.archivos if a.estado != "fuera_de_la_pagina"]
+    # Un propuesto que se fue a otra página sigue visible con su motivo; los marcados de otras
+    # páginas sin relación con esta preparación no se mezclan en el resumen.
+    archivos_pagina = [a for a in r.archivos
+                       if a.estado != "fuera_de_la_pagina" or a.id in propuesta_original]
     ids_pagina = {a.id for a in archivos_pagina}
     propuestos = [i for i in (propuestos or []) if i in ids_pagina and _es_uuid(i)]
     fuera = [a for a in archivos_pagina if a.id in propuestos and a.marcable and not a.marcado
