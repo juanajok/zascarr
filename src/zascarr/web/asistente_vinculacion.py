@@ -349,6 +349,7 @@ async def _revisar(request: Request, db: AsyncSession, clave: str, series_id: st
         # Una actualización incompleta no puede mostrar un formulario de confirmación.
         vista = "editor"
     resultado_accion: dict | None = None
+    propuesta_original = {}
     try:
         r = None
         if preparar and not cursor and not borrador_guardado:
@@ -357,6 +358,13 @@ async def _revisar(request: Request, db: AsyncSession, clave: str, series_id: st
             if not r.pagina.hay_mas and r.pagina.en_el_grupo <= LIMITE_ARCHIVOS:
                 propuestos = propuesta_inicial(r)
                 if propuestos:
+                    propuesta_original = {
+                        a.id: (a.ruta_actual, a.nombre, a.numero, a.numero_origen,
+                               getattr(a, "formato", None), a.issue_existente, a.issue_id_elegida,
+                               getattr(r, "_origenes_internos", {}).get(a.id),
+                               (a.eleccion or {}).get("snapshot"), a)
+                        for a in r.archivos if a.id in propuestos
+                    }
                     estado.marcados = list(propuestos)
                     r = None
         if accion == "desmarcar_todos":
@@ -373,8 +381,25 @@ async def _revisar(request: Request, db: AsyncSession, clave: str, series_id: st
             elegidos, repetidos = elegibles_para_marcar_todos(antes)
             estado.marcados = sorted(set(estado.marcados) | set(elegidos))
         if r is None:
+            opciones_propuesta = {"propuesta_original": propuesta_original} if propuesta_original else {}
             r = await servicio.previsualizar(
-                clave, UUID(series_id), numeros=numeros, marcados=set(estado.marcados), cursor=cursor or None)
+                clave, UUID(series_id), numeros=numeros, marcados=set(estado.marcados), cursor=cursor or None,
+                **opciones_propuesta)
+        elegibles_finales = set(propuesta_inicial(r)) if propuesta_original else set()
+        if propuesta_original and any(
+            a.incluido_en_token and a.id in propuesta_original
+            and (a.id not in elegibles_finales or propuesta_original[a.id][:9] != (
+                a.ruta_actual, a.nombre, a.numero, a.numero_origen,
+                getattr(a, "formato", None), a.issue_existente, a.issue_id_elegida,
+                getattr(r, "_origenes_internos", {}).get(a.id),
+                (a.eleccion or {}).get("snapshot"),
+            ))
+            for a in r.archivos
+        ):
+            return _sin_cache(templates.TemplateResponse(request, plantilla, {
+                **base, "r": None,
+                "error": "Un archivo o su destino cambió durante la preparación. Vuelve a abrir la revisión.",
+            }))
         if accion == "marcar_todos":
             # El recuento sale de la evaluación FINAL del servicio, no de lo que se pretendía marcar: una marca que
             # acabara bloqueada no se cuenta como «se pueden vincular» ni se deja caer en silencio.
@@ -418,6 +443,7 @@ async def _revisar(request: Request, db: AsyncSession, clave: str, series_id: st
     ctx.update({"vista": vista if vista == "editor" else "resumen", "foco": foco if foco in ids_pagina else "",
                 "enfocar_resumen": enfocar_resumen, "propuestos_json": json.dumps(propuestos),
                 "fuera": fuera, "dudas": dudas,
+                "ausentes_preparacion": getattr(r, "_ausentes_preparacion", set()),
                 "numeros_invalidos": {i: estado.numeros[i] for i in malos},
                 "numeros_nuevos": sum(not a.issue_existente and not a.issue_id_elegida
                                        for a in ctx["incluidos"])})
@@ -519,7 +545,8 @@ async def guardar_borrador(request: Request, db: AsyncSession = Depends(get_db))
     aviso = (f"Borrador guardado ({guardado.total_marcados} marcado"
              f"{'s' if guardado.total_marcados != 1 else ''}). Al volver podrás reanudarlo.")
     return await _revisar(request, db, clave, series_id, estado=estado, cursor=cursor, otros=otros,
-                          avisos=[aviso], pagina_completa="hx-request" not in request.headers)
+                          avisos=[aviso], pagina_completa="hx-request" not in request.headers,
+                          propuestos=leer_propuestos(str(f.get("propuestos", ""))))
 
 
 @router.post("/descartar", response_class=HTMLResponse)
@@ -529,8 +556,15 @@ async def descartar_borrador(request: Request, db: AsyncSession = Depends(get_db
     series_id = str(f.get("series_id", ""))
     try:
         await BorradoresRevision(db).borrar(clave=clave, series_id=series_id)
+        await db.commit()
     except Exception as exc:  # noqa: BLE001
         logger.warning("asistente.borrador_no_borrado", error=type(exc).__name__)
+        await db.rollback()
+        plantilla = "_vinculacion_revision.html" if "hx-request" in request.headers else "asistente_vinculacion.html"
+        return _sin_cache(templates.TemplateResponse(request, plantilla, {
+            "clave": clave, "series_id": series_id, "r": None,
+            "error": "No se pudo descartar el borrador. Vuelve a abrir la revisión e inténtalo de nuevo.",
+        }))
     return await _revisar(request, db, clave, series_id, estado=Borrador(), cursor="", otros={},
                           avisos=["Borrador descartado."], pagina_completa="hx-request" not in request.headers)
 
