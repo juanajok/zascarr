@@ -23,6 +23,7 @@ Nombres y ubicación canónica únicamente: **no** se copian definiciones mientr
 | **número** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **archivo** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **vínculo** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
+| **volumen** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **tebeo** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **registro** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **pendiente** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |

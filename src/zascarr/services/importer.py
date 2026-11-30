@@ -455,6 +455,9 @@ async def decidir_por_nombre(matcher: SeriesMatcher, tr, parsed: ParsedComicName
     if parsed.is_special:
         # BL-PARSE1 R4: un especial busca su número «E{N}», nunca la grapa #N.
         kwargs["especial"] = True
+    if parsed.volume is not None:
+        kwargs["volumen_del_nombre"] = parsed.volume
+        kwargs["volumen_es_el_numero"] = parsed.volumen_es_el_numero
     return await matcher.decide(
         tr, extractor=extractor, formato_esperado=formato_esperado,
         annual=parsed.is_annual, **kwargs,
@@ -512,6 +515,19 @@ async def _triage_and_match(
     if aplicada:
         outcome.cohorte_explicacion = pista.explicacion
     return outcome
+
+
+def anotar_motivo_de_guarda(meta: dict, motivo: str | None) -> dict:
+    """BL-MATCH1 §4: pone o quita el motivo de la guarda en `review_motivo` sin tocar uno ajeno.
+
+    `review_motivo_guarda` recuerda cuál puso ella: solo ese se sustituye o se quita."""
+    meta = dict(meta)
+    anterior = meta.pop("review_motivo_guarda", None)
+    if anterior is not None and meta.get("review_motivo") == anterior:
+        del meta["review_motivo"]
+    if motivo and "review_motivo" not in meta:
+        meta["review_motivo"] = meta["review_motivo_guarda"] = motivo
+    return meta
 
 
 def serialize_candidates(candidates: list[SeriesHit]) -> list[dict]:
@@ -965,6 +981,7 @@ class Importer:
             "notes": result.notes,
             "candidates": serialize_candidates(result.candidates),
         }
+        metadata = anotar_motivo_de_guarda(metadata, result.motivo_revision)
         if outcome.cohorte_explicacion:
             metadata["cohorte"] = outcome.cohorte_explicacion
         if outcome.edition_kind:

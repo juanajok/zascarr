@@ -39,7 +39,8 @@ al volver a registrarse) con el mismo nombre y carpeta se enlaza igual.
 
 ### R1. Volumen declarado del archivo
 
-Se usan las mismas reglas que BL-VINC1 R4, con una sola implementación:
+Parte de BL-VINC1 R4 y comparte sus funciones. La exclusión del primer punto, como E1 y E2, es **solo de la
+guarda**: la señal de BL-VINC1 no la tiene (R5).
 
 - el del **nombre**, salvo que ese marcador sea el que hace de número del archivo («Serie Tomo 2»: es el
   tomo 2, no el volumen 2 de la serie);
@@ -105,7 +106,8 @@ ya escrito. Por eso el motivo tiene que verse en la misma tarjeta: sin él, un c
 | Error del campo | `El volumen es un número entre 1 y 999.` |
 
 El motivo se guarda al importar y al registrar. Si el archivo ya tenía otro `review_motivo` puesto por una
-acción de la persona, no se pisa. Con D2, «Volumen» se añade al glosario (CLAUDE.md §14) antes de usarlo, sin
+acción de la persona, no se pisa. Si al volver a clasificar el archivo la guarda ya no frena, se quita **su**
+motivo y ningún otro; para distinguirlo, se anota también en `review_motivo_guarda`. Con D2, «Volumen» se añade al glosario (CLAUDE.md §14) antes de usarlo, sin
 convertirlo en sinónimo de «edición».
 
 ## 5. Medición (Pi, 2026-11-30)

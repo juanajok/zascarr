@@ -95,6 +95,8 @@ class SeriesUpdate(BaseModel):
     start_year: int | None = Field(default=None, ge=1800, le=2100)
     end_year: int | None = Field(default=None, ge=1800, le=2100)
     total_issues: int | None = Field(default=None, ge=0)
+    # BL-MATCH1 R4: el volumen de la serie. No es identidad.
+    volume: int | None = Field(default=None, ge=1, le=999)
     status: str | None = Field(default=None, max_length=50)
     description: str | None = None
     cover_url: str | None = Field(default=None, max_length=500)
