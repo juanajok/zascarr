@@ -109,6 +109,11 @@ def _entero(
     return numero
 
 
+def _comparable(texto: str | None) -> str:
+    """Un texto largo sin lo que cambia solo por pasar por el navegador: los extremos y el CRLF."""
+    return (texto or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+
+
 def _volumen(valor: str | None, errores: dict[str, str]) -> int | None:
     """BL-MATCH1 R4: entero entre 1 y 999; vacío = sin dato."""
     texto = (valor or "").strip()
@@ -202,7 +207,9 @@ async def guardar_serie(
     idioma = _idioma(language, errores)
     edicion = _edicion(edition_kind, errores)
     sinopsis = (description or "").strip()
-    if len(sinopsis) > MAX_TEXTO:
+    # BL-MATCH1 R4b: una sinopsis sin tocar (larga, de una fuente) no se valida ni se escribe.
+    sinopsis_cambiada = _comparable(description) != _comparable(serie.description)
+    if sinopsis_cambiada and len(sinopsis) > MAX_TEXTO:
         errores["description"] = f"La sinopsis tiene que tener como mucho {MAX_TEXTO} caracteres."
     editorial = (publisher or "").strip()
     if len(editorial) > MAX_EDITORIAL:
@@ -228,7 +235,7 @@ async def guardar_serie(
     if (serie.publisher.name if serie.publisher else "") != editorial:
         serie.publisher = nueva_editorial
         cambios["publisher"] = editorial
-    if sinopsis != (serie.description or ""):
+    if sinopsis_cambiada:
         serie.description = sinopsis or None
         cambios["description"] = sinopsis
     if total != serie.total_issues:
