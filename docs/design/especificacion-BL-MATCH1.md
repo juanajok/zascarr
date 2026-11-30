@@ -212,7 +212,7 @@ aparte. La comparación se hizo en el portátil.
 | Criterio | Resultado |
 |---|---|
 | Dejan de reproducirse al menos los 51 de A | **PASS**: exactamente 51 (de 4.198 a 4.147), todos con la nota de la guarda y entre los 128 casos conocidos de BL-VINC1 (carpeta del vol. 2 de Batman) |
-| Ningún otro vínculo reproducido deja de estarlo | **PASS**: las 51 son las únicas decisiones que cambian; los parseos y las candidatas son los mismos |
+| Ningún otro vínculo reproducido deja de estarlo | **PASS**: las 51 son las únicas decisiones que cambian de estado, serie o número; los parseos son los mismos, y las frenadas conservan sus candidatas |
 | Ninguna decisión pasa a enlazar una serie distinta | **PASS**: 0 |
 | Los vínculos guardados no cambian | **PASS**: el conjunto de pares (archivo, número) de la captura es idéntico |
 | Medición con los volúmenes que declare el PO | **NOT RUN**: el PO pidió registrar la aceptación sin esperar a declararlos |
