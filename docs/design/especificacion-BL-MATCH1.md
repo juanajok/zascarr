@@ -2,6 +2,8 @@
 
 > **Estado:** **aprobada por el PO el 2026-11-30**, con D1–D4 según la propuesta de §7 y las enmiendas E1 y E2
 > del [benchmark](benchmark-BL-MATCH1-guarda-volumen.md).
+> **Hecha:** fusionada en #1345 (`8e3a0f3a`) y #1346 (`8b3139ff`) y **aceptada en la Pi el 2026-11-30**
+> (resultado al final de §6). La medición con volúmenes declarados no se ha ejecutado.
 > **Origen:** [BL-VINC1](especificacion-BL-VINC1.md) §5.4 y §7: el matcher de hoy volvería a hacer 80 de los
 > 161 enlaces erróneos de su clasificación provisional.
 > **Código de referencia:** `main` en `d1ec7760`.
@@ -201,6 +203,23 @@ Postgres real para C1, C2, C9, C11 y C17; el resto, unitarias o web con `FakeSes
   de los 80 dejan de reproducirse y de cualquier otro cambio. El objetivo de 80 **no** es un criterio de
   PASS: depende de datos que decide el PO;
 - PASS, FAIL y NOT RUN por separado.
+
+**Resultado (2026-11-30, con la guarda desplegada en la Pi).** Se confirmó que el código desplegado la
+incluye y se repitió la captura de §5 (`READ ONLY` y `ROLLBACK`, 22 s, 0 errores). Entre las dos capturas no
+cambiaron las rutas, los vínculos ni los datos comparados de las fichas: no hay diferencias que explicar
+aparte. La comparación se hizo en el portátil.
+
+| Criterio | Resultado |
+|---|---|
+| Dejan de reproducirse al menos los 51 de A | **PASS**: exactamente 51 (de 4.198 a 4.147), todos con la nota de la guarda y entre los 128 casos conocidos de BL-VINC1 (carpeta del vol. 2 de Batman) |
+| Ningún otro vínculo reproducido deja de estarlo | **PASS**: las 51 son las únicas decisiones que cambian de estado, serie o número; los parseos son los mismos, y las frenadas conservan sus candidatas |
+| Ninguna decisión pasa a enlazar una serie distinta | **PASS**: 0 |
+| Los vínculos guardados no cambian | **PASS**: el conjunto de pares (archivo, número) de la captura es idéntico |
+| Medición con los volúmenes que declare el PO | **NOT RUN**: el PO pidió registrar la aceptación sin esperar a declararlos |
+| El motivo en «Por revisar» con un archivo real recién importado | **NOT RUN** en la Pi; probado en CI y en el navegador con datos sintéticos |
+| Búsqueda de vínculos dudosos en la Pi (R5) | **NOT RUN** en la Pi; sus pruebas pasan en CI |
+
+La captura calcula decisiones sobre las rutas guardadas: no importa ni registra ningún archivo.
 
 ## 7. Decisiones para el PO
 
