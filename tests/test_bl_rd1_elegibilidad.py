@@ -29,6 +29,18 @@ def senal(severidad: str) -> SimpleNamespace:
     return SimpleNamespace(severidad=severidad)
 
 
+def test_instantanea_interna_no_se_serializa_en_respuesta() -> None:
+    respuesta = vinculacion_previa.RespuestaVinculacion.model_construct(clave="prueba")
+    respuesta._origenes_internos = {"id": "dato-interno"}
+    respuesta._ausentes_preparacion = {"id"}
+    assert "_origenes_internos" not in respuesta.model_dump()
+    assert "_ausentes_preparacion" not in respuesta.model_dump()
+    assert "dato-interno" not in respuesta.model_dump_json()
+    esquema = vinculacion_previa.RespuestaVinculacion.model_json_schema()
+    assert "_origenes_internos" not in esquema["properties"]
+    assert "_ausentes_preparacion" not in esquema["properties"]
+
+
 def test_propuesta_inicial_solo_incluye_los_claros() -> None:
     filas = [
         archivo("claro"),

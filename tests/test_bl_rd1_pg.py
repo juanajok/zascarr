@@ -743,6 +743,62 @@ async def test_elegir_publicacion_marca_y_quitarla_desmarca(entorno):
         app.dependency_overrides[get_db] = anterior
 
 
+async def test_publicaciones_indistinguibles_permiten_corregir_numero_pg(entorno):
+    from urllib.parse import urlencode
+    from uuid import uuid4
+
+    serie = await serie_de_prueba(entorno)
+    async with entorno.banco.fabrica() as s:
+        for _ in range(2):
+            await s.execute(
+                text("INSERT INTO issues (id, series_id, issue_number, volume, format) "
+                     "VALUES (:iid, :serie, '1', NULL, 'single_issue')"),
+                {"iid": uuid4(), "serie": serie},
+            )
+        await s.commit()
+    ids = await archivos(entorno, "Flash 01 (1987).cbz")
+    fid = str(ids["Flash 01 (1987).cbz"])
+    base = [("clave", CLAVE), ("series_id", str(serie)), ("cursor_actual", "inicio")]
+    headers = {"Content-Type": "application/x-www-form-urlencoded", "HX-Request": "true"}
+    async with cliente() as c:
+        resumen = await c.get(RUTA, params={"clave": CLAVE, "series_id": str(serie)})
+        assert 'aria-label="Revisar Flash 01 (1987).cbz"' in resumen.text
+        editor = await c.post(
+            RUTA + "/revisar", content=urlencode(base + [("vista", "editor"), ("foco", fid)]),
+            headers=headers,
+        )
+        assert re.search(rf'id="n-{fid}"[^>]*autofocus', editor.text)
+        assert 'name="token"' not in editor.text
+        numero_corregido = base + [
+            (f"numero:{fid}", "2"), (f"numero_base:{fid}", "1"),
+            (f"numero_origen:{fid}", "nombre"),
+        ]
+        sin_marcar = await c.post(
+            RUTA + "/revisar", content=urlencode(numero_corregido + [("vista", "resumen")]),
+            headers=headers,
+        )
+        assert 'name="token"' not in sin_marcar.text
+        assert "Sin marcar" in sin_marcar.text
+        editor_corregido = await c.post(
+            RUTA + "/revisar",
+            content=urlencode(numero_corregido + [("vista", "editor"), ("foco", fid)]),
+            headers=headers,
+        )
+        marca = re.search(
+            rf'<input[^>]*name="marcar"[^>]*value="{fid}"[^>]*>', editor_corregido.text
+        )
+        assert marca and "disabled" not in marca.group(0)
+        corregido = await c.post(
+            RUTA + "/revisar",
+            content=urlencode(numero_corregido + [("vista", "resumen"), ("marcar", fid)]),
+            headers=headers,
+        )
+    coincidencia = re.search(r'name="token" value="([^\"]+)"', corregido.text)
+    assert coincidencia
+    firmado = verificar_token_vinculacion(html.unescape(coincidencia.group(1)), SECRETO)
+    assert [(a.id, a.numero) for a in firmado.archivos] == [(fid, "2")]
+
+
 async def test_publicacion_catalogada_exige_eleccion_explicita(entorno):
     serie = await serie_de_prueba(entorno)
     await sembrar_issue(entorno.banco, serie, "1")
