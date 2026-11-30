@@ -89,6 +89,19 @@ biblioteca. El importador trata el archivo frenado como cualquier otro sin clasi
 - La columna manda sobre el «Vol N» del título (R2).
 - Cambia también la referencia calculada de la serie (`reference_name`), que ya incluye el volumen.
 
+### R4b. Una sinopsis que no se cambia no impide guardar
+
+> Añadida el 2026-11-30, después de la aceptación. Al declarar los volúmenes en la Pi, una ficha no se podía
+> guardar: su sinopsis, de una fuente, tiene 13.083 caracteres y el formulario la validaba aunque no se
+> tocara. El PO aprobó este arreglo el mismo día.
+
+- La sinopsis **no ha cambiado** si lo enviado es igual a lo guardado sin contar los espacios de los extremos
+  ni el tipo de salto de línea (el navegador envía CRLF).
+- Si no ha cambiado, no se valida, no se reescribe y no se marca como manual ni protegida, tenga el tamaño
+  que tenga.
+- Si ha cambiado, sigue el límite de 10.000 caracteres y su error junto al campo.
+- Solo el formulario de la **serie**. El de un número tiene la misma comprobación y no se toca aquí.
+
 ### R5. BL-VINC1 no cambia
 
 `base_titulo`, `habla_de`, el volumen declarado y el explícito pasan a `core/` (que no importa `services/`) y
@@ -189,6 +202,9 @@ Datos sintéticos. Cada criterio, una prueba con su nombre; rojo acreditado ante
 | C17 | (D2) Cambiar el volumen no cambia vínculos ni dispara el aviso de series parecidas |
 | C18 | (E1) «… v2016» en el nombre o «Vol 2016» en la carpeta contra una ficha `volume = 2`: no frena |
 | C19 | (E2) Carpeta «Serie Tomo 2» y archivo sin volumen contra una ficha `volume = 1`: no frena |
+| C20 | (R4b) Con una sinopsis guardada de más de 10.000 caracteres sin tocar, se guarda el volumen y es el único cambio y la única protección |
+| C21 | (R4b) Una sinopsis con varios párrafos enviada con CRLF, o guardada con espacios en los extremos, no cuenta como cambiada |
+| C22 | (R4b) Cambiar una sinopsis y dejarla por encima del límite da el error y no escribe nada; acortarla se guarda |
 
 Postgres real para C1, C2, C9, C11 y C17; el resto, unitarias o web con `FakeSession`.
 
