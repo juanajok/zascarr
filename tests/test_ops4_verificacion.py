@@ -19,6 +19,8 @@ def base(extra=None):
         ("is-enabled", UNIDAD): (0, "static\n"),
         ("is-active", "--quiet", SOCKET): (3, ""),
         ("list-jobs", "--no-legend", "--no-pager"): (0, "No jobs running.\n"),
+        ("list-units", "--all", "--no-legend", "--no-pager",
+         "zascarr-actualizar*"): (0, ""),
     }
     respuestas.update(extra or {})
     return respuestas
@@ -69,6 +71,18 @@ class VerificacionTest(unittest.TestCase):
                 ejecutar=Falso(base({("is-active", "--quiet", SOCKET): (0, "")}))
             ),
             verificacion.Informe(False, "socket_activo"),
+        )
+
+    def test_unidad_instanciada_activa(self) -> None:
+        salida = "zascarr-actualizar@abc.service loaded active running aux\n"
+        self.assertEqual(
+            verificacion.verificar(
+                ejecutar=Falso(base({
+                    ("list-units", "--all", "--no-legend", "--no-pager",
+                     "zascarr-actualizar*"): (0, salida),
+                }))
+            ),
+            verificacion.Informe(False, "unidad_ops4_activa"),
         )
 
     def test_trabajo_ops4(self) -> None:

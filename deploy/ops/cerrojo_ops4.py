@@ -26,5 +26,16 @@ def tomar(ruta: str) -> int | None:
     return fd
 
 
+def revalidar(fd: int, ruta: str) -> None:
+    """Eleva si el descriptor ya no es el inodo de `ruta`."""
+    info = os.fstat(fd)
+    actual = os.stat(ruta, follow_symlinks=False)
+    if (
+        not stat.S_ISREG(actual.st_mode)
+        or (info.st_dev, info.st_ino) != (actual.st_dev, actual.st_ino)
+    ):
+        raise OSError("el cerrojo cambió de inodo")
+
+
 def liberar(fd: int) -> None:
     os.close(fd)

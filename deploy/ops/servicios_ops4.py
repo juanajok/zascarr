@@ -70,6 +70,32 @@ def crear(
 ) -> Servicios:
     """Construye los servicios reales para un ejecutor con efectos."""
     reloj = ahora or (lambda: int(time.time()))
+    cerrojos: dict[str, tuple[int, str] | None] = {"ops": None, "adm": None}
+
+    def tomar_ops(ruta: str) -> int | None:
+        fd = cerrojo_ops4.tomar(ruta)
+        if fd is not None:
+            cerrojos["ops"] = (fd, ruta)
+        return fd
+
+    def liberar_ops(fd: int) -> None:
+        cerrojos["ops"] = None
+        cerrojo_ops4.liberar(fd)
+
+    def tomar_admision(ruta: str, **kw):
+        fd = admision_ops4.tomar_admision(ruta, permitir_cierre=False, **kw)
+        if fd is not None:
+            cerrojos["adm"] = (fd, ruta)
+        return fd
+
+    def liberar_admision(fd: int) -> None:
+        cerrojos["adm"] = None
+        admision_ops4.liberar_admision(fd)
+
+    def revalidar_cerrojos() -> None:
+        for par in cerrojos.values():
+            if par is not None:
+                cerrojo_ops4.revalidar(par[0], par[1])
 
     def abrir_dir(_ruta: str) -> int:
         return os.open(
@@ -107,12 +133,10 @@ def crear(
     return Servicios(
         planificar=lambda repo: plan_ops4.planificar(repo, render=render),
         verificar_estado=verificar_estado,
-        tomar_ops=cerrojo_ops4.tomar,
-        liberar_ops=cerrojo_ops4.liberar,
-        tomar_admision=lambda ruta, **kw: admision_ops4.tomar_admision(
-            ruta, permitir_cierre=False, **kw
-        ),
-        liberar_admision=admision_ops4.liberar_admision,
+        tomar_ops=tomar_ops,
+        liberar_ops=liberar_ops,
+        tomar_admision=tomar_admision,
+        liberar_admision=liberar_admision,
         abrir_dir=abrir_dir,
         escribir_cierre=escribir_cierre,
         retirar_cierre=retirar_cierre,
@@ -124,4 +148,5 @@ def crear(
         leer_origen=_leer_origen,
         ahora=reloj,
         leer_estado_b1=leer_estado_b1,
+        revalidar_cerrojos=revalidar_cerrojos,
     )

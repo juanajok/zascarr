@@ -102,6 +102,7 @@ class Servicios:
     leer_origen: Callable
     ahora: Callable
     leer_estado_b1: Callable | None = None
+    revalidar_cerrojos: Callable | None = None
 
 
 def _ok(resultado: object) -> bool:
@@ -215,6 +216,11 @@ def ejecutar(
                         return incierta("b1")
                     if b1 is not None and b1.get("estado") in {"aceptada", "en_curso"}:
                         return incierta("b1")
+                if svc.revalidar_cerrojos is not None:
+                    try:
+                        svc.revalidar_cerrojos()
+                    except Exception:  # noqa: BLE001
+                        return incierta("cerrojo")
                 if not anotar("neutralizando", "ok"):
                     return incierta("registro")
                 try:
@@ -261,6 +267,11 @@ def ejecutar(
                     return incierta("verificacion")
                 if not getattr(verificacion, "ok", False):
                     return incierta(getattr(verificacion, "motivo", "verificacion"))
+                if svc.revalidar_cerrojos is not None:
+                    try:
+                        svc.revalidar_cerrojos()
+                    except Exception:  # noqa: BLE001
+                        return incierta("cerrojo")
                 try:
                     retirado = svc.retirar_cierre(dir_fd, identificador)
                 except Exception:  # noqa: BLE001

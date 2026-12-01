@@ -73,6 +73,20 @@ def verificar_estado(
             return Informe(False, "trabajos")
         if "zascarr-actualizar" in linea:
             return Informe(False, "trabajo_ops4")
+    codigo, salida = _llamar(
+        ejecutar, ["list-units", "--all", "--no-legend", "--no-pager",
+                   "zascarr-actualizar*"]
+    )
+    if codigo != 0:
+        return Informe(False, "unidades")
+    for linea in salida.splitlines():
+        partes = linea.split()
+        if (
+            len(partes) >= 3
+            and partes[0].startswith("zascarr-actualizar")
+            and partes[2] == "active"
+        ):
+            return Informe(False, "unidad_ops4_activa")
     return Informe(True, "ok")
 
 

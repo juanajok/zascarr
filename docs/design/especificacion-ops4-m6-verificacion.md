@@ -27,7 +27,9 @@ hashes={ruta: sha256_hex}) -> Informe(ok, motivo)`:
    los pies conocidos; cada línea restante debe tener forma de trabajo
    (`número unidad tipo estado`) y ninguna puede contener
    `zascarr-actualizar`. Una salida no interpretable es fallo.
-5. `hashes` no puede estar vacío: una verificación final sin archivos que
+5. `systemctl list-units --all --no-legend --no-pager 'zascarr-actualizar*'`:
+   ninguna unidad con estado `active`; una instancia activa es `ERROR`.
+6. `hashes` no puede estar vacío: una verificación final sin archivos que
    comprobar es `ERROR`. Para cada `ruta`: abrir con `O_NOFOLLOW | O_CLOEXEC`,
    exigir fichero regular, leer como máximo 1 MiB, calcular SHA-256 y comparar.
    Una ruta relativa, un enlace, un fichero ausente, demasiado grande o un hash
@@ -50,10 +52,11 @@ ejecutor y en los gates humanos.
 | M6-6 | Hash distinto, ausente, enlace o ruta relativa | `ERROR` |
 | M6-7 | Fichero mayor de 1 MiB | `ERROR` |
 | M6-8 | `systemctl` falla, salida no interpretable o `hashes` vacío | `ERROR` |
+| M6-9 | Unidad instanciada `zascarr-actualizar@*` activa | `ERROR` |
 
 ## 4. Criterios de aceptación
 
-- **AC-1.** Las nueve pruebas pasan con directorios temporales y ejecutor falso;
+- **AC-1.** Las diez pruebas pasan con directorios temporales y ejecutor falso;
   no se ejecuta systemd, Docker ni red.
 - **AC-2.** Cualquier fallo devuelve `ERROR`; no se interpreta como verificación
   correcta.

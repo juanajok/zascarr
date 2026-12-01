@@ -22,6 +22,8 @@ def systemctl_falso(argumentos):
         return 0, "static\n"
     if argumentos[0] == "list-jobs":
         return 0, "No jobs running.\n"
+    if argumentos[0] == "list-units":
+        return 0, ""
     return -1, ""
 
 
@@ -88,6 +90,23 @@ class ServiciosTest(unittest.TestCase):
         finally:
             os.close(dir_fd)
             self.svc.liberar_admision(fd)
+
+    def test_revalidar_cerrojos_detecta_reemplazo(self) -> None:
+        ruta_ops = str(self.base / "ops.lock")
+        ruta_adm = str(self.ops4 / "admision.lock")
+        fd_ops = self.svc.tomar_ops(ruta_ops)
+        fd_adm = self.svc.tomar_admision(
+            ruta_adm, uid_esperado=self.uid, gid_esperado=self.gid
+        )
+        try:
+            self.svc.revalidar_cerrojos()
+            os.unlink(ruta_ops)
+            os.close(os.open(ruta_ops, os.O_RDWR | os.O_CREAT, 0o600))
+            with self.assertRaises(OSError):
+                self.svc.revalidar_cerrojos()
+        finally:
+            self.svc.liberar_ops(fd_ops)
+            self.svc.liberar_admision(fd_adm)
 
     def test_neutralizar_y_verificar(self) -> None:
         sha = hashlib.sha256(self.unidad.read_bytes()).hexdigest()

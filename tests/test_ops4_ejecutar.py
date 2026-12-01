@@ -99,7 +99,7 @@ class Falso:
         return 1000
 
 
-def servicios(falso: Falso, b1=None) -> ejecutor.Servicios:
+def servicios(falso: Falso, b1=None, revalidar=None) -> ejecutor.Servicios:
     return ejecutor.Servicios(
         planificar=falso.planificar,
         verificar_estado=falso.verificar_estado,
@@ -118,6 +118,7 @@ def servicios(falso: Falso, b1=None) -> ejecutor.Servicios:
         leer_origen=falso.leer_origen,
         ahora=falso.ahora,
         leer_estado_b1=b1,
+        revalidar_cerrojos=revalidar,
     )
 
 
@@ -197,6 +198,19 @@ class EjecutarTest(unittest.TestCase):
         self.assertEqual(salida.motivo, "sustitucion")
         self.assertEqual(falso.registros[-1], "incierta")
         self.assertNotIn("reload", falso.llamadas)
+
+    def test_cerrojo_reemplazado_aborta(self) -> None:
+        falso = Falso()
+
+        def falla():
+            raise OSError("inodo cambiado")
+
+        svc = servicios(falso, revalidar=falla)
+        salida = ejecutar(falso, svc=svc)
+        self.assertEqual(salida.codigo, 70)
+        self.assertEqual(salida.motivo, "cerrojo")
+        self.assertEqual(falso.registros[-1], "incierta")
+        self.assertEqual(falso.sustituciones, 0)
 
     def test_b1_activo_bajo_los_cerrojos(self) -> None:
         falso = Falso()

@@ -55,7 +55,8 @@ ejecutor que los usa sigue pendiente.
   el del registro D5 son el mismo. Si falla, liberar y salir sin tocar
   unidades. A partir de aquí, la admisión queda cerrada.
 - **M3 Revalidación.** Bajo ambos cerrojos, recalcular identidad, releer estado
-  B1 (con el lector inyectado), unidades, trabajos y marcas. Si algo cambió desde M0, o el shim no
+  B1 (con el lector inyectado), unidades, trabajos y marcas; comparar `dev:ino`
+  de ambos cerrojos con sus rutas y abortar si cambiaron. Si algo cambió desde M0, o el shim no
   coincide con el hash esperado, abortar con el cierre puesto (recuperable con
   D3b).
 - **M4 Neutralización.** `neutralizar_ops4.neutralizar` con el hash del shim:
@@ -73,8 +74,8 @@ ejecutor que los usa sigue pendiente.
   unidades) y `verificacion_ops4.verificar` con la identidad nueva: unidad
   inactiva y `static`, socket inactivo, sin trabajos OPS4 y todos los hashes
   instalados. Un fallo deja `incierta`.
-- **M7 Publicación.** Retirar primero el marcador D3 con el `id` y el `fsync`
-  del directorio, y después escribir `migrada` en el registro. Así, una caída
+- **M7 Publicación.** Revalidar de nuevo los `dev:ino`; retirar primero el
+  marcador D3 con el `id` y el `fsync` del directorio, y después escribir `migrada` en el registro. Así, una caída
   entre ambos deja la admisión abierta y el registro en `verificando`, no una
   admisión cerrada con un registro que dice terminado. Liberar los cerrojos en
   orden inverso. No cierra ni reconcilia B1: esa precondición se exige en M0.
