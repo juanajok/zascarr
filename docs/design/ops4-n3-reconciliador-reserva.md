@@ -56,7 +56,8 @@ sudo zascarr-reconciliar-reserva-ops4 --id <32-hex> --si
    hexadecimales minúsculas y exactamente uno de `--seco`/`--si`.
 2. **Cerrojo de admisión.** Toma `ops4/admision.lock` (`flock` no bloqueante).
    Si otro auxiliar está admitiendo una petición, sale `75` sin escribir. Se
-   libera en todas las salidas.
+   libera en todas las salidas. **D3:** usa `permitir_cierre=True`; un marcador
+   durable de migración no debe impedir la recuperación.
 3. **Cerrojo de operaciones tomado, no solo sondeado.** Toma
    `/run/zascarr-ops.lock` con `flock` exclusivo no bloqueante y lo **mantiene
    hasta publicar el terminal**. Si está ocupado sale `75`; esto cierra la
