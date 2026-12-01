@@ -11,15 +11,17 @@ import subprocess
 import sys
 
 try:  # importado como paquete (pruebas, `python -m`)
-    from . import ejecutor_ops4, servicios_ops4
+    from . import archivar_ops4, ejecutor_ops4, servicios_ops4, verificacion_ops4
     from .escritor_estado_actualizar_ops4 import (
         ResultadoLectura,
         leer_estado_estricto,
     )
 except ImportError:  # instalado como script suelto
     sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+    import archivar_ops4  # noqa: E402
     import ejecutor_ops4  # noqa: E402
     import servicios_ops4  # noqa: E402
+    import verificacion_ops4  # noqa: E402
     from escritor_estado_actualizar_ops4 import (  # noqa: E402
         ResultadoLectura,
         leer_estado_estricto,
@@ -30,6 +32,7 @@ OPS_POR_DEFECTO = "/var/lib/zascarr/ops"
 RUTA_CERROJO = "/run/zascarr-ops.lock"
 RUTA_UNIDAD = "/etc/systemd/system/zascarr-actualizar.service"
 _SHA40 = re.compile(r"[0-9a-f]{40}\Z")
+_ID32 = re.compile(r"[0-9a-f]{32}\Z")
 
 
 class _UsoInvalidoError(Exception):
@@ -50,6 +53,8 @@ def _parser() -> _Parser:
     grupo = cli.add_mutually_exclusive_group(required=True)
     grupo.add_argument("--seco", action="store_true")
     grupo.add_argument("--si", action="store_true")
+    grupo.add_argument("--archivar", action="store_true")
+    cli.add_argument("--id")
     return cli
 
 
@@ -130,6 +135,8 @@ def main(
     ejecutar_fn=ejecutor_ops4.ejecutar,
     servicios_fn=servicios_ops4.crear,
     sha_fn=_sha_git,
+    archivar_fn=archivar_ops4.archivar,
+    verificar_estado_fn=verificacion_ops4.verificar_estado,
 ) -> int:
     argumentos = list(sys.argv[1:] if argv is None else argv)
     datos_entorno = dict(os.environ if entorno is None else entorno)
@@ -155,6 +162,21 @@ def main(
         "@GRUPO@": datos_entorno.get("ZASCARR_GRUPO") or "zascarr",
     }
     sha = datos_entorno.get("ZASCARR_SHA_ORIGEN", "")
+    if args.archivar:
+        if args.id is None or _ID32.fullmatch(args.id) is None:
+            return _emitir(64, "rechazado", "id", None)
+        try:
+            resultado = archivar_fn(
+                ops4_dir=ops4, id_esperado=args.id, uid=0, gid=0,
+                verificar_estado=verificar_estado_fn,
+            )
+        except Exception:  # noqa: BLE001
+            return _emitir(70, "incierto", "interno", "archivada")
+        if not resultado.ok:
+            return _emitir(65, "rechazado", resultado.motivo, "archivada")
+        return _emitir(0, "hecho", "ok", "archivada", id_=args.id)
+    if args.id is not None:
+        return _emitir(64, "rechazado", "id", None)
     if args.si and _SHA40.fullmatch(sha) is None:
         return _emitir(64, "rechazado", "sha", None)
     if args.si and sha_fn is not None:

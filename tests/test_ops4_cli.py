@@ -7,6 +7,7 @@ import io
 import json
 import unittest
 
+from deploy.ops import archivar_ops4 as archivar
 from deploy.ops import ejecutor_ops4 as ejecutor
 from deploy.ops import plan_ops4 as plan
 from deploy.ops import zascarr_migrar_ops4 as cli
@@ -118,6 +119,31 @@ class CliTest(unittest.TestCase):
                 )
                 self.assertEqual(codigo, esperado)
                 self.assertEqual(datos["motivo"], motivo)
+
+    def test_archivar_exige_id_y_no_usa_sha(self) -> None:
+        codigo, datos = self.ejecutar("--archivar")
+        self.assertEqual(codigo, 64)
+        self.assertEqual(datos["motivo"], "id")
+        codigo, datos = self.ejecutar(
+            "--archivar", "--id", "a" * 32,
+            archivar_fn=lambda **_kw: archivar.Informe(True, "ok"),
+        )
+        self.assertEqual(codigo, 0)
+        self.assertEqual(datos["fase"], "archivada")
+        self.assertEqual(datos["id"], "a" * 32)
+
+    def test_archivar_rechaza_marcador(self) -> None:
+        codigo, datos = self.ejecutar(
+            "--archivar", "--id", "a" * 32,
+            archivar_fn=lambda **_kw: archivar.Informe(False, "marcador"),
+        )
+        self.assertEqual(codigo, 65)
+        self.assertEqual(datos["motivo"], "marcador")
+
+    def test_id_solo_es_para_archivar(self) -> None:
+        codigo, datos = self.ejecutar("--seco", "--id", "a" * 32)
+        self.assertEqual(codigo, 64)
+        self.assertEqual(datos["motivo"], "id")
 
     def test_excepcion_no_prevista_devuelve_incierto(self) -> None:
         def rompe(**_kw):
