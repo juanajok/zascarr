@@ -827,6 +827,7 @@ def main(
             dir_ops4=dir_ops4, ruta_del_cerrojo=ruta_cerrojo(),
             seco=args.seco, uid_esperado=UID_ESPERADO,
             ejecutar=ejecutar, propietario=propietario,
+            admitir=lambda ruta: tomar_admision(ruta, permitir_cierre=True),
         )
     except Exception:  # noqa: BLE001 — nunca se presenta una duda como éxito
         informe = Informe(CodigoSalida.ERROR, Motivo.INTERNO)

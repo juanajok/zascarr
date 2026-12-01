@@ -143,9 +143,8 @@ deben fallar por la razón esperada.
 - **AC-3.** Un marcador inválido no se trata como ausencia y no se repara solo.
 - **AC-4.** El cambio se limita a `deploy/ops/admision_ops4.py`,
   `deploy/ops/zascarr_actualizar_aux.py`,
-  `deploy/ops/reconciliador_reserva_ops4.py`, la nueva herramienta de
-  reapertura y su entrada en el instalador (`scripts/instalar_actualizacion_ops4.sh`
-  solo para copiarla y retirarla), sus pruebas y la documentación
+  `deploy/ops/reconciliador_reserva_ops4.py`, las funciones de escritura, lectura y retirada y sus pruebas; **no** incluye
+  la CLI ni el instalador, que quedan para D3b. Documentación
   (`ops4-b2a-reserva.md`, `ops4-n3-reconciliador-reserva.md`,
   `ops4-migracion-segura.md` y `ops4-migracion-decisiones.md`). No toca la app,
   B1, las unidades ni Compose.
