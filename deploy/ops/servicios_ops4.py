@@ -1,0 +1,124 @@
+"""Cableado real de los servicios del ejecutor OPS4.
+
+Concentra las rutas y las funciones del host para que `ejecutor_ops4` siga
+siendo orquestación pura. `ejecutar` se inyecta para las pruebas.
+"""
+from __future__ import annotations
+
+import os
+import stat
+import sys
+import time
+from collections.abc import Callable
+
+try:  # importado como paquete (pruebas, `python -m`)
+    from . import (
+        admision_ops4,
+        cerrojo_ops4,
+        migracion_ops4,
+        neutralizar_ops4,
+        plan_ops4,
+        sustitucion_ops4,
+        verificacion_ops4,
+    )
+    from .ejecutor_ops4 import Servicios
+    from .ficheros_ops4 import MAX_FICHERO
+    from .systemctl_ops4 import ejecutar_systemctl
+except ImportError:  # instalado como script suelto
+    sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+    import admision_ops4
+    import cerrojo_ops4
+    import migracion_ops4
+    import neutralizar_ops4
+    import plan_ops4
+    import sustitucion_ops4
+    import verificacion_ops4
+    from ejecutor_ops4 import Servicios
+    from ficheros_ops4 import MAX_FICHERO
+    from systemctl_ops4 import ejecutar_systemctl
+
+
+def _leer_origen(repo: str, origen: str) -> bytes:
+    ruta = os.path.join(repo, origen)
+    fd = os.open(ruta, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_FICHERO:
+            raise ValueError("origen inválido")
+        trozos: list[bytes] = []
+        while True:
+            trozo = os.read(fd, 65536)
+            if not trozo:
+                break
+            trozos.append(trozo)
+        return b"".join(trozos)
+    finally:
+        os.close(fd)
+
+
+def crear(
+    *,
+    repo: str,
+    ops4_dir: str,
+    ruta_unidad: str,
+    uid: int = 0,
+    gid: int = 0,
+    ejecutar: Callable[[list[str]], tuple[int, str]] = ejecutar_systemctl,
+    ahora: Callable[[], int] | None = None,
+) -> Servicios:
+    """Construye los servicios reales para un ejecutor con efectos."""
+    reloj = ahora or (lambda: int(time.time()))
+
+    def abrir_dir(_ruta: str) -> int:
+        return os.open(
+            ops4_dir,
+            os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC,
+        )
+
+    def escribir_cierre(fd: int, id_: str, epoch: int):
+        return admision_ops4.escribir_cierre_durable(
+            fd, id_, epoch, uid=uid, gid=gid
+        )
+
+    def retirar_cierre(fd: int, id_: str):
+        return admision_ops4.retirar_cierre_durable(
+            fd, id_, uid_esperado=uid, gid_esperado=gid
+        )
+
+    def escribir_registro(directorio: str, datos: dict, **kw):
+        return migracion_ops4.escribir(
+            directorio, datos,
+            uid=kw.get("uid", uid), gid=kw.get("gid", gid),
+        )
+
+    def neutralizar(**kw):
+        return neutralizar_ops4.neutralizar(
+            ejecutar=ejecutar, ruta_unidad=ruta_unidad, **kw
+        )
+
+    def verificar_estado():
+        return verificacion_ops4.verificar_estado(ejecutar=ejecutar)
+
+    def verificar(**kw):
+        return verificacion_ops4.verificar(ejecutar=ejecutar, **kw)
+
+    return Servicios(
+        planificar=plan_ops4.planificar,
+        verificar_estado=verificar_estado,
+        tomar_ops=cerrojo_ops4.tomar,
+        liberar_ops=cerrojo_ops4.liberar,
+        tomar_admision=lambda ruta, **kw: admision_ops4.tomar_admision(
+            ruta, permitir_cierre=False, **kw
+        ),
+        liberar_admision=admision_ops4.liberar_admision,
+        abrir_dir=abrir_dir,
+        escribir_cierre=escribir_cierre,
+        retirar_cierre=retirar_cierre,
+        escribir_registro=escribir_registro,
+        neutralizar=neutralizar,
+        sustituir=sustitucion_ops4.sustituir_fichero,
+        verificar=verificar,
+        daemon_reload=lambda: ejecutar(["daemon-reload"]),
+        leer_origen=_leer_origen,
+        ahora=reloj,
+    )
