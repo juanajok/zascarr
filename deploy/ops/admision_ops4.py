@@ -228,7 +228,7 @@ def retirar_cierre_durable(
         raise ValueError("id esperado inválido")
     try:
         abierto = _abrir_marcador(dir_fd, uid_esperado, gid_esperado, modo_esperado)
-    except FileNotFoundError:
+    except (ValueError, OSError):
         return ResultadoCierre.INVALIDO
     if abierto is None:
         return ResultadoCierre.INVALIDO
@@ -237,10 +237,16 @@ def retirar_cierre_durable(
         if datos["id"] != id_esperado:
             return ResultadoCierre.INVALIDO
         info = os.fstat(fd)
-        actual = os.stat(NOMBRE_MARCADOR, dir_fd=dir_fd, follow_symlinks=False)
+        try:
+            actual = os.stat(NOMBRE_MARCADOR, dir_fd=dir_fd, follow_symlinks=False)
+        except OSError:
+            return ResultadoCierre.INVALIDO
         if (actual.st_dev, actual.st_ino) != (info.st_dev, info.st_ino):
             return ResultadoCierre.INVALIDO
-        os.unlink(NOMBRE_MARCADOR, dir_fd=dir_fd)
+        try:
+            os.unlink(NOMBRE_MARCADOR, dir_fd=dir_fd)
+        except OSError:
+            return ResultadoCierre.INVALIDO
     finally:
         os.close(fd)
     try:
@@ -267,7 +273,11 @@ def tomar_admision(
     texto = os.fsdecode(ruta) if isinstance(ruta, (bytes, bytearray)) else os.fspath(ruta)
     directorio = os.path.dirname(texto) or "."
     nombre = os.path.basename(texto)
-    dir_fd = os.open(directorio, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+    if not os.path.isabs(directorio) or nombre != "admision.lock":
+        raise ValueError("ruta de admisión inválida")
+    dir_fd = os.open(
+        directorio, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+    )
     try:
         fd = os.open(
             nombre,
@@ -286,13 +296,9 @@ def tomar_admision(
                 os.close(fd)
                 return None
             if not permitir_cierre:
-                try:
-                    cierre = leer_cierre_durable(
-                        dir_fd, uid_esperado, gid_esperado, modo_esperado
-                    )
-                except BaseException:
-                    os.close(fd)
-                    raise
+                cierre = leer_cierre_durable(
+                    dir_fd, uid_esperado, gid_esperado, modo_esperado
+                )
                 if cierre is not None:
                     raise AdmisionCerradaError(cierre)
         except BaseException:

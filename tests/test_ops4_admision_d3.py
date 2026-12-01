@@ -97,11 +97,38 @@ class CierreDurableTest(unittest.TestCase):
         self.escribir()
         with self.assertRaises(ValueError):
             admision.leer_cierre_durable(self.fd_dir, self.uid, self.gid + 1)
+        with self.assertRaises(ValueError):
+            admision.leer_cierre_durable(self.fd_dir, self.uid + 1, self.gid)
+        with self.assertRaises(ValueError):
+            admision.leer_cierre_durable(self.fd_dir, self.uid, self.gid, 0o644)
 
     def test_marcador_demasiado_grande_bloquea(self) -> None:
         escribir_crudo(self.dir, b"{" + b" " * admision.MAX_MARCADOR + b"}")
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, "demasiado grande"):
             admision.leer_cierre_durable(self.fd_dir, self.uid, self.gid)
+
+    def test_tomar_admision_con_marcador_invalido_eleva_sin_ebadf(self) -> None:
+        escribir_crudo(self.dir, b"{")
+        with self.assertRaises(ValueError) as error:
+            self.tomar()
+        self.assertNotIn("Bad file descriptor", str(error.exception))
+
+    def test_tomar_admision_exige_nombre_admision_lock(self) -> None:
+        with self.assertRaises(ValueError):
+            admision.tomar_admision(self.dir / "otro.lock")
+
+    def test_escritura_con_replace_fallido_limpia_el_temporal(self) -> None:
+        def replace_falla(*_args, **_kwargs):
+            raise OSError("fallo inyectado")
+
+        self.assertEqual(
+            self.escribir(replace=replace_falla), admision.ResultadoCierre.INVALIDO
+        )
+        self.assertFalse((self.dir / admision.NOMBRE_MARCADOR).exists())
+        self.assertEqual(
+            [p.name for p in self.dir.iterdir() if p.name.startswith(".admision-cerrada.")],
+            [],
+        )
 
     def test_escritura_no_sobrescribe_ni_publica_json_parcial(self) -> None:
         self.assertEqual(self.escribir("a" * 32), admision.ResultadoCierre.OK)
@@ -175,25 +202,35 @@ class CierreDurableTest(unittest.TestCase):
         fd = self.tomar()
         admision.liberar_admision(fd)
 
-    def test_auxiliar_mapea_admision_cerrada_a_operacion_en_curso(self) -> None:
+    def test_auxiliar_con_marcador_real_rechaza_sin_subproceso(self) -> None:
         from unittest.mock import patch
 
         from deploy.ops import zascarr_actualizar_aux as aux
 
-        def cerrar():
-            raise admision.AdmisionCerradaError({})
-
-        with patch.object(aux, "parsear", return_value={"id": "a" * 32, "creada": 1000}), \
+        self.escribir("e" * 32)
+        with patch.object(aux, "parsear", return_value={"id": "e" * 32, "creada": 1000}), \
              patch.object(aux, "verificar_firma", return_value=True):
             respuesta = aux._procesar_b2(
                 b"x", clave=b"k" * 32, ahora=1000,
                 iniciar=None, cerrojo_ocupado=None, escribir=None,
-                transicionar=None, admitir=cerrar, liberar=None,
+                transicionar=None, admitir=lambda: self.tomar(), liberar=None,
                 leer_estado=None, crear_intento=None, borrar_intento=None,
                 reclamar_consumo=None, esperar=None, existe_intento=None,
             )
         self.assertEqual(respuesta.codigo, "operacion_en_curso")
-        self.assertEqual(respuesta.id, "a" * 32)
+        self.assertEqual(respuesta.id, "e" * 32)
+
+    def test_reconciliador_mapea_cierre_a_75(self) -> None:
+        from deploy.ops import reconciliador_reserva_ops4 as reconciliador
+
+        def cerrar(_ruta):
+            raise admision.AdmisionCerradaError({})
+
+        informe = reconciliador.reconciliar(
+            id_="a" * 32, ahora=1000, ruta_estado="x", ruta_admision="y",
+            dir_ops4="z", ruta_del_cerrojo="w", seco=True, admitir=cerrar,
+        )
+        self.assertEqual(informe.codigo, reconciliador.CodigoSalida.OCUPADO)
 
     def test_sin_secretos_y_claves_cerradas(self) -> None:
         self.escribir("d" * 32, 1234)

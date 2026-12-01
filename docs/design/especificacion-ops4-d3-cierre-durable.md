@@ -55,10 +55,12 @@ cualquier cambio en B1. Sin dependencias nuevas ni base de datos.
   eleva; nunca se interpreta como «sin cierre».
 - **Retirada.** `retirar_cierre_durable(dir_fd, id_esperado, *, uid_esperado=0,
   gid_esperado=0, modo_esperado=0o600, fsync=os.fsync) -> ResultadoCierre`.
-  Toma el `flock` de admisión con `permitir_cierre=True` y el de operaciones,
-  verifica tipo, dueño, modo, `id`, `dev:ino` y contenido **bajo ambos**, y solo
-  entonces hace `unlink` y `fsync` del directorio. Así no hay ventana entre
-  verificar y borrar frente a una escritura concurrente. `INVALIDO` si el `id`
+  **Precondición:** el llamador (la CLI de D3b) toma el `flock` de admisión con
+  `permitir_cierre=True` y el de operaciones y los mantiene. La función verifica
+  tipo, dueño, modo, `id`, `dev:ino` y contenido **bajo esos cerrojos**, y solo
+  entonces hace `unlink` y `fsync` del directorio. No los toma por sí sola
+  porque solo recibe el `dir_fd`; sin el llamador, la ventana entre verificar y
+  borrar no está cubierta y esa parte no está implementada en D3. `INVALIDO` si el `id`
   no coincide, el marcador no existe o la evidencia no cuadra; `INCIERTO` si el
   `unlink` ocurrió pero falló el `fsync` del directorio.
 
@@ -78,7 +80,9 @@ modo_esperado=0o600)`:
 4. Sin cierre, devuelve el descriptor como hoy.
 
 `permitir_cierre=True` es solo para el reconciliador manual de operador: es la
-herramienta de recuperación y debe poder operar con el cierre presente. El
+herramienta de recuperación y debe poder operar con el cierre presente. En ese
+modo **no se valida el marcador** (se ignora); es una decisión deliberada para
+que un marcador corrupto no bloquee la recuperación, y está limitada a root. El
 auxiliar usa el defecto y no puede admitir con el marcador. La app no cambia y
 no lee el marcador.
 
@@ -128,16 +132,18 @@ deben fallar por la razón esperada.
 | T5 | `test_marcador_demasiado_grande_o_cambiado_durante_la_lectura_bloquea` | Eleva; sin truncar |
 | T6 | `test_escritura_devuelve_invalido_antes_del_rename_e_incierto_despues` | Con `fsync`/`replace` inyectados; sin marcador antes, completo e incierto después; no sobrescribe uno existente |
 | T7 | `test_retirada_exige_id_del_operador_y_fsync_del_directorio` | No retira con otro id; deja rastro durable |
-| T8 | `test_auxiliar_con_marcador_real_rechaza_sin_subproceso` | Marcador real en directorio temporal; la costura de admisión del auxiliar devuelve `operacion_en_curso`; no crea intento ni lanza unidad |
+| T8 | `test_auxiliar_con_marcador_real_rechaza_sin_subproceso` | Marcador real en directorio temporal; la costura de admisión del auxiliar devuelve `operacion_en_curso`; no crea intento ni lanza unidad (la costura se prueba con `_procesar_b2`; `main` no se ejecuta) |
 | T9 | `test_reconciliador_permite_cierre_solo_con_flag_de_operador` | `tomar_admision` con `permitir_cierre=True` opera; sin él lanza; el cableado del reconciliador pasa `True` y mapea a 75 si aun así recibe el cierre |
 | T10 | `test_sin_secretos_en_marcador_salida_ni_errores` | Solo campos cerrados |
 | T11 | `test_reapertura_tras_caida_simulada` | Proceso nuevo ve el marcador; `--si` con id correcto reabre |
-| T12 | `test_restauracion_de_imagen_con_marcador_queda_cerrada` | Un marcador revivido no se ignora y exige reapertura manual; no se promete aviso específico en la app |
+| T12 | D3b: restauración de imagen con marcador | Un marcador revivido no se ignora y exige reapertura manual; no se promete aviso específico en la app |
 
 ## 7. Criterios de aceptación
 
-- **AC-1.** Las doce pruebas pasan; las existentes de admisión, auxiliar y
-  reconciliador siguen verdes.
+- **AC-1.** Las 15 pruebas de esta entrega (T1–T11 y las adicionales de
+  regresión) pasan; las 615 pruebas OPS4 e instalador siguen verdes. T12
+  (restauración de imagen) se traslada a D3b por requerir el aviso/procedimiento
+  de recuperación.
 - **AC-2.** El marcador se comprueba con el `flock` tomado; no hay ventana
   entre lectura y admisión.
 - **AC-3.** Un marcador inválido no se trata como ausencia y no se repara solo.

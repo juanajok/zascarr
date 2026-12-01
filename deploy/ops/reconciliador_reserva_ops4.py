@@ -42,7 +42,7 @@ from dataclasses import dataclass
 from enum import IntEnum, StrEnum
 
 try:  # importado como paquete (pruebas, `python -m`): una identidad de módulo
-    from .admision_ops4 import liberar_admision, tomar_admision  # noqa: E402
+    from .admision_ops4 import AdmisionCerradaError, liberar_admision, tomar_admision  # noqa: E402
     from .escritor_estado_actualizar_ops4 import (  # noqa: E402
         CODIGO_RECONCILIADA,
         ESTADOS_RECONCILIADOS,
@@ -60,7 +60,7 @@ try:  # importado como paquete (pruebas, `python -m`): una identidad de módulo
     )
 except ImportError:  # instalado como script suelto en /usr/local/lib/zascarr
     sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-    from admision_ops4 import liberar_admision, tomar_admision  # noqa: E402
+    from admision_ops4 import AdmisionCerradaError, liberar_admision, tomar_admision  # noqa: E402
     from escritor_estado_actualizar_ops4 import (  # noqa: E402
         CODIGO_RECONCILIADA,
         ESTADOS_RECONCILIADOS,
@@ -720,6 +720,8 @@ def reconciliar(
         return Informe(CodigoSalida.ERROR, Motivo.RELOJ)
     try:
         admision = admitir(ruta_admision)
+    except AdmisionCerradaError:
+        return Informe(CodigoSalida.OCUPADO, Motivo.ADMISION)
     except Exception:  # noqa: BLE001 — no se puede admitir con seguridad
         return Informe(CodigoSalida.NO_DISPONIBLE, Motivo.ADMISION)
     if admision is None:
