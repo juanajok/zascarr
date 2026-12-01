@@ -1,6 +1,8 @@
 # BL-SINOP1 — La sinopsis de una serie se guarda como texto, no como HTML
 
 > **Estado:** aprobada por el PO el 2026-12-01 con las propuestas D1–D4 (C18 incluido).
+> **Enmienda del mismo día, aprobada por el PO:** «Completar datos» de un **número** (C19). La
+> primera versión solo nombraba la consolidación de números (D4) y dejaba fuera esta vía.
 > **Base:** `main` en `aaae447c`. **Antecedente:** [#1186](https://github.com/juanajok/zascarr/issues/1186)
 > (F4a) y su lote L1 en [`calidad-dato-2026-11-20.md`](calidad-dato-2026-11-20.md).
 
@@ -22,6 +24,7 @@ guardado **de los números**. Las series quedaron fuera y hay más vías de escr
 | Alta desde Descubrir (`tokens_revision.candidata_firmable` → `alta_serie.py`) | Firma HTML | Reproducida la firma; la escritura, leída |
 | Relleno de huecos (`relleno_huecos.aplicar_relleno`) | Guarda HTML | Reproducido |
 | Completar datos con confirmación (`enriquecimiento_plan.py`) | Propone y guarda lo que da la fuente, sin limpiar | Leído |
+| El mismo plan, sinopsis de cada **número** (`construir_campos_issue`) | Propone HTML y guarda lo propuesto | Reproducida la propuesta; la escritura, leída |
 | «Editar la ficha» y `PATCH`/`POST /api/series` | Guarda lo que escribe la persona o el cliente | Leído |
 
 La reproducción usa HTML inventado, sin red ni base de datos.
@@ -50,7 +53,8 @@ No se ha contado cuántas series de la instalación real están afectadas.
 - **R2. Todo texto que viene de una fuente pasa por R1** antes de comparar, recortar, firmar o
   guardar: consolidación (normalizadores), candidata firmable (antes del recorte a 1.000), relleno
   de huecos (antes de su recorte) y el plan de «Completar datos» (antes de decidir si añade,
-  conserva o propone sustituir). El enriquecimiento automático pasa a usar la misma función.
+  conserva o propone sustituir), tanto para la sinopsis de la serie como para la de cada número.
+  El enriquecimiento automático pasa a usar la misma función en las series.
 - **R3. El alta limpia también al guardar**, para cubrir un permiso firmado antes de actualizar.
 - **R4. Lo que escribe una persona no se toca:** «Editar la ficha» y la API guardan lo recibido.
 - **R5. Limpieza de lo ya guardado, a demanda.** El comando existente admite `--series`:
@@ -79,6 +83,9 @@ No se ha contado cuántas series de la instalación real están afectadas.
 - **Errores:** los de L1 (`--limite` menor que 1 o `--muestra` negativo → código 2).
 - **Datos que toca:** `series.description` y `series.metadata.sinopsis_original` (solo `--apply`).
   R2 y R3 cambian lo que se escribe a partir de ahora, no filas existentes.
+- **Límite aceptado:** una vista previa de «Completar datos» firmada antes de actualizar aplica el
+  texto que se enseñó, aunque lleve HTML, mientras no caduque. Lo limpia después el comando de R5
+  (series) o el de L1 (números), si la fila no está protegida ni es manual.
 - **Efecto secundario aceptado:** un plan de consolidación abierto durante la actualización puede
   salir como caducado una vez, porque cambia el valor propuesto.
 
@@ -103,8 +110,10 @@ No se ha contado cuántas series de la instalación real están afectadas.
 | C15 | Una sinopsis cambiada o protegida entre la lectura y el `UPDATE` no se pisa | `test_series_no_pisa_cambio_concurrente` (Postgres) |
 | C16 | Se respeta `--limite` | `test_series_respeta_limite` (Postgres) |
 | C17 | Sin `--series`, los números como antes y ninguna serie cambia | `test_sin_series_solo_numeros` (Postgres) |
+| C18 | La consolidación de números guarda texto (D4) | `test_consolidacion_de_numero_guarda_texto` |
+| C19 | «Completar datos» de un número propone texto: HTML equivalente a lo guardado es «se conserva» y, si no hay sinopsis, se añade limpia | `test_plan_de_numero_propone_sinopsis_limpia` |
 
-C1 y C4–C9 deben fallar antes de implementar. C2, C3, C10 y C17 protegen comportamiento y pueden
+C1, C4–C9, C18 y C19 deben fallar antes de implementar. C2, C3, C10 y C17 protegen comportamiento y pueden
 nacer en verde, salvo por la función o la opción que aún no existen.
 
 ## 5. Decisiones para el PO
