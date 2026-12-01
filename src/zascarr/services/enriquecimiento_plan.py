@@ -247,7 +247,7 @@ def construir_campos_issue(issue: Issue, match: CVIssueResult,
 
     return (
         campo("comic_vine_id", "Identidad en la fuente", issue.comic_vine_id, match.cv_id),
-        campo("synopsis", "Sinopsis", issue.synopsis, match.description),
+        campo("synopsis", "Sinopsis", issue.synopsis, sinopsis_de_fuente(match.description)),
         campo("cover_url", "Portada", issue.cover_url, match.image_url),
     )
 
