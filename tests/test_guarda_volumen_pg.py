@@ -134,3 +134,59 @@ async def test_c17_cambiar_el_volumen_no_toca_vinculos_y_afecta_a_lo_siguiente(e
     [fila] = await filas(ent)
     assert fila.issue_id == iid
     assert (await _decidir(ent, "/b/Nocturno vol. 2/Nocturno 05.cbz")).series_id is None
+
+
+# ── R4b: una sinopsis sin tocar no impide guardar (la ficha real tenía 13.083 caracteres) ──
+
+async def _con_sinopsis(ent, sinopsis: str):
+    sid = await _serie(ent, volumen=None)
+    async with ent.banco.fabrica() as s:
+        (await s.get(Series, sid)).description = sinopsis
+        await s.commit()
+    return sid
+
+
+async def _editar(ent, sid, *, description: str, volume: str = "4"):
+    async with ent.banco.fabrica() as s:
+        r = await guardar_serie(s, sid, title="Nocturno", start_year="", end_year="", publisher="",
+                                description=description, total_issues="", volume=volume)
+        await s.commit()
+    async with ent.banco.fabrica() as s:
+        return r, await s.get(Series, sid)
+
+
+async def test_c20_una_sinopsis_larga_sin_tocar_deja_guardar_el_volumen(ent):
+    larga = "Texto de la fuente. " * 700
+    sid = await _con_sinopsis(ent, larga)
+    r, serie = await _editar(ent, sid, description=larga)
+    assert r.ok, r.errores
+    assert r.cambios == {"volume": 4} and serie.volume == 4
+    assert serie.description == larga
+    assert serie.locked_fields == ["volume"] and list(serie.metadata_["manual"]) == ["volume"]
+
+
+@pytest.mark.parametrize("guardada, enviada", [
+    ("Primer párrafo.\n\nSegundo.", "Primer párrafo.\r\n\r\nSegundo."),
+    ("Primer párrafo.\r\nSegundo.", "Primer párrafo.\r\nSegundo."),
+    ("  Con espacios en los extremos.\n", "  Con espacios en los extremos.\r\n"),
+    ("Párrafo largo.\n" * 900, "Párrafo largo.\r\n" * 900),
+])
+async def test_c21_los_saltos_de_linea_y_los_extremos_no_cuentan_como_cambio(ent, guardada, enviada):
+    sid = await _con_sinopsis(ent, guardada)
+    r, serie = await _editar(ent, sid, description=enviada)
+    assert r.ok, r.errores
+    assert r.cambios == {"volume": 4}
+    assert serie.description == guardada and serie.locked_fields == ["volume"]
+
+
+async def test_c22_una_sinopsis_cambiada_sigue_con_su_limite(ent):
+    larga = "a" * 13_000
+    sid = await _con_sinopsis(ent, larga)
+    r, serie = await _editar(ent, sid, description="b" * 10_001)
+    assert r.errores == {"description": "La sinopsis tiene que tener como mucho 10000 caracteres."}
+    assert serie.description == larga and serie.volume is None
+    r, serie = await _editar(ent, sid, description="a" * 12_999)
+    assert "description" in r.errores
+    r, serie = await _editar(ent, sid, description="Resumen corto.")
+    assert r.ok and serie.description == "Resumen corto."
+    assert set(r.cambios) == {"description", "volume"}
