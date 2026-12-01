@@ -19,7 +19,7 @@ class PrepararTest(unittest.TestCase):
             repo="/repo",
             ops4_dir="/ops4",
             leer_estado_b1=lambda: None,
-            planificar=lambda _repo: self.plan,
+            planificar=lambda _repo, **_kw: self.plan,
             leer_registro=lambda _dir, _uid, _gid: None,
             verificar_estado=lambda: verificacion.Informe(True, "ok"),
             uid=1000,
@@ -65,7 +65,7 @@ class PrepararTest(unittest.TestCase):
                 self.assertTrue(self.preparar(leer_estado_b1=lambda e=estado: e).ok)
 
     def test_plan_roto(self) -> None:
-        def rompe(_repo):
+        def rompe(_repo, **_kw):
             raise OSError("sin fuente")
 
         resultado = self.preparar(planificar=rompe)
