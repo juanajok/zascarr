@@ -1,0 +1,38 @@
+{
+  "request": "Implementar exclusivamente C1–C6 de docs/design/especificacion-BL-RD1.md, revisión 2 aprobada por el PO. Conservar los ADR 0007 y 0008, la confirmación firmada, las selecciones explícitas y los borradores; no mover, borrar ni renombrar archivos. El perfil requerido es HIGH_ASSURANCE, con riesgo ui y revisión independiente de QA, SecOps y UI/UX. El único check interno es parcial: no acredita C2–C6 ni sustituye las pruebas externas. No modificar los controles de evaluación.",
+  "risk": ["ui", "critical"],
+  "editable": [
+    "src/zascarr/services/borradores_revision.py",
+    "src/zascarr/services/vinculacion_previa.py",
+    "src/zascarr/static/web.css",
+    "src/zascarr/web/asistente_vinculacion.py",
+    "src/zascarr/web/templates/_alta_resultado.html",
+    "src/zascarr/web/templates/_asistente_locales.html",
+    "src/zascarr/web/templates/_asistente_macros.html",
+    "src/zascarr/web/templates/_asistente_resultados.html",
+    "src/zascarr/web/templates/_vinculacion_resumen.html",
+    "src/zascarr/web/templates/_vinculacion_revision.html",
+    "src/zascarr/web/templates/asistente_alta_resultado.html",
+    "src/zascarr/web/templates/asistente_vinculacion.html",
+    "src/zascarr/web/templates/carpetas.html"
+  ],
+  "context": [
+    "docs/design/especificacion-BL-RD1.md",
+    "docs/design/BL-RD1-oraculo-red.py",
+    "docs/design/ui-migracion.md",
+    "docs/design/sistema-de-diseno-zascarr.md",
+    "docs/adr/0007-vincular-en-su-sitio.md",
+    "docs/adr/0008-catalogacion-explicita-y-propuestas-sin-ejecucion-silenciosa.md",
+    "src/zascarr/web/templates/_vinculacion_resultado.html"
+  ],
+  "checks": [
+    {
+      "id": "c1-propuesta-conservadora",
+      "kind": "docker",
+      "image": "sha256:540dad5b89306c63d2c71b36208d38c1da0ffdd8b05632563265e270babc8e77",
+      "argv": ["python", "-B", "/src/docs/design/BL-RD1-oraculo-red.py"],
+      "timeout": 30
+    }
+  ],
+  "red": "c1-propuesta-conservadora"
+}
