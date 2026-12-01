@@ -1,4 +1,4 @@
-"""BL-SINOP2: el texto que llega de una wiki se guarda sin entidades HTML. Sin red ni base de datos."""
+"""BL-SINOP2: el texto de una wiki se guarda sin entidades HTML. Sin red ni base de datos."""
 from __future__ import annotations
 
 from types import SimpleNamespace
