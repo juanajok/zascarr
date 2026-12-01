@@ -155,9 +155,11 @@ automáticamente** y no se borra el registro.
 4. Archivar, no borrar:
 
    ```bash
-   mv "$ZASCARR_OPS4_DIR/migracion.json" \
-      "$ZASCARR_OPS4_DIR/migracion-$(date +%s).json"
+   sudo zascarr-migrar-ops4 --archivar --id <id>
    ```
+
+   Si la CLI no está disponible, el equivalente manual (nunca borrar) es
+   `mv "$ZASCARR_OPS4_DIR/migracion.json" "$ZASCARR_OPS4_DIR/migracion-$(date +%s).json"`.
 
 5. Lanzar una migración nueva desde M0; recalcula plan, shim e identidad y usa
    un `id` nuevo. No se reutiliza el registro archivado.

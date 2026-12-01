@@ -140,8 +140,9 @@ plan ejecutable P1–P12 está en [ops4-pruebas-vm.md](ops4-pruebas-vm.md).
 - **AC-4.** El éxito exige M6 completo, retirada durable del marcador y
   liberación de cerrojos.
 - **AC-5.** La matriz de VM queda **NOT RUN**; sin ella no se usa en producción.
-- **AC-6.** El comando no se instala ni se activa en este incremento; no toca
-  Compose, la app ni `actualizar-status.json`.
+- **AC-6.** El comando se instala en `lib`/`sbin` **sin unidad ni activación**;
+  no toca Compose, la app ni `actualizar-status.json`. La VM sigue siendo
+  obligatoria antes de usarlo en la Pi.
 
 ## 7. Decisiones y límites
 

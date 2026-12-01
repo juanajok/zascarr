@@ -186,7 +186,22 @@ if (( QUITAR )); then
         "${DEST_LIB}/zascarr-reconciliar-reserva-ops4" \
         "${DEST_SBIN}/zascarr-reconciliar-reserva-ops4" \
         "${DEST_LIB}/zascarr-reabrir-admision-ops4" \
-        "${DEST_SBIN}/zascarr-reabrir-admision-ops4"
+        "${DEST_SBIN}/zascarr-reabrir-admision-ops4" \
+        "${DEST_LIB}/zascarr-migrar-ops4" \
+        "${DEST_SBIN}/zascarr-migrar-ops4" \
+        "${DEST_LIB}/ejecutor_ops4.py" \
+        "${DEST_LIB}/servicios_ops4.py" \
+        "${DEST_LIB}/plan_ops4.py" \
+        "${DEST_LIB}/migracion_ops4.py" \
+        "${DEST_LIB}/identidad_ops4.py" \
+        "${DEST_LIB}/ficheros_ops4.py" \
+        "${DEST_LIB}/render_ops4.py" \
+        "${DEST_LIB}/neutralizar_ops4.py" \
+        "${DEST_LIB}/sustitucion_ops4.py" \
+        "${DEST_LIB}/verificacion_ops4.py" \
+        "${DEST_LIB}/systemctl_ops4.py" \
+        "${DEST_LIB}/cerrojo_ops4.py" \
+        "${DEST_LIB}/archivar_ops4.py"
     if (( ! SIN_SYSTEMD )); then run systemctl daemon-reload || true; fi
     if (( BORRAR_CLAVE )); then run rm -f "${OPS_DIR}/actualizar.key"; say "Clave borrada."; else
         say "Se conserva ${OPS_DIR}/actualizar.key."
@@ -238,9 +253,15 @@ copiar "${REPO_DIR}/deploy/ops/reconciliador_reserva_ops4.py" \
     "${DEST_LIB}/zascarr-reconciliar-reserva-ops4" 0755
 copiar "${REPO_DIR}/deploy/ops/reabrir_admision_ops4.py" \
     "${DEST_LIB}/zascarr-reabrir-admision-ops4" 0755
+copiar "${REPO_DIR}/deploy/ops/zascarr_migrar_ops4.py" \
+    "${DEST_LIB}/zascarr-migrar-ops4" 0755
 for modulo in protocolo_actualizar_v4_ops4.py verificador_autorizacion_ops4.py \
               registro_repeticiones_ops4.py admision_ops4.py \
-              escritor_estado_actualizar_ops4.py; do
+              escritor_estado_actualizar_ops4.py ejecutor_ops4.py \
+              servicios_ops4.py plan_ops4.py migracion_ops4.py \
+              identidad_ops4.py ficheros_ops4.py render_ops4.py \
+              neutralizar_ops4.py sustitucion_ops4.py verificacion_ops4.py \
+              systemctl_ops4.py cerrojo_ops4.py archivar_ops4.py; do
     copiar "${REPO_DIR}/deploy/ops/${modulo}" "${DEST_LIB}/${modulo}" 0644
 done
 # El comando de operador es el nombre fijo de `sbin`; el cuerpo vive en `lib`
@@ -250,6 +271,8 @@ run ln -sfn "${DEST_LIB}/zascarr-reconciliar-reserva-ops4" \
     "${DEST_SBIN}/zascarr-reconciliar-reserva-ops4"
 run ln -sfn "${DEST_LIB}/zascarr-reabrir-admision-ops4" \
     "${DEST_SBIN}/zascarr-reabrir-admision-ops4"
+run ln -sfn "${DEST_LIB}/zascarr-migrar-ops4" \
+    "${DEST_SBIN}/zascarr-migrar-ops4"
 for unidad in zascarr-actualizar.socket zascarr-actualizar@.service \
               zascarr-actualizar.service zascarr-actualizar-trabajo@.service; do
     copiar "${REPO_DIR}/deploy/systemd/${unidad}" "${DEST_UNITS}/${unidad}" 0644
@@ -278,3 +301,4 @@ fi
 say "La bandera de UI es OPS4_ACTUALIZACION_HABILITADA (por defecto false)."
 say "Reconciliador manual de reservas (solo root, no automático): zascarr-reconciliar-reserva-ops4"
 say "Reapertura manual de la admisión (solo root, tras reconciliar): zascarr-reabrir-admision-ops4"
+say "Migrador OPS4 (solo root, sin unidad ni activación; probar en VM): zascarr-migrar-ops4"
