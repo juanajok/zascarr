@@ -105,6 +105,22 @@ class CliTest(unittest.TestCase):
                 self.assertEqual(codigo, esperado)
                 self.assertEqual(datos["motivo"], motivo)
 
+    def test_excepcion_no_prevista_devuelve_incierto(self) -> None:
+        def rompe(**_kw):
+            raise RuntimeError("fallo inesperado")
+
+        codigo, datos = self.ejecutar("--seco", preparar_fn=rompe)
+        self.assertEqual(codigo, 70)
+        self.assertEqual(datos["motivo"], "interno")
+        codigo, datos = self.ejecutar(
+            "--si",
+            preparar_fn=self.preparar_ok,
+            ejecutar_fn=rompe,
+            servicios_fn=lambda **_kw: None,
+        )
+        self.assertEqual(codigo, 70)
+        self.assertEqual(datos["motivo"], "interno")
+
     def test_si_ejecuta_con_plan_y_sha(self) -> None:
         recibido = {}
 

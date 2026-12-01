@@ -115,16 +115,19 @@ def main(
     sha = datos_entorno.get("ZASCARR_SHA_ORIGEN", "")
     if args.si and _SHA40.fullmatch(sha) is None:
         return _emitir(64, "rechazado", "sha", None)
-    preparacion = preparar_fn(
-        repo=repo,
-        ops4_dir=ops4,
-        leer_estado_b1=lambda: _leer_b1(os.path.join(
-            datos_entorno.get("ZASCARR_OPS_DIR") or OPS_POR_DEFECTO,
-            "actualizar-status.json",
-        )),
-        uid=0,
-        gid=0,
-    )
+    try:
+        preparacion = preparar_fn(
+            repo=repo,
+            ops4_dir=ops4,
+            leer_estado_b1=lambda: _leer_b1(os.path.join(
+                datos_entorno.get("ZASCARR_OPS_DIR") or OPS_POR_DEFECTO,
+                "actualizar-status.json",
+            )),
+            uid=0,
+            gid=0,
+        )
+    except Exception:  # noqa: BLE001 — un comando root no vuelca traceback
+        return _emitir(70, "incierto", "interno", "preparada")
     if not preparacion.ok:
         codigos = {"b1": 75, "reentrada": 70}
         return _emitir(
@@ -137,13 +140,18 @@ def main(
         return _emitir(0, "hecho", "migrada", "migrada")
     if args.seco:
         return _emitir(0, "seco", "ok", "preparada")
-    svc = servicios_fn(
-        repo=repo, ops4_dir=ops4, ruta_unidad=RUTA_UNIDAD, uid=0, gid=0
-    )
-    salida = ejecutar_fn(
-        repo=repo, ops4_dir=ops4, ruta_cerrojo=ruta_cerrojo,
-        plan=preparacion.plan, sha_origen=sha, permitir_efectos=True, svc=svc,
-    )
+    if preparacion.plan is None:
+        return _emitir(70, "incierto", "plan", "preparada")
+    try:
+        svc = servicios_fn(
+            repo=repo, ops4_dir=ops4, ruta_unidad=RUTA_UNIDAD, uid=0, gid=0
+        )
+        salida = ejecutar_fn(
+            repo=repo, ops4_dir=ops4, ruta_cerrojo=ruta_cerrojo,
+            plan=preparacion.plan, sha_origen=sha, permitir_efectos=True, svc=svc,
+        )
+    except Exception:  # noqa: BLE001 — no se publica una duda como éxito
+        return _emitir(70, "incierto", "interno", "preparada")
     return _emitir(salida.codigo, salida.resultado, salida.motivo, salida.fase)
 
 
