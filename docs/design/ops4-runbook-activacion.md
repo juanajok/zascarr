@@ -117,6 +117,30 @@ sudo zascarr-reconciliar-reserva-ops4 --id <32-hex> --si
   Recoger evidencia y escalar.
 - El reconciliador es una salida manual, no una prueba de que no hubo efectos.
 
+### 5.1 Reabrir la admisión tras una migración interrumpida
+
+Si una migración dejó el marcador durable `ops4/admision-cerrada.json`, la
+admisión sigue cerrada aunque no haya procesos vivos. **No borrar el fichero a
+mano**: usar la herramienta de operador, solo root, después de reconciliar el
+intento B1 si lo hubiera.
+
+```bash
+# Ruta por defecto: /var/lib/zascarr/ops4. Si instalaste con OPS4_DATA_DIR
+# no estándar, exporta esa ruta (no hace falta ZASCARR_OPS_DIR):
+#   ZASCARR_OPS4_DIR=<DATA_DIR>/ops4
+sudo zascarr-reabrir-admision-ops4 --id <32-hex> --seco
+sudo zascarr-reabrir-admision-ops4 --id <32-hex> --si
+```
+
+- El `id` se lee del marcador o del registro de la migración; es una
+  salvaguarda contra errores, no una autorización. La autoridad es root.
+- `--seco` valida y no retira el marcador; puede abrir/crear los cerrojos y
+  ajustar su modo. `--si` retira con `fsync` del directorio.
+- Códigos: `0` correcto, `64` uso, `65` marcador ausente/ajeno/corrupto,
+  `69` cerrojo o admisión no acreditables, `70` resultado incierto, `75`
+  ocupado, `77` falta root. Si `70`, no repetir a ciegas: revisar el estado.
+- No actualiza, no restaura y no toca la app. No sustituye al reconciliador.
+
 ## 6. Rollback
 
 1. Apagar la bandera (`OPS4_ACTUALIZACION_HABILITADA=false`) y recrear la app.

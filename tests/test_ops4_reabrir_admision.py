@@ -76,10 +76,12 @@ class ReabrirAdmisionTest(unittest.TestCase):
         self.assertEqual(codigo, 65)
         self.assertEqual(datos["resultado"], "rechazado")
         self.assertTrue(self.marcador().exists())
+        self.assertEqual(datos["motivo"], "ajeno")
 
     def test_sin_marcador_rechaza(self) -> None:
         codigo, datos, _ = self.ejecutar("--id", self.id, "--si")
         self.assertEqual(codigo, 65)
+        self.assertEqual(datos["motivo"], "ausente")
         self.assertFalse(self.marcador().exists())
 
     def test_cerrojo_ocupado(self) -> None:
@@ -113,9 +115,21 @@ class ReabrirAdmisionTest(unittest.TestCase):
 
     def test_marcador_corrupto_no_se_retira(self) -> None:
         self.marcador().write_bytes(b"{")
+        os.chmod(self.marcador(), 0o600)
         codigo, datos, _ = self.ejecutar("--id", self.id, "--si")
         self.assertEqual(codigo, 65)
+        self.assertEqual(datos["motivo"], "marcador")
         self.assertTrue(self.marcador().exists())
+
+    def test_id_con_igual_y_rutas_por_defecto(self) -> None:
+        self.escribir()
+        codigo, datos, _ = self.ejecutar(f"--id={self.id}", "--seco")
+        self.assertEqual(codigo, 0)
+        self.assertEqual(datos["resultado"], "seco")
+        self.assertEqual(
+            reabrir._rutas({}), ("/var/lib/zascarr/ops4", "/run/zascarr-ops.lock")
+        )
+        self.assertIsNone(reabrir._rutas({"ZASCARR_OPS4_DIR": "relativo"}))
 
     def test_salida_sin_rutas_ni_secretos(self) -> None:
         self.escribir()

@@ -67,7 +67,7 @@ cualquier cambio en B1. Sin dependencias nuevas ni base de datos.
 ## 4. Integración y orden
 
 `tomar_admision(ruta, *, permitir_cierre=False, uid_esperado=0,
-modo_esperado=0o600)`:
+gid_esperado=0, modo_esperado=0o600)`:
 
 1. Abre el directorio y acredita que es un directorio absoluto; el fichero del
    `flock` debe llamarse `admision.lock`.
@@ -79,8 +79,9 @@ modo_esperado=0o600)`:
    `flock`; no hay ventana entre comprobar y admitir.
 4. Sin cierre, devuelve el descriptor como hoy.
 
-`permitir_cierre=True` es solo para el reconciliador manual de operador: es la
-herramienta de recuperación y debe poder operar con el cierre presente. En ese
+`permitir_cierre=True` es solo para las dos herramientas de operador, ambas
+root: el reconciliador manual y la reapertura de D3b. Es la vía de recuperación
+y debe poder operar con el cierre presente. En ese
 modo **no se valida el marcador** (se ignora); es una decisión deliberada para
 que un marcador corrupto no bloquee la recuperación, y está limitada a root. El
 auxiliar usa el defecto y no puede admitir con el marcador. La app no cambia y
@@ -133,9 +134,9 @@ deben fallar por la razón esperada.
 | T6 | `test_escritura_devuelve_invalido_antes_del_rename_e_incierto_despues` | Con `fsync`/`replace` inyectados; sin marcador antes, completo e incierto después; no sobrescribe uno existente |
 | T7 | `test_retirada_exige_id_del_operador_y_fsync_del_directorio` | No retira con otro id; deja rastro durable |
 | T8 | `test_auxiliar_con_marcador_real_rechaza_sin_subproceso` | Marcador real en directorio temporal; la costura de admisión del auxiliar devuelve `operacion_en_curso`; no crea intento ni lanza unidad (la costura se prueba con `_procesar_b2`; `main` no se ejecuta) |
-| T9 | `test_reconciliador_permite_cierre_solo_con_flag_de_operador` | `tomar_admision` con `permitir_cierre=True` opera; sin él lanza; el cableado del reconciliador pasa `True` y mapea a 75 si aun así recibe el cierre |
+| T9 | `test_reconciliador_mapea_cierre_a_75` | `tomar_admision` con `permitir_cierre=True` opera; sin él lanza; el cableado del reconciliador pasa `True` y mapea a 75 si aun así recibe el cierre |
 | T10 | `test_sin_secretos_en_marcador_salida_ni_errores` | Solo campos cerrados |
-| T11 | `test_reapertura_tras_caida_simulada` | Proceso nuevo ve el marcador; `--si` con id correcto reabre |
+| T11 | `test_reapertura_tras_caida_simulada` y `test_seco_no_retira_y_si_retira` | Proceso nuevo ve el marcador; `--si` con id correcto reabre |
 | T12 | `test_restauracion_de_imagen_con_marcador_queda_cerrada` | Simulación de copia del directorio (no una restauración real): el marcador revive, sigue cerrando y solo se reabre con el `id` |
 
 ## 7. Criterios de aceptación
