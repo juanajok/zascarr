@@ -13,7 +13,7 @@ def leer_fichero(ruta: str, *, max_bytes: int = MAX_FICHERO) -> bytes:
     """Bytes de un fichero regular, sin enlaces y con tope de tamaño."""
     if not os.path.isabs(ruta) or ".." in ruta.split(os.sep):
         raise ValueError("ruta inválida")
-    fd = os.open(ruta, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    fd = os.open(ruta, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
     try:
         info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode) or info.st_size > max_bytes:

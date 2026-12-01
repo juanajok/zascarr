@@ -78,7 +78,6 @@ def sustituir_fichero(
         pass
     else:
         if stat.S_ISLNK(destino.st_mode):
-            os.close(dir_fd)
             return Resultado.INVALIDO
     temporal = f".{nombre}.{secrets.token_hex(8)}"
     fd = -1

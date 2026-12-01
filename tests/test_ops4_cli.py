@@ -34,6 +34,8 @@ class CliTest(unittest.TestCase):
         opciones = dict(
             geteuid=lambda: 0, entorno=env(),
             sha_fn=lambda _repo: "a" * 40,
+            tomar_ops_fn=lambda _ruta: 1,
+            liberar_ops_fn=lambda _fd: None,
         )
         opciones.update(kw)
         with contextlib.redirect_stdout(salida):
@@ -139,6 +141,21 @@ class CliTest(unittest.TestCase):
         )
         self.assertEqual(codigo, 65)
         self.assertEqual(datos["motivo"], "marcador")
+
+    def test_archivar_con_cerrojo_ocupado(self) -> None:
+        casos = (
+            (lambda _r: None, 75),
+            (lambda _r: (_ for _ in ()).throw(OSError()), 69),
+        )
+        for tomar, esperado in casos:
+            with self.subTest(esperado=esperado):
+                codigo, datos = self.ejecutar(
+                    "--archivar", "--id", "a" * 32,
+                    tomar_ops_fn=tomar,
+                    archivar_fn=lambda **_kw: self.fail("no debe archivar"),
+                )
+                self.assertEqual(codigo, esperado)
+                self.assertEqual(datos["motivo"], "cerrojo")
 
     def test_id_solo_es_para_archivar(self) -> None:
         codigo, datos = self.ejecutar("--seco", "--id", "a" * 32)

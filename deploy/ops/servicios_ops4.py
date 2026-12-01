@@ -40,16 +40,22 @@ except ImportError:  # instalado como script suelto
 
 def _leer_origen(repo: str, origen: str) -> bytes:
     ruta = os.path.join(repo, origen)
-    fd = os.open(ruta, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    fd = os.open(
+        ruta, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
+    )
     try:
         info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_FICHERO:
             raise ValueError("origen inválido")
         trozos: list[bytes] = []
+        total = 0
         while True:
             trozo = os.read(fd, 65536)
             if not trozo:
                 break
+            total += len(trozo)
+            if total > MAX_FICHERO:
+                raise ValueError("origen demasiado grande")
             trozos.append(trozo)
         return b"".join(trozos)
     finally:

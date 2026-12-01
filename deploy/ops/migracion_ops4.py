@@ -126,6 +126,12 @@ def leer(
                 total += len(trozo)
             if total > MAX_REGISTRO:
                 raise ValueError("registro demasiado grande")
+            despues = os.fstat(fd)
+            if (
+                (despues.st_size, despues.st_mtime_ns, despues.st_ctime_ns)
+                != (info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+            ):
+                raise ValueError("el registro cambió durante la lectura")
             texto = b"".join(trozos).decode("utf-8")
             datos = json.loads(
                 texto,

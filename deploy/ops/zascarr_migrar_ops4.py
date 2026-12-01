@@ -11,7 +11,7 @@ import subprocess
 import sys
 
 try:  # importado como paquete (pruebas, `python -m`)
-    from . import archivar_ops4, ejecutor_ops4, servicios_ops4, verificacion_ops4
+    from . import archivar_ops4, cerrojo_ops4, ejecutor_ops4, servicios_ops4, verificacion_ops4
     from .escritor_estado_actualizar_ops4 import (
         ResultadoLectura,
         leer_estado_estricto,
@@ -19,6 +19,7 @@ try:  # importado como paquete (pruebas, `python -m`)
 except ImportError:  # instalado como script suelto
     sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
     import archivar_ops4  # noqa: E402
+    import cerrojo_ops4  # noqa: E402
     import ejecutor_ops4  # noqa: E402
     import servicios_ops4  # noqa: E402
     import verificacion_ops4  # noqa: E402
@@ -137,6 +138,8 @@ def main(
     sha_fn=_sha_git,
     archivar_fn=archivar_ops4.archivar,
     verificar_estado_fn=verificacion_ops4.verificar_estado,
+    tomar_ops_fn=cerrojo_ops4.tomar,
+    liberar_ops_fn=cerrojo_ops4.liberar,
 ) -> int:
     argumentos = list(sys.argv[1:] if argv is None else argv)
     datos_entorno = dict(os.environ if entorno is None else entorno)
@@ -166,12 +169,20 @@ def main(
         if args.id is None or _ID32.fullmatch(args.id) is None:
             return _emitir(64, "rechazado", "id", None)
         try:
+            fd_ops = tomar_ops_fn(ruta_cerrojo)
+        except Exception:  # noqa: BLE001
+            return _emitir(69, "rechazado", "cerrojo", "archivada")
+        if fd_ops is None:
+            return _emitir(75, "rechazado", "cerrojo", "archivada")
+        try:
             resultado = archivar_fn(
                 ops4_dir=ops4, id_esperado=args.id, uid=0, gid=0,
                 verificar_estado=verificar_estado_fn,
             )
         except Exception:  # noqa: BLE001
             return _emitir(70, "incierto", "interno", "archivada")
+        finally:
+            liberar_ops_fn(fd_ops)
         if not resultado.ok:
             return _emitir(65, "rechazado", resultado.motivo, "archivada")
         return _emitir(0, "hecho", "ok", "archivada", id_=args.id)
