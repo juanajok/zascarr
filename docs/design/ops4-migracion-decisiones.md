@@ -138,7 +138,7 @@ la unidad no se activa al boot ni desde la app.
 |---|---|---|
 | D1 | PO + SecOps | Conservar la unidad fija como shim y detectar generaciones antiguas |
 | D2 | SecOps | HEAD + hashes de artefactos + rutas + estado |
-| D3 | SecOps | Marcador durable leído por el auxiliar antes del `flock` |
+| D3 | SecOps | Marcador durable leído por el auxiliar con el `flock` tomado |
 | D4 | PO + SecOps | Ficheros con activadores detenidos; generación si falla la prueba |
 | D5 | SecOps | Registro `ops4/migracion.json` separado de B1 |
 | D6 | SecOps | Comando manual de reconciliación, sin éxito automático |
