@@ -5,12 +5,15 @@ No escribe, no toma cerrojos y no para unidades. Es la preparación que un
 """
 from __future__ import annotations
 
+import contextlib
+import os
+import secrets
 from collections.abc import Callable
 from dataclasses import dataclass
 
 try:  # importado como paquete (pruebas, `python -m`)
     from .migracion_ops4 import leer as leer_registro
-    from .plan_ops4 import Plan, planificar
+    from .plan_ops4 import SHIM_DESTINO, Plan, planificar
     from .verificacion_ops4 import verificar_estado
 except ImportError:  # instalado como script suelto
     import os
@@ -18,7 +21,7 @@ except ImportError:  # instalado como script suelto
 
     sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
     from migracion_ops4 import leer as leer_registro
-    from plan_ops4 import Plan, planificar
+    from plan_ops4 import SHIM_DESTINO, Plan, planificar
     from verificacion_ops4 import verificar_estado
 
 
@@ -39,6 +42,7 @@ def preparar(
     verificar_estado: Callable[..., object] = verificar_estado,
     uid: int = 0,
     gid: int = 0,
+    permitir_registro: bool = False,
 ) -> Preparacion:
     """Valida plan, registro, B1 y estado sin ningún efecto."""
     try:
@@ -50,9 +54,13 @@ def preparar(
     except (OSError, ValueError):
         return Preparacion(False, "registro")
     if registro is not None:
-        if registro.get("fase") == "migrada":
+        fase = registro.get("fase")
+        if fase == "migrada":
             return Preparacion(True, "migrada", plan)
-        return Preparacion(False, "reentrada")
+        if not permitir_registro or fase not in {
+            "cerrando", "neutralizando", "sustituyendo", "verificando",
+        }:
+            return Preparacion(False, "reentrada")
     try:
         estado_b1 = leer_estado_b1()
     except Exception:  # noqa: BLE001 — no se migra sin evidencia fiable
@@ -63,3 +71,164 @@ def preparar(
     if not getattr(estado, "ok", False):
         return Preparacion(False, getattr(estado, "motivo", "estado"))
     return Preparacion(True, "ok", plan)
+
+
+@dataclass(frozen=True)
+class Salida:
+    codigo: int
+    resultado: str
+    motivo: str
+    fase: str
+
+
+@dataclass
+class Servicios:
+    planificar: Callable
+    verificar_estado: Callable
+    tomar_ops: Callable
+    liberar_ops: Callable
+    tomar_admision: Callable
+    liberar_admision: Callable
+    abrir_dir: Callable
+    escribir_cierre: Callable
+    retirar_cierre: Callable
+    escribir_registro: Callable
+    neutralizar: Callable
+    sustituir: Callable
+    verificar: Callable
+    daemon_reload: Callable
+    leer_origen: Callable
+    ahora: Callable
+
+
+def _ok(resultado: object) -> bool:
+    return getattr(resultado, "value", resultado) == "ok"
+
+
+def _registro(
+    id_: str, fase: str, epoch: int, sha_origen: str, plan: Plan, motivo: str
+) -> dict:
+    return {
+        "version": 1,
+        "id": id_,
+        "fase": fase,
+        "epoch": epoch,
+        "sha_origen": sha_origen,
+        "identidad": plan.identidad,
+        "motivo": motivo,
+    }
+
+
+def ejecutar(
+    *,
+    repo: object,
+    ops4_dir: str,
+    ruta_cerrojo: str,
+    plan: Plan,
+    sha_origen: str,
+    permitir_efectos: bool,
+    svc: Servicios,
+    id_: str | None = None,
+    epoch: int | None = None,
+    uid: int = 0,
+    gid: int = 0,
+) -> Salida:
+    """Ejecuta M1–M8 con los servicios inyectados; `permitir_efectos=False` no escribe."""
+    if not permitir_efectos:
+        return Salida(0, "seco", "ok", "preparada")
+    identificador = id_ or secrets.token_hex(16)
+    ahora = epoch if epoch is not None else svc.ahora()
+    ruta_admision = os.path.join(ops4_dir, "admision.lock")
+    fase = "preparada"
+
+    def anotar(nueva: str, motivo: str) -> bool:
+        nonlocal fase
+        fase = nueva
+        return _ok(
+            svc.escribir_registro(
+                ops4_dir,
+                _registro(identificador, nueva, ahora, sha_origen, plan, motivo),
+                uid=uid,
+                gid=gid,
+            )
+        )
+
+    def incierta(motivo: str) -> Salida:
+        anotar("incierta", motivo)
+        return Salida(70, "incierta", motivo, fase)
+
+    fd_ops = svc.tomar_ops(ruta_cerrojo)
+    if fd_ops is None:
+        return Salida(75, "rechazado", "cerrojo", "preparada")
+    try:
+        try:
+            fd_adm = svc.tomar_admision(
+                ruta_admision, uid_esperado=uid, gid_esperado=gid
+            )
+        except Exception:  # noqa: BLE001 — no se admite sin evidencia
+            return Salida(69, "rechazado", "admision", "preparada")
+        if fd_adm is None:
+            return Salida(75, "rechazado", "admision", "preparada")
+        try:
+            try:
+                dir_fd = svc.abrir_dir(ops4_dir)
+            except Exception:  # noqa: BLE001
+                return Salida(69, "rechazado", "directorio", "preparada")
+            try:
+                if not _ok(svc.escribir_cierre(dir_fd, identificador, ahora)):
+                    return Salida(70, "incierta", "cierre", "preparada")
+                if not anotar("cerrando", "ok"):
+                    return incierta("registro")
+                try:
+                    plan_actual = svc.planificar(repo)
+                except Exception:  # noqa: BLE001
+                    return incierta("identidad")
+                if plan_actual != plan:
+                    return incierta("identidad")
+                estado = svc.verificar_estado()
+                if not getattr(estado, "ok", False):
+                    return incierta(getattr(estado, "motivo", "estado"))
+                if not anotar("neutralizando", "ok"):
+                    return incierta("registro")
+                neutralizado = svc.neutralizar(hash_esperado=plan.shim)
+                if not getattr(neutralizado, "ok", False):
+                    return incierta(getattr(neutralizado, "motivo", "neutralizar"))
+                if not anotar("sustituyendo", "ok"):
+                    return incierta("registro")
+                for sustitucion in plan.sustituciones:
+                    try:
+                        contenido = svc.leer_origen(repo, sustitucion.origen)
+                    except Exception:  # noqa: BLE001
+                        return incierta("origen")
+                    resultado = svc.sustituir(
+                        os.path.dirname(sustitucion.destino),
+                        os.path.basename(sustitucion.destino),
+                        contenido,
+                        modo=sustitucion.modo,
+                        uid=uid,
+                        gid=gid,
+                    )
+                    if not _ok(resultado):
+                        return incierta("sustitucion")
+                if not anotar("verificando", "ok"):
+                    return incierta("registro")
+                codigo, _ = svc.daemon_reload()
+                if codigo != 0:
+                    return incierta("reload")
+                hashes = {SHIM_DESTINO: plan.shim}
+                hashes.update({s.destino: s.sha256 for s in plan.sustituciones})
+                verificacion = svc.verificar(hashes=hashes)
+                if not getattr(verificacion, "ok", False):
+                    return incierta(getattr(verificacion, "motivo", "verificacion"))
+                if not anotar("migrada", "ok"):
+                    return incierta("registro")
+                if not _ok(svc.retirar_cierre(dir_fd, identificador)):
+                    return incierta("reapertura")
+                return Salida(0, "hecho", "ok", "migrada")
+            finally:
+                with contextlib.suppress(OSError):
+                    os.close(dir_fd)
+        finally:
+            svc.liberar_admision(fd_adm)
+    finally:
+        svc.liberar_ops(fd_ops)

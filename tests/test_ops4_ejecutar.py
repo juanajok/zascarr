@@ -1,0 +1,215 @@
+"""Ejecutor M1–M8 con servicios falsos; no toca systemd ni el host."""
+
+from __future__ import annotations
+
+import os
+import tempfile
+import unittest
+
+from deploy.ops import ejecutor_ops4 as ejecutor
+from deploy.ops import plan_ops4 as plan
+from deploy.ops import verificacion_ops4 as verificacion
+
+
+def plan_falso() -> plan.Plan:
+    return plan.Plan(
+        "a" * 64,
+        "b" * 64,
+        (plan.Sustitucion("origen", "/destino/x", 0o644, "c" * 64),),
+    )
+
+
+class Falso:
+    def __init__(self, **fallos):
+        self.fallos = fallos
+        self.llamadas: list[str] = []
+        self.registros: list[str] = []
+        self.cierres: list[str] = []
+        self.liberados: list[str] = []
+        self.sustituciones = 0
+        self.base_fd = os.open(tempfile.mkdtemp(), os.O_RDONLY | os.O_DIRECTORY)
+
+    def planificar(self, _repo):
+        self.llamadas.append("planificar")
+        return plan_falso()
+
+    def verificar_estado(self):
+        self.llamadas.append("estado")
+        if self.fallos.get("estado"):
+            return verificacion.Informe(False, "unidad_activa")
+        return verificacion.Informe(True, "ok")
+
+    def tomar_ops(self, _ruta):
+        self.llamadas.append("ops")
+        return None if self.fallos.get("ops") else 1
+
+    def liberar_ops(self, _fd):
+        self.liberados.append("ops")
+
+    def tomar_admision(self, _ruta, **_kw):
+        self.llamadas.append("admision")
+        return None if self.fallos.get("admision") else 2
+
+    def liberar_admision(self, _fd):
+        self.liberados.append("admision")
+
+    def abrir_dir(self, _ruta):
+        self.llamadas.append("abrir")
+        return os.dup(self.base_fd)
+
+    def escribir_cierre(self, _fd, _id, _epoch):
+        self.cierres.append("escribir")
+        return "invalido" if self.fallos.get("cierre") else "ok"
+
+    def retirar_cierre(self, _fd, _id):
+        self.cierres.append("retirar")
+        return "inc" if self.fallos.get("retirar") else "ok"
+
+    def escribir_registro(self, _dir, datos, **_kw):
+        self.registros.append(datos["fase"])
+        return "ok"
+
+    def neutralizar(self, **_kw):
+        self.llamadas.append("neutralizar")
+        if self.fallos.get("neutralizar"):
+            return verificacion.Informe(False, "identidad")
+        return verificacion.Informe(True, "ok")
+
+    def leer_origen(self, _repo, _origen):
+        return b"contenido"
+
+    def sustituir(self, _dir, _nombre, _contenido, **_kw):
+        self.sustituciones += 1
+        self.llamadas.append("sustituir")
+        return "invalido" if self.fallos.get("sustituir") else "ok"
+
+    def daemon_reload(self):
+        self.llamadas.append("reload")
+        return (1, "") if self.fallos.get("reload") else (0, "")
+
+    def verificar(self, **_kw):
+        self.llamadas.append("verificar")
+        if self.fallos.get("verificar"):
+            return verificacion.Informe(False, "hash")
+        return verificacion.Informe(True, "ok")
+
+    def ahora(self):
+        return 1000
+
+
+def servicios(falso: Falso) -> ejecutor.Servicios:
+    return ejecutor.Servicios(
+        planificar=falso.planificar,
+        verificar_estado=falso.verificar_estado,
+        tomar_ops=falso.tomar_ops,
+        liberar_ops=falso.liberar_ops,
+        tomar_admision=falso.tomar_admision,
+        liberar_admision=falso.liberar_admision,
+        abrir_dir=falso.abrir_dir,
+        escribir_cierre=falso.escribir_cierre,
+        retirar_cierre=falso.retirar_cierre,
+        escribir_registro=falso.escribir_registro,
+        neutralizar=falso.neutralizar,
+        sustituir=falso.sustituir,
+        verificar=falso.verificar,
+        daemon_reload=falso.daemon_reload,
+        leer_origen=falso.leer_origen,
+        ahora=falso.ahora,
+    )
+
+
+def ejecutar(falso: Falso, **kw):
+    opciones = dict(
+        repo="/repo", ops4_dir="/ops4", ruta_cerrojo="/run/x",
+        plan=plan_falso(), sha_origen="d" * 40, permitir_efectos=True,
+        svc=servicios(falso), id_="e" * 32, epoch=1000, uid=1000, gid=1000,
+    )
+    opciones.update(kw)
+    return ejecutor.ejecutar(**opciones)
+
+
+class EjecutarTest(unittest.TestCase):
+    def test_seco_no_hace_nada(self) -> None:
+        falso = Falso()
+        salida = ejecutar(falso, permitir_efectos=False)
+        self.assertEqual(salida, ejecutor.Salida(0, "seco", "ok", "preparada"))
+        self.assertEqual(falso.llamadas, [])
+        self.assertEqual(falso.registros, [])
+        self.assertEqual(falso.cierres, [])
+
+    def test_exito_completo(self) -> None:
+        falso = Falso()
+        salida = ejecutar(falso)
+        self.assertEqual(salida, ejecutor.Salida(0, "hecho", "ok", "migrada"))
+        self.assertEqual(
+            falso.registros,
+            ["cerrando", "neutralizando", "sustituyendo", "verificando", "migrada"],
+        )
+        self.assertEqual(falso.cierres, ["escribir", "retirar"])
+        self.assertEqual(falso.liberados, ["admision", "ops"])
+        self.assertEqual(falso.sustituciones, 1)
+        self.assertEqual(falso.llamadas[-2:], ["reload", "verificar"])
+
+    def test_ops_ocupado(self) -> None:
+        falso = Falso(ops=True)
+        salida = ejecutar(falso)
+        self.assertEqual(salida.codigo, 75)
+        self.assertEqual(falso.cierres, [])
+        self.assertEqual(falso.registros, [])
+
+    def test_admision_ocupada(self) -> None:
+        falso = Falso(admision=True)
+        salida = ejecutar(falso)
+        self.assertEqual(salida.codigo, 75)
+        self.assertEqual(falso.liberados, ["ops"])
+
+    def test_fallo_cierre_no_anota(self) -> None:
+        falso = Falso(cierre=True)
+        salida = ejecutar(falso)
+        self.assertEqual(salida.codigo, 70)
+        self.assertEqual(falso.registros, [])
+        self.assertEqual(falso.liberados, ["admision", "ops"])
+
+    def test_fallo_neutralizar_deja_incierta(self) -> None:
+        falso = Falso(neutralizar=True)
+        salida = ejecutar(falso)
+        self.assertEqual(salida.codigo, 70)
+        self.assertEqual(salida.motivo, "identidad")
+        self.assertEqual(falso.registros[-1], "incierta")
+        self.assertEqual(falso.sustituciones, 0)
+        self.assertEqual(falso.cierres, ["escribir"])
+
+    def test_fallo_sustituir_detiene(self) -> None:
+        falso = Falso(sustituir=True)
+        salida = ejecutar(falso)
+        self.assertEqual(salida.codigo, 70)
+        self.assertEqual(falso.sustituciones, 1)
+        self.assertEqual(falso.registros[-1], "incierta")
+        self.assertNotIn("reload", falso.llamadas)
+
+    def test_verificacion_falla(self) -> None:
+        falso = Falso(verificar=True)
+        salida = ejecutar(falso)
+        self.assertEqual(salida.codigo, 70)
+        self.assertEqual(salida.motivo, "hash")
+        self.assertEqual(falso.registros[-1], "incierta")
+
+    def test_reapertura_falla_tras_migrada(self) -> None:
+        falso = Falso(retirar=True)
+        salida = ejecutar(falso)
+        self.assertEqual(salida.codigo, 70)
+        self.assertEqual(salida.motivo, "reapertura")
+        self.assertEqual(falso.registros[-2:], ["migrada", "incierta"])
+        self.assertIn("retirar", falso.cierres)
+
+    def test_plan_cambia_en_revalidacion(self) -> None:
+        falso = Falso()
+        otro = plan.Plan("f" * 64, "b" * 64, ())
+        falso.planificar = lambda _repo: otro
+        salida = ejecutar(falso, svc=servicios(falso))
+        self.assertEqual(salida.codigo, 70)
+        self.assertEqual(falso.registros[-1], "incierta")
+
+
+if __name__ == "__main__":
+    unittest.main()
