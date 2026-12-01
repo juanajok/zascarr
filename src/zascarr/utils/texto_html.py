@@ -9,6 +9,7 @@ recortar.
 from __future__ import annotations
 
 import re
+from html import unescape
 from html.parser import HTMLParser
 
 _BLOQUES = frozenset({
@@ -70,6 +71,17 @@ def sinopsis_de_fuente(valor: object) -> str | None:
     if parece_html(texto):
         texto = texto_plano(texto)
     return texto or None
+
+
+def texto_de_wiki(valor: object) -> str | None:
+    """BL-SINOP2 R1: el texto que entrega una wiki, con las entidades traducidas (una pasada).
+
+    No quita etiquetas: `fandom.limpiar_markup` ya lo hizo, y aquí un «<» es texto. Sin texto
+    devuelve `None`.
+    """
+    if valor is None:
+        return None
+    return " ".join(unescape(str(valor)).split()) or None
 
 
 def texto_plano(crudo: str | None) -> str:

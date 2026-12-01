@@ -106,7 +106,7 @@ from zascarr.services.fandom import (
 from zascarr.services.tebeosfera import TebeosferaClient
 from zascarr.utils.cortesia import CortesiaEnEspera, FuenteApagada
 from zascarr.utils.peticiones import ErrorDePeticion
-from zascarr.utils.texto_html import sinopsis_de_fuente, texto_plano
+from zascarr.utils.texto_html import sinopsis_de_fuente, texto_de_wiki, texto_plano
 
 logger = structlog.get_logger()
 
@@ -1251,6 +1251,7 @@ class EnrichmentService:
         de fuente) u otro de una fuente distinta con el mismo título es ajeno y no se toca:
         se crea el arco de Fandom aparte.
         """
+        descripcion = texto_de_wiki(arco.description)
         # (1) El arco que YA es de este mismo artículo de Fandom.
         fila = (await self.db.execute(
             select(StoryArc).where(
@@ -1273,14 +1274,14 @@ class EnrichmentService:
         if fila is None:
             fila = StoryArc(
                 title=arco.title[:500],
-                description=arco.description,
+                description=descripcion,
                 metadata_={"origen": "fandom_dc", "fandom_dc": arco.page_title},
             )
             self.db.add(fila)
             await self.db.flush()
         else:
-            if not fila.description and arco.description:
-                fila.description = arco.description
+            if not fila.description and descripcion:
+                fila.description = descripcion
             fila.metadata_ = {**(fila.metadata_ or {}), "fandom_dc": arco.page_title}
 
         existentes = {
