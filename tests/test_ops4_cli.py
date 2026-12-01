@@ -30,7 +30,10 @@ def env(**extra):
 class CliTest(unittest.TestCase):
     def ejecutar(self, *args, **kw):
         salida = io.StringIO()
-        opciones = dict(geteuid=lambda: 0, entorno=env())
+        opciones = dict(
+            geteuid=lambda: 0, entorno=env(),
+            sha_fn=lambda _repo: "a" * 40,
+        )
         opciones.update(kw)
         with contextlib.redirect_stdout(salida):
             codigo = cli.main(list(args), **opciones)
@@ -71,6 +74,17 @@ class CliTest(unittest.TestCase):
         )
         self.assertEqual(codigo, 64)
         self.assertEqual(datos["motivo"], "sha")
+
+    def test_si_con_sha_que_no_coincide(self) -> None:
+        llamado = []
+        codigo, datos = self.ejecutar(
+            "--si",
+            entorno=env(ZASCARR_SHA_ORIGEN="b" * 40),
+            preparar_fn=lambda **_kw: llamado.append(1),
+        )
+        self.assertEqual(codigo, 64)
+        self.assertEqual(datos["motivo"], "sha")
+        self.assertEqual(llamado, [])
 
     def test_seco_no_ejecuta(self) -> None:
         llamado = []
@@ -139,6 +153,9 @@ class CliTest(unittest.TestCase):
         self.assertEqual(recibido["sha_origen"], "a" * 40)
         self.assertEqual(recibido["plan"], plan_falso())
         self.assertTrue(recibido["permitir_efectos"])
+        self.assertRegex(recibido["id_"], r"^[0-9a-f]{32}$")
+        self.assertEqual(datos["id"], recibido["id_"])
+        self.assertEqual(datos["identidad"], plan_falso().identidad)
 
 
 if __name__ == "__main__":

@@ -23,7 +23,9 @@ instalador: `ZASCARR_DATA_DIR` (por defecto el padre de `ops4`),
 `ZASCARR_GRUPO` (por defecto `zascarr`; una instalación con otro grupo debe
 exportarlo). Salida JSON cerrada con `version`,
 `codigo`, `resultado`, `motivo`, `fase`, `id` e `identidad` (SHA-256 de la
-tupla), sin rutas ni secretos. Códigos `0/64/65/69/70/75/77`.
+tupla), sin rutas ni secretos. La CLI genera el `id` (32 hex) y lo comparte con
+el marcador D3; `ZASCARR_SHA_ORIGEN` debe coincidir con `git rev-parse HEAD`
+del checkout. Códigos `0/64/65/69/70/75/77`.
 
 ## 2. Registro durable (D5)
 

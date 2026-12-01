@@ -6,6 +6,8 @@ import argparse
 import json
 import os
 import re
+import secrets
+import subprocess
 import sys
 
 try:  # importado como paquete (pruebas, `python -m`)
@@ -51,17 +53,48 @@ def _parser() -> _Parser:
     return cli
 
 
-def _emitir(codigo: int, resultado: str, motivo: str, fase: str | None) -> int:
+def _emitir(
+    codigo: int,
+    resultado: str,
+    motivo: str,
+    fase: str | None,
+    *,
+    id_: str | None = None,
+    identidad: str | None = None,
+) -> int:
     print(
         json.dumps(
             {"version": 1, "codigo": codigo, "resultado": resultado,
-             "motivo": motivo, "fase": fase},
+             "motivo": motivo, "fase": fase, "id": id_,
+             "identidad": identidad},
             sort_keys=True,
             separators=(",", ":"),
             ensure_ascii=True,
         )
     )
     return codigo
+
+
+def _sha_git(repo: str) -> str | None:
+    """HEAD del checkout; no usa shell ni red."""
+    try:
+        proceso = subprocess.run(
+            ["git", "-C", repo, "rev-parse", "HEAD"],
+            env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"},
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            timeout=10,
+            check=False,
+            text=True,
+            encoding="utf-8",
+            errors="strict",
+        )
+    except (OSError, subprocess.SubprocessError, UnicodeError, ValueError):
+        return None
+    if proceso.returncode != 0:
+        return None
+    return proceso.stdout.strip()
 
 
 def _leer_b1(ruta: str):
@@ -96,6 +129,7 @@ def main(
     preparar_fn=ejecutor_ops4.preparar,
     ejecutar_fn=ejecutor_ops4.ejecutar,
     servicios_fn=servicios_ops4.crear,
+    sha_fn=_sha_git,
 ) -> int:
     argumentos = list(sys.argv[1:] if argv is None else argv)
     datos_entorno = dict(os.environ if entorno is None else entorno)
@@ -123,6 +157,13 @@ def main(
     sha = datos_entorno.get("ZASCARR_SHA_ORIGEN", "")
     if args.si and _SHA40.fullmatch(sha) is None:
         return _emitir(64, "rechazado", "sha", None)
+    if args.si and sha_fn is not None:
+        try:
+            real = sha_fn(repo)
+        except Exception:  # noqa: BLE001
+            return _emitir(64, "rechazado", "sha", None)
+        if real != sha:
+            return _emitir(64, "rechazado", "sha", None)
     ruta_b1 = os.path.join(
         datos_entorno.get("ZASCARR_OPS_DIR") or OPS_POR_DEFECTO,
         "actualizar-status.json",
@@ -147,9 +188,12 @@ def main(
     if preparacion.motivo == "migrada":
         return _emitir(0, "hecho", "migrada", "migrada")
     if args.seco:
-        return _emitir(0, "seco", "ok", "preparada")
+        return _emitir(
+            0, "seco", "ok", "preparada", identidad=preparacion.plan.identidad
+        )
     if preparacion.plan is None:
         return _emitir(70, "incierto", "plan", "preparada")
+    identificador = secrets.token_hex(16)
     try:
         svc = servicios_fn(
             repo=repo, ops4_dir=ops4, ruta_unidad=RUTA_UNIDAD, uid=0, gid=0,
@@ -157,11 +201,15 @@ def main(
         )
         salida = ejecutar_fn(
             repo=repo, ops4_dir=ops4, ruta_cerrojo=ruta_cerrojo,
-            plan=preparacion.plan, sha_origen=sha, permitir_efectos=True, svc=svc,
+            plan=preparacion.plan, sha_origen=sha, permitir_efectos=True,
+            svc=svc, id_=identificador,
         )
     except Exception:  # noqa: BLE001 — no se publica una duda como éxito
         return _emitir(70, "incierto", "interno", "preparada")
-    return _emitir(salida.codigo, salida.resultado, salida.motivo, salida.fase)
+    return _emitir(
+        salida.codigo, salida.resultado, salida.motivo, salida.fase,
+        id_=identificador, identidad=preparacion.plan.identidad,
+    )
 
 
 if __name__ == "__main__":
