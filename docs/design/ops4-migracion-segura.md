@@ -81,12 +81,15 @@ Docker ni escritura del repositorio; un cerrojo no obliga a quien no lo respeta.
 1. **M0 Preparación.** Validar root, rutas, identidad y estado. Un fallo
    rechaza sin efectos.
 2. **M1 Cerrojo de operaciones.** Tomarlo como primera acción, no bloqueante;
-   si está ocupado, informar «ocupado» sin escribir. Esto hace inertes los
-   `start` que respetan el protocolo y evita que una petición admitida empiece
-   después del cierre.
-3. **M2 Admisión y cierre.** Tomar el cerrojo de admisión y, si D3 está
-   implementado, persistir el cierre durable. Sin D3, el cierre dura lo que dura
-   el proceso y debe declararse así.
+   si está ocupado, informar «ocupado» sin escribir. Serializa copias,
+   actualizaciones manuales y restauraciones. **No basta por sí solo** frente a
+   un auxiliar ya admitido: el auxiliar sondea este cerrojo y lo libera antes de
+   escribir la reserva.
+3. **M2 Admisión y cierre.** Tomar el cerrojo de admisión, no bloqueante; si
+   otro auxiliar lo tiene, rechazar sin efectos. Una vez tomado, no queda ningún
+   auxiliar dentro ni puede entrar otro. Con D3, persistir el cierre durable bajo
+   este cerrojo y con el de operaciones tomado. Sin D3, el cierre dura lo que
+   dura el proceso y debe declararse así.
 4. **M3 Revalidación.** Bajo ambos cerrojos, releer identidad, estado, unidades,
    trabajos y marcas. Si algo cambió desde M0, abortar.
 5. **M4 Neutralización.** Impedir la unidad fija y el socket, recargar systemd,
@@ -108,13 +111,17 @@ Docker ni escritura del repositorio; un cerrojo no obliga a quien no lo respeta.
 
 ## 5. Carreras y tratamiento
 
-- **R1 Admisión frente a cierre.** Al tomar operaciones antes que admisión, una
-  petición que ya ganó la admisión no puede ejecutar: el trabajador sale por el
-  cerrojo de operaciones antes de escribir. La petición posterior se rechaza.
-- **R2 `start` encolado.** Con el cerrojo de operaciones tomado, un `start`
-  tardío es inerte. El riesgo residual es una generación antigua que no respeta
-  el cerrojo, fuera del modelo, o un `start` anterior a M1 que ya tomó
-  operaciones: en ese caso M1 informa ocupado y no se migra.
+- **R1 Admisión frente a cierre.** La migración toma operaciones y después
+  admisión. Si un auxiliar ya está admitido, conserva el `flock` de admisión y
+  M2 falla con «ocupado»: la migración no empieza. Una petición posterior no
+  puede entrar mientras M2 lo conserva. El cerrojo de operaciones, por sí solo,
+  no detiene a un auxiliar ya admitido porque este lo sondea y lo libera antes
+  de escribir.
+- **R2 `start` encolado.** Con la admisión tomada por la migración, ningún
+  auxiliar puede emitir un `start` nuevo; uno anterior impide M2. El riesgo
+  residual es una generación antigua que no respeta los cerrojos, fuera del
+  modelo, o un `start` ya emitido por un auxiliar que terminó: la entrada vuelve
+  a comprobar el estado y la reserva antes de ejecutar.
 - **R3 Activación por socket.** `zascarr-actualizar.socket` tiene `Accept=yes` e
   instancia el auxiliar por conexión (`zascarr-actualizar@<conexión>.service`),
   no una unidad por ID. M4 detiene el socket; una conexión ya aceptada puede

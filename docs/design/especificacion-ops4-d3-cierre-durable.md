@@ -1,126 +1,143 @@
 # Especificación propuesta — cierre durable de la admisión OPS4 (D3)
 
-> **Estado: borrador, pendiente de revisión de SecOps y aprobación humana. No
-> implementa, no habilita y no despliega.** Es el primer incremento de la
-> [migración segura](ops4-migracion-segura.md), decisión D3 de
+> **Estado: borrador corregido tras revisión de seguridad, pendiente de
+> aprobación humana y del dictamen formal de SecOps. No implementa, no habilita
+> y no despliega.** Primer incremento de la [migración
+> segura](ops4-migracion-segura.md), decisión D3 de
 > [la ficha de decisiones](ops4-migracion-decisiones.md). No sustituye al
 > cerrojo de operaciones ni al contrato B1.
 
 ## 1. Problema
 
 `deploy/ops/admision_ops4.py` toma un `flock` que se libera al cerrar el
-descriptor. No sobrevive a un reinicio ni a la muerte del proceso. El auxiliar
-consulta ese `flock` y el de operaciones, pero no un cierre persistido. Por
-tanto, tras una caída durante una migración, una petición nueva podría ser
-admitida aunque la instalación esté a medio migrar. El invariante I2/I8 del
-contrato no se sostiene sin un marcador durable.
+descriptor; no sobrevive a un reinicio. El auxiliar no lee ningún cierre
+persistido. Tras una caída durante una migración, una petición nueva podría
+admitirse con la instalación a medio migrar.
 
 ## 2. Alcance
 
-Incluye: el marcador durable, su lectura estricta, su integración en
-`tomar_admision` y la prueba de que el auxiliar y el reconciliador lo respetan.
-Excluye: el ejecutor de la migración, la neutralización de unidades, el socket,
-la UI, el registro de migración y cualquier cambio en B1. No añade dependencias
-ni toca la base de datos.
+Incluye el marcador durable, su lectura estricta, su integración en
+`tomar_admision` y la herramienta de reapertura. Excluye el ejecutor de la
+migración, la neutralización de unidades, el socket, la UI, el registro D5 y
+cualquier cambio en B1. Sin dependencias nuevas ni base de datos.
 
 ## 3. Contrato del marcador
 
-- **Ruta.** `admision-cerrada.json` en el mismo directorio que `admision.lock`
-  (`ops4/`). La ruta se deriva del directorio del cerrojo; no se acepta una ruta
-  libre desde la petición.
-- **Propietario y modo.** `root:root`, `0600`, fichero regular. Se abre con
-  `O_NOFOLLOW`; un enlace, FIFO, directorio o dispositivo es error.
-- **Tamaño.** Máximo 4096 bytes; un fichero mayor es error, no se trunca.
-- **Esquema.** JSON UTF-8 con exactamente estas claves:
-  `{"version":1,"id":"<32 hex minúsculas>","fase":"cerrada","epoch":<entero no negativo>,"motivo":"migracion"}`.
-  Claves extra, tipos distintos, `version` distinta de 1, `fase` distinta de
-  `cerrada` o `motivo` distinto de `migracion` son error.
-- **Escritura.** Solo la migración, bajo el cerrojo de operaciones y el de
-  admisión: temporal en el mismo directorio, `0600`, `fsync` del fichero,
-  `rename`, `fsync` del directorio. Cualquier fallo se eleva; no se publica un
-  marcador parcial.
-- **Lectura.** `leer_cierre_durable(ruta)` devuelve los datos validados o
-  `None`. Cualquier anomalía (permiso, dueño, tamaño, JSON, esquema, enlace)
-  **se eleva**; no se interpreta como «sin cierre».
-- **Reapertura.** Solo la migración, con el `id` del marcador y bajo el cerrojo
-  de operaciones, puede retirarlo; si el `id` no coincide, no se retira y se
-  falla cerrado. El auxiliar, el reconciliador y la app nunca lo retiran.
-- **No es un cerrojo.** El marcador no excluye por sí solo; la exclusión sigue
-  siendo el `flock` de operaciones. El marcador solo impide admitir mientras la
-  migración está en curso.
+- **Ubicación y anclaje.** `admision-cerrada.json` en el directorio `ops4`,
+  abierto y acreditado como directorio (`O_DIRECTORY`, sin enlaces). Las
+  funciones reciben el descriptor del directorio (`dir_fd`), no una ruta
+  reconstruida desde `Path(bytes)`; así la comprobación y la apertura quedan
+  ancladas al mismo objeto.
+- **Propietario y modo.** `root:root`, `0600`, fichero regular, abierto con
+  `O_NOFOLLOW | O_NONBLOCK`. Enlace, FIFO, directorio o dispositivo es error.
+  Los valores esperados son parámetros con defecto de producción
+  (`uid_esperado=0`, `modo_esperado=0o600`) para que las pruebas puedan usar el
+  uid del runner sin privilegios.
+- **Tamaño.** Máximo 4096 bytes. Se lee como mucho `MAX+1`; `fstat` antes y
+  después y comparación de tamaño, `mtime_ns` y `ctime_ns`. No se trunca.
+- **Esquema.** JSON UTF-8, raíz objeto, **sin claves duplicadas**, `allow_nan`
+  desactivado. Exactamente: `version` (entero 1), `id` (32 hex minúsculas,
+  `\Z`), `fase` (`"cerrada"`), `epoch` (`type is int`, `0 <= x < 2**63`),
+  `motivo` (`"migracion"`). Claves extra, tipos distintos o valores fuera del
+  conjunto son error. `epoch` es informativo; no se usa para decidir.
+- **Escritura.** Solo la migración, con el `flock` de admisión y el de
+  operaciones tomados: temporal `O_EXCL` en el mismo directorio, `fchmod
+  0600`, `fchown(0,0)`, `fsync` del fichero, `rename`, `fsync` del directorio.
+  Devuelve `OK`, `INCIERTO` o `INVALIDO`: un fallo antes del `rename` es
+  `INVALIDO`; un fallo del `fsync` del directorio después del `rename` es
+  `INCIERTO` (el marcador existe, su durabilidad no está probada). `INCIERTO`
+  mantiene el cierre y no autoriza continuar.
+- **Lectura.** `leer_cierre_durable(dir_fd, uid_esperado=0,
+  modo_esperado=0o600)` devuelve los datos o `None`. Cualquier anomalía se
+  eleva; nunca se interpreta como «sin cierre».
+- **Retirada.** `retirar_cierre_durable(dir_fd, id_esperado)` compara el `id`
+  contra el argumento del operador (no contra el propio fichero), verifica
+  `dev:ino` y contenido antes del `unlink`, y hace `fsync` del directorio.
+  Devuelve `OK`, `INCIERTO` o `INVALIDO`. No pasa por `tomar_admision`.
 
-## 4. Integración
+## 4. Integración y orden
 
-`tomar_admision(ruta)` deriva `ruta_cierre = Path(ruta).parent /
-"admision-cerrada.json"` y, **antes** de abrir el `flock`, llama a
-`leer_cierre_durable`. Si hay cierre válido, lanza `AdmisionCerrada` (excepción
-propia); no abre el `flock`, no escribe y no consume autorización. Un marcador inválido se propaga como error, también sin
-abrir el `flock`.
+`tomar_admision(ruta, *, permitir_cierre=False, uid_esperado=0,
+modo_esperado=0o600)`:
 
-El auxiliar y el reconciliador capturan `AdmisionCerrada` y la traducen a su salida cerrada. Se
-propone un motivo nuevo `admision_cerrada` y el código `75` (ocupado), sin
-cambiar los códigos existentes; la alternativa es reutilizar `admision` y
-perder precisión. La decisión de motivo corresponde a SecOps. La app no cambia:
+1. Abre el directorio y acredita que es un directorio absoluto; el fichero del
+   `flock` debe llamarse `admision.lock`.
+2. Abre y toma el `flock` como hoy.
+3. **Con el `flock` tomado**, lee el marcador. Si hay cierre válido y
+   `permitir_cierre` es falso, libera el `flock` y lanza `AdmisionCerrada`.
+   Si el marcador es inválido, libera y eleva. Así la lectura queda
+   linealizada con la escritura de la migración, que también ocurre bajo el
+   `flock`; no hay ventana entre comprobar y admitir.
+4. Sin cierre, devuelve el descriptor como hoy.
+
+`permitir_cierre=True` es solo para el reconciliador manual de operador: es la
+herramienta de recuperación y debe poder operar con el cierre presente. El
+auxiliar usa el defecto y no puede admitir con el marcador. La app no cambia y
 no lee el marcador.
 
-Compatibilidad: las llamadas actuales a `tomar_admision(ruta)` siguen
-funcionando; el comportamiento nuevo solo aparece si existe el marcador. Las
-pruebas que usan un directorio temporal no necesitan cambios, salvo las que
-simulan un cierre.
+Mapeo de salida: el auxiliar reutiliza `operacion_en_curso` (ya existe en el
+protocolo v4 y la app lo pinta como ocupado); **no** se añade un código nuevo.
+El reconciliador devuelve `75`/`OCUPADO` con el motivo existente `ADMISION`.
+No se inventa `admision_cerrada` en el vocabulario del protocolo.
 
-## 5. Requisitos verificables
+## 5. Reapertura
 
-- **FR-1.** Sin marcador, `tomar_admision` se comporta igual que hoy.
-- **FR-2.** Con marcador válido, no se abre el `flock` ni se escribe nada.
-- **FR-3.** Un marcador malformado, con claves extra, dueño/modo incorrectos,
-  enlace, FIFO o tamaño excesivo **bloquea** con error; nunca se ignora.
-- **FR-4.** La escritura es atómica: un fallo antes del `rename` deja el estado
-  anterior (o ninguno), nunca un JSON parcial; un fallo después del `rename`
-  deja el marcador completo.
-- **FR-5.** La reapertura solo elimina el marcador si el `id` coincide; un `id`
-  distinto deja el marcador y falla cerrado.
-- **FR-6.** El auxiliar y el reconciliador rechazan la admisión con el marcador
-  válido sin lanzar subprocesos ni escribir estado.
-- **FR-7.** El marcador no contiene secretos ni rutas del host; la salida solo
-  incluye el motivo cerrado.
-- **FR-8.** Tras retirar el marcador, la admisión vuelve a funcionar.
+Tras una caída, el marcador puede quedar con la migración a medias. La
+reapertura es una operación humana, root, separada de la migración:
 
-## 6. Pruebas propuestas (TDD)
+```
+zascarr-reabrir-admision-ops4 --id <32-hex> --seco
+zascarr-reabrir-admision-ops4 --id <32-hex> --si
+```
 
-Sin systemd, Docker ni red; directorios temporales y dobles. Se escriben antes
-de la implementación y deben fallar por la razón esperada.
+El `id` se obtiene del registro de migración (D5) o de la evidencia retenida,
+**nunca del propio marcador**. `--seco` valida y muestra; `--si` retira con el
+`fsync` del directorio. Si el `id` no coincide, no retira y falla cerrado. La
+herramienta no inicia sesión, no actualiza y no reabre sin el `--si` explícito.
+
+## 6. Requisitos y pruebas
+
+Sin systemd, Docker ni red; directorios temporales, descriptores reales y
+puntos de inyección para `fsync`/`rename`. Se escriben antes de implementar y
+deben fallar por la razón esperada.
 
 | ID | Prueba | Resultado |
 |---|---|---|
-| T1 | `test_sin_marcador_admite_como_hoy` | Toma el `flock`; comportamiento actual |
-| T2 | `test_marcador_valido_impide_admision_sin_flock` | Error/cierre; el `flock` no se abre |
-| T3 | `test_marcador_malformado_o_claves_extra_bloquea` | Error; no se ignora |
-| T4 | `test_marcador_enlace_fifo_modo_o_dueno_incorrecto_bloquea` | Error en cada caso |
-| T5 | `test_marcador_demasiado_grande_bloquea` | Error sin leer el resto |
-| T6 | `test_escritura_atomica_fallo_antes_y_despues_del_rename` | Sin JSON parcial; completo tras rename |
-| T7 | `test_reapertura_exige_id_coincidente` | No retira con otro id; falla cerrado |
-| T8 | `test_auxiliar_rechaza_con_marcador_sin_subproceso` | No lanza unidad ni escribe estado |
-| T9 | `test_reconciliador_rechaza_con_marcador` | Mismo motivo/código |
-| T10 | `test_sin_secretos_en_marcador_ni_salida` | Solo campos cerrados |
+| T1 | `test_sin_marcador_admite_como_hoy` (regresión) | Toma el `flock`; comportamiento actual |
+| T2 | `test_marcador_valido_con_flock_tomado_impide_admitir` | Libera el `flock`, lanza; no crea intento ni unidad |
+| T3 | `test_marcador_malformado_claves_extra_duplicadas_o_tipos_bloquea` | Eleva; no se ignora |
+| T4 | `test_marcador_enlace_fifo_modo_dueno_o_directorio_bloquea` | Eleva en cada caso; el FIFO no cuelga (`O_NONBLOCK`) |
+| T5 | `test_marcador_demasiado_grande_o_cambiado_durante_la_lectura_bloquea` | Eleva; sin truncar |
+| T6 | `test_escritura_devuelve_invalido_antes_del_rename_e_incierto_despues` | Sin marcador antes; completo e incierto después |
+| T7 | `test_retirada_exige_id_del_operador_y_fsync_del_directorio` | No retira con otro id; deja rastro durable |
+| T8 | `test_auxiliar_con_marcador_real_rechaza_sin_subproceso` | Directorio temporal real; no lanza unidad |
+| T9 | `test_reconciliador_permite_cierre_solo_con_flag_de_operador` | Con `permitir_cierre` opera; sin él, 75 |
+| T10 | `test_sin_secretos_en_marcador_salida_ni_errores` | Solo campos cerrados |
+| T11 | `test_reapertura_tras_caida_simulada` | Proceso nuevo ve el marcador; `--si` con id correcto reabre |
+| T12 | `test_restauracion_de_imagen_con_marcador_queda_cerrada_y_se_avisa` | Un marcador revivido no se ignora |
 
 ## 7. Criterios de aceptación
 
-- **AC-1.** Las diez pruebas pasan y las existentes de admisión, auxiliar y
+- **AC-1.** Las doce pruebas pasan; las existentes de admisión, auxiliar y
   reconciliador siguen verdes.
-- **AC-2.** Un marcador presente tras un reinicio simulado (proceso nuevo)
-  impide admitir; retirarlo con el `id` correcto lo permite.
+- **AC-2.** El marcador se comprueba con el `flock` tomado; no hay ventana
+  entre lectura y admisión.
 - **AC-3.** Un marcador inválido no se trata como ausencia y no se repara solo.
 - **AC-4.** El cambio se limita a `deploy/ops/admision_ops4.py`,
   `deploy/ops/zascarr_actualizar_aux.py`,
-  `deploy/ops/reconciliador_reserva_ops4.py`, sus pruebas y la documentación;
-  no toca la app, B1, el instalador, las unidades ni Compose.
+  `deploy/ops/reconciliador_reserva_ops4.py`, la nueva herramienta de
+  reapertura, sus pruebas y la documentación (`ops4-b2a-reserva.md`,
+  `ops4-n3-reconciliador-reserva.md`). No toca app, B1, instalador, unidades ni
+  Compose.
 - **AC-5.** No se ejecuta en la Pi ni se habilita OPS4; las pruebas son locales.
 
-## 8. Seguridad y límites
+## 8. Límites
 
-El marcador es una barrera de disponibilidad, no de integridad: un escritor con
-root que lo borre queda fuera del modelo. No sustituye al cerrojo de
-operaciones ni demuestra que la migración terminase. La lectura estricta y el
-fallo cerrado evitan que un fichero corrupto reabra la admisión. La revisión de
-SecOps debe dictaminar el SHA final antes de fusionar; este documento no
-autoriza la fusión ni la habilitación.
+El marcador es una barrera de disponibilidad, no de integridad: un root que lo
+borre queda fuera del modelo. No sustituye al cerrojo de operaciones ni
+demuestra que la migración terminó. El auxiliar sondea el cerrojo de
+operaciones y lo libera antes de escribir la reserva; por eso la barrera real
+frente a una petición nueva es el `flock` de admisión, no el sondeo. Una
+restauración de imagen completa puede revivir el marcador; el procedimiento de
+recuperación debe avisar y exigir la reapertura con `id`. La revisión formal de
+SecOps sobre el SHA final es obligatoria antes de fusionar.
