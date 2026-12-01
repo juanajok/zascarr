@@ -176,6 +176,8 @@ ejecutada es **NOT RUN**, nunca PASS.
 
 ## 9. Decisiones abiertas
 
+El detalle, las opciones y la recomendación de cada una están en [la ficha de decisiones](ops4-migracion-decisiones.md).
+
 - **D1**: retirar `zascarr-actualizar.service` o sustituirla por un shim con el
   mismo nombre que falle cerrado; actualizar B1.2/B2/B3.1 y sus pruebas.
 - **D2**: tupla de identidad/generación (hashes, rutas, estado) y dónde se
