@@ -1,0 +1,201 @@
+"""D3: cierre durable de la admisión OPS4 (pruebas con unittest, sin pytest)."""
+
+from __future__ import annotations
+
+import json
+import os
+import stat
+import tempfile
+import unittest
+from pathlib import Path
+
+from deploy.ops import admision_ops4 as admision
+
+
+def escribir_crudo(directorio: Path, contenido: bytes, *, modo: int = 0o600) -> None:
+    ruta = directorio / admision.NOMBRE_MARCADOR
+    ruta.write_bytes(contenido)
+    os.chmod(ruta, modo)
+
+
+class CierreDurableTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.dir = Path(self.temp.name)
+        self.lock = self.dir / "admision.lock"
+        self.uid = os.geteuid()
+        self.gid = os.getegid()
+        self.fd_dir = os.open(self.dir, os.O_RDONLY | os.O_DIRECTORY)
+        self.addCleanup(os.close, self.fd_dir)
+
+    def escribir(self, id_: str = "a" * 32, epoch: int = 1000, **kw):
+        return admision.escribir_cierre_durable(
+            self.fd_dir,
+            id_,
+            epoch,
+            uid=self.uid,
+            gid=self.gid,
+            **kw,
+        )
+
+    def tomar(self, **kw):
+        return admision.tomar_admision(
+            self.lock,
+            uid_esperado=self.uid,
+            gid_esperado=self.gid,
+            **kw,
+        )
+
+    def test_sin_marcador_admite_como_hoy(self) -> None:
+        fd = self.tomar()
+        self.assertIsInstance(fd, int)
+        admision.liberar_admision(fd)
+        self.assertTrue(self.lock.exists())
+        self.assertEqual(stat.S_IMODE(self.lock.stat().st_mode), 0o600)
+
+    def test_marcador_valido_con_flock_tomado_impide_admitir(self) -> None:
+        self.assertEqual(self.escribir(), admision.ResultadoCierre.OK)
+        with self.assertRaises(admision.AdmisionCerrada):
+            self.tomar()
+        # El flock se libera al rechazar: un operador puede inspeccionar.
+        fd = self.tomar(permitir_cierre=True)
+        self.assertIsInstance(fd, int)
+        admision.liberar_admision(fd)
+        datos = admision.leer_cierre_durable(self.fd_dir, self.uid, self.gid)
+        self.assertEqual(datos["id"], "a" * 32)
+
+    def test_marcador_malformado_claves_extra_duplicadas_o_tipos_bloquea(self) -> None:
+        casos = [
+            b'{',
+            b'{"version":1,"id":"' + b"a" * 32 + b'","fase":"cerrada","epoch":1,'
+            b'"motivo":"migracion","extra":1}',
+            b'{"version":1,"version":1,"id":"' + b"a" * 32 + b'","fase":"cerrada",'
+            b'"epoch":1,"motivo":"migracion"}',
+            b'{"version":1,"id":"' + b"A" * 32 + b'","fase":"cerrada","epoch":1,'
+            b'"motivo":"migracion"}',
+            b'{"version":1,"id":"' + b"a" * 32 + b'","fase":"cerrada","epoch":true,'
+            b'"motivo":"migracion"}',
+        ]
+        for contenido in casos:
+            with self.subTest(contenido=contenido[:20]):
+                escribir_crudo(self.dir, contenido)
+                with self.assertRaises(ValueError):
+                    admision.leer_cierre_durable(self.fd_dir, self.uid, self.gid)
+
+    def test_marcador_enlace_fifo_modo_o_dueno_incorrecto_bloquea(self) -> None:
+        real = self.dir / "otro.json"
+        real.write_bytes(b"{}")
+        (self.dir / admision.NOMBRE_MARCADOR).symlink_to(real)
+        with self.assertRaises(OSError):
+            admision.leer_cierre_durable(self.fd_dir, self.uid, self.gid)
+        (self.dir / admision.NOMBRE_MARCADOR).unlink()
+        os.mkfifo(self.dir / admision.NOMBRE_MARCADOR)
+        with self.assertRaises((OSError, ValueError)):
+            admision.leer_cierre_durable(self.fd_dir, self.uid, self.gid)
+        os.unlink(self.dir / admision.NOMBRE_MARCADOR)
+        self.escribir()
+        with self.assertRaises(ValueError):
+            admision.leer_cierre_durable(self.fd_dir, self.uid, self.gid + 1)
+
+    def test_marcador_demasiado_grande_bloquea(self) -> None:
+        escribir_crudo(self.dir, b"{" + b" " * admision.MAX_MARCADOR + b"}")
+        with self.assertRaises(ValueError):
+            admision.leer_cierre_durable(self.fd_dir, self.uid, self.gid)
+
+    def test_escritura_no_sobrescribe_ni_publica_json_parcial(self) -> None:
+        self.assertEqual(self.escribir("a" * 32), admision.ResultadoCierre.OK)
+        self.assertEqual(self.escribir("b" * 32), admision.ResultadoCierre.INVALIDO)
+        datos = admision.leer_cierre_durable(self.fd_dir, self.uid, self.gid)
+        self.assertEqual(datos["id"], "a" * 32)
+
+    def test_escritura_devuelve_invalido_antes_del_rename_e_incierto_despues(self) -> None:
+        llamadas = {"n": 0}
+
+        def fsync_falla(_fd: int) -> None:
+            llamadas["n"] += 1
+            if llamadas["n"] == 1:
+                raise OSError("fallo inyectado")
+
+        self.assertEqual(
+            self.escribir(fsync=fsync_falla), admision.ResultadoCierre.INVALIDO
+        )
+        self.assertFalse((self.dir / admision.NOMBRE_MARCADOR).exists())
+
+        llamadas["n"] = 0
+
+        def fsync_directorio_falla(_fd: int) -> None:
+            llamadas["n"] += 1
+            if llamadas["n"] == 2:
+                raise OSError("fallo de directorio")
+
+        self.assertEqual(
+            self.escribir(fsync=fsync_directorio_falla),
+            admision.ResultadoCierre.INCIERTO,
+        )
+        self.assertTrue((self.dir / admision.NOMBRE_MARCADOR).exists())
+
+    def test_retirada_exige_id_y_fsync_del_directorio(self) -> None:
+        self.escribir("a" * 32)
+        self.assertEqual(
+            admision.retirar_cierre_durable(self.fd_dir, "b" * 32, uid_esperado=self.uid, gid_esperado=self.gid),
+            admision.ResultadoCierre.INVALIDO,
+        )
+        self.assertTrue((self.dir / admision.NOMBRE_MARCADOR).exists())
+        llamadas = {"n": 0}
+
+        def fsync_falla(_fd: int) -> None:
+            llamadas["n"] += 1
+            raise OSError("fallo de directorio")
+
+        self.assertEqual(
+            admision.retirar_cierre_durable(
+                self.fd_dir, "a" * 32, uid_esperado=self.uid, gid_esperado=self.gid, fsync=fsync_falla
+            ),
+            admision.ResultadoCierre.INCIERTO,
+        )
+        self.assertFalse((self.dir / admision.NOMBRE_MARCADOR).exists())
+
+    def test_reapertura_tras_caida_simulada(self) -> None:
+        self.escribir("c" * 32)
+        with self.assertRaises(admision.AdmisionCerrada):
+            self.tomar()
+        self.assertEqual(
+            admision.retirar_cierre_durable(self.fd_dir, "c" * 32, uid_esperado=self.uid, gid_esperado=self.gid),
+            admision.ResultadoCierre.OK,
+        )
+        fd = self.tomar()
+        admision.liberar_admision(fd)
+
+    def test_auxiliar_mapea_admision_cerrada_a_operacion_en_curso(self) -> None:
+        from unittest.mock import patch
+
+        from deploy.ops import zascarr_actualizar_aux as aux
+
+        def cerrar():
+            raise admision.AdmisionCerrada({})
+
+        with patch.object(aux, "parsear", return_value={"id": "a" * 32, "creada": 1000}), \
+             patch.object(aux, "verificar_firma", return_value=True):
+            respuesta = aux._procesar_b2(
+                b"x", clave=b"k" * 32, ahora=1000,
+                iniciar=None, cerrojo_ocupado=None, escribir=None,
+                transicionar=None, admitir=cerrar, liberar=None,
+                leer_estado=None, crear_intento=None, borrar_intento=None,
+                reclamar_consumo=None, esperar=None, existe_intento=None,
+            )
+        self.assertEqual(respuesta.codigo, "operacion_en_curso")
+        self.assertEqual(respuesta.id, "a" * 32)
+
+    def test_sin_secretos_y_claves_cerradas(self) -> None:
+        self.escribir("d" * 32, 1234)
+        datos = json.loads((self.dir / admision.NOMBRE_MARCADOR).read_text())
+        self.assertEqual(
+            set(datos), {"version", "id", "fase", "epoch", "motivo"}
+        )
+        self.assertEqual(datos["fase"], "cerrada")
+        self.assertEqual(datos["motivo"], "migracion")
+
+
+if __name__ == "__main__":
+    unittest.main()
