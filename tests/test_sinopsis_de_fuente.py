@@ -2,7 +2,7 @@
 """BL-SINOP1 (R1, R2): la sinopsis que viene de una fuente es texto, no HTML. Sin red ni base de datos."""
 from __future__ import annotations
 
-from types import SimpleNamespace as NS
+from types import SimpleNamespace
 
 import pytest
 
@@ -41,12 +41,12 @@ def test_sinopsis_de_fuente_sin_texto_es_none(valor):
 
 
 @pytest.mark.parametrize("normalizar, ficha", [
-    ("normalizar_comic_vine_serie", NS(raw={"description": HTML})),
-    ("normalizar_comic_vine_serie", NS(raw={"description": None, "deck": HTML})),
-    ("normalizar_anilist_serie", NS(description=HTML)),
-    ("normalizar_metron_serie", NS(descripcion=HTML)),
-    ("normalizar_open_library_serie", NS(description=HTML)),
-    ("normalizar_fandom_serie", NS(description=HTML)),
+    ("normalizar_comic_vine_serie", SimpleNamespace(raw={"description": HTML})),
+    ("normalizar_comic_vine_serie", SimpleNamespace(raw={"description": None, "deck": HTML})),
+    ("normalizar_anilist_serie", SimpleNamespace(description=HTML)),
+    ("normalizar_metron_serie", SimpleNamespace(descripcion=HTML)),
+    ("normalizar_open_library_serie", SimpleNamespace(description=HTML)),
+    ("normalizar_fandom_serie", SimpleNamespace(description=HTML)),
 ])
 def test_consolidacion_propone_sinopsis_limpia(normalizar, ficha):
     assert getattr(normalizadores, normalizar)(ficha)["work_scope"]["description"] == LIMPIO
@@ -67,8 +67,8 @@ def test_candidata_limpia_antes_de_recortar():
 
 
 def test_relleno_guarda_sinopsis_limpia():
-    serie = NS(locked_fields=[], metadata_={}, description=None, start_year=None, end_year=None)
-    escritos = aplicar_relleno(serie, "open_library", NS(description=HTML, start_year=None, work_id="OL1W", site_url=None))
+    serie = SimpleNamespace(locked_fields=[], metadata_={}, description=None, start_year=None, end_year=None)
+    escritos = aplicar_relleno(serie, "open_library", SimpleNamespace(description=HTML, start_year=None, work_id="OL1W", site_url=None))
     assert escritos == ["description"] and serie.description == LIMPIO
 
 
