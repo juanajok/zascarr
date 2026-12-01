@@ -221,6 +221,18 @@ class EjecutarTest(unittest.TestCase):
         self.assertEqual(falso.registros[-1], "incierta")
         self.assertEqual(falso.sustituciones, 0)
 
+    def test_contenido_no_coincide_con_su_hash(self) -> None:
+        malo = plan.Plan(
+            "a" * 64, "b" * 64,
+            (plan.Sustitucion("origen", "/destino/x", 0o644, "c" * 64, b"x"),),
+        )
+        falso = Falso()
+        falso.planificar = lambda _repo, **_kw: malo
+        salida = ejecutar(falso, plan=malo, svc=servicios(falso))
+        self.assertEqual(salida.codigo, 70)
+        self.assertEqual(salida.motivo, "origen")
+        self.assertEqual(falso.sustituciones, 0)
+
     def test_verificacion_falla(self) -> None:
         falso = Falso(verificar=True)
         salida = ejecutar(falso)

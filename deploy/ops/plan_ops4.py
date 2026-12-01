@@ -12,7 +12,7 @@ import os
 from dataclasses import dataclass
 
 try:  # importado como paquete (pruebas, `python -m`)
-    from .ficheros_ops4 import leer_fichero
+    from .ficheros_ops4 import leer_fichero, sha256_bytes
     from .identidad_ops4 import ARTEFACTOS, UNIDADES, calcular
     from .render_ops4 import renderizar
 except ImportError:  # instalado como script suelto
@@ -20,7 +20,7 @@ except ImportError:  # instalado como script suelto
     import sys
 
     sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-    from ficheros_ops4 import leer_fichero
+    from ficheros_ops4 import leer_fichero, sha256_bytes
     from identidad_ops4 import ARTEFACTOS, UNIDADES, calcular
     from render_ops4 import renderizar
 
@@ -61,6 +61,8 @@ def planificar(repo: object, *, render: dict[str, str] | None = None) -> Plan:
         datos = leer_fichero(os.path.join(os.fspath(repo), artefacto.origen))
         if render is not None and artefacto.origen.endswith((".service", ".socket")):
             datos = renderizar(datos, render)
+        if sha256_bytes(datos) != hashes[artefacto.destino]:
+            raise ValueError("el artefacto cambió durante el plan")
         sustituciones.append(
             Sustitucion(
                 artefacto.origen, artefacto.destino, artefacto.modo,

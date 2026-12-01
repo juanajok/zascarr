@@ -13,6 +13,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 try:  # importado como paquete (pruebas, `python -m`)
+    from .ficheros_ops4 import sha256_bytes
     from .migracion_ops4 import leer as leer_registro
     from .plan_ops4 import SHIM_DESTINO, Plan, planificar
     from .verificacion_ops4 import verificar_estado
@@ -21,6 +22,7 @@ except ImportError:  # instalado como script suelto
     import sys
 
     sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+    from ficheros_ops4 import sha256_bytes
     from migracion_ops4 import leer as leer_registro
     from plan_ops4 import SHIM_DESTINO, Plan, planificar
     from verificacion_ops4 import verificar_estado
@@ -232,8 +234,11 @@ def ejecutar(
                 if not anotar("sustituyendo", "ok"):
                     return incierta("registro")
                 for sustitucion in plan.sustituciones:
-                    contenido = sustitucion.contenido
-                    if not contenido:
+                    if sustitucion.contenido:
+                        contenido = sustitucion.contenido
+                        if sha256_bytes(contenido) != sustitucion.sha256:
+                            return incierta("origen")
+                    else:
                         try:
                             contenido = svc.leer_origen(repo, sustitucion.origen)
                         except Exception:  # noqa: BLE001
