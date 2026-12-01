@@ -7,10 +7,15 @@ from types import SimpleNamespace
 import pytest
 
 from zascarr.core.consolidacion import normalizadores
-from zascarr.models import Series
+from zascarr.models import Issue, Series
 from zascarr.services.consolidacion.adaptadores_issue import AdaptadorComicVineIssue
 from zascarr.services.enricher import SeriesMatch
-from zascarr.services.enriquecimiento_plan import CONSERVAR, construir_campos
+from zascarr.services.enriquecimiento_plan import (
+    ANADIR,
+    CONSERVAR,
+    construir_campos,
+    construir_campos_issue,
+)
 from zascarr.services.relleno_huecos import aplicar_relleno
 from zascarr.services.tokens_revision import MAX_DESCRIPCION, candidata_firmable
 
@@ -77,6 +82,15 @@ def test_plan_compara_sinopsis_limpia():
                               SeriesMatch(source_id=1, description=HTML), "comic_vine_id", "comic_vine")
     sinopsis = next(c for c in campos if c.clave == "description")
     assert (sinopsis.accion, sinopsis.propuesto) == (CONSERVAR, LIMPIO)
+
+
+@pytest.mark.parametrize("guardada, accion", [(LIMPIO, CONSERVAR), (None, ANADIR)])
+def test_plan_de_numero_propone_sinopsis_limpia(guardada, accion):
+    numero = Issue(issue_number="1", synopsis=guardada, locked_fields=[])
+    ficha = SimpleNamespace(cv_id=7, description=HTML, image_url=None)
+    sinopsis = next(c for c in construir_campos_issue(numero, ficha, "comic_vine")
+                    if c.clave.endswith(":synopsis"))
+    assert (sinopsis.accion, sinopsis.propuesto) == (accion, LIMPIO)
 
 
 @pytest.mark.asyncio
