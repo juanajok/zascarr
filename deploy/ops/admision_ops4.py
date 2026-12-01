@@ -9,6 +9,7 @@ sí mismo ni sustituye al de operaciones.
 """
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import json
 import os
@@ -31,7 +32,7 @@ class ResultadoCierre(StrEnum):
     INVALIDO = "invalido"
 
 
-class AdmisionCerrada(Exception):
+class AdmisionCerradaError(Exception):
     """Hay un cierre durable válido y la admisión está prohibida."""
 
     def __init__(self, datos: dict) -> None:
@@ -196,19 +197,15 @@ def escribir_cierre_durable(
     except BaseException:
         if fd >= 0:
             os.close(fd)
-        try:
+        with contextlib.suppress(OSError):
             os.unlink(temporal, dir_fd=dir_fd)
-        except OSError:
-            pass
         return ResultadoCierre.INVALIDO
     os.close(fd)
     try:
         replace(temporal, NOMBRE_MARCADOR, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)
     except BaseException:
-        try:
+        with contextlib.suppress(OSError):
             os.unlink(temporal, dir_fd=dir_fd)
-        except OSError:
-            pass
         return ResultadoCierre.INVALIDO
     try:
         fsync(dir_fd)
@@ -264,7 +261,7 @@ def tomar_admision(
     """Toma el `flock` y comprueba el cierre durable con el cerrojo tomado.
 
     `None` solo significa que otro auxiliar tiene el `flock`. Un cierre válido
-    lanza `AdmisionCerrada` (liberando el `flock`); un marcador inválido eleva.
+    lanza `AdmisionCerradaError` (liberando el `flock`); un marcador inválido eleva.
     `permitir_cierre=True` es solo para el reconciliador de recuperación.
     """
     texto = os.fsdecode(ruta) if isinstance(ruta, (bytes, bytearray)) else os.fspath(ruta)
@@ -297,7 +294,7 @@ def tomar_admision(
                     os.close(fd)
                     raise
                 if cierre is not None:
-                    raise AdmisionCerrada(cierre)
+                    raise AdmisionCerradaError(cierre)
         except BaseException:
             os.close(fd)
             raise

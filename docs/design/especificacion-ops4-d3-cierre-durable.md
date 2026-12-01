@@ -71,7 +71,7 @@ modo_esperado=0o600)`:
    `flock` debe llamarse `admision.lock`.
 2. Abre y toma el `flock` como hoy.
 3. **Con el `flock` tomado**, lee el marcador. Si hay cierre válido y
-   `permitir_cierre` es falso, libera el `flock` y lanza `AdmisionCerrada`.
+   `permitir_cierre` es falso, libera el `flock` y lanza `AdmisionCerradaError`.
    Si el marcador es inválido, libera y eleva. Así la lectura queda
    linealizada con la escritura de la migración, que también ocurre bajo el
    `flock`; no hay ventana entre comprobar y admitir.
@@ -84,12 +84,12 @@ no lee el marcador.
 
 Mapeo de salida, con cambios explícitos en ambos módulos:
 
-- El auxiliar envuelve `tomar_admision` en un `except AdmisionCerrada` **antes**
+- El auxiliar envuelve `tomar_admision` en un `except AdmisionCerradaError` **antes**
   del `except Exception` que hoy devuelve `no_disponible`; devuelve
   `operacion_en_curso` (ya existe en el protocolo v4 y la app lo pinta como
   ocupado). No se añade un código nuevo.
 - El reconciliador pasa `permitir_cierre=True` en su llamada de admisión (es la
-  herramienta de recuperación) y, si aun así recibe `AdmisionCerrada`, devuelve
+  herramienta de recuperación) y, si aun así recibe `AdmisionCerradaError`, devuelve
   `75`/`OCUPADO` con el motivo existente `ADMISION`. No se inventa
   `admision_cerrada` en el vocabulario del protocolo.
 - La app no cambia y no lee el marcador; por tanto, un cierre durable se

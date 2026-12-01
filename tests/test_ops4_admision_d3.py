@@ -56,7 +56,7 @@ class CierreDurableTest(unittest.TestCase):
 
     def test_marcador_valido_con_flock_tomado_impide_admitir(self) -> None:
         self.assertEqual(self.escribir(), admision.ResultadoCierre.OK)
-        with self.assertRaises(admision.AdmisionCerrada):
+        with self.assertRaises(admision.AdmisionCerradaError):
             self.tomar()
         # El flock se libera al rechazar: un operador puede inspeccionar.
         fd = self.tomar(permitir_cierre=True)
@@ -138,7 +138,10 @@ class CierreDurableTest(unittest.TestCase):
     def test_retirada_exige_id_y_fsync_del_directorio(self) -> None:
         self.escribir("a" * 32)
         self.assertEqual(
-            admision.retirar_cierre_durable(self.fd_dir, "b" * 32, uid_esperado=self.uid, gid_esperado=self.gid),
+            admision.retirar_cierre_durable(
+                self.fd_dir, "b" * 32,
+                uid_esperado=self.uid, gid_esperado=self.gid,
+            ),
             admision.ResultadoCierre.INVALIDO,
         )
         self.assertTrue((self.dir / admision.NOMBRE_MARCADOR).exists())
@@ -150,7 +153,9 @@ class CierreDurableTest(unittest.TestCase):
 
         self.assertEqual(
             admision.retirar_cierre_durable(
-                self.fd_dir, "a" * 32, uid_esperado=self.uid, gid_esperado=self.gid, fsync=fsync_falla
+                self.fd_dir, "a" * 32,
+                uid_esperado=self.uid, gid_esperado=self.gid,
+                fsync=fsync_falla,
             ),
             admision.ResultadoCierre.INCIERTO,
         )
@@ -158,10 +163,13 @@ class CierreDurableTest(unittest.TestCase):
 
     def test_reapertura_tras_caida_simulada(self) -> None:
         self.escribir("c" * 32)
-        with self.assertRaises(admision.AdmisionCerrada):
+        with self.assertRaises(admision.AdmisionCerradaError):
             self.tomar()
         self.assertEqual(
-            admision.retirar_cierre_durable(self.fd_dir, "c" * 32, uid_esperado=self.uid, gid_esperado=self.gid),
+            admision.retirar_cierre_durable(
+                self.fd_dir, "c" * 32,
+                uid_esperado=self.uid, gid_esperado=self.gid,
+            ),
             admision.ResultadoCierre.OK,
         )
         fd = self.tomar()
@@ -173,7 +181,7 @@ class CierreDurableTest(unittest.TestCase):
         from deploy.ops import zascarr_actualizar_aux as aux
 
         def cerrar():
-            raise admision.AdmisionCerrada({})
+            raise admision.AdmisionCerradaError({})
 
         with patch.object(aux, "parsear", return_value={"id": "a" * 32, "creada": 1000}), \
              patch.object(aux, "verificar_firma", return_value=True):

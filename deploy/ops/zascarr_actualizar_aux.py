@@ -26,7 +26,7 @@ import sys
 import time
 
 try:  # importado como paquete (pruebas): una sola identidad de módulo
-    from .admision_ops4 import AdmisionCerrada, liberar_admision, tomar_admision  # noqa: E402
+    from .admision_ops4 import AdmisionCerradaError, liberar_admision, tomar_admision  # noqa: E402
     from .escritor_estado_actualizar_ops4 import (  # noqa: E402
         ESTADOS_TERMINALES,
         ResultadoEscritura,
@@ -54,7 +54,7 @@ try:  # importado como paquete (pruebas): una sola identidad de módulo
     )
 except ImportError:  # instalado como script suelto en /usr/local/lib/zascarr
     sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-    from admision_ops4 import AdmisionCerrada, liberar_admision, tomar_admision  # noqa: E402
+    from admision_ops4 import AdmisionCerradaError, liberar_admision, tomar_admision  # noqa: E402
     from escritor_estado_actualizar_ops4 import (  # noqa: E402
         ESTADOS_TERMINALES,
         ResultadoEscritura,
@@ -158,7 +158,7 @@ def _procesar_b2(
         return rechazo("caducada", id_)
     try:
         admision = admitir()
-    except AdmisionCerrada:
+    except AdmisionCerradaError:
         # Cierre durable de una migración: la petición no entra ni se consume.
         return rechazo("operacion_en_curso", id_)
     except Exception:  # noqa: BLE001

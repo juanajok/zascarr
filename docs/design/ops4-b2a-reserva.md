@@ -42,7 +42,7 @@ pruebas; el cableado del auxiliar y del trabajador es B2b.
 - Solo serializa auxiliares; no es el cerrojo de operaciones y no se mantiene
   durante la actualización.
 - **D3 (propuesto, pendiente de SecOps):** con el `flock` tomado se lee
-  `admision-cerrada.json`; si existe, se libera y se lanza `AdmisionCerrada`.
+  `admision-cerrada.json`; si existe, se libera y se lanza `AdmisionCerradaError`.
   El auxiliar lo traduce a `operacion_en_curso`; el reconciliador usa
   `permitir_cierre=True` para poder recuperar. Sin marcador, el comportamiento
   es el descrito arriba.
