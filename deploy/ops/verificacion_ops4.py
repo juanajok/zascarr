@@ -42,15 +42,14 @@ def _llamar(ejecutar, argumentos: list[str]) -> tuple[int, str]:
     return resultado
 
 
-def verificar(
+def verificar_estado(
     *,
     ejecutar=ejecutar_systemctl,
     unidad_fija: str = UNIDAD_FIJA,
     socket: str = UNIDAD_SOCKET,
     estado_unidad: str = "static",
-    hashes: dict[str, str] | None = None,
 ) -> Informe:
-    """Comprueba unidad, socket, trabajos y hashes; solo lectura."""
+    """Comprueba unidad, socket y trabajos; no lee archivos."""
     codigo, _ = _llamar(ejecutar, ["is-active", "--quiet", unidad_fija])
     if codigo == 0:
         return Informe(False, "unidad_activa")
@@ -74,6 +73,24 @@ def verificar(
             return Informe(False, "trabajos")
         if "zascarr-actualizar" in linea:
             return Informe(False, "trabajo_ops4")
+    return Informe(True, "ok")
+
+
+def verificar(
+    *,
+    ejecutar=ejecutar_systemctl,
+    unidad_fija: str = UNIDAD_FIJA,
+    socket: str = UNIDAD_SOCKET,
+    estado_unidad: str = "static",
+    hashes: dict[str, str] | None = None,
+) -> Informe:
+    """Comprueba estado y hashes; solo lectura."""
+    estado = verificar_estado(
+        ejecutar=ejecutar, unidad_fija=unidad_fija, socket=socket,
+        estado_unidad=estado_unidad,
+    )
+    if not estado.ok:
+        return estado
     if not hashes:
         return Informe(False, "sin_hashes")
     for ruta, esperado in hashes.items():
