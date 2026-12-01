@@ -61,6 +61,10 @@ def test_instala_clave_dirs_modulos_y_unidades_sin_activar(tmp_path: Path) -> No
     assert comando.is_symlink()
     assert comando.resolve() == (tmp_path / "lib" / "zascarr-reconciliar-reserva-ops4")
     assert stat.S_IMODE(comando.stat().st_mode) & 0o111
+    reabrir = tmp_path / "sbin" / "zascarr-reabrir-admision-ops4"
+    assert reabrir.is_symlink()
+    assert reabrir.resolve() == (tmp_path / "lib" / "zascarr-reabrir-admision-ops4")
+    assert (tmp_path / "lib" / "zascarr-reabrir-admision-ops4").is_file()
     assert not list((tmp_path / "units").glob("*reconciliar*"))
     for modulo in ("protocolo_actualizar_v4_ops4.py",
                    "verificador_autorizacion_ops4.py",
@@ -89,6 +93,20 @@ def test_instala_clave_dirs_modulos_y_unidades_sin_activar(tmp_path: Path) -> No
     assert "@REPO@" not in plantilla
     assert "systemd omitido" in r.stdout
     assert "OPS4_ACTUALIZACION_HABILITADA (por defecto false)" in r.stdout
+
+
+def test_comando_reabrir_instalado_arranca_sin_systemd(tmp_path: Path) -> None:
+    r = ejecutar(tmp_path, "--yes", "--sin-systemd")
+    assert r.returncode == 0, r.stderr
+    comando = tmp_path / "sbin" / "zascarr-reabrir-admision-ops4"
+    proceso = subprocess.run(
+        [sys.executable, str(comando), "--help"], capture_output=True,
+        text=True, timeout=30,
+    )
+    assert proceso.returncode == 0, proceso.stderr
+    assert "--id" in proceso.stdout
+    assert "--seco" in proceso.stdout
+    assert "--si" in proceso.stdout
 
 
 def test_comando_reconciliador_instalado_arranca_sin_systemd(tmp_path: Path) -> None:
@@ -148,6 +166,8 @@ def test_quitar_conserva_clave_y_borrar_clave_la_elimina(tmp_path: Path) -> None
     assert not (tmp_path / "units" / "zascarr-actualizar-trabajo@.service").exists()
     assert not (tmp_path / "lib" / "zascarr-reconciliar-reserva-ops4").exists()
     assert not (tmp_path / "sbin" / "zascarr-reconciliar-reserva-ops4").exists()
+    assert not (tmp_path / "lib" / "zascarr-reabrir-admision-ops4").exists()
+    assert not (tmp_path / "sbin" / "zascarr-reabrir-admision-ops4").exists()
     assert ejecutar(
         tmp_path, "--quitar", "--sin-systemd", "--borrar-clave",
     ).returncode == 0

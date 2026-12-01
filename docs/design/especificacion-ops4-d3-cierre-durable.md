@@ -136,21 +136,21 @@ deben fallar por la razón esperada.
 | T9 | `test_reconciliador_permite_cierre_solo_con_flag_de_operador` | `tomar_admision` con `permitir_cierre=True` opera; sin él lanza; el cableado del reconciliador pasa `True` y mapea a 75 si aun así recibe el cierre |
 | T10 | `test_sin_secretos_en_marcador_salida_ni_errores` | Solo campos cerrados |
 | T11 | `test_reapertura_tras_caida_simulada` | Proceso nuevo ve el marcador; `--si` con id correcto reabre |
-| T12 | D3b: restauración de imagen con marcador | Un marcador revivido no se ignora y exige reapertura manual; no se promete aviso específico en la app |
+| T12 | Pendiente: restauración de imagen con marcador | Un marcador revivido no se ignora y exige reapertura manual; no se promete aviso específico en la app |
 
 ## 7. Criterios de aceptación
 
-- **AC-1.** Las 15 pruebas de esta entrega (T1–T11 y las adicionales de
-  regresión) pasan; las 615 pruebas OPS4 e instalador siguen verdes. T12
-  (restauración de imagen) se traslada a D3b por requerir el aviso/procedimiento
-  de recuperación.
+- **AC-1.** Las 23 pruebas de D3/D3b (T1–T11, regresiones y CLI) pasan; las 624
+  pruebas OPS4 e instalador siguen verdes. T12 (restauración de imagen) queda
+  pendiente por requerir el procedimiento de recuperación.
 - **AC-2.** El marcador se comprueba con el `flock` tomado; no hay ventana
   entre lectura y admisión.
 - **AC-3.** Un marcador inválido no se trata como ausencia y no se repara solo.
 - **AC-4.** El cambio se limita a `deploy/ops/admision_ops4.py`,
   `deploy/ops/zascarr_actualizar_aux.py`,
-  `deploy/ops/reconciliador_reserva_ops4.py`, las funciones de escritura, lectura y retirada y sus pruebas; **no** incluye
-  la CLI ni el instalador, que quedan para D3b. Documentación
+  `deploy/ops/reconciliador_reserva_ops4.py`, las funciones de escritura, lectura y retirada, la CLI de reapertura y su
+  entrada en el instalador (`scripts/instalar_actualizacion_ops4.sh` para
+  copiarla y retirarla), sus pruebas y la documentación
   (`ops4-b2a-reserva.md`, `ops4-n3-reconciliador-reserva.md`,
   `ops4-migracion-segura.md` y `ops4-migracion-decisiones.md`). No toca la app,
   B1, las unidades ni Compose.
