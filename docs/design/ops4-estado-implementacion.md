@@ -38,14 +38,15 @@
 | Gate | Estado | Qué falta |
 |---|---|---|
 | **G1 Especificación** | Borradores completos (contrato, D2, D3, M4–M6, ejecutor) | Aprobación formal de SecOps y del PO; pasar de borrador a aprobado |
-| **G2 Pruebas** | Unitarias: 735 verdes | **VM P1–P12 NOT RUN**; sin systemd, Docker/PostgreSQL ni Pi reales |
+| **G2 Pruebas** | Unitarias: 737 verdes; VM: P1, P2, P7 y P12 pasan | Completar P3–P6 y P8–P11; Docker/PostgreSQL, `update.sh` real y Pi siguen **NOT RUN** |
 | **G3 Seguridad** | Revisiones independientes hechas y hallazgos corregidos | **Dictamen formal de SecOps sobre el SHA final**; revisión de la VM |
 | **G4 Aprobación humana** | Aprobaciones del pipeline para una ejecución de 40 KB | Aprobación de fusión/despliegue; no solicitada ni concedida |
 
 ## 4. Riesgos y límites abiertos
 
-- **VM/Pi:** no se ha ejecutado el migrador con systemd real; P1–P12 es
-  obligatorio antes de usar M0–M8 en producción.
+- **VM/Pi:** la VM desechable ya ejecutó P1, P2, P7 y P12 (ver
+  [evidencia](ops4-evidencia-vm-2026-12-01.md)); faltan P3–P6 y P8–P11. La Pi
+  solo ejecutó 133 unitarias, no la migración.
 - **Instalador:** copia la CLI y los módulos, pero no crea unidad ni activa
   nada; el comando sigue siendo manual.
 - **B4:** no hay continuación automática; la recuperación es D3b + archivo del
@@ -60,8 +61,8 @@
 
 ## 5. Siguiente paso
 
-1. Llevar el SHA candidato a una VM desechable y ejecutar
-   [P1–P12](ops4-pruebas-vm.md), adjuntando evidencia.
+1. Completar en la VM [P3–P6 y P8–P11](ops4-pruebas-vm.md), con Docker/PostgreSQL
+   y un `update.sh` fixture.
 2. Si P1–P12 pasan, pedir el dictamen formal de SecOps sobre ese SHA.
 3. Solo después, decidir fusión y despliegue; la activación de OPS4 es un paso
    separado y explícito.
