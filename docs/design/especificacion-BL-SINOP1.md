@@ -3,6 +3,8 @@
 > **Estado:** aprobada por el PO el 2026-12-01 con las propuestas D1–D4 (C18 incluido).
 > **Enmienda del mismo día, aprobada por el PO:** «Completar datos» de un **número** (C19). La
 > primera versión solo nombraba la consolidación de números (D4) y dejaba fuera esta vía.
+> **Hecha:** fusionada en #1353 (`868cb8f8`) y **aceptada en la Pi el 2026-12-01** (resultado al
+> final de §7). Tarjeta: [#1354](https://github.com/juanajok/zascarr/issues/1354).
 > **Base:** `main` en `aaae447c`. **Antecedente:** [#1186](https://github.com/juanajok/zascarr/issues/1186)
 > (F4a) y su lote L1 en [`calidad-dato-2026-11-20.md`](calidad-dato-2026-11-20.md).
 
@@ -144,3 +146,18 @@ ficha comparativa antes, se hace antes de programar.
 
 Cada comando se enseña antes de ejecutarlo. El paso 2 **escribe** en la base de datos y necesita
 un permiso aparte del de lectura.
+
+**Resultado (2026-12-01, con #1353 desplegada en la Pi).** La ayuda del comando desplegado muestra
+`--series`. Antes de aplicar, el PO confirmó que había hecho una copia de seguridad (no se comprobó
+aparte) y autorizó la escritura.
+
+| Criterio | Resultado |
+|---|---|
+| Vista previa con `--series` | **PASS**: 38 pendientes, 0 protegidas, 0 manuales; sin escribir |
+| Aplicar por lotes | **PASS**: un lote; 38 leídas, 38 limpiadas, 0 sin cambio, 0 cambiadas por otro proceso |
+| Pendientes después | **PASS**: 0 |
+| Una ficha limpiada en «Editar la ficha», sin guardar | **PASS**: 0 etiquetas o entidades; de 13.083 a 5.754 caracteres, en un párrafo (D3); el volumen declarado se conserva |
+| Protegidas y manuales sin cambios | **NOT RUN** en la Pi (no había ninguna); lo cubre C13 |
+| Vías de entrada nuevas (alta, consolidación, relleno, «Completar datos») con una fuente real | **NOT RUN** en la Pi; las cubren sus pruebas |
+
+La ficha comprobada se comparó por formato y longitud, no frase por frase con el original.
