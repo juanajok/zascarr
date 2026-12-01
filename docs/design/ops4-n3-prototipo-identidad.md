@@ -13,17 +13,16 @@ reserva activa huérfana: comando fijo `zascarr-reconciliar-reserva-ops4`, solo
 root, un `--id`, y `--seco` (simula) o `--si` (escribe). Toma el cerrojo de
 admisión y el de operaciones —este último se mantiene hasta publicar—, consulta
 systemd dos veces sin shell (unidades OPS4 y trabajos OPS4; el socket activo no
-bloquea), lee el estado estricto, exige edad >300 s y marcas durables
+bloquea), lee el estado estricto, exige edad >300 s solo a una reserva
+`aceptada` (no a `en_curso`, que no la necesita; ver
+`deploy/ops/reconciliador_reserva_ops4.py:640-647`) y marcas durables
 (`intentos/<id>` vacía, `0600`, root; `inv-...` con el id en `en_curso`),
 consume la autorización **antes** del terminal y publica por CAS exacto
 `fallida`/`reconciliada` o `incierta`/`reconciliada`, nunca `hecha`. La salida
 es un JSON cerrado; códigos `0/64/65/69/70/75/77`, flujo y límites en
 [`ops4-n3-reconciliador-reserva.md`](ops4-n3-reconciliador-reserva.md).
 
-No se ha ejecutado contra systemd real, no se ha desplegado y no cierra B1.5
-ni N3: no clasifica efectos ni demuestra quiescencia futura. La recuperación
-de reservas huérfanas con systemd real sigue sin probarse; solo hay pruebas
-con dobles.
+La evidencia documentada del reconciliador describe una VM aislada con systemd real sin socket sobre un estado aceptada sintético: se probaron --seco, --si y el rechazo con una unidad OPS4 viva. No demuestra una recuperación operativa, quiescencia futura, una actualización real, Docker/PostgreSQL, rollback ni pruebas en la Pi. La ejecución consta en [Evidencia VM del reconciliador](ops4-n3-reconciliador-reserva.md#L219-L231) (2026-11-26); esa sección conserva una afirmación contradictoria en sus límites (líneas 180-182), pendiente de corrección, que aquí no se resuelve.
 
 ## Evidencia VM del prototipo (2026-11-26)
 
@@ -37,8 +36,7 @@ truncó durante el apagado, así que no se cita como PASS completo.
 
 No se probaron: guarda de drenaje con systemd real, migración desde la unidad
 antigua, trabajos ya encolados, actualización real, Docker/PostgreSQL,
-recuperación de reservas huérfanas con systemd real (el reconciliador solo se
-probó con dobles) ni rollback.
+recuperación de reservas huérfanas con systemd real ni rollback.
 
 ## Evidencia VM de fases B6 (2026-11-26)
 
