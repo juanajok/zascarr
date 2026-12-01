@@ -421,6 +421,9 @@ PARAMETROS_DE_QUERY = frozenset({
     # UATP-05 (#1143): «cerrar=1» pide el hueco vacío de la previa; es una orden sin datos de
     # la persona (no lleva id, texto ni estado de la vista).
     "cerrar",
+    # BL-RD1: «preparar=1» pide la propuesta inicial al abrir la vinculación; es una orden de
+    # la vista, no un dato de la persona.
+    "preparar",
 })
 
 

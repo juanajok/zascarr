@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
@@ -22,20 +23,22 @@ def _ajustes(tmp_path):
 
 
 def test_escribe_por_dia_y_filtra_por_fecha_hora_y_evento(tmp_path):
+    hoy = datetime.now(UTC).date()
+    ayer = hoy - timedelta(days=1)
     escritor = EscritorJsonl(tmp_path / "logs", max_bytes=10_000, backups=2,
                              retencion_dias=7)
-    escritor.escribir(_evento("2026-11-17", "10:01", "importer.cycle_done"))
-    escritor.escribir(_evento("2026-11-17", "10:02", "cache_http.hit"))
-    escritor.escribir(_evento("2026-11-16", "23:59", "importer.cycle_done"))
+    escritor.escribir(_evento(hoy.isoformat(), "10:01", "importer.cycle_done"))
+    escritor.escribir(_evento(hoy.isoformat(), "10:02", "cache_http.hit"))
+    escritor.escribir(_evento(ayer.isoformat(), "23:59", "importer.cycle_done"))
     ajustes = _ajustes(tmp_path)
     assert [(d["fecha"]) for d in logs_persistidos.dias_disponibles(ajustes)] == [
-        "2026-11-17", "2026-11-16"]
+        hoy.isoformat(), ayer.isoformat()]
     assert [e["event"] for e in logs_persistidos.leer_eventos(
-        ajustes, fecha="2026-11-17", hora="10:01")] == ["importer.cycle_done"]
+        ajustes, fecha=hoy.isoformat(), hora="10:01")] == ["importer.cycle_done"]
     assert [e["event"] for e in logs_persistidos.leer_eventos(
         ajustes, evento="importer.cycle_done")] == [
         "importer.cycle_done", "importer.cycle_done"]
-    assert logs_persistidos.eventos_disponibles(ajustes, fecha="2026-11-17") == [
+    assert logs_persistidos.eventos_disponibles(ajustes, fecha=hoy.isoformat()) == [
         "cache_http.hit", "importer.cycle_done"]
 
 
