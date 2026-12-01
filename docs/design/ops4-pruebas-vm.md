@@ -52,7 +52,7 @@ systemctl is-active zascarr-actualizar.socket    # inactive (3)
 | P6 | Shim distinto | sustituir la unidad fija por una generación antigua | 69 `identidad`; sin sustituciones |
 | P7 | Éxito completo | `--si` con SHA e identidad correctos | 0; registro `migrada`; marcador retirado; hashes de M6 correctos; socket y unidad inactivos |
 | P8 | Caída tras M2 | matar el proceso al ver `cerrando` en el registro | marcador presente; admisión cerrada; reentrada 70; D3b `--seco` y `--si` reabren |
-| P9 | Caída en M5 | matar al ver `sustituyendo` | registro `incierta`; marcador presente; M6 no se ejecuta; recuperación manual documentada |
+| P9 | Caída en M5 | matar al ver `sustituyendo` | registro `incierta`; marcador presente; M6 no se ejecuta; D3b, comprobar unidades y archivar el registro (§5.2); nueva migración |
 | P10 | `fsync`/verificación falla | inyectar fallo en el directorio o hash | 70 `incierta`; no se publica `migrada`; marcador presente |
 | P11 | Socket con conexión pendiente | abrir conexión y migrar | el socket se detiene; el auxiliar no crea intento nuevo; el cerrojo de admisión rechaza |
 | P12 | Reentrada | repetir `--si` tras P7 | 0 sin efectos; no reescribe el registro |

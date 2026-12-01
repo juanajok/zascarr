@@ -141,6 +141,30 @@ sudo zascarr-reabrir-admision-ops4 --id <32-hex> --si
   ocupado, `77` falta root. Si `70`, no repetir a ciegas: revisar el estado.
 - No actualiza, no restaura y no toca la app. No sustituye al reconciliador.
 
+### 5.2 Registro de migración intermedio
+
+Si `zascarr-migrar-ops4` falló o se interrumpió, el registro
+`$OPS4/migracion.json` puede quedar en `cerrando`, `neutralizando`,
+`sustituyendo`, `verificando`, `incierta` o `fallida`. **No se reintenta
+automáticamente** y no se borra el registro.
+
+1. Reconciliar B1 si hay un intento huérfano (§5).
+2. Reabrir la admisión con D3b (§5.1); si el marcador no existe, continuar.
+3. Comprobar que no hay unidades `zascarr-actualizar*` activas ni trabajos
+   (`systemctl list-units 'zascarr-actualizar*' --all`).
+4. Archivar, no borrar:
+
+   ```bash
+   mv "$ZASCARR_OPS4_DIR/migracion.json" \
+      "$ZASCARR_OPS4_DIR/migracion-$(date +%s).json"
+   ```
+
+5. Lanzar una migración nueva desde M0; recalcula plan, shim e identidad y usa
+   un `id` nuevo. No se reutiliza el registro archivado.
+
+Si el marcador sigue presente o hay unidades activas, **no archivar**: recoger
+evidencia y escalar.
+
 ## 6. Rollback
 
 1. Apagar la bandera (`OPS4_ACTUALIZACION_HABILITADA=false`) y recrear la app.

@@ -87,12 +87,26 @@ ejecutor que los usa sigue pendiente.
 
 ## 4. Idempotencia y reentrada
 
-Una ejecución interrumpida deja el marcador y el registro. Una nueva invocación
-lee el registro: si la fase es `migrada`, no hace nada; si es `incierta`,
-rechaza con 70 y exige D3b/reconciliación; si es intermedia, solo continúa si la
-identidad, el shim y el estado coinciden y no hay evidencia de efectos
-parciales; en caso de duda, rechaza. No se borra el registro ni el marcador
-para «reintentar limpio».
+Una ejecución interrumpida deja el marcador y el registro. **No hay continuación
+automática en esta entrega:** si la fase es `migrada`, no hace nada; cualquier
+otra fase (`cerrando`, `neutralizando`, `sustituyendo`, `verificando`,
+`incierta` o `fallida`) se rechaza con 70 y exige intervención. El motivo es que
+una fase intermedia no permite saber qué artefactos se sustituyeron y el
+marcador puede faltar; reintentar sin evidencia mezclaría intentos.
+
+Procedimiento manual, solo tras reconciliar B1 y con los cerrojos libres:
+
+1. `zascarr-reabrir-admision-ops4 --id <id> --seco` y `--si` retiran el marcador
+   (D3b); si el marcador no existe, continuar.
+2. Comprobar que no hay unidades `zascarr-actualizar*` activas ni trabajos.
+3. Archivar la evidencia, **sin borrarla**:
+   `mv "$OPS4/migracion.json" "$OPS4/migracion-$(date +%s).json"`.
+4. Una nueva migración empieza desde M0 con un `id` nuevo; el plan y el shim se
+   recalculan. No se reutiliza el registro archivado.
+
+El archivo conserva la fase y la identidad para la revisión. Si no se puede
+retirar el marcador o quedan unidades activas, no se archiva el registro: se
+recoge evidencia y se escala.
 
 ## 5. Pruebas propuestas
 
