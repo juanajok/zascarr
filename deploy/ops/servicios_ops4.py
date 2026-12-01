@@ -97,11 +97,16 @@ def crear(
             if par is not None:
                 cerrojo_ops4.revalidar(par[0], par[1])
 
-    def abrir_dir(_ruta: str) -> int:
-        return os.open(
-            ops4_dir,
+    def abrir_dir(ruta: str) -> int:
+        fd = os.open(
+            ruta,
             os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC,
         )
+        info = os.fstat(fd)
+        if info.st_uid != uid or stat.S_IMODE(info.st_mode) != 0o700:
+            os.close(fd)
+            raise OSError("directorio ops4 no acreditado")
+        return fd
 
     def escribir_cierre(fd: int, id_: str, epoch: int):
         return admision_ops4.escribir_cierre_durable(

@@ -35,7 +35,7 @@ class ServiciosTest(unittest.TestCase):
         self.repo = self.base / "repo"
         self.repo.mkdir()
         self.ops4 = self.base / "ops4"
-        self.ops4.mkdir()
+        self.ops4.mkdir(mode=0o700)
         self.unidad = self.base / "zascarr-actualizar.service"
         self.unidad.write_bytes(b"[Service]\nExecStart=/entrada\n")
         self.uid = os.geteuid()
@@ -49,6 +49,11 @@ class ServiciosTest(unittest.TestCase):
             ejecutar=systemctl_falso,
             ahora=lambda: 1000,
         )
+
+    def test_directorio_ops4_no_acreditado(self) -> None:
+        os.chmod(self.ops4, 0o755)
+        with self.assertRaises(OSError):
+            self.svc.abrir_dir(str(self.ops4))
 
     def test_cerrojo_operaciones(self) -> None:
         ruta = str(self.base / "ops.lock")

@@ -43,8 +43,8 @@ ejecutor que los usa sigue pendiente.
 ## 3. Fases
 
 - **M0 Preparación.** Validar root, rutas absolutas, que el checkout y los
-  destinos existen, y que la unidad de invocación no empieza por
-  `zascarr-actualizar`. Calcular `identidad = identidad_ops4.calcular(repo)` y
+  destinos existen, que `ops4` es un directorio `0700` del uid esperado y que
+  la unidad de invocación no empieza por `zascarr-actualizar`. Calcular `identidad = identidad_ops4.calcular(repo)` y
   el hash del shim. Comprobar que la unidad fija no está activa y que no hay
   trabajos OPS4 (M6 sin la comprobación de hashes instalados, que aún son los
   antiguos). **Exigir que no haya un intento B1 activo** (`aceptada` o
