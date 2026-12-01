@@ -40,6 +40,13 @@ systemctl is-active zascarr-actualizar.service   # inactive (3)
 systemctl is-active zascarr-actualizar.socket    # inactive (3)
 ```
 
+## 2.1 Arnés automático
+
+`scripts/pruebas_vm_ops4.sh` automatiza P1, P7 y P12 (con guarda
+`ZASCARR_VM=1`; aborta fuera de una VM) y guarda salida y códigos en
+`$EVIDENCIA`. Los casos destructivos (P2–P6, P8–P11) siguen siendo manuales y
+guiados por la matriz.
+
 ## 3. Matriz
 
 | ID | Escenario | Acción | Resultado esperado |
