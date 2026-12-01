@@ -16,7 +16,7 @@ SOCKET = verificacion.UNIDAD_SOCKET
 def base(extra=None):
     respuestas = {
         ("is-active", "--quiet", UNIDAD): (3, ""),
-        ("is-enabled", UNIDAD): (1, "masked\n"),
+        ("is-enabled", UNIDAD): (0, "static\n"),
         ("is-active", "--quiet", SOCKET): (3, ""),
         ("list-jobs", "--no-legend", "--no-pager"): (0, "No jobs running.\n"),
     }
@@ -55,12 +55,12 @@ class VerificacionTest(unittest.TestCase):
             verificacion.Informe(False, "unidad_activa"),
         )
 
-    def test_no_enmascarada(self) -> None:
+    def test_estado_inesperado(self) -> None:
         self.assertEqual(
             verificacion.verificar(
-                ejecutar=Falso(base({("is-enabled", UNIDAD): (1, "disabled\n")}))
+                ejecutar=Falso(base({("is-enabled", UNIDAD): (0, "enabled\n")}))
             ),
-            verificacion.Informe(False, "no_enmascarada"),
+            verificacion.Informe(False, "estado_unidad"),
         )
 
     def test_socket_activo(self) -> None:
@@ -102,11 +102,12 @@ class VerificacionTest(unittest.TestCase):
 
     def test_fichero_demasiado_grande(self) -> None:
         ruta = self.dir / "grande.service"
-        ruta.write_bytes(b"x" * (verificacion.MAX_FICHERO + 1))
+        contenido = b"x" * (1024 * 1024 + 1)
+        ruta.write_bytes(contenido)
         self.assertEqual(
             verificacion.verificar(
                 ejecutar=Falso(base()),
-                hashes={str(ruta): hashlib.sha256(b"x").hexdigest()},
+                hashes={str(ruta): hashlib.sha256(contenido).hexdigest()},
             ),
             verificacion.Informe(False, "hash"),
         )
@@ -123,10 +124,34 @@ class VerificacionTest(unittest.TestCase):
             verificacion.Informe(False, "trabajos"),
         )
 
-    def test_sin_hashes_no_escribe(self) -> None:
+    def test_sin_hashes_falla(self) -> None:
         antes = sorted(p.name for p in self.dir.iterdir())
-        self.assertTrue(verificacion.verificar(ejecutar=Falso(base())).ok)
+        self.assertEqual(
+            verificacion.verificar(ejecutar=Falso(base())),
+            verificacion.Informe(False, "sin_hashes"),
+        )
         self.assertEqual(sorted(p.name for p in self.dir.iterdir()), antes)
+
+    def test_trabajo_ajeno_se_acepta_y_salida_basura_no(self) -> None:
+        ruta = self.dir / "unidad.service"
+        ruta.write_bytes(b"x")
+        hashes = {str(ruta): hashlib.sha256(b"x").hexdigest()}
+        ok = "12 otro.timer start running\n"
+        self.assertTrue(
+            verificacion.verificar(
+                ejecutar=Falso(base({("list-jobs", "--no-legend", "--no-pager"): (0, ok)})),
+                hashes=hashes,
+            ).ok
+        )
+        self.assertEqual(
+            verificacion.verificar(
+                ejecutar=Falso(
+                    base({("list-jobs", "--no-legend", "--no-pager"): (0, "basura\n")})
+                ),
+                hashes=hashes,
+            ),
+            verificacion.Informe(False, "trabajos"),
+        )
 
 
 if __name__ == "__main__":

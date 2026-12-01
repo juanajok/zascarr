@@ -72,6 +72,14 @@ def sustituir_fichero(
         os.fspath(directorio),
         os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC,
     )
+    try:
+        destino = os.stat(nombre, dir_fd=dir_fd, follow_symlinks=False)
+    except FileNotFoundError:
+        pass
+    else:
+        if stat.S_ISLNK(destino.st_mode):
+            os.close(dir_fd)
+            return Resultado.INVALIDO
     temporal = f".{nombre}.{secrets.token_hex(8)}"
     fd = -1
     try:
@@ -113,8 +121,10 @@ def sustituir_fichero(
         except OSError:
             return Resultado.INCIERTO
         try:
+            info = os.fstat(comprobado)
             datos = _leer_todo(comprobado)
-            modo_real = stat.S_IMODE(os.fstat(comprobado).st_mode)
+            modo_real = stat.S_IMODE(info.st_mode)
+            uid_real, gid_real = info.st_uid, info.st_gid
         except OSError:
             return Resultado.INCIERTO
         finally:
@@ -122,6 +132,8 @@ def sustituir_fichero(
                 os.close(comprobado)
         if (
             modo_real != modo
+            or uid_real != uid
+            or gid_real != gid
             or hashlib.sha256(datos).digest() != hashlib.sha256(contenido).digest()
         ):
             return Resultado.INCIERTO

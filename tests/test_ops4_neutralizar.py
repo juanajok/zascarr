@@ -1,8 +1,11 @@
-"""M4: neutralización de la unidad fija y el socket (ejecutor falso)."""
+"""M4: neutralización por shim y socket (ejecutor falso)."""
 
 from __future__ import annotations
 
+import hashlib
+import tempfile
 import unittest
+from pathlib import Path
 
 from deploy.ops import neutralizar_ops4 as neutralizar
 
@@ -14,10 +17,7 @@ def base(extra=None):
     respuestas = {
         ("stop", SOCKET): (0, ""),
         ("stop", UNIDAD): (0, ""),
-        ("mask", UNIDAD): (0, ""),
-        ("daemon-reload",): (0, ""),
         ("is-active", "--quiet", UNIDAD): (3, ""),
-        ("is-enabled", UNIDAD): (1, "masked\n"),
         ("is-active", "--quiet", SOCKET): (3, ""),
     }
     respuestas.update(extra or {})
@@ -35,65 +35,75 @@ class Falso:
 
 
 class NeutralizarTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.unidad = Path(self.temp.name) / "zascarr-actualizar.service"
+        self.unidad.write_bytes(b"[Service]\nExecStart=/entrada\n")
+        self.hash = hashlib.sha256(self.unidad.read_bytes()).hexdigest()
+
+    def neutralizar(self, falso, **kw):
+        kw.setdefault("ruta_unidad", str(self.unidad))
+        kw.setdefault("hash_esperado", self.hash)
+        return neutralizar.neutralizar(ejecutar=falso, **kw)
+
     def test_secuencia_correcta(self) -> None:
         falso = Falso(base())
-        self.assertEqual(neutralizar.neutralizar(ejecutar=falso), neutralizar.Informe(True, "ok"))
+        self.assertEqual(self.neutralizar(falso), neutralizar.Informe(True, "ok"))
         self.assertEqual(
             falso.llamadas,
             [
                 ["stop", SOCKET],
                 ["stop", UNIDAD],
-                ["mask", UNIDAD],
-                ["daemon-reload"],
                 ["is-active", "--quiet", UNIDAD],
-                ["is-enabled", UNIDAD],
                 ["is-active", "--quiet", SOCKET],
             ],
         )
 
-    def test_mask_falla_detiene(self) -> None:
-        falso = Falso(base({("mask", UNIDAD): (1, "")}))
+    def test_hash_distinto_detiene(self) -> None:
+        falso = Falso(base())
         self.assertEqual(
-            neutralizar.neutralizar(ejecutar=falso), neutralizar.Informe(False, "mask")
+            self.neutralizar(falso, hash_esperado="0" * 64),
+            neutralizar.Informe(False, "identidad"),
         )
-        self.assertEqual(len(falso.llamadas), 3)
+        self.assertEqual(len(falso.llamadas), 2)
 
-    def test_reload_falla(self) -> None:
-        falso = Falso(base({("daemon-reload",): (1, "")}))
+    def test_unidad_ausente_detiene(self) -> None:
+        falso = Falso(base())
         self.assertEqual(
-            neutralizar.neutralizar(ejecutar=falso),
-            neutralizar.Informe(False, "reload"),
+            self.neutralizar(falso, ruta_unidad=str(self.unidad) + ".no"),
+            neutralizar.Informe(False, "identidad"),
         )
 
     def test_unidad_activa_bloquea(self) -> None:
         falso = Falso(base({("is-active", "--quiet", UNIDAD): (0, "")}))
         self.assertEqual(
-            neutralizar.neutralizar(ejecutar=falso),
-            neutralizar.Informe(False, "unidad_activa"),
+            self.neutralizar(falso), neutralizar.Informe(False, "unidad_activa")
         )
 
-    def test_no_enmascarada_bloquea(self) -> None:
-        falso = Falso(base({("is-enabled", UNIDAD): (1, "disabled\n")}))
+    def test_estado_desconocido_bloquea(self) -> None:
+        falso = Falso(base({("is-active", "--quiet", UNIDAD): (1, "")}))
         self.assertEqual(
-            neutralizar.neutralizar(ejecutar=falso),
-            neutralizar.Informe(False, "no_enmascarada"),
+            self.neutralizar(falso), neutralizar.Informe(False, "estado_unidad")
         )
 
     def test_socket_activo_bloquea(self) -> None:
         falso = Falso(base({("is-active", "--quiet", SOCKET): (0, "")}))
         self.assertEqual(
-            neutralizar.neutralizar(ejecutar=falso),
-            neutralizar.Informe(False, "socket_activo"),
+            self.neutralizar(falso), neutralizar.Informe(False, "socket_activo")
+        )
+
+    def test_estado_socket_desconocido_bloquea(self) -> None:
+        falso = Falso(base({("is-active", "--quiet", SOCKET): (1, "")}))
+        self.assertEqual(
+            self.neutralizar(falso), neutralizar.Informe(False, "estado_socket")
         )
 
     def test_stop_no_cargada_se_acepta(self) -> None:
         falso = Falso(
-            base({
-                ("stop", SOCKET): (5, ""),
-                ("stop", UNIDAD): (5, ""),
-            })
+            base({("stop", SOCKET): (5, ""), ("stop", UNIDAD): (5, "")})
         )
-        self.assertTrue(neutralizar.neutralizar(ejecutar=falso).ok)
+        self.assertTrue(self.neutralizar(falso).ok)
 
     def test_ejecutor_roto_o_salida_malformada(self) -> None:
         class Rompe:
@@ -101,17 +111,16 @@ class NeutralizarTest(unittest.TestCase):
                 raise OSError("sin systemd")
 
         self.assertEqual(
-            neutralizar.neutralizar(ejecutar=Rompe()),
-            neutralizar.Informe(False, "socket_stop"),
+            self.neutralizar(Rompe()), neutralizar.Informe(False, "socket_stop")
         )
         self.assertEqual(
-            neutralizar.neutralizar(ejecutar=lambda _a: "no-tupla"),
+            self.neutralizar(lambda _a: "no-tupla"),
             neutralizar.Informe(False, "socket_stop"),
         )
 
     def test_sin_shell(self) -> None:
         falso = Falso(base())
-        neutralizar.neutralizar(ejecutar=falso)
+        self.neutralizar(falso)
         for argumentos in falso.llamadas:
             self.assertIsInstance(argumentos, list)
             self.assertTrue(all(isinstance(a, str) for a in argumentos))

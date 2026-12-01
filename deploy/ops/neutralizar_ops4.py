@@ -1,8 +1,9 @@
 """M4: impide la unidad fija heredada y el socket antes de sustituir.
 
-Solo ejecuta `systemctl` con `argv` fijo, sin shell y con un plazo; no escribe
-estado, no toca la admisión y no arranca la migración. Un fallo o una salida
-inesperada devuelve `ERROR`: nunca se interpreta como neutralización correcta.
+La unidad fija se conserva como shim fail-closed (D1): no se enmascara, porque
+`systemctl mask` falla si ya existe un fichero local con ese nombre. En su
+lugar se detiene, se verifica que su contenido es el shim esperado por hash y
+se comprueba que no está activa. Un hash distinto aborta antes de sustituir.
 """
 from __future__ import annotations
 
@@ -11,13 +12,16 @@ import sys
 from dataclasses import dataclass
 
 try:  # importado como paquete (pruebas, `python -m`)
+    from .ficheros_ops4 import sha256_fichero
     from .systemctl_ops4 import ejecutar_systemctl
 except ImportError:  # instalado como script suelto
     sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+    from ficheros_ops4 import sha256_fichero
     from systemctl_ops4 import ejecutar_systemctl
 
 UNIDAD_FIJA = "zascarr-actualizar.service"
 UNIDAD_SOCKET = "zascarr-actualizar.socket"
+RUTA_UNIDAD = "/etc/systemd/system/zascarr-actualizar.service"
 
 
 @dataclass(frozen=True)
@@ -48,32 +52,27 @@ def neutralizar(
     ejecutar=ejecutar_systemctl,
     unidad: str = UNIDAD_FIJA,
     socket: str = UNIDAD_SOCKET,
+    ruta_unidad: str = RUTA_UNIDAD,
+    hash_esperado: str,
 ) -> Informe:
-    """Detiene y enmascara la unidad fija, para el socket y verifica el estado.
-
-    Los códigos `3` (inactiva) y `4` (no encontrada) se aceptan como inactivos.
-    Un `5` al detener (no cargada) no impide continuar con la máscara.
-    """
+    """Para socket y unidad, verifica el shim por hash y que no esté activa."""
     codigo, _ = _llamar(ejecutar, ["stop", socket])
     if codigo not in (0, 5):
         return Informe(False, "socket_stop")
     codigo, _ = _llamar(ejecutar, ["stop", unidad])
     if codigo not in (0, 5):
         return Informe(False, "unidad_stop")
-    codigo, _ = _llamar(ejecutar, ["mask", unidad])
-    if codigo != 0:
-        return Informe(False, "mask")
-    codigo, _ = _llamar(ejecutar, ["daemon-reload"])
-    if codigo != 0:
-        return Informe(False, "reload")
+    try:
+        calculado = sha256_fichero(ruta_unidad)
+    except (OSError, ValueError):
+        return Informe(False, "identidad")
+    if calculado != hash_esperado:
+        return Informe(False, "identidad")
     codigo, _ = _llamar(ejecutar, ["is-active", "--quiet", unidad])
     if codigo == 0:
         return Informe(False, "unidad_activa")
     if codigo not in (3, 4):
         return Informe(False, "estado_unidad")
-    codigo, salida = _llamar(ejecutar, ["is-enabled", unidad])
-    if salida.strip() != "masked":
-        return Informe(False, "no_enmascarada")
     codigo, _ = _llamar(ejecutar, ["is-active", "--quiet", socket])
     if codigo == 0:
         return Informe(False, "socket_activo")

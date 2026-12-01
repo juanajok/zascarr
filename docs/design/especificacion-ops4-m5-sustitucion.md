@@ -25,8 +25,8 @@ fsync=os.fsync, replace=os.replace) -> Resultado`:
    `fsync` del fichero.
 3. `replace` del temporal al nombre final, en el mismo directorio, y `fsync`
    del directorio.
-4. Verifica reabriendo el nombre final: bytes idénticos, modo esperado y SHA-256
-   igual. Solo entonces devuelve `OK`.
+4. Verifica reabriendo el nombre final: bytes idénticos, modo y dueño
+   esperados, y SHA-256 igual. Solo entonces devuelve `OK`.
 5. Devuelve `INVALIDO` si falla antes del `replace` (no hay archivo nuevo) o si
    el temporal no se puede limpiar; `INCIERTO` si el `replace` ocurrió pero el
    `fsync` del directorio o la verificación fallan. Nunca declara éxito sin la
@@ -48,7 +48,7 @@ garantizan los activadores detenidos y los cerrojos, no esta función.
 | M5-5 | La verificación encuentra otro contenido | `INCIERTO` |
 | M5-6 | Nombre con `/`, `.` o `..`, o contenido no bytes | `ValueError` |
 | M5-7 | Directorio con enlace | error; no escribe fuera |
-| M5-8 | Modo y dueño esperados | se aplican o se falla cerrado |
+| M5-8 | Modo y dueño esperados | se aplican y se verifican; una diferencia da `INCIERTO` o `INVALIDO` |
 
 ## 4. Criterios de aceptación
 

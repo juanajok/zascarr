@@ -20,14 +20,17 @@ hashes={ruta: sha256_hex}) -> Informe(ok, motivo)`:
 
 1. `systemctl is-active --quiet <unidad_fija>`: debe devolver `3` (inactiva) o
    `4` (no encontrada); `0` o cualquier otro código es fallo.
-2. `systemctl is-enabled <unidad_fija>`: la salida debe ser `masked`.
+2. `systemctl is-enabled <unidad_fija>`: la salida debe coincidir con
+   `estado_unidad` (por defecto `static`, el estado de un shim sin `[Install]`).
 3. `systemctl is-active --quiet <socket>`: `3` o `4`.
-4. `systemctl list-jobs --no-legend --no-pager`: ninguna línea puede contener
-   `zascarr-actualizar`; un fallo de la consulta o una salida no interpretable
-   es fallo.
-5. Para cada `ruta` de `hashes`: abrir con `O_NOFOLLOW | O_CLOEXEC`, exigir
-   fichero regular, leer como máximo 1 MiB, calcular SHA-256 y comparar. Una
-   ruta relativa, un enlace, un fichero ausente, demasiado grande o un hash
+4. `systemctl list-jobs --no-legend --no-pager`: se aceptan líneas vacías y
+   los pies conocidos; cada línea restante debe tener forma de trabajo
+   (`número unidad tipo estado`) y ninguna puede contener
+   `zascarr-actualizar`. Una salida no interpretable es fallo.
+5. `hashes` no puede estar vacío: una verificación final sin archivos que
+   comprobar es `ERROR`. Para cada `ruta`: abrir con `O_NOFOLLOW | O_CLOEXEC`,
+   exigir fichero regular, leer como máximo 1 MiB, calcular SHA-256 y comparar.
+   Una ruta relativa, un enlace, un fichero ausente, demasiado grande o un hash
    distinto es fallo.
 
 Devuelve `Informe(True, "ok")` solo si todo pasa; en cualquier otro caso
@@ -41,16 +44,16 @@ ejecutor y en los gates humanos.
 |---|---|---|
 | M6-1 | Todo correcto | `OK` |
 | M6-2 | Unidad fija activa | `ERROR` |
-| M6-3 | Unidad no enmascarada | `ERROR` |
+| M6-3 | Estado de la unidad distinto de `static` | `ERROR` |
 | M6-4 | Socket activo | `ERROR` |
 | M6-5 | Trabajo OPS4 en `list-jobs` | `ERROR` |
 | M6-6 | Hash distinto, ausente, enlace o ruta relativa | `ERROR` |
 | M6-7 | Fichero mayor de 1 MiB | `ERROR` |
-| M6-8 | `systemctl` falla o salida no interpretable | `ERROR` |
+| M6-8 | `systemctl` falla, salida no interpretable o `hashes` vacío | `ERROR` |
 
 ## 4. Criterios de aceptación
 
-- **AC-1.** Las ocho pruebas pasan con directorios temporales y ejecutor falso;
+- **AC-1.** Las nueve pruebas pasan con directorios temporales y ejecutor falso;
   no se ejecuta systemd, Docker ni red.
 - **AC-2.** Cualquier fallo devuelve `ERROR`; no se interpreta como verificación
   correcta.
@@ -61,7 +64,9 @@ ejecutor y en los gates humanos.
 ## 5. Límites
 
 Un hash correcto no demuestra que el servicio arranque sano ni que la base de
-datos migró; eso pertenece al ejecutor y a las pruebas de VM. La lista de
+datos migró; eso pertenece al ejecutor y a las pruebas de VM. El estado
+`static` asume el shim de D1; una retirada futura exigiría `not-found` y un
+conjunto de hashes sin la unidad fija. La lista de
 trabajos es una foto: con el cerrojo de operaciones y la admisión cerrada, un
 trabajo nuevo que respeta el protocolo no debería aparecer, pero un escritor
 externo queda fuera del modelo.

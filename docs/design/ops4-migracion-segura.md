@@ -57,9 +57,11 @@ Docker ni escritura del repositorio; un cerrojo no obliga a quien no lo respeta.
   pueda actuar sobre la instalación; si no se demuestra, se aborta. El cerrojo
   de operaciones es la barrera principal; el hueco a cubrir es la ventana entre
   la admisión y su toma, que este contrato elimina tomando operaciones primero.
-- **I4 Unidad heredada neutralizada.** La unidad fija se impide (máscara o
-  retirada), se recarga systemd y se verifica que no es arrancable **antes** de
-  sustituir. `disable` por sí solo no basta: la unidad no tiene `[Install]`.
+- **I4 Unidad heredada neutralizada.** La unidad fija se detiene y se verifica
+  por hash que el fichero instalado es el shim fail-closed **antes** de
+  sustituir; un hash distinto aborta. No se enmascara: el instalador deja un
+  fichero local y `systemctl mask` falla en ese layout. `disable` tampoco basta:
+  la unidad no tiene `[Install]`.
 - **I5 Cerrojos válidos.** La migración conserva el cerrojo de operaciones y el
   de admisión hasta publicar; revalida la identidad del fichero de cerrojo
   (`fstat` del descriptor frente a `stat` de la ruta, como `scripts/_cerrojo.sh`)
@@ -78,7 +80,10 @@ Docker ni escritura del repositorio; un cerrojo no obliga a quien no lo respeta.
 
 ## 4. Secuencia propuesta
 
-1. **M0 Preparación.** Validar root, rutas, identidad y estado. Un fallo
+1. **M0 Preparación.** Validar root, rutas, identidad y estado. La migración se
+   invoca desde una unidad propia fuera del prefijo `zascarr-actualizar*`; si
+   corriera bajo la unidad fija, se detendría a sí misma y M6 la vería como
+   trabajo propio. Un fallo
    rechaza sin efectos.
 2. **M1 Cerrojo de operaciones.** Tomarlo como primera acción, no bloqueante;
    si está ocupado, informar «ocupado» sin escribir. Serializa copias,
@@ -92,9 +97,9 @@ Docker ni escritura del repositorio; un cerrojo no obliga a quien no lo respeta.
    dura el proceso y debe declararse así.
 4. **M3 Revalidación.** Bajo ambos cerrojos, releer identidad, estado, unidades,
    trabajos y marcas. Si algo cambió desde M0, abortar.
-5. **M4 Neutralización.** Impedir la unidad fija y el socket, recargar systemd,
-   verificar que la unidad fija no es arrancable y que el socket no acepta
-   conexiones nuevas. Las conexiones ya aceptadas pueden instanciar el auxiliar,
+5. **M4 Neutralización.** Detener el socket y la unidad fija, verificar por
+   hash que la unidad es el shim esperado y que ambos están inactivos. Un hash
+   distinto aborta antes de sustituir; no se enmascara. Las conexiones ya aceptadas pueden instanciar el auxiliar,
    pero este debe salir por el cerrojo de operaciones antes de escribir.
 6. **M5 Sustitución.** Escribir cada artefacto en un temporal del mismo
    directorio, `fsync`, renombrar y verificar por hash; recargar systemd y

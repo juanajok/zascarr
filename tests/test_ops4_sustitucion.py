@@ -99,6 +99,14 @@ class SustitucionTest(unittest.TestCase):
             sustitucion.sustituir_fichero(enlace, "label.txt", b"x")
         self.assertFalse((real / "label.txt").exists())
 
+    def test_destino_enlace_no_se_sustituye(self) -> None:
+        real = self.dir / "real.txt"
+        real.write_bytes(b"real\n")
+        self.destino.symlink_to(real)
+        self.assertEqual(self.sustituir(), sustitucion.Resultado.INVALIDO)
+        self.assertTrue(self.destino.is_symlink())
+        self.assertEqual(real.read_bytes(), b"real\n")
+
     def test_modo_esperado(self) -> None:
         self.assertEqual(self.sustituir(modo=0o644), sustitucion.Resultado.OK)
         self.assertEqual(stat.S_IMODE(self.destino.stat().st_mode), 0o644)
