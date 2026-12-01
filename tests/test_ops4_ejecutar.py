@@ -81,6 +81,8 @@ class Falso:
     def sustituir(self, _dir, _nombre, _contenido, **_kw):
         self.sustituciones += 1
         self.llamadas.append("sustituir")
+        if self.fallos.get("sustituir_excepcion"):
+            raise OSError("disco lleno")
         return "invalido" if self.fallos.get("sustituir") else "ok"
 
     def daemon_reload(self):
@@ -97,7 +99,7 @@ class Falso:
         return 1000
 
 
-def servicios(falso: Falso) -> ejecutor.Servicios:
+def servicios(falso: Falso, b1=None) -> ejecutor.Servicios:
     return ejecutor.Servicios(
         planificar=falso.planificar,
         verificar_estado=falso.verificar_estado,
@@ -115,6 +117,7 @@ def servicios(falso: Falso) -> ejecutor.Servicios:
         daemon_reload=falso.daemon_reload,
         leer_origen=falso.leer_origen,
         ahora=falso.ahora,
+        leer_estado_b1=b1,
     )
 
 
@@ -186,6 +189,23 @@ class EjecutarTest(unittest.TestCase):
         self.assertEqual(falso.sustituciones, 1)
         self.assertEqual(falso.registros[-1], "incierta")
         self.assertNotIn("reload", falso.llamadas)
+
+    def test_sustituir_lanza_deja_incierta(self) -> None:
+        falso = Falso(sustituir_excepcion=True)
+        salida = ejecutar(falso)
+        self.assertEqual(salida.codigo, 70)
+        self.assertEqual(salida.motivo, "sustitucion")
+        self.assertEqual(falso.registros[-1], "incierta")
+        self.assertNotIn("reload", falso.llamadas)
+
+    def test_b1_activo_bajo_los_cerrojos(self) -> None:
+        falso = Falso()
+        svc = servicios(falso, b1=lambda: {"estado": "en_curso"})
+        salida = ejecutar(falso, svc=svc)
+        self.assertEqual(salida.codigo, 70)
+        self.assertEqual(salida.motivo, "b1")
+        self.assertEqual(falso.registros[-1], "incierta")
+        self.assertEqual(falso.sustituciones, 0)
 
     def test_verificacion_falla(self) -> None:
         falso = Falso(verificar=True)

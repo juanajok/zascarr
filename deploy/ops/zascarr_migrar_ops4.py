@@ -112,19 +112,27 @@ def main(
     if rutas is None:
         return _emitir(64, "rechazado", "rutas", None)
     repo, ops4, ruta_cerrojo = rutas
+    render = {
+        "@ZASCARR_DATA_DIR@": datos_entorno.get("ZASCARR_DATA_DIR")
+        or os.path.dirname(ops4),
+        "@REPO@": repo,
+        "@BACKUP_DIR@": datos_entorno.get("ZASCARR_BACKUP_DIR")
+        or "/var/backups/zascarr/postgres",
+        "@GRUPO@": datos_entorno.get("ZASCARR_GRUPO") or "zascarr",
+    }
     sha = datos_entorno.get("ZASCARR_SHA_ORIGEN", "")
     if args.si and _SHA40.fullmatch(sha) is None:
         return _emitir(64, "rechazado", "sha", None)
+    ruta_b1 = os.path.join(
+        datos_entorno.get("ZASCARR_OPS_DIR") or OPS_POR_DEFECTO,
+        "actualizar-status.json",
+    )
+    def leer_b1():
+        return _leer_b1(ruta_b1)
     try:
         preparacion = preparar_fn(
-            repo=repo,
-            ops4_dir=ops4,
-            leer_estado_b1=lambda: _leer_b1(os.path.join(
-                datos_entorno.get("ZASCARR_OPS_DIR") or OPS_POR_DEFECTO,
-                "actualizar-status.json",
-            )),
-            uid=0,
-            gid=0,
+            repo=repo, ops4_dir=ops4, leer_estado_b1=leer_b1,
+            uid=0, gid=0, render=render,
         )
     except Exception:  # noqa: BLE001 — un comando root no vuelca traceback
         return _emitir(70, "incierto", "interno", "preparada")
@@ -144,7 +152,8 @@ def main(
         return _emitir(70, "incierto", "plan", "preparada")
     try:
         svc = servicios_fn(
-            repo=repo, ops4_dir=ops4, ruta_unidad=RUTA_UNIDAD, uid=0, gid=0
+            repo=repo, ops4_dir=ops4, ruta_unidad=RUTA_UNIDAD, uid=0, gid=0,
+            render=render, leer_estado_b1=leer_b1,
         )
         salida = ejecutar_fn(
             repo=repo, ops4_dir=ops4, ruta_cerrojo=ruta_cerrojo,

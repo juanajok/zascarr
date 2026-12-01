@@ -65,6 +65,8 @@ def crear(
     gid: int = 0,
     ejecutar: Callable[[list[str]], tuple[int, str]] = ejecutar_systemctl,
     ahora: Callable[[], int] | None = None,
+    render: dict[str, str] | None = None,
+    leer_estado_b1: Callable[[], dict | None] | None = None,
 ) -> Servicios:
     """Construye los servicios reales para un ejecutor con efectos."""
     reloj = ahora or (lambda: int(time.time()))
@@ -103,7 +105,7 @@ def crear(
         return verificacion_ops4.verificar(ejecutar=ejecutar, **kw)
 
     return Servicios(
-        planificar=plan_ops4.planificar,
+        planificar=lambda repo: plan_ops4.planificar(repo, render=render),
         verificar_estado=verificar_estado,
         tomar_ops=cerrojo_ops4.tomar,
         liberar_ops=cerrojo_ops4.liberar,
@@ -121,4 +123,5 @@ def crear(
         daemon_reload=lambda: ejecutar(["daemon-reload"]),
         leer_origen=_leer_origen,
         ahora=reloj,
+        leer_estado_b1=leer_estado_b1,
     )

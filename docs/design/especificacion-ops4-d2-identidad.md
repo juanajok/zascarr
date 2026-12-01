@@ -21,9 +21,13 @@ destino, modo)` con:
 - `destino`: ruta absoluta donde el instalador copia el archivo.
 - `modo`: modo previsto (0644 o 0755).
 
-`calcular(raiz) -> dict[destino, sha256_hex]` recorre `ARTEFACTOS` en orden,
-exige que cada `origen` exista como fichero regular sin enlaces, con tope de
-1 MiB, y calcula su SHA-256. Devuelve un diccionario con los destinos; la raíz
+`calcular(raiz, *, render=None) -> dict[destino, sha256_hex]` recorre
+`ARTEFACTOS` en orden, exige que cada `origen` exista como fichero regular sin
+enlaces, con tope de 1 MiB, y calcula su SHA-256. Si se pasan `render` con los
+cuatro marcadores del instalador (`@REPO@`, `@ZASCARR_DATA_DIR@`,
+`@BACKUP_DIR@`, `@GRUPO@`), las unidades (`.service`/`.socket`) se renderizan
+antes de hashear; el hash es el del **contenido instalado**, no el de la
+plantilla. Devuelve un diccionario con los destinos; la raíz
 debe ser absoluta y no puede contener `..`. Un artefacto ausente, un enlace o un
 fichero demasiado grande es error: no se devuelve un diccionario parcial.
 
@@ -60,8 +64,9 @@ declaran aquí como si ya estuvieran desplegados.
 
 ## 5. Límites
 
-La identidad es de contenido, no de autoría: un SHA prueba bytes, no que el
-origen sea confiable. El Git del repositorio y la protección de `main` siguen
+La identidad es de contenido renderizado, no de autoría: un SHA prueba bytes
+instalables, no que el origen sea confiable. Sin `render`, la identidad es la
+de la plantilla cruda y no sirve para comparar con una unidad instalada. El Git del repositorio y la protección de `main` siguen
 siendo responsabilidad operativa. La lista no incluye datos, base de datos,
 `.env`, copias ni el estado del host; esos quedan fuera de esta tupla y se
 tratan en el contrato de migración.

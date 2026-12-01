@@ -30,8 +30,8 @@ hash_esperado=...) -> Informe(ok, motivo)`:
    `ERROR`.
 2. `systemctl stop <unidad>`: igual.
 3. Calcular SHA-256 de `ruta_unidad` (fichero regular, sin enlaces, tope 1 MiB).
-   Si no coincide con `hash_esperado`, `ERROR` con motivo `identidad`; no se
-   sigue.
+   `hash_esperado` es el del shim **renderizado** con los valores de la
+   instalación; si no coincide, `ERROR` con motivo `identidad`; no se sigue.
 4. `systemctl is-active --quiet <unidad>`: `3`/`4` inactiva; `0` es
    `unidad_activa`; otro código es `estado_unidad`.
 5. `systemctl is-active --quiet <socket>`: `3`/`4`; `0` es `socket_activo`;

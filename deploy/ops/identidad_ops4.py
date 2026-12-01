@@ -6,12 +6,14 @@ import os
 from dataclasses import dataclass
 
 try:  # importado como paquete (pruebas, `python -m`)
-    from .ficheros_ops4 import sha256_fichero
+    from .ficheros_ops4 import leer_fichero, sha256_bytes
+    from .render_ops4 import renderizar
 except ImportError:  # instalado como script suelto
     import sys
 
     sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-    from ficheros_ops4 import sha256_fichero
+    from ficheros_ops4 import leer_fichero, sha256_bytes
+    from render_ops4 import renderizar
 
 UNIDADES = "/etc/systemd/system"
 LIB = "/usr/local/lib/zascarr"
@@ -55,16 +57,17 @@ ARTEFACTOS: tuple[Artefacto, ...] = (
 )
 
 
-def calcular(raiz: object) -> dict[str, str]:
-    """SHA-256 de cada origen, indexado por su destino instalado."""
+def calcular(raiz: object, *, render: dict[str, str] | None = None) -> dict[str, str]:
+    """SHA-256 de cada artefacto; las unidades se renderizan si hay valores."""
     base = os.fspath(raiz)
     if not os.path.isabs(base) or ".." in base.split(os.sep):
         raise ValueError("raíz inválida")
     resultado: dict[str, str] = {}
     for artefacto in ARTEFACTOS:
-        resultado[artefacto.destino] = sha256_fichero(
-            os.path.join(base, artefacto.origen)
-        )
+        datos = leer_fichero(os.path.join(base, artefacto.origen))
+        if render is not None and artefacto.origen.endswith((".service", ".socket")):
+            datos = renderizar(datos, render)
+        resultado[artefacto.destino] = sha256_bytes(datos)
     return resultado
 
 

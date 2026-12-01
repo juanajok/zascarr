@@ -8,16 +8,21 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from dataclasses import dataclass
 
 try:  # importado como paquete (pruebas, `python -m`)
+    from .ficheros_ops4 import leer_fichero
     from .identidad_ops4 import ARTEFACTOS, UNIDADES, calcular
+    from .render_ops4 import renderizar
 except ImportError:  # instalado como script suelto
     import os
     import sys
 
     sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+    from ficheros_ops4 import leer_fichero
     from identidad_ops4 import ARTEFACTOS, UNIDADES, calcular
+    from render_ops4 import renderizar
 
 SHIM_DESTINO = f"{UNIDADES}/zascarr-actualizar.service"
 
@@ -28,6 +33,7 @@ class Sustitucion:
     destino: str
     modo: int
     sha256: str
+    contenido: bytes = b""
 
 
 @dataclass(frozen=True)
@@ -42,17 +48,25 @@ def _digest(hashes: dict[str, str]) -> str:
     return hashlib.sha256(datos).hexdigest()
 
 
-def planificar(repo: object) -> Plan:
-    """Calcula la identidad y el conjunto exacto de sustituciones."""
-    hashes = calcular(repo)
+def planificar(repo: object, *, render: dict[str, str] | None = None) -> Plan:
+    """Calcula la identidad y el conjunto exacto de sustituciones renderizadas."""
+    hashes = calcular(repo, render=render)
     shim = hashes.get(SHIM_DESTINO)
     if shim is None:
         raise ValueError("falta el shim de la unidad fija")
-    sustituciones = tuple(
-        Sustitucion(a.origen, a.destino, a.modo, hashes[a.destino])
-        for a in ARTEFACTOS
-        if a.destino != SHIM_DESTINO
-    )
+    sustituciones = []
+    for artefacto in ARTEFACTOS:
+        if artefacto.destino == SHIM_DESTINO:
+            continue
+        datos = leer_fichero(os.path.join(os.fspath(repo), artefacto.origen))
+        if render is not None and artefacto.origen.endswith((".service", ".socket")):
+            datos = renderizar(datos, render)
+        sustituciones.append(
+            Sustitucion(
+                artefacto.origen, artefacto.destino, artefacto.modo,
+                hashes[artefacto.destino], datos,
+            )
+        )
     if not sustituciones:
         raise ValueError("plan sin sustituciones")
-    return Plan(_digest(hashes), shim, sustituciones)
+    return Plan(_digest(hashes), shim, tuple(sustituciones))

@@ -50,6 +50,25 @@ class PlanTest(unittest.TestCase):
                 hashlib.sha256((self.raiz / artefacto.origen).read_bytes()).hexdigest(),
             )
 
+    def test_renderiza_unidades_antes_de_hashear(self) -> None:
+        shim = next(a for a in identidad.ARTEFACTOS if a.destino == plan.SHIM_DESTINO)
+        (self.raiz / shim.origen).write_bytes(b"ExecStart=@REPO@/entrada\n")
+        render = {
+            "@ZASCARR_DATA_DIR@": str(self.raiz),
+            "@REPO@": str(self.raiz),
+            "@BACKUP_DIR@": str(self.raiz),
+            "@GRUPO@": "zascarr",
+        }
+        resultado = plan.planificar(self.raiz, render=render)
+        esperado = hashlib.sha256(
+            f"ExecStart={self.raiz}/entrada\n".encode()
+        ).hexdigest()
+        self.assertEqual(resultado.shim, esperado)
+        sustitucion = next(
+            s for s in resultado.sustituciones if s.origen.endswith(".socket")
+        )
+        self.assertNotIn(b"@", sustitucion.contenido)
+
     def test_falta_el_shim_falla(self) -> None:
         shim = next(a for a in identidad.ARTEFACTOS if a.destino == plan.SHIM_DESTINO)
         (self.raiz / shim.origen).unlink()

@@ -24,6 +24,9 @@ export ZASCARR_REPO=/srv/zascarr
 export ZASCARR_SHA_ORIGEN=$(git -C "$ZASCARR_REPO" rev-parse HEAD)
 export ZASCARR_OPS_DIR=/var/lib/zascarr/ops
 export ZASCARR_OPS4_DIR=/var/lib/zascarr/ops4
+export ZASCARR_DATA_DIR=/var/lib/zascarr
+export ZASCARR_BACKUP_DIR=/var/backups/zascarr/postgres
+export ZASCARR_GRUPO=zascarr
 install -d -m 0700 "$ZASCARR_OPS_DIR" "$ZASCARR_OPS4_DIR"
 # Instalar las unidades y módulos del SHA candidato SIN activar el socket.
 sudo scripts/instalar_actualizacion_ops4.sh --yes --sin-systemd

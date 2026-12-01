@@ -17,7 +17,11 @@ misma).
 Entradas: `ZASCARR_REPO` (árbol del checkout nuevo, absoluto), `ZASCARR_OPS4_DIR`
 y `ZASCARR_OPS_DIR` (absolutos; por defecto `/var/lib/zascarr/ops4` y
 `/var/lib/zascarr/ops`), y la ruta del cerrojo `/run/zascarr-ops.lock`
-(inyectable solo con `ZASCARR_PRUEBAS=1`). Salida JSON cerrada con `version`,
+(inyectable solo con `ZASCARR_PRUEBAS=1`). Para renderizar las unidades como el
+instalador: `ZASCARR_DATA_DIR` (por defecto el padre de `ops4`),
+`ZASCARR_BACKUP_DIR` (por defecto `/var/backups/zascarr/postgres`) y
+`ZASCARR_GRUPO` (por defecto `zascarr`; una instalación con otro grupo debe
+exportarlo). Salida JSON cerrada con `version`,
 `codigo`, `resultado`, `motivo`, `fase`, `id` e `identidad` (SHA-256 de la
 tupla), sin rutas ni secretos. Códigos `0/64/65/69/70/75/77`.
 
@@ -51,14 +55,15 @@ ejecutor que los usa sigue pendiente.
   el del registro D5 son el mismo. Si falla, liberar y salir sin tocar
   unidades. A partir de aquí, la admisión queda cerrada.
 - **M3 Revalidación.** Bajo ambos cerrojos, recalcular identidad, releer estado
-  B1, unidades, trabajos y marcas. Si algo cambió desde M0, o el shim no
+  B1 (con el lector inyectado), unidades, trabajos y marcas. Si algo cambió desde M0, o el shim no
   coincide con el hash esperado, abortar con el cierre puesto (recuperable con
   D3b).
 - **M4 Neutralización.** `neutralizar_ops4.neutralizar` con el hash del shim:
   detiene socket y unidad, verifica el hash y que no estén activos. No
   enmascara. Un fallo deja el cierre y el registro en `incierta`.
-- **M5 Sustitución.** `plan_ops4.planificar(repo)` fija la identidad y el
-  conjunto: para cada artefacto de D2 **excepto el shim** (ya verificado en M4), `sustitucion_ops4.sustituir_fichero` desde el checkout
+- **M5 Sustitución.** `plan_ops4.planificar(repo, render=...)` fija la identidad
+  y el conjunto con el contenido **renderizado**: para cada artefacto de D2
+  **excepto el shim** (ya verificado en M4), `sustitucion_ops4.sustituir_fichero` desde el checkout
   nuevo a su destino, con su modo. Se sustituyen unidades, auxiliar, entrada,
   finalizador, reconciliador, reapertura y módulos. Un `INCIERTO` detiene el
   resto y deja el registro `incierta`; no se publica éxito. La coherencia de
@@ -123,9 +128,10 @@ plan ejecutable P1–P12 está en [ops4-pruebas-vm.md](ops4-pruebas-vm.md).
 
 ## 7. Decisiones y límites
 
-El shim se considera estable: si el contenido de la unidad fija cambia entre
-versiones, M4 aborta y la migración requiere intervención; no se acepta una
-lista de hashes antiguos sin revisión. La sustitución no es transaccional como
+El shim se considera estable **con los mismos valores de renderizado**: si la
+plantilla o los valores (`REPO`, `DATA_DIR`, `BACKUP_DIR`, `GRUPO`) cambian
+entre versiones, M4 aborta y la migración requiere intervención; no se acepta
+una lista de hashes antiguos sin revisión. La sustitución no es transaccional como
 conjunto: una caída a mitad deja una mezcla detectable por M6/registro y exige
 reconciliación manual. Un `fsync` correcto no demuestra durabilidad física. El
 ejecutor no concede a la app root, Docker ni escritura del repositorio. Este

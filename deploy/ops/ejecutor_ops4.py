@@ -44,10 +44,11 @@ def preparar(
     uid: int = 0,
     gid: int = 0,
     permitir_registro: bool = False,
+    render: dict[str, str] | None = None,
 ) -> Preparacion:
     """Valida plan, registro, B1 y estado sin ningún efecto."""
     try:
-        plan = planificar(repo)
+        plan = planificar(repo, render=render)
     except (OSError, ValueError):
         return Preparacion(False, "plan")
     try:
@@ -100,6 +101,7 @@ class Servicios:
     daemon_reload: Callable
     leer_origen: Callable
     ahora: Callable
+    leer_estado_b1: Callable | None = None
 
 
 def _ok(resultado: object) -> bool:
@@ -206,6 +208,13 @@ def ejecutar(
                     return incierta("estado")
                 if not getattr(estado, "ok", False):
                     return incierta(getattr(estado, "motivo", "estado"))
+                if svc.leer_estado_b1 is not None:
+                    try:
+                        b1 = svc.leer_estado_b1()
+                    except Exception:  # noqa: BLE001
+                        return incierta("b1")
+                    if b1 is not None and b1.get("estado") in {"aceptada", "en_curso"}:
+                        return incierta("b1")
                 if not anotar("neutralizando", "ok"):
                     return incierta("registro")
                 try:
@@ -217,18 +226,23 @@ def ejecutar(
                 if not anotar("sustituyendo", "ok"):
                     return incierta("registro")
                 for sustitucion in plan.sustituciones:
+                    contenido = sustitucion.contenido
+                    if not contenido:
+                        try:
+                            contenido = svc.leer_origen(repo, sustitucion.origen)
+                        except Exception:  # noqa: BLE001
+                            return incierta("origen")
                     try:
-                        contenido = svc.leer_origen(repo, sustitucion.origen)
-                    except Exception:  # noqa: BLE001
-                        return incierta("origen")
-                    resultado = svc.sustituir(
-                        os.path.dirname(sustitucion.destino),
-                        os.path.basename(sustitucion.destino),
-                        contenido,
-                        modo=sustitucion.modo,
-                        uid=uid,
-                        gid=gid,
-                    )
+                        resultado = svc.sustituir(
+                            os.path.dirname(sustitucion.destino),
+                            os.path.basename(sustitucion.destino),
+                            contenido,
+                            modo=sustitucion.modo,
+                            uid=uid,
+                            gid=gid,
+                        )
+                    except Exception:  # noqa: BLE001 — disco lleno, permisos, etc.
+                        return incierta("sustitucion")
                     if not _ok(resultado):
                         return incierta("sustitucion")
                 if not anotar("verificando", "ok"):
