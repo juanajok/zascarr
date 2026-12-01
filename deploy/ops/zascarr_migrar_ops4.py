@@ -85,7 +85,7 @@ def _sha_git(repo: str) -> str | None:
     """HEAD del checkout; no usa shell ni red."""
     try:
         proceso = subprocess.run(
-            ["git", "-C", repo, "rev-parse", "HEAD"],
+            ["git", "-c", f"safe.directory={repo}", "-C", repo, "rev-parse", "HEAD"],
             env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"},
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,

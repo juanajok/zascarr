@@ -6,6 +6,8 @@ import contextlib
 import io
 import json
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from deploy.ops import archivar_ops4 as archivar
 from deploy.ops import ejecutor_ops4 as ejecutor
@@ -29,6 +31,16 @@ def env(**extra):
 
 
 class CliTest(unittest.TestCase):
+    def test_sha_git_acota_safe_directory(self) -> None:
+        with patch(
+            "deploy.ops.zascarr_migrar_ops4.subprocess.run",
+            return_value=SimpleNamespace(returncode=0, stdout="a" * 40 + "\n"),
+        ) as ejecutar:
+            self.assertEqual(cli._sha_git("/srv/zascarr"), "a" * 40)
+        argumentos = ejecutar.call_args.args[0]
+        self.assertIn("-c", argumentos)
+        self.assertIn("safe.directory=/srv/zascarr", argumentos)
+
     def ejecutar(self, *args, **kw):
         salida = io.StringIO()
         opciones = dict(
