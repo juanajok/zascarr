@@ -106,7 +106,8 @@ Unitarias con dobles (sin systemd, Docker ni red):
 
 VM desechable con systemd real, Git, Docker/PostgreSQL y un `update.sh` fixture:
 migración completa, reinicio en cada frontera, trabajo encolado, socket con
-conexión pendiente y fallo de `fsync`. **NOT RUN** hasta que exista la VM.
+conexión pendiente y fallo de `fsync`. **NOT RUN** hasta que exista la VM; el
+plan ejecutable P1–P12 está en [ops4-pruebas-vm.md](ops4-pruebas-vm.md).
 
 ## 6. Criterios de aceptación
 

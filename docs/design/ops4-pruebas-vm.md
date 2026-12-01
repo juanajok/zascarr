@@ -1,0 +1,101 @@
+# Plan de pruebas en VM desechable — migración OPS4 (M0–M8)
+
+> **Estado: plan escrito, NO RUN.** No se ha ejecutado en una VM ni en la Pi.
+> Es obligatorio antes de usar el migrador en producción. No autoriza habilitar
+> `OPS4_ACTUALIZACION_HABILITADA`, ni fusionar, ni desplegar.
+
+## 1. Entorno
+
+- VM desechable (Debian/Ubuntu con systemd), **sin** datos reales ni claves de
+  producción. Se puede destruir y recrear.
+- Repo en el SHA candidato, con `deploy/`, `scripts/` y el árbol de la app.
+- Docker y PostgreSQL solo si la prueba incluye la app; para M4–M6 basta
+  systemd y un `update.sh` fixture.
+- Ejecutar como root desde una unidad **fuera** del prefijo
+  `zascarr-actualizar*`; una sesión SSH con `systemd-run --scope` sirve.
+- Guardar en `evidencia/` la salida JSON, `migracion.json`, el marcador, los
+  hashes y `systemctl show`. Sin secretos ni datos personales.
+
+## 2. Preparación del fixture
+
+```bash
+# En la VM, no en la Pi.
+export ZASCARR_REPO=/srv/zascarr
+export ZASCARR_SHA_ORIGEN=$(git -C "$ZASCARR_REPO" rev-parse HEAD)
+export ZASCARR_OPS_DIR=/var/lib/zascarr/ops
+export ZASCARR_OPS4_DIR=/var/lib/zascarr/ops4
+install -d -m 0700 "$ZASCARR_OPS_DIR" "$ZASCARR_OPS4_DIR"
+# Instalar las unidades y módulos del SHA candidato SIN activar el socket.
+sudo scripts/instalar_actualizacion_ops4.sh --yes --sin-systemd
+```
+
+El instalador debe dejar `zascarr-actualizar.service` como shim inactivo y el
+socket sin arrancar. Comprobar:
+
+```bash
+systemctl is-active zascarr-actualizar.service   # inactive (3)
+systemctl is-active zascarr-actualizar.socket    # inactive (3)
+```
+
+## 3. Matriz
+
+| ID | Escenario | Acción | Resultado esperado |
+|---|---|---|---|
+| P1 | Seco correcto | `zascarr-migrar-ops4 --seco` | JSON `seco`, código 0; no crea marcador ni registro; unidades siguen inactivas |
+| P2 | Sin root | ejecutar como usuario no root | 77; no toca nada |
+| P3 | B1 activo | dejar `actualizar-status.json` en `aceptada` | 75; no migra; no cierra B1 |
+| P4 | Cerrojo ocupado | `flock /run/zascarr-ops.lock sleep 60` y lanzar | 75; sin marcador |
+| P5 | Identidad distinta | cambiar un byte de un artefacto del repo | 65/69; sin marcador |
+| P6 | Shim distinto | sustituir la unidad fija por una generación antigua | 69 `identidad`; sin sustituciones |
+| P7 | Éxito completo | `--si` con SHA e identidad correctos | 0; registro `migrada`; marcador retirado; hashes de M6 correctos; socket y unidad inactivos |
+| P8 | Caída tras M2 | matar el proceso al ver `cerrando` en el registro | marcador presente; admisión cerrada; reentrada 70; D3b `--seco` y `--si` reabren |
+| P9 | Caída en M5 | matar al ver `sustituyendo` | registro `incierta`; marcador presente; M6 no se ejecuta; recuperación manual documentada |
+| P10 | `fsync`/verificación falla | inyectar fallo en el directorio o hash | 70 `incierta`; no se publica `migrada`; marcador presente |
+| P11 | Socket con conexión pendiente | abrir conexión y migrar | el socket se detiene; el auxiliar no crea intento nuevo; el cerrojo de admisión rechaza |
+| P12 | Reentrada | repetir `--si` tras P7 | 0 sin efectos; no reescribe el registro |
+
+## 4. Inyección de caídas
+
+No hay un `--falla-en` en el código; para P8/P9:
+
+1. Lanzar `--si` en una consola.
+2. En otra, seguir `ops4/migracion.json` con `inotifywait` o un bucle de 50 ms.
+3. Al aparecer la fase, `kill -9` al PID del migrador.
+4. No borrar el marcador ni el registro; usar D3b/reconciliador según el estado.
+
+La caída debe dejar el sistema en un estado **detectable**: o admisión cerrada
+con marcador, o admisión abierta con registro no `migrada`. Nunca un `migrada`
+con el marcador presente (M7 retira primero el marcador).
+
+## 5. Recuperación
+
+```bash
+# Si hay intento B1 huérfano, primero el reconciliador:
+sudo zascarr-reconciliar-reserva-ops4 --id <32-hex> --seco
+sudo zascarr-reconciliar-reserva-ops4 --id <32-hex> --si
+# Después, la admisión:
+sudo zascarr-reabrir-admision-ops4 --id <32-hex> --seco
+sudo zascarr-reabrir-admision-ops4 --id <32-hex> --si
+```
+
+Nunca borrar `admision-cerrada.json` ni `migracion.json` a mano. Si D3b
+devuelve `70`, no insistir: recoger evidencia.
+
+## 6. Evidencia mínima por prueba
+
+- JSON de salida y código real (`echo $?`).
+- `cat "$ZASCARR_OPS4_DIR/migracion.json"` (o ausencia).
+- `ls -l "$ZASCARR_OPS4_DIR"` y `stat` del marcador si existe.
+- `systemctl is-active`/`is-enabled` de unidad y socket.
+- `sha256sum` de los artefactos instalados comparado con `identidad_ops4`.
+- Para P8/P9, la fase observada y el PID matado.
+
+## 7. Criterios de salida
+
+- P1–P12 ejecutadas y con evidencia; cualquier `incierta` investigada.
+- Dos ejecuciones completas consecutivas en una VM recreada desde cero.
+- Ninguna prueba deja un servicio activo, un socket escuchando o una admisión
+  cerrada sin marcador coherente.
+- El resultado se adjunta al SHA candidato; si el SHA cambia, se repite.
+- **Sin este plan ejecutado, M0–M8 no se usa en la Pi.** Este documento no
+  sustituye el dictamen formal de SecOps.
