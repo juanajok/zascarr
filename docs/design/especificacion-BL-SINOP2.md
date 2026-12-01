@@ -1,6 +1,6 @@
 # BL-SINOP2 — La descripción de una saga se guarda como texto
 
-> **Estado:** borrador del 2026-12-01, **sin aprobar**. Pedida por el PO el mismo día.
+> **Estado:** aprobada por el PO el 2026-12-01 con las propuestas D1–D3. Pedida por el PO el mismo día.
 > Recuento en la Pi hecho el mismo día (§6): ninguna descripción afectada, así que **no hay limpieza
 > de lo guardado**.
 > **Base:** `main` en `5621e858`. **Antecedente:** [BL-SINOP1](especificacion-BL-SINOP1.md), que dejó
