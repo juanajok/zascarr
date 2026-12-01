@@ -47,6 +47,30 @@ class _APlano(HTMLParser):
 _ETIQUETA_CORTADA = re.compile(r"<[^>]*$")
 _ETIQUETAS = re.compile(r"<[^>]*>")
 
+#: El criterio de «tiene HTML» de F4a (#1186): entidades conocidas o etiquetas. Lo usan
+#: `sinopsis_de_fuente` y, como expresión de Postgres, la limpieza de lo ya guardado.
+PATRON_HTML = r"&(amp|lt|gt|quot|#39|nbsp);|</?[a-zA-Z][^>]*>"
+_HTML = re.compile(PATRON_HTML)
+
+
+def parece_html(texto: str | None) -> bool:
+    """¿El texto tiene entidades o etiquetas HTML? (criterio de F4a)."""
+    return bool(texto and _HTML.search(texto))
+
+
+def sinopsis_de_fuente(valor: object) -> str | None:
+    """BL-SINOP1 R1: la sinopsis que entrega una fuente, tal como se guarda.
+
+    Solo pasa por `texto_plano` lo que tiene HTML: a un texto plano le uniría los párrafos y le
+    cortaría un «<3». Sin texto devuelve `None`.
+    """
+    if valor is None:
+        return None
+    texto = str(valor).strip()
+    if parece_html(texto):
+        texto = texto_plano(texto)
+    return texto or None
+
 
 def texto_plano(crudo: str | None) -> str:
     """El HTML de la fuente como texto: sin etiquetas, sin el contenido de `script`/`style`, con las

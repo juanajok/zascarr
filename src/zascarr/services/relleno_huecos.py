@@ -17,6 +17,8 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from zascarr.utils.texto_html import sinopsis_de_fuente
+
 #: Lista CERRADA de campos que cada fuente puede rellenar (lo demás se ignora).
 CAMPOS_POR_FUENTE: dict[str, tuple[str, ...]] = {
     "gcd": ("start_year", "end_year"),
@@ -136,7 +138,10 @@ def aplicar_relleno(serie, fuente: str, ficha: object | None,
             continue
         if not _vacio(getattr(serie, campo, None)):
             continue
-        valor = sanear_texto_relleno(_leer(ficha, _ATRIBUTOS[fuente][campo]))
+        valor = _leer(ficha, _ATRIBUTOS[fuente][campo])
+        if campo == "description":
+            valor = sinopsis_de_fuente(valor)       # BL-SINOP1 R2: antes del recorte
+        valor = sanear_texto_relleno(valor)
         if _vacio(valor):
             continue
         setattr(serie, campo, valor)

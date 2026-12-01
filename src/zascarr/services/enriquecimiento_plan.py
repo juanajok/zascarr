@@ -29,6 +29,7 @@ from zascarr.services.comic_vine import ComicVineClient, CVIssueResult
 from zascarr.services.enricher import EnrichmentService, SeriesMatch
 from zascarr.services.tebeosfera import TebeosferaClient
 from zascarr.services.tokens_revision import crear_token, verificar_token
+from zascarr.utils.texto_html import sinopsis_de_fuente
 
 logger = structlog.get_logger()
 
@@ -205,7 +206,7 @@ def construir_campos(series: Series, match: SeriesMatch, id_field: str,
                            match.source_id, fuente, CONSERVAR,
                            "La ficha ya tiene otra identidad; no se propone sustituirla.")
     campos.extend([
-        campo("description", "Sinopsis", series.description, match.description),
+        campo("description", "Sinopsis", series.description, sinopsis_de_fuente(match.description)),
         campo("cover_url", "Portada", series.cover_url, match.cover_url),
         campo("total_issues", "Números en total", series.total_issues, match.count_of_issues),
     ])

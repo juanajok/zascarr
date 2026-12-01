@@ -10,6 +10,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from zascarr.utils.texto_html import sinopsis_de_fuente
+
 #: Claves de normalización; deben coincidir con el mapa de la especificación v2.1.
 EDITION_FIELDS = (
     "title", "start_year", "end_year", "publisher_name", "imprint_name",
@@ -60,7 +62,7 @@ def normalizar_comic_vine_serie(ficha: object) -> dict[str, Any]:
     raw = _leer(ficha, "raw")
     work: dict[str, Any] = {}
     if isinstance(raw, Mapping):
-        work["description"] = _texto(raw.get("description") or raw.get("deck"))
+        work["description"] = sinopsis_de_fuente(raw.get("description") or raw.get("deck"))
     return {"edition_scope": edition, "work_scope": _sin_vacios(work)}
 
 
@@ -144,7 +146,7 @@ def normalizar_anilist_serie(ficha: object) -> dict[str, Any]:
         "start_year": _anio(_leer(ficha, "start_year")),
         "total_issues": _entero(_leer(ficha, "chapters")),
     }), "work_scope": _sin_vacios({
-        "description": _texto(_leer(ficha, "description")),
+        "description": sinopsis_de_fuente(_leer(ficha, "description")),
     })}
 
 
@@ -170,7 +172,7 @@ def normalizar_metron_serie(ficha: object) -> dict[str, Any]:
         "language": _texto(_leer(ficha, "language")),
         "total_issues": _entero(_leer(ficha, "issue_count")),
     }), "work_scope": _sin_vacios({
-        "description": _texto(_leer(ficha, "descripcion")),
+        "description": sinopsis_de_fuente(_leer(ficha, "descripcion")),
     })}
 
 
@@ -195,7 +197,7 @@ def normalizar_open_library_serie(ficha: object) -> dict[str, Any]:
         "publisher_name": _texto(_leer(ficha, "editorial")),
         "language": _texto(_leer(ficha, "idioma")),
     }), "work_scope": _sin_vacios({
-        "description": _texto(_leer(ficha, "description")),
+        "description": sinopsis_de_fuente(_leer(ficha, "description")),
     })}
 
 
@@ -217,7 +219,7 @@ def normalizar_fandom_serie(ficha: object) -> dict[str, Any]:
         "end_year": _anio(_leer(ficha, "end_year")),
         "total_issues": _entero(_leer(ficha, "total_issues")),
     }), "work_scope": _sin_vacios({
-        "description": _texto(_leer(ficha, "description")),
+        "description": sinopsis_de_fuente(_leer(ficha, "description")),
     })}
 
 
