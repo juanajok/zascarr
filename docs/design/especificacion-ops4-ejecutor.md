@@ -57,8 +57,8 @@ ejecutor que los usa sigue pendiente.
 - **M4 Neutralización.** `neutralizar_ops4.neutralizar` con el hash del shim:
   detiene socket y unidad, verifica el hash y que no estén activos. No
   enmascara. Un fallo deja el cierre y el registro en `incierta`.
-- **M5 Sustitución.** Para cada artefacto de D2 **excepto el shim** (ya
-  verificado en M4), `sustitucion_ops4.sustituir_fichero` desde el checkout
+- **M5 Sustitución.** `plan_ops4.planificar(repo)` fija la identidad y el
+  conjunto: para cada artefacto de D2 **excepto el shim** (ya verificado en M4), `sustitucion_ops4.sustituir_fichero` desde el checkout
   nuevo a su destino, con su modo. Se sustituyen unidades, auxiliar, entrada,
   finalizador, reconciliador, reapertura y módulos. Un `INCIERTO` detiene el
   resto y deja el registro `incierta`; no se publica éxito. La coherencia de
