@@ -98,6 +98,34 @@ sudo systemctl start zascarr-actualizar.socket
 6. Verificar que un segundo intento durante la operación recibe “ocupada” y que
    no se ejecuta dos veces. No reintentar tras un resultado incierto.
 
+## 4.1 Migración de unidades OPS4 (manual, solo VM/lab)
+
+El instalador deja `zascarr-migrar-ops4` en `sbin`, **sin unidad ni
+activación**. No se ejecuta en la Pi hasta completar P1–P12 en VM y el
+dictamen de SecOps.
+
+Precondiciones: no hay intento B1 `aceptada`/`en_curso`, no hay unidades
+`zascarr-actualizar*` activas ni trabajos, y el checkout está en el SHA
+candidato.
+
+```bash
+export ZASCARR_REPO=/srv/zascarr
+export ZASCARR_SHA_ORIGEN=$(git -C "$ZASCARR_REPO" rev-parse HEAD)
+export ZASCARR_OPS_DIR=/var/lib/zascarr/ops
+export ZASCARR_OPS4_DIR=/var/lib/zascarr/ops4
+export ZASCARR_DATA_DIR=/var/lib/zascarr
+export ZASCARR_BACKUP_DIR=/var/backups/zascarr/postgres
+export ZASCARR_GRUPO=zascarr   # el grupo real de la instalación
+
+sudo zascarr-migrar-ops4 --seco
+# Revisar JSON: resultado seco, identidad, sin marcador ni registro.
+sudo zascarr-migrar-ops4 --si
+```
+
+La salida incluye `id` e `identidad`; guardarlos. Si termina en `70/incierta`,
+no reintentar: §5.2. Si `--seco` devuelve 65/75, corregir la causa antes de
+seguir. El migrador no activa OPS4 ni toca `OPS4_ACTUALIZACION_HABILITADA`.
+
 ## 5. Recuperación de un intento huérfano
 
 Solo si no hay unidad ni trabajo vivo y el operador ha confirmado la ventana:
