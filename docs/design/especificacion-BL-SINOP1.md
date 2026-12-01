@@ -5,6 +5,9 @@
 > primera versión solo nombraba la consolidación de números (D4) y dejaba fuera esta vía.
 > **Hecha:** fusionada en #1353 (`868cb8f8`) y **aceptada en la Pi el 2026-12-01** (resultado al
 > final de §7). Tarjeta: [#1354](https://github.com/juanajok/zascarr/issues/1354).
+> **Corrección del 2026-12-01 (BL-SINOP2):** D4 y C18 solo cubrieron el adaptador de Comic Vine; la
+> consolidación de números desde Fandom seguía guardando entidades y se cerró en
+> [BL-SINOP2](especificacion-BL-SINOP2.md).
 > **Base:** `main` en `aaae447c`. **Antecedente:** [#1186](https://github.com/juanajok/zascarr/issues/1186)
 > (F4a) y su lote L1 en [`calidad-dato-2026-11-20.md`](calidad-dato-2026-11-20.md).
 

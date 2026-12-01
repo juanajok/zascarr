@@ -1,6 +1,7 @@
 # BL-SINOP2 — La descripción de una saga se guarda como texto
 
-> **Estado:** aprobada por el PO el 2026-12-01 con las propuestas D1–D3. Pedida por el PO el mismo día.
+> **Estado:** aprobada por el PO el 2026-12-01 con las propuestas D1–D3, fusionada en #1356 (`6f6f82d7`)
+> y desplegada por el PO el mismo día. Pedida por el PO el mismo día.
 > Recuento en la Pi hecho el mismo día (§6): ninguna descripción afectada, así que **no hay limpieza
 > de lo guardado**.
 > **Base:** `main` en `5621e858`. **Antecedente:** [BL-SINOP1](especificacion-BL-SINOP1.md), que dejó
@@ -92,6 +93,17 @@ si el enriquecimiento la rellena. El recuento **no** miró las sinopsis de núme
 
 Después de desplegar no hay nada que aplicar. La entrada con una fuente real (R2, R4) solo se podrá
 observar cuando el enriquecimiento escriba algo; las pruebas la cubren con texto inventado.
+
+**Resultado (2026-12-01).** #1356 fusionada con los cinco controles de CI en verde sobre `426b9b53`;
+antes, en local, las 21 pruebas nuevas y 261 relacionadas con Postgres. El PO avisó de que estaba
+desplegada.
+
+| Criterio | Resultado |
+|---|---|
+| Pruebas C1–C7, con el rojo acreditado en #1356 (18 fallaban, 3 protegían comportamiento) | **PASS** |
+| Despliegue en la Pi | **NOT RUN** por mí: lo comunicó el PO; no comprobé la versión desplegada |
+| Efecto con una descripción de saga o una sinopsis de número reales de Fandom | **NOT RUN**: no había ninguna que lo ejercitara; lo cubren las pruebas |
+| Lo ya guardado | Sin cambios: no se escribió nada en la base de datos |
 
 ## 7. Fuera de alcance
 
