@@ -71,6 +71,7 @@ from zascarr.services.tokens_revision import (
     verificar_token_alta,
     verificar_token_candidata,
 )
+from zascarr.utils.texto_html import sinopsis_de_fuente
 from zascarr.utils.url_portada import es_url_de_portada_permitida
 
 VERSION_PROCEDENCIA = 1
@@ -451,7 +452,8 @@ class AltaDeSerie:
         #    como «ya existía» (H4), no como un error 500.
         serie = Series(
             title=alta.titulo, tradition=ComicTradition(alta.tradicion), start_year=alta.anio,
-            description=alta.descripcion,
+            # BL-SINOP1 R3: un permiso firmado antes de actualizar puede traer HTML.
+            description=sinopsis_de_fuente(alta.descripcion),
             cover_url=alta.cover_url if alta.cover_url and es_url_de_portada_permitida(alta.cover_url) else None,
             metadata_source=alta.fuente or MetadataSource.MANUAL.value,
             locked_fields=[campo] if campo is not None else [],

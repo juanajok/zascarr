@@ -27,6 +27,7 @@ from uuid import UUID
 from zascarr.models import ComicTradition, IssueFormat, MetadataSource
 from zascarr.services.auth import sign_token, verify_token
 from zascarr.services.discovery import CAMPO_ID_EXTERNO, CAMPOS_ID_DE_TEXTO, ProcedenciaTradicion
+from zascarr.utils.texto_html import sinopsis_de_fuente
 from zascarr.utils.url_portada import LONGITUD_MAXIMA_URL
 
 TTL_SEGUNDOS = 15 * 60
@@ -184,7 +185,8 @@ def candidata_firmable(fuente: str, id_externo: object, titulo: str | None, anio
         return None
     if procedencia is not None and (not _procedencia_valida(procedencia) or tradicion is None):
         return None
-    desc = _depurar(descripcion or "")[:MAX_DESCRIPCION]
+    # BL-SINOP1 R2: se limpia ANTES de recortar; al revés, una etiqueta partida se lleva el texto.
+    desc = _depurar(sinopsis_de_fuente(descripcion) or "")[:MAX_DESCRIPCION]
     desc = desc if desc.strip() else None
     cover = cover_url if cover_url and len(cover_url) <= MAX_COVER_URL and texto_firmable(cover_url) else None
     return CandidataFirmada(fuente, ident, limpio, anio if _anio_firmable(anio) else None, tradicion, desc, cover,

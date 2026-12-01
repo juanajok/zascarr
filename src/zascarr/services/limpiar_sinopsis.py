@@ -1,5 +1,5 @@
 # ruff: noqa: E501
-"""L1/F4a (#1186): limpiar el HTML de las sinopsis ya guardadas.
+"""L1/F4a (#1186) y BL-SINOP1: limpiar el HTML de las sinopsis ya guardadas, de números y de series.
 
 A demanda, sin automatismo: no lo lanza ningún ciclo. La **vista previa** no
 escribe; `aplicar` limpia en lotes de ≤100 filas, guarda el texto original en
@@ -12,29 +12,17 @@ archivos: solo el texto de la sinopsis.
 """
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 
-from sqlalchemy import func, select, text, update
+from sqlalchemy import false, func, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from zascarr.models import Issue, MetadataSource
-from zascarr.utils.texto_html import texto_plano
+from zascarr.models import Issue, MetadataSource, Series
+from zascarr.utils.texto_html import PATRON_HTML, texto_plano
 
 #: Filas por lote de `aplicar` y muestra de la vista previa.
 LOTE = 100
 MUESTRA = 20
-
-#: El MISMO patrón que la comprobación F4a del censo. Selecciona lo que la
-#: medición contó como defecto; `texto_plano` decide el valor nuevo.
-_PATRON = r"&(amp|lt|gt|quot|#39|nbsp);|</?[a-zA-Z][^>]*>"
-_RE = re.compile(_PATRON)
-
-
-def parece_html(texto: str | None) -> bool:
-    """¿El texto tiene entidades o etiquetas HTML? (criterio de F4a)."""
-    return bool(texto and _RE.search(texto))
-
 
 def _locks(issue_locks):
     """Array de bloqueos, tratando NULL como vacío (filas antiguas)."""
@@ -44,7 +32,7 @@ def _locks(issue_locks):
 def _candidatas():
     return (
         Issue.synopsis.is_not(None),
-        Issue.synopsis.op("~")(_PATRON),
+        Issue.synopsis.op("~")(PATRON_HTML),
         Issue.metadata_source.is_distinct_from(MetadataSource.MANUAL.value),
         ~_locks(Issue.locked_fields).contains(["synopsis"]),
     )
@@ -53,7 +41,7 @@ def _candidatas():
 def _protegidas():
     return (
         Issue.synopsis.is_not(None),
-        Issue.synopsis.op("~")(_PATRON),
+        Issue.synopsis.op("~")(PATRON_HTML),
         _locks(Issue.locked_fields).contains(["synopsis"]),
     )
 
@@ -61,7 +49,7 @@ def _protegidas():
 def _manuales():
     return (
         Issue.synopsis.is_not(None),
-        Issue.synopsis.op("~")(_PATRON),
+        Issue.synopsis.op("~")(PATRON_HTML),
         Issue.metadata_source == MetadataSource.MANUAL.value,
     )
 
@@ -169,4 +157,102 @@ class LimpiadorSinopsis:
             limite=limite, pendientes_antes=pendientes_antes, leidas=len(filas),
             limpiadas=limpiadas, sin_cambio=sin_cambio, cambiadas=cambiadas,
             pendientes_despues=pendientes_despues,
+        )
+
+
+def _sin_bloqueo():
+    return ~_locks(Series.locked_fields).contains(["description"])
+
+
+def _bloqueada():
+    return _locks(Series.locked_fields).contains(["description"])
+
+
+def _marcada_a_mano():
+    """Serie manual, o con la sinopsis marcada como editada a mano."""
+    return or_(
+        func.coalesce(Series.metadata_source == MetadataSource.MANUAL.value, false()),
+        func.coalesce(Series.metadata_["manual"].has_key("description"), false()),
+    )
+
+
+def _con_html():
+    return (Series.description.is_not(None), Series.description.op("~")(PATRON_HTML))
+
+
+@dataclass(frozen=True)
+class MuestraSerie:
+    series_id: str
+    antes: str
+    despues: str
+
+
+class LimpiadorSinopsisSeries(LimpiadorSinopsis):
+    """BL-SINOP1 R5: lo mismo sobre las sinopsis de las series (`series.description`)."""
+
+    async def contar(self) -> int:
+        return await self._contar_series((*_con_html(), _sin_bloqueo(), ~_marcada_a_mano()))
+
+    async def _contar_series(self, condiciones) -> int:
+        return int((await self._db.execute(
+            select(func.count()).select_from(Series).where(*condiciones)
+        )).scalar_one())
+
+    async def previsualizar(self, limite: int = MUESTRA) -> VistaPrevia:
+        """Cuenta y enseña hasta `limite` antes/después. No escribe nada."""
+        pendientes = await self.contar()
+        protegidas = await self._contar_series((*_con_html(), _bloqueada()))
+        manuales = await self._contar_series((*_con_html(), _marcada_a_mano()))
+        filas = (await self._db.execute(
+            select(Series.id, Series.description)
+            .where(*_con_html(), _sin_bloqueo(), ~_marcada_a_mano())
+            .order_by(Series.id)
+            .limit(max(0, limite))
+        )).all()
+        return VistaPrevia(
+            pendientes=pendientes, protegidas=protegidas, manuales=manuales,
+            muestra=tuple(
+                MuestraSerie(series_id=str(serie_id), antes=antes, despues=texto_plano(antes))
+                for serie_id, antes in filas
+            ),
+        )
+
+    async def aplicar(self, limite: int = LOTE) -> Resultado:
+        """Como `LimpiadorSinopsis.aplicar`: no confirma, y el `UPDATE` exige que la fila siga igual
+        y sin protección."""
+        pendientes_antes = await self.contar()
+        filas = (await self._db.execute(
+            select(Series.id, Series.description, Series.metadata_)
+            .where(*_con_html(), _sin_bloqueo(), ~_marcada_a_mano())
+            .order_by(func.random())
+            .limit(max(0, limite))
+        )).all()
+        limpiadas = sin_cambio = cambiadas = 0
+        for serie_id, antes, metadata in filas:
+            despues = texto_plano(antes) or None
+            if despues == antes:
+                sin_cambio += 1
+                continue
+            valores: dict = {Series.description: despues}
+            if not (isinstance(metadata, dict) and "sinopsis_original" in metadata):
+                valores[Series.metadata_] = (
+                    func.coalesce(Series.metadata_, text("'{}'::jsonb"))
+                    .op("||")(func.jsonb_build_object("sinopsis_original", antes))
+                )
+            resultado = await self._db.execute(
+                update(Series)
+                .where(Series.id == serie_id, Series.description == antes,
+                       _sin_bloqueo(), ~_marcada_a_mano())
+                .values(valores)
+                .execution_options(synchronize_session=False)
+            )
+            if resultado.rowcount == 1:
+                limpiadas += 1
+            else:
+                cambiadas += 1
+        await self._db.flush()
+        return Resultado(
+            limite=limite, pendientes_antes=pendientes_antes, leidas=len(filas),
+            limpiadas=limpiadas, sin_cambio=sin_cambio, cambiadas=cambiadas,
+            pendientes_despues=await self.contar(),
         )

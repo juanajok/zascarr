@@ -106,7 +106,7 @@ from zascarr.services.fandom import (
 from zascarr.services.tebeosfera import TebeosferaClient
 from zascarr.utils.cortesia import CortesiaEnEspera, FuenteApagada
 from zascarr.utils.peticiones import ErrorDePeticion
-from zascarr.utils.texto_html import texto_plano
+from zascarr.utils.texto_html import sinopsis_de_fuente, texto_plano
 
 logger = structlog.get_logger()
 
@@ -855,7 +855,7 @@ class EnrichmentService:
         if "description" not in locked and not series.description:
             # F4a (#1186): la fuente entrega HTML; el campo es texto plano y la
             # ficha no debe enseñar etiquetas. Vacío se guarda como NULL.
-            series.description = texto_plano(match.description) or None
+            series.description = sinopsis_de_fuente(match.description)
         if "cover_url" not in locked and not series.cover_url:
             series.cover_url = match.cover_url
         if "total_issues" not in locked and not series.total_issues and match.count_of_issues:
