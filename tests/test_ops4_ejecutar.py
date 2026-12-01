@@ -194,13 +194,22 @@ class EjecutarTest(unittest.TestCase):
         self.assertEqual(salida.motivo, "hash")
         self.assertEqual(falso.registros[-1], "incierta")
 
-    def test_reapertura_falla_tras_migrada(self) -> None:
+    def test_reapertura_falla_tras_verificar(self) -> None:
         falso = Falso(retirar=True)
         salida = ejecutar(falso)
         self.assertEqual(salida.codigo, 70)
         self.assertEqual(salida.motivo, "reapertura")
-        self.assertEqual(falso.registros[-2:], ["migrada", "incierta"])
+        self.assertEqual(falso.registros[-2:], ["verificando", "incierta"])
         self.assertIn("retirar", falso.cierres)
+
+    def test_sha_o_id_invalidos_no_tocan_nada(self) -> None:
+        falso = Falso()
+        for kw in ({"sha_origen": "x"}, {"id_": "Z" * 32}):
+            with self.subTest(kw=kw):
+                salida = ejecutar(falso, **kw)
+                self.assertEqual(salida.codigo, 64)
+                self.assertEqual(falso.llamadas, [])
+                self.assertEqual(falso.registros, [])
 
     def test_plan_cambia_en_revalidacion(self) -> None:
         falso = Falso()

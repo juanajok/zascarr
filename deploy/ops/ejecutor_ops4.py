@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import re
 import secrets
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -136,7 +137,11 @@ def ejecutar(
     """Ejecuta M1–M8 con los servicios inyectados; `permitir_efectos=False` no escribe."""
     if not permitir_efectos:
         return Salida(0, "seco", "ok", "preparada")
+    if not re.fullmatch(r"[0-9a-f]{40}", sha_origen):
+        return Salida(64, "rechazado", "sha", "preparada")
     identificador = id_ or secrets.token_hex(16)
+    if not re.fullmatch(r"[0-9a-f]{32}", identificador):
+        return Salida(64, "rechazado", "id", "preparada")
     ahora = epoch if epoch is not None else svc.ahora()
     ruta_admision = os.path.join(ops4_dir, "admision.lock")
     fase = "preparada"
@@ -144,20 +149,26 @@ def ejecutar(
     def anotar(nueva: str, motivo: str) -> bool:
         nonlocal fase
         fase = nueva
-        return _ok(
-            svc.escribir_registro(
-                ops4_dir,
-                _registro(identificador, nueva, ahora, sha_origen, plan, motivo),
-                uid=uid,
-                gid=gid,
+        try:
+            return _ok(
+                svc.escribir_registro(
+                    ops4_dir,
+                    _registro(identificador, nueva, ahora, sha_origen, plan, motivo),
+                    uid=uid,
+                    gid=gid,
+                )
             )
-        )
+        except Exception:  # noqa: BLE001 — no se publica una fase sin registro
+            return False
 
     def incierta(motivo: str) -> Salida:
         anotar("incierta", motivo)
         return Salida(70, "incierta", motivo, fase)
 
-    fd_ops = svc.tomar_ops(ruta_cerrojo)
+    try:
+        fd_ops = svc.tomar_ops(ruta_cerrojo)
+    except Exception:  # noqa: BLE001
+        return Salida(69, "rechazado", "cerrojo", "preparada")
     if fd_ops is None:
         return Salida(75, "rechazado", "cerrojo", "preparada")
     try:
@@ -175,7 +186,11 @@ def ejecutar(
             except Exception:  # noqa: BLE001
                 return Salida(69, "rechazado", "directorio", "preparada")
             try:
-                if not _ok(svc.escribir_cierre(dir_fd, identificador, ahora)):
+                try:
+                    cierre = svc.escribir_cierre(dir_fd, identificador, ahora)
+                except Exception:  # noqa: BLE001
+                    return Salida(70, "incierta", "cierre", "preparada")
+                if not _ok(cierre):
                     return Salida(70, "incierta", "cierre", "preparada")
                 if not anotar("cerrando", "ok"):
                     return incierta("registro")
@@ -185,12 +200,18 @@ def ejecutar(
                     return incierta("identidad")
                 if plan_actual != plan:
                     return incierta("identidad")
-                estado = svc.verificar_estado()
+                try:
+                    estado = svc.verificar_estado()
+                except Exception:  # noqa: BLE001
+                    return incierta("estado")
                 if not getattr(estado, "ok", False):
                     return incierta(getattr(estado, "motivo", "estado"))
                 if not anotar("neutralizando", "ok"):
                     return incierta("registro")
-                neutralizado = svc.neutralizar(hash_esperado=plan.shim)
+                try:
+                    neutralizado = svc.neutralizar(hash_esperado=plan.shim)
+                except Exception:  # noqa: BLE001
+                    return incierta("neutralizar")
                 if not getattr(neutralizado, "ok", False):
                     return incierta(getattr(neutralizado, "motivo", "neutralizar"))
                 if not anotar("sustituyendo", "ok"):
@@ -212,18 +233,28 @@ def ejecutar(
                         return incierta("sustitucion")
                 if not anotar("verificando", "ok"):
                     return incierta("registro")
-                codigo, _ = svc.daemon_reload()
+                try:
+                    codigo, _ = svc.daemon_reload()
+                except Exception:  # noqa: BLE001
+                    return incierta("reload")
                 if codigo != 0:
                     return incierta("reload")
                 hashes = {SHIM_DESTINO: plan.shim}
                 hashes.update({s.destino: s.sha256 for s in plan.sustituciones})
-                verificacion = svc.verificar(hashes=hashes)
+                try:
+                    verificacion = svc.verificar(hashes=hashes)
+                except Exception:  # noqa: BLE001
+                    return incierta("verificacion")
                 if not getattr(verificacion, "ok", False):
                     return incierta(getattr(verificacion, "motivo", "verificacion"))
-                if not anotar("migrada", "ok"):
-                    return incierta("registro")
-                if not _ok(svc.retirar_cierre(dir_fd, identificador)):
+                try:
+                    retirado = svc.retirar_cierre(dir_fd, identificador)
+                except Exception:  # noqa: BLE001
                     return incierta("reapertura")
+                if not _ok(retirado):
+                    return incierta("reapertura")
+                if not anotar("migrada", "ok"):
+                    return Salida(70, "incierta", "registro", "migrada")
                 return Salida(0, "hecho", "ok", "migrada")
             finally:
                 with contextlib.suppress(OSError):

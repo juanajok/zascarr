@@ -68,10 +68,11 @@ ejecutor que los usa sigue pendiente.
   unidades) y `verificacion_ops4.verificar` con la identidad nueva: unidad
   inactiva y `static`, socket inactivo, sin trabajos OPS4 y todos los hashes
   instalados. Un fallo deja `incierta`.
-- **M7 Publicación.** Escribir `migrada` en el registro, retirar el marcador D3
-  con el `id` y el `fsync` del directorio, y liberar los cerrojos en orden
-  inverso. La admisión solo se reabre tras el `unlink` durable. No cierra ni
-  reconcilia B1: esa precondición se exige en M0.
+- **M7 Publicación.** Retirar primero el marcador D3 con el `id` y el `fsync`
+  del directorio, y después escribir `migrada` en el registro. Así, una caída
+  entre ambos deja la admisión abierta y el registro en `verificando`, no una
+  admisión cerrada con un registro que dice terminado. Liberar los cerrojos en
+  orden inverso. No cierra ni reconcilia B1: esa precondición se exige en M0.
 - **M8 Reconciliación.** Ante cualquier ambigüedad, no se publica `migrada`:
   el registro queda `incierta`, la admisión cerrada y el operador usa D3b tras
   reconciliar B1. No se relanza automáticamente.
