@@ -1,0 +1,67 @@
+# Estado de implementación — OPS4 / issue #443
+
+> **Documento de estado, no una aprobación.** Fecha de corte: 2026-12-01.
+> OPS4 sigue **deshabilitado** (`OPS4_ACTUALIZACION_HABILITADA=false`), sin
+> fusionar y sin desplegar. Nada de este documento autoriza ejecutar en la Pi.
+
+## 1. Qué está implementado
+
+| Bloque | Entregable | Estado |
+|---|---|---|
+| D1 | Unidad fija conservada como shim fail-closed; decisión en `ops4-migracion-decisiones.md` | Decidido, sin activar |
+| D2 | Identidad de 14 artefactos, con renderizado de unidades (`identidad_ops4`, `render_ops4`) | Implementado y probado |
+| D3 | Cierre durable `admision-cerrada.json`, lectura bajo `flock`, retirada con `id`/`dev:ino` | Implementado y probado |
+| D3b | `zascarr-reabrir-admision-ops4` con `--seco/--si`, rutas por defecto y motivos cerrados | Implementado y probado |
+| M4 | Neutralización: para socket/unidad, verifica el shim renderizado por hash | Implementado y probado con dobles |
+| M5 | Sustitución atómica, `fsync`, `rename`, hash y dueño | Implementado y probado |
+| M6 | Verificación de unidad/socket/trabajos/unidades activas/hashes | Implementado y probado con dobles |
+| D5 | Registro `migracion.json` con esquema cerrado y fases | Implementado y probado |
+| M0–M8 | Ejecutor con cerrojos, cierre, neutralización, sustitución, verificación y publicación | Implementado; servicios reales cableados |
+| B4 | Archivo seguro del registro intermedio (`--archivar`) | Implementado y probado |
+| CLI | `zascarr-migrar-ops4` `--seco/--si/--archivar`, root, SHA anclado a HEAD | Implementado |
+| Instalador | Copia CLI y módulos, sin unidad ni activación; `--quitar` los retira | Implementado y probado en temporal |
+
+## 2. Evidencia ejecutada
+
+- **735 pruebas OPS4 e instalador** pasan
+  (`pytest -q tests/test_ops4_*.py tests/test_instalar_ops4.py`).
+- `ruff check` limpio en los módulos y pruebas tocados.
+- `bash -n scripts/instalar_actualizacion_ops4.sh` correcto.
+- `compileall deploy/ops` correcto.
+- Revisión independiente de D3, D3b, M4/M5/M6 y ejecutor/CLI: hallazgos
+  corregidos (doble cierre, mapeo 75, `mask` inviable, renderizado, B1 bajo
+  cerrojos, excepción en M5, `dev:ino`, unidades instanciadas, SHA/HEAD,
+  `id`/`identidad`).
+
+## 3. Gates
+
+| Gate | Estado | Qué falta |
+|---|---|---|
+| **G1 Especificación** | Borradores completos (contrato, D2, D3, M4–M6, ejecutor) | Aprobación formal de SecOps y del PO; pasar de borrador a aprobado |
+| **G2 Pruebas** | Unitarias: 735 verdes | **VM P1–P12 NOT RUN**; sin systemd, Docker/PostgreSQL ni Pi reales |
+| **G3 Seguridad** | Revisiones independientes hechas y hallazgos corregidos | **Dictamen formal de SecOps sobre el SHA final**; revisión de la VM |
+| **G4 Aprobación humana** | Aprobaciones del pipeline para una ejecución de 40 KB | Aprobación de fusión/despliegue; no solicitada ni concedida |
+
+## 4. Riesgos y límites abiertos
+
+- **VM/Pi:** no se ha ejecutado el migrador con systemd real; P1–P12 es
+  obligatorio antes de usar M0–M8 en producción.
+- **Instalador:** copia la CLI y los módulos, pero no crea unidad ni activa
+  nada; el comando sigue siendo manual.
+- **B4:** no hay continuación automática; la recuperación es D3b + archivo del
+  registro (`--archivar`), nunca reintento a ciegas.
+- **Identidad:** el shim se compara renderizado con los valores de la
+  instalación; un grupo/ruta distinto exige exportar `ZASCARR_GRUPO`,
+  `ZASCARR_DATA_DIR` y `ZASCARR_BACKUP_DIR`.
+- **Base de datos/actualización real:** la migración no se ha probado con
+  Docker/PostgreSQL ni con un `update.sh` real.
+- **Suite completa del proyecto:** solo se ha ejecutado la superficie OPS4 e
+  instalador; no la suite entera.
+
+## 5. Siguiente paso
+
+1. Llevar el SHA candidato a una VM desechable y ejecutar
+   [P1–P12](ops4-pruebas-vm.md), adjuntando evidencia.
+2. Si P1–P12 pasan, pedir el dictamen formal de SecOps sobre ese SHA.
+3. Solo después, decidir fusión y despliegue; la activación de OPS4 es un paso
+   separado y explícito.
