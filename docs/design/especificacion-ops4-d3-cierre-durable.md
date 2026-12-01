@@ -40,20 +40,27 @@ cualquier cambio en B1. Sin dependencias nuevas ni base de datos.
   `\Z`), `fase` (`"cerrada"`), `epoch` (`type is int`, `0 <= x < 2**63`),
   `motivo` (`"migracion"`). Claves extra, tipos distintos o valores fuera del
   conjunto son error. `epoch` es informativo; no se usa para decidir.
-- **Escritura.** Solo la migración, con el `flock` de admisión y el de
-  operaciones tomados: temporal `O_EXCL` en el mismo directorio, `fchmod
-  0600`, `fchown(0,0)`, `fsync` del fichero, `rename`, `fsync` del directorio.
-  Devuelve `OK`, `INCIERTO` o `INVALIDO`: un fallo antes del `rename` es
-  `INVALIDO`; un fallo del `fsync` del directorio después del `rename` es
-  `INCIERTO` (el marcador existe, su durabilidad no está probada). `INCIERTO`
-  mantiene el cierre y no autoriza continuar.
-- **Lectura.** `leer_cierre_durable(dir_fd, uid_esperado=0,
+- **Escritura.** `escribir_cierre_durable(dir_fd, id_, epoch, *, uid=0,
+  gid=0, fsync=os.fsync, replace=os.replace) -> ResultadoCierre`. Solo la
+  migración, con el `flock` de admisión y el de operaciones tomados: si ya
+  existe un marcador, falla `INVALIDO` y no lo sobrescribe; temporal `O_EXCL`
+  de nombre aleatorio en el mismo directorio, `fchmod 0600`, `fchown(uid,gid)`,
+  `fsync` del fichero, `replace`, `fsync` del directorio, y limpieza del
+  temporal en todas las salidas. Un fallo antes del `replace` es `INVALIDO`; un
+  fallo del `fsync` del directorio después es `INCIERTO` (el marcador existe, su
+  durabilidad no está probada). `INCIERTO` mantiene el cierre y no autoriza
+  continuar.
+- **Lectura.** `leer_cierre_durable(dir_fd, uid_esperado=0, gid_esperado=0,
   modo_esperado=0o600)` devuelve los datos o `None`. Cualquier anomalía se
   eleva; nunca se interpreta como «sin cierre».
-- **Retirada.** `retirar_cierre_durable(dir_fd, id_esperado)` compara el `id`
-  contra el argumento del operador (no contra el propio fichero), verifica
-  `dev:ino` y contenido antes del `unlink`, y hace `fsync` del directorio.
-  Devuelve `OK`, `INCIERTO` o `INVALIDO`. No pasa por `tomar_admision`.
+- **Retirada.** `retirar_cierre_durable(dir_fd, id_esperado, *, uid_esperado=0,
+  gid_esperado=0, modo_esperado=0o600, fsync=os.fsync) -> ResultadoCierre`.
+  Toma el `flock` de admisión con `permitir_cierre=True` y el de operaciones,
+  verifica tipo, dueño, modo, `id`, `dev:ino` y contenido **bajo ambos**, y solo
+  entonces hace `unlink` y `fsync` del directorio. Así no hay ventana entre
+  verificar y borrar frente a una escritura concurrente. `INVALIDO` si el `id`
+  no coincide, el marcador no existe o la evidencia no cuadra; `INCIERTO` si el
+  `unlink` ocurrió pero falló el `fsync` del directorio.
 
 ## 4. Integración y orden
 
@@ -75,10 +82,18 @@ herramienta de recuperación y debe poder operar con el cierre presente. El
 auxiliar usa el defecto y no puede admitir con el marcador. La app no cambia y
 no lee el marcador.
 
-Mapeo de salida: el auxiliar reutiliza `operacion_en_curso` (ya existe en el
-protocolo v4 y la app lo pinta como ocupado); **no** se añade un código nuevo.
-El reconciliador devuelve `75`/`OCUPADO` con el motivo existente `ADMISION`.
-No se inventa `admision_cerrada` en el vocabulario del protocolo.
+Mapeo de salida, con cambios explícitos en ambos módulos:
+
+- El auxiliar envuelve `tomar_admision` en un `except AdmisionCerrada` **antes**
+  del `except Exception` que hoy devuelve `no_disponible`; devuelve
+  `operacion_en_curso` (ya existe en el protocolo v4 y la app lo pinta como
+  ocupado). No se añade un código nuevo.
+- El reconciliador pasa `permitir_cierre=True` en su llamada de admisión (es la
+  herramienta de recuperación) y, si aun así recibe `AdmisionCerrada`, devuelve
+  `75`/`OCUPADO` con el motivo existente `ADMISION`. No se inventa
+  `admision_cerrada` en el vocabulario del protocolo.
+- La app no cambia y no lee el marcador; por tanto, un cierre durable se
+  presenta como «operación en curso», no como un aviso específico de migración.
 
 ## 5. Reapertura
 
@@ -90,10 +105,13 @@ zascarr-reabrir-admision-ops4 --id <32-hex> --seco
 zascarr-reabrir-admision-ops4 --id <32-hex> --si
 ```
 
-El `id` se obtiene del registro de migración (D5) o de la evidencia retenida,
-**nunca del propio marcador**. `--seco` valida y muestra; `--si` retira con el
-`fsync` del directorio. Si el `id` no coincide, no retira y falla cerrado. La
-herramienta no inicia sesión, no actualiza y no reabre sin el `--si` explícito.
+En este incremento no existe el registro D5. El operador lee el `id` del propio
+marcador (o de la salida de la migración, si la conserva) y lo teclea: el `id`
+es una **salvaguarda contra errores del operador**, no una autorización. La
+autoridad es root; D5 aportará la fuente independiente cuando exista. `--seco`
+valida y muestra; `--si` retira con el `fsync` del directorio. Si el `id` no
+coincide, no retira y falla cerrado. La herramienta no inicia sesión, no
+actualiza y no reabre sin el `--si` explícito.
 
 ## 6. Requisitos y pruebas
 
@@ -108,13 +126,13 @@ deben fallar por la razón esperada.
 | T3 | `test_marcador_malformado_claves_extra_duplicadas_o_tipos_bloquea` | Eleva; no se ignora |
 | T4 | `test_marcador_enlace_fifo_modo_dueno_o_directorio_bloquea` | Eleva en cada caso; el FIFO no cuelga (`O_NONBLOCK`) |
 | T5 | `test_marcador_demasiado_grande_o_cambiado_durante_la_lectura_bloquea` | Eleva; sin truncar |
-| T6 | `test_escritura_devuelve_invalido_antes_del_rename_e_incierto_despues` | Sin marcador antes; completo e incierto después |
+| T6 | `test_escritura_devuelve_invalido_antes_del_rename_e_incierto_despues` | Con `fsync`/`replace` inyectados; sin marcador antes, completo e incierto después; no sobrescribe uno existente |
 | T7 | `test_retirada_exige_id_del_operador_y_fsync_del_directorio` | No retira con otro id; deja rastro durable |
-| T8 | `test_auxiliar_con_marcador_real_rechaza_sin_subproceso` | Directorio temporal real; no lanza unidad |
-| T9 | `test_reconciliador_permite_cierre_solo_con_flag_de_operador` | Con `permitir_cierre` opera; sin él, 75 |
+| T8 | `test_auxiliar_con_marcador_real_rechaza_sin_subproceso` | Marcador real en directorio temporal; la costura de admisión del auxiliar devuelve `operacion_en_curso`; no crea intento ni lanza unidad |
+| T9 | `test_reconciliador_permite_cierre_solo_con_flag_de_operador` | `tomar_admision` con `permitir_cierre=True` opera; sin él lanza; el cableado del reconciliador pasa `True` y mapea a 75 si aun así recibe el cierre |
 | T10 | `test_sin_secretos_en_marcador_salida_ni_errores` | Solo campos cerrados |
 | T11 | `test_reapertura_tras_caida_simulada` | Proceso nuevo ve el marcador; `--si` con id correcto reabre |
-| T12 | `test_restauracion_de_imagen_con_marcador_queda_cerrada_y_se_avisa` | Un marcador revivido no se ignora |
+| T12 | `test_restauracion_de_imagen_con_marcador_queda_cerrada` | Un marcador revivido no se ignora y exige reapertura manual; no se promete aviso específico en la app |
 
 ## 7. Criterios de aceptación
 
@@ -126,9 +144,11 @@ deben fallar por la razón esperada.
 - **AC-4.** El cambio se limita a `deploy/ops/admision_ops4.py`,
   `deploy/ops/zascarr_actualizar_aux.py`,
   `deploy/ops/reconciliador_reserva_ops4.py`, la nueva herramienta de
-  reapertura, sus pruebas y la documentación (`ops4-b2a-reserva.md`,
-  `ops4-n3-reconciliador-reserva.md`). No toca app, B1, instalador, unidades ni
-  Compose.
+  reapertura y su entrada en el instalador (`scripts/instalar_actualizacion_ops4.sh`
+  solo para copiarla y retirarla), sus pruebas y la documentación
+  (`ops4-b2a-reserva.md`, `ops4-n3-reconciliador-reserva.md`,
+  `ops4-migracion-segura.md` y `ops4-migracion-decisiones.md`). No toca la app,
+  B1, las unidades ni Compose.
 - **AC-5.** No se ejecuta en la Pi ni se habilita OPS4; las pruebas son locales.
 
 ## 8. Límites
@@ -139,5 +159,9 @@ demuestra que la migración terminó. El auxiliar sondea el cerrojo de
 operaciones y lo libera antes de escribir la reserva; por eso la barrera real
 frente a una petición nueva es el `flock` de admisión, no el sondeo. Una
 restauración de imagen completa puede revivir el marcador; el procedimiento de
-recuperación debe avisar y exigir la reapertura con `id`. La revisión formal de
+recuperación debe exigir la reapertura con `id` y documentar que la app no
+distingue un cierre durable de un auxiliar en curso. Un marcador corrupto que
+impide leer y retirar solo se resuelve con la eliminación manual por root,
+registrada como recuperación excepcional; D5 deberá aportar una vía con
+evidencia. La revisión formal de
 SecOps sobre el SHA final es obligatoria antes de fusionar.

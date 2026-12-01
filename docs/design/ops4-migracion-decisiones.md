@@ -57,10 +57,11 @@ cerrar el descriptor; no sobrevive a un reinicio. El auxiliar consulta el
 tras una caída.
 
 **Opciones.** (a) Marcador `ops4/admision-cerrada.json` con ID, época y fase,
-escrito de forma atómica con `fsync`, leído por el auxiliar **antes** de tomar
-el `flock`, y borrado solo al reabrir; (b) confiar en el `flock` y aceptar que
-un reinicio reabre la admisión; (c) un estado en la base de datos (descartado:
-la migración ocurre antes de la app y no debe depender de Postgres).
+escrito de forma atómica con `fsync`, leído por el auxiliar **con el `flock` de
+admisión ya tomado** (no antes), y borrado solo al reabrir; (b) confiar en el
+`flock` y aceptar que un reinicio reabre la admisión; (c) un estado en la base
+de datos (descartado: la migración ocurre antes de la app y no debe depender de
+Postgres).
 
 **Recomendación:** (a), con prueba de reinicio y de lectura por el auxiliar.
 Decide SecOps; cambia el auxiliar y, por tanto, exige su revisión del SHA final.

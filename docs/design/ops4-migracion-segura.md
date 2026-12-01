@@ -190,7 +190,8 @@ El detalle, las opciones y la recomendación de cada una están en [la ficha de 
 - **D2**: tupla de identidad/generación (hashes, rutas, estado) y dónde se
   publica.
 - **D3**: cierre durable de admisión que sobreviva a un reinicio y que el
-  auxiliar consulte **antes** de tomar el `flock`.
+  auxiliar consulte **con el `flock` de admisión ya tomado**, antes de aceptar
+  la petición.
 - **D4**: sustitución por generación conmutada o por ficheros con activadores
   detenidos; cómo se prueba la no-mezcla.
 - **D5**: registro de migración separado (`ops4/migracion.json`) con esquema,
