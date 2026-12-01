@@ -136,13 +136,13 @@ deben fallar por la razón esperada.
 | T9 | `test_reconciliador_permite_cierre_solo_con_flag_de_operador` | `tomar_admision` con `permitir_cierre=True` opera; sin él lanza; el cableado del reconciliador pasa `True` y mapea a 75 si aun así recibe el cierre |
 | T10 | `test_sin_secretos_en_marcador_salida_ni_errores` | Solo campos cerrados |
 | T11 | `test_reapertura_tras_caida_simulada` | Proceso nuevo ve el marcador; `--si` con id correcto reabre |
-| T12 | Pendiente: restauración de imagen con marcador | Un marcador revivido no se ignora y exige reapertura manual; no se promete aviso específico en la app |
+| T12 | `test_restauracion_de_imagen_con_marcador_queda_cerrada` | Simulación de copia del directorio (no una restauración real): el marcador revive, sigue cerrando y solo se reabre con el `id` |
 
 ## 7. Criterios de aceptación
 
-- **AC-1.** Las 23 pruebas de D3/D3b (T1–T11, regresiones y CLI) pasan; las 624
-  pruebas OPS4 e instalador siguen verdes. T12 (restauración de imagen) queda
-  pendiente por requerir el procedimiento de recuperación.
+- **AC-1.** Las 24 pruebas de D3/D3b (T1–T12, regresiones y CLI) pasan; las 624 pruebas
+  OPS4 e instalador siguen verdes. T12 simula una copia del directorio, no una
+  restauración real de imagen.
 - **AC-2.** El marcador se comprueba con el `flock` tomado; no hay ventana
   entre lectura y admisión.
 - **AC-3.** Un marcador inválido no se trata como ausencia y no se repara solo.

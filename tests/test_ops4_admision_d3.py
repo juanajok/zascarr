@@ -232,6 +232,39 @@ class CierreDurableTest(unittest.TestCase):
         )
         self.assertEqual(informe.codigo, reconciliador.CodigoSalida.OCUPADO)
 
+    def test_restauracion_de_imagen_con_marcador_queda_cerrada(self) -> None:
+        """Simula una restauración de imagen: el marcador revive en otro directorio."""
+        import shutil
+
+        self.escribir("f" * 32)
+        restaurado = Path(self.temp.name) / "restaurado"
+        restaurado.mkdir()
+        shutil.copy2(self.dir / admision.NOMBRE_MARCADOR, restaurado / admision.NOMBRE_MARCADOR)
+        with self.assertRaises(admision.AdmisionCerradaError):
+            admision.tomar_admision(
+                restaurado / "admision.lock",
+                uid_esperado=self.uid,
+                gid_esperado=self.gid,
+            )
+        fd_dir = os.open(restaurado, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            self.assertEqual(
+                admision.retirar_cierre_durable(
+                    fd_dir, "f" * 32,
+                    uid_esperado=self.uid, gid_esperado=self.gid,
+                ),
+                admision.ResultadoCierre.OK,
+            )
+        finally:
+            os.close(fd_dir)
+        fd = admision.tomar_admision(
+            restaurado / "admision.lock",
+            uid_esperado=self.uid,
+            gid_esperado=self.gid,
+        )
+        self.assertIsInstance(fd, int)
+        admision.liberar_admision(fd)
+
     def test_sin_secretos_y_claves_cerradas(self) -> None:
         self.escribir("d" * 32, 1234)
         datos = json.loads((self.dir / admision.NOMBRE_MARCADOR).read_text())
