@@ -1,6 +1,6 @@
 # BL-RD1 — Propuesta para revisión del operador
 
-**Estado: ensayo cerrado; run cancelado por límite estructural del motor.** No modifica la SPEC, el manifiesto, la política ni el oráculo existentes. El run `d2e1c027d47949d2a0fd023599a7de89` está en `REQUESTED`, perfil `HIGH_ASSURANCE`, con cero llamadas y sin candidato; no ha ejecutado todavía fases, RED o GREEN. La SPEC sigue exigiendo revisión ligada al SHA y los controles completos no están preparados.
+**Estado: ensayo cerrado; run cancelado por límite estructural y candidato aceptado sin pipeline por decisión del operador.** No modifica la SPEC, el manifiesto, la política ni el oráculo existentes. El run `d2e1c027d47949d2a0fd023599a7de89` está en `REQUESTED`, perfil `HIGH_ASSURANCE`, con cero llamadas y sin candidato; no ha ejecutado todavía fases, RED o GREEN. La SPEC sigue exigiendo revisión ligada al SHA y los controles completos no están preparados.
 
 ## 1. Base y candidato observados
 
@@ -88,4 +88,4 @@ Antes de delegar tareas o considerar una ejecución completa, falta decidir: (a)
 
 Por decisión del operador, el run `eeae7135c07f4eb19f550e1d35e3df2f` queda **`CANCELLED`**: 5 llamadas, ninguna tarea pendiente y ningún candidato. No se cambió el motor ni se redujo el alcance. El motivo es la incompatibilidad entre las cotas de `Engine.submit` (128.000 bytes de ediciones y 256.000 de resultado canónico) y la implementación (351.802 y 362.597 respectivamente), sin soporte de parches parciales.
 
-Esto **no acredita la ejecución del pipeline ni cierra BL-RD1**. La implementación y la evidencia local siguen siendo un candidato pendiente de CI, revisiones independientes y aprobación por SHA. Si en el futuro se exige el pipeline, habrá que cambiar el transporte o las cotas en un cambio separado, revisarlo y empezar un run nuevo desde una base verificada; no se debe reutilizar este estado cancelado. La base `a73f84e5` y sus controles quedan como material de ensayo, no como aprobación.
+Esto **no acredita la ejecución del pipeline**. Tras el cierre, el operador decidió **aceptar el candidato sin pipeline** y continuar por CI, revisiones independientes y aprobación por SHA; no se modificó el motor ni el alcance. El candidato es el HEAD `18433817`, cuyo código es idéntico al de `f29f105d`. La aceptación sin pipeline es una decisión de proceso, **no** una aprobación de fusión ni una revisión independiente. Si en el futuro se exige el pipeline, habrá que cambiar el transporte o las cotas en un cambio separado, revisarlo y empezar un run nuevo desde una base verificada; no se debe reutilizar este estado cancelado. La base `a73f84e5` y sus controles quedan como material de ensayo, no como aprobación.
