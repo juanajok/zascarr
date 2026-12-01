@@ -6,11 +6,16 @@ inesperada devuelve `ERROR`: nunca se interpreta como neutralización correcta.
 """
 from __future__ import annotations
 
-import subprocess
+import os
+import sys
 from dataclasses import dataclass
 
-PATH_FIJO = "/usr/sbin:/usr/bin:/sbin:/bin"
-TIEMPO_SYSTEMCTL_S = 5
+try:  # importado como paquete (pruebas, `python -m`)
+    from .systemctl_ops4 import ejecutar_systemctl
+except ImportError:  # instalado como script suelto
+    sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+    from systemctl_ops4 import ejecutar_systemctl
+
 UNIDAD_FIJA = "zascarr-actualizar.service"
 UNIDAD_SOCKET = "zascarr-actualizar.socket"
 
@@ -21,27 +26,6 @@ class Informe:
 
     ok: bool
     motivo: str
-
-
-def ejecutar_systemctl(argumentos: list[str]) -> tuple[int, str]:
-    """Ejecuta systemctl con PATH fijo, sin shell y con plazo acotado."""
-    try:
-        proceso = subprocess.run(
-            ["systemctl", *argumentos],
-            env={"PATH": PATH_FIJO, "LC_ALL": "C", "LANG": "C", "SYSTEMD_COLORS": "0"},
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            timeout=TIEMPO_SYSTEMCTL_S,
-            check=False,
-            close_fds=True,
-            text=True,
-            encoding="utf-8",
-            errors="strict",
-        )
-    except (OSError, subprocess.SubprocessError, UnicodeError, ValueError):
-        return -1, ""
-    return proceso.returncode, proceso.stdout or ""
 
 
 def _llamar(ejecutar, argumentos: list[str]) -> tuple[int, str]:
