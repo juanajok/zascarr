@@ -116,7 +116,9 @@ def _rutas(entorno: dict[str, str]) -> tuple[str, str, str] | None:
     repo = entorno.get("ZASCARR_REPO", "")
     ops4 = entorno.get("ZASCARR_OPS4_DIR") or OPS4_POR_DEFECTO
     ops = entorno.get("ZASCARR_OPS_DIR") or OPS_POR_DEFECTO
-    if not all(os.path.isabs(ruta) for ruta in (repo, ops4, ops)):
+    if repo and not os.path.isabs(repo):
+        return None
+    if not all(os.path.isabs(ruta) for ruta in (ops4, ops)):
         return None
     if entorno.get("ZASCARR_PRUEBAS") == "1" and entorno.get("OPS_LOCK_FILE"):
         cerrojo = entorno["OPS_LOCK_FILE"]
@@ -156,6 +158,8 @@ def main(
     if rutas is None:
         return _emitir(64, "rechazado", "rutas", None)
     repo, ops4, ruta_cerrojo = rutas
+    if not args.archivar and not repo:
+        return _emitir(64, "rechazado", "rutas", None)
     render = {
         "@ZASCARR_DATA_DIR@": datos_entorno.get("ZASCARR_DATA_DIR")
         or os.path.dirname(ops4),

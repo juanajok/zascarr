@@ -134,6 +134,18 @@ class CliTest(unittest.TestCase):
         self.assertEqual(datos["fase"], "archivada")
         self.assertEqual(datos["id"], "a" * 32)
 
+    def test_archivar_sin_repo(self) -> None:
+        codigo, datos = self.ejecutar(
+            "--archivar", "--id", "a" * 32,
+            entorno={
+                "ZASCARR_OPS4_DIR": "/ops4",
+                "ZASCARR_OPS_DIR": "/ops",
+            },
+            archivar_fn=lambda **_kw: archivar.Informe(True, "ok"),
+        )
+        self.assertEqual(codigo, 0)
+        self.assertEqual(datos["fase"], "archivada")
+
     def test_archivar_rechaza_marcador(self) -> None:
         codigo, datos = self.ejecutar(
             "--archivar", "--id", "a" * 32,
