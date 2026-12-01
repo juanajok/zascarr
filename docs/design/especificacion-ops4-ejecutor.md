@@ -41,12 +41,15 @@ ejecutor que los usa sigue pendiente.
   `zascarr-actualizar`. Calcular `identidad = identidad_ops4.calcular(repo)` y
   el hash del shim. Comprobar que la unidad fija no está activa y que no hay
   trabajos OPS4 (M6 sin la comprobación de hashes instalados, que aún son los
-  antiguos). Un fallo termina sin efectos.
+  antiguos). **Exigir que no haya un intento B1 activo** (`aceptada` o
+  `en_curso`): si lo hay, abortar y pedir reconciliación antes de migrar; el
+  ejecutor no cierra reservas B1. Un fallo termina sin efectos.
 - **M1 Cerrojo de operaciones.** `flock` no bloqueante; si está ocupado, 75 y
   no se escribe. Se conserva hasta el final.
 - **M2 Admisión y cierre durable.** Tomar `admision.lock` no bloqueante y
-  escribir el marcador D3 (`id`, `epoch`) con `fsync`. Si falla, liberar y
-  salir sin tocar unidades. A partir de aquí, la admisión queda cerrada.
+  escribir el marcador D3 (`id`, `epoch`) con `fsync`; el `id` del marcador y
+  el del registro D5 son el mismo. Si falla, liberar y salir sin tocar
+  unidades. A partir de aquí, la admisión queda cerrada.
 - **M3 Revalidación.** Bajo ambos cerrojos, recalcular identidad, releer estado
   B1, unidades, trabajos y marcas. Si algo cambió desde M0, o el shim no
   coincide con el hash esperado, abortar con el cierre puesto (recuperable con
@@ -65,10 +68,10 @@ ejecutor que los usa sigue pendiente.
   unidades) y `verificacion_ops4.verificar` con la identidad nueva: unidad
   inactiva y `static`, socket inactivo, sin trabajos OPS4 y todos los hashes
   instalados. Un fallo deja `incierta`.
-- **M7 Publicación.** Escribir `migrada` en el registro, cerrar/reconciliar el
-  intento B1 si existe, retirar el marcador D3 con el `id` y el `fsync` del
-  directorio, y liberar los cerrojos en orden inverso. La admisión solo se
-  reabre tras el `unlink` durable.
+- **M7 Publicación.** Escribir `migrada` en el registro, retirar el marcador D3
+  con el `id` y el `fsync` del directorio, y liberar los cerrojos en orden
+  inverso. La admisión solo se reabre tras el `unlink` durable. No cierra ni
+  reconcilia B1: esa precondición se exige en M0.
 - **M8 Reconciliación.** Ante cualquier ambigüedad, no se publica `migrada`:
   el registro queda `incierta`, la admisión cerrada y el operador usa D3b tras
   reconciliar B1. No se relanza automáticamente.
@@ -98,6 +101,7 @@ Unitarias con dobles (sin systemd, Docker ni red):
 | E8 | Éxito completo | `migrada`, marcador retirado, cerrojos liberados, admisión reabierta |
 | E9 | Reentrada con registro `migrada` | No escribe; código 0 |
 | E10 | Reentrada con `incierta` | 70; no reintenta solo |
+| E11 | Intento B1 `aceptada`/`en_curso` en M0 | 75/65; no se cierra ni se migra; se pide reconciliar |
 
 VM desechable con systemd real, Git, Docker/PostgreSQL y un `update.sh` fixture:
 migración completa, reinicio en cada frontera, trabajo encolado, socket con
@@ -105,7 +109,7 @@ conexión pendiente y fallo de `fsync`. **NOT RUN** hasta que exista la VM.
 
 ## 6. Criterios de aceptación
 
-- **AC-1.** Las diez pruebas unitarias pasan con dobles; no se ejecuta systemd.
+- **AC-1.** Las once pruebas unitarias pasan con dobles; no se ejecuta systemd.
 - **AC-2.** `--seco` no crea marcador ni registro y no para unidades.
 - **AC-3.** Cualquier fallo deja `incierta` o `fallida`, nunca `migrada`, y la
   admisión cerrada si el marcador llegó a escribirse.
