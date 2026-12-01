@@ -1,0 +1,120 @@
+"""D5: registro durable de la migración (pruebas con directorios temporales)."""
+
+from __future__ import annotations
+
+import os
+import stat
+import tempfile
+import unittest
+from pathlib import Path
+
+from deploy.ops import migracion_ops4 as migracion
+from deploy.ops.sustitucion_ops4 import Resultado
+
+
+def registro(**over):
+    base = {
+        "version": 1,
+        "id": "a" * 32,
+        "fase": "preparada",
+        "epoch": 1000,
+        "sha_origen": "b" * 40,
+        "identidad": "c" * 64,
+        "motivo": "ok",
+    }
+    base.update(over)
+    return base
+
+
+class MigracionTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.dir = Path(self.temp.name)
+        self.uid = os.geteuid()
+        self.gid = os.getegid()
+
+    def escribir(self, datos=None, **kw):
+        kw.setdefault("uid", self.uid)
+        kw.setdefault("gid", self.gid)
+        return migracion.escribir(self.dir, datos or registro(), **kw)
+
+    def test_ida_y_vuelta(self) -> None:
+        self.assertEqual(self.escribir(), Resultado.OK)
+        ruta = self.dir / migracion.NOMBRE
+        self.assertEqual(stat.S_IMODE(ruta.stat().st_mode), 0o600)
+        self.assertEqual(
+            migracion.leer(self.dir, self.uid, self.gid), registro()
+        )
+
+    def test_ausente_devuelve_none(self) -> None:
+        self.assertIsNone(migracion.leer(self.dir, self.uid, self.gid))
+
+    def test_esquema_invalido_no_escribe(self) -> None:
+        casos = [
+            registro(fase="desconocida"),
+            registro(version=2),
+            registro(id="A" * 32),
+            registro(sha_origen="b" * 39),
+            registro(identidad="c" * 63),
+            registro(epoch=-1),
+            registro(motivo=""),
+            registro(extra=1),
+        ]
+        for datos in casos:
+            with self.subTest(datos=datos):
+                with self.assertRaises(ValueError):
+                    self.escribir(datos)
+                self.assertFalse((self.dir / migracion.NOMBRE).exists())
+
+    def test_duplicados_y_corrupto_fallan(self) -> None:
+        ruta = self.dir / migracion.NOMBRE
+        ruta.write_text(
+            '{"version":1,"version":1,"id":"' + "a" * 32 + '","fase":"preparada",'
+            '"epoch":1,"sha_origen":"' + "b" * 40 + '","identidad":"' + "c" * 64
+            + '","motivo":"ok"}'
+        )
+        os.chmod(ruta, 0o600)
+        with self.assertRaises(ValueError):
+            migracion.leer(self.dir, self.uid, self.gid)
+        ruta.write_bytes(b"{")
+        with self.assertRaises(ValueError):
+            migracion.leer(self.dir, self.uid, self.gid)
+
+    def test_metadatos_incorrectos_fallan(self) -> None:
+        self.escribir()
+        with self.assertRaises(ValueError):
+            migracion.leer(self.dir, self.uid + 1, self.gid)
+        with self.assertRaises(ValueError):
+            migracion.leer(self.dir, self.uid, self.gid, 0o644)
+        os.chmod(self.dir / migracion.NOMBRE, 0o644)
+        with self.assertRaises(ValueError):
+            migracion.leer(self.dir, self.uid, self.gid)
+
+    def test_fallo_de_fsync_no_deja_registro(self) -> None:
+        def fsync_falla(_fd: int) -> None:
+            raise OSError("fallo inyectado")
+
+        self.assertEqual(
+            self.escribir(fsync=fsync_falla), Resultado.INVALIDO
+        )
+        self.assertFalse((self.dir / migracion.NOMBRE).exists())
+
+    def test_registro_grande_falla(self) -> None:
+        ruta = self.dir / migracion.NOMBRE
+        ruta.write_bytes(b"{" + b" " * migracion.MAX_REGISTRO + b"}")
+        os.chmod(ruta, 0o600)
+        with self.assertRaises(ValueError):
+            migracion.leer(self.dir, self.uid, self.gid)
+
+    def test_cada_fase_es_valida(self) -> None:
+        for fase in sorted(migracion.ESTADOS):
+            with self.subTest(fase=fase):
+                self.assertEqual(self.escribir(registro(fase=fase)), Resultado.OK)
+                self.assertEqual(
+                    migracion.leer(self.dir, self.uid, self.gid)["fase"], fase
+                )
+
+
+if __name__ == "__main__":
+    unittest.main()

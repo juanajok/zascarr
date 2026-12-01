@@ -31,6 +31,8 @@ operaciones y el de admisión. Solo este proceso lo escribe; una reentrada lee,
 valida y decide. `migrada` solo se publica tras M6 y M7; `incierta` nunca se
 presenta como éxito. El registro es independiente de `actualizar-status.json`
 (B1): antes de M7, cualquier intento B1 debe estar terminal o reconciliado.
+El esquema y la escritura están implementados en `migracion_ops4.py`; el
+ejecutor que los usa sigue pendiente.
 
 ## 3. Fases
 
