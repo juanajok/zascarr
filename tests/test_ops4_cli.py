@@ -1,0 +1,129 @@
+"""CLI del ejecutor OPS4: argumentos, root y modos, con funciones falsas."""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import unittest
+
+from deploy.ops import ejecutor_ops4 as ejecutor
+from deploy.ops import plan_ops4 as plan
+from deploy.ops import zascarr_migrar_ops4 as cli
+
+
+def plan_falso() -> plan.Plan:
+    return plan.Plan("a" * 64, "b" * 64, ())
+
+
+def env(**extra):
+    base = {
+        "ZASCARR_REPO": "/repo",
+        "ZASCARR_OPS4_DIR": "/ops4",
+        "ZASCARR_OPS_DIR": "/ops",
+        "ZASCARR_SHA_ORIGEN": "a" * 40,
+    }
+    base.update(extra)
+    return base
+
+
+class CliTest(unittest.TestCase):
+    def ejecutar(self, *args, **kw):
+        salida = io.StringIO()
+        opciones = dict(geteuid=lambda: 0, entorno=env())
+        opciones.update(kw)
+        with contextlib.redirect_stdout(salida):
+            codigo = cli.main(list(args), **opciones)
+        return codigo, json.loads(salida.getvalue()) if salida.getvalue() else {}
+
+    def preparar_ok(self, **_kw):
+        return ejecutor.Preparacion(True, "ok", plan_falso())
+
+    def test_help(self) -> None:
+        salida = io.StringIO()
+        with contextlib.redirect_stdout(salida):
+            self.assertEqual(cli.main(["--help"], geteuid=lambda: 0), 0)
+        self.assertIn("--seco", salida.getvalue())
+        self.assertIn("--si", salida.getvalue())
+
+    def test_uso_invalido(self) -> None:
+        for args in ([], ["--seco", "--si"], ["--otra"]):
+            with self.subTest(args=args):
+                codigo, datos = self.ejecutar(*args)
+                self.assertEqual(codigo, 64)
+                self.assertEqual(datos["motivo"], "uso")
+
+    def test_sin_root(self) -> None:
+        codigo, datos = self.ejecutar("--seco", geteuid=lambda: 1000)
+        self.assertEqual(codigo, 77)
+        self.assertEqual(datos["motivo"], "root")
+
+    def test_rutas_invalidas(self) -> None:
+        codigo, datos = self.ejecutar(
+            "--seco", entorno={"ZASCARR_REPO": "relativo"}
+        )
+        self.assertEqual(codigo, 64)
+        self.assertEqual(datos["motivo"], "rutas")
+
+    def test_si_sin_sha(self) -> None:
+        codigo, datos = self.ejecutar(
+            "--si", entorno=env(ZASCARR_SHA_ORIGEN="")
+        )
+        self.assertEqual(codigo, 64)
+        self.assertEqual(datos["motivo"], "sha")
+
+    def test_seco_no_ejecuta(self) -> None:
+        llamado = []
+        codigo, datos = self.ejecutar(
+            "--seco",
+            preparar_fn=self.preparar_ok,
+            ejecutar_fn=lambda **_kw: llamado.append(1),
+        )
+        self.assertEqual(codigo, 0)
+        self.assertEqual(datos["resultado"], "seco")
+        self.assertEqual(llamado, [])
+
+    def test_migrada_es_noop(self) -> None:
+        codigo, datos = self.ejecutar(
+            "--seco",
+            preparar_fn=lambda **_kw: ejecutor.Preparacion(
+                True, "migrada", plan_falso()
+            ),
+        )
+        self.assertEqual(codigo, 0)
+        self.assertEqual(datos["motivo"], "migrada")
+
+    def test_b1_y_reentrada(self) -> None:
+        for motivo, esperado in (("b1", 75), ("reentrada", 70), ("plan", 65)):
+            with self.subTest(motivo=motivo):
+                codigo, datos = self.ejecutar(
+                    "--seco",
+                    preparar_fn=lambda _m=motivo, **_kw: ejecutor.Preparacion(
+                        False, _m, None
+                    ),
+                )
+                self.assertEqual(codigo, esperado)
+                self.assertEqual(datos["motivo"], motivo)
+
+    def test_si_ejecuta_con_plan_y_sha(self) -> None:
+        recibido = {}
+
+        def ejecutar_falso(**kw):
+            recibido.update(kw)
+            return ejecutor.Salida(0, "hecho", "ok", "migrada")
+
+        codigo, datos = self.ejecutar(
+            "--si",
+            preparar_fn=self.preparar_ok,
+            ejecutar_fn=ejecutar_falso,
+            servicios_fn=lambda **_kw: None,
+        )
+        self.assertEqual(codigo, 0)
+        self.assertEqual(datos["fase"], "migrada")
+        self.assertEqual(recibido["sha_origen"], "a" * 40)
+        self.assertEqual(recibido["plan"], plan_falso())
+        self.assertTrue(recibido["permitir_efectos"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,151 @@
+#!/usr/bin/python3 -I
+"""Ejecutor de migración OPS4 (M0–M8), solo root y nunca automático."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+
+try:  # importado como paquete (pruebas, `python -m`)
+    from . import ejecutor_ops4, servicios_ops4
+    from .escritor_estado_actualizar_ops4 import (
+        ResultadoLectura,
+        leer_estado_estricto,
+    )
+except ImportError:  # instalado como script suelto
+    sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+    import ejecutor_ops4  # noqa: E402
+    import servicios_ops4  # noqa: E402
+    from escritor_estado_actualizar_ops4 import (  # noqa: E402
+        ResultadoLectura,
+        leer_estado_estricto,
+    )
+
+OPS4_POR_DEFECTO = "/var/lib/zascarr/ops4"
+OPS_POR_DEFECTO = "/var/lib/zascarr/ops"
+RUTA_CERROJO = "/run/zascarr-ops.lock"
+RUTA_UNIDAD = "/etc/systemd/system/zascarr-actualizar.service"
+_SHA40 = re.compile(r"[0-9a-f]{40}\Z")
+
+
+class _UsoInvalidoError(Exception):
+    pass
+
+
+class _Parser(argparse.ArgumentParser):
+    def __init__(self, **kwargs) -> None:
+        kwargs.setdefault("allow_abbrev", False)
+        super().__init__(**kwargs)
+
+    def error(self, message: str) -> None:  # noqa: N802
+        raise _UsoInvalidoError(message)
+
+
+def _parser() -> _Parser:
+    cli = _Parser(prog="zascarr-migrar-ops4")
+    grupo = cli.add_mutually_exclusive_group(required=True)
+    grupo.add_argument("--seco", action="store_true")
+    grupo.add_argument("--si", action="store_true")
+    return cli
+
+
+def _emitir(codigo: int, resultado: str, motivo: str, fase: str | None) -> int:
+    print(
+        json.dumps(
+            {"version": 1, "codigo": codigo, "resultado": resultado,
+             "motivo": motivo, "fase": fase},
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=True,
+        )
+    )
+    return codigo
+
+
+def _leer_b1(ruta: str):
+    lectura, datos = leer_estado_estricto(ruta)
+    if lectura is ResultadoLectura.OK:
+        return datos
+    if lectura is ResultadoLectura.AUSENTE:
+        return None
+    raise ValueError("estado B1 inválido")
+
+
+def _rutas(entorno: dict[str, str]) -> tuple[str, str, str] | None:
+    repo = entorno.get("ZASCARR_REPO", "")
+    ops4 = entorno.get("ZASCARR_OPS4_DIR") or OPS4_POR_DEFECTO
+    ops = entorno.get("ZASCARR_OPS_DIR") or OPS_POR_DEFECTO
+    if not all(os.path.isabs(ruta) for ruta in (repo, ops4, ops)):
+        return None
+    if entorno.get("ZASCARR_PRUEBAS") == "1" and entorno.get("OPS_LOCK_FILE"):
+        cerrojo = entorno["OPS_LOCK_FILE"]
+        if not os.path.isabs(cerrojo):
+            return None
+    else:
+        cerrojo = RUTA_CERROJO
+    return repo, ops4, cerrojo
+
+
+def main(
+    argv: list[str] | None = None,
+    *,
+    geteuid=os.geteuid,
+    entorno: dict[str, str] | None = None,
+    preparar_fn=ejecutor_ops4.preparar,
+    ejecutar_fn=ejecutor_ops4.ejecutar,
+    servicios_fn=servicios_ops4.crear,
+) -> int:
+    argumentos = list(sys.argv[1:] if argv is None else argv)
+    datos_entorno = dict(os.environ if entorno is None else entorno)
+    if "-h" in argumentos or "--help" in argumentos:
+        print(_parser().format_help(), end="")
+        return 0
+    try:
+        args = _parser().parse_args(argumentos)
+    except (_UsoInvalidoError, SystemExit):
+        return _emitir(64, "rechazado", "uso", None)
+    if geteuid() != 0:
+        return _emitir(77, "rechazado", "root", None)
+    rutas = _rutas(datos_entorno)
+    if rutas is None:
+        return _emitir(64, "rechazado", "rutas", None)
+    repo, ops4, ruta_cerrojo = rutas
+    sha = datos_entorno.get("ZASCARR_SHA_ORIGEN", "")
+    if args.si and _SHA40.fullmatch(sha) is None:
+        return _emitir(64, "rechazado", "sha", None)
+    preparacion = preparar_fn(
+        repo=repo,
+        ops4_dir=ops4,
+        leer_estado_b1=lambda: _leer_b1(os.path.join(
+            datos_entorno.get("ZASCARR_OPS_DIR") or OPS_POR_DEFECTO,
+            "actualizar-status.json",
+        )),
+        uid=0,
+        gid=0,
+    )
+    if not preparacion.ok:
+        codigos = {"b1": 75, "reentrada": 70}
+        return _emitir(
+            codigos.get(preparacion.motivo, 65),
+            "rechazado" if preparacion.motivo != "reentrada" else "incierto",
+            preparacion.motivo,
+            "preparada",
+        )
+    if preparacion.motivo == "migrada":
+        return _emitir(0, "hecho", "migrada", "migrada")
+    if args.seco:
+        return _emitir(0, "seco", "ok", "preparada")
+    svc = servicios_fn(
+        repo=repo, ops4_dir=ops4, ruta_unidad=RUTA_UNIDAD, uid=0, gid=0
+    )
+    salida = ejecutar_fn(
+        repo=repo, ops4_dir=ops4, ruta_cerrojo=ruta_cerrojo,
+        plan=preparacion.plan, sha_origen=sha, permitir_efectos=True, svc=svc,
+    )
+    return _emitir(salida.codigo, salida.resultado, salida.motivo, salida.fase)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
