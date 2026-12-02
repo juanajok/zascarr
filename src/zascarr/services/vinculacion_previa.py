@@ -38,7 +38,7 @@ import stat as _stat
 import zlib
 from collections import Counter, defaultdict
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Literal
@@ -298,6 +298,21 @@ class _Origen:
     causa: Causa | None = None
 
 
+@dataclass(frozen=True)
+class _Instantanea:
+    """Lo que la primera lectura vio de un propuesto, sin exponer la tupla al router."""
+    ruta: str | None
+    nombre: str
+    numero: str | None
+    origen: str
+    formato: str | None
+    issue_existente: bool
+    issue_id_elegida: str | None
+    origen_fisico: _Origen | None
+    eleccion_snapshot: str | None
+    fila: ArchivoVinculacion = field(compare=False)
+
+
 def _comprobar_origenes(rutas: dict[str, str], biblioteca: Path, estadistica: Callable[[str], os.stat_result]
                         ) -> dict[str, _Origen]:
     """`stat` de cada ruta (sin abrir ni leer nada). Síncrono: se llama dentro de `asyncio.to_thread`.
@@ -444,6 +459,17 @@ class VistaPreviaDeVinculacion:
         self._estadistica = estadistica or (lambda ruta: os.stat(ruta))
         self._ahora = ahora
 
+    def instantanea_de_propuesta(self, r: RespuestaVinculacion,
+                                ids: set[str]) -> dict[str, _Instantanea]:
+        """Instantánea privada de la primera lectura; el router no conoce su estructura."""
+        origenes = getattr(r, "_origenes_internos", {})
+        return {
+            a.id: _Instantanea(a.ruta_actual, a.nombre, a.numero, a.numero_origen,
+                               getattr(a, "formato", None), a.issue_existente, a.issue_id_elegida,
+                               origenes.get(a.id), (a.eleccion or {}).get("snapshot"), a)
+            for a in r.archivos if a.id in ids
+        }
+
     async def previsualizar(self, clave: str, series_id: UUID, *, numeros: dict[str, str] | None = None,
                             marcados: set[str] | None = None, cursor: str | None = None,
                             propuesta_original: dict | None = None) -> RespuestaVinculacion:
@@ -544,7 +570,7 @@ class VistaPreviaDeVinculacion:
         for fid, (nombre, ruta) in ya_vinculados.items():
             salida.append(self._ya_vinculado(fid, nombre, ruta, fid in marcados))
         for fid in sorted(desaparecidos):
-            anterior = propuesta_original[fid][9]
+            anterior = propuesta_original[fid].fila
             salida.append(anterior.model_copy(update={
                 "marcado": False, "marcable": False, "incluido_en_token": False,
                 "estado": "origen_no_verificable", "candidatas": [], "eleccion": None,
@@ -600,10 +626,12 @@ class VistaPreviaDeVinculacion:
             revisadas = []
             for f in salida:
                 if f.id in propuesta_original and f.id not in desaparecidos:
-                    actual = (f.ruta_actual, f.nombre, f.numero, f.numero_origen, f.formato,
-                              f.issue_existente, f.issue_id_elegida, origenes.get(f.id),
-                              (f.eleccion or {}).get("snapshot"))
-                    cambio = (actual != propuesta_original[f.id][:9] or conflicto_grupo or pagina_multiple
+                    actual = _Instantanea(
+                        f.ruta_actual, f.nombre, f.numero, f.numero_origen, f.formato,
+                        f.issue_existente, f.issue_id_elegida, origenes.get(f.id),
+                        (f.eleccion or {}).get("snapshot"), f,
+                    )
+                    cambio = (actual != propuesta_original[f.id] or conflicto_grupo or pagina_multiple
                               or f.repetido_con
                               or f.numero_origen != "nombre" or not f.marcable
                               or (f.issue_existente and f.eleccion is None)

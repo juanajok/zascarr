@@ -26,12 +26,12 @@
     <input type="hidden" name="pagina_desde" value="{{ r.pagina.desde }}"><input type="hidden" name="pagina_hasta" value="{{ r.pagina.hasta }}">
     {% for n, v in contexto_campos %}<input type="hidden" name="{{ n }}" value="{{ v }}">{% endfor %}
     <button type="submit" class="primary">Vincular {{ incluidos | length }} archivo{{ 's' if incluidos | length != 1 }}</button>
-    <p class="caption">Al pulsar «Vincular», estos {{ incluidos | length }} archivo{{ 's' if incluidos | length != 1 }} quedarán vinculados a «{{ s.titulo }}» en su sitio: conservan su nombre y su carpeta, no se mueve ni se renombra nada y no se crea ninguna serie. Es una acción distinta de revisar: hasta que la pulses, no cambia nada.</p>
+    <p class="caption">Al pulsar «Vincular», estos {{ incluidos | length }} archivo{{ 's' if incluidos | length != 1 }} quedarán vinculados a «{{ s.titulo }}» en su sitio y no se crea ninguna serie. Es una acción distinta de revisar: hasta que la pulses, no cambia nada.</p>
   </form>
   </div>
   <details><summary>Ver los archivos que se vincularán</summary><ul>{% for a in incluidos %}<li>{{ a.nombre }} — número {{ a.numero }} · {% if a.issue_existente or a.issue_id_elegida %}Publicación elegida{% if a.eleccion and a.eleccion.formato %} · {{ formatos.get(a.eleccion.formato, a.eleccion.formato) }}{% endif %}{% if a.eleccion and a.eleccion.volumen is defined and a.eleccion.volumen is not none %} · volumen {{ a.eleccion.volumen }}{% endif %}{% else %}Número nuevo{% endif %}</li>{% endfor %}</ul></details>
   {% endif %}
-  <p class="vinculacion-pendiente" role="status"><span class="vinc-actualizando">Actualizando la revisión… Hasta que termine, no se puede vincular.</span><span class="vinc-interrumpida">No se pudo actualizar la revisión. <a href="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion?clave=' ~ (r.clave | urlencode) ~ '&series_id=' ~ s.series_id) }}">Volver a abrirla</a>; los cambios sin guardar se perderán.</span></p>
+  <p class="vinculacion-pendiente" role="status"><span class="vinc-actualizando">Actualizando la revisión… Hasta que termine, no se puede vincular.</span><span class="vinc-interrumpida">No se pudo actualizar la revisión. <a href="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion?clave=' ~ (r.clave | urlencode) ~ '&series_id=' ~ s.series_id ~ '&preparar=1') }}">Volver a abrirla</a>; los cambios sin guardar se perderán.</span></p>
   {% for av in r.avisos_de_grupo if av.severidad != 'conflicto' %}<details><summary>Qué dice la carpeta sobre la serie</summary><p>{{ av.texto }}</p></details>{% endfor %}
 </section>
 <form id="vinculacion-form" method="post" action="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion/revisar') }}" hx-post="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion/revisar') }}" hx-target="#revision" hx-swap="outerHTML" hx-sync="this:replace">

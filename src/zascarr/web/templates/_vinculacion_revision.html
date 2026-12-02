@@ -13,6 +13,8 @@
 <form id="vinculacion-form" method="post" action="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion/revisar') }}"
       hx-post="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion/revisar') }}" hx-trigger="submit"
       hx-target="#revision" hx-swap="outerHTML" hx-sync="this:replace">
+  {#- Intro en un campo de número debe actualizar la propuesta, no activar «Marcar todos» ni cambiar de página. -#}
+  <button type="submit" class="sr" tabindex="-1" name="vista" value="resumen">Actualizar propuesta</button>
   <input type="hidden" name="clave" value="{{ r.clave }}">
   <input type="hidden" name="series_id" value="{{ s.series_id }}">
   {% for n, v in contexto_campos %}<input type="hidden" name="{{ n }}" value="{{ v }}">{% endfor %}

@@ -358,13 +358,7 @@ async def _revisar(request: Request, db: AsyncSession, clave: str, series_id: st
             if not r.pagina.hay_mas and r.pagina.en_el_grupo <= LIMITE_ARCHIVOS:
                 propuestos = propuesta_inicial(r)
                 if propuestos:
-                    propuesta_original = {
-                        a.id: (a.ruta_actual, a.nombre, a.numero, a.numero_origen,
-                               getattr(a, "formato", None), a.issue_existente, a.issue_id_elegida,
-                               getattr(r, "_origenes_internos", {}).get(a.id),
-                               (a.eleccion or {}).get("snapshot"), a)
-                        for a in r.archivos if a.id in propuestos
-                    }
+                    propuesta_original = servicio.instantanea_de_propuesta(r, set(propuestos))
                     estado.marcados = list(propuestos)
                     r = None
         if accion == "desmarcar_todos":
@@ -385,21 +379,6 @@ async def _revisar(request: Request, db: AsyncSession, clave: str, series_id: st
             r = await servicio.previsualizar(
                 clave, UUID(series_id), numeros=numeros, marcados=set(estado.marcados), cursor=cursor or None,
                 **opciones_propuesta)
-        elegibles_finales = set(propuesta_inicial(r)) if propuesta_original else set()
-        if propuesta_original and any(
-            a.incluido_en_token and a.id in propuesta_original
-            and (a.id not in elegibles_finales or propuesta_original[a.id][:9] != (
-                a.ruta_actual, a.nombre, a.numero, a.numero_origen,
-                getattr(a, "formato", None), a.issue_existente, a.issue_id_elegida,
-                getattr(r, "_origenes_internos", {}).get(a.id),
-                (a.eleccion or {}).get("snapshot"),
-            ))
-            for a in r.archivos
-        ):
-            return _sin_cache(templates.TemplateResponse(request, plantilla, {
-                **base, "r": None,
-                "error": "Un archivo o su destino cambió durante la preparación. Vuelve a abrir la revisión.",
-            }))
         if accion == "marcar_todos":
             # El recuento sale de la evaluación FINAL del servicio, no de lo que se pretendía marcar: una marca que
             # acabara bloqueada no se cuenta como «se pueden vincular» ni se deja caer en silencio.
