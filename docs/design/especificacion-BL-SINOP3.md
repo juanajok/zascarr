@@ -1,6 +1,7 @@
 # BL-SINOP3 — El texto de Fandom no pierde texto ni deja entidades en las series
 
-> **Estado:** aprobada por el PO el 2026-12-02 con las propuestas D1–D3. Pedida por el PO el mismo día.
+> **Estado:** aprobada por el PO el 2026-12-02 con las propuestas D1–D3, fusionada en #1360 (`293a68b6`)
+> y desplegada por el PO el mismo día. Pedida por el PO el mismo día.
 > Recuento en la Pi hecho el mismo día (§6): ninguna entidad guardada, así que **no hay limpieza de
 > lo guardado**.
 > **Base:** `main` en `7f7ac481`. **Antecedentes:** [BL-SINOP1](especificacion-BL-SINOP1.md) y
@@ -104,6 +105,17 @@ cualquier fuente. El recuento no puede ver texto ya borrado por el defecto de §
 
 Después de desplegar no hay nada que aplicar: el efecto se verá con la próxima ficha de Fandom que
 se lea, y hoy ninguna serie ni número usa esa fuente.
+
+**Resultado (2026-12-02).** #1360 fusionada con los cinco controles de CI en verde sobre `47caae11`;
+antes, en local, las 17 pruebas nuevas y 311 relacionadas con Postgres. El PO avisó de que estaba
+desplegada.
+
+| Criterio | Resultado |
+|---|---|
+| Pruebas C1–C7, con el rojo acreditado en #1360 (7 fallaban, 10 protegían comportamiento) | **PASS** |
+| Despliegue en la Pi | **NOT RUN** por mí: lo comunicó el PO; no comprobé la versión desplegada |
+| Efecto con una ficha real de Fandom | **NOT RUN**: ninguna serie ni número usa esa fuente; lo cubren las pruebas |
+| Lo ya guardado | Sin cambios: no se escribió nada en la base de datos |
 
 ## 7. Fuera de alcance
 
