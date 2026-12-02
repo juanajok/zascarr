@@ -98,8 +98,11 @@ const salida = {
     (con.doc.listeners.fullscreenchange || []).forEach((f) => f({}));
     return oculta && con.root.dataset.chrome === "";
   })(),
+  // BL-LECUX7 (D-1): la portada va sola; la pareja se comprueba en la página 2.
   dobleActiva: (() => {
     con.fire(con.modos[2], "click");
+    const tecla = { key: "ArrowRight", target: con.els["lector-lienzo"], preventDefault: () => {} };
+    con.doc.listeners.keydown.forEach((f) => f(tecla));
     return con.root.dataset.modo === "doble" && con.els["lector-pagina-b"].hidden === false;
   })(),
   avanzaConFlecha: (() => {
@@ -733,14 +736,15 @@ salida.repintarNoAbreNiCierraFin = noSeAbreSolo && repintar.fin.hidden === false
   && repintar.root.dataset.pagina === "4";
 
 // AC-11: en modo doble, avanzar con la última pareja visible abre la página de fin sin cambiar
-// `data-pagina` y la vuelta deja la misma pareja.
-const doble = run({ total: 8, pagina: 7, modo: "doble" });
+// `data-pagina` y la vuelta deja la misma pareja. BL-LECUX7 (D-1): con la portada sola, en 7
+// páginas la última pareja es 6+7.
+const doble = run({ total: 7, pagina: 6, modo: "doble" });
 const parejaAntes = doble.els["lector-pagina-b"].hidden === false;
 doble.fire(doble.els["lector-siguiente"], "click");
-const abiertaEnPareja = doble.fin.hidden === false && doble.root.dataset.pagina === "7";
+const abiertaEnPareja = doble.fin.hidden === false && doble.root.dataset.pagina === "6";
 tecla(doble, "Escape", doble.finTitulo);
 salida.dobleUltimaParejaAbreFin = parejaAntes && abiertaEnPareja
-  && doble.fin.hidden === true && doble.root.dataset.pagina === "7"
+  && doble.fin.hidden === true && doble.root.dataset.pagina === "6"
   && doble.els["lector-pagina-b"].hidden === false;
 
 // AC-12: en RTL el avance es la flecha izquierda y la vuelta, la derecha.
@@ -1071,3 +1075,328 @@ def test_uatp03_asa_foco_tab_y_opciones(tmp_path):
         "finTabNativo": True, "asaRatonActiva": True,
         "asaRatonTrayectoria": True,
     }
+
+
+# BL-LECUX7 (#1364): doble página estable. Arnés con cargas de imagen simuladas: asignar `src`
+# encola un `load` con las dimensiones de esa página (vertical 600×900, apaisada 1200×900);
+# `drenar` despacha la cola y, si no se vacía antes de TOPE eventos, el lector está en bucle.
+# Así la prueba reproduce el mecanismo del fallo sin navegador.
+HARNESS_DOBLE = r'''
+const fs = require("fs");
+const vm = require("vm");
+const js = fs.readFileSync(process.argv[2], "utf8");
+const op = JSON.parse(process.argv[3]);
+const TOPE = 100;
+const cola = [];
+const apaisadas = new Set(op.apaisadas || []);
+function E(id) {
+  this.id = id; this.dataset = {}; this.attrs = {}; this.listeners = {};
+  this.hidden = false; this.disabled = false; this.complete = true;
+  this.naturalWidth = 0; this.naturalHeight = 0; this.textContent = ""; this.style = {};
+  this._src = null; this.clientWidth = 1000; this.clientHeight = 800;
+}
+Object.defineProperty(E.prototype, "src", {
+  get() { return this._src; },
+  set(v) {
+    this._src = v; this.complete = false;
+    if (this.cargable && v && !(this.precarga && op.precargaSinCarga)) cola.push({ el: this, src: v });
+  },
+});
+E.prototype.contains = function (other) { return other === this || other?.parent === this; };
+E.prototype.closest = function () { return this.interactivo ? this : null; };
+E.prototype.querySelector = function () { return this.control; };
+E.prototype.appendChild = function (hijo) { (this.hijos ||= []).push(hijo); };
+E.prototype.addEventListener = function (t, f) { (this.listeners[t] ||= []).push(f); };
+E.prototype.setAttribute = function (k, v) { if (k === "src") this.src = String(v); else this.attrs[k] = String(v); };
+E.prototype.getAttribute = function (k) { return k === "src" ? this._src : (this.attrs[k] ?? null); };
+E.prototype.removeAttribute = function (k) { if (k === "src") this._src = null; else delete this.attrs[k]; };
+const numero = (src) => { const m = /\/p\/(\d+)$/.exec(src || ""); return m ? Number(m[1]) : null; };
+const cargar = (el) => {
+  const n = numero(el._src);
+  const ancha = apaisadas.has(n);
+  el.naturalWidth = ancha ? 1200 : 600; el.naturalHeight = 900; el.complete = true;
+  (el.listeners.load || []).forEach((f) => f({ target: el }));
+  if (typeof el.onload === "function") el.onload({ target: el });
+};
+
+const total = op.total || 10;
+const pagina = op.pagina || 1;
+const els = {};
+const posts = [];
+const root = new E("root");
+root.dataset = { total: String(total), pagina: String(pagina), sentido: op.sentido || "ltr",
+  paginaUrl: "/p/", progresoUrl: "/prog", sentidoUrl: "/sent", volver: "/volver" };
+const modos = ["ancho", "pantalla", "doble"].map((m) => { const b = new E(m); b.dataset.modo = m; return b; });
+const doc = {
+  querySelector: (sel) => (sel === "[data-lector]" ? root : null),
+  querySelectorAll: (sel) => (sel === "button[data-modo]" ? modos : []),
+  getElementById: (id) => (els[id] ||= new E(id)),
+  createElement: (tag) => new E(tag),
+  addEventListener: (t, f) => { (doc.listeners[t] ||= []).push(f); },
+  listeners: {}, documentElement: new E("html"), fullscreenElement: null, body: new E("body"),
+  activeElement: undefined,
+};
+const get = doc.getElementById;
+get("fin").hidden = true;
+get("lector-menu").hidden = true;
+get("lector-pagina-b").hidden = true;
+const lienzo = get("lector-lienzo");
+lienzo.focus = () => { doc.activeElement = lienzo; };
+lienzo.getBoundingClientRect = () => ({ left: 0, width: 1000 });
+get("fin").getBoundingClientRect = () => ({ left: 0, width: 1000 });
+for (const id of ["fin-titulo", "fin-quedarme"]) {
+  get(id).focus = () => { doc.activeElement = get(id); };
+  get(id).parent = get("fin");
+}
+const imagen = get("lector-pagina");
+const imagenB = get("lector-pagina-b");
+imagen.cargable = true; imagenB.cargable = true;
+// Como el servidor: la imagen A llega con la página guardada y el navegador la carga.
+imagen.src = "/p/" + pagina;
+function Image() { const e = new E("precarga"); e.cargable = true; e.precarga = true; return e; }
+const almacen = { getItem: (k) => (k === "zascarr.lector.modo" ? (op.modo || "doble") : null),
+                  setItem: () => {}, removeItem: () => {} };
+const sandbox = {
+  document: doc, Image,
+  window: { localStorage: almacen, location: { assign: () => {} }, addEventListener: () => {} },
+  URLSearchParams,
+  fetch: (url, init) => {
+    if (url === "/prog") posts.push(Object.fromEntries(new URLSearchParams(String(init?.body || ""))));
+    return Promise.resolve({ ok: true });
+  },
+  HTMLInputElement: function () {}, HTMLTextAreaElement: function () {}, console,
+};
+vm.createContext(sandbox);
+vm.runInContext(js, sandbox);
+
+const vista = () => {
+  const a = numero(imagen._src);
+  const b = imagenB.hidden ? null : numero(imagenB._src);
+  return b ? `${a}+${b}` : String(a);
+};
+const drenar = (vistas) => {
+  let eventos = 0;
+  while (cola.length && eventos < TOPE) {
+    const { el, src } = cola.shift();
+    if (el._src !== src) continue;  // el navegador cancela la carga de un src sustituido
+    eventos += 1;
+    cargar(el);
+    const v = vista();
+    if (vistas[vistas.length - 1] !== v) vistas.push(v);
+  }
+  return { eventos, bucle: cola.length > 0 };
+};
+const tecla = (key, target) => (doc.listeners.keydown || []).forEach((f) => f({
+  key, target: target || lienzo, preventDefault: () => {}, shiftKey: false }));
+const rtl = (op.sentido || "ltr") === "rtl";
+const acciones = {
+  nada: () => {},
+  avanzar: () => tecla(rtl ? "ArrowLeft" : "ArrowRight"),
+  retroceder: () => tecla(rtl ? "ArrowRight" : "ArrowLeft"),
+  inicio: () => tecla("Home"),
+  fin: () => tecla("End"),
+  desplazar: () => (get("lector-desplazar").listeners.click || []).forEach((f) => f({})),
+  pantalla: () => (modos[1].listeners.click || []).forEach((f) => f({})),
+  doble: () => (modos[2].listeners.click || []).forEach((f) => f({})),
+  quedarme: () => (get("fin-quedarme").listeners.click || []).forEach((f) => f({})),
+  // Un `load` repetido de la página A ya cargada (el navegador lo emite, p. ej., al reasignar).
+  recargar: () => { cargar(imagen); },
+};
+const traza = [];
+for (const nombre of ["nada", ...(op.acciones || [])]) {
+  const antesPosts = posts.length;
+  const vistas = [];
+  acciones[nombre]();
+  vistas.push(vista());
+  const { eventos, bucle } = drenar(vistas);
+  traza.push({ accion: nombre, vista: vista(), vistas, eventos, bucle,
+    pagina: root.dataset.pagina, contador: get("lector-contador").textContent,
+    fin: get("fin").hidden === false, posts: posts.slice(antesPosts) });
+}
+process.stdout.write(JSON.stringify(traza));
+'''
+
+
+def _doble(tmp_path, **op):
+    """Ejecuta el arnés de doble página y devuelve la traza (una entrada por acción)."""
+    harness = tmp_path / "harness-doble.js"
+    harness.write_text(HARNESS_DOBLE, encoding="utf-8")
+    r = subprocess.run(["node", str(harness), str(JS), json.dumps(op)], capture_output=True,
+                       text=True, timeout=30, check=True)
+    return json.loads(r.stdout)
+
+
+def _recorrido(traza):
+    """Las vistas al final de cada acción que cambia de página, sin repetir la última."""
+    vistas = []
+    for paso in traza:
+        if not vistas or vistas[-1] != paso["vista"]:
+            vistas.append(paso["vista"])
+    return vistas
+
+
+def _sin_bucle(traza):
+    return [p for p in traza if p["bucle"]] == []
+
+
+requiere_node = pytest.mark.skipif(shutil.which("node") is None, reason="requiere Node para ejecutar el JS")
+
+# §2.3 de la especificación: vistas al avanzar desde la 1 con todas las formas ya conocidas.
+EJEMPLOS_NORMATIVOS = [
+    (10, [], 0, "1 · 2+3 · 4+5 · 6+7 · 8+9 · 10"),
+    (10, [4], 0, "1 · 2+3 · 4 · 5+6 · 7+8 · 9+10"),
+    (10, [5], 0, "1 · 2+3 · 4 · 5 · 6+7 · 8+9 · 10"),
+    (10, [3], 0, "1 · 2 · 3 · 4+5 · 6+7 · 8+9 · 10"),
+    (10, [2], 0, "1 · 2 · 3+4 · 5+6 · 7+8 · 9+10"),
+    (10, [10], 0, "1 · 2+3 · 4+5 · 6+7 · 8+9 · 10"),
+    (10, [4, 5], 0, "1 · 2+3 · 4 · 5 · 6+7 · 8+9 · 10"),
+    (10, [], 1, "1 · 2 · 3+4 · 5+6 · 7+8 · 9+10"),
+    (1, [], 0, "1"),
+    (2, [], 0, "1 · 2"),
+    (3, [], 0, "1 · 2+3"),
+]
+
+
+@requiere_node
+@pytest.mark.parametrize(("total", "apaisadas", "desplazamiento", "esperado"), EJEMPLOS_NORMATIVOS)
+def test_doble_pagina_vistas_de_los_ejemplos_normativos(tmp_path, total, apaisadas, desplazamiento, esperado):
+    """CA-1, CA-3–CA-5, CA-8, CA-15: una pasada hacia atrás desde la última aprende todas las formas
+    (sin abrir la página de fin, que bloquearía Inicio); la pasada hacia delante desde la 1 es la que vale."""
+    n = len(esperado.split(" · "))
+    acciones = ["retroceder"] * total + (["desplazar"] if desplazamiento else []) + ["avanzar"] * (n - 1)
+    traza = _doble(tmp_path, total=total, pagina=total, apaisadas=apaisadas, acciones=acciones)
+    segunda = traza[total + desplazamiento:]
+    assert _sin_bucle(traza)
+    assert " · ".join(p["vista"] for p in segunda) == esperado
+
+
+@requiere_node
+def test_doble_pagina_apaisada_impar_no_reempareja_en_bucle(tmp_path):
+    """CA-1, regresión del fallo: la apaisada en la 5 dejaba la 6 alternando con 5+6 sin fin."""
+    traza = _doble(tmp_path, total=10, apaisadas=[5], acciones=["avanzar"] * 6)
+    assert _sin_bucle(traza), [p["accion"] for p in traza if p["bucle"]]
+    assert all(p["eventos"] <= 10 for p in traza)
+    assert [p["vista"] for p in traza] == ["1", "2+3", "4", "5", "6+7", "8+9", "10"]
+
+
+@requiere_node
+def test_doble_pagina_retroceder_por_apaisada_impar_no_entra_en_bucle(tmp_path):
+    """CA-2 (revisión R1): abriendo en la 10 sin formas conocidas, retroceder no se salta la 5."""
+    traza = _doble(tmp_path, total=10, pagina=10, apaisadas=[5], acciones=["retroceder"] * 6)
+    assert _sin_bucle(traza)
+    assert [p["vista"] for p in traza] == ["10", "8+9", "6+7", "5", "4", "2+3", "1"]
+
+
+@requiere_node
+def test_doble_pagina_apaisada_en_tercera_no_entra_en_bucle(tmp_path):
+    """CA-3."""
+    traza = _doble(tmp_path, total=10, apaisadas=[3], acciones=["avanzar"] * 6)
+    assert _sin_bucle(traza)
+    assert [p["vista"] for p in traza] == ["1", "2", "3", "4+5", "6+7", "8+9", "10"]
+
+
+@requiere_node
+def test_doble_pagina_apaisada_par_va_sola(tmp_path):
+    """CA-4."""
+    traza = _doble(tmp_path, total=10, apaisadas=[4], acciones=["avanzar"] * 5)
+    assert _sin_bucle(traza)
+    assert [p["vista"] for p in traza] == ["1", "2+3", "4", "5+6", "7+8", "9+10"]
+
+
+@requiere_node
+def test_doble_pagina_portada_va_sola(tmp_path):
+    """CA-5: en «Doble», la página 1 se ve sola y el contador lo dice."""
+    traza = _doble(tmp_path, total=10)
+    assert traza[0]["vista"] == "1"
+    assert traza[0]["contador"] == "Página 1 de 10"
+    assert traza[0]["pagina"] == "1"
+
+
+@requiere_node
+def test_doble_pagina_forma_nueva_repinta_una_sola_vez(tmp_path):
+    """CA-6: sin precarga útil, 6+7 pasa a 6 cuando la 7 resulta apaisada, una vez; luego va la 7."""
+    traza = _doble(tmp_path, total=10, apaisadas=[7], precargaSinCarga=True, acciones=["avanzar"] * 4)
+    assert _sin_bucle(traza)
+    paso = traza[3]
+    assert paso["vistas"] == ["6+7", "6"]
+    assert paso["vista"] == "6" and paso["contador"] == "Página 6 de 10"
+    assert traza[4]["vista"] == "7"
+
+
+@requiere_node
+def test_doble_pagina_load_de_pagina_conocida_no_cambia_nada(tmp_path):
+    """CA-7: un `load` repetido de una página ya conocida no cambia la vista ni pide ni guarda."""
+    traza = _doble(tmp_path, total=10, apaisadas=[5], acciones=["avanzar", "avanzar", "recargar", "recargar"])
+    assert _sin_bucle(traza)
+    for paso in traza[3:]:
+        assert paso["vistas"] == ["4"] and paso["eventos"] == 0 and paso["posts"] == []
+
+
+@requiere_node
+def test_doble_pagina_desplazar_alterna_y_vuelve(tmp_path):
+    """CA-8: 2+3 pasa a 2 sola, las siguientes son 3+4 y 5+6; al volver a pulsar, regresa a 2+3."""
+    traza = _doble(tmp_path, total=10, acciones=["avanzar", "desplazar", "avanzar", "avanzar",
+                                                   "inicio", "avanzar", "desplazar"])
+    assert _sin_bucle(traza)
+    assert [p["vista"] for p in traza[1:5]] == ["2+3", "2", "3+4", "5+6"]
+    assert traza[-1]["vista"] == "2+3"
+
+
+@requiere_node
+def test_doble_pagina_abre_en_la_vista_que_contiene_el_progreso(tmp_path):
+    """CA-9: con el progreso en la 3 se abre en 2+3 y `data-pagina` es 2."""
+    traza = _doble(tmp_path, total=10, pagina=3)
+    assert traza[0]["vista"] == "2+3"
+    assert traza[0]["pagina"] == "2"
+    assert traza[0]["contador"] == "Páginas 2–3 de 10"
+
+
+@requiere_node
+def test_doble_pagina_inicio_y_fin(tmp_path):
+    """CA-10: Fin muestra la vista con la última página; Inicio, la portada sola."""
+    traza = _doble(tmp_path, total=9, pagina=4, acciones=["fin", "inicio"])
+    assert _sin_bucle(traza)
+    assert traza[1]["vista"] == "8+9"
+    assert traza[2]["vista"] == "1"
+
+
+@requiere_node
+def test_doble_pagina_ultima_vista_abre_la_pagina_de_fin(tmp_path):
+    """CA-11: avanzar en la vista con la última página abre el fin sin cambiar `data-pagina`."""
+    traza = _doble(tmp_path, total=7, pagina=6, acciones=["avanzar", "quedarme"])
+    assert traza[0]["vista"] == "6+7"
+    assert traza[1]["fin"] is True and traza[1]["pagina"] == "6"
+    assert traza[2]["fin"] is False and traza[2]["vista"] == "6+7" and traza[2]["pagina"] == "6"
+
+
+@requiere_node
+def test_doble_pagina_precarga_aprende_la_forma_de_la_siguiente(tmp_path):
+    """CA-12: la precarga desde 2+3 aprende que la 4 es apaisada; al avanzar, 4 sola sin paso intermedio."""
+    traza = _doble(tmp_path, total=10, apaisadas=[4], acciones=["avanzar", "avanzar"])
+    assert traza[1]["vista"] == "2+3"
+    assert traza[2]["vistas"] == ["4"]
+
+
+@requiere_node
+def test_doble_pagina_repintar_no_guarda_progreso(tmp_path):
+    """CA-13: el re-pintado de CA-6 no envía progreso; el avance, uno, con la página pedida."""
+    traza = _doble(tmp_path, total=10, apaisadas=[7], precargaSinCarga=True, acciones=["avanzar"] * 4)
+    assert traza[0]["posts"] == []
+    assert traza[3]["posts"] == [{"pagina": "6"}]
+
+
+@requiere_node
+def test_doble_pagina_cambiar_de_modo_conserva_las_formas(tmp_path):
+    """CA-14: de 6+7 a «Pantalla» se ve la 6; al volver a «Doble», 6+7 sin paso intermedio."""
+    traza = _doble(tmp_path, total=10, acciones=["avanzar"] * 3 + ["pantalla", "doble"])
+    assert traza[3]["vista"] == "6+7"
+    assert traza[4]["vista"] == "6"
+    assert traza[5]["vistas"] == ["6+7"]
+
+
+@requiere_node
+def test_doble_pagina_rtl_mismas_vistas(tmp_path):
+    """CA-16: en RTL las vistas son las mismas; el orden en pantalla lo invierte el CSS."""
+    traza = _doble(tmp_path, total=10, apaisadas=[5], sentido="rtl", acciones=["avanzar"] * 6)
+    assert _sin_bucle(traza)
+    assert [p["vista"] for p in traza] == ["1", "2+3", "4", "5", "6+7", "8+9", "10"]
