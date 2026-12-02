@@ -203,7 +203,10 @@ reentrada positiva**: quedan bloqueantes.
   destinos verificados.
 - **A2. Estado efectivo incompleto.** La comprobación de systemd no incluye
   trabajos, `is-enabled` ni socket. Una integración ingenua podría devolver
-  `0/sin_cambios` con un trabajo OPS4 vivo o el socket activo.
+  `0/sin_cambios` con un trabajo OPS4 vivo o el socket activo. El prototipo
+  ya ofrece `verify_full_state` (unidad cargada + `verificar_estado`), pero la
+  integración debe usarla de forma obligatoria y probar trabajo vivo y unidad
+  habilitada.
 - **A3. D5 v2 sin escritor y lectores divergentes.** `migracion_ops4` solo
   escribe y lee v1; `preparar` y `archivar` rechazan un v2. El lector v2 del
   prototipo sería un cuarto lector. Hay que unificar v1/v2 en `migracion_ops4`,
