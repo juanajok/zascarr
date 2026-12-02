@@ -43,6 +43,16 @@ if [[ "${ZASCARR_PRUEBAS:-}" == "1" ]]; then
 fi
 
 DRY_RUN=0; YES=0; ACTIVAR=0; SIN_SYSTEMD=0; QUITAR=0; BORRAR_CLAVE=0
+SOLO_MIGRADOR=0
+MODULOS=(protocolo_actualizar_v4_ops4.py verificador_autorizacion_ops4.py
+         registro_repeticiones_ops4.py admision_ops4.py
+         escritor_estado_actualizar_ops4.py ejecutor_ops4.py
+         servicios_ops4.py plan_ops4.py catalogo_ops4.py
+         reentrada_ops4.py manifiesto_ops4.py guarda_ops4.py
+         migracion_ops4.py identidad_ops4.py ficheros_ops4.py
+         render_ops4.py neutralizar_ops4.py sustitucion_ops4.py
+         verificacion_ops4.py systemctl_ops4.py cerrojo_ops4.py
+         archivar_ops4.py)
 for arg in "$@"; do
     case "${arg}" in
         --dry-run) DRY_RUN=1 ;;
@@ -51,6 +61,7 @@ for arg in "$@"; do
         --sin-systemd) SIN_SYSTEMD=1 ;;
         --quitar) QUITAR=1 ;;
         --borrar-clave) BORRAR_CLAVE=1 ;;
+        --solo-migrador) SOLO_MIGRADOR=1 ;;
         -h|--help) sed -n '2,8p' "$0"; exit 0 ;;
         *) echo "Opción desconocida: ${arg}" >&2; exit 2 ;;
     esac
@@ -246,6 +257,23 @@ fi
 say "Repo: ${REPO_DIR}"
 say "Datos OPS4: ${OPS4_DIR}"
 say "Socket auxiliar: ${OPS_DIR}/actualizar.sock"
+if (( SOLO_MIGRADOR )); then
+    run install -d -m 0755 "${DEST_LIB}" "${DEST_SBIN}"
+    copiar "${REPO_DIR}/deploy/ops/zascarr_migrar_ops4.py" \
+        "${DEST_LIB}/zascarr-migrar-ops4" 0755
+    for modulo in "${MODULOS[@]}"; do
+        copiar "${REPO_DIR}/deploy/ops/${modulo}" "${DEST_LIB}/${modulo}" 0644
+    done
+    run ln -sfn "${DEST_LIB}/zascarr-migrar-ops4" "${DEST_SBIN}/zascarr-migrar-ops4"
+    say "Migrador instalado sin tocar artefactos, unidades ni estado."
+    exit 0
+fi
+if [[ -e "${DEST_UNITS}/zascarr-actualizar.service" || -e "${DEST_AUX}" ]]; then
+    echo "Ya hay una generación OPS4 instalada (A o B)." >&2
+    echo "Para entregar el migrador sin tocar artefactos: --solo-migrador." >&2
+    exit 1
+fi
+
 if (( ! YES && ! DRY_RUN )); then
     read -r -p "¿Provisionar OPS4 (sin habilitar la UI)? [s/N] " respuesta
     [[ "${respuesta}" == "s" || "${respuesta}" == "S" ]] || { echo "Cancelado."; exit 1; }
@@ -270,15 +298,7 @@ copiar "${REPO_DIR}/deploy/ops/reabrir_admision_ops4.py" \
     "${DEST_LIB}/zascarr-reabrir-admision-ops4" 0755
 copiar "${REPO_DIR}/deploy/ops/zascarr_migrar_ops4.py" \
     "${DEST_LIB}/zascarr-migrar-ops4" 0755
-for modulo in protocolo_actualizar_v4_ops4.py verificador_autorizacion_ops4.py \
-              registro_repeticiones_ops4.py admision_ops4.py \
-              escritor_estado_actualizar_ops4.py ejecutor_ops4.py \
-              servicios_ops4.py plan_ops4.py catalogo_ops4.py \
-              reentrada_ops4.py manifiesto_ops4.py guarda_ops4.py \
-              migracion_ops4.py \
-              identidad_ops4.py ficheros_ops4.py render_ops4.py \
-              neutralizar_ops4.py sustitucion_ops4.py verificacion_ops4.py \
-              systemctl_ops4.py cerrojo_ops4.py archivar_ops4.py; do
+for modulo in "${MODULOS[@]}"; do
     copiar "${REPO_DIR}/deploy/ops/${modulo}" "${DEST_LIB}/${modulo}" 0644
 done
 # El comando de operador es el nombre fijo de `sbin`; el cuerpo vive en `lib`

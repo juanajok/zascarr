@@ -38,6 +38,29 @@ def ejecutar(tmp_path: Path, *args: str, extra_env: dict | None = None,
     )
 
 
+def test_instalador_no_sobrescribe_generacion_instalada(tmp_path: Path) -> None:
+    units = tmp_path / "units"
+    units.mkdir()
+    (units / "zascarr-actualizar.service").write_text("[Service]\n", encoding="utf-8")
+    r = ejecutar(tmp_path, "--yes", "--sin-systemd")
+    assert r.returncode != 0
+    assert "generación OPS4 instalada" in r.stderr
+    assert (units / "zascarr-actualizar.service").read_text(encoding="utf-8") == "[Service]\n"
+
+
+def test_solo_migrador_entrega_herramientas_sin_artefactos(tmp_path: Path) -> None:
+    units = tmp_path / "units"
+    units.mkdir()
+    (units / "zascarr-actualizar.service").write_text("[Service]\n", encoding="utf-8")
+    r = ejecutar(tmp_path, "--yes", "--sin-systemd", "--solo-migrador")
+    assert r.returncode == 0, r.stderr
+    assert (tmp_path / "lib" / "zascarr-migrar-ops4").is_file()
+    assert (tmp_path / "sbin" / "zascarr-migrar-ops4").is_symlink()
+    assert (tmp_path / "lib" / "guarda_ops4.py").is_file()
+    assert not (tmp_path / "bin" / "actualizar-aux").exists()
+    assert (units / "zascarr-actualizar.service").read_text(encoding="utf-8") == "[Service]\n"
+
+
 def test_instalador_no_escribe_sobre_generacion_viva(tmp_path: Path) -> None:
     ops4 = tmp_path / "data" / "ops4"
     ops4.mkdir(parents=True, mode=0o700)
@@ -171,14 +194,14 @@ def test_unidad_instalada_sustituye_grupo_sin_activar(tmp_path: Path) -> None:
     assert "[Install]" not in unidad
 
 
-def test_idempotente_conserva_la_clave(tmp_path: Path) -> None:
+def test_no_reinstala_sobre_b_y_conserva_la_clave(tmp_path: Path) -> None:
     assert ejecutar(tmp_path, "--yes", "--sin-systemd").returncode == 0
     key = tmp_path / "data" / "ops" / "actualizar.key"
     antes = hashlib.sha256(key.read_bytes()).hexdigest()
     r = ejecutar(tmp_path, "--yes", "--sin-systemd")
-    assert r.returncode == 0
+    assert r.returncode != 0
+    assert "generación OPS4 instalada" in r.stderr
     assert hashlib.sha256(key.read_bytes()).hexdigest() == antes
-    assert "Clave existente" in r.stdout
 
 
 def test_dry_run_no_escribe(tmp_path: Path) -> None:
