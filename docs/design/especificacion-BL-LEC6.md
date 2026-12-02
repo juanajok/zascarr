@@ -3,6 +3,9 @@
 > **Estado: APROBADA por el PO el 2026-12-02** (D1–D4 del [ADR 0028](../adr/0028-segundo-lector-de-rar-con-libarchive.md),
 > tal como se recomendaban). Siguiente paso SDD + TDD (CLAUDE.md §9): commit `test:` con las pruebas de §7.1 en
 > rojo. **La fusión espera el dictamen de SecOps** (puerta P1) sobre el SHA final.
+> **Revisión 2 (2026-12-02)** tras el dictamen **NO APTO** de SecOps sobre `338b7d21` (H1–H3): **C2** la decide el PO
+> (interruptor **apagado** por defecto hasta que Debian corrija CVE-2026-14164, nueva D4); **C1** y **C3** son
+> condiciones de SecOps y entran como R15 y R14. Cambios marcados «rev. 2». Vuelve a SecOps con el SHA nuevo.
 > **Base contrastada:** `origin/main` = `7f7ac481` (2026-12-02); la Pi corre `6f6f82d7`, sin diferencias en
 > `utils/lector_rar.py`, `services/cache_lectura.py` ni `services/lector.py`.
 > **Origen:** AIDP 18–21 no se abren en el lector y sí en Perfect Viewer (diagnóstico del 2026-12-02 en el ADR 0028).
@@ -24,7 +27,9 @@ encierro y se acepta **solo** si cada imagen cuadra con el listado de `lsar`. Lo
 | RAR 5 sólido (`solido_rar5.cbr`) | `ilegible` (limitación AC-07) | se lee con `bsdtar` (D3) |
 | Cifrado, multivolumen, demasiado grande, tiempo, ocupado | su motivo | **igual**, sin segundo intento |
 | Enlace o nombre inseguro en el listado | `ilegible` antes de extraer | **igual**, sin segundo intento |
-| `bsdtar` ausente o interruptor apagado | — | igual que hoy |
+| `bsdtar` ausente o interruptor apagado (**por defecto**, rev. 2) | — | igual que hoy |
+| `bsdtar` lo identifica como algo que no es RAR (p. ej. RAR con un ZIP pegado; rev. 2) | — | `ilegible` |
+| Un directorio del archivo trae modo 000 (rev. 2) | — | el temporal se borra entero |
 | Falla también `bsdtar` | — | `ilegible`, mismo texto de hoy |
 
 ---
@@ -35,7 +40,10 @@ encierro y se acepta **solo** si cada imagen cuadra con el listado de `lsar`. Lo
 
 - `src/zascarr/utils/lector_rar.py`: segundo intento en `extraer_completo`, `leer_entrada` y `extraer_entrada_a`;
   `libarchive_disponible()`; verificación por entrada.
-- `src/zascarr/config.py`: `lector_rar_libarchive_enabled: bool = True` (D4).
+- `src/zascarr/config.py`: `lector_rar_libarchive_enabled: bool = False` (D4, rev. 2); `docker-compose.yml` con
+  `:-false`; `.env.example` comentada con `false`.
+- Rev. 2: `utils/lector_rar.py::borrar_arbol` y su uso en `carpeta_temporal`, `services/cache_lectura.py` (cuota,
+  publicación, trabajo y `barrer_temporales`) y `utils/portada_rar.py::barrer_temporales` (R15).
 - `src/zascarr/utils/portada_rar.py`: `CONTRATO_PORTADA_RAR = 2`.
 - `Dockerfile` (etapa `runtime`): `libarchive-tools`. `scripts/comprobar_imagen_rar.py`: versión y lectura con
   `bsdtar`. `.env.example`: la variable nueva, comentada.
@@ -87,7 +95,9 @@ encierro y se acepta **solo** si cada imagen cuadra con el listado de `lsar`. Lo
 ## 4. Decisiones (ADR 0028, aprobadas por el PO el 2026-12-02)
 
 - **D1** segundo intento (opción A). **D2** en los tres caminos. **D3** se retira la limitación AC-07.
-  **D4** interruptor propio `LECTOR_RAR_LIBARCHIVE_ENABLED`, `true` por defecto.
+  **D4 (rev. 2, PO 2026-12-02)** interruptor propio `LECTOR_RAR_LIBARCHIVE_ENABLED`, **`false` por defecto** mientras
+  la libarchive de trixie tenga CVE-2026-14164 sin corregir (ADR 0028). Encenderlo es aceptar ese riesgo (y el de
+  todos los formatos que libarchive analiza antes de que R14 rechace el resultado); lo hace el operador a sabiendas.
 - Si el código diverge de esta especificación, se cambia primero la especificación, con revisión.
 
 ---
@@ -115,8 +125,8 @@ encierro y se acepta **solo** si cada imagen cuadra con el listado de `lsar`. Lo
 - **R5.** El segundo lector DEBE ejecutarse con `_ejecutar` (o `_ejecutar_con_turno` dentro de `turno()`): sin
   shell, ruta absoluta de `bsdtar`, entorno mínimo, grupo propio, los **mismos** tiempo, RSS, salida y bytes
   escritos que el intento de `unar` al que sustituye, y argumentos fijos
-  `-x -f <ruta> -C <carpeta> --no-same-owner --no-same-permissions --no-xattrs --no-acls --no-fflags`. NO DEBE
-  usar `-P`, `--insecure` ni `-s`.
+  `-x -vvv -f <ruta> -C <carpeta> --no-same-owner --no-same-permissions --no-xattrs --no-acls --no-fflags` (`-vvv`
+  por R14, rev. 2). NO DEBE usar `-P`, `--insecure` ni `-s`.
 - **R6.** El segundo intento DEBE escribir en una carpeta **nueva y vacía** (0700) dentro del temporal del
   llamador, nunca en la que dejó `unar`, y lo de `unar` DEBE borrarse antes de devolver.
 - **R7.** Para **una entrada** (`leer_entrada`, `extraer_entrada_a`), el argumento final DEBE ser `--` seguido
@@ -140,6 +150,32 @@ encierro y se acepta **solo** si cada imagen cuadra con el listado de `lsar`. Lo
 - **R12.** `CONTRATO_PORTADA_RAR` DEBE valer 2: las marcas escritas con el contrato 1 dejan de valer y esas
   portadas se reintentan una vez.
 - **R13.** NO DEBE cambiar ningún texto visible, endpoint, tabla ni migración.
+
+### 5.4 Revisión 2 (dictamen de SecOps sobre `338b7d21`)
+
+- **R14 (C3, H3).** `bsdtar` 3.7.4 no permite fijar el formato de lectura: decide por su cuenta (un RAR con un ZIP
+  pegado lo lee como ZIP; una firma RAR con cabecera tar, como tar). El sistema DEBE exigir que la salida estándar de
+  `bsdtar` sea **exactamente** una línea `Archive Format: RAR,  Compression: none` o
+  `Archive Format: RAR5,  Compression: none` (la que imprime con `-vvv`); cualquier otra salida, o ninguna, DEBE dar
+  `ILEGIBLE` aunque el código sea 0, **antes** de verificar contra el listado. La salida de error no se interpreta
+  (lleva los nombres de las entradas, ya escapados por `bsdtar`; un nombre no puede fingir la línea porque va por
+  otro flujo). Es una defensa de lógica: el analizador del otro formato ya ha corrido, por eso el riesgo aceptado al
+  encender el interruptor cubre todos los formatos de libarchive.
+  *Nota para SecOps:* `-vvv` hace que `bsdtar` liste cada entrada con `list_item_verbose` (la función de
+  CVE-2025-25724, vulnerable en trixie). Esa CVE necesita una configuración regional con fechas largas; el entorno del
+  subproceso es fijo (`LANG=C.UTF-8`, sin `LC_*`), donde la fecha cabe de sobra. Se pide su dictamen expreso.
+- **R15 (C1, H1).** Tras **cada** ejecución de `bsdtar` (bien, mal, tiempo o tope), el sistema DEBE devolver al
+  usuario `u+rwx` en todos los directorios y `u+rw` en todos los ficheros regulares de su carpeta, sin seguir enlaces
+  (`lstat`), antes de verificar o borrar. Además, todo borrado de temporales del lector DEBE hacerse con
+  `borrar_arbol(ruta)` (mismos permisos y luego borrar; nunca lanza): `carpeta_temporal`, los borrados internos de
+  `lector_rar`, `cache_lectura` (cuota, publicación, trabajo y `barrer_temporales`) y
+  `portada_rar.barrer_temporales`. Así un residuo antiguo también se limpia al arrancar.
+- **R16 (C2, H2).** `lector_rar_libarchive_enabled` DEBE valer `False` por defecto (`config.py`,
+  `docker-compose.yml` con `:-false`, `.env.example` comentado con `false`).
+- **R17 (I3).** `scripts/comprobar_imagen_rar.py` DEBE exigir la revisión exacta de Debian de `libarchive-tools` y
+  `libarchive13t64` (`3.7.4-4+deb13u1`), comprobar que **con el valor por defecto** `solido_rar5.cbr` no se lee
+  (`ilegible`, sin `bsdtar`) y que **con el interruptor encendido** sí, y pasar los siete hostiles y un RAR con un ZIP
+  pegado por el segundo lector.
 
 ---
 
@@ -168,6 +204,12 @@ encierro y se acepta **solo** si cada imagen cuadra con el listado de `lsar`. Lo
   (`conversion_cbr.construir_cbz`, página a página con `leer_entrada`), entonces solo esas páginas pasan por
   `bsdtar`, el CBZ tiene todas las páginas, y su manifiesto (tamaño, CRC32 y SHA-256) coincide con el listado.
   Si `bsdtar` tampoco puede, la conversión se bloquea con `ILEGIBLE` como hoy, sin tocar el original.
+- **CA13** (R14). Dado un RAR que `lsar` lista y `unar` no extrae, con un ZIP pegado cuyas páginas **cuadran** con el
+  listado, cuando lo intenta el segundo lector, entonces `ILEGIBLE` (sin R14 saldría la portada, sacada del ZIP).
+- **CA14** (R15). Dado un RAR 4 con un directorio en modo 000, cuando se prepara para leer, se pide su portada o se
+  barren los temporales, entonces no queda nada en el temporal y la cuota cuadra con lo que hay en disco.
+- **CA15** (R16). Dada una instalación sin la variable, cuando `unar` falla por `ilegible`, entonces no se llama a
+  `bsdtar`.
 
 ---
 
@@ -200,6 +242,21 @@ encierro y se acepta **solo** si cada imagen cuadra con el listado de `lsar`. Lo
 | `test_rar_real_entrada_con_comodines_por_el_segundo_lector` | CA7 | real |
 | `test_rar_real_hostiles_por_el_segundo_lector_no_escriben_fuera` (los siete) | CA8 | real |
 | `scripts/comprobar_imagen_rar.py`: `bsdtar` 3.7.4 presente; `solido_rar5` legible; hostiles por el segundo lector | CA8, CA11 | imagen |
+| *Rev. 2:* | | |
+| `test_segundo_lector_rechaza_un_formato_que_no_es_rar` (parametrizada: ZIP, tar, sin línea, dos líneas) | CA13 | falso |
+| `test_segundo_lector_acepta_rar_y_rar5` | R14 | falso |
+| `test_segundo_lector_pide_el_formato_con_vvv` | R5, R14 | falso |
+| `test_segundo_lector_devuelve_permisos_antes_de_borrar` (`bsdtar` falso que deja un directorio en 000) | CA14 | falso |
+| `test_borrar_arbol_borra_directorios_sin_permisos_y_no_sigue_enlaces` | R15 | unidad |
+| `test_barrer_temporales_de_cache_borra_un_residuo_en_000` / `test_barrer_temporales_de_portada_borra_un_residuo_en_000` | R15 | unidad |
+| `test_interruptor_apagado_por_defecto` (sustituye a la que exigía `True`) y `test_compose_apaga_libarchive_por_defecto` | CA15 | unidad |
+| `test_rar_real_rar_con_zip_pegado_es_ilegible` | CA13 | real |
+| `test_rar_real_directorio_000_no_deja_residuos` (lector, portada y conversión) | CA14 | real |
+| `test_rar_real_hostiles_por_el_segundo_lector_en_extraer_completo` (los siete) | CA8 | real |
+| `test_rar_real_sin_interruptor_el_rar5_solido_no_se_lee` | CA15 | real |
+| `scripts/comprobar_imagen_rar.py`: revisión exacta, interruptor por defecto y encendido, políglota ZIP | R17 | imagen |
+
+Las pruebas «real» del segundo lector encienden el interruptor con una *fixture* (`libarchive_encendido`).
 
 Las pruebas «real» se saltan solas sin `unar`/`bsdtar`, y `scripts/ci_rar_real.py` falla si alguna se salta en
 la CI (como hoy).
@@ -229,8 +286,10 @@ mismo mecanismo (mismo error de `unar`) y se deja dicho en `LEEME.md`.
 
 ## 9. Riesgos y puertas
 
-- **P1 (SecOps):** vulnerabilidades de libarchive 3.7.4 en trixie revisadas en el *tracker* de Debian, y
-  dictamen sobre el **SHA final** de la PR.
+- **P1 (SecOps):** vulnerabilidades de libarchive 3.7.4 en trixie revisadas en el *tracker* de Debian (hecho el
+  2026-12-02: tabla en el ADR 0028), y dictamen sobre el **SHA final** de la PR.
+- **Rev. 2:** M1–M3 exigen **encender** el interruptor en la Pi, lo que es aceptar el riesgo de la tabla de CVE del
+  ADR 0028; es decisión del PO/operador y no forma parte del despliegue por defecto.
 - **P2:** arm64 en la CI de imagen (la medición de este documento es amd64).
 - **P3:** M1–M4 en la Pi antes de dar la historia por hecha.
 - **Riesgo:** un archivo hostil puede forzar el segundo lector a propósito (ADR 0028, «Qué NO cubre»).

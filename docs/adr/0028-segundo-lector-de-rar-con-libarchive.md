@@ -1,8 +1,9 @@
 # ADR 0028: Segundo lector de RAR con libarchive (`bsdtar`) cuando `unar` no puede
 
-- Estado: **Aprobado por el PO** · 2026-12-02 (D1–D4 tal como se recomiendan, § «Decisiones del PO»).
-  **Pendiente del dictamen de SecOps** (cambia la herramienta que procesa archivos llegados por P2P; CLAUDE.md §5):
-  no se fusiona código de BL-LEC6 sin él.
+- Estado: **Aprobado por el PO** · 2026-12-02 (D1–D4, § «Decisiones del PO»). **Revisión 2** el mismo día tras el
+  dictamen **NO APTO** de SecOps sobre `338b7d21`: interruptor **apagado** por defecto (D4 cambia), solo formato RAR
+  (punto 7) y permisos antes de borrar (punto 8). **Pendiente del dictamen de SecOps** sobre el SHA nuevo
+  (CLAUDE.md §5): no se fusiona código de BL-LEC6 sin él.
 - **Revisa** el ADR 0015 (lector de RAR con `unar`): lo amplía, no lo deroga. Todo lo que el 0015 exige a `unar`
   se exige igual al segundo lector.
 - Relacionado: `docs/design/especificacion-BL-LEC6.md` (contrato y pruebas), `especificacion-BL-PORT3.md`,
@@ -62,8 +63,8 @@ nombres, topes). Contrato completo en la especificación BL-LEC6. Puntos que fij
 
 1. **Mismo encierro que `unar`** (ADR 0015 §1): `_ejecutar` sin shell, ruta absoluta, entorno mínimo, grupo de
    procesos propio, tiempo, RSS (128 MiB), salida y bytes escritos acotados, **el mismo turno único** (no hay dos
-   descompresores a la vez), carpeta temporal nueva y vacía. Además, opciones fijas: `--no-same-owner
-   --no-same-permissions --no-xattrs --no-acls --no-fflags`; **nunca** `-P` ni `--insecure`.
+   descompresores a la vez), carpeta temporal nueva y vacía. Además, opciones fijas: `-vvv --no-same-owner
+   --no-same-permissions --no-xattrs --no-acls --no-fflags`; **nunca** `-P`, `--insecure` ni `-s`.
 2. **El listado sigue siendo de `lsar`.** `bsdtar` no decide qué hay en el archivo: lo que extrae se compara
    **entrada a entrada** con el listado (nombre, tamaño y CRC32 cuando lo haya). Lo que no cuadre es `ilegible`.
    Un código 0 de `bsdtar` no prueba nada (con `tamano_mentira` sale 0).
@@ -71,31 +72,61 @@ nombres, topes). Contrato completo en la especificación BL-LEC6. Puntos que fij
    `paquete` y los rechazos de las comprobaciones previas (enlace, nombre inseguro) **no** dan segundo intento.
 4. **Opcional en tiempo de ejecución, obligatorio en la imagen.** Si `bsdtar` no está, todo se comporta como
    hoy (un aviso único en el registro, sin rutas). La CI exige `bsdtar` 3.7.4 en la imagen final.
-5. **Interruptor propio:** `LECTOR_RAR_LIBARCHIVE_ENABLED` (solo en `config.py`, `true` por defecto). Apagado =
-   comportamiento actual, sin reconstruir la imagen. `LECTOR_RAR_ENABLED=false` sigue apagándolo todo.
+5. **Interruptor propio:** `LECTOR_RAR_LIBARCHIVE_ENABLED` (solo en `config.py`; **`false` por defecto** desde la
+   revisión 2, ver «Riesgo aceptado»). Apagado = comportamiento del ADR 0015, sin reconstruir la imagen.
+   `LECTOR_RAR_ENABLED=false` sigue apagándolo todo.
 6. **Marcas de portada:** se sube `CONTRATO_PORTADA_RAR` a 2 para que las portadas marcadas como fallidas se
    reintenten una vez con el segundo lector (`portada_rar.py` ya prevé subirlo «si cambia la herramienta»).
+7. **Solo formato RAR** (revisión 2, H3 de SecOps). `bsdtar` 3.7.4 no deja fijar el formato de lectura y lo
+   decide él: un RAR con un ZIP pegado lo lee como ZIP. Con `-vvv` imprime por la salida estándar
+   `Archive Format: …`; se exige exactamente `RAR` o `RAR5` (y `Compression: none`) o el resultado es `ilegible`.
+   Es una defensa de lógica: el analizador del otro formato ya ha corrido.
+8. **Permisos antes de borrar** (revisión 2, H1 de SecOps). libarchive aplica el modo de los directorios del archivo
+   al terminar aunque se pida `--no-same-permissions`; un directorio en modo 000 hacía que `rmtree` fallara en
+   silencio y dejara residuos fuera de la cuota. Tras cada `bsdtar` se devuelve `u+rwx` a los directorios, y todos
+   los borrados de temporales del lector y sus barridos al arrancar usan `borrar_arbol`.
 
 ## Qué NO cubre (riesgo residual que se pide aceptar)
 
 - **Superficie nueva:** libarchive es otro analizador en C de archivos llegados por P2P, con el **mismo usuario y
-  contenedor** que la app (igual que `unar`, ADR 0015). Su lector de RAR/RAR 5 ha tenido vulnerabilidades
-  públicas en 2024–2025; **SecOps debe comprobar en el *tracker* de seguridad de Debian que `3.7.4-4+deb13u1`
-  las lleva corregidas** antes de aceptar. Este ADR no lo afirma.
+  contenedor** que la app (igual que `unar`, ADR 0015).
+- **CVE abiertas en `3.7.4-4+deb13u1`** (*tracker* de Debian consultado por SecOps el 2026-12-02):
+
+  | CVE | Qué es | Trixie | ¿Se alcanza desde el lector? |
+  |---|---|---|---|
+  | CVE-2026-14164 | lector RAR 5, doble liberación | **vulnerable** (`no-dsa`, menor); corregida en 3.8.8-1 (sid) | **sí**, a voluntad con un archivo hostil |
+  | CVE-2026-15028 | tar PAX, desbordamiento de montón | **vulnerable** (`no-dsa`, menor) | posible con un políglota; el punto 7 rechaza el resultado, no evita el análisis |
+  | CVE-2025-25724 | `list_item_verbose`, retorno de `strftime` sin comprobar | vulnerable | `-vvv` (punto 7) pasa por esa función; requiere una configuración regional con fechas largas y el subproceso usa `LANG=C.UTF-8` fijo. Pendiente del dictamen de SecOps |
+  | CVE-2025-60753 | opción `-s` | vulnerable | no (no se usa `-s`) |
+  | CVE-2026-5745 | NULL al leer ACL en texto | vulnerable, «unimportant» | solo caída del subproceso |
+  | CVE-2026-17591, CVE-2026-16517 | API `mac_metadata`, escritor ZIP | vulnerable | no (hipótesis razonada de SecOps) |
+  | CVE-2024-20696, -26256, -48957, -48958; CVE-2025-5914 a -5918; CVE-2026-4111, -4424, -4426, -5121 | — | corregidas | — |
+
+- **Riesgo aceptado (decisión del PO, revisión 2):** **no** se acepta CVE-2026-14164 por defecto. El interruptor
+  viene **apagado** hasta que trixie publique la corrección; mientras tanto, encenderlo en una instalación es
+  aceptar a sabiendas ese riesgo **y el de todos los formatos que libarchive analiza** (no solo RAR), con el mismo
+  usuario que la app. Efecto esperable de la doble liberación: el subproceso aborta y el tebeo sale «ilegible»; no se
+  descarta ejecución de código como `zascarr` dentro del contenedor.
 - Solo entra en archivos que `unar` ya rechazó, pero **un archivo hostil puede forzar ese camino** a propósito:
   la superficie expuesta es la de libarchive completa, no «solo los RAR raros».
 - Sin *fuzzing* ni análisis de código; las pruebas hostiles son las siete sondas RAR 4 del 0015 más las nuevas de
   la especificación.
 - **NOT RUN:** arm64 y la Pi (RSS, tiempo con el USB en frío), multivolumen y cifrado reales con `bsdtar`.
+- Una entrada RAR 5 que trae BLAKE2 y no CRC32 solo se verifica por tamaño (I2 de SecOps).
 
 ## Consecuencias
 
-- Los RAR 5 que hoy salen «dañados» (AIDP 18–21 y siguientes) se leen, dan portada y se pueden convertir a CBZ.
+- **Con el valor por defecto nada cambia:** los RAR 5 que hoy salen «dañados» (AIDP 18–21 y siguientes) siguen así.
+  Con el interruptor encendido se leen, dan portada y se pueden convertir a CBZ.
+- **Cuando trixie corrija CVE-2026-14164** (y se revise de nuevo la tabla), una PR propia cambia el valor por
+  defecto a `true`, con dictamen de SecOps; `scripts/comprobar_imagen_rar.py` exige la revisión exacta del paquete,
+  así que una actualización de la imagen base obliga a pasar por ahí.
 - **Cambia una limitación aceptada (AC-07 del 0015):** el RAR 5 sólido pasa a leerse. La prueba `xfail(strict)`
   de `test_lector_rar_real.py` y la expectativa de `scripts/comprobar_imagen_rar.py` se sustituyen por pruebas
   que exigen que se lea **por el segundo lector**.
 - Imagen: `libarchive-tools` añade ≈ 1,1 MB; de sus ejecutables solo queda `bsdtar` (`bsdcat`, `bsdcpio` y
-  `bsdunzip` se borran y `scripts/comprobar_imagen_rar.py` lo exige). Imagen final medida en amd64 el 2026-12-02:
+  `bsdunzip` se borran y `scripts/comprobar_imagen_rar.py` lo exige). El paquete se instala aunque el interruptor
+  venga apagado: así encenderlo no exige reconstruir la imagen. Imagen final medida en amd64 el 2026-12-02:
   697.948.853 B (≈ 665,6 MiB), dentro del presupuesto de 750 MiB. RAM: ≈ 8 MiB de pico en el caso medido.
 - **Comprobado en la imagen de producción (amd64, usuario `zascarr`, 2026-12-02):** AIDP 18 y 23 por
   `extraer_completo` dan 158 y 128 páginas (7–9 s en total; el segundo lector, 2–3 s), con las mismas huellas
@@ -113,5 +144,6 @@ nombres, topes). Contrato completo en la especificación BL-LEC6. Puntos que fij
 - **D2. En los tres caminos de extracción:** lector, portada y conversión/paquetes (comparten las funciones y el
   fallo es el mismo).
 - **D3. Se retira la limitación AC-07** del ADR 0015: el RAR 5 sólido pasa a leerse por el segundo lector.
-- **D4. Interruptor propio** `LECTOR_RAR_LIBARCHIVE_ENABLED` (`true` por defecto): permite retirar solo
-  libarchive ante una CVE sin perder los RAR 4.
+- **D4. Interruptor propio** `LECTOR_RAR_LIBARCHIVE_ENABLED`: permite retirar solo libarchive ante una CVE sin
+  perder los RAR 4. ~~`true` por defecto~~ → **`false` por defecto** (revisión 2, C2 del dictamen de SecOps: el PO
+  elige no aceptar CVE-2026-14164 por defecto hasta que Debian lo corrija).
