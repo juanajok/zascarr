@@ -1,6 +1,7 @@
 # Especificación BL-VINC2 — Devolver un lote de vínculos erróneos a «Por revisar»
 
-> **Estado:** aprobada por el PO el 2026-12-02 con las propuestas D1–D6. Pedida por el PO el mismo día.
+> **Estado:** aprobada por el PO el 2026-12-02 con las propuestas D1–D6, fusionada en #1366 (`8c588ab6`) y
+> desplegada por el PO el mismo día. **Pendiente de aceptar en la Pi** (§8). Pedida por el PO el mismo día.
 > **Base:** `main` en `8805f7e5`. **Antecedentes:** [BL-VINC1](especificacion-BL-VINC1.md) (§7: «BL-VINC2,
 > corrección por lotes»), [BL-MATCH1](especificacion-BL-MATCH1.md) y la
 > [segunda foto del embudo](embudo-parser-matcher-2026-11-26.md) (§6).
@@ -166,6 +167,17 @@ volumen no se han revisado uno a uno aquí; cada lote lo confirma la persona.
 
 Cada comando se enseña antes de ejecutarlo. El paso 2 **escribe** en la base de datos y necesita un
 permiso aparte del de lectura.
+
+**Resultado (2026-12-02, tras desplegar #1366).**
+
+| Criterio | Resultado |
+|---|---|
+| Pruebas C1–C16 y una con el matcher real, con el rojo acreditado en #1366 (las 17 fallaban al importar) | **PASS** (18 pruebas; 765 relacionadas con Postgres; CI en verde sobre `b6006fb7`) |
+| Medición previa de alcance (§8, antes de programar) | **PASS**: los 99 frenados salen en algún grupo; 20 grupos con 164 archivos, todos elegibles |
+| Despliegue en la Pi | **NOT RUN** por mí: lo comunicó el PO; no comprobé la versión desplegada |
+| Pantalla en un navegador | **NOT RUN**: los textos y el botón se comprueban con el HTML de las pruebas |
+| Vista previa de cada grupo en la Pi (solo lectura) | **NOT RUN** |
+| Confirmar un grupo en la Pi (escribe; permiso aparte, copia reciente, un grupo cada vez) | **NOT RUN** |
 
 ## 9. Fuera de alcance y límites
 
