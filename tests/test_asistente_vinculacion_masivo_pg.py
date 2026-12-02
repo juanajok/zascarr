@@ -388,18 +388,18 @@ class TestSinEfectosYSinJs:
             p.t,
         )
         assert re.search(
-            r'<button type="submit" name="accion" value="desmarcar_todos"[^>]*disabled[^>]*>Desmarcar todos</button>',
+            r'<button type="submit" name="accion" value="desmarcar_todos"(?![^>]*disabled)[^>]*>Desmarcar todos</button>',
             p.t,
         )
         cuerpo = re.search(r'<div id="revision".*?</form>', p.t, re.S).group(0)
         assert "<script" not in cuerpo and "onclick" not in cuerpo
         assert 'hx-post="/ui/pendientes/carpetas/asistente/vinculacion/revisar"' in cuerpo
 
-    async def test_el_boton_de_marcar_se_desactiva_cuando_no_hay_nada_que_marcar(self, entorno):
+    async def test_botones_masivos_siguen_disponibles_si_puede_cambiar_la_seleccion(self, entorno):
         serie = await serie_de_prueba(entorno)
         await archivos(entorno, "Flash 01 (1987).cbz")
         q = await accionar(await abrir_editor(serie), "marcar_todos")
-        assert re.search(r'value="marcar_todos"[^>]*disabled', q.t)
+        assert not re.search(r'value="marcar_todos"[^>]*disabled', q.t)
         assert not re.search(r'value="desmarcar_todos"[^>]*disabled', q.t)
 
 

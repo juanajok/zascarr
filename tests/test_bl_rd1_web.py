@@ -466,6 +466,23 @@ def test_la_propuesta_refleja_la_segunda_evaluacion(contexto):
     assert 'name="token"' not in respuesta.text
 
 
+@pytest.mark.parametrize("marcado", [False, True])
+def test_editor_distingue_ultima_revision_y_permite_acciones_masivas(contexto, marcado):
+    cliente, fid, serie, _, _ = contexto
+    datos = {"clave": "Flash", "series_id": serie, "vista": "editor"}
+    if marcado:
+        datos["marcar"] = fid
+    respuesta = cliente.post(web.RUTA + "/revisar", data=datos, headers={"HX-Request": "true"})
+    assert "En la última revisión" in respuesta.text
+    assert "Última revisión:</span>" in respuesta.text
+    assert "Los cambios que hagas aquí no se reflejan en estos resultados" in respuesta.text
+    for accion in ("marcar_todos", "desmarcar_todos"):
+        boton = re.search(
+            rf'<button type="submit" name="accion" value="{accion}"[^>]*>', respuesta.text
+        )
+        assert boton and "disabled" not in boton.group(0)
+
+
 def test_intro_en_un_numero_actualiza_la_propuesta(contexto):
     cliente, fid, serie, _, _ = contexto
     respuesta = cliente.post(

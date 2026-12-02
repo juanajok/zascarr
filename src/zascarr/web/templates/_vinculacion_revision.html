@@ -66,9 +66,9 @@
   <div class="vinc-barra" role="status" aria-live="polite" aria-atomic="true" aria-label="Progreso de la revisión">
     <span class="vinc-barra-contexto">{{ r.clave }}</span>
     <span>Página {{ r.pagina.desde }}–{{ r.pagina.hasta }} de {{ r.pagina.en_el_grupo }}</span>
-    <span><strong>{{ n_marcados }}</strong> marcado{{ "s" if n_marcados != 1 }} · <strong>{{ n_incluidos }}</strong> listo{{ "s" if n_incluidos != 1 }}{% if n_bloqueados %} · {{ n_bloqueados }} bloqueado{{ "s" if n_bloqueados != 1 }}{% endif %}</span>
-
+    <span>En la última revisión: <strong>{{ n_marcados }}</strong> marcado{{ "s" if n_marcados != 1 }} · <strong>{{ n_incluidos }}</strong> listo{{ "s" if n_incluidos != 1 }}{% if n_bloqueados %} · {{ n_bloqueados }} bloqueado{{ "s" if n_bloqueados != 1 }}{% endif %}</span>
   </div>
+  <p class="caption">Los cambios que hagas aquí no se reflejan en estos resultados hasta volver a revisar. Las casillas muestran tu selección actual; «Actualizar propuesta» revisa los cambios.</p>
 
   {% if pendientes %}
   <section class="card" aria-labelledby="vinc-borradores">
@@ -95,8 +95,8 @@
   {% endif %}
   {% if r.archivos %}
   <div class="vinc-masivo" role="group" aria-label="Marcar varios a la vez">
-    <button type="submit" name="accion" value="marcar_todos" class="btn ghost sm"{% if not hay_que_marcar %} disabled{% endif %}>Marcar todos los que se pueden vincular</button>
-    <button type="submit" name="accion" value="desmarcar_todos" class="btn ghost sm"{% if not hay_marcados %} disabled{% endif %}>Desmarcar todos</button>
+    <button type="submit" name="accion" value="marcar_todos" class="btn ghost sm"{% if not (hay_que_marcar or hay_marcados) %} disabled{% endif %}>Marcar todos los que se pueden vincular</button>
+    <button type="submit" name="accion" value="desmarcar_todos" class="btn ghost sm"{% if not (hay_que_marcar or hay_marcados) %} disabled{% endif %}>Desmarcar todos</button>
   </div>
   {% endif %}
 
@@ -115,6 +115,7 @@
         {% else %}
         <span class="nombre-archivo">{{ a.nombre }}</span>
         {% endif %}
+        <span>Última revisión:</span>
         {% if a.incluido_en_token %}{{ ui.chip("ok", "Se vinculará") }}
         {% elif a.marcado %}{{ ui.chip("warn", "Marcado, pero no se puede vincular") }}
         {% elif a.marcable %}{{ ui.chip("neutro", "Sin marcar") }}
