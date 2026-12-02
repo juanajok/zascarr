@@ -26,7 +26,7 @@ from zascarr.models import (
 
 CAMPOS_SERIE = (
     "title", "start_year", "end_year", "publisher", "description", "total_issues",
-    "language", "edition_kind",
+    "language", "edition_kind", "volume",
 )
 CAMPOS_NUMERO = ("issue_number", "title", "release_date", "format", "synopsis")
 # #1189: un lock solo tiene sentido si el nombre existe de verdad. Se admite
@@ -109,6 +109,22 @@ def _entero(
     return numero
 
 
+def _comparable(texto: str | None) -> str:
+    """Un texto largo sin lo que cambia solo por pasar por el navegador: los extremos y el CRLF."""
+    return (texto or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+
+
+def _volumen(valor: str | None, errores: dict[str, str]) -> int | None:
+    """BL-MATCH1 R4: entero entre 1 y 999; vacío = sin dato."""
+    texto = (valor or "").strip()
+    if not texto:
+        return None
+    if not re.fullmatch(r"[0-9]{1,3}", texto) or int(texto) < 1:
+        errores["volume"] = "El volumen es un número entre 1 y 999."
+        return None
+    return int(texto)
+
+
 def _idioma(valor: str, errores: dict[str, str]) -> str | None:
     """Normaliza un código de idioma sin inventarlo; vacío = sin dato."""
     texto = (valor or "").strip().lower()
@@ -168,7 +184,9 @@ async def guardar_serie(
     db: AsyncSession, series_id: UUID, *,
     title: str, start_year: str, end_year: str, publisher: str,
     description: str, total_issues: str, language: str = "", edition_kind: str = "",
+    volume: str | None = None,
 ) -> ResultadoEdicion:
+    """`volume=None` significa que el formulario no lo envía: no se toca. Vacío lo borra."""
     serie = (await db.execute(
         select(Series).options(selectinload(Series.publisher))
         .where(Series.id == series_id))).scalar_one_or_none()
@@ -185,10 +203,13 @@ async def guardar_serie(
     if inicio is not None and fin is not None and inicio > fin:
         errores["end_year"] = "El año de fin tiene que ser igual o posterior al de inicio."
     total = _entero(total_issues, "total_issues", errores, maximo=100_000)
+    volumen = _volumen(volume, errores)
     idioma = _idioma(language, errores)
     edicion = _edicion(edition_kind, errores)
     sinopsis = (description or "").strip()
-    if len(sinopsis) > MAX_TEXTO:
+    # BL-MATCH1 R4b: una sinopsis sin tocar (larga, de una fuente) no se valida ni se escribe.
+    sinopsis_cambiada = _comparable(description) != _comparable(serie.description)
+    if sinopsis_cambiada and len(sinopsis) > MAX_TEXTO:
         errores["description"] = f"La sinopsis tiene que tener como mucho {MAX_TEXTO} caracteres."
     editorial = (publisher or "").strip()
     if len(editorial) > MAX_EDITORIAL:
@@ -198,7 +219,7 @@ async def guardar_serie(
         return ResultadoEdicion(False, errores, {
             "title": title, "start_year": start_year, "end_year": end_year,
             "publisher": publisher, "description": description, "total_issues": total_issues,
-            "language": language, "edition_kind": edition_kind})
+            "language": language, "edition_kind": edition_kind, "volume": volume or ""})
 
     nueva_editorial = await _publisher(db, editorial)
     cambios: dict[str, object] = {}
@@ -214,12 +235,15 @@ async def guardar_serie(
     if (serie.publisher.name if serie.publisher else "") != editorial:
         serie.publisher = nueva_editorial
         cambios["publisher"] = editorial
-    if sinopsis != (serie.description or ""):
+    if sinopsis_cambiada:
         serie.description = sinopsis or None
         cambios["description"] = sinopsis
     if total != serie.total_issues:
         serie.total_issues = total
         cambios["total_issues"] = total
+    if volume is not None and volumen != serie.volume:
+        serie.volume = volumen
+        cambios["volume"] = volumen
     if idioma != serie.language:
         serie.language = idioma
         cambios["language"] = idioma

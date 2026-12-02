@@ -772,6 +772,8 @@ button[type="submit"].btn-sugerencia {
 .audit-detail { font-size: var(--text-secundario); color: var(--ink-faint); margin-top: 2px; }
 .audit-resumen { margin: 6px 0 0; padding-left: 18px; font-size: var(--text-didascalia); }
 .audit-adoptar { border-color: var(--ok); }
+/* BL-VINC1: rutas y nombres largos se parten en vez de ensanchar la página. */
+.vinculo-grupo { min-width: 0; overflow-wrap: anywhere; }
 
 /* ── 11. LISTA DE DESEOS (D1) ────────────────────────────────────────────── */
 .series-result-item {
@@ -809,6 +811,9 @@ p.empty:has(+ #wishlist-list:not(:empty)) { display: none; }
   .candidato-fila .btn-descargar-candidato { width: 100%; }
 }
 
+/* UXA-13b: el aviso de «dejar de esperar» ocupa su propia línea, sin apretar la fila. */
+.wishlist-aviso-cancelado { flex: 1 1 100%; }
+.wishlist-aviso-cancelado:empty { display: none; }
 /* UX 2026-11-16: el aviso de «puede tardar» ocupa su propia línea, sin apretar la fila. */
 .wishlist-buscando {
   flex: 1 1 100%;
@@ -1370,6 +1375,8 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
   overflow-wrap: anywhere;  /* #1121: una dirección larga no ensancha la tarjeta a 320 px */
 }
 .ajustes-card form { display: flex; flex-direction: column; gap: 10px; }
+/* UXA-14b: el bloque de campos que htmx repinta fuera de banda conserva el ritmo del formulario. */
+.ajustes-card form > .ajustes-campos { display: flex; flex-direction: column; gap: 10px; }
 .ajustes-card label {
   display: flex; flex-direction: column; gap: var(--space-1);
   font-size: var(--text-secundario); font-weight: 700;
@@ -2525,7 +2532,7 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
   overflow: auto;
 }
 .barra-panel-campos .filtro-campo { min-width: 0; }
-@media (min-width: 861px) {
+@media (min-width: 901px) {
   .barra-panel-campos { position: fixed; left: 50%; right: auto; top: var(--panel-filtros-top, 6.5rem); transform: translateX(-50%); }
 }
 .barra-panel-campos label { display: block; font-size: var(--text-secundario); font-weight: 800; margin-bottom: var(--space-1); }
@@ -2590,6 +2597,22 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
 @media (max-width: 900px) {
   .barra-busqueda { flex: 1 1 100%; max-width: none; }
   .barra-acciones { width: 100%; margin-left: 0; }
+  /* En tablet el panel partía de la posición del botón «Filtros» y se salía por la
+     izquierda. Hasta 900 px se abre como hoja fija dentro del ancho de la pantalla. */
+  .barra-panel-campos {
+    position: fixed;
+    top: auto;
+    left: var(--space-2);
+    right: var(--space-2);
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    max-width: none;
+    box-sizing: border-box;
+    max-height: calc(100dvh - 8.5rem);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    z-index: 60;
+    overflow: auto;
+  }
 }
 @media (max-width: 640px) {
   .biblioteca-cabecera {
@@ -2722,6 +2745,11 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
 .duplicado-copia-datos { display: grid; gap: 2px; min-width: 0; }
 .duplicado-ruta { font-family: var(--font-body); overflow-wrap: anywhere; }
 .duplicado-preview { border-top: var(--border-chip) dashed var(--paper-2); padding-top: var(--space-2); margin-top: var(--space-2); }
+.duplicado-cambio { display: grid; gap: 6px; padding: var(--space-2); margin: var(--space-2) 0;
+  border: var(--border-panel) solid var(--ink); border-radius: var(--radius-panel); background: var(--paper-2); }
+.duplicado-cambio p { margin: 0; }
+.duplicado-cambio ul { margin: 0; padding-left: 1.2em; }
+.duplicado-etiqueta { display: inline-block; min-width: 5.5rem; font-weight: 800; }
 .duplicados-operaciones { list-style: none; padding: 0; display: grid; gap: var(--space-2); }
 .duplicados-operaciones li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .duplicados-deshacer { display: inline-flex; margin: 0; }
@@ -3106,26 +3134,56 @@ body:has(.lector-escena) .skip { display: none; }
 .lector-barra .lector-contador { flex: 0 0 auto; }
 .lector-barra .lector-zoom { flex: 0 0 auto; }
 #lector-menu-boton { min-width: 44px; min-height: 44px; }
-/* UATP-03 D-1: asa 44×44, visible solo con la barra oculta y fuera de #fin. */
+/* UATP-03 D-1: asa 44×44, visible solo con la barra oculta y fuera de #fin.
+   Revisión 2026-11-23: el rótulo «Controles» (UATP-09 P1) dejaba la lengüeta en 117×44 en el
+   centro del borde superior, encima del dibujo. Pasa a la esquina superior derecha: con una
+   página que no llena ambos ejes cae en el margen; si llena la pantalla (tableta vertical),
+   queda el botón en la esquina. El rótulo se desvanece a los 6 s; vuelve al pasar el ratón o
+   al enfocar, que es lo que la hace descubrible. La caja táctil sigue siendo 44×44 y aparece
+   con cada ocultación de la barra.
+   El fondo es un velo de papel al 75 % (el texto, el icono y el borde van opacos) para que la
+   viñeta se transparente cuando el botón cae encima; el peor caso de contraste, tinta clara
+   sobre blanco, queda en 7,09:1 (test_web_css_contraste). Con `prefers-contrast: more` vuelve
+   a ser papel opaco. */
 .lector-asa {
-  position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 4;
+  position: absolute; top: var(--space-2); right: var(--space-2); z-index: 4;
   display: none; align-items: center; justify-content: center;
   min-width: 44px; min-height: 44px; padding: 0;
-  border: var(--border-panel) solid var(--ink); border-top: 0;
-  border-radius: 0 0 var(--radius-panel) var(--radius-panel);
-  background: var(--paper); color: var(--ink); cursor: pointer;
+  border: var(--border-panel) solid var(--ink);
+  border-radius: var(--radius-panel);
+  background: color-mix(in srgb, var(--paper) 75%, transparent);
+  color: var(--ink); cursor: pointer;
 }
 .lector-escena[data-chrome="oculto"] .lector-asa:not([hidden]) { display: inline-flex; }
-.lector-asa { gap: 6px; padding: 0 var(--space-2); }
 .lector-asa svg { width: 20px; height: 20px; }
-.lector-asa-texto { font-weight: 800; white-space: nowrap; }
+/* El rótulo no es el nombre accesible (lo da el aria-label) ni cambia el tamaño del botón:
+   es una etiqueta a su izquierda que se ve al aparecer y se desvanece; al pasar el ratón o
+   con foco visible vuelve entera. */
+.lector-asa-texto {
+  position: absolute; top: 50%; right: calc(100% + 6px); transform: translateY(-50%);
+  padding: 2px var(--space-2);
+  border: var(--border-chip) solid var(--ink); border-radius: var(--radius-panel);
+  background: color-mix(in srgb, var(--paper) 75%, transparent); color: var(--ink);
+  font-weight: 800; white-space: nowrap;
+  animation: lector-asa-rotulo 6s ease forwards;
+}
+.lector-asa:hover .lector-asa-texto,
+.lector-asa:focus-visible .lector-asa-texto { animation: none; }
+@keyframes lector-asa-rotulo {
+  0%, 75% { opacity: 1; visibility: visible; }
+  100% { opacity: 0; visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Se desvanece igual, pero de golpe: sin fundido. */
+  .lector-asa-texto { animation-timing-function: step-end; }
+}
 @media (max-height: 420px) {
   /* UATP-09 P1/QA: a poca altura se oculta solo la identidad; el zoom se conserva. */
   .lector-identidad { display: none; }
 }
 .lector-asa:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 @media (forced-colors: active) {
-  .lector-asa { border-color: CanvasText; }
+  .lector-asa, .lector-asa-texto { border-color: CanvasText; }
 }
 .lector-espera {
   flex: 1; display: grid; align-content: safe center; justify-items: center;
@@ -3306,4 +3364,6 @@ body:has(.lector-escena) .skip { display: none; }
   .pagina-error::after { display: none; }
   .portada-c, .portada-m, .portada-y { background: var(--paper-2); color: var(--ink); }
   .pagina-error h1 { text-shadow: none; }
+  /* El velo del lector es decorativo: quien pide más contraste recibe papel opaco. */
+  .lector-asa, .lector-asa-texto { background: var(--paper); }
 }

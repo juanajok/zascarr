@@ -18,6 +18,7 @@ from zascarr.services.comic_vine import ComicVineClient
 from zascarr.services.fandom import FandomClient
 from zascarr.services.tebeosfera import TebeosferaClient
 from zascarr.utils.cortesia import CortesiaEnEspera, FuenteApagada
+from zascarr.utils.texto_html import sinopsis_de_fuente, texto_de_wiki
 
 VERSION = 1
 
@@ -97,7 +98,7 @@ class AdaptadorComicVineIssue:
             },
             "work_scope": {
                 k: v for k, v in {
-                    "synopsis": _texto(raw.get("description")),
+                    "synopsis": sinopsis_de_fuente(raw.get("description")),
                 }.items() if v is not None
             },
         }
@@ -162,7 +163,7 @@ class AdaptadorFandomIssue:
             },
             "work_scope": {
                 k: v for k, v in {
-                    "synopsis": _texto(getattr(ficha, "synopsis", None)),
+                    "synopsis": texto_de_wiki(getattr(ficha, "synopsis", None)),
                 }.items() if v is not None
             },
         }

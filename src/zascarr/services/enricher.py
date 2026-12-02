@@ -106,7 +106,7 @@ from zascarr.services.fandom import (
 from zascarr.services.tebeosfera import TebeosferaClient
 from zascarr.utils.cortesia import CortesiaEnEspera, FuenteApagada
 from zascarr.utils.peticiones import ErrorDePeticion
-from zascarr.utils.texto_html import texto_plano
+from zascarr.utils.texto_html import sinopsis_de_fuente, texto_de_wiki, texto_plano
 
 logger = structlog.get_logger()
 
@@ -855,7 +855,7 @@ class EnrichmentService:
         if "description" not in locked and not series.description:
             # F4a (#1186): la fuente entrega HTML; el campo es texto plano y la
             # ficha no debe enseñar etiquetas. Vacío se guarda como NULL.
-            series.description = texto_plano(match.description) or None
+            series.description = sinopsis_de_fuente(match.description)
         if "cover_url" not in locked and not series.cover_url:
             series.cover_url = match.cover_url
         if "total_issues" not in locked and not series.total_issues and match.count_of_issues:
@@ -1127,7 +1127,7 @@ class EnrichmentService:
             if "release_date" not in locked and issue.release_date is None and detalle.release_date:
                 issue.release_date = detalle.release_date
             if "synopsis" not in locked and not issue.synopsis and detalle.synopsis:
-                issue.synopsis = texto_plano(detalle.synopsis) or None
+                issue.synopsis = texto_de_wiki(detalle.synopsis)
             if "cover_url" not in locked and not issue.cover_url and detalle.cover_url:
                 issue.cover_url = detalle.cover_url
             if issue.metadata_source is None:
@@ -1251,6 +1251,7 @@ class EnrichmentService:
         de fuente) u otro de una fuente distinta con el mismo título es ajeno y no se toca:
         se crea el arco de Fandom aparte.
         """
+        descripcion = texto_de_wiki(arco.description)
         # (1) El arco que YA es de este mismo artículo de Fandom.
         fila = (await self.db.execute(
             select(StoryArc).where(
@@ -1273,14 +1274,14 @@ class EnrichmentService:
         if fila is None:
             fila = StoryArc(
                 title=arco.title[:500],
-                description=arco.description,
+                description=descripcion,
                 metadata_={"origen": "fandom_dc", "fandom_dc": arco.page_title},
             )
             self.db.add(fila)
             await self.db.flush()
         else:
-            if not fila.description and arco.description:
-                fila.description = arco.description
+            if not fila.description and descripcion:
+                fila.description = descripcion
             fila.metadata_ = {**(fila.metadata_ or {}), "fandom_dc": arco.page_title}
 
         existentes = {

@@ -368,6 +368,11 @@ def make_session_mock(series_hits: list[SeriesHit],
         # de find_issue hace "FROM issues WHERE series_id = ...", así que
         # "series" (de "series_id") también aparecería ahí y esta rama
         # nunca se alcanzaría. Hay que mirar la tabla real (FROM issues).
+        if "SELECT DISTINCT series_id FROM issues" in str(query):
+            # BL-PARSE2 `series_con_numero`: estos tests no modelan qué serie tiene el número;
+            # ninguna lo tiene, así que el empate sigue siendo ambiguo como antes.
+            result_mock.fetchall = MagicMock(return_value=[])
+            return result_mock
         if "FROM issues" in str(query):
             issue_rows.clear()
             if issue_formats is None:
@@ -1834,3 +1839,243 @@ def test_el_volumen_de_la_carpeta_desempata_sin_inventar():
     assert not _volume_matches(SeriesHit(uuid4(), "Catwoman Vol. 5", None, 1.0, 5), 4)
     # Si no hay dato persistido, el título sigue siendo el fallback.
     assert _volume_matches(SeriesHit(uuid4(), "Batman Vol. 2", None, 1.0), 2)
+
+
+# ── BL-PARSE1: números que el parser pierde o inventa (F3 + F4) ──────────────
+# Especificación: docs/design/especificacion-BL-PARSE1.md. Casos sacados del
+# embudo sobre la biblioteca real (2026-11-26).
+
+from zascarr.utils.naming import parse_comic_filename  # noqa: E402
+
+
+def test_otros_numeros_ignora_volumen_anio_corchetes_creditos_y_carpeta():
+    """C1: la definición única de «otro número candidato» (§3)."""
+    from zascarr.utils.naming import otros_numeros_candidatos
+
+    assert otros_numeros_candidatos("Catwoman Vol 02.cbr") == []
+    assert otros_numeros_candidatos("Flash v2 Tomo 3 Volume 4 Volumen 5 Vol. 6 7.cbr") == ["7"]
+    assert otros_numeros_candidatos("Serie (1987) [CRG 2] por Fulano 3.cbr") == []
+    assert otros_numeros_candidatos("Dreadstar (First Comics) 30 USA.cbr") == ["30"]
+    # El «52» de «The New 52» es parte del título: lo dice la carpeta.
+    assert otros_numeros_candidatos("Catwoman The New 52!.cbr") == ["52"]
+    assert otros_numeros_candidatos(
+        "Catwoman The New 52!.cbr", carpeta="2011 - 2014 Catwoman The New 52! Vol 04") == []
+    # Sin ceros a la izquierda al comparar con la carpeta.
+    assert otros_numeros_candidatos("Serie 007.cbr", carpeta="Serie 7") == []
+
+
+def test_prefijo_con_volumen_detras_es_el_numero():
+    """C5 (R2): en «NN Serie Vol MM» el volumen no es «otro número»."""
+    p = parse_comic_filename("05 Catwoman Vol 02.cbr")
+    assert (p.series, p.issue_number, p.volume, p.edition_kind) == ("Catwoman", "5", 2, None)
+
+    p = parse_comic_filename("72 Catwoman Vol 02 No Man_s Land.cbr")
+    assert (p.issue_number, p.volume) == ("72", 2)
+
+
+def test_volumen_no_se_convierte_en_numero_si_habia_prefijo():
+    """C6 (F4): perder el prefijo convertía el volumen en el número (#2)."""
+    p = parse_comic_filename("33 Catwoman Vol 02 Legacy.cbr")
+    assert p.issue_number == "33"
+    assert p.edition_kind is None
+
+
+@pytest.mark.parametrize("nombre, serie, numero", [
+    ("13. Nightwing #73.cbr", "Nightwing", "73"),      # prefijo con punto: orden de lectura
+    ("22.1 Catwoman.cbr", "Catwoman", "22.1"),         # decimal: número del tebeo
+    ("12 Monkeys.cbr", "12 Monkeys", ""),              # sin evidencia: no se inventa
+    ("14 JLD #11.cbr", "JLD", "11"),                   # otro número explícito
+    ("Nancy in Hell Tomo 1.cbr", "Nancy in Hell", "1"),  # el tomo es el identificador
+])
+def test_prefijos_que_no_cambian_con_bl_parse1(nombre, serie, numero):
+    """C7: lo que R1–R3 no deben tocar."""
+    p = parse_comic_filename(nombre)
+    assert (p.series, p.issue_number) == (serie, numero)
+
+
+def test_parentesis_huerfano_no_esconde_el_numero():
+    """C8 (R3): «206)» con el «(» perdido no es un año entre paréntesis."""
+    p = parse_comic_filename("235.- Flash v2 206) por DrMediaNoche(CRG).cbr")
+    assert (p.series, p.issue_number, p.volume, p.edition_kind) == ("Flash", "206", 2, None)
+
+
+@pytest.mark.parametrize("nombre, carpeta, numero", [
+    ("05 Catwoman Vol 02.cbr", "1993 - 2001 Catwoman Vol 02 (Incompleto)", "5"),
+    ("72 Catwoman Vol 02 No Man_s Land.cbr", "1993 - 2001 Catwoman Vol 02 (Incompleto)", "72"),
+    ("14 Catwoman Vol 02 Hora Cero.cbr", "1993 - 2001 Catwoman Vol 02 (Incompleto)", "14"),
+    ("01 Catwoman The New 52!.cbr", "2011 - 2014 Catwoman The New 52! Vol 04", "1"),
+    ("235.- Flash v2 206) por DrMediaNoche(CRG).cbr", "Flash (1987)", "206"),
+])
+def test_bl_parse1_nombres_reales(nombre, carpeta, numero):
+    """C14: nombres reales de la biblioteca, con su carpeta."""
+    p = parse_comic_filename(nombre, carpeta=carpeta, contexto=f"Tebeos / {carpeta}")
+    assert p.issue_number == numero
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# BL-PARSE2 — desempatar dos ediciones por el número que existe (F1)
+# ═══════════════════════════════════════════════════════════════════════════════
+
+from zascarr.core.matcher import IssueConArchivos  # noqa: E402
+
+
+def _matcher_empate(hits: list[SeriesHit], con_numero: set, issue_id=None):
+    """Matcher con `hits` empatados y `series_con_numero` fijado a `con_numero`."""
+    matcher = SeriesMatcher(AsyncMock())
+    matcher.find_series = AsyncMock(return_value=hits)
+    matcher.find_alias = AsyncMock(return_value=None)
+    matcher.series_con_numero = AsyncMock(return_value=set(con_numero))
+    matcher.find_issue_con_archivos = AsyncMock(return_value=(
+        IssueConArchivos(issue_id or uuid4(), "single_issue", ()), False))
+    return matcher
+
+
+def _triage_en(carpeta: str, nombre: str = "Animal Man 05.cbz") -> TriageResult:
+    return TriageResult(path=Path("Tebeos") / carpeta / nombre)
+
+
+_ZINCO = SeriesHit(uuid4(), "ANIMAL MAN", 1989, 1.0)
+_DC = SeriesHit(uuid4(), "Animal Man", 2011, 1.0)
+
+
+class TestDesempatePorNumero:
+
+    @pytest.mark.asyncio
+    async def test_empate_lo_desempata_la_unica_serie_con_el_numero(self):
+        """C1: solo una de las empatadas tiene el número: se elige, con la nota de R3."""
+        iid = uuid4()
+        matcher = _matcher_empate([_ZINCO, _DC], {_ZINCO.series_id}, iid)
+        r = await matcher.decide(_triage_en("Animal Man - Saga de Grant Morrison (1988)"),
+                                 extractor=lambda _n: ("Animal Man", "05", None))
+        assert r.status is MatchStatus.DIRECT
+        assert r.series_id == _ZINCO.series_id
+        assert r.issue_id == iid
+        assert r.notes == [
+            "desempatado por el número: «ANIMAL MAN» es la única con el número «05»"]
+
+    @pytest.mark.asyncio
+    async def test_empate_con_el_numero_en_las_dos_sigue_ambiguo(self):
+        """C2: las dos tienen el número: como hoy."""
+        matcher = _matcher_empate([_ZINCO, _DC], {_ZINCO.series_id, _DC.series_id})
+        r = await matcher.decide(_triage_en("Animal Man"),
+                                 extractor=lambda _n: ("Animal Man", "2", None))
+        assert r.status is MatchStatus.UNSORTED
+        assert r.notes == ["empate ambiguo: ['ANIMAL MAN', 'Animal Man']"]
+        assert len(r.candidates) == 2
+
+    @pytest.mark.asyncio
+    async def test_empate_sin_el_numero_en_ninguna_sigue_ambiguo(self):
+        """C3: ninguna tiene el número: como hoy."""
+        matcher = _matcher_empate([_ZINCO, _DC], set())
+        r = await matcher.decide(_triage_en("Animal Man"),
+                                 extractor=lambda _n: ("Animal Man", "99", None))
+        assert r.status is MatchStatus.UNSORTED
+        assert r.notes == ["empate ambiguo: ['ANIMAL MAN', 'Animal Man']"]
+
+    @pytest.mark.asyncio
+    async def test_empate_por_numero_lo_frena_el_anio_de_la_carpeta(self):
+        """C4 (caso de Lemire): la carpeta dice 2012 y la única con el número es de 1989."""
+        matcher = _matcher_empate([_ZINCO, _DC], {_ZINCO.series_id})
+        r = await matcher.decide(_triage_en("Animal Man - Saga de Jeff Lemire (2012)"),
+                                 extractor=lambda _n: ("Animal Man", "5", None))
+        assert r.status is MatchStatus.UNSORTED
+        assert r.series_id is None
+        assert r.notes == [
+            "empate ambiguo: ['ANIMAL MAN', 'Animal Man']; solo «ANIMAL MAN» tiene el número "
+            "«5», pero la carpeta dice 2012 y la serie empieza en 1989"]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("carpeta, inicio", [
+        ("Superman Vol2 (Ed.Zinco)(1987-96)", 1987),   # rango: cuenta el primer año
+        ("Superman (1986-1996)", 1987),                 # rango largo, a ±1
+        ("Coleccion DC", 1987),                         # la carpeta no dice año
+        ("Superman (2012)", None),                      # la serie no tiene año
+    ])
+    async def test_empate_por_numero_rango_de_anios_y_anio_desconocido(self, carpeta, inicio):
+        """C5: un rango vale por su primer año; un año desconocido no es contradicción."""
+        zinco = SeriesHit(uuid4(), "SUPERMAN EL HOMBRE DE ACERO", inicio, 1.0)
+        novela = SeriesHit(uuid4(), "SUPERMAN", None, 1.0)
+        matcher = _matcher_empate([zinco, novela], {zinco.series_id})
+        r = await matcher.decide(_triage_en(carpeta, "Superman 12.cbr"),
+                                 extractor=lambda _n: ("Superman", "12", None))
+        assert r.status is MatchStatus.DIRECT
+        assert r.series_id == zinco.series_id
+
+    @pytest.mark.asyncio
+    async def test_empate_la_carpeta_decide_antes_que_el_numero(self):
+        """C6: si `_desempatar_por_carpeta` ya decide, no se consulta el número."""
+        v1 = SeriesHit(uuid4(), "Batman Vol 1", 1940, 1.0)
+        v2 = SeriesHit(uuid4(), "Batman Vol 2", 2011, 1.0)
+        matcher = _matcher_empate([v1, v2], {v2.series_id})
+        r = await matcher.decide(_triage_en("Batman Vol 1", "Batman 12.cbz"),
+                                 extractor=lambda _n: ("Batman", "12", None))
+        assert r.series_id == v1.series_id
+        matcher.series_con_numero.assert_not_awaited()
+
+
+class TestTituloTrasElTomo:
+    """BL-PARSE4 (F5): el título o la autoría tras un tomo no se pega a la serie.
+
+    Ver `docs/design/especificacion-BL-PARSE4.md`. Con el número sacado de un marcador de tomo o
+    recopilación y un ` - ` detrás de ese marcador, lo que sigue no entra en la serie ni en la
+    alternativa, y no cambia ninguna señal de identidad."""
+
+    @staticmethod
+    def _parse(nombre: str, carpeta: str):
+        return parse_comic_filename(nombre, carpeta=carpeta, contexto=f"Comics / {carpeta}")
+
+    @pytest.mark.parametrize("nombre, carpeta, serie, numero, volumen, subtitulo", [
+        # C1: separador de puntos y autoría con «&».
+        ("Serie..Tomo.2.-.Autora.&.Autor.[grupo].cbr", "Serie (2015)", "Serie", "2", 2,
+         "Autora & Autor"),
+        # C2: título del tomo detrás de TOMO NN.
+        ("Serie TOMO 08 - Título del tomo (x) [Digital].cbr", "Serie (2004)", "Serie", "8", 8,
+         "Título del tomo"),
+        # C3: Vol.N como número; el volumen se conserva.
+        ("Serie Vol.1 - Autora Nombre [x].cbr", "Serie", "Serie", "1", 1, "Autora Nombre"),
+        # C4: «Integral» se queda en el título, como hoy.
+        ("Serie. Integral 01 - Autor & Autor [x].cbr", "Serie", "Serie Integral", "1", None,
+         "Autor & Autor"),
+    ])
+    def test_titulo_tras_el_tomo_no_entra_en_la_serie(
+            self, nombre, carpeta, serie, numero, volumen, subtitulo):
+        r = self._parse(nombre, carpeta)
+        assert r.series == serie
+        assert r.issue_number == numero
+        assert r.volume == volumen
+        assert subtitulo not in (r.series_alternativa or "")
+        assert r.subtitulo == subtitulo
+
+    @pytest.mark.parametrize("nombre, carpeta, serie", [
+        # C5: el número va detrás del guion y sin marcador: la línea es parte de la serie.
+        ("Forever Evil - Rogues Rebellion 01.cbr", "Forever Evil Vol. 1",
+         "Forever Evil Rogues Rebellion"),
+        # C6
+        ("Batman - Odyssey 03.cbr", "Batman - Odyssey", "Batman Odyssey"),
+    ])
+    def test_numero_sin_marcador_de_tomo_conserva_la_linea(self, nombre, carpeta, serie):
+        assert self._parse(nombre, carpeta).series == serie
+
+    def test_prefijo_de_orden_no_activa_la_regla(self):
+        """C7: un prefijo de orden al principio no es un marcador de tomo: todo como hoy."""
+        r = self._parse("00 - Evento - Prólogo #0.cbz", "Evento")
+        assert (r.series, r.issue_number, r.series_alternativa) == (
+            "Evento Prólogo", "0", "Evento Prólogo")
+
+    def test_guion_de_la_serie_delante_del_tomo_se_conserva(self):
+        """C8: el primer guion es del nombre de la serie; el que sigue al tomo, no."""
+        r = self._parse("Serie - Subserie TOMO 08 - Título del tomo.cbr", "Serie")
+        assert r.series == "Serie Subserie"
+        assert r.issue_number == "8"
+        assert "Título del tomo" not in (r.series_alternativa or "")
+
+    @pytest.mark.parametrize("nombre, carpeta, esperado", [
+        ("Batman Vol. 2 #01 - Título del número.cbr", "Batman Vol. 2", ("Batman", "1", 2)),
+        ("Batman Vol. 2 #01 - Título del número.cbr", "Batman", ("Batman", "1", 2)),
+        # Volumen detrás del número: el número sigue siendo el de delante.
+        ("Serie 01 Vol3 [x].cbr", "Serie", ("Serie", "1", 3)),
+    ])
+    def test_volumen_de_la_serie_se_conserva(self, nombre, carpeta, esperado):
+        """C9: el número no sale del marcador: R1 no se activa y el volumen sigue ahí."""
+        r = self._parse(nombre, carpeta)
+        assert (r.series, r.issue_number, r.volume) == esperado

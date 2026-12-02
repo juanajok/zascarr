@@ -5,8 +5,49 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 
 ## [No publicado]
 
+### Mantenimiento
+
+- **Dependencias de Python con `uv.lock` (2026-11-24).** `pyproject.toml` pasa a
+  ser la única declaración y `uv.lock` fija versiones y hashes para desarrollo,
+  CI e imagen. El Dockerfile exporta el lock con `uv export --locked` y sigue
+  instalando con `--require-hashes`; la CI usa `uv sync --locked`. Dependabot
+  mantiene también las dependencias de Python. Se retira
+  `requirements-runtime.txt`.
+- **Cobertura completa de Dependabot (2026-11-24).** Añadidos los ecosistemas
+  `npm` para `uxlab/` y `pre-commit`; `uv` usa `lockfile-only` para actualizar
+  `uv.lock` sin elevar los mínimos de `pyproject.toml`. El workflow de UXLab
+  valida `npm ci` cuando cambian sus dependencias.
+- **Metadatos de repositorio y automatización (2026-11-23).** Añadidos
+  `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `.editorconfig`, `.gitattributes`,
+  hooks de pre-commit, plantillas de issue y Dependabot para las acciones de
+  GitHub. La CI declara permisos de solo lectura, cancela ejecuciones obsoletas
+  de una misma PR y fija tiempos máximos por job.
+
 ### Cambiado
 
+- **Vinculación: otra edición es otra serie; una copia no es una edición (UXA-12b, #1250).** El panel
+  del número ocupado distingue el formato distinto (otra línea: enlaza a elegir o crear su serie) de
+  la copia o calidad distinta (otro archivo del mismo número). Sin migración ni cambios de modelo;
+  glosario actualizado a B/C. La ficha y Mejoras pasan a «Otros volúmenes de este número» y
+  «Mejores copias».
+- **Deseados: «Dejar de esperar» dice qué sigue y qué no (UXA-13b, #1254).** El botón de cancelar
+  de «Buscar ahora» y la nueva salida de «Buscar seleccionados» dejan de prometer una cancelación
+  que no ocurre: explican que el navegador deja de esperar, que ZascArr puede seguir con la búsqueda
+  o con la tanda completa (hasta 8, también los deseos que aún no había empezado), que esa
+  búsqueda/tanda no envía nada al programa de descargas (el envío manual solo ocurre al confirmar
+  un candidato; el ciclo automático puede enviar por su cuenta) y que los resultados no se guardan.
+  Sin cancelación cooperativa, migración, dependencias ni JavaScript nuevo.
+- **Ajustes: los errores se leen junto al campo (UXA-14b, #1257).** Las tarjetas de Avisos, Blog o
+  RSS, Nombres de archivo, Transmission y Foro repintan solo su bloque de campos fuera de banda con
+  el error en el control que lo causa (`aria-invalid`/`aria-describedby`) y, con dos o más, un
+  resumen enfocable al principio de la tarjeta. Los valores válidos se conservan y los secretos no
+  vuelven a pintarse. Sin migración, dependencias ni JavaScript nuevo; pendiente de SecOps.
+- **Lector: la lengüeta «Controles» sale del centro de la viñeta (2026-11-23).** El rótulo
+  añadido en UATP-09 dejaba una caja de ~117×44 sobre el borde superior de la página. La
+  lengüeta pasa a la esquina superior derecha, donde cae en el margen en el caso normal (en
+  tableta vertical con la página a sangre queda el botón de 44×44 en la esquina), con un velo de
+  papel al 75 % que deja ver la viñeta y el rótulo se desvanece a los 6 s; vuelve al pasar el ratón o con el foco. El botón de 44×44 sigue
+  visible mientras la barra está oculta y la ayuda lo nombra.
 - **Restaurar una copia desde la interfaz (BL-OPS2, #443).** Estado ofrece «Restaurar…» para
   copias verificadas de la misma versión; la confirmación pide la contraseña actual y una
   casilla explícita, y la petición v2 firmada permite al auxiliar del host comprobar la

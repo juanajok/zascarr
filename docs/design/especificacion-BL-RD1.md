@@ -2,7 +2,7 @@
 
 **Estado:** aprobada por el PO (revisión 2, 2026-11-27; aprobación registrada en la conversación). `BL-RD1` es un identificador local provisional. Las decisiones de producto están confirmadas en [Decisiones aprobadas](#decisiones-aprobadas).
 
-**Dependencia:** el [ADR 0026](../adr/0026-pipeline-ingenieria-local.md) y el [pipeline](../../.agentic/README.md) ya están en `main`; esta especificación no introduce una dependencia de rama.
+**Dependencia:** el [ADR 0027](../adr/0027-pipeline-ingenieria-local.md) y el [pipeline](../../.agentic/README.md) ya están en `main`; esta especificación no introduce una dependencia de rama.
 
 ## Historia y evidencia
 
@@ -116,7 +116,7 @@ El PO confirmó estas decisiones antes de aprobar la revisión 2:
 
 ## Cómo se trabaja: SDD + TDD
 
-Tramitar la historia con el [pipeline agéntico del repositorio](../../.agentic/README.md), según el [ADR 0026](../adr/0026-pipeline-ingenieria-local.md). El operador fija la base Git, el alcance editable, el contexto de lectura y los controles en el manifiesto; ni la política ni el oráculo de prueba quedan editables por los agentes. Usar `HIGH_ASSURANCE` con riesgo `ui`: aprobación humana de la SPEC antes de programar, revisión independiente de QA, SecOps y UI/UX sobre el mismo SHA, y aprobación separada del candidato. No se transfieren fuentes privadas a un proveedor sin aislamiento verificado y autorización explícita.
+Tramitar la historia con el [pipeline agéntico del repositorio](../../.agentic/README.md), según el [ADR 0027](../adr/0027-pipeline-ingenieria-local.md). El operador fija la base Git, el alcance editable, el contexto de lectura y los controles en el manifiesto; ni la política ni el oráculo de prueba quedan editables por los agentes. Usar `HIGH_ASSURANCE` con riesgo `ui`: aprobación humana de la SPEC antes de programar, revisión independiente de QA, SecOps y UI/UX sobre el mismo SHA, y aprobación separada del candidato. No se transfieren fuentes privadas a un proveedor sin aislamiento verificado y autorización explícita.
 
 Después de aprobar la SPEC: `test:` con el rojo acreditado por el fallo funcional esperado (no por un fallo de infraestructura), implementación mínima hasta verde y `refactor:` solo con la suite en verde. Las pruebas **nuevas** deben fallar en el commit `test:`; las de **regresión** fijan un comportamiento vigente que la historia no debe romper, pasan desde el principio y se declaran así en el manifiesto (no cuentan como rojo). Los controles funcionales aislables se ejecutan en el pipeline; las pruebas con PostgreSQL real y el recorrido de navegador que requieran servicios se ejecutan aparte por el operador contra el mismo SHA y se adjuntan con comando y resultado, sin contarlas como checks internos. Si cambia un criterio, se revisa primero esta especificación.
 

@@ -52,6 +52,7 @@ from uuid import UUID
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from zascarr.core.volumen import volumen_explicito, volumen_para_la_guarda
 from zascarr.utils.naming import clave_de_coleccion, es_titulo_de_anual
 
 # Umbral de similarity() de pg_trgm.
@@ -239,6 +240,38 @@ class MatchResult:
     score: float = 0.0
     candidates: list[SeriesHit] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    #: BL-MATCH1: por qué se frenó el enlace, en texto para «Por revisar».
+    motivo_revision: str | None = None
+
+
+@dataclass(frozen=True)
+class _Declarado:
+    """Lo que la guarda de volumen necesita saber del archivo."""
+
+    ruta: Path
+    volumen_del_nombre: int | None = None
+    es_el_numero: bool = False
+
+
+def _guarda_de_volumen(
+    hit: SeriesHit, declarado: _Declarado, candidates: list[SeriesHit],
+) -> MatchResult | None:
+    """BL-MATCH1 R3: si el archivo y la serie declaran volúmenes distintos, no se enlaza solo."""
+    de_la_serie = volumen_explicito(hit.volume, hit.title)
+    if de_la_serie is None:
+        return None
+    del_archivo = volumen_para_la_guarda(
+        declarado.ruta, hit.title, declarado.volumen_del_nombre, declarado.es_el_numero)
+    if del_archivo is None or del_archivo == de_la_serie:
+        return None
+    return MatchResult(
+        MatchStatus.UNSORTED,
+        candidates=candidates,
+        notes=[f"volumen distinto: el archivo dice vol. {del_archivo} y «{hit.title}» es "
+               f"vol. {de_la_serie}; no se enlaza"],
+        motivo_revision=(f"El archivo dice vol. {del_archivo}; «{hit.title}» es "
+                         f"vol. {de_la_serie}. Comprueba la serie antes de organizar."),
+    )
 
 
 class SeriesMatcher:
@@ -427,7 +460,10 @@ class SeriesMatcher:
     async def decide(self, triage, extractor=None,
                      formato_esperado: str | None = None,
                      annual: bool = False,
-                     series_alternativa: str | None = None) -> MatchResult:
+                     series_alternativa: str | None = None,
+                     especial: bool = False,
+                     volumen_del_nombre: int | None = None,
+                     volumen_es_el_numero: bool = False) -> MatchResult:
         """Punto de entrada.
 
         `extractor` es la inyección de naming.py:
@@ -439,9 +475,15 @@ class SeriesMatcher:
         «Titans 2025 Annual»): la serie madre no es candidata y, si no hay
         serie anual en el catálogo, el archivo va a Pendientes. Nunca se
         busca el nº N de la madre a partir de un anual.
+
+        `especial=True` (BL-PARSE1 R4, D1): el nombre es un «Especial N». Se busca el
+        número «E{N}» de la serie; si no existe, el archivo va a revisión. Nunca se enlaza
+        con la grapa #N.
         """
         title = number = year = None
         volume = None
+        # BL-MATCH1: la guarda usa el volumen del nombre y la carpeta, no el de ComicInfo.
+        declarado = _Declarado(triage.path, volumen_del_nombre, volumen_es_el_numero)
 
         if triage.strong_candidate:     # Capa 0: validar, no adivinar
             ci = triage.comic_info
@@ -481,6 +523,9 @@ class SeriesMatcher:
                 notes=["sin número en el nombre: la serie se reconoce, elige el número"],
             )
 
+        if especial:
+            number = "E" + (number.lstrip("0") or "0")
+
         # B13: alias local (corrección manual previa en Pendientes) manda
         # sobre el fuzzy — se salta capa 2 por completo si hay uno.
         alias_hit = await self.find_alias(title)
@@ -492,7 +537,8 @@ class SeriesMatcher:
         if alias_hit:
             return await self._resolve(alias_hit, number, [alias_hit],
                                         MatchStatus.DIRECT, ["alias local aprendido"],
-                                        formato_esperado, nombre=triage.path.name)
+                                        formato_esperado, nombre=triage.path.name,
+                                        especial=especial, declarado=declarado)
 
         hits = await self.find_series(title, year, volume)
         if annual:
@@ -517,7 +563,8 @@ class SeriesMatcher:
                 return await self._resolve(
                     exactos[0], number, alt_hits, MatchStatus.DIRECT,
                     [f"serie alternativa exacta: {exactos[0].title}"],
-                    formato_esperado, nombre=triage.path.name)
+                    formato_esperado, nombre=triage.path.name, especial=especial,
+                    declarado=declarado)
 
         good = [h for h in hits if h.score >= FUZZY_THRESHOLD]
 
@@ -535,13 +582,18 @@ class SeriesMatcher:
             # La carpeta solo desempata entre candidatos que ya han pasado el
             # umbral. Nunca convierte un desconocido en candidato.
             hit = _desempatar_por_carpeta(tied, triage.path.parent.name)
-            if hit is None:
-                return MatchResult(
-                    MatchStatus.UNSORTED,
-                    candidates=tied,
-                    notes=[f"empate ambiguo: {[h.title for h in tied]}"],
-                )
-            notas.append(f"desempatado por la carpeta: {hit.title}")
+            if hit is not None:
+                notas.append(f"desempatado por la carpeta: {hit.title}")
+            else:
+                hit, nota = await self._desempatar_por_numero(
+                    tied, number, triage.path.parent.name)
+                if hit is None:
+                    return MatchResult(
+                        MatchStatus.UNSORTED,
+                        candidates=tied,
+                        notes=[f"empate ambiguo: {[h.title for h in tied]}{nota}"],
+                    )
+                notas.append(nota)
         else:
             hit = good[0]
 
@@ -549,12 +601,48 @@ class SeriesMatcher:
         if volumen_carpeta is not None and volumen_carpeta == volume:
             notas.append(f"desempatado por la carpeta: {hit.title}")
         return await self._resolve(hit, number, good, status, notas, formato_esperado,
-                                   nombre=triage.path.name)
+                                   nombre=triage.path.name, especial=especial,
+                                   declarado=declarado)
+
+    async def series_con_numero(self, series_ids: list[UUID], number: str) -> set[UUID]:
+        """De esas series, las que tienen ese número (BL-PARSE2 R1).
+
+        Una sola consulta para todas; misma semántica que `find_issue`: ceros a la izquierda
+        recortados y sin filas de número vacío (una novela gráfica sin número no es el «0»)."""
+        res = await self.db.execute(sa.text("""
+            SELECT DISTINCT series_id FROM issues
+            WHERE series_id = ANY(CAST(:sids AS uuid[]))
+              AND issue_number <> ''
+              AND ltrim(issue_number, '0') = ltrim(:num, '0')
+        """), {"sids": [str(s) for s in series_ids], "num": number})
+        return {UUID(str(r.series_id)) for r in res.fetchall()}
+
+    async def _desempatar_por_numero(
+        self, tied: list[SeriesHit], number: str, carpeta: str,
+    ) -> tuple[SeriesHit | None, str]:
+        """BL-PARSE2: entre ediciones empatadas, la única que tiene el número del archivo.
+
+        Devuelve la serie y la nota para el informe, o `(None, sufijo)` si no decide; el
+        sufijo explica la guarda de año (R2) y va detrás de «empate ambiguo: [...]». Un año
+        desconocido, en la carpeta o en la serie, no es una contradicción."""
+        con_numero = await self.series_con_numero([h.series_id for h in tied], number)
+        unicas = [h for h in tied if h.series_id in con_numero]
+        if len(unicas) != 1:
+            return None, ""
+        hit = unicas[0]
+        anio = _anio_de_carpeta(carpeta)
+        if anio is not None and hit.start_year is not None and abs(hit.start_year - anio) > 1:
+            return None, (f"; solo «{hit.title}» tiene el número «{number}», pero la carpeta "
+                          f"dice {anio} y la serie empieza en {hit.start_year}")
+        return hit, (f"desempatado por el número: «{hit.title}» es la única con el número "
+                     f"«{number}»")
 
     async def _resolve(self, hit: SeriesHit, number: str, candidates: list[SeriesHit],
                         status: MatchStatus, extra_notes: list[str],
                         formato_esperado: str | None = None, *,
-                        nombre: str | None = None) -> MatchResult:
+                        nombre: str | None = None,
+                        especial: bool = False,
+                        declarado: _Declarado | None = None) -> MatchResult:
         """Cola común de decide(): buscar el issue exacto y componer el MatchResult.
 
         B15: si el número está compartido entre ediciones y el formato no permite
@@ -564,6 +652,10 @@ class SeriesMatcher:
         Godfall #01» y «Superman #01»), tampoco se enlaza: un número con varios archivos
         vale para la misma grapa en varios formatos/copias, no para tebeos distintos.
         """
+        if declarado is not None:
+            frenada = _guarda_de_volumen(hit, declarado, candidates)
+            if frenada is not None:
+                return frenada
         candidata, conflicto = await self.find_issue_con_archivos(
             hit.series_id, number, formato_esperado)
         if conflicto:
@@ -597,6 +689,15 @@ class SeriesMatcher:
                            "otro título: no se enlaza sin revisarlo (¿otra colección?)"],
                 )
         issue_id = candidata.issue_id if candidata is not None else None
+        if especial and issue_id is None:
+            # BL-PARSE1 R4: un especial sin su número «E{N}» va a revisión; ni se enlaza ni
+            # deja un hueco que rellenar con la grapa #N.
+            return MatchResult(
+                MatchStatus.UNSORTED,
+                candidates=candidates,
+                notes=[f"parece un especial y la serie «{hit.title}» no tiene el número "
+                       f"«{number}»: no se enlaza a la grapa {number[1:]}"],
+            )
         notes = list(extra_notes)
         if not issue_id:
             notes.append(
@@ -604,6 +705,16 @@ class SeriesMatcher:
                 "posible hueco del enricher, encolar consulta a metadata.py"
             )
         return MatchResult(status, hit.series_id, issue_id, hit.score, candidates, notes)
+
+#: Año de la carpeta, suelto «(1987)» o como rango «(1987-96)», «(1986-1996)»: vale el primero.
+_ANIO_DE_CARPETA = re.compile(r"\((19|20)(\d{2})(?:\s*-\s*\d{2,4})?\)")
+
+
+def _anio_de_carpeta(carpeta: str) -> int | None:
+    """El año que afirma la carpeta (BL-PARSE2 R2), o None si no dice ninguno."""
+    m = _ANIO_DE_CARPETA.search(carpeta or "")
+    return int(m.group(1) + m.group(2)) if m else None
+
 
 _VOLUMEN_EN_CARPETA = re.compile(
     r"\b(?:vol(?:umen)?|v|tomo)\.?\s*(\d+)\b", re.IGNORECASE)

@@ -44,7 +44,7 @@ from zascarr.models import (
     PaqueteOperacion,
     Series,
 )
-from zascarr.services import registro_biblioteca, rescan_biblioteca, tareas
+from zascarr.services import registro_biblioteca, rescan_biblioteca, tareas, vinculos_dudosos
 from zascarr.services.aceptacion_adopcion import MAX_ILEGIBLES, aceptar, evaluar
 from zascarr.services.apartado_duplicados import (
     ApartadoDuplicadosService,
@@ -307,6 +307,31 @@ async def rescanear(request: Request, db: AsyncSession = Depends(get_db)):
     respuesta = templates.TemplateResponse(request, "_rescan_biblioteca.html", contexto)
     respuesta.headers["Cache-Control"] = "no-store"
     return respuesta
+
+# ── BL-VINC1: vínculos dudosos (a demanda; solo informa, no cambia nada) ──
+
+async def _contexto_vinculos(db: AsyncSession, *, ya_en_curso: bool = False) -> dict:
+    vigente = await vinculos_dudosos.informe_vigente(db)
+    return {"estado_busqueda": vinculos_dudosos.estado_actual(), "ya_en_curso": ya_en_curso,
+            "informe": vigente[0] if vigente else None, "cuando": vigente[1] if vigente else None}
+
+
+@router.get("/vinculos-dudosos", response_class=HTMLResponse)
+async def vinculos_dudosos_estado(request: Request, db: AsyncSession = Depends(get_db)) -> HTMLResponse:
+    """Fragmento del bloque. GET no lanza nada ni escribe: solo lee memoria y el último informe."""
+    return _no_store(templates.TemplateResponse(
+        request, "_vinculos_dudosos.html", await _contexto_vinculos(db)))
+
+
+@router.post("/vinculos-dudosos", response_class=HTMLResponse)
+async def vinculos_dudosos_buscar(request: Request, db: AsyncSession = Depends(get_db)):
+    """Lanza la búsqueda en segundo plano y responde ya."""
+    lanzada = vinculos_dudosos.iniciar(database.async_session_factory)
+    if request.headers.get("HX-Request") != "true":
+        return RedirectResponse("/ui/auditoria", status_code=303)
+    return _no_store(templates.TemplateResponse(
+        request, "_vinculos_dudosos.html", await _contexto_vinculos(db, ya_en_curso=not lanzada)))
+
 
 # ── BL-DUP1 (#264 B): apartar duplicados idénticos, con vista previa y deshacer ──
 
@@ -805,14 +830,24 @@ async def confirmar_duplicados(request: Request, token: list[str] = Form(default
     """Confirma cada grupo previsualizado; un grupo rechazado no tumba los demás."""
     servicio = _servicio_enlace(db) if accion == "enlazar" else _servicio_apartado(db)
     resultados = []
+    detalles = []
     for token_firmado, crudo in zip(token, grupos, strict=False):
+        detalle = None
         try:
             datos = json.loads(crudo)
-            entrada = GrupoEntrada(datos["sha256"], tuple(datos["rutas"]), int(datos["keep_index"]))
+            rutas = [str(r) for r in datos["rutas"]]
+            keep = int(datos["keep_index"])
+            detalle = {
+                "ruta_keep": _ruta_relativa(rutas[keep]),
+                "rutas_apartadas": [_ruta_relativa(r) for i, r in enumerate(rutas) if i != keep],
+            }
+            entrada = GrupoEntrada(datos["sha256"], tuple(rutas), keep)
             resultados.append(await servicio.confirmar(token_firmado, [entrada]))
-        except (ApartadoError, TokenApartadoInvalido, ValueError, KeyError, TypeError) as exc:
+        except (ApartadoError, TokenApartadoInvalido, ValueError, KeyError, TypeError, IndexError) as exc:
             resultados.append({"error": str(exc)})
-    contexto = {"resultados": resultados, "operaciones": await _operaciones_apartadas(db),
+        detalles.append(detalle)
+    contexto = {"resultados": resultados, "detalles": detalles,
+                "operaciones": await _operaciones_apartadas(db),
                 "cuarentena": await asyncio.to_thread(_resumen_cuarentena)}
     contexto["modo"] = accion
     return _no_store(templates.TemplateResponse(request, "_duplicados_resultado.html", contexto))

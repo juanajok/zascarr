@@ -523,9 +523,11 @@ async def lifespan(app: FastAPI):
         app.state.db_degraded = False
         from zascarr.services.comprobacion_disco import detener as detener_comprobacion
         from zascarr.services.rescan_biblioteca import detener as detener_rescan
+        from zascarr.services.vinculos_dudosos import detener as detener_vinculos
 
         await detener_comprobacion()
         await detener_rescan()
+        await detener_vinculos()
         # Seguridad: apaga el ejecutor propio de PBKDF2 (no deja hilos ni tareas
         # encoladas colgando al parar la app).
         from zascarr.services.auth import apagar_ejecutor_pbkdf2
@@ -566,6 +568,7 @@ def create_app() -> FastAPI:
     from zascarr.api.wishlist import router as wishlist_router
     from zascarr.middleware_cuerpo import LimiteCuerpoMiddleware
     from zascarr.services.auth import AuthMiddleware
+    from zascarr.web.actualizacion import router as actualizacion_ui_router
     from zascarr.web.actualizar_biblioteca import router as actualizar_biblioteca_router
     from zascarr.web.ajustes import router as ajustes_router
     from zascarr.web.arcos import router as arcos_ui_router
@@ -650,6 +653,7 @@ def create_app() -> FastAPI:
     app.include_router(dashboard_router)
     app.include_router(discovery_router)
     app.include_router(estado_router)
+    app.include_router(actualizacion_ui_router)
     app.include_router(copias_ui_router)
     app.include_router(exportar_router)
     app.include_router(disponibilidad_router)
