@@ -225,7 +225,10 @@ faltan pruebas de gid/setuid y del lector instalable como script suelto.
 
 ## Plan de unificación D5 (A3, pendiente de aprobación)
 
-Cambio de producción; no forma parte del prototipo autorizado. Propuesta:
+Cambio de producción; no forma parte del prototipo autorizado. Ya existe un
+prototipo puro (`d5_prototipo_ops4.py`) con validador, constructor y
+serializador canónicos, reutilizado por el lector, y prueba de ida y vuelta.
+Propuesta:
 
 1. `migracion_ops4` expone un único lector que selecciona por `version` y un
    único escritor v2 para transiciones nuevas. El literal del esquema vive en
