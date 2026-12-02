@@ -230,6 +230,28 @@ verificado» en vez de elevar.
 D5 no cubre `sha256_manifiesto`; el cerrojo no valida nombre ni ruta canónica;
 faltan pruebas de gid/setuid y del lector instalable como script suelto.
 
+## Manifiesto aprobado por canal externo (prototipo)
+
+Forma propuesta, ya prototipada en `deploy/ops/manifiesto_prototipo_ops4.py`
+y probada con 11 casos; **no está conectada a la CLI**.
+
+1. El operador genera el manifiesto desde un checkout limpio del SHA candidato:
+   los 14 identificadores del catálogo con modo y SHA-256 de los bytes ya
+   renderizados. Publica el SHA-256 del manifiesto por un canal independiente
+   del propio checkout (notas de versión, registro de despliegue).
+2. El migrador recibe la ruta del manifiesto y el digest aprobado por el
+   entorno de la unidad de root, nunca por una petición web. Verifica el
+   digest de los bytes exactos, parsea con claves duplicadas prohibidas y exige
+   el catálogo exacto.
+3. El plan debe coincidir con las entradas del manifiesto; el `sha256_manifiesto`
+   de D5 v2 pasa a ser el digest aprobado, no el digest del mapa calculado.
+4. Manifiesto ausente, digest distinto, artefacto extra o modo alterado →
+   rechazo antes de cerrar la admisión. Sin canal externo no se habilita el
+   camino operativo.
+
+Pendiente de aprobación de producto/seguridad: quién publica el digest y cómo
+se protege ese canal. El prototipo no decide esa política.
+
 ## Plan de unificación D5 (A3, pendiente de aprobación)
 
 Cambio de producción; no forma parte del prototipo autorizado. Ya existe un
