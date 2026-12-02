@@ -186,7 +186,7 @@ encierro y se acepta **solo** si cada imagen cuadra con el listado de `lsar`. Lo
 | `test_segundo_lector_rechaza_tamano_o_crc_que_no_cuadran` | CA6 | falso |
 | `test_segundo_lector_rechaza_enlace_o_sobrante_en_la_salida` | CA6 | falso |
 | `test_segundo_lector_usa_carpeta_nueva_y_borra_lo_de_unar` | R6 | falso |
-| `test_segundo_lector_argumentos_fijos_sin_P_ni_insecure` | R5 | falso |
+| `test_segundo_lector_argumentos_fijos_sin_p_ni_insecure` | R5 | falso |
 | `test_segundo_lector_escapa_comodines_en_el_nombre` | CA7 | falso |
 | `test_segundo_lector_homonimo_equivocado_es_ilegible` | R7, R8 | falso |
 | `test_segundo_lector_registra_sin_rutas_ni_nombres` | CA10 | falso |
