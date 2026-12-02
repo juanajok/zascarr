@@ -1,7 +1,8 @@
 # BL-SINOP3 — El texto de Fandom no pierde texto ni deja entidades en las series
 
 > **Estado:** borrador del 2026-12-02, **sin aprobar**. Pedida por el PO el mismo día.
-> Falta el recuento en la Pi (§6), del que depende que haya limpieza de lo guardado.
+> Recuento en la Pi hecho el mismo día (§6): ninguna entidad guardada, así que **no hay limpieza de
+> lo guardado**.
 > **Base:** `main` en `7f7ac481`. **Antecedentes:** [BL-SINOP1](especificacion-BL-SINOP1.md) y
 > [BL-SINOP2](especificacion-BL-SINOP2.md), que dejaron estos dos puntos fuera de alcance.
 
@@ -52,10 +53,8 @@ fuentes, y no se debe ampliar su criterio (decisión D1 de BL-SINOP2).
 - **R3. Número de Fandom en el enriquecimiento.** La sinopsis de `get_issue` se guarda con
   `texto_de_wiki` y no con `texto_plano`, igual que ya hace la consolidación (BL-SINOP2 R4).
 - **R4. Lo que escribe una persona no se toca.**
-- **R5. Lo ya guardado (solo si §6 encuentra algo).** Una descripción donde ya se borró texto **no se
-  puede reconstruir** ni detectar, así que no hay limpieza de ese daño; solo se decide, tras el
-  recuento, si hace falta limpiar entidades que quedaron (con `limpiar_sinopsis`, que ya sabe de
-  series y números).
+- **R5. Sin limpieza de lo guardado.** El recuento no encontró entidades guardadas (§6), y una
+  descripción donde ya se borró texto **no se puede reconstruir** ni detectar.
 
 **Límites aceptados.**
 
@@ -91,7 +90,7 @@ nacer en verde.
 | # | Decisión | Propuesta | Alternativa y coste |
 |---|---|---|---|
 | D1 | Dónde se traducen las entidades de la serie | En `get_volume` (R2): una sola vez, para todo lo que consume la ficha | En cada consumidor: la consolidación y el relleno usan una función común a todas las fuentes y no deben cambiar |
-| D2 | Limpieza de lo guardado | Solo si el recuento encuentra entidades en series o números de Fandom | Hacerla siempre: código que quizá no se use |
+| D2 | Limpieza de lo guardado | **No hacerla:** el recuento dio 0 (§6) | Hacerla igualmente: código que hoy no limpiaría nada |
 | D3 | `y<br/>fin` pega las palabras | Dejarlo fuera | Incluirlo: cambia el texto de todas las fichas de Fandom y necesita su propio criterio |
 
 ## 6. Medición previa y aceptación en la Pi
@@ -99,8 +98,12 @@ nacer en verde.
 Antes de programar, un recuento de solo lectura (`READ ONLY` y `ROLLBACK`) de series y números con
 alguna entidad `&…;`, por fuente de metadatos. Solo cifras.
 
-Después de desplegar, si hay limpieza: vista previa; con permiso aparte y copia reciente, aplicar.
-Sin ella, no hay nada que aplicar y el efecto se verá con la próxima ficha de Fandom que se lea.
+**Resultado (2026-12-02, solo lectura, autorizado por el PO):** ninguna fila. Ni series ni números
+con fuente de metadatos Fandom, y ninguna serie ni número con una entidad `&…;` guardada, de
+cualquier fuente. El recuento no puede ver texto ya borrado por el defecto de §1.1.
+
+Después de desplegar no hay nada que aplicar: el efecto se verá con la próxima ficha de Fandom que
+se lea, y hoy ninguna serie ni número usa esa fuente.
 
 ## 7. Fuera de alcance
 
