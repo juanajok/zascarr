@@ -277,10 +277,12 @@ Propuesta:
    reentrada positiva bajo cerrojos en VM. El dictamen de SecOps se ata al SHA
    que incluya este cambio.
 
-## Ancla inmutable de los bytes (H3, pendiente)
+## Ancla inmutable de los bytes (H3, implementado en local)
 
-El CLI ya ejecuta Git con `fsmonitor`, hooks y configuración del sistema
-desactivados. Falta que los bytes planificados no dependan del árbol de trabajo:
+El CLI ejecuta Git con `fsmonitor`, hooks y configuración del sistema
+desactivados y, para `--si`, extrae `git archive HEAD` a un directorio temporal
+root `0700`; planifica, sustituye y registra desde ese snapshot. La prueba
+modifica el árbol tras el commit y confirma que se usan los bytes del commit.
 
 1. Tras verificar SHA y árbol limpio, extraer `git archive HEAD` a un
    directorio temporal root `0700`, sin seguir enlaces.
