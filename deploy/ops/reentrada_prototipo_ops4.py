@@ -14,7 +14,12 @@ from pathlib import Path
 
 from deploy.ops.admision_ops4 import NOMBRE_MARCADOR
 from deploy.ops.d5_prototipo_ops4 import validar_v2
-from deploy.ops.paquete_prototipo_ops4 import verify_installed_generation
+from deploy.ops.paquete_prototipo_ops4 import (
+    CATALOGO,
+    DestinoAcreditado,
+    verify_installed_catalogue,
+    verify_installed_generation,
+)
 from deploy.ops.verificacion_ops4 import verificar_estado
 
 _DIGEST = re.compile(r"[0-9a-f]{64}")
@@ -71,6 +76,27 @@ def verify_full_state(
     return verify_loaded_unit(execute, unit, fragment) and verificar_estado(
         ejecutar=execute, unidad_fija=unit,
     ).ok
+
+
+def verify_catalogue_installation(
+    verified: tuple[tuple[str, int, bytes], ...],
+    destinations: Mapping[str, tuple[int, str]],
+    execute: Callable[[list[str]], tuple[int, str]],
+    *,
+    catalogo: tuple[DestinoAcreditado, ...] = CATALOGO,
+    unit: str = UNIDAD_FIJA,
+    fragment: str = f"/etc/systemd/system/{UNIDAD_FIJA}",
+    owner: int = 0,
+) -> tuple[str | None, bool]:
+    """Catálogo exacto + estado completo; el fragmento debe ser del catálogo."""
+    if fragment not in {destino.ruta for destino in catalogo}:
+        raise ValueError("Fragmento fuera del catálogo")
+    identity = verify_installed_catalogue(
+        verified, destinations, catalogo=catalogo, owner=owner,
+    )
+    return identity, identity is not None and verify_full_state(
+        execute, unit=unit, fragment=fragment,
+    )
 
 
 def verify_effective_installation(

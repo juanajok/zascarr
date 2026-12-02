@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from deploy.ops import cerrojo_ops4
-from deploy.ops.paquete_prototipo_ops4 import generation_identity
+from deploy.ops.paquete_prototipo_ops4 import DestinoAcreditado, generation_identity
 from deploy.ops.reentrada_prototipo_ops4 import (
     TerminalObservation,
     assess_reentry,
@@ -21,10 +21,66 @@ from deploy.ops.reentrada_prototipo_ops4 import (
     check_terminal_reentry,
     hold_existing_locks,
     observe_terminal,
+    verify_catalogue_installation,
     verify_effective_installation,
     verify_full_state,
     verify_loaded_unit,
 )
+
+
+def _execute_estado_ok(unit: str, fragment: str):
+    def execute(args: list[str]) -> tuple[int, str]:
+        if args[0] == "show":
+            return 0, (
+                f"Id={unit}\nFragmentPath={fragment}\nLoadState=loaded\n"
+                "ActiveState=inactive\nDropInPaths=\nNeedDaemonReload=no\n"
+            )
+        if args[0] == "is-active":
+            return 3, ""
+        if args[0] == "is-enabled":
+            return 0, "static"
+        return 0, ""
+    return execute
+
+
+@pytest.mark.parametrize("caso", ["ok", "deriva", "fragmento"])
+def test_catalogo_y_estado_se_componen(tmp_path: Path, caso: str) -> None:
+    catalogo = (
+        DestinoAcreditado("uno", str(tmp_path / "uno.service"), 0o644),
+        DestinoAcreditado("dos", str(tmp_path / "dos.conf"), 0o755),
+    )
+    verified = (("uno", 0o644, b"a"), ("dos", 0o755, b"b"))
+    for clave, modo, payload in verified:
+        destino = next(d for d in catalogo if d.identificador == clave)
+        path = Path(destino.ruta)
+        path.write_bytes(b"c" if caso == "deriva" and clave == "dos" else payload)
+        path.chmod(modo)
+    fd = os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        destinations = {clave: (fd, os.path.basename(ruta)) for clave, ruta in (
+            ("uno", catalogo[0].ruta), ("dos", catalogo[1].ruta),
+        )}
+        fragment = catalogo[0].ruta if caso != "fragmento" else str(tmp_path / "otro")
+        if caso == "fragmento":
+            with pytest.raises(ValueError, match="Fragmento"):
+                verify_catalogue_installation(
+                    verified, destinations,
+                    _execute_estado_ok("zascarr-actualizar.service", catalogo[0].ruta),
+                    catalogo=catalogo, fragment=fragment, owner=os.geteuid(),
+                )
+            return
+        resultado = verify_catalogue_installation(
+            verified, destinations,
+            _execute_estado_ok("zascarr-actualizar.service", catalogo[0].ruta),
+            catalogo=catalogo, fragment=fragment, owner=os.geteuid(),
+        )
+        if caso == "fragmento":
+            pytest.fail("El fragmento fuera del catálogo debe elevar")
+        esperado = ((generation_identity(verified), True) if caso == "ok"
+                    else (None, False))
+        assert resultado == esperado
+    finally:
+        os.close(fd)
 
 
 @pytest.mark.parametrize(
