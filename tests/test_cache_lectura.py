@@ -106,3 +106,31 @@ def test_barrer_temporales_solo_borra_tmp(tmp_path):
     (base / "publicada").mkdir()
     assert cache.barrer_temporales(base) == 1
     assert (base / "publicada").exists()
+
+
+# ── BL-LEC6 (CA1): la caché prepara un RAR que solo lee el segundo lector ──────────────────────
+@pytest.mark.asyncio
+async def test_cache_lectura_prepara_un_rar_que_solo_lee_bsdtar(tmp_path, monkeypatch):
+    import zlib
+
+    from tests._rar_falso import entrada, instalar
+    from zascarr.utils import lector_rar
+
+    monkeypatch.setattr(lector_rar, "_SOPORTA_EL_FLAG", None)
+    falso = instalar(tmp_path / "bin", monkeypatch)
+    paginas = {f"{i:03d}D.jpg": b"\xff\xd8" + bytes([i]) * (200 + i) + b"\xff\xd9"
+               for i in range(1, 4)}
+    falso.listado([entrada(i, n, len(d), zlib.crc32(d))
+                   for i, (n, d) in enumerate(paginas.items())])
+    falso.bsdtar_contenido(paginas)
+    falso.modo(unar="rc1", mensaje="Attempted to read more data than was available", bsdtar="ok")
+    f = _file(tmp_path)
+    f.file_path = str((tmp_path / "AIDP 18.cbr").resolve())
+    (tmp_path / "AIDP 18.cbr").write_bytes(b"Rar!\x1a\x07\x01\x00" + b"x" * 100)
+    lectura = cache.CacheLectura(tmp_path / "cache", 10_000_000, 10, 1_000_000, 100)
+    await lectura.preparar(f)
+    for tarea in list(lectura._tareas.values()):
+        await tarea
+    assert lectura.estado(f).estado == "listo", lectura.estado(f)
+    assert [lectura.leer_pagina(f, n)[0] for n in (1, 2, 3)] == list(paginas.values())
+    assert len(falso.llamadas_de("bsdtar")) == 1

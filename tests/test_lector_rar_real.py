@@ -69,15 +69,85 @@ def test_rar_real_la_portada_es_la_primera_pagina_y_decodifica(nombre, tmp_path)
     assert not (tmp_path / "covers" / ".rar-tmp").exists() or not list((tmp_path / "covers" / ".rar-tmp").iterdir())
 
 
-@pytest.mark.xfail(strict=True, raises=ErrorRar, reason=(
-    "limitación de unar: no extrae un RAR 5 SÓLIDO (creado con rar 7.11): «Attempted to read more data "
-    "than was available». Medido con unar/lsar 1.10.1 (bookworm, base histórica) y con 1.10.8 (trixie, "
-    "base de la imagen desde #528 y runner de CI). Efecto: `ilegible` → marca de fallo → cascada, sin 500. "
-    "#528 arregla el LISTADO del sólido (flag de JSON), no esta extracción. Si una versión futura lo "
-    "arregla, esta prueba pasa a XPASS y (strict) falla: hay que retirar el xfail."))
-def test_rar_real_un_rar5_solido_no_se_lee_limitacion_conocida_de_unar(tmp_path):
+# ── BL-LEC6: segundo lector (`bsdtar` real) ─────────────────────────────────────────────────────────
+# Sustituye al `xfail(strict)` de la limitación AC-07 (ADR 0015): `unar` 1.10.8 sigue sin extraer el RAR 5
+# sólido («Attempted to read more data than was available», el mismo fallo que AIDP 18–21), pero desde
+# BL-LEC6 (ADR 0028, D3) lo lee el segundo lector.
+requiere_bsdtar = pytest.mark.skipif(shutil.which("bsdtar") is None, reason="bsdtar no instalado")
+
+
+@pytest.fixture
+def herramientas(monkeypatch):
+    """Anota qué herramienta lanza el lector, sin cambiar lo que hace."""
+    usadas: list[str] = []
+    real = lector_rar._ejecutar_con_turno
+
+    def anotar(argv, **kw):
+        usadas.append(Path(argv[0]).name)
+        return real(argv, **kw)
+
+    monkeypatch.setattr(lector_rar, "_ejecutar_con_turno", anotar)
+    return usadas
+
+
+@pytest.fixture
+def unar_que_falla(tmp_path, monkeypatch):
+    """`unar` falso que falla como con AIDP; `lsar` y `bsdtar` son los reales del sistema."""
+    carpeta = tmp_path / "unar-falso"
+    carpeta.mkdir()
+    falso = carpeta / "unar"
+    falso.write_text('#!/bin/sh\necho "Attempted to read more data than was available" >&2\nexit 1\n')
+    falso.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{carpeta}:/usr/bin:/bin")
+
+
+@requiere_bsdtar
+def test_rar_real_rar5_solido_se_lee_por_el_segundo_lector(tmp_path, herramientas):
     jpeg, _ = portada_de_rar(_fixture("solido_rar5.cbr"), tmp_path / "covers", ancho=600)
+    with Image.open(io.BytesIO(jpeg)) as img:
+        r, g, b = img.convert("RGB").getpixel((img.width // 2, img.height // 2))
+    assert r > 150 and g < 100 and b < 100          # 01.jpg es rojo (LEEME.md)
+    assert "unar" in herramientas and "bsdtar" in herramientas
+
+
+@requiere_bsdtar
+def test_rar_real_rar4_solido_sigue_leyendose_sin_bsdtar(tmp_path, herramientas):
+    """`bsdtar` 3.7.4 NO lee este RAR 4 sólido (medido): el orden `unar` primero es lo que lo mantiene."""
+    jpeg, _ = portada_de_rar(_fixture("solido_rar4.cbr"), tmp_path / "covers", ancho=600)
     assert jpeg
+    assert "bsdtar" not in herramientas
+
+
+@requiere_bsdtar
+def test_rar_real_entrada_con_comodines_por_el_segundo_lector(tmp_path, unar_que_falla, herramientas):
+    ruta = generar(tmp_path / "entrada", "comodines.cbr")       # entrada llamada «[a]*?.jpg»
+    jpeg, _ = portada_de_rar(ruta, tmp_path / "covers", ancho=600)
+    assert jpeg
+    assert herramientas.count("bsdtar") == 1
+
+
+@requiere_bsdtar
+@pytest.mark.parametrize("caso", sorted(CASOS))
+def test_rar_real_hostiles_por_el_segundo_lector_no_escriben_fuera(caso, tmp_path, unar_que_falla, herramientas):
+    """CA8: los siete RAR hostiles de SecOps, con `unar` forzado a fallar para que decida `bsdtar`. No se fija un
+    resultado por caso (eso es de `unar`, arriba): se exige que no escriba fuera del temporal, que el temporal se
+    borre, que solo salgan motivos de dominio y que ningún nombre llegue al mensaje."""
+    ruta = generar(tmp_path / "entrada", caso)
+    covers = tmp_path / "covers"
+    covers.mkdir()
+    antes = _foto(tmp_path)
+    try:
+        jpeg, _ = portada_de_rar(ruta, covers, ancho=600)
+        assert jpeg
+    except ErrorRar as exc:
+        assert "secops" not in str(exc).lower() and "passwd" not in str(exc).lower()
+        assert exc.motivo in set(MotivoRar)
+    nuevos = _foto(tmp_path) - antes
+    assert nuevos <= {".rar-tmp"} | {"covers/.rar-tmp"}, f"escribió fuera del temporal: {sorted(nuevos)}"
+    assert not list((covers / ".rar-tmp").iterdir()) if (covers / ".rar-tmp").exists() else True
+    assert not list(Path("/tmp").glob("secops-*")), "escribió en /tmp fuera del destino"
+    if caso != "tamano_falso.cbr":                  # ese lo corta el tope antes de lanzar ninguna herramienta
+        assert "bsdtar" in herramientas, herramientas
 
 
 def test_rar_real_el_enlace_simbolico_se_extrae_como_enlace_dentro_del_destino(tmp_path):

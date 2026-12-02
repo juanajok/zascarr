@@ -1,5 +1,6 @@
 # ruff: noqa: E501
-"""Un `lsar` y un `unar` FALSOS para probar el lector de RAR sin RAR ni la herramienta real (#418).
+"""Un `lsar`, un `unar` y un `bsdtar` FALSOS para probar el lector de RAR sin RAR ni la herramienta real
+(#418; `bsdtar`, segundo lector, desde BL-LEC6).
 
 Son scripts de `sh` en una carpeta que se pone la primera en el `PATH`. Cada uno lee su «modo» de un
 fichero de esa misma carpeta, y deja un rastro (`llamadas.log`, `entornos.log`) para comprobar qué se
@@ -56,9 +57,48 @@ case "$(cat "$d/modo_unar")" in
   enorme) head -c 3000000 /dev/zero > "$out/p.jpg"; sleep 30 ;;
   memoria) sleep 60 & echo $! > "$d/hijo.pid"; python3 -c 'x = b"x" * (150 * 1024 * 1024); import time; time.sleep(30)' ;;
   lento) sleep 0.4; cp "$d/contenido.bin" "$out/p.jpg" ;;
+  # BL-LEC6: falla como con AIDP 18 («Attempted to read more data…») pero deja escrito un fichero a medias.
+  parcial_rc1) cp "$d/contenido.bin" "$out/p.jpg"; echo "Attempted to read more data than was available" >&2; exit 1 ;;
+  # BL-LEC6: solo falla en los índices de `indices_que_fallan` (uno por línea); en los demás, como `ok`.
+  falla_indices)
+    if grep -qx "$ultimo" "$d/indices_que_fallan"; then echo "Attempted to read more data than was available" >&2; exit 1; fi
+    cp "$d/contenido.bin" "$out/p.jpg" ;;
   exclusivo)
     mkdir "$d/candado" 2>/dev/null || echo violacion >> "$d/violaciones.log"
     sleep 0.5; rmdir "$d/candado"; cp "$d/contenido.bin" "$out/p.jpg" ;;
+esac
+"""
+
+
+#: BL-LEC6: `bsdtar` falso. Extrae lo que haya en `bsdtar_contenido/` (los nombres de las entradas): todo, o
+#: solo la entrada pedida tras `--` (el patrón llega escapado con `\\`, como lo exige libarchive).
+_BSDTAR = r"""#!/bin/sh
+d=$(dirname "$0")
+echo "bsdtar $*" >> "$d/llamadas.log"
+echo "HOME=$HOME" >> "$d/entornos.log"
+echo "PATH=$PATH" >> "$d/entornos.log"
+patron=""; tras=0
+while [ $# -gt 0 ]; do
+  if [ "$tras" = "1" ]; then patron="$1"; shift; continue; fi
+  case "$1" in -C) out="$2"; shift ;; --) tras=1 ;; esac; shift
+done
+nombre=$(printf '%s' "$patron" | sed 's/\\\(.\)/\1/g')
+src="$d/bsdtar_contenido"
+extraer() {
+  if [ -n "$patron" ]; then
+    [ -f "$src/$nombre" ] || { echo "bsdtar: $patron: Not found in archive" >&2; exit 1; }
+    cp "$src/$nombre" "$out/$nombre"
+  else
+    cp -R "$src/." "$out/"
+  fi
+}
+case "$(cat "$d/modo_bsdtar")" in
+  ok) extraer ;;
+  rc1) echo "bsdtar: Error exit delayed from previous errors." >&2; exit 1 ;;
+  crc) extraer; for f in "$out"/*; do printf 'X' | dd of="$f" bs=1 count=1 conv=notrunc 2>/dev/null; done ;;
+  enlace) extraer; for f in "$out"/*; do rm "$f"; ln -s /etc/passwd "$f"; done ;;
+  sobrante) extraer; printf 'sobra' > "$out/zz-sobrante.jpg" ;;
+  cuelga) sleep 60 & echo $! > "$d/hijo.pid"; wait ;;
 esac
 """
 
@@ -67,12 +107,29 @@ esac
 class RarFalso:
     carpeta: Path
 
-    def modo(self, lsar: str | None = None, unar: str | None = None, mensaje: str = "") -> None:
+    def modo(self, lsar: str | None = None, unar: str | None = None, mensaje: str = "",
+             bsdtar: str | None = None) -> None:
         if lsar is not None:
             (self.carpeta / "modo_lsar").write_text(lsar)
         if unar is not None:
             (self.carpeta / "modo_unar").write_text(unar)
+        if bsdtar is not None:
+            (self.carpeta / "modo_bsdtar").write_text(bsdtar)
         (self.carpeta / "mensaje").write_text(mensaje)
+
+    def bsdtar_contenido(self, ficheros: dict[str, bytes]) -> None:
+        """BL-LEC6: lo que «hay dentro» para el `bsdtar` falso, por nombre de entrada."""
+        carpeta = self.carpeta / "bsdtar_contenido"
+        carpeta.mkdir(exist_ok=True)
+        for nombre, datos in ficheros.items():
+            (carpeta / nombre).write_bytes(datos)
+
+    def indices_que_fallan(self, indices: list[int]) -> None:
+        """BL-LEC6: índices en los que falla el `unar` falso del modo `falla_indices`."""
+        (self.carpeta / "indices_que_fallan").write_text("".join(f"{i}\n" for i in indices))
+
+    def llamadas_de(self, herramienta: str) -> list[str]:
+        return [x for x in self.llamadas() if x.split(" ", 1)[0] == herramienta]
 
     def listado(self, entradas: list[dict]) -> None:
         (self.carpeta / "listado.json").write_text(json.dumps({"lsarContents": entradas}))
@@ -129,15 +186,19 @@ def entrada(indice: int, nombre: str, tamano: int, crc32: int | None = None, *,
 
 
 def instalar(carpeta: Path, monkeypatch) -> RarFalso:
-    """Crea `lsar` y `unar` falsos en `carpeta` y los pone los primeros en el PATH."""
+    """Crea `lsar`, `unar` y `bsdtar` falsos en `carpeta` y los pone los primeros en el PATH.
+
+    BL-LEC6: el `bsdtar` falso arranca en `rc1` («tampoco puede»), así las pruebas anteriores a BL-LEC6 dan el
+    mismo motivo con o sin segundo lector y nunca dependen de un `bsdtar` real del sistema."""
     carpeta.mkdir(parents=True, exist_ok=True)
-    for nombre, cuerpo in (("lsar", _LSAR), ("unar", _UNAR)):
+    (carpeta / "indices_que_fallan").write_text("")
+    for nombre, cuerpo in (("lsar", _LSAR), ("unar", _UNAR), ("bsdtar", _BSDTAR)):
         f = carpeta / nombre
         f.write_text(cuerpo)
         f.chmod(f.stat().st_mode | stat.S_IXUSR)
     monkeypatch.setenv("PATH", f"{carpeta}:/usr/bin:/bin")
     falso = RarFalso(carpeta)
-    falso.modo(lsar="ok", unar="ok")
+    falso.modo(lsar="ok", unar="ok", bsdtar="rc1")
     falso.listado([])
     falso.contenido(b"")
     return falso

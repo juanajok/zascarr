@@ -42,4 +42,5 @@ def test_las_listas_cubren_lo_que_pide_la_condicion():
     assert set(comprobar.HERRAMIENTAS_QUE_NO_DEBEN_ESTAR) >= {
         "gnutls-cli", "gnutls-serv", "certtool", "make", "patch", "dpkg-buildpackage",
         "dpkg-shlibdeps", "dot", "as", "ld", "ar", "corelist", "cpan", "prove", "perlbug"}
-    assert set(comprobar.HERRAMIENTAS_QUE_DEBEN_ESTAR) == {"dpkg-architecture", "perl", "dpkg", "lsar", "unar"}
+    # BL-LEC6 (ADR 0028): `bsdtar` es opcional al ejecutar, pero la imagen de producción DEBE traerlo.
+    assert set(comprobar.HERRAMIENTAS_QUE_DEBEN_ESTAR) == {"dpkg-architecture", "perl", "dpkg", "lsar", "unar", "bsdtar"}
