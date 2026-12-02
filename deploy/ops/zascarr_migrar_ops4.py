@@ -22,6 +22,7 @@ try:  # importado como paquete (pruebas, `python -m`)
         ejecutor_ops4,
         identidad_ops4,
         manifiesto_ops4,
+        origenes_ops4,
         plan_ops4,
         reentrada_ops4,
         servicios_ops4,
@@ -41,6 +42,7 @@ except ImportError:  # instalado como script suelto
     import ejecutor_ops4  # noqa: E402
     import identidad_ops4  # noqa: E402
     import manifiesto_ops4  # noqa: E402
+    import origenes_ops4  # noqa: E402
     import plan_ops4  # noqa: E402
     import reentrada_ops4  # noqa: E402
     import servicios_ops4  # noqa: E402
@@ -245,6 +247,38 @@ def _arbol_limpio(repo: str) -> bool:
     return True
 
 
+def _origen_admitido(
+    repo: str,
+    render: dict[str, str],
+    identidad: str,
+    *,
+    auditados=None,
+    snapshot_fn=None,
+) -> str | None:
+    """SHA del commit auditado cuya generación, renderizada aquí, es `identidad`.
+
+    Cada commit se reconstruye con `_extraer_snapshot` (sin filtros) y el perfil
+    de renderizado del host; uno ausente o con otro catálogo se salta. No lee el
+    entorno: la lista es `origenes_ops4.ORIGENES_AUDITADOS`.
+    """
+    lista = origenes_ops4.ORIGENES_AUDITADOS if auditados is None else auditados
+    extraer = _extraer_snapshot if snapshot_fn is None else snapshot_fn
+    for origen in lista:
+        try:
+            directorio = extraer(repo, origen.sha)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            continue
+        try:
+            candidato = plan_ops4.planificar(directorio, render=render)
+        except (OSError, ValueError):
+            continue
+        finally:
+            shutil.rmtree(directorio, ignore_errors=True)
+        if candidato.identidad_generacion == identidad:
+            return origen.sha
+    return None
+
+
 def _rutas(entorno: dict[str, str]) -> tuple[str, str, str] | None:
     repo = entorno.get("ZASCARR_REPO", "")
     ops4 = entorno.get("ZASCARR_OPS4_DIR") or OPS4_POR_DEFECTO
@@ -274,7 +308,7 @@ def _hashes_plan(plan) -> dict[str, str]:
 
 def _manifiesto_aprobado(
     *, plan, entorno: dict[str, str], render: dict[str, str], uid: int = 0,
-    ignorar_origen: bool = False,
+    origen: str | None = None,
 ):
     """Lee el manifiesto y su digest aprobado; `None`/`False` si no cuadra."""
     ruta = entorno.get("ZASCARR_MANIFIESTO")
@@ -301,10 +335,7 @@ def _manifiesto_aprobado(
         entradas = manifiesto_ops4.cargar_manifiesto(datos, digest)
         if manifiesto["sha"] != entorno.get("ZASCARR_SHA_ORIGEN"):
             return False
-        if (
-            not ignorar_origen
-            and manifiesto["origen"] != entorno.get("ZASCARR_ORIGEN_ADMITIDO")
-        ):
+        if origen is None or manifiesto["origen"] != origen:
             return False
         if manifiesto["render"] != manifiesto_ops4.normalizar_render(render):
             return False
@@ -458,6 +489,8 @@ def main(
     snapshot_fn=_extraer_snapshot,
     origen_fn=_identidad_instalada,
     marcador_fn=_marcador_presente,
+    admitir_fn=None,
+    auditados=None,
 ) -> int:
     argumentos = list(sys.argv[1:] if argv is None else argv)
     datos_entorno = dict(os.environ if entorno is None else entorno)
@@ -492,6 +525,33 @@ def main(
         return _emitir(70, "rechazado", "archivo_no_disponible", None)
     if args.id is not None:
         return _emitir(64, "rechazado", "id", None)
+    if "ZASCARR_ORIGEN_ADMITIDO" in datos_entorno:
+        # Retirada: los orígenes admitidos viven en `origenes_ops4`.
+        return _emitir(64, "rechazado", "entorno", None)
+    lista_origenes = (
+        origenes_ops4.ORIGENES_AUDITADOS if auditados is None else auditados
+    )
+    try:
+        origenes_ops4.validar(lista_origenes)
+    except ValueError:
+        return _emitir(70, "rechazado", "origenes", None)
+    if admitir_fn is None:
+        def admitir_fn(*, repo: str, render: dict[str, str], identidad: str):
+            return _origen_admitido(repo, render, identidad, auditados=lista_origenes)
+
+    def origen_admitido() -> tuple[str | None, str | None]:
+        """(identidad instalada, motivo de rechazo o `None` si se admite)."""
+        try:
+            identidad = origen_fn()
+        except Exception:  # noqa: BLE001
+            return None, "origen"
+        try:
+            admitido = admitir_fn(repo=repo, render=render, identidad=identidad)
+        except Exception:  # noqa: BLE001 — sin evidencia no se admite
+            admitido = None
+        if admitido is None:
+            return identidad, "origen_no_admitido"
+        return identidad, None
     if getattr(args, "manifiesto", False):
         if _SHA40.fullmatch(sha) is None:
             return _emitir(64, "rechazado", "sha", None)
@@ -501,6 +561,9 @@ def main(
                     return _emitir(64, "rechazado", "sha", None)
             except Exception:  # noqa: BLE001
                 return _emitir(64, "rechazado", "sha", None)
+        origen_manifiesto, rechazo = origen_admitido()
+        if rechazo is not None:
+            return _emitir(65, "rechazado", rechazo, None)
         repo_plan = repo
         if snapshot_fn is not None:
             try:
@@ -511,7 +574,6 @@ def main(
         try:
             plan = plan_ops4.planificar(repo_plan, render=render)
             hashes = _hashes_plan(plan)
-            origen_manifiesto = datos_entorno.get("ZASCARR_ORIGEN_ADMITIDO") or ""
             manifiesto = manifiesto_ops4.construir_manifiesto(
                 sha=sha, origen=origen_manifiesto, hashes=hashes,
                 render=manifiesto_ops4.normalizar_render(render),
@@ -603,38 +665,24 @@ def main(
             return _emitir(70, "incierto", "marcador", "preparada")
         if marcador is not False:
             return _emitir(65, "rechazado", "admision_cerrada", "preparada")
-        try:
-            identidad_seco = origen_fn()
-        except Exception:  # noqa: BLE001
-            return _emitir(65, "rechazado", "origen", None)
-        admitidos_seco = {
-            valor for valor in (
-                datos_entorno.get("ZASCARR_ORIGEN_ADMITIDO") or ""
-            ).split(",") if valor
-        }
-        if identidad_seco not in admitidos_seco:
-            return _emitir(65, "rechazado", "origen_no_admitido", None)
+        _identidad, rechazo = origen_admitido()
+        if rechazo is not None:
+            return _emitir(65, "rechazado", rechazo, None)
         return _emitir(
             0, "seco", "ok", "preparada", identidad=preparacion.plan.identidad_generacion
         )
     if preparacion.plan is None:
         return _emitir(70, "incierto", "plan", "preparada")
+    identidad_actual = None
     if args.si:
-        try:
-            identidad_actual = origen_fn()
-        except Exception:  # noqa: BLE001
-            return _emitir(65, "rechazado", "origen", None)
-        admitidos = {
-            valor for valor in (
-                datos_entorno.get("ZASCARR_ORIGEN_ADMITIDO") or ""
-            ).split(",") if valor
-        }
-        if identidad_actual not in admitidos:
-            return _emitir(65, "rechazado", "origen_no_admitido", None)
+        identidad_actual, rechazo = origen_admitido()
+        if rechazo is not None:
+            return _emitir(65, "rechazado", rechazo, None)
     if args.si and manifiesto_fn is not None:
         try:
             resultado_m = manifiesto_fn(
                 plan=preparacion.plan, entorno=datos_entorno, render=render,
+                origen=identidad_actual,
             )
         except Exception:  # noqa: BLE001
             resultado_m = None

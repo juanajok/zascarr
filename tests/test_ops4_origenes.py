@@ -15,9 +15,7 @@ import tempfile
 import unittest
 
 from deploy.ops import ejecutor_ops4 as ejecutor
-from deploy.ops import identidad_ops4
-from deploy.ops import manifiesto_ops4
-from deploy.ops import origenes_ops4
+from deploy.ops import identidad_ops4, manifiesto_ops4, origenes_ops4
 from deploy.ops import plan_ops4 as plan
 from deploy.ops import zascarr_migrar_ops4 as cli
 
@@ -159,7 +157,7 @@ class CliTest(unittest.TestCase):
                 recibido = []
                 codigo, datos = _main(
                     modo,
-                    admitir_fn=lambda **kw: recibido.append(kw["identidad"]),
+                    admitir_fn=lambda _r=recibido, **kw: _r.append(kw["identidad"]),
                 )
                 self.assertEqual(codigo, 65)
                 self.assertEqual(datos["motivo"], "origen_no_admitido")
