@@ -12,7 +12,17 @@ import stat
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from deploy.ops.identidad_ops4 import ARTEFACTOS, IDENTIFICADORES, generacion_desde_entradas
+try:  # importado como paquete (pruebas, `python -m`)
+    from .identidad_ops4 import ARTEFACTOS, IDENTIFICADORES, generacion_desde_entradas
+except ImportError:  # instalado como script suelto
+    import sys
+
+    sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+    from identidad_ops4 import (
+        ARTEFACTOS,
+        IDENTIFICADORES,
+        generacion_desde_entradas,
+    )
 
 
 @dataclass(frozen=True)

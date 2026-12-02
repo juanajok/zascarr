@@ -11,22 +11,36 @@ import subprocess
 import sys
 
 try:  # importado como paquete (pruebas, `python -m`)
-    from . import archivar_ops4, cerrojo_ops4, ejecutor_ops4, servicios_ops4, verificacion_ops4
+    from . import (
+        archivar_ops4,
+        catalogo_ops4,
+        cerrojo_ops4,
+        ejecutor_ops4,
+        plan_ops4,
+        reentrada_ops4,
+        servicios_ops4,
+        verificacion_ops4,
+    )
     from .escritor_estado_actualizar_ops4 import (
         ResultadoLectura,
         leer_estado_estricto,
     )
+    from .systemctl_ops4 import ejecutar_systemctl
 except ImportError:  # instalado como script suelto
     sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
     import archivar_ops4  # noqa: E402
+    import catalogo_ops4  # noqa: E402
     import cerrojo_ops4  # noqa: E402
     import ejecutor_ops4  # noqa: E402
+    import plan_ops4  # noqa: E402
+    import reentrada_ops4  # noqa: E402
     import servicios_ops4  # noqa: E402
     import verificacion_ops4  # noqa: E402
     from escritor_estado_actualizar_ops4 import (  # noqa: E402
         ResultadoLectura,
         leer_estado_estricto,
     )
+    from systemctl_ops4 import ejecutar_systemctl  # noqa: E402
 
 OPS4_POR_DEFECTO = "/var/lib/zascarr/ops4"
 OPS_POR_DEFECTO = "/var/lib/zascarr/ops"
@@ -150,6 +164,59 @@ def _rutas(entorno: dict[str, str]) -> tuple[str, str, str] | None:
     return repo, ops4, cerrojo
 
 
+def _construir_verificacion(plan, ruta_unidad):
+    """Arma el verificador de la instalación efectiva desde el plan."""
+    contenidos = {s.destino: s.contenido for s in plan.sustituciones}
+    contenidos[plan_ops4.SHIM_DESTINO] = plan.contenido_shim
+    verified = tuple(
+        (destino.identificador, destino.modo, contenidos[destino.ruta])
+        for destino in catalogo_ops4.CATALOGO
+    )
+    directorios: dict[str, int] = {}
+    destinos: dict[str, tuple[int, str]] = {}
+    for destino in catalogo_ops4.CATALOGO:
+        padre = os.path.dirname(destino.ruta)
+        if padre not in directorios:
+            directorios[padre] = os.open(
+                padre, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC,
+            )
+        destinos[destino.identificador] = (directorios[padre], os.path.basename(destino.ruta))
+
+    def verificar() -> tuple[str | None, bool]:
+        return reentrada_ops4.verify_catalogue_installation(
+            verified, destinos, ejecutar_systemctl, fragment=ruta_unidad,
+        )
+
+    return verificar, directorios
+
+
+def _reentrada_real(*, plan, ops4: str, ruta_unidad: str, seco: bool):
+    """Reentrada de solo lectura para una CLI; nunca escribe D3 ni D5."""
+    directorios: dict[str, int] = {}
+    try:
+        verificar, directorios = _construir_verificacion(plan, ruta_unidad)
+        if seco:
+            observacion = reentrada_ops4.observe_terminal(ops4, verificar, uid=0, gid=0)
+            codigo, motivo = reentrada_ops4.assess_reentry(
+                requested_identity=plan.identidad_generacion,
+                recorded_identity=observacion.recorded_identity,
+                marker_absent=observacion.marker_absent,
+                effective_identity=observacion.effective_identity,
+                effective_verified=observacion.effective_verified,
+            )
+            return codigo, motivo, observacion.record_id, observacion.recorded_identity
+        return reentrada_ops4.check_existing_installation_detailed(
+            ops4, os.path.join("/run", "zascarr-ops.lock"),
+            os.path.join(ops4, "admision.lock"),
+            plan.identidad_generacion, verificar, uid=0, gid=0,
+        )
+    except Exception:  # noqa: BLE001 — sin evidencia fiable no se declara éxito
+        return 70, "reentrada", None, None
+    finally:
+        for descriptor in directorios.values():
+            os.close(descriptor)
+
+
 def main(
     argv: list[str] | None = None,
     *,
@@ -164,6 +231,7 @@ def main(
     verificar_estado_fn=verificacion_ops4.verificar_estado,
     tomar_ops_fn=cerrojo_ops4.tomar,
     liberar_ops_fn=cerrojo_ops4.liberar,
+    reentrada_fn=None,
 ) -> int:
     argumentos = list(sys.argv[1:] if argv is None else argv)
     datos_entorno = dict(os.environ if entorno is None else entorno)
@@ -251,8 +319,19 @@ def main(
             "preparada",
         )
     if preparacion.motivo == "migrada":
-        # D5 histórico no acredita por sí solo la instalación efectiva.
-        return _emitir(70, "incierto", "reentrada", "migrada")
+        decidir = reentrada_fn or _reentrada_real
+        codigo, motivo, id_, identidad = decidir(
+            plan=preparacion.plan, ops4=ops4, ruta_unidad=RUTA_UNIDAD,
+            seco=args.seco,
+        )
+        if codigo == 0:
+            return _emitir(
+                0, "seco" if args.seco else "hecho", "sin_cambios", "migrada",
+                identidad=identidad, id_=id_,
+            )
+        return _emitir(
+            70, "incierto", motivo, "migrada", identidad=identidad, id_=id_,
+        )
     if args.seco:
         return _emitir(
             0, "seco", "ok", "preparada", identidad=preparacion.plan.identidad

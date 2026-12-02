@@ -168,54 +168,64 @@ def leer(
     gid: int = 0,
     modo: int = 0o600,
 ) -> dict | None:
-    """Devuelve el registro validado o `None`; una anomalía eleva."""
+    """Abre el directorio y delega en el lector estricto por descriptor."""
     dir_fd = os.open(
         os.fspath(directorio),
         os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC,
     )
     try:
-        try:
-            fd = os.open(
-                NOMBRE,
-                os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC,
-                dir_fd=dir_fd,
-            )
-        except FileNotFoundError:
-            return None
-        try:
-            info = os.fstat(fd)
-            if (
-                not stat.S_ISREG(info.st_mode)
-                or info.st_uid != uid
-                or info.st_gid != gid
-                or stat.S_IMODE(info.st_mode) != modo
-                or info.st_size > MAX_REGISTRO
-            ):
-                raise ValueError("metadatos del registro inválidos")
-            trozos: list[bytes] = []
-            total = 0
-            while total <= MAX_REGISTRO:
-                trozo = os.read(fd, MAX_REGISTRO + 1 - total)
-                if not trozo:
-                    break
-                trozos.append(trozo)
-                total += len(trozo)
-            if total > MAX_REGISTRO:
-                raise ValueError("registro demasiado grande")
-            despues = os.fstat(fd)
-            if (
-                (despues.st_size, despues.st_mtime_ns, despues.st_ctime_ns)
-                != (info.st_size, info.st_mtime_ns, info.st_ctime_ns)
-            ):
-                raise ValueError("el registro cambió durante la lectura")
-            texto = b"".join(trozos).decode("utf-8")
-            datos = json.loads(
-                texto,
-                object_pairs_hook=_sin_duplicados,
-                parse_constant=lambda _v: (_ for _ in ()).throw(ValueError()),
-            )
-            return _seleccionar(datos)
-        finally:
-            os.close(fd)
+        return leer_fd(dir_fd, uid=uid, gid=gid, modo=modo)
     finally:
         os.close(dir_fd)
+
+
+def leer_fd(
+    dir_fd: int,
+    uid: int = 0,
+    gid: int = 0,
+    modo: int = 0o600,
+) -> dict | None:
+    """Devuelve el registro validado o `None`; una anomalía eleva."""
+    try:
+        fd = os.open(
+            NOMBRE,
+            os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC,
+            dir_fd=dir_fd,
+        )
+    except FileNotFoundError:
+        return None
+    try:
+        info = os.fstat(fd)
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or info.st_uid != uid
+            or info.st_gid != gid
+            or stat.S_IMODE(info.st_mode) != modo
+            or info.st_nlink != 1 or info.st_size > MAX_REGISTRO
+        ):
+            raise ValueError("metadatos del registro inválidos")
+        trozos: list[bytes] = []
+        total = 0
+        while total <= MAX_REGISTRO:
+            trozo = os.read(fd, MAX_REGISTRO + 1 - total)
+            if not trozo:
+                break
+            trozos.append(trozo)
+            total += len(trozo)
+        if total > MAX_REGISTRO:
+            raise ValueError("registro demasiado grande")
+        despues = os.fstat(fd)
+        if (
+            (despues.st_size, despues.st_mtime_ns, despues.st_ctime_ns)
+            != (info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+        ):
+            raise ValueError("el registro cambió durante la lectura")
+        texto = b"".join(trozos).decode("utf-8")
+        datos = json.loads(
+            texto,
+            object_pairs_hook=_sin_duplicados,
+            parse_constant=lambda _v: (_ for _ in ()).throw(ValueError()),
+        )
+        return _seleccionar(datos)
+    finally:
+        os.close(fd)

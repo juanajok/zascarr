@@ -149,6 +149,36 @@ class CliTest(unittest.TestCase):
                 self.assertEqual(datos["motivo"], "reentrada")
                 self.assertEqual(llamadas, [])
 
+    def test_migrada_verificada_es_noop(self) -> None:
+        identidad = "b" * 64
+        llamado = []
+        for modo, resultado in (("--seco", "seco"), ("--si", "hecho")):
+            with self.subTest(modo=modo):
+                codigo, datos = self.ejecutar(
+                    modo,
+                    preparar_fn=lambda **_kw: ejecutor.Preparacion(
+                        True, "migrada", plan_falso()
+                    ),
+                    reentrada_fn=lambda **_kw: (0, "sin_cambios", "a" * 32, identidad),
+                    ejecutar_fn=lambda **_kw: llamado.append(True),
+                )
+                self.assertEqual(codigo, 0)
+                self.assertEqual(datos["resultado"], resultado)
+                self.assertEqual(datos["identidad"], identidad)
+                self.assertEqual(datos["id"], "a" * 32)
+        self.assertEqual(llamado, [])
+
+    def test_migrada_con_destino_distinto_no_declara_exito(self) -> None:
+        codigo, datos = self.ejecutar(
+            "--si",
+            preparar_fn=lambda **_kw: ejecutor.Preparacion(
+                True, "migrada", plan_falso()
+            ),
+            reentrada_fn=lambda **_kw: (65, "generacion_distinta", None, None),
+        )
+        self.assertEqual(codigo, 70)
+        self.assertEqual(datos["motivo"], "generacion_distinta")
+
     def test_b1_y_reentrada(self) -> None:
         for motivo, esperado in (("b1", 75), ("reentrada", 70), ("plan", 65)):
             with self.subTest(motivo=motivo):

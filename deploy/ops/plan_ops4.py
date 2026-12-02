@@ -42,6 +42,7 @@ class Plan:
     shim: str
     sustituciones: tuple[Sustitucion, ...]
     identidad_generacion: str = ""
+    contenido_shim: bytes = b""
 
 
 def _digest(hashes: dict[str, str]) -> str:
@@ -55,6 +56,14 @@ def planificar(repo: object, *, render: dict[str, str] | None = None) -> Plan:
     shim = hashes.get(SHIM_DESTINO)
     if shim is None:
         raise ValueError("falta el shim de la unidad fija")
+    artefacto_shim = next(
+        artefacto for artefacto in ARTEFACTOS if artefacto.destino == SHIM_DESTINO
+    )
+    shim_datos = leer_fichero(os.path.join(os.fspath(repo), artefacto_shim.origen))
+    if render is not None and artefacto_shim.origen.endswith((".service", ".socket")):
+        shim_datos = renderizar(shim_datos, render)
+    if sha256_bytes(shim_datos) != shim:
+        raise ValueError("el shim cambió durante el plan")
     sustituciones = []
     for artefacto in ARTEFACTOS:
         if artefacto.destino == SHIM_DESTINO:
@@ -73,5 +82,5 @@ def planificar(repo: object, *, render: dict[str, str] | None = None) -> Plan:
     if not sustituciones:
         raise ValueError("plan sin sustituciones")
     return Plan(
-        _digest(hashes), shim, tuple(sustituciones), generacion(hashes),
+        _digest(hashes), shim, tuple(sustituciones), generacion(hashes), shim_datos,
     )

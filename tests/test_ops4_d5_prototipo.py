@@ -14,7 +14,7 @@ from deploy.ops.d5_prototipo_ops4 import (
     serializar_v2,
     validar_v2,
 )
-from deploy.ops.reentrada_prototipo_ops4 import _leer_v2
+from deploy.ops.migracion_ops4 import leer
 
 CAMPOS = dict(
     identificador="a" * 32,
@@ -33,7 +33,7 @@ def test_serializacion_canonica_y_vuelta_por_el_lector(tmp_path: Path) -> None:
     assert datos.isascii() and b" " not in datos
     (tmp_path / "migracion.json").write_bytes(datos)
     (tmp_path / "migracion.json").chmod(0o600)
-    assert _leer_v2(tmp_path, uid=os.geteuid(), gid=os.getegid()) == registro
+    assert leer(tmp_path, uid=os.geteuid(), gid=os.getegid()) == registro
 
 
 @pytest.mark.parametrize(
@@ -72,5 +72,5 @@ def test_validar_rechaza_esquema_version_y_claves(tmp_path: Path) -> None:
         json.dumps(dict(registro, fase="migrada")), encoding="utf-8",
     )
     (tmp_path / "migracion.json").chmod(0o600)
-    leido = _leer_v2(tmp_path, uid=os.geteuid(), gid=os.getegid())
+    leido = leer(tmp_path, uid=os.geteuid(), gid=os.getegid())
     assert leido["esquema_identidad"] == ESQUEMA_IDENTIDAD
