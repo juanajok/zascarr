@@ -251,6 +251,12 @@ if (( ! YES && ! DRY_RUN )); then
     [[ "${respuesta}" == "s" || "${respuesta}" == "S" ]] || { echo "Cancelado."; exit 1; }
 fi
 
+if [[ -e "${OPS4_DIR}/migracion.json" || -e "${OPS4_DIR}/admision-cerrada.json" ]]; then
+    echo "Hay una generación OPS4 viva (D5 o D3); el instalador es solo bootstrap." >&2
+    echo "Usa el migrador OPS4 o retira OPS4 con --quitar antes de reinstalar." >&2
+    exit 1
+fi
+
 crear_dirs
 crear_clave
 copiar "${REPO_DIR}/deploy/ops/zascarr_actualizar_aux.py" "${DEST_AUX}" 0755

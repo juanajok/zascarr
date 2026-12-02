@@ -38,6 +38,18 @@ def ejecutar(tmp_path: Path, *args: str, extra_env: dict | None = None,
     )
 
 
+def test_instalador_no_escribe_sobre_generacion_viva(tmp_path: Path) -> None:
+    ops4 = tmp_path / "data" / "ops4"
+    ops4.mkdir(parents=True, mode=0o700)
+    registro = ops4 / "migracion.json"
+    registro.write_text("{}", encoding="utf-8")
+    registro.chmod(0o600)
+    r = ejecutar(tmp_path, "--yes", "--sin-systemd")
+    assert r.returncode != 0
+    assert "generación OPS4 viva" in r.stderr
+    assert not (tmp_path / "bin" / "actualizar-aux").exists()
+
+
 def test_instala_clave_dirs_modulos_y_unidades_sin_activar(tmp_path: Path) -> None:
     r = ejecutar(tmp_path, "--yes", "--sin-systemd")
     assert r.returncode == 0, r.stderr
