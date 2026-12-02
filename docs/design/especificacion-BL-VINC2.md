@@ -148,6 +148,22 @@ parte de «no escribe» si se reutiliza la vista previa de BL-R1a.
   3. Comprobar: los archivos salen de la serie y aparecen en «Por revisar»; los ficheros no cambian;
      los números siguen existiendo; el informe de vínculos dudosos ya no los muestra.
 
+**Medición previa (2026-12-02, solo lectura, autorizada por el PO).** La búsqueda de BL-VINC1 con los
+volúmenes ya declarados, sin guardar el informe (`READ ONLY` y `ROLLBACK`), da 4.507 archivos revisados, 20
+lotes con 164 archivos y 3 series que mezclan volúmenes. Cruzada con los 99 archivos frenados por la guarda:
+
+| | Archivos |
+|---|---:|
+| Frenados que salen en algún lote | **99** |
+| Frenados que solo salen en una serie que mezcla volúmenes | 0 |
+| Frenados que no salen en ninguna parte | 0 |
+| Elegibles por R2 (en un lote y el matcher de hoy no los reproduce) | 164 de 164 |
+
+Tamaños de los lotes: 51, 30, 22, 12, 8, 7, 7, 6, 4, 3, 3, 2, 2 y siete de 1. **Con los datos de hoy D4 se
+mantiene** (ningún frenado queda sin botón) y R2.3 (D5) no excluye ningún archivo de un lote: queda como
+guarda frente a cambios futuros del matcher. Los 65 archivos de los lotes que no frena la guarda de
+volumen no se han revisado uno a uno aquí; cada lote lo confirma la persona.
+
 Cada comando se enseña antes de ejecutarlo. El paso 2 **escribe** en la base de datos y necesita un
 permiso aparte del de lectura.
 
