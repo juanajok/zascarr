@@ -124,7 +124,15 @@
   // El lector abre ajustado a la pantalla; el resto de modos siguen disponibles.
   let modo = "pantalla";
   let desplazamiento = 0;
-  let paginaBVisible = false;
+  // BL-LECUX7: `pagina` es la página que la persona pidió (el «objetivo» de la especificación);
+  // solo la cambia una acción suya. En «Doble» se ve la vista que la contiene. La forma de cada
+  // página se anota una vez y no se olvida: solo un dato nuevo puede rehacer la pareja, así que
+  // los re-pintados están acotados por el número de páginas (antes, cada `load` reescribía un
+  // sí/no y una apaisada en posición impar dejaba la siguiente en bucle).
+  const formas = new Map();
+  let paginaA = pagina;
+  let paginaB = null;
+  let vistaPintada = "";
   // Zoom propio: el navegador no puede ampliar el lienzo fijo del lector de forma útil.
   let zoom = 1;
   let panX = 0;
@@ -186,14 +194,27 @@
   cargarImagen();
 
   const esApaisada = (img) => img.naturalWidth > img.naturalHeight;
-  const pareja = () => {
-    const base = pagina - ((pagina - 1) % 2) + desplazamiento;
-    return Math.max(1, Math.min(total - 1, base));
+  const apaisada = (n) => formas.get(n) === "apaisada";
+  // Portada sola, apaisada sola y las verticales por parejas desde el inicio de su tramo (el tramo
+  // empieza tras la portada o tras una apaisada). Una página sin forma conocida cuenta como vertical.
+  const vistaQueContiene = (p) => {
+    if (p <= 1) return [1];
+    if (apaisada(p)) return [p];
+    let inicio = p;
+    while (inicio - 1 >= 2 && !apaisada(inicio - 1)) inicio -= 1;
+    let final = p;
+    while (final + 1 <= total && !apaisada(final + 1)) final += 1;
+    let a;
+    if (desplazamiento === 0) a = inicio + Math.floor((p - inicio) / 2) * 2;
+    else if (p === inicio) return [inicio];
+    else a = inicio + 1 + Math.floor((p - inicio - 1) / 2) * 2;
+    return a + 1 <= final ? [a, a + 1] : [a];
   };
-  const paginasVisibles = () => {
-    if (modo !== "doble" || paginaBVisible === false) return [pagina];
-    const a = pareja();
-    return a + 1 <= total ? [a, a + 1] : [a];
+  const paginasVisibles = () => (modo === "doble" ? vistaQueContiene(pagina) : [pagina]);
+  const aprender = (n, img) => {
+    if (!n || formas.has(n) || !img || !img.naturalWidth) return;
+    formas.set(n, esApaisada(img) ? "apaisada" : "vertical");
+    if (modo === "doble" && paginasVisibles().join("+") !== vistaPintada) pinta();
   };
   const textoPaginas = (visibles) => (visibles.length > 1
     ? `Páginas ${visibles[0]}–${visibles[1]} de ${total}`
@@ -212,11 +233,9 @@
     const visibles = paginasVisibles();
     const ultima = visibles[visibles.length - 1];
     const candidatas = [];
-    if (modo === "doble" && paginaBVisible) {
-      if (ultima + 1 <= total) candidatas.push(ultima + 1);
-      if (ultima + 2 <= total) candidatas.push(ultima + 2);
-    } else if (ultima + 1 <= total) {
-      candidatas.push(ultima + 1);
+    if (ultima + 1 <= total) {
+      if (modo === "doble") candidatas.push(...vistaQueContiene(ultima + 1));
+      else candidatas.push(ultima + 1);
     }
     const queridas = new Set(candidatas);
     for (const [numero, img] of precargadas) {
@@ -225,6 +244,10 @@
     for (const numero of candidatas.slice(0, 2)) {
       if (precargadas.has(numero)) continue;
       const img = new Image();
+      // La precarga también enseña la forma: la vista siguiente sale ya bien emparejada.
+      if (typeof img.addEventListener === "function") {
+        img.addEventListener("load", () => aprender(numero, img));
+      }
       img.src = urlPagina + numero;
       precargadas.set(numero, img);
     }
@@ -234,6 +257,9 @@
     const visibles = paginasVisibles();
     const fuenteA = urlPagina + visibles[0];
     if (imagen.getAttribute("src") !== fuenteA) imagen.src = fuenteA;
+    paginaA = visibles[0];
+    paginaB = visibles.length > 1 ? visibles[1] : null;
+    vistaPintada = visibles.join("+");
     imagen.alt = `Página ${visibles[0]} de ${total}`;
     if (visibles.length > 1) {
       const fuenteB = urlPagina + visibles[1];
@@ -264,7 +290,7 @@
     raiz.dataset.modo = modo;
     raiz.dataset.sentido = sentido;
     raiz.dataset.desplazamiento = String(desplazamiento);
-    raiz.dataset.pagina = String(pagina);
+    raiz.dataset.pagina = String(visibles[0]);
     menuBoton.setAttribute("aria-expanded", String(!menu.hidden));
     desplazar.hidden = modo !== "doble";
     for (const boton of document.querySelectorAll(BOTONES_MODO)) {
@@ -358,13 +384,12 @@
   const avanzar = () => {
     if (finAbierto) return;
     if (enUltimaPagina()) { abrirFin(); return; }
-    if (modo === "doble" && paginaBVisible) ir(pagina + 2);
-    else ir(pagina + 1);
+    const visibles = paginasVisibles();
+    ir(visibles[visibles.length - 1] + 1);
   };
   const retroceder = () => {
     if (finAbierto) { cerrarFin(); return; }
-    if (modo === "doble" && paginaBVisible) ir(pagina - 2);
-    else ir(pagina - 1);
+    ir(paginasVisibles()[0] - 1);
   };
   let temporizadorChrome = null;
   const focoEnChrome = () => {
@@ -465,9 +490,11 @@
   }
   const cambiarModo = (nuevo) => {
     if (nuevo !== "ancho" && nuevo !== "pantalla" && nuevo !== "doble") return;
+    if (modo === "doble" && nuevo !== "doble") {
+      pagina = paginasVisibles()[0];
+      desplazamiento = 0;
+    }
     modo = nuevo;
-    if (modo !== "doble") { desplazamiento = 0; paginaBVisible = false; }
-    else decidirPareja();
     try { window.localStorage.setItem("zascarr.lector.modo", modo); } catch (_) { /* igual */ }
     if (modo === "pantalla") ocultarBarraInmersiva();
     else {
@@ -507,19 +534,12 @@
     pinta();
   };
 
-  const decidirPareja = () => {
-    if (modo !== "doble" || !imagen.naturalWidth) { paginaBVisible = false; return; }
-    paginaBVisible = !esApaisada(imagen);
-  };
   imagen.addEventListener("load", () => {
-    decidirPareja();
-    pinta();
+    if (modo === "doble") aprender(paginaA, imagen);
+    else pinta();
   });
   imagenB.addEventListener("load", () => {
-    if (modo === "doble" && paginaBVisible && esApaisada(imagenB)) {
-      paginaBVisible = false;
-      pinta();
-    }
+    if (modo === "doble") aprender(paginaB, imagenB);
   });
   anterior.addEventListener("click", () => {
     if (anterior.getAttribute("aria-disabled") !== "true") {
@@ -540,8 +560,11 @@
     boton.addEventListener("click", () => cambiarModo(boton.dataset.modo));
   }
   desplazar.addEventListener("click", () => {
+    const antes = pagina;
+    pagina = paginasVisibles()[0];
     desplazamiento = desplazamiento === 0 ? 1 : 0;
     pinta();
+    if (pagina !== antes) guarda();
   });
   botonSentido.addEventListener("click", cambiarSentido);
   if (quedarmeFin) quedarmeFin.addEventListener("click", cerrarFin);
@@ -955,7 +978,7 @@
     fin.addEventListener("touchcancel", () => { toqueFin = null; });
   }
 
-  if (imagen.complete && imagen.naturalWidth) decidirPareja();
+  if (imagen.complete && imagen.naturalWidth) aprender(paginaA, imagen);
   aplicarZoom();
   pinta();
 })();
