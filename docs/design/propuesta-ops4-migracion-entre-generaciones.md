@@ -232,8 +232,10 @@ faltan pruebas de gid/setuid y del lector instalable como script suelto.
 
 ## Manifiesto aprobado por canal externo (prototipo)
 
-Forma propuesta, ya prototipada en `deploy/ops/manifiesto_prototipo_ops4.py`
-y probada con 11 casos; **no está conectada a la CLI**.
+Forma aprobada por el PO el 2026-12-02: **`--si` exige manifiesto**. Está
+implementada en `deploy/ops/manifiesto_ops4.py` y conectada a la CLI; `--seco`
+no lo exige. Probado en VM: sin manifiesto → `64`, con digest aprobado → D5 v2
+con ese digest.
 
 1. El operador genera el manifiesto desde un checkout limpio del SHA candidato:
    los 14 identificadores del catálogo con modo y SHA-256 de los bytes ya
@@ -249,8 +251,8 @@ y probada con 11 casos; **no está conectada a la CLI**.
    rechazo antes de cerrar la admisión. Sin canal externo no se habilita el
    camino operativo.
 
-Pendiente de aprobación de producto/seguridad: quién publica el digest y cómo
-se protege ese canal. El prototipo no decide esa política.
+Pendiente: definir quién publica el digest y cómo se protege ese canal
+independiente; el código ya exige que exista y que coincida con el plan.
 
 ## Plan de unificación D5 (A3, pendiente de aprobación)
 
