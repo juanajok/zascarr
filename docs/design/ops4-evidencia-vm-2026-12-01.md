@@ -32,6 +32,12 @@
 | P11 socket | socket activo + `--seco`/`--si` | `--seco` 0; `--si` `migrada`, socket parado, sin marcador |
 | P12 reentrada | `--si` de nuevo | `codigo=0`, `motivo=migrada`; registro con el mismo SHA-256; marcador ausente |
 
+**Repetición con D5 v2 (2026-12-02):** el arnés P1/P7/P12 se ejecutó de
+nuevo con la CLI que escribe v2. P7 dejó `version=2`, `esquema_identidad`,
+identidad de generación `ad844c62…48d4`; P12 devolvió `0/sin_cambios` sin
+tocar el registro ni el marcador. Evidencia: `/root/ops4-evidencia-1796202003`
+en la VM. No cubre P2–P6/P8–P11 con esta versión.
+
 **Alcance de P12:** el `0/migrada` de la tabla es un resultado histórico,
 no una acreditación de la instalación efectiva. El [plan de VM actual](ops4-pruebas-vm.md#L65)
 espera `70/reentrada` sin cambios para un registro no acreditado. En la VM,
