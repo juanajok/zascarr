@@ -1,7 +1,8 @@
 # Especificación — BL-LECUX8: Inicio y Fin con el foco en la barra del lector
 
-> **Estado: BORRADOR pendiente de aprobación del PO** (decisiones en §6). Siguiente paso tras
-> aprobarla: pruebas en rojo (SDD + TDD, CLAUDE.md §9).
+> **Estado: APROBADA por el PO el 2026-12-02**, con las cuatro propuestas de §6 (D-1 Inicio/Fin
+> atraviesan la barra con las excepciones de las flechas, D-2 Espacio sin cambios, D-3 asa fuera de
+> alcance, D-4 P2). Siguiente paso: pruebas en rojo (SDD + TDD, CLAUDE.md §9).
 > **Base contrastada:** `origin/main` `ac3b1497` (2026-12-02), rama `fix/lecux8-inicio-fin`.
 > **Origen:** verificación manual de BL-LECUX7 (#1364, PR #1365) el 2026-12-02: desde la página 4,
 > con el foco en «Opciones», Fin no hizo nada y la siguiente ← llevó a 2–3.
