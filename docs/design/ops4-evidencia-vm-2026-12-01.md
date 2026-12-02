@@ -21,6 +21,11 @@
 | P1 seco | `zascarr-migrar-ops4 --seco` | `codigo=0`, `resultado=seco`, `identidad=831dd7bb…f918`; sin marcador ni registro |
 | P2 sin root | mismo comando como `ops4` | `codigo=77`, `motivo=root` |
 | P7 migración | `zascarr-migrar-ops4 --si` | `codigo=0`, `resultado=hecho`, `fase=migrada`, `id=faebd592…3508` |
+| P3 B1 activo | `actualizar-status.json` en `aceptada` + `--seco` | `codigo=75`, `motivo=b1`; sin marcador ni registro |
+| P4 cerrojo ocupado | `flock /run/zascarr-ops.lock` + `--si` | `codigo=75`, `motivo=cerrojo`; sin marcador ni registro |
+| P5 árbol sucio | modificar un artefacto tracked + `--si` | `codigo=64`, `motivo=arbol`; después, árbol limpio y reentrada 0 |
+| P6 shim alterado | modificar la unidad fija instalada + `--si` | `codigo=70`, `fase=incierta`, `motivo=identidad`; marcador presente |
+| B4 recuperación | D3b `--seco`/`--si` y `--archivar` | marcador retirado; registro archivado como `migracion-<id>.json` |
 | P12 reentrada | `--si` de nuevo | `codigo=0`, `motivo=migrada`; registro con el mismo SHA-256; marcador ausente |
 
 Tras P7: `migracion.json` (root 0600) en `fase=migrada`,
@@ -33,11 +38,13 @@ Tras P7: `migracion.json` (root 0600) en `fase=migrada`,
 La primera ejecución de `--si` devolvió `64/sha`: `git` ejecutado como root
 rechazaba `/srv/zascarr` por *dubious ownership*. Se añadió
 `-c safe.directory=<repo>` acotado a esa ruta (`8d6bf5c4`) y se repitió P7 con
-éxito. Prueba de regresión en `tests/test_ops4_cli.py`.
+éxito. Además, P5 mostró que un árbol sucio con el mismo HEAD pasaba; se exige
+árbol limpio (`edfc6528`). Pruebas de regresión en `tests/test_ops4_cli.py`.
 
 ## Límites de esta evidencia
 
-- **P3–P6, P8–P11 y P11 (socket/app/Docker/PostgreSQL) no se ejecutaron.**
+- **P8–P11 no se ejecutaron**: inyección de caída, fallo de `fsync`, socket con
+  conexión pendiente y app/Docker/PostgreSQL reales.
 - No se usó un `update.sh` real, ni Docker, ni la app; la VM solo valida
   systemd, ficheros, cerrojos, marcador y registro.
 - La VM es x86_64; la Pi es aarch64. En la Pi ya se ejecutaron 133 pruebas
