@@ -26,7 +26,6 @@ def env(**extra):
         "ZASCARR_OPS4_DIR": "/ops4",
         "ZASCARR_OPS_DIR": "/ops",
         "ZASCARR_SHA_ORIGEN": "a" * 40,
-        "ZASCARR_ORIGEN_ADMITIDO": "f" * 64,
     }
     base.update(extra)
     return base
@@ -55,6 +54,7 @@ class CliTest(unittest.TestCase):
             snapshot_fn=None,
             origen_fn=lambda: "f" * 64,
             marcador_fn=lambda _ops4: False,
+            admitir_fn=lambda identidad, **_kw: "c" * 40 if identidad == "f" * 64 else None,
         )
         opciones.update(kw)
         with contextlib.redirect_stdout(salida):
@@ -261,6 +261,7 @@ class CliTest(unittest.TestCase):
                     limpio_fn=lambda _repo: True,
                     snapshot_fn=lambda repo, _sha: repo,
                     manifiesto_fn=None, origen_fn=lambda: "f" * 64,
+                    admitir_fn=lambda **_kw: "c" * 40,
                 )
             self.assertEqual(codigo, 0)
             datos = salida.getvalue().encode()
@@ -446,16 +447,15 @@ class CliTest(unittest.TestCase):
                 "ZASCARR_MANIFIESTO": ruta,
                 "ZASCARR_MANIFIESTO_SHA256": digest,
                 "ZASCARR_SHA_ORIGEN": "a" * 40,
-                "ZASCARR_ORIGEN_ADMITIDO": "f" * 64,
             }
             assert cli._manifiesto_aprobado(
                 plan=plan_real, entorno=entorno, render=render,
-                uid=os.geteuid(),
+                uid=os.geteuid(), origen="f" * 64,
             ) == digest
             entorno["ZASCARR_MANIFIESTO_SHA256"] = "0" * 64
             assert cli._manifiesto_aprobado(
                 plan=plan_real, entorno=entorno, render=render,
-                uid=os.geteuid(),
+                uid=os.geteuid(), origen="f" * 64,
             ) is None
             otro_sha = manifiesto_ops4.serializar_manifiesto(
                 manifiesto_ops4.construir_manifiesto(
@@ -471,9 +471,8 @@ class CliTest(unittest.TestCase):
                     "ZASCARR_MANIFIESTO": ruta,
                     "ZASCARR_MANIFIESTO_SHA256": manifiesto_ops4.digest_manifiesto(otro_sha),
                     "ZASCARR_SHA_ORIGEN": "a" * 40,
-                    "ZASCARR_ORIGEN_ADMITIDO": "f" * 64,
                 },
-                render=render, uid=os.geteuid(),
+                render=render, uid=os.geteuid(), origen="f" * 64,
             ) is False
             otro = dict(hashes)
             otro[catalogo.CATALOGO[0].identificador] = "e" * 64
@@ -491,9 +490,8 @@ class CliTest(unittest.TestCase):
                     "ZASCARR_MANIFIESTO": ruta,
                     "ZASCARR_MANIFIESTO_SHA256": manifiesto_ops4.digest_manifiesto(datos),
                     "ZASCARR_SHA_ORIGEN": "a" * 40,
-                    "ZASCARR_ORIGEN_ADMITIDO": "f" * 64,
                 },
-                render=render, uid=os.geteuid(),
+                render=render, uid=os.geteuid(), origen="f" * 64,
             ) is False
 
     def test_recuperar_no_disponible_no_ejecuta_ni_prepara_servicios(self) -> None:

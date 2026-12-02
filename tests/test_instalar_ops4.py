@@ -646,3 +646,12 @@ def test_no_instala_con_unidad_o_job_ops4_vivo(tmp_path, caso, mensaje) -> None:
     retirada = ejecutar(tmp_path, "--quitar", extra_env=entorno)
     assert retirada.returncode == 1
     assert "--quitar no está disponible" in retirada.stderr
+
+
+def test_instalador_incluye_origenes(tmp_path: Path) -> None:
+    """ORG-12: la lista de orígenes auditados viaja con el migrador."""
+    r = ejecutar(tmp_path, "--yes", "--sin-systemd")
+    assert r.returncode == 0, r.stderr
+    assert (tmp_path / "lib" / "origenes_ops4.py").is_file()
+    texto = SCRIPT.read_text(encoding="utf-8")
+    assert '"${DEST_LIB}/origenes_ops4.py"' in texto

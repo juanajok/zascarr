@@ -184,12 +184,12 @@ class SecoSnapshotTest(unittest.TestCase):
                 entorno={
                     "ZASCARR_REPO": "/repo", "ZASCARR_OPS4_DIR": "/ops4",
                     "ZASCARR_OPS_DIR": "/ops", "ZASCARR_SHA_ORIGEN": "a" * 40,
-                    "ZASCARR_ORIGEN_ADMITIDO": "f" * 64,
                 },
                 sha_fn=lambda _repo: "a" * 40, limpio_fn=lambda _repo: True,
                 snapshot_fn=lambda _repo, _sha: "/snapshot", preparar_fn=preparar,
                 manifiesto_fn=None, origen_fn=lambda: "f" * 64,
                 marcador_fn=lambda _ops4: False,
+                admitir_fn=lambda **_kw: "c" * 40,
             )
         self.assertEqual(codigo, 0, salida.getvalue())
         self.assertEqual(json.loads(salida.getvalue())["resultado"], "seco")
