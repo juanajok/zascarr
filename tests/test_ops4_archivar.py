@@ -55,6 +55,20 @@ class ArchivarTest(unittest.TestCase):
         self.assertFalse((self.ops4 / migracion.NOMBRE).exists())
         self.assertTrue((self.ops4 / f"migracion-{ID}.json").exists())
 
+    def test_archiva_registro_v2(self) -> None:
+        generacion = migracion.construir_v2(
+            identificador=ID, fase="sustituyendo", epoch=1000,
+            sha_origen="b" * 40, identidad="c" * 64,
+            sha256_manifiesto="d" * 64,
+        )
+        self.assertEqual(
+            migracion.escribir(self.ops4, generacion, uid=self.uid, gid=self.gid).value,
+            "ok",
+        )
+        self.assertEqual(self.archivar(), archivar.Informe(True, "ok"))
+        self.assertFalse((self.ops4 / migracion.NOMBRE).exists())
+        self.assertTrue((self.ops4 / f"migracion-{ID}.json").exists())
+
     def test_id_distinto_no_archiva(self) -> None:
         self.escribir()
         self.assertEqual(self.archivar(id_="b" * 32), archivar.Informe(False, "id"))

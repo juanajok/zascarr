@@ -81,21 +81,43 @@ class MigracionTest(unittest.TestCase):
                     migracion.leer(self.dir, self.uid, self.gid)
                 self.assertEqual(ruta.read_bytes(), contenido)
 
-    def test_lector_v1_no_reinterpreta_identidad_de_otro_esquema(self) -> None:
+    def test_lector_distingue_v1_y_v2_con_el_mismo_digest(self) -> None:
         ruta = self.dir / migracion.NOMBRE
         historico = registro(fase="migrada")
-        generacion = dict(
-            historico, version=2, esquema_identidad="ops4-generation-v1",
+        generacion = migracion.construir_v2(
+            identificador=historico["id"], fase="migrada", epoch=1,
+            sha_origen=historico["sha_origen"], identidad=historico["identidad"],
             sha256_manifiesto="d" * 64,
         )
         ruta.write_text(json.dumps(historico), encoding="utf-8")
         ruta.chmod(0o600)
-        self.assertEqual(migracion.leer(self.dir, self.uid, self.gid), historico)
-        contenido = json.dumps(generacion).encode()
-        ruta.write_bytes(contenido)
-        with self.assertRaises(ValueError):
-            migracion.leer(self.dir, self.uid, self.gid)
-        self.assertEqual(ruta.read_bytes(), contenido)
+        leido = migracion.leer(self.dir, self.uid, self.gid)
+        self.assertEqual(leido, historico)
+        self.assertNotIn("esquema_identidad", leido)
+        self.assertEqual(self.escribir(generacion), Resultado.OK)
+        leido = migracion.leer(self.dir, self.uid, self.gid)
+        self.assertEqual(leido, generacion)
+        self.assertEqual(leido["version"], 2)
+
+    def test_v2_invalido_no_escribe(self) -> None:
+        base = migracion.construir_v2(
+            identificador="a" * 32, fase="preparada", epoch=1,
+            sha_origen="b" * 40, identidad="c" * 64,
+            sha256_manifiesto="d" * 64,
+        )
+        casos = [
+            dict(base, version=3),
+            dict(base, esquema_identidad="otro"),
+            dict(base, extra=1),
+            dict(base, motivo=[]),
+            dict(base, fase="desconocida"),
+            dict(base, sha256_manifiesto="d" * 63),
+        ]
+        for datos in casos:
+            with self.subTest(datos=datos):
+                with self.assertRaises(ValueError):
+                    self.escribir(datos)
+                self.assertFalse((self.dir / migracion.NOMBRE).exists())
 
     def test_duplicados_y_corrupto_fallan(self) -> None:
         ruta = self.dir / migracion.NOMBRE
