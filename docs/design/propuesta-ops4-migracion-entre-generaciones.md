@@ -325,3 +325,20 @@ Implementado el 2026-12-02: la unidad fija entra en el plan, M4 ya no exige el
 shim de B (acredita A por identidad auditada), la guarda se instala antes de D3
 y GEN-01 A→B pasó en VM: A `1923664d…de12` → B `970ba3b1…5fb6`, unidad fija
 sustituida, marcador ausente.
+
+
+## Recuperación de instalación mixta (B-2) y rollback (B-3)
+
+Diseño propuesto, pendiente de implementar:
+
+- `--recuperar <id>`: root, SHA/árbol/snapshot como `--si`; lee
+  `migracion-<id>.json` con el lector archivado; exige fase `incierta` o
+  `fallida`, identidad objetivo igual al plan y `sha256_manifiesto` igual al
+  digest aprobado. No exige que la identidad instalada sea A: la instalación
+  mixta es precisamente el estado a reparar. Reinstala la guarda, completa M5 y
+  M6 y publica `migrada` con un registro nuevo.
+- `--quitar` debe eliminar también D5/D3 (o negarse si la generación está viva y
+  pedir `--archivar`/reabrir), y el instalador no debe quedar bloqueado por
+  restos de estado. Prueba de ciclo: migrar, quitar con D5/D3, reinstalar.
+- El paquete/estado deben declarar B-1…B-6 abiertos hasta que estas pruebas y
+  P11/Pi estén hechas.
