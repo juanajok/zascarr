@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import stat
 import tempfile
@@ -53,6 +54,8 @@ class MigracionTest(unittest.TestCase):
     def test_esquema_invalido_no_escribe(self) -> None:
         casos = [
             registro(fase="desconocida"),
+            registro(fase=[]),
+            registro(fase={}),
             registro(version=2),
             registro(id="A" * 32),
             registro(sha_origen="b" * 39),
@@ -66,6 +69,17 @@ class MigracionTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.escribir(datos)
                 self.assertFalse((self.dir / migracion.NOMBRE).exists())
+
+    def test_leer_rechaza_fase_no_textual(self) -> None:
+        ruta = self.dir / migracion.NOMBRE
+        for fase in ([], {}, 1, None):
+            with self.subTest(fase=fase):
+                contenido = json.dumps(registro(fase=fase)).encode()
+                ruta.write_bytes(contenido)
+                ruta.chmod(0o600)
+                with self.assertRaisesRegex(ValueError, "fase del registro inválida"):
+                    migracion.leer(self.dir, self.uid, self.gid)
+                self.assertEqual(ruta.read_bytes(), contenido)
 
     def test_duplicados_y_corrupto_fallan(self) -> None:
         ruta = self.dir / migracion.NOMBRE

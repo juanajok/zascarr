@@ -49,7 +49,7 @@ def _validar(datos: object) -> dict:
         raise ValueError("versión del registro inválida")
     if not isinstance(datos["id"], str) or _ID.fullmatch(datos["id"]) is None:
         raise ValueError("id del registro inválido")
-    if datos["fase"] not in ESTADOS:
+    if not isinstance(datos["fase"], str) or datos["fase"] not in ESTADOS:
         raise ValueError("fase del registro inválida")
     if type(datos["epoch"]) is not int or not 0 <= datos["epoch"] < 2**63:
         raise ValueError("epoch del registro inválido")
