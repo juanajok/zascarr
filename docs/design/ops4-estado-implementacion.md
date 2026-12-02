@@ -1,6 +1,6 @@
 # Estado de implementación — OPS4 / issue #443
 
-> **Documento de estado, no una aprobación.** Fecha de corte: 2026-12-01.
+> **Documento de estado, no una aprobación.** Fecha de corte: 2026-12-02. **La migración OPS4 NO está aprobada para operar: no instalar, habilitar ni desplegar.**
 > OPS4 sigue **deshabilitado** (`OPS4_ACTUALIZACION_HABILITADA=false`), sin
 > fusionar y sin desplegar. Nada de este documento autoriza ejecutar en la Pi.
 
@@ -12,7 +12,7 @@
 | D2 | Identidad de 14 artefactos, con renderizado de unidades (`identidad_ops4`, `render_ops4`) | Implementado y probado |
 | D3 | Cierre durable `admision-cerrada.json`, lectura bajo `flock`, retirada con `id`/`dev:ino` | Implementado y probado |
 | D3b | `zascarr-reabrir-admision-ops4` con `--seco/--si`, rutas por defecto y motivos cerrados | Implementado y probado |
-| M4 | Neutralización: para socket/unidad, verifica el shim renderizado por hash | Implementado y probado con dobles |
+| M4 | Guarda persistente systemd (`zz-ops4-guarda.conf`, `ConditionPathExists=!marcador`) instalada tras D3 y antes de M5; verificada y probada en VM (GEN-07) | Implementado en local; pendiente A→B real y GEN-07 de las 4 unidades |
 | M5 | Sustitución atómica, `fsync`, `rename`, hash y dueño | Implementado y probado |
 | M6 | Verificación de unidad/socket/trabajos/unidades activas/hashes | Implementado y probado con dobles |
 | D5 | Registro `migracion.json` con esquema cerrado y fases | Implementado y probado |
@@ -23,7 +23,7 @@
 
 ## 2. Evidencia ejecutada
 
-- **735 pruebas OPS4 e instalador** pasan
+- **877 pruebas OPS4 e instalador** pasan (77 subpruebas)
   (`pytest -q tests/test_ops4_*.py tests/test_instalar_ops4.py`).
 - `ruff check` limpio en los módulos y pruebas tocados.
 - `bash -n scripts/instalar_actualizacion_ops4.sh` correcto.
@@ -38,7 +38,7 @@
 | Gate | Estado | Qué falta |
 |---|---|---|
 | **G1 Especificación** | Borradores completos (contrato, D2, D3, M4–M6, ejecutor) | Aprobación formal de SecOps y del PO; pasar de borrador a aprobado |
-| **G2 Pruebas** | Unitarias: 844 verdes; VM: P1–P12 con D5 v2 (P11 parcial) | Faltan app/Docker/PostgreSQL y `update.sh` real; Pi sin migrar; SecOps y manifiesto aprobado pendientes |
+| **G2 Pruebas** | Unitarias: 877 verdes; VM: P1–P12 con D5 v2/M4/manifiesto (P6=65, P11 parcial); Pi aarch64: 238 del motor | Faltan app/Docker/PostgreSQL, `update.sh` real, P11 completo, transición A→B y dictamen favorable del SHA final |
 | **G3 Seguridad** | Revisiones independientes hechas y hallazgos corregidos | **Dictamen formal de SecOps sobre el SHA final**; revisión de la VM |
 | **G4 Aprobación humana** | Aprobaciones del pipeline para una ejecución de 40 KB | Aprobación de fusión/despliegue; no solicitada ni concedida |
 
@@ -46,7 +46,7 @@
 
 - **VM/Pi:** la VM desechable ya ejecutó P1–P10, P12 y la recuperación B4 (ver
   [evidencia](ops4-evidencia-vm-2026-12-01.md)); P11 solo cubre el socket. La Pi
-  solo ejecutó 133 unitarias, no la migración.
+  solo ejecutó 238 unitarias del motor en aarch64 (copia temporal), no la migración.
 - **Instalador:** copia la CLI y los módulos, pero no crea unidad ni activa
   nada; el comando sigue siendo manual.
 - **B4:** no hay continuación automática; la recuperación es D3b + archivo del
