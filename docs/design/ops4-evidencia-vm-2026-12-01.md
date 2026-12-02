@@ -36,7 +36,11 @@
 nuevo con la CLI que escribe v2. P7 dejó `version=2`, `esquema_identidad`,
 identidad de generación `ad844c62…48d4`; P12 devolvió `0/sin_cambios` sin
 tocar el registro ni el marcador. Evidencia: `/root/ops4-evidencia-1796202003`
-en la VM. No cubre P2–P6/P8–P11 con esta versión.
+en la VM. Tampoco se repitieron P2/P5/P8–P11 con esta versión.
+
+En la misma versión, P3 (`75/b1`), P4 (`75/cerrojo`) y P6
+(`70/incierta/identidad`, luego D3b y archivo) volvieron a fallar cerrados con
+D5 v2.
 
 **Alcance de P12:** el `0/migrada` de la tabla es un resultado histórico,
 no una acreditación de la instalación efectiva. El [plan de VM actual](ops4-pruebas-vm.md#L65)
