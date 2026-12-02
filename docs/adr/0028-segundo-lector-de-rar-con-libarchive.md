@@ -94,7 +94,12 @@ nombres, topes). Contrato completo en la especificación BL-LEC6. Puntos que fij
 - **Cambia una limitación aceptada (AC-07 del 0015):** el RAR 5 sólido pasa a leerse. La prueba `xfail(strict)`
   de `test_lector_rar_real.py` y la expectativa de `scripts/comprobar_imagen_rar.py` se sustituyen por pruebas
   que exigen que se lea **por el segundo lector**.
-- Imagen: ≈ 1,1 MB más (sin medir la imagen final). RAM: ≈ 8 MiB de pico en el caso medido, dentro del tope.
+- Imagen: `libarchive-tools` añade ≈ 1,1 MB; de sus ejecutables solo queda `bsdtar` (`bsdcat`, `bsdcpio` y
+  `bsdunzip` se borran y `scripts/comprobar_imagen_rar.py` lo exige). Imagen final medida en amd64 el 2026-12-02:
+  697.948.853 B (≈ 665,6 MiB), dentro del presupuesto de 750 MiB. RAM: ≈ 8 MiB de pico en el caso medido.
+- **Comprobado en la imagen de producción (amd64, usuario `zascarr`, 2026-12-02):** AIDP 18 y 23 por
+  `extraer_completo` dan 158 y 128 páginas (7–9 s en total; el segundo lector, 2–3 s), con las mismas huellas
+  SHA-256 que `unrar` de RARLAB; `solido_rar5.cbr` da portada y los siete hostiles, el resultado esperado.
 - En el peor caso, un archivo que falla con los dos lectores tarda el doble en dar el error; el tope de tiempo de
   cada lector no cambia.
 - **Si aparece una CVE de libarchive aplicable**, se apaga el interruptor del punto 5 o se quita el paquete; el

@@ -9,7 +9,7 @@ antes de fusionar. Imágenes **sintéticas**: nada de la biblioteca real.
 | `minimo_rar4.cbr` | RAR 4 | `01.jpg` (JPEG 8×8 **rojo**), `02.jpg` (8×8 azul) |
 | `minimo_rar5.cbr` | RAR 5 | `01.jpg` (8×8 **rojo**), `02.jpg` (8×8 azul) |
 | `solido_rar4.cbr` | RAR 4 sólido | `01.jpg` (8×8 **rojo**), `02.jpg` (azul), `03.jpg` (verde) |
-| `solido_rar5.cbr` | RAR 5 sólido | igual; **solo documenta una limitación de `unar`** (ver abajo), no se espera que se lea |
+| `solido_rar5.cbr` | RAR 5 sólido | igual; `unar` no lo extrae y **lo lee el segundo lector** (`bsdtar`, BL-LEC6; ver abajo) |
 
 Cada uno < 5 KB. Las pruebas esperan que `01.jpg` sea rojo (R > 150, G y B < 100 en el centro).
 
@@ -42,14 +42,23 @@ rar a -ep -ma4 -m3 minimo_rar4.cbr 01.jpg 02.jpg      # rar 6.24; imágenes 8×8
 **`solido_rar4.cbr`** se creó el 2026-11-07 con el mismo `rar 6.24`, paquete, imagen y condiciones que `minimo_rar4.cbr`
 (`rar a -ep -ma4 -m3 -s solido_rar4.cbr 01.jpg 02.jpg 03.jpg`).
 
-## Limitación conocida: `unar` no lee un RAR 5 sólido
+## `unar` no lee un RAR 5 sólido (lo lee el segundo lector desde BL-LEC6)
 
 Medido el 2026-11-07 con `unar`/`lsar` **v1.10.1** (paquete `1.10.7+ds1+really1.10.1-2+b2` de Debian bookworm, imagen de
 producción; digest de la imagen `sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc`) y con **v1.10.8**
 (runner de CI): `lsar` lista `solido_rar5.cbr` bien, pero `unar` falla con «Attempted to read more data than was
 available». `minimo_rar4`, `minimo_rar5` y el RAR 4 sólido sí se leen. En producción un RAR 5 sólido da `ilegible` → marca de
-fallo → cascada de portada, sin error 500. La prueba `test_rar_real_un_rar5_solido_no_se_lee_limitacion_conocida_de_unar` es un
-`xfail(strict)` que avisa si una versión futura de `unar` lo arregla.
+fallo → cascada de portada, sin error 500. La prueba `test_rar_real_un_rar5_solido_no_se_lee_limitacion_conocida_de_unar` era un
+`xfail(strict)` que avisaba si una versión futura de `unar` lo arreglaba.
+
+**Desde BL-LEC6 (2026-12-02, ADR 0028):** el mismo fallo de `unar` («Attempted to read more data than was available») aparece
+también en RAR 5 **no sólidos** (AIDP 18–21, `-m5`). Cuando `unar` falla por `ilegible`, el lector lo intenta con `bsdtar`
+3.7.4 (libarchive). Este fixture se lee así (`test_rar_real_rar5_solido_se_lee_por_el_segundo_lector`). Al revés,
+`bsdtar` 3.7.4 **no** lee `solido_rar4.cbr`, que sí lee `unar`: por eso `unar` va primero
+(`test_rar_real_rar4_solido_sigue_leyendose_sin_bsdtar`).
+
+**Falta un fixture:** un RAR 5 **no sólido** sintético que reproduzca el fallo de `unar` (los de AIDP no se pueden subir). Este
+fixture cubre el mismo mecanismo hasta que lo haya.
 
 ## Huellas
 

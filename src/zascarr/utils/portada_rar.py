@@ -38,7 +38,8 @@ logger = structlog.get_logger()
 
 #: Versión del contrato de la marca de fallo: si cambian los topes o la herramienta, subirla hace que
 #: todos los archivos marcados se reintenten (FR-12).
-CONTRATO_PORTADA_RAR = 1
+#: 2 (BL-LEC6): llega el segundo lector (`bsdtar`); las marcas de `unar` se reintentan una vez.
+CONTRATO_PORTADA_RAR = 2
 
 #: Extensiones con firma RAR que se intentan: `.cbr` siempre; las otras solo si el listado lo
 #: clasifica como tebeo (Q-8).

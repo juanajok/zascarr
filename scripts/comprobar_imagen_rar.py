@@ -24,7 +24,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))    # para `tests._rar_hostiles` (stdlib; viaja en la imagen)
 
 from tests._rar_hostiles import CASOS, ESPERADO, generar  # noqa: E402
-from zascarr.models import MotivoRar
 from zascarr.utils.lector_rar import ErrorRar
 from zascarr.utils.portada_rar import portada_de_rar
 
@@ -36,9 +35,14 @@ SETUID_DE_LA_BASE = {"chage", "chfn", "chsh", "expiry", "gpasswd", "mount", "new
 HERRAMIENTAS_QUE_NO_DEBEN_ESTAR = (
     "gnutls-cli", "gnutls-serv", "certtool", "make", "patch", "dpkg-buildpackage",
     "dpkg-shlibdeps", "dot", "as", "ld", "ar", "corelist", "cpan", "prove", "perlbug",
+    "bsdcat", "bsdcpio", "bsdunzip",                  # BL-LEC6: de libarchive-tools solo queda `bsdtar`
 )
 #: Excepciones de RUNTIME que sí deben seguir: GNUstep y sus dependencias inmediatas.
-HERRAMIENTAS_QUE_DEBEN_ESTAR = ("dpkg-architecture", "perl", "dpkg", "lsar", "unar")
+HERRAMIENTAS_QUE_DEBEN_ESTAR = ("dpkg-architecture", "perl", "dpkg", "lsar", "unar", "bsdtar")
+#: BL-LEC6: versión de libarchive medida con AIDP 18 y 23 y los fixtures (ADR 0028). Si cambia, repasar el
+#: *tracker* de libarchive y volver a medir antes de aceptarla.
+VERSION_BSDTAR = "bsdtar 3.7.4"
+
 
 
 def _salida(*orden: str) -> str:
@@ -63,7 +67,12 @@ def problemas_de_herramientas(which=shutil.which) -> list[str]:
 def main() -> int:
     problemas: list[str] = []
     print("unar:", _salida("unar", "-v"), "| lsar:", _salida("lsar", "-v"))
-    print(_salida("dpkg-query", "-W", "-f", "${Package} ${Version}\\n", "unar", "gnustep-base-runtime", "libgnustep-base1.31"))
+    print(_salida("dpkg-query", "-W", "-f", "${Package} ${Version}\\n", "unar", "gnustep-base-runtime", "libgnustep-base1.31",
+                  "libarchive-tools", "libarchive13t64"))
+    version_bsdtar = _salida("bsdtar", "--version")
+    print("bsdtar:", version_bsdtar)
+    if not version_bsdtar.startswith(VERSION_BSDTAR):
+        problemas.append(f"bsdtar no es la versión medida ({VERSION_BSDTAR}): {version_bsdtar!r}")
 
     # #530 C2/R1: `lsar`/`unar` (GNUstep) invocan `dpkg-architecture` en runtime para DEB_HOST_MULTIARCH;
     # sin él abortan (SIGABRT) y el lector entero deja de funcionar. Y es un script Perl. La limpieza
@@ -93,13 +102,12 @@ def main() -> int:
                 print(f"{nombre}: portada de {len(jpeg)} B")
             except ErrorRar as exc:
                 problemas.append(f"{nombre}: no se leyó ({exc.motivo.value})")
+        # BL-LEC6 (ADR 0028, D3): `unar` sigue sin extraer el RAR 5 sólido; lo lee el segundo lector (`bsdtar`).
         try:
-            portada_de_rar(FIXTURES / "solido_rar5.cbr", covers, ancho=600)
-            problemas.append("solido_rar5.cbr SÍ se leyó: la limitación de unar ya no existe; revisar la decisión del PO (FR-33)")
+            jpeg, _ = portada_de_rar(FIXTURES / "solido_rar5.cbr", covers, ancho=600)
+            print(f"solido_rar5.cbr: portada de {len(jpeg)} B (segundo lector)")
         except ErrorRar as exc:
-            if exc.motivo is not MotivoRar.ILEGIBLE:
-                problemas.append(f"solido_rar5.cbr: motivo inesperado {exc.motivo.value}")
-            print("solido_rar5.cbr: ilegible (limitación conocida de unar)")
+            problemas.append(f"solido_rar5.cbr: no se leyó con el segundo lector ({exc.motivo.value})")
     # N-1 (SecOps): los seis RAR hostiles con el unar de ESTA imagen y como este usuario, con el mismo criterio que
     # `tests/test_lector_rar_real.py::test_rar_real_hostil_…`: nada fuera del temporal, el temporal se borra, ningún
     # nombre en el mensaje y solo `ErrorRar` como fallo.
