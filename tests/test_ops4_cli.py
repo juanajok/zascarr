@@ -167,6 +167,20 @@ class CliTest(unittest.TestCase):
                 self.assertEqual(datos["motivo"], "reentrada")
                 self.assertEqual(llamadas, [])
 
+    def test_seco_rechaza_origen_no_admitido(self) -> None:
+        codigo, datos = self.ejecutar(
+            "--seco", preparar_fn=self.preparar_ok, origen_fn=lambda: "e" * 64,
+        )
+        self.assertEqual(codigo, 65)
+        self.assertEqual(datos["motivo"], "origen_no_admitido")
+
+    def test_manifiesto_rechaza_arbol_sucio(self) -> None:
+        codigo, datos = self.ejecutar(
+            "--manifiesto", limpio_fn=lambda _repo: False,
+        )
+        self.assertEqual(codigo, 64)
+        self.assertEqual(datos["motivo"], "sha")
+
     def test_si_rechaza_origen_no_admitido(self) -> None:
         codigo, datos = self.ejecutar(
             "--si", preparar_fn=self.preparar_ok,

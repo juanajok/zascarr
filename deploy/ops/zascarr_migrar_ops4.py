@@ -429,6 +429,14 @@ def main(
     if args.id is not None:
         return _emitir(64, "rechazado", "id", None)
     if getattr(args, "manifiesto", False):
+        if _SHA40.fullmatch(sha) is None:
+            return _emitir(64, "rechazado", "sha", None)
+        if sha_fn is not None:
+            try:
+                if sha_fn(repo) != sha or not limpio_fn(repo):
+                    return _emitir(64, "rechazado", "sha", None)
+            except Exception:  # noqa: BLE001
+                return _emitir(64, "rechazado", "sha", None)
         repo_plan = repo
         if snapshot_fn is not None:
             try:
@@ -514,6 +522,17 @@ def main(
             70, "incierto", motivo, "migrada", identidad=identidad, id_=id_,
         )
     if args.seco:
+        try:
+            identidad_seco = origen_fn()
+        except Exception:  # noqa: BLE001
+            return _emitir(65, "rechazado", "origen", None)
+        admitidos_seco = {
+            valor for valor in (
+                datos_entorno.get("ZASCARR_ORIGEN_ADMITIDO") or ""
+            ).split(",") if valor
+        }
+        if identidad_seco not in admitidos_seco:
+            return _emitir(65, "rechazado", "origen_no_admitido", None)
         return _emitir(
             0, "seco", "ok", "preparada", identidad=preparacion.plan.identidad_generacion
         )
