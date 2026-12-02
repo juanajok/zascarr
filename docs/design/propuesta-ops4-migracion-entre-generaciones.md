@@ -207,7 +207,11 @@ reentrada positiva**: quedan bloqueantes.
   ya ofrece `verify_full_state` (unidad cargada + `verificar_estado`), pero la
   integración debe usarla de forma obligatoria y probar trabajo vivo y unidad
   habilitada.
-- **A3. D5 v2 sin escritor y lectores divergentes.** `migracion_ops4` solo
+- **A3. D5 v2 unificado y CLI conectada (local).** `migracion_ops4` selecciona
+  v1/v2, el plan expone `identidad_generacion` y la CLI verifica el no-op con
+  catálogo y estado reales; probado en VM: no-op `0` y deriva/v1 `70/reentrada`.
+  Queda que una transición real escriba v2 con `sha256_manifiesto` y repetir
+  P7→P12. Texto histórico del bloqueante: `migracion_ops4` solo
   escribe y lee v1; `preparar` y `archivar` rechazan un v2. El lector v2 del
   prototipo sería un cuarto lector. Hay que unificar v1/v2 en `migracion_ops4`,
   actualizar `preparar`, `archivar` y el despacho de la CLI en el mismo cambio,
