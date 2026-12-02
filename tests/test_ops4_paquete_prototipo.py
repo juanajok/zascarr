@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from deploy.ops import catalogo_ops4
 from deploy.ops.identidad_ops4 import ARTEFACTOS
 from deploy.ops.paquete_prototipo_ops4 import (
     CATALOGO,
@@ -214,5 +215,27 @@ def test_read_package_checks_disk_entries(tmp_path: Path, case: str) -> None:
         else:
             with pytest.raises((OSError, ValueError)):
                 read_package(*args, owner=os.geteuid())
+    finally:
+        os.close(fd)
+
+
+def test_identidad_instalada_lee_el_catalogo(tmp_path, monkeypatch) -> None:
+    fake = (
+        catalogo_ops4.DestinoAcreditado("a", str(tmp_path / "a"), 0o644),
+        catalogo_ops4.DestinoAcreditado("b", str(tmp_path / "b"), 0o755),
+    )
+    monkeypatch.setattr(catalogo_ops4, "CATALOGO", fake)
+    for destino in fake:
+        path = Path(destino.ruta)
+        path.write_bytes(destino.identificador.encode())
+        path.chmod(destino.modo)
+    fd = os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        destinos = {d.identificador: (fd, os.path.basename(d.ruta)) for d in fake}
+        assert catalogo_ops4.identidad_instalada(
+            destinos, owner=os.geteuid(),
+        ) == catalogo_ops4.generation_identity(
+            (("a", 0o644, b"a"), ("b", 0o755, b"b")),
+        )
     finally:
         os.close(fd)

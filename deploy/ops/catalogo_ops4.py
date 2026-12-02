@@ -143,3 +143,30 @@ def verify_installed_generation(
         if not verify_installed_artifact(directory_fd, name, payload, mode, owner=owner):
             return None
     return generation_identity(verified)
+
+
+def identidad_instalada(
+    destinations: Mapping[str, tuple[int, str]], *, owner: int = 0,
+) -> str:
+    """Identidad de la generación instalada, leída por catálogo (sin escribir)."""
+    verified: list[tuple[str, int, bytes]] = []
+    for destino in CATALOGO:
+        directory_fd, nombre = destinations[destino.identificador]
+        info = os.stat(nombre, dir_fd=directory_fd, follow_symlinks=False)
+        if (
+            not stat.S_ISREG(info.st_mode) or info.st_uid != owner
+            or stat.S_IMODE(info.st_mode) != destino.modo or info.st_nlink != 1
+        ):
+            raise ValueError("Artefacto instalado no acreditado")
+        fd = os.open(
+            nombre, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+            dir_fd=directory_fd,
+        )
+        try:
+            datos = os.read(fd, 1024 * 1024 + 1)
+            if len(datos) > 1024 * 1024:
+                raise ValueError("Artefacto instalado demasiado grande")
+        finally:
+            os.close(fd)
+        verified.append((destino.identificador, destino.modo, datos))
+    return generation_identity(tuple(verified))

@@ -78,6 +78,7 @@ def _parser() -> _Parser:
     grupo.add_argument("--seco", action="store_true")
     grupo.add_argument("--si", action="store_true")
     grupo.add_argument("--archivar", action="store_true")
+    grupo.add_argument("--origen", action="store_true")
     cli.add_argument("--id")
     return cli
 
@@ -305,6 +306,26 @@ def _abrir_destinos(catalogo, directorios, destinos):
         destinos[destino.identificador] = (directorios[padre], os.path.basename(destino.ruta))
 
 
+def _identidad_instalada(owner: int = 0) -> str:
+    """Abre los destinos del catálogo y devuelve la identidad instalada."""
+    directorios: dict[str, int] = {}
+    destinos: dict[str, tuple[int, str]] = {}
+    try:
+        for destino in catalogo_ops4.CATALOGO:
+            padre = os.path.dirname(destino.ruta)
+            if padre not in directorios:
+                directorios[padre] = os.open(
+                    padre, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+                )
+            destinos[destino.identificador] = (
+                directorios[padre], os.path.basename(destino.ruta),
+            )
+        return catalogo_ops4.identidad_instalada(destinos, owner=owner)
+    finally:
+        for descriptor in directorios.values():
+            os.close(descriptor)
+
+
 def _reentrada_real(
     *, plan, ops4: str, ruta_unidad: str, ruta_cerrojo: str, seco: bool,
 ):
@@ -355,6 +376,7 @@ def main(
     reentrada_fn=None,
     manifiesto_fn=_manifiesto_aprobado,
     snapshot_fn=_extraer_snapshot,
+    origen_fn=_identidad_instalada,
 ) -> int:
     argumentos = list(sys.argv[1:] if argv is None else argv)
     datos_entorno = dict(os.environ if entorno is None else entorno)
@@ -405,6 +427,12 @@ def main(
         return _emitir(0, "hecho", "ok", "archivada", id_=args.id)
     if args.id is not None:
         return _emitir(64, "rechazado", "id", None)
+    if getattr(args, "origen", False):
+        try:
+            identidad_origen = origen_fn()
+        except Exception:  # noqa: BLE001
+            return _emitir(65, "rechazado", "origen", None)
+        return _emitir(0, "hecho", "origen", "preparada", identidad=identidad_origen)
     if args.si and _SHA40.fullmatch(sha) is None:
         return _emitir(64, "rechazado", "sha", None)
     if args.si and sha_fn is not None:
@@ -472,6 +500,18 @@ def main(
         )
     if preparacion.plan is None:
         return _emitir(70, "incierto", "plan", "preparada")
+    if args.si:
+        try:
+            identidad_actual = origen_fn()
+        except Exception:  # noqa: BLE001
+            return _emitir(65, "rechazado", "origen", None)
+        admitidos = {
+            valor for valor in (
+                datos_entorno.get("ZASCARR_ORIGEN_ADMITIDO") or ""
+            ).split(",") if valor
+        }
+        if identidad_actual not in admitidos:
+            return _emitir(65, "rechazado", "origen_no_admitido", None)
     sha_manifiesto = None
     if args.si and manifiesto_fn is not None:
         try:

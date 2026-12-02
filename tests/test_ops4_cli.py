@@ -27,6 +27,7 @@ def env(**extra):
         "ZASCARR_OPS4_DIR": "/ops4",
         "ZASCARR_OPS_DIR": "/ops",
         "ZASCARR_SHA_ORIGEN": "a" * 40,
+        "ZASCARR_ORIGEN_ADMITIDO": "f" * 64,
     }
     base.update(extra)
     return base
@@ -75,6 +76,7 @@ class CliTest(unittest.TestCase):
             liberar_ops_fn=lambda _fd: None,
             manifiesto_fn=None,
             snapshot_fn=None,
+            origen_fn=lambda: "f" * 64,
         )
         opciones.update(kw)
         with contextlib.redirect_stdout(salida):
@@ -164,6 +166,21 @@ class CliTest(unittest.TestCase):
                 self.assertEqual(codigo, 70)
                 self.assertEqual(datos["motivo"], "reentrada")
                 self.assertEqual(llamadas, [])
+
+    def test_si_rechaza_origen_no_admitido(self) -> None:
+        codigo, datos = self.ejecutar(
+            "--si", preparar_fn=self.preparar_ok,
+            origen_fn=lambda: "e" * 64,
+        )
+        self.assertEqual(codigo, 65)
+        self.assertEqual(datos["motivo"], "origen_no_admitido")
+
+    def test_origen_muestra_la_identidad_instalada(self) -> None:
+        codigo, datos = self.ejecutar(
+            "--origen", origen_fn=lambda: "f" * 64,
+        )
+        self.assertEqual(codigo, 0)
+        self.assertEqual(datos["identidad"], "f" * 64)
 
     def test_si_exige_manifiesto_aprobado(self) -> None:
         for resultado, esperado in ((None, 64), (False, 65)):
