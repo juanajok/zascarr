@@ -14,6 +14,7 @@ from pathlib import Path
 
 from deploy.ops.admision_ops4 import NOMBRE_MARCADOR
 from deploy.ops.paquete_prototipo_ops4 import verify_installed_generation
+from deploy.ops.verificacion_ops4 import verificar_estado
 
 _DIGEST = re.compile(r"[0-9a-f]{64}")
 
@@ -54,6 +55,21 @@ def verify_loaded_unit(
             return False
         observed[key] = value
     return observed == expected
+
+
+UNIDAD_FIJA = "zascarr-actualizar.service"
+
+
+def verify_full_state(
+    execute: Callable[[list[str]], tuple[int, str]],
+    *,
+    unit: str = UNIDAD_FIJA,
+    fragment: str = f"/etc/systemd/system/{UNIDAD_FIJA}",
+) -> bool:
+    """Compone unidad cargada con el estado OPS4: trabajos, enabled y socket."""
+    return verify_loaded_unit(execute, unit, fragment) and verificar_estado(
+        ejecutar=execute, unidad_fija=unit,
+    ).ok
 
 
 def verify_effective_installation(

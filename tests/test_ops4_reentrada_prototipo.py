@@ -22,8 +22,56 @@ from deploy.ops.reentrada_prototipo_ops4 import (
     hold_existing_locks,
     observe_terminal,
     verify_effective_installation,
+    verify_full_state,
     verify_loaded_unit,
 )
+
+
+@pytest.mark.parametrize(
+    "job", ["", "No jobs running.", "481 zascarr-actualizar.service start running"],
+)
+def test_full_state_includes_jobs_enabled_and_socket(job: str) -> None:
+    unit = "zascarr-actualizar.service"
+    fragment = f"/etc/systemd/system/{unit}"
+
+    def execute(args: list[str]) -> tuple[int, str]:
+        if args[0] == "show":
+            return 0, (
+                f"Id={unit}\nFragmentPath={fragment}\nLoadState=loaded\n"
+                "ActiveState=inactive\nDropInPaths=\nNeedDaemonReload=no\n"
+            )
+        if args[0] == "is-active":
+            return 3, ""
+        if args[0] == "is-enabled":
+            return 0, "static"
+        if args[0] == "list-jobs":
+            return 0, job
+        if args[0] == "list-units":
+            return 0, ""
+        raise AssertionError(args)
+
+    assert verify_full_state(execute, unit=unit) is (job in {"", "No jobs running."})
+
+
+def test_full_state_rejects_enabled_unit() -> None:
+    unit = "zascarr-actualizar.service"
+    fragment = f"/etc/systemd/system/{unit}"
+
+    def execute(args: list[str]) -> tuple[int, str]:
+        if args[0] == "show":
+            return 0, (
+                f"Id={unit}\nFragmentPath={fragment}\nLoadState=loaded\n"
+                "ActiveState=inactive\nDropInPaths=\nNeedDaemonReload=no\n"
+            )
+        if args[0] == "is-active":
+            return 3, ""
+        if args[0] == "is-enabled":
+            return 0, "enabled"
+        if args[0] == "list-jobs":
+            return 0, ""
+        return 0, ""
+
+    assert verify_full_state(execute, unit=unit) is False
 
 
 @pytest.mark.parametrize(
