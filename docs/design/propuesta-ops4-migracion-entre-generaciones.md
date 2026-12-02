@@ -223,6 +223,26 @@ verificado» en vez de elevar.
 D5 no cubre `sha256_manifiesto`; el cerrojo no valida nombre ni ruta canónica;
 faltan pruebas de gid/setuid y del lector instalable como script suelto.
 
+## Plan de unificación D5 (A3, pendiente de aprobación)
+
+Cambio de producción; no forma parte del prototipo autorizado. Propuesta:
+
+1. `migracion_ops4` expone un único lector que selecciona por `version` y un
+   único escritor v2 para transiciones nuevas. El literal del esquema vive en
+   un solo sitio.
+2. `preparar` acepta ambos esquemas para leer el estado, pero solo un v2
+   `migrada` con esquema conocido puede alimentar la reentrada positiva. Un v1
+   terminal sigue siendo archivadle y devuelve `70/reentrada` si se pide
+   acreditación.
+3. `archivar` y el despacho de la CLI se actualizan en el mismo cambio para no
+   dejar un `65/registro` engañoso.
+4. Los registros v1 existentes no se reescriben ni se convierten en caliente.
+   La primera transición nueva escribe v2 con `sha256_manifiesto`.
+5. Pruebas exigidas: GEN-09 (v1 y v2 con el mismo digest; solo v2 acredita),
+   v2 incompleto, esquema desconocido, archivo de v2, `preparar` con v2 y
+   reentrada positiva bajo cerrojos en VM. El dictamen de SecOps se ata al SHA
+   que incluya este cambio.
+
 **Siguiente paso:** revisar la fuente de confianza y la barrera de M4 antes
 de integrar el camino de escritura; contrastar primero la comprobación de
 systemd con unidades sintéticas en VM. Después, validar con dos generaciones
