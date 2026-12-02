@@ -1,6 +1,6 @@
 # BL-SINOP3 — El texto de Fandom no pierde texto ni deja entidades en las series
 
-> **Estado:** borrador del 2026-12-02, **sin aprobar**. Pedida por el PO el mismo día.
+> **Estado:** aprobada por el PO el 2026-12-02 con las propuestas D1–D3. Pedida por el PO el mismo día.
 > Recuento en la Pi hecho el mismo día (§6): ninguna entidad guardada, así que **no hay limpieza de
 > lo guardado**.
 > **Base:** `main` en `7f7ac481`. **Antecedentes:** [BL-SINOP1](especificacion-BL-SINOP1.md) y
