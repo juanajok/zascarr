@@ -321,6 +321,7 @@ tramitan aparte.
 - **Prueba A→B** en VM con una generación A distinta (GEN-01/02/03/07) antes de
   fusionar; no se usará la Pi de producción para P1–P12.
 
-Pendiente de implementar: incluir la unidad fija en el plan de sustitución,
-acreditar A en M4 por identidad auditada (no por el shim de B) e instalar la
-guarda antes de publicar D3.
+Implementado el 2026-12-02: la unidad fija entra en el plan, M4 ya no exige el
+shim de B (acredita A por identidad auditada), la guarda se instala antes de D3
+y GEN-01 A→B pasó en VM: A `1923664d…de12` → B `970ba3b1…5fb6`, unidad fija
+sustituida, marcador ausente.
