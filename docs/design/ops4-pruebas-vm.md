@@ -62,7 +62,7 @@ guiados por la matriz.
 | P9 | Caída en M5 | matar al ver `sustituyendo` | registro `incierta`; marcador presente; M6 no se ejecuta; D3b, comprobar unidades y archivar el registro (§5.2); nueva migración |
 | P10 | `fsync`/verificación falla | inyectar fallo en el directorio o hash | 70 `incierta`; no se publica `migrada`; marcador presente |
 | P11 | Socket con conexión pendiente | abrir conexión y migrar | el socket se detiene; el auxiliar no crea intento nuevo; el cerrojo de admisión rechaza |
-| P12 | Reentrada | repetir `--si` tras P7 | 0 sin efectos; no reescribe el registro |
+| P12 | Reentrada no acreditada | repetir `--si` tras P7 con la CLI actual | 70 `reentrada`; no reescribe el registro ni recrea el marcador. La reentrada positiva queda en GEN-04. |
 
 ## 4. Inyección de caídas
 

@@ -29,22 +29,34 @@ MARCADOR="${ZASCARR_OPS4_DIR}/admision-cerrada.json"
 REGISTRO="${ZASCARR_OPS4_DIR}/migracion.json"
 
 fallo() { echo "FALLO: $*" >&2; exit 1; }
-guardar() { tee -a "${EVIDENCIA}/$1"; }
+guardar() { tee "${EVIDENCIA}/$1"; }
+
+comprobar_inactivas() {
+    local unidad estado
+    for unidad in zascarr-actualizar.service zascarr-actualizar.socket; do
+        estado=$(systemctl show --property=LoadState --property=ActiveState -- "${unidad}") || fallo "no se pudo consultar ${unidad}"
+        case "${estado}" in
+            $'LoadState=loaded\nActiveState=inactive'|$'ActiveState=inactive\nLoadState=loaded') ;;
+            *) fallo "${unidad} no está cargada e inactiva" ;;
+        esac
+    done
+}
 
 comprobar_inicial() {
-    [[ ! -e "${MARCADOR}" ]] || fallo "ya hay marcador; recuperar antes"
-    [[ ! -e "${REGISTRO}" ]] || fallo "ya hay registro; recuperar antes"
-    systemctl is-active --quiet zascarr-actualizar.service && fallo "unidad fija activa"
-    systemctl is-active --quiet zascarr-actualizar.socket && fallo "socket activo"
+    [[ ! -e "${MARCADOR}" && ! -L "${MARCADOR}" ]] || fallo "ya hay marcador; recuperar antes"
+    [[ ! -e "${REGISTRO}" && ! -L "${REGISTRO}" ]] || fallo "ya hay registro; recuperar antes"
+    comprobar_inactivas
 }
 
 ejecutar() {
     local nombre="$1"; shift
     set +e
     "$@" 2>&1 | guardar "${nombre}.json"
-    local codigo="${PIPESTATUS[0]}"
+    local -a estados=("${PIPESTATUS[@]}")
     set -e
-    echo "${codigo}" > "${EVIDENCIA}/${nombre}.codigo"
+    local codigo="${estados[0]}"
+    [[ "${estados[1]}" == 0 ]] || fallo "no se pudo guardar la evidencia de ${nombre}"
+    echo "${codigo}" > "${EVIDENCIA}/${nombre}.codigo" || fallo "no se pudo guardar el código de ${nombre}"
     printf '%s: codigo %s\n' "${nombre}" "${codigo}"
     return "${codigo}"
 }
@@ -54,22 +66,24 @@ comprobar_inicial
 
 # P1: seco correcto, sin marcador ni registro.
 ejecutar p1-seco zascarr-migrar-ops4 --seco || fallo "P1 (seco) falló"
-[[ ! -e "${MARCADOR}" ]] || fallo "P1 creó el marcador"
-[[ ! -e "${REGISTRO}" ]] || fallo "P1 creó el registro"
+[[ ! -e "${MARCADOR}" && ! -L "${MARCADOR}" ]] || fallo "P1 creó el marcador"
+[[ ! -e "${REGISTRO}" && ! -L "${REGISTRO}" ]] || fallo "P1 creó el registro"
 
 # P7: migración completa.
 ejecutar p7-si zascarr-migrar-ops4 --si || fallo "P7 (migración) falló"
 [[ -e "${REGISTRO}" ]] || fallo "P7 no dejó registro"
 grep -q '"fase":"migrada"' "${REGISTRO}" || fallo "P7 no publicó migrada"
-[[ ! -e "${MARCADOR}" ]] || fallo "P7 no retiró el marcador"
-systemctl is-active --quiet zascarr-actualizar.service && fallo "unidad fija activa tras P7"
-systemctl is-active --quiet zascarr-actualizar.socket && fallo "socket activo tras P7"
+[[ ! -e "${MARCADOR}" && ! -L "${MARCADOR}" ]] || fallo "P7 no retiró el marcador"
+comprobar_inactivas
 cp "${REGISTRO}" "${EVIDENCIA}/p7-migracion.json"
 
-# P12: reentrada no hace nada.
-ejecutar p12-reentrada zascarr-migrar-ops4 --si || fallo "P12 (reentrada) falló"
+# P12: la CLI rechaza una reentrada sin acreditación, sin cambiar el estado.
+p12_codigo=0
+ejecutar p12-reentrada zascarr-migrar-ops4 --si || p12_codigo=$?
+[[ "${p12_codigo}" == 70 ]] || fallo "P12 esperaba código 70"
+grep -q '"motivo":"reentrada"' "${EVIDENCIA}/p12-reentrada.json" || fallo "P12 esperaba reentrada"
 cmp -s "${REGISTRO}" "${EVIDENCIA}/p7-migracion.json" || fallo "P12 reescribió el registro"
-[[ ! -e "${MARCADOR}" ]] || fallo "P12 recreó el marcador"
+[[ ! -e "${MARCADOR}" && ! -L "${MARCADOR}" ]] || fallo "P12 recreó el marcador"
 
 cat <<'FIN'
 P1, P7 y P12 correctos. Los casos P2–P6 y P8–P11 requieren pasos manuales

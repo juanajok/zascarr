@@ -32,6 +32,16 @@
 | P11 socket | socket activo + `--seco`/`--si` | `--seco` 0; `--si` `migrada`, socket parado, sin marcador |
 | P12 reentrada | `--si` de nuevo | `codigo=0`, `motivo=migrada`; registro con el mismo SHA-256; marcador ausente |
 
+**Alcance de P12:** el `0/migrada` de la tabla es un resultado histórico,
+no una acreditación de la instalación efectiva. El [plan de VM actual](ops4-pruebas-vm.md#L65)
+espera `70/reentrada` sin cambios para un registro no acreditado. En la VM,
+una copia temporal de la CLI con `--seco` y un registro sintético devolvió
+`70/reentrada`: el SHA-256 del registro no cambió y no se creó el marcador.
+También se comprobó `--si` con el mismo registro sintético y un checkout
+Git limpio, temporal y propiedad de root. Dio el mismo `70/reentrada`, sin
+alterar el registro ni crear el marcador. No se ejecutó la secuencia completa
+P7→P12 con esta versión.
+
 Tras P7: `migracion.json` (root 0600) en `fase=migrada`,
 `sha_origen=78ff3b28…0bd`, `identidad=831dd7bb…f918`; no existe
 `admision-cerrada.json`; `zascarr-actualizar.service` y `.socket` están
