@@ -31,6 +31,16 @@ def env(**extra):
 
 
 class CliTest(unittest.TestCase):
+    def test_arbol_limpio_usa_safe_directory(self) -> None:
+        with patch(
+            "deploy.ops.zascarr_migrar_ops4.subprocess.run",
+            return_value=SimpleNamespace(returncode=0, stdout=""),
+        ) as ejecutar:
+            self.assertTrue(cli._arbol_limpio("/srv/zascarr"))
+        argumentos = ejecutar.call_args.args[0]
+        self.assertIn("safe.directory=/srv/zascarr", argumentos)
+        self.assertIn("--untracked-files=no", argumentos)
+
     def test_sha_git_acota_safe_directory(self) -> None:
         with patch(
             "deploy.ops.zascarr_migrar_ops4.subprocess.run",
@@ -46,6 +56,7 @@ class CliTest(unittest.TestCase):
         opciones = dict(
             geteuid=lambda: 0, entorno=env(),
             sha_fn=lambda _repo: "a" * 40,
+            limpio_fn=lambda _repo: True,
             tomar_ops_fn=lambda _ruta: 1,
             liberar_ops_fn=lambda _fd: None,
         )
@@ -99,6 +110,17 @@ class CliTest(unittest.TestCase):
         )
         self.assertEqual(codigo, 64)
         self.assertEqual(datos["motivo"], "sha")
+        self.assertEqual(llamado, [])
+
+    def test_si_rechaza_arbol_sucio(self) -> None:
+        llamado = []
+        codigo, datos = self.ejecutar(
+            "--si",
+            limpio_fn=lambda _repo: False,
+            preparar_fn=lambda **_kw: llamado.append(1),
+        )
+        self.assertEqual(codigo, 64)
+        self.assertEqual(datos["motivo"], "arbol")
         self.assertEqual(llamado, [])
 
     def test_seco_no_ejecuta(self) -> None:

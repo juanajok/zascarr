@@ -112,6 +112,27 @@ def _leer_b1(ruta: str):
     raise ValueError("estado B1 inválido")
 
 
+def _arbol_limpio(repo: str) -> bool:
+    """Sin cambios tracked ni en el índice; los untracked no se usan."""
+    try:
+        proceso = subprocess.run(
+            ["git", "-c", f"safe.directory={repo}", "-C", repo, "status",
+             "--porcelain", "--untracked-files=no"],
+            env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"},
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            timeout=10,
+            check=False,
+            text=True,
+            encoding="utf-8",
+            errors="strict",
+        )
+    except (OSError, subprocess.SubprocessError, UnicodeError, ValueError):
+        return False
+    return proceso.returncode == 0 and proceso.stdout.strip() == ""
+
+
 def _rutas(entorno: dict[str, str]) -> tuple[str, str, str] | None:
     repo = entorno.get("ZASCARR_REPO", "")
     ops4 = entorno.get("ZASCARR_OPS4_DIR") or OPS4_POR_DEFECTO
@@ -138,6 +159,7 @@ def main(
     ejecutar_fn=ejecutor_ops4.ejecutar,
     servicios_fn=servicios_ops4.crear,
     sha_fn=_sha_git,
+    limpio_fn=_arbol_limpio,
     archivar_fn=archivar_ops4.archivar,
     verificar_estado_fn=verificacion_ops4.verificar_estado,
     tomar_ops_fn=cerrojo_ops4.tomar,
@@ -201,6 +223,12 @@ def main(
             return _emitir(64, "rechazado", "sha", None)
         if real != sha:
             return _emitir(64, "rechazado", "sha", None)
+        try:
+            limpio = limpio_fn(repo)
+        except Exception:  # noqa: BLE001
+            limpio = False
+        if not limpio:
+            return _emitir(64, "rechazado", "arbol", None)
     ruta_b1 = os.path.join(
         datos_entorno.get("ZASCARR_OPS_DIR") or OPS_POR_DEFECTO,
         "actualizar-status.json",
