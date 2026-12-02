@@ -138,8 +138,10 @@ parte de «no escribe» si se reutiliza la vista previa de BL-R1a.
 
 ## 8. Medición y aceptación en la Pi
 
-- **Antes de programar:** no hace falta otra medición. La captura del 2026-12-02 ya da el conjunto (§1). Si
-  se aprueba, se mide el efecto exacto de R2 con una captura de solo lectura.
+- **Antes de programar:** una búsqueda de vínculos dudosos nueva, de solo lectura, con los volúmenes que el
+  PO ya declaró, para medir **cuántos de los 99 archivos frenados salen en un lote** y cuántos solo salen en
+  una serie que mezcla volúmenes (sin botón, D4). La captura del 2026-12-02 da el conjunto frenado (§1), pero
+  no se ha comprobado qué parte del informe cubre.
 - **Después de desplegar:**
   1. Vista previa de cada lote (solo lectura): anotar elegibles, no elegibles y números sin archivo.
   2. Con permiso aparte del PO, una copia de seguridad reciente y **un lote cada vez**, confirmar.
@@ -153,6 +155,9 @@ permiso aparte del de lectura.
 
 - Crear la serie de volumen 2 que falta (la asignación de «Por revisar» ya la da de alta).
 - Lo que BL-VINC1 no detecta: un vínculo erróneo sin ninguna de sus señales no entra en un lote.
+- El informe vigente es el de la última búsqueda: tras declarar volúmenes hay que repetirla. Un archivo que
+  solo aparezca en una serie que mezcla volúmenes no tiene botón (D4); no se ha medido cuántos de los 99
+  son así. Si fueran muchos, D4 se reabre.
 - Un lote mayor de 200 archivos se trata en varias confirmaciones (R8).
 - Si la persona asigna después los archivos a la misma serie y número de antes, el matcher no se lo
   impide: esa decisión es suya.
