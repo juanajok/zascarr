@@ -5,10 +5,13 @@ from __future__ import annotations
 import subprocess
 
 PATH_FIJO = "/usr/sbin:/usr/bin:/sbin:/bin"
-TIEMPO_SYSTEMCTL_S = 5
+TIEMPO_SYSTEMCTL_S = 30
+TIEMPO_DAEMON_RELOAD_S = 90
 
 
-def ejecutar_systemctl(argumentos: list[str]) -> tuple[int, str]:
+def ejecutar_systemctl(
+    argumentos: list[str], *, tiempo: int = TIEMPO_SYSTEMCTL_S
+) -> tuple[int, str]:
     """Ejecuta systemctl con PATH fijo, sin shell y con plazo acotado."""
     try:
         proceso = subprocess.run(
@@ -17,7 +20,7 @@ def ejecutar_systemctl(argumentos: list[str]) -> tuple[int, str]:
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
-            timeout=TIEMPO_SYSTEMCTL_S,
+            timeout=tiempo,
             check=False,
             close_fds=True,
             text=True,

@@ -13,7 +13,7 @@ from deploy.ops import migracion_ops4 as migracion
 from deploy.ops import servicios_ops4 as servicios
 
 
-def systemctl_falso(argumentos):
+def systemctl_falso(argumentos, **_kw):
     if argumentos[0] in {"stop", "daemon-reload"}:
         return 0, ""
     if argumentos[0] == "is-active":

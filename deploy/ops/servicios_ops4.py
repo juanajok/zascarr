@@ -23,7 +23,7 @@ try:  # importado como paquete (pruebas, `python -m`)
     )
     from .ejecutor_ops4 import Servicios
     from .ficheros_ops4 import MAX_FICHERO
-    from .systemctl_ops4 import ejecutar_systemctl
+    from .systemctl_ops4 import TIEMPO_DAEMON_RELOAD_S, ejecutar_systemctl
 except ImportError:  # instalado como script suelto
     sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
     import admision_ops4
@@ -35,7 +35,7 @@ except ImportError:  # instalado como script suelto
     import verificacion_ops4
     from ejecutor_ops4 import Servicios
     from ficheros_ops4 import MAX_FICHERO
-    from systemctl_ops4 import ejecutar_systemctl
+    from systemctl_ops4 import TIEMPO_DAEMON_RELOAD_S, ejecutar_systemctl
 
 
 def _leer_origen(repo: str, origen: str) -> bytes:
@@ -155,7 +155,9 @@ def crear(
         neutralizar=neutralizar,
         sustituir=sustitucion_ops4.sustituir_fichero,
         verificar=verificar,
-        daemon_reload=lambda: ejecutar(["daemon-reload"]),
+        daemon_reload=lambda: ejecutar(
+            ["daemon-reload"], tiempo=TIEMPO_DAEMON_RELOAD_S
+        ),
         leer_origen=_leer_origen,
         ahora=reloj,
         leer_estado_b1=leer_estado_b1,
