@@ -196,11 +196,10 @@ reentrada positiva**: quedan bloqueantes.
 
 - **A1. Catálogo de destinos y completitud.** `verify_installed_generation`
   recibe los destinos del llamador y la identidad no cubre rutas ni el número
-  de artefactos. Un subconjunto puede parecer una generación válida y
-  `verify_loaded_unit` no liga por sí solo el fragmento a los bytes
-  verificados. Falta un catálogo de código `id → (destino, modo)` derivado de
-  `identidad_ops4.ARTEFACTOS` con igualdad exacta y el fragmento entre los
-  destinos verificados.
+  de artefactos. Ya existe `CATALOGO` y `verify_installed_catalogue`, derivados
+  de `identidad_ops4.ARTEFACTOS`, con ids, modos y nombres exactos y prueba del
+  catálogo real. Falta que la reentrada use ese catálogo de forma obligatoria y
+  que el fragmento verificado sea uno de sus destinos.
 - **A2. Estado efectivo incompleto.** La comprobación de systemd no incluye
   trabajos, `is-enabled` ni socket. Una integración ingenua podría devolver
   `0/sin_cambios` con un trabajo OPS4 vivo o el socket activo. El prototipo
