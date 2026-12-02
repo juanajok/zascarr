@@ -11,20 +11,21 @@
 | D1 | Unidad fija conservada como shim fail-closed; decisión en `ops4-migracion-decisiones.md` | Decidido, sin activar |
 | D2 | Identidad de 14 artefactos, con renderizado de unidades (`identidad_ops4`, `render_ops4`) | Implementado y probado |
 | D3 | Cierre durable `admision-cerrada.json`, lectura bajo `flock`, retirada con `id`/`dev:ino` | Implementado y probado |
-| D3b | `zascarr-reabrir-admision-ops4` con `--seco/--si`, rutas por defecto y motivos cerrados | Implementado y probado |
-| M4 | Guarda persistente systemd (`zz-ops4-guarda.conf`, `ConditionPathExists=!marcador`) instalada tras D3 y antes de M5; verificada y probada en VM (GEN-07) | Implementado en local; pendiente A→B real y GEN-07 de las 4 unidades |
+| D3b | `zascarr-reabrir-admision-ops4`, diagnóstico `--seco` | `--si` bloqueado; falta recuperación aprobada |
+| M4 | Guarda persistente systemd (`zz-ops4-guarda.conf`, `ConditionPathExists=!marcador`) instalada antes de D3 | Prototipo local; pendiente acreditar condición efectiva y precedencia de otros drop-ins |
 | M5 | Sustitución atómica, `fsync`, `rename`, hash y dueño | Implementado y probado |
 | M6 | Verificación de unidad/socket/trabajos/unidades activas/hashes | Implementado y probado con dobles |
 | D5 | Registro `migracion.json` con esquema cerrado y fases | Implementado y probado |
 | M0–M8 | Ejecutor con cerrojos, cierre, neutralización, sustitución, verificación y publicación | Implementado; servicios reales cableados |
-| B4 | Archivo seguro del registro intermedio (`--archivar`) | Implementado y probado |
-| CLI | `zascarr-migrar-ops4` `--seco/--si/--archivar`, root, SHA anclado a HEAD | Implementado |
-| Instalador | Copia CLI y módulos, sin unidad ni activación; `--quitar` los retira | Implementado y probado en temporal |
+| B4 | Archivo del registro intermedio | Prototipo probado con dobles; `--archivar` desactivado en la CLI |
+| CLI | `zascarr-migrar-ops4`: diagnóstico, generación de manifiesto y reentrada sin modificar D3/D5 | Migración nueva, `--archivar` y `--recuperar` bloqueados; manifiesto y `--si` pueden crear un snapshot temporal antes del rechazo o reentrada; no aprobado para operar |
+| Instalador | Bootstrap y retirada; `--solo-migrador` desactivado | Pendiente exclusión concurrente y entrega segura del migrador |
 
 ## 2. Evidencia ejecutada
 
-- **877 pruebas OPS4 e instalador** pasan (77 subpruebas)
-  (`pytest -q tests/test_ops4_*.py tests/test_instalar_ops4.py`).
+- La última suite completa registrada para el árbol local pasó **969 pruebas y
+  128 subpruebas** (`pytest -q tests/test_ops4_*.py tests/test_instalar_ops4.py`).
+  Debe repetirse sobre el SHA candidato definitivo antes de solicitar dictamen.
 - `ruff check` limpio en los módulos y pruebas tocados.
 - `bash -n scripts/instalar_actualizacion_ops4.sh` correcto.
 - `compileall deploy/ops` correcto.
@@ -38,8 +39,8 @@
 | Gate | Estado | Qué falta |
 |---|---|---|
 | **G1 Especificación** | Borradores completos (contrato, D2, D3, M4–M6, ejecutor) | Aprobación formal de SecOps y del PO; pasar de borrador a aprobado |
-| **G2 Pruebas** | Unitarias: 877 verdes; VM: P1–P12 con D5 v2/M4/manifiesto (P6=65, P11 parcial); Pi aarch64: 238 del motor | Faltan app/Docker/PostgreSQL, `update.sh` real, P11 completo, transición A→B y dictamen favorable del SHA final |
-| **G3 Seguridad** | Revisiones independientes hechas y hallazgos corregidos | **Dictamen formal de SecOps sobre el SHA final**; revisión de la VM |
+| **G2 Pruebas** | Suite local verde; evidencia histórica en VM para A→B y guarda; P11 parcial; 238 del motor en Pi aarch64 en SHA anterior | Faltan P11 completo, recuperación de mezcla real, evidencias ligadas al candidato final y revisión de seguridad |
+| **G3 Seguridad** | Revisiones independientes: persisten hallazgos y el diff local no tiene dictamen | **Dictamen formal de SecOps sobre el SHA final**, con bloqueantes abiertos resueltos |
 | **G4 Aprobación humana** | Aprobaciones del pipeline para una ejecución de 40 KB | Aprobación de fusión/despliegue; no solicitada ni concedida |
 
 ## 4. Riesgos y límites abiertos
@@ -47,13 +48,15 @@
 - **VM/Pi:** la VM desechable ya ejecutó P1–P10, P12 y la recuperación B4 (ver
   [evidencia](ops4-evidencia-vm-2026-12-01.md)); P11 solo cubre el socket. La Pi
   solo ejecutó 238 unitarias del motor en aarch64 (copia temporal), no la migración.
-- **Instalador:** copia la CLI y los módulos, pero no crea unidad ni activa
-  nada; el comando sigue siendo manual.
-- **B4:** no hay continuación automática; la recuperación es D3b + archivo del
-  registro (`--archivar`), nunca reintento a ciegas.
-- **Identidad:** el shim se compara renderizado con los valores de la
-  instalación; un grupo/ruta distinto exige exportar `ZASCARR_GRUPO`,
-  `ZASCARR_DATA_DIR` y `ZASCARR_BACKUP_DIR`.
+- **Instalador:** `--solo-migrador` y `--quitar` con efectos están desactivados;
+  queda pendiente un protocolo de retirada que excluya migración y activaciones
+  concurrentes. No ejecutarlo en producción.
+- **Recuperación:** `--recuperar` está desactivado; D3b y `--archivar` no
+  constituyen por sí solos un procedimiento aprobado para una instalación mixta.
+- **Identidad:** el manifiesto incorpora el origen y perfil de render; sigue
+  pendiente un canal independiente y autenticado para publicar su digest.
+- **Guarda:** verificar la ruta y los bytes no acredita que la condición sea
+  efectiva ante otros drop-ins ni que las plantillas estén cargadas.
 - **Base de datos/actualización real:** la migración no se ha probado con
   Docker/PostgreSQL ni con un `update.sh` real.
 - **Suite completa del proyecto:** solo se ha ejecutado la superficie OPS4 e
@@ -61,8 +64,8 @@
 
 ## 5. Siguiente paso
 
-1. Completar el resto de [P11](ops4-pruebas-vm.md): conexión pendiente, app,
-   Docker/PostgreSQL y `update.sh` real.
-2. Si P1–P12 pasan, pedir el dictamen formal de SecOps sobre ese SHA.
-3. Solo después, decidir fusión y despliegue; la activación de OPS4 es un paso
-   separado y explícito.
+1. Resolver los bloqueantes de seguridad y de recuperación sin habilitar OPS4.
+2. Completar [P11](ops4-pruebas-vm.md) y pruebas aisladas pendientes; fijar un
+   candidato y pedir un dictamen de SecOps sobre ese SHA y su evidencia.
+3. Solo tras las aprobaciones correspondientes, decidir por separado fusión,
+   despliegue y activación; este documento no autoriza ninguno.

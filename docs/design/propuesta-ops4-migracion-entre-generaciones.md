@@ -40,13 +40,19 @@
 - **M6–M7:** comprobar la identidad instalada completa y la configuración efectiva de systemd antes de publicar `migrada` o reabrir. No activar el socket ni la UI.
 - **Reentrada con `migrada`:** solo devolver `0` como no-op si coinciden identidad solicitada, registrada y efectiva, no hay marcador y las comprobaciones de estado pasan. Si se pide otro destino, `65/generacion_distinta`; si hay deriva o evidencia insuficiente, `70/reentrada`. No sobrescribir ni archivar automáticamente el registro ni abrir la admisión. Segunda migración desde un registro terminal: fuera de esta propuesta.
 
-## Barrera M4 — implementada en local (pendiente de dictamen del SHA final)
+## Barrera M4 — prototipo local no aprobado
 
-Implementada como `drop-in` persistente (`zz-ops4-guarda.conf`) por unidad:
-`ConditionPathExists=!admision-cerrada.json`, instalado tras D3 y antes de M5,
-recargado y verificado por `systemctl show`/`cat`. GEN-07 probado en VM con
-unidad de prueba y control positivo; la reentrada acepta solo esa guarda.
-Queda revisar el ciclo de vida ante desinstalación y repetir la matriz.
+El prototipo instala `zz-ops4-guarda.conf` antes de publicar D3 y vuelve a
+recargar systemd tras M5. Comprobar sus bytes y su ruta mediante `show` o `cat`
+**no acredita la condición efectiva**: una asignación de condición vacía en
+un drop-in posterior puede reiniciar la lista completa y las plantillas no
+acreditan cada instancia. La evidencia histórica de GEN-07 no demuestra el
+comportamiento del diff actual ni cubre toda la composición adversarial. La
+CLI rechaza la migración nueva con `70/barrera_no_acreditada` antes de invocar
+el ejecutor; algunas validaciones pueden rechazar antes y la reentrada terminal
+sin cambios sigue su ruta de solo lectura. El ejecutor importable no es una
+barrera de seguridad independiente. No se autoriza operar el migrador hasta
+cerrar esta brecha y obtener dictamen.
 
 ## Candidata original (histórica)
 
@@ -58,8 +64,8 @@ del conjunto de sustitución. `systemctl mask` sobre ese fichero local y un mero
 1. Acreditar el fragmento, los *drop-ins* y las vías de arranque de la generación
    A. Si alguna vía no queda cubierta (incluidos socket e instancias), rechazar
    esa generación. No suponer que la unidad fija es la única entrada.
-2. Bajo ambos cerrojos, publicar D3 y dejar durables las guardas. Recargar
-   systemd y comprobar que las aplica; drenar trabajos e instancias y acreditar
+2. Bajo ambos cerrojos, dejar durables las guardas antes de publicar D3.
+   Recargar systemd y comprobar que las aplica; drenar trabajos e instancias y acreditar
    inactividad. **No sustituir ningún artefacto hasta acreditar esta frontera.**
    Una caída previa no demuestra que la guarda estuviera cargada: recuperar con
    el marcador puesto y volver a inspeccionar, no continuar automáticamente.
@@ -76,6 +82,18 @@ tras acreditar M4, durante M5 y tras un reinicio en esa frontera. Verificar que
 no aparece la marca y que no existe otro activador capaz de ejecutar A. Una
 respuesta correcta de `systemctl` sin esa evidencia no basta. Incluir un
 control positivo sin barrera para demostrar que el fixture sí arranca.
+
+**Matriz adversarial pendiente:** en aislamiento autorizado y con versión de
+systemd registrada, probar condiciones adicionales y asignaciones vacías en
+unidades y drop-ins de distinta precedencia; fragmentos y overrides específicos
+para instancias; socket, unidad fija y ambas plantillas; alias y activadores
+conocidos. Sincronizar intentos encolados y conexiones ya aceptadas antes y
+después de D3, durante M5 y tras reinicio; observar una marca de ejecución y un
+control positivo, no solo el código de `systemctl`. Examinar cambios concurrentes
+de configuración y recargas, y definir qué escritores quedan excluidos. Ante
+configuración, vías o evidencia no acreditadas, rechazar la transición. No se
+considera pasada esta matriz hasta probarla para el candidato y las versiones de
+systemd soportadas.
 
 ## Reentrada terminal: orden de comprobación
 
@@ -242,10 +260,16 @@ faltan pruebas de gid/setuid y del lector instalable como script suelto.
 
 Forma v2: incluye `origen` auditado y perfil de render; el digest es
 reproducible sin valores implícitos del host. El PO aprobó que **`--si` exige
-manifiesto**. Está
-implementada en `deploy/ops/manifiesto_ops4.py` y conectada a la CLI; `--seco`
-no lo exige. Probado en VM: sin manifiesto → `64`, con digest aprobado → D5 v2
-con ese digest.
+manifiesto**. La validación está implementada en `deploy/ops/manifiesto_ops4.py`;
+`--seco` no exige manifiesto y la migración nueva está bloqueada. En una VM y
+SHA anteriores se probó la escritura del digest en D5 v2; esa evidencia no
+acredita el diff actual.
+
+La validación de rutas y grupo se ha endurecido sin cambiar el número de versión
+v2: un manifiesto antes aceptado puede rechazarse ahora aun conservando sus bytes
+y digest. Es una **incompatibilidad pendiente de decisión** de versión y
+procedimiento de republicación/reaprobación por canal independiente; no
+regenerar ni aprobar automáticamente un manifiesto para sortearla.
 
 1. El operador genera el manifiesto desde un checkout limpio del SHA candidato:
    los 14 identificadores del catálogo con modo y SHA-256 de los bytes ya
@@ -329,16 +353,38 @@ sustituida, marcador ausente.
 
 ## Recuperación de instalación mixta (B-2) y rollback (B-3)
 
-Implementado en local (pendiente de prueba en VM):
+**No operativo; B-1…B-6 siguen abiertos.** La revisión posterior detectó que
+el prototipo `--solo-migrador` sobrescribía módulos compartidos y que
+`--recuperar` omitía la comprobación B1. Ambos modos están desactivados mientras
+se diseña una vía segura. La prueba de recuperación en VM no demostró una
+instalación mixta: la identidad observada era la misma B inicial.
 
-- `--recuperar <id>` (implementado): root, SHA/árbol/snapshot como `--si`; lee
-  `migracion-<id>.json` con el lector archivado; exige fase `incierta` o
-  `fallida`, identidad objetivo igual al plan y `sha256_manifiesto` igual al
-  digest aprobado. No exige que la identidad instalada sea A: la instalación
-  mixta es precisamente el estado a reparar. Reinstala la guarda, completa M5 y
-  M6 y publica `migrada` con un registro nuevo.
-- `--quitar` elimina D5/D3 activos y conserva los archivos de evidencia (o negarse si la generación está viva y
-  pedir `--archivar`/reabrir), y el instalador no debe quedar bloqueado por
-  restos de estado. Prueba de ciclo: migrar, quitar con D5/D3, reinstalar.
-- El paquete/estado deben declarar B-1…B-6 abiertos hasta que estas pruebas y
-  P11/Pi estén hechas.
+`--recuperar <id>` está desactivado y no ejecuta la recuperación. Si supera
+las validaciones previas de usuario, rutas, SHA y árbol, rechaza con
+`65/recuperacion_no_disponible`; dichas validaciones pueden rechazar antes.
+El prototipo anterior necesita un contrato, pruebas de instalación mixta y una
+revisión de seguridad antes de volver a usarse. `--archivar` también está
+bloqueado en la CLI (`70/archivo_no_disponible` con ID válido): no toma el
+cerrojo ni modifica el registro. La función importable no es una barrera
+independiente y su protocolo también requiere revisión.
+
+`--quitar` con efectos está desactivado; la simulación `--dry-run` no retira
+archivos. No hay todavía un procedimiento de retirada o recuperación aprobado:
+una comprobación puntual de D5/D3 no resuelve la concurrencia. Quedan pendientes
+las pruebas de recuperación de una mezcla real, P11/Pi y un nuevo dictamen.
+
+### Contrato pendiente de retirada segura
+
+Una eventual retirada debe adquirir los cerrojos de operaciones y admisión, en
+ese orden, comprobar y revalidar sus mismos inodos y conservarlos hasta terminar.
+Bajo ellos debe volver a verificar el estado durable. Solo la exclusión con el
+migrador no basta: antes de quitar artefactos hay que impedir nuevas activaciones,
+detener y drenar unidades, instancias, conexiones y trabajos ya aceptados, y
+acreditar esa frontera con systemd real. El alcance frente a cambios de unidades
+por otros administradores y la recuperación tras fallo parcial deben especificarse;
+una condición por marcador o una única consulta de `list-jobs` no lo garantizan.
+
+Antes de aprobar la retirada hacen falta pruebas de intercalación determinista
+con el migrador, sustitución de inodos de cerrojo, activaciones y trabajos en
+cola, fallos de neutralización y recarga, y caídas y reinicios en cada frontera.
+Sin ese protocolo y su dictamen, **no usar `--quitar` para operar OPS4**.

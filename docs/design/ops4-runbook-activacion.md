@@ -100,6 +100,10 @@ sudo systemctl start zascarr-actualizar.socket
 
 ## 4.1 Migración de unidades OPS4 (manual, solo VM/lab)
 
+**Ejemplo histórico, no ejecutable como procedimiento:** no acredita la guarda
+systemd efectiva y omite el manifiesto y origen admitidos que exige el prototipo
+actual. No ejecutar `--si`; hace falta una nueva guía revisada para el SHA final.
+
 El instalador deja `zascarr-migrar-ops4` en `sbin`, **sin unidad ni
 activación**. No se ejecuta en la Pi hasta completar P1–P12 en VM y el
 dictamen de SecOps.
@@ -148,9 +152,11 @@ sudo zascarr-reconciliar-reserva-ops4 --id <32-hex> --si
 ### 5.1 Reabrir la admisión tras una migración interrumpida
 
 Si una migración dejó el marcador durable `ops4/admision-cerrada.json`, la
-admisión sigue cerrada aunque no haya procesos vivos. **No borrar el fichero a
-mano**: usar la herramienta de operador, solo root, después de reconciliar el
-intento B1 si lo hubiera.
+admisión sigue cerrada aunque no haya procesos vivos. **No retirar ni borrar el
+marcador, tampoco con la herramienta, como recuperación automática de una
+migración interrumpida.** La instalación puede estar mezclada y no existe aún
+un procedimiento aprobado para ese caso. Conservar el estado y escalar; los
+comandos siguientes solo describen la interfaz histórica, no autorizan su uso.
 
 ```bash
 # Ruta por defecto: /var/lib/zascarr/ops4. Si instalaste con OPS4_DATA_DIR
@@ -163,7 +169,8 @@ sudo zascarr-reabrir-admision-ops4 --id <32-hex> --si
 - El `id` se lee del marcador o del registro de la migración; es una
   salvaguarda contra errores, no una autorización. La autoridad es root.
 - `--seco` valida y no retira el marcador; puede abrir/crear los cerrojos y
-  ajustar su modo. `--si` retira con `fsync` del directorio.
+  ajustar su modo. `--si` está bloqueado y devuelve
+  `70/rechazado/reapertura_no_disponible` tras validar usuario e ID.
 - Códigos: `0` correcto, `64` uso, `65` marcador ausente/ajeno/corrupto,
   `69` cerrojo o admisión no acreditables, `70` resultado incierto, `75`
   ocupado, `77` falta root. Si `70`, no repetir a ciegas: revisar el estado.
@@ -176,26 +183,22 @@ Si `zascarr-migrar-ops4` falló o se interrumpió, el registro
 `sustituyendo`, `verificando`, `incierta` o `fallida`. **No se reintenta
 automáticamente** y no se borra el registro.
 
-1. Reconciliar B1 si hay un intento huérfano (§5).
-2. Reabrir la admisión con D3b (§5.1); si el marcador no existe, continuar.
-3. Comprobar que no hay unidades `zascarr-actualizar*` activas ni trabajos
-   (`systemctl list-units 'zascarr-actualizar*' --all`).
-4. Archivar, no borrar:
+**No hay un procedimiento de reparación aprobado.** Una interrupción durante
+la sustitución puede dejar artefactos de distintas generaciones: reabrir D3,
+archivar el registro y relanzar desde M0 no acredita ese estado. `--recuperar`
+está desactivado; tampoco es una salida operativa.
 
-   ```bash
-   sudo zascarr-migrar-ops4 --archivar --id <id>
-   ```
-
-   Si la CLI no está disponible, el equivalente manual (nunca borrar) es
-   `mv "$ZASCARR_OPS4_DIR/migracion.json" "$ZASCARR_OPS4_DIR/migracion-$(date +%s).json"`.
-
-5. Lanzar una migración nueva desde M0; recalcula plan, shim e identidad y usa
-   un `id` nuevo. No se reutiliza el registro archivado.
-
-Si el marcador sigue presente o hay unidades activas, **no archivar**: recoger
-evidencia y escalar.
+No borrar, mover, archivar ni editar el registro o marcador como forma de
+recuperación, ni ejecutar un reintento. Conservar evidencia y escalar para un
+análisis con el operador y SecOps. Cualquier procedimiento futuro debe
+acreditar la configuración efectiva, preservar la barrera y probarse en una
+instalación mixta real antes de aprobarse.
 
 ## 6. Rollback
+
+**Borrador histórico, no operativo:** no hay un procedimiento aprobado de
+retirada o reinstalación tras una migración OPS4. La lista siguiente no resuelve
+una instalación mixta y no debe ejecutarse como recuperación del prototipo.
 
 1. Apagar la bandera (`OPS4_ACTUALIZACION_HABILITADA=false`) y recrear la app.
 2. Parar el socket y esperar a que no haya unidades/jobs OPS4.

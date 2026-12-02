@@ -1,8 +1,10 @@
 # Plan de pruebas en VM desechable — migración OPS4 (M0–M8)
 
-> **Estado: plan escrito, NO RUN.** No se ha ejecutado en una VM ni en la Pi.
-> Es obligatorio antes de usar el migrador en producción. No autoriza habilitar
-> `OPS4_ACTUALIZACION_HABILITADA`, ni fusionar, ni desplegar.
+> **Estado: plan histórico, no ejecutable sobre el diff actual.** Se realizaron
+> pruebas parciales en VM con SHAs anteriores y 238 pruebas del motor en Pi
+> aarch64; no existe evidencia completa para el diff actual. La migración nueva,
+> `--archivar` y la reapertura con efectos están bloqueados. Este plan no autoriza
+> habilitar OPS4, fusionar ni desplegar.
 
 ## 1. Entorno
 
@@ -17,6 +19,9 @@
   hashes y `systemctl show`. Sin secretos ni datos personales.
 
 ## 2. Preparación del fixture
+
+**Instrucciones históricas; no ejecutar.** El modo de instalación y las
+precondiciones han cambiado, y aún no hay fixture actualizado y aprobado.
 
 ```bash
 # En la VM, no en la Pi.
@@ -49,6 +54,10 @@ guiados por la matriz.
 
 ## 3. Matriz
 
+Los resultados de migración y reapertura de esta tabla son objetivos históricos
+para un protocolo futuro, **no resultados esperables de los comandos actuales**.
+No se deben ejecutar ni reabrir los bloqueos para satisfacer la tabla.
+
 | ID | Escenario | Acción | Resultado esperado |
 |---|---|---|---|
 | P1 | Seco correcto | `zascarr-migrar-ops4 --seco` | JSON `seco`, código 0; no crea marcador ni registro; unidades siguen inactivas |
@@ -66,6 +75,9 @@ guiados por la matriz.
 
 ## 4. Inyección de caídas
 
+**Pendiente de rediseño; no ejecutar.** La migración con efectos está bloqueada
+porque la barrera systemd no está acreditada. El procedimiento histórico fue:
+
 No hay un `--falla-en` en el código; para P8/P9:
 
 1. Lanzar `--si` en una consola.
@@ -77,19 +89,31 @@ La caída debe dejar el sistema en un estado **detectable**: o admisión cerrada
 con marcador, o admisión abierta con registro no `migrada`. Nunca un `migrada`
 con el marcador presente (M7 retira primero el marcador).
 
+### 4.1 Fixture propuesto: condición anulada por otro drop-in
+
+**Diseño pendiente, no ejecutado ni aprobado.** En una VM desechable y aislada,
+crear una unidad `oneshot` con nombre exclusivo y un ejecutable fixture que solo
+cree una marca dentro del directorio de pruebas. Instalar una guarda negativa
+ligada a un marcador también exclusivo y recargar systemd. Con el marcador
+presente, comprobar que no aparece la marca; sin marcador, comprobar un control
+positivo que sí la crea. Después añadir un drop-in de nombre posterior con una
+asignación `ConditionPathExists=` vacía, recargar y comprobar con la marca si
+el arranque queda permitido pese a la ruta de guarda presente.
+
+Registrar versión de systemd, fragmentos y drop-ins, salidas de `show`/`cat`,
+recarga, arranque, journal y marca; no inferir bloqueo por el código de salida.
+Cada caso debe partir de un estado conocido y la limpieza limitarse a nombres y
+rutas del fixture previamente verificados. No usar unidades, rutas, claves ni
+servicios reales de ZascArr. Esta prueba aislada **no** cubre instancias,
+carreras, reinicios ni el resto de la matriz adversarial.
+
 ## 5. Recuperación
 
-```bash
-# Si hay intento B1 huérfano, primero el reconciliador:
-sudo zascarr-reconciliar-reserva-ops4 --id <32-hex> --seco
-sudo zascarr-reconciliar-reserva-ops4 --id <32-hex> --si
-# Después, la admisión:
-sudo zascarr-reabrir-admision-ops4 --id <32-hex> --seco
-sudo zascarr-reabrir-admision-ops4 --id <32-hex> --si
-```
-
-Nunca borrar `admision-cerrada.json` ni `migracion.json` a mano. Si D3b
-devuelve `70`, no insistir: recoger evidencia.
+**No hay un procedimiento aprobado de recuperación de instalación mixta.**
+No borrar, mover, archivar ni editar `admision-cerrada.json` o `migracion.json`,
+ni reabrir la admisión como forma de recuperación. `--si` de D3b y `--archivar`
+están bloqueados en las CLI. Conservar evidencia y escalar; diseñar y probar el
+procedimiento en aislamiento antes de considerar su uso.
 
 ## 6. Evidencia mínima por prueba
 
