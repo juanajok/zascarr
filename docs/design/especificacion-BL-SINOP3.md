@@ -64,7 +64,6 @@ fuentes, y no se debe ampliar su criterio (decisión D1 de BL-SINOP2).
 - `y<br/>fin` sigue pegando las palabras; es otro defecto y no se toca aquí.
 - Un texto escrito en la wiki con entidades **dobles** (`&amp;amp;`) se traduce dos veces en las
   series (R2 y después F4a): llega como `&`, no como `&amp;`. En las sagas y los números, una vez.
-- Las fichas ya leídas no se vuelven a pedir: lo guardado cambia solo si se rellena de nuevo.
 
 ## 3. Salidas y errores
 
