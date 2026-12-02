@@ -40,7 +40,15 @@
 - **M6–M7:** comprobar la identidad instalada completa y la configuración efectiva de systemd antes de publicar `migrada` o reabrir. No activar el socket ni la UI.
 - **Reentrada con `migrada`:** solo devolver `0` como no-op si coinciden identidad solicitada, registrada y efectiva, no hay marcador y las comprobaciones de estado pasan. Si se pide otro destino, `65/generacion_distinta`; si hay deriva o evidencia insuficiente, `70/reentrada`. No sobrescribir ni archivar automáticamente el registro ni abrir la admisión. Segunda migración desde un registro terminal: fuera de esta propuesta.
 
-## Candidata a barrera M4 — pendiente de revisión
+## Barrera M4 — implementada en local (pendiente de dictamen del SHA final)
+
+Implementada como `drop-in` persistente (`zz-ops4-guarda.conf`) por unidad:
+`ConditionPathExists=!admision-cerrada.json`, instalado tras D3 y antes de M5,
+recargado y verificado por `systemctl show`/`cat`. GEN-07 probado en VM con
+unidad de prueba y control positivo; la reentrada acepta solo esa guarda.
+Queda revisar el ciclo de vida ante desinstalación y repetir la matriz.
+
+## Candidata original (histórica)
 
 Para una unidad antigua instalada como fichero regular local, evaluar una guarda
 persistente de systemd ligada al marcador D3, en un *drop-in* dedicado y fuera
