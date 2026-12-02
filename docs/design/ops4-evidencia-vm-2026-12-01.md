@@ -38,9 +38,12 @@ identidad de generación `ad844c62…48d4`; P12 devolvió `0/sin_cambios` sin
 tocar el registro ni el marcador. Evidencia: `/root/ops4-evidencia-1796202003`
 en la VM. Tampoco se repitieron P2/P5/P8–P11 con esta versión.
 
-En la misma versión, P2 (`77/root`), P3 (`75/b1`), P4 (`75/cerrojo`),
-P5 (`64/arbol`), P6 (`70/incierta/identidad`) y P9 (caída en `sustituyendo`,
-luego D3b y archivo) volvieron a fallar cerrados o recuperarse con D5 v2.
+En la misma versión se repitieron también P2 (`77/root`), P3 (`75/b1`),
+P4 (`75/cerrojo`), P5 (`64/arbol`), P6 (`70/incierta/identidad`), P8 (caída
+en `cerrando`, luego D3b y archivo), P9 (caída en `sustituyendo`, luego D3b y
+archivo), P10 (`70/incierta/cierre`) y P11 (socket activo → `0`, socket
+parado). Con eso P1–P12 quedan repetidas con D5 v2; P11 sigue cubriendo solo
+el socket.
 
 **Alcance de P12:** el `0/migrada` de la tabla es un resultado histórico,
 no una acreditación de la instalación efectiva. El [plan de VM actual](ops4-pruebas-vm.md#L65)
