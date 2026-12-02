@@ -91,8 +91,18 @@ class ArchivarTest(unittest.TestCase):
         )
         self.assertTrue((self.ops4 / migracion.NOMBRE).exists())
 
-    def test_migrada_o_ausente_no_archiva(self) -> None:
+    def test_migrada_v1_se_archiva_y_v2_no(self) -> None:
         self.escribir(fase="migrada")
+        self.assertEqual(self.archivar(), archivar.Informe(True, "ok"))
+        generacion = migracion.construir_v2(
+            identificador=ID, fase="migrada", epoch=1000,
+            sha_origen="b" * 40, identidad="c" * 64,
+            sha256_manifiesto="d" * 64,
+        )
+        self.assertEqual(
+            migracion.escribir(self.ops4, generacion, uid=self.uid, gid=self.gid).value,
+            "ok",
+        )
         self.assertEqual(self.archivar(), archivar.Informe(False, "fase"))
         (self.ops4 / migracion.NOMBRE).unlink()
         self.assertEqual(self.archivar(), archivar.Informe(False, "ausente"))

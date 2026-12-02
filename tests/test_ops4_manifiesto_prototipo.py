@@ -65,11 +65,13 @@ def test_digest_aprobado_obliga_a_los_bytes_exactos() -> None:
 
 
 def test_json_duplicado_o_constante_no_estandar_se_rechaza() -> None:
-    datos, digest = aprobado(construir_manifiesto(sha=SHA, hashes=HASHES))
+    datos, _ = aprobado(construir_manifiesto(sha=SHA, hashes=HASHES))
+    duplicado = datos.replace(b'"version":1', b'"version":1,"version":1')
     with pytest.raises(ValueError):
-        cargar_manifiesto(datos.replace(b'"version":1', b'"version":1,"version":1'), digest)
+        cargar_manifiesto(duplicado, digest_manifiesto(duplicado))
+    constante = datos.replace(b'"version":1', b'"version":Infinity')
     with pytest.raises(ValueError):
-        cargar_manifiesto(datos.replace(b'"version":1', b'"version":Infinity'), digest)
+        cargar_manifiesto(constante, digest_manifiesto(constante))
 
 
 def test_validar_manifiesto_acepta_la_forma_canonica() -> None:

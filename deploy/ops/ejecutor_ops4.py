@@ -107,6 +107,7 @@ class Servicios:
     ahora: Callable
     leer_estado_b1: Callable | None = None
     revalidar_cerrojos: Callable | None = None
+    leer_registro: Callable | None = None
 
 
 def _ok(resultado: object) -> bool:
@@ -193,6 +194,13 @@ def ejecutar(
                 dir_fd = svc.abrir_dir(ops4_dir)
             except Exception:  # noqa: BLE001
                 return Salida(69, "rechazado", "directorio", "preparada")
+            if svc.leer_registro is not None:
+                try:
+                    previo = svc.leer_registro(dir_fd)
+                except Exception:  # noqa: BLE001 — no se migra sin evidencia
+                    return Salida(70, "incierto", "registro", "preparada")
+                if previo is not None:
+                    return Salida(70, "incierto", "reentrada", "preparada")
             try:
                 try:
                     cierre = svc.escribir_cierre(dir_fd, identificador, ahora)

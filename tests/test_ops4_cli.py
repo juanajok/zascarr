@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from deploy.ops import archivar_ops4 as archivar
+from deploy.ops import catalogo_ops4 as catalogo
 from deploy.ops import ejecutor_ops4 as ejecutor
 from deploy.ops import plan_ops4 as plan
 from deploy.ops import zascarr_migrar_ops4 as cli
@@ -176,8 +177,63 @@ class CliTest(unittest.TestCase):
             ),
             reentrada_fn=lambda **_kw: (65, "generacion_distinta", None, None),
         )
-        self.assertEqual(codigo, 70)
+        self.assertEqual(codigo, 65)
         self.assertEqual(datos["motivo"], "generacion_distinta")
+
+    def test_composicion_real_abre_destinos_y_detecta_deriva(self) -> None:
+        import os
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as directorio:
+            catalogue = tuple(
+                catalogo.DestinoAcreditado(
+                    f"artefacto{i}", f"{directorio}/artefacto{i}", 0o644,
+                )
+                for i in range(2)
+            )
+            for destino in catalogue:
+                with open(destino.ruta, "wb") as stream:
+                    stream.write(destino.identificador.encode())
+                os.chmod(destino.ruta, destino.modo)
+            plan_falso = plan.Plan(
+                "a" * 64, "b" * 64,
+                tuple(
+                    plan.Sustitucion(
+                        "origen", destino.ruta, destino.modo, "c" * 64,
+                        destino.identificador.encode(),
+                    )
+                    for destino in catalogue
+                ),
+                "d" * 64,
+            )
+
+            def ejecutar(args):
+                if args[0] == "show":
+                    return 0, (
+                        f"Id=zascarr-actualizar.service\n"
+                        f"FragmentPath={catalogue[0].ruta}\nLoadState=loaded\n"
+                        "ActiveState=inactive\nDropInPaths=\nNeedDaemonReload=no\n"
+                    )
+                if args[0] == "is-active":
+                    return 3, ""
+                if args[0] == "is-enabled":
+                    return 0, "static"
+                return 0, ""
+
+            verificar, descriptores = cli._construir_verificacion(
+                plan_falso, catalogue[0].ruta, catalogo=catalogue,
+                ejecutar=ejecutar, owner=os.geteuid(),
+            )
+            try:
+                identidad, ok = verificar()
+                self.assertIsNotNone(identidad)
+                self.assertTrue(ok)
+                with open(catalogue[0].ruta, "wb") as stream:
+                    stream.write(b"alterado")
+                self.assertEqual(verificar(), (None, False))
+            finally:
+                for descriptor in descriptores.values():
+                    os.close(descriptor)
 
     def test_b1_y_reentrada(self) -> None:
         for motivo, esperado in (("b1", 75), ("reentrada", 70), ("plan", 65)):

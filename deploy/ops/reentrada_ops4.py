@@ -24,7 +24,7 @@ try:  # importado como paquete (pruebas, `python -m`)
         verify_installed_generation,
     )
     from .migracion_ops4 import ESQUEMA_IDENTIDAD, leer_fd
-    from .verificacion_ops4 import UNIDAD_FIJA, verificar_estado
+    from .verificacion_ops4 import UNIDAD_FIJA, UNIDAD_SOCKET, verificar_estado
 except ImportError:  # instalado como script suelto
     import sys
 
@@ -37,7 +37,7 @@ except ImportError:  # instalado como script suelto
         verify_installed_generation,
     )
     from migracion_ops4 import ESQUEMA_IDENTIDAD, leer_fd
-    from verificacion_ops4 import UNIDAD_FIJA, verificar_estado
+    from verificacion_ops4 import UNIDAD_FIJA, UNIDAD_SOCKET, verificar_estado
 
 _DIGEST = re.compile(r"[0-9a-f]{64}")
 _FRAGMENTO_FIJO = f"/etc/systemd/system/{UNIDAD_FIJA}"
@@ -87,10 +87,13 @@ def verify_full_state(
     unit: str = UNIDAD_FIJA,
     fragment: str = _FRAGMENTO_FIJO,
 ) -> bool:
-    """Compone unidad cargada con el estado OPS4: trabajos, enabled y socket."""
-    return verify_loaded_unit(execute, unit, fragment) and verificar_estado(
-        ejecutar=execute, unidad_fija=unit,
-    ).ok
+    """Compone unidad cargada con el estado terminal: trabajos, enabled y socket."""
+    if not verify_loaded_unit(execute, unit, fragment):
+        return False
+    if not verificar_estado(ejecutar=execute, unidad_fija=unit).ok:
+        return False
+    codigo, _ = execute(["is-active", "--quiet", UNIDAD_SOCKET])
+    return codigo in (3, 4)
 
 
 def verify_catalogue_installation(

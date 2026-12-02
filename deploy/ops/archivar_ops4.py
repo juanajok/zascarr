@@ -59,7 +59,10 @@ def archivar(
             return Informe(False, "ausente")
         if registro["id"] != id_esperado:
             return Informe(False, "id")
-        if registro["fase"] not in _FASES:
+        archivable = registro["fase"] in _FASES or (
+            registro.get("version") == 1 and registro["fase"] == "migrada"
+        )
+        if not archivable:
             return Informe(False, "fase")
         try:
             if admision_ops4.leer_cierre_durable(dir_fd, uid, gid) is not None:

@@ -164,17 +164,38 @@ def _rutas(entorno: dict[str, str]) -> tuple[str, str, str] | None:
     return repo, ops4, cerrojo
 
 
-def _construir_verificacion(plan, ruta_unidad):
+def _construir_verificacion(
+    plan, ruta_unidad, *, catalogo=None, ejecutar=None, owner: int = 0,
+):
     """Arma el verificador de la instalación efectiva desde el plan."""
+    catalogo = catalogo_ops4.CATALOGO if catalogo is None else catalogo
+    ejecutar = ejecutar_systemctl if ejecutar is None else ejecutar
     contenidos = {s.destino: s.contenido for s in plan.sustituciones}
     contenidos[plan_ops4.SHIM_DESTINO] = plan.contenido_shim
     verified = tuple(
         (destino.identificador, destino.modo, contenidos[destino.ruta])
-        for destino in catalogo_ops4.CATALOGO
+        for destino in catalogo
     )
     directorios: dict[str, int] = {}
     destinos: dict[str, tuple[int, str]] = {}
-    for destino in catalogo_ops4.CATALOGO:
+    try:
+        _abrir_destinos(catalogo, directorios, destinos)
+    except BaseException:
+        for descriptor in directorios.values():
+            os.close(descriptor)
+        raise
+
+    def _verificar() -> tuple[str | None, bool]:
+        return reentrada_ops4.verify_catalogue_installation(
+            verified, destinos, ejecutar, catalogo=catalogo,
+            fragment=ruta_unidad, owner=owner,
+        )
+
+    return _verificar, directorios
+
+
+def _abrir_destinos(catalogo, directorios, destinos):
+    for destino in catalogo:
         padre = os.path.dirname(destino.ruta)
         if padre not in directorios:
             directorios[padre] = os.open(
@@ -182,15 +203,10 @@ def _construir_verificacion(plan, ruta_unidad):
             )
         destinos[destino.identificador] = (directorios[padre], os.path.basename(destino.ruta))
 
-    def verificar() -> tuple[str | None, bool]:
-        return reentrada_ops4.verify_catalogue_installation(
-            verified, destinos, ejecutar_systemctl, fragment=ruta_unidad,
-        )
 
-    return verificar, directorios
-
-
-def _reentrada_real(*, plan, ops4: str, ruta_unidad: str, seco: bool):
+def _reentrada_real(
+    *, plan, ops4: str, ruta_unidad: str, ruta_cerrojo: str, seco: bool,
+):
     """Reentrada de solo lectura para una CLI; nunca escribe D3 ni D5."""
     directorios: dict[str, int] = {}
     try:
@@ -206,8 +222,7 @@ def _reentrada_real(*, plan, ops4: str, ruta_unidad: str, seco: bool):
             )
             return codigo, motivo, observacion.record_id, observacion.recorded_identity
         codigo, motivo, observacion = reentrada_ops4.check_existing_installation_detailed(
-            ops4, os.path.join("/run", "zascarr-ops.lock"),
-            os.path.join(ops4, "admision.lock"),
+            ops4, ruta_cerrojo, os.path.join(ops4, "admision.lock"),
             plan.identidad_generacion, verificar, uid=0, gid=0,
         )
         if observacion is None:
@@ -327,12 +342,16 @@ def main(
         decidir = reentrada_fn or _reentrada_real
         codigo, motivo, id_, identidad = decidir(
             plan=preparacion.plan, ops4=ops4, ruta_unidad=RUTA_UNIDAD,
-            seco=args.seco,
+            ruta_cerrojo=ruta_cerrojo, seco=args.seco,
         )
         if codigo == 0:
             return _emitir(
                 0, "seco" if args.seco else "hecho", "sin_cambios", "migrada",
                 identidad=identidad, id_=id_,
+            )
+        if codigo == 65:
+            return _emitir(
+                65, "rechazado", motivo, "migrada", identidad=identidad, id_=id_,
             )
         return _emitir(
             70, "incierto", motivo, "migrada", identidad=identidad, id_=id_,

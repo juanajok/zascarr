@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import tempfile
 import unittest
+from dataclasses import replace
 
 from deploy.ops import ejecutor_ops4 as ejecutor
 from deploy.ops import plan_ops4 as plan
@@ -167,6 +168,17 @@ class EjecutarTest(unittest.TestCase):
         salida = ejecutar(falso)
         self.assertEqual(salida.codigo, 75)
         self.assertEqual(falso.liberados, ["ops"])
+
+    def test_registro_aparece_bajo_cerrojos_no_migra(self) -> None:
+        falso = Falso()
+        svc = replace(
+            servicios(falso), leer_registro=lambda _fd: {"fase": "migrada"},
+        )
+        salida = ejecutar(falso, svc=svc)
+        self.assertEqual(salida.codigo, 70)
+        self.assertEqual(salida.motivo, "reentrada")
+        self.assertEqual(falso.cierres, [])
+        self.assertEqual(falso.registros, [])
 
     def test_fallo_cierre_no_anota(self) -> None:
         falso = Falso(cierre=True)

@@ -124,6 +124,9 @@ def crear(
             fd, id_, uid_esperado=uid, gid_esperado=gid
         )
 
+    def leer_registro(directorio):
+        return migracion_ops4.leer_fd(directorio, uid=uid, gid=gid)
+
     def escribir_registro(directorio: str, datos: dict, **kw):
         return migracion_ops4.escribir(
             directorio, datos,
@@ -162,4 +165,5 @@ def crear(
         ahora=reloj,
         leer_estado_b1=leer_estado_b1,
         revalidar_cerrojos=revalidar_cerrojos,
+        leer_registro=leer_registro,
     )

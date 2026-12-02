@@ -109,6 +109,26 @@ def test_full_state_includes_jobs_enabled_and_socket(job: str) -> None:
     assert verify_full_state(execute, unit=unit) is (job in {"", "No jobs running."})
 
 
+@pytest.mark.parametrize("socket_code", [0, 1, 2])
+def test_full_state_exige_socket_inactivo(socket_code: int) -> None:
+    unit = "zascarr-actualizar.service"
+    fragment = f"/etc/systemd/system/{unit}"
+
+    def execute(args: list[str]) -> tuple[int, str]:
+        if args[0] == "show":
+            return 0, (
+                f"Id={unit}\nFragmentPath={fragment}\nLoadState=loaded\n"
+                "ActiveState=inactive\nDropInPaths=\nNeedDaemonReload=no\n"
+            )
+        if args[0] == "is-active":
+            return (3, "") if unit in args else (socket_code, "")
+        if args[0] == "is-enabled":
+            return 0, "static"
+        return 0, ""
+
+    assert verify_full_state(execute, unit=unit) is False
+
+
 def test_full_state_rejects_enabled_unit() -> None:
     unit = "zascarr-actualizar.service"
     fragment = f"/etc/systemd/system/{unit}"
