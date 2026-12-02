@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from html.parser import HTMLParser
 from types import SimpleNamespace
 from uuid import uuid4
@@ -29,6 +30,7 @@ def contexto(monkeypatch):
         "sin_candidatos": False,
         "destino_elegido": False,
         "candidata_no_elegible": False,
+        "cursor_invalido": False,
         "vacio": False,
         "numeros_recibidos": [],
     }
@@ -42,11 +44,22 @@ def contexto(monkeypatch):
         def __init__(self, *args, **kwargs):
             pass
 
+        def instantanea_de_propuesta(self, r, ids):
+            return {a.id: a for a in r.archivos if a.id in ids}
+
         async def previsualizar(
-            self, clave, series_id, *, numeros=None, marcados=None, cursor=None,
+            self,
+            clave,
+            series_id,
+            *,
+            numeros=None,
+            marcados=None,
+            cursor=None,
             propuesta_original=None,
         ):
             marcados = marcados or set()
+            if opciones["cursor_invalido"] and cursor:
+                raise web.CursorNoValidoError()
             llamadas.append(set(marcados))
             opciones["numeros_recibidos"].append(dict(numeros or {}))
             valido = not opciones["sin_candidatos"] and not (opciones["cambio"] and bool(marcados))
@@ -71,12 +84,14 @@ def contexto(monkeypatch):
                 fuera_de_la_biblioteca=False,
                 candidatas=(
                     [SimpleNamespace(elegible=False, motivo="No se puede elegir esta publicación")]
-                    if opciones["candidata_no_elegible"] else []
+                    if opciones["candidata_no_elegible"]
+                    else []
                 ),
                 ocupante=None,
             )
-            cambiado = bool(propuesta_original and (opciones["cambio_numero"]
-                             or opciones["conflicto_final"]))
+            cambiado = bool(
+                propuesta_original and (opciones["cambio_numero"] or opciones["conflicto_final"])
+            )
             if cambiado:
                 fila.marcado = False
                 fila.marcable = False
@@ -98,10 +113,16 @@ def contexto(monkeypatch):
                     maximo=100,
                 ),
                 archivos=[] if opciones["vacio"] else [fila],
-                avisos_de_grupo=([SimpleNamespace(severidad="conflicto", texto="Conflicto")]
-                                  if opciones["conflicto_final"] and marcados else []),
-                token=("firma" if marcados and valido and not opciones["vacio"] and not cambiado
-                       else None),
+                avisos_de_grupo=(
+                    [SimpleNamespace(severidad="conflicto", texto="Conflicto")]
+                    if opciones["conflicto_final"] and marcados
+                    else []
+                ),
+                token=(
+                    "firma"
+                    if marcados and valido and not opciones["vacio"] and not cambiado
+                    else None
+                ),
                 motivo_sin_token="Sin marcar",
                 totales=SimpleNamespace(
                     marcados=len(marcados), a_vincular=len(marcados), marcados_bloqueados=0
@@ -143,7 +164,8 @@ def test_error_al_descartar_borrador_no_anuncia_exito(contexto, monkeypatch, fal
 
     monkeypatch.setattr(web, "BorradoresRevision", FalloAlBorrar)
     respuesta = cliente.post(
-        web.RUTA + "/descartar", data={"clave": "Flash", "series_id": serie},
+        web.RUTA + "/descartar",
+        data={"clave": "Flash", "series_id": serie},
         headers={"HX-Request": "true"},
     )
     assert "Borrador descartado." not in respuesta.text
@@ -169,8 +191,13 @@ def test_guardar_conserva_grupo_de_propuesto_retirado(contexto, monkeypatch):
     monkeypatch.setattr(web, "BorradoresRevision", BorradorSimulado)
     respuesta = cliente.post(
         web.RUTA + "/guardar",
-        data={"clave": "Flash", "series_id": serie, "cursor_actual": "inicio",
-              "propuestos": f'["{fid}"]', "salir": "0"},
+        data={
+            "clave": "Flash",
+            "series_id": serie,
+            "cursor_actual": "inicio",
+            "propuestos": f'["{fid}"]',
+            "salir": "0",
+        },
         headers={"HX-Request": "true"},
     )
     assert "Borrador guardado" in respuesta.text
@@ -437,3 +464,54 @@ def test_la_propuesta_refleja_la_segunda_evaluacion(contexto):
     assert llamadas == [set(), {fid}]
     assert "No hay archivos listos para vincular" in respuesta.text
     assert 'name="token"' not in respuesta.text
+
+
+def test_intro_en_un_numero_actualiza_la_propuesta(contexto):
+    cliente, fid, serie, _, _ = contexto
+    respuesta = cliente.post(
+        web.RUTA + "/revisar",
+        data={"clave": "Flash", "series_id": serie, "cursor_actual": "inicio", "vista": "editor"},
+        headers={"HX-Request": "true"},
+    )
+    formulario = re.search(r'<form id="vinculacion-form".*?</form>', respuesta.text, re.S).group(0)
+    primero = re.search(r'<button type="submit"[^>]*>', formulario)
+    assert primero and 'name="vista"' in primero.group(0) and 'value="resumen"' in primero.group(0)
+
+
+def test_recalcular_con_preparar_vuelve_a_la_propuesta_inicial(contexto):
+    cliente, fid, serie, llamadas, _ = contexto
+    primera = cliente.get(web.RUTA, params={"clave": "Flash", "series_id": serie, "preparar": 1})
+    segunda = cliente.get(web.RUTA, params={"clave": "Flash", "series_id": serie, "preparar": 1})
+    assert 'name="token" value="firma"' in primera.text
+    assert 'name="token" value="firma"' in segunda.text
+    assert llamadas == [set(), {fid}, set(), {fid}]
+
+
+def test_foco_valido_pone_autofocus_en_la_fila(contexto):
+    cliente, fid, serie, _, _ = contexto
+    respuesta = cliente.post(
+        web.RUTA + "/revisar",
+        data={"clave": "Flash", "series_id": serie, "vista": "editor", "foco": fid},
+        headers={"HX-Request": "true"},
+    )
+    assert re.search(rf'id="marca-{fid}"[^>]*autofocus', respuesta.text)
+
+
+def test_volver_con_cursor_no_prepara_ni_firma(contexto):
+    cliente, _, serie, llamadas, _ = contexto
+    respuesta = cliente.get(
+        web.RUTA, params={"clave": "Flash", "series_id": serie, "cursor": "siguiente"}
+    )
+    assert 'name="token"' not in respuesta.text
+    assert llamadas == [set()]
+
+
+def test_cursor_invalido_avisa_y_no_deja_firmar(contexto):
+    cliente, _, serie, llamadas, opciones = contexto
+    opciones["cursor_invalido"] = True
+    respuesta = cliente.get(
+        web.RUTA, params={"clave": "Flash", "series_id": serie, "cursor": "malo", "preparar": 1}
+    )
+    assert "revisión guardada" in respuesta.text.lower() or "borrador" in respuesta.text.lower()
+    assert 'name="token"' not in respuesta.text
+    assert llamadas == [set()]
