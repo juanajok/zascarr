@@ -79,6 +79,7 @@ def verificar_estado(
         if (
             len(partes) >= 3
             and partes[0].startswith("zascarr-actualizar")
+            and partes[0] != socket
             and partes[2] == "active"
         ):
             return Informe(False, "unidad_ops4_activa")

@@ -74,7 +74,12 @@ class VerificacionTest(unittest.TestCase):
         )
 
     def test_estado_permite_socket_activo(self) -> None:
-        falso = Falso(base({("is-active", "--quiet", SOCKET): (0, "")}))
+        salida = "zascarr-actualizar.socket loaded active listening aux\n"
+        falso = Falso(base({
+            ("is-active", "--quiet", SOCKET): (0, ""),
+            ("list-units", "--all", "--no-legend", "--no-pager",
+             "zascarr-actualizar*"): (0, salida),
+        }))
         self.assertTrue(verificacion.verificar_estado(ejecutar=falso).ok)
 
     def test_unidad_instanciada_activa(self) -> None:
