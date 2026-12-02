@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import atexit
 import hashlib
-import io
 import json
 import os
 import re
@@ -13,7 +12,6 @@ import shutil
 import stat
 import subprocess
 import sys
-import tarfile
 import tempfile
 
 try:  # importado como paquete (pruebas, `python -m`)
@@ -22,6 +20,7 @@ try:  # importado como paquete (pruebas, `python -m`)
         catalogo_ops4,
         cerrojo_ops4,
         ejecutor_ops4,
+        identidad_ops4,
         manifiesto_ops4,
         plan_ops4,
         reentrada_ops4,
@@ -32,6 +31,7 @@ try:  # importado como paquete (pruebas, `python -m`)
         ResultadoLectura,
         leer_estado_estricto,
     )
+    from .ficheros_ops4 import MAX_FICHERO, leer_fichero
     from .systemctl_ops4 import ejecutar_systemctl
 except ImportError:  # instalado como script suelto
     sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -39,6 +39,7 @@ except ImportError:  # instalado como script suelto
     import catalogo_ops4  # noqa: E402
     import cerrojo_ops4  # noqa: E402
     import ejecutor_ops4  # noqa: E402
+    import identidad_ops4  # noqa: E402
     import manifiesto_ops4  # noqa: E402
     import plan_ops4  # noqa: E402
     import reentrada_ops4  # noqa: E402
@@ -48,6 +49,7 @@ except ImportError:  # instalado como script suelto
         ResultadoLectura,
         leer_estado_estricto,
     )
+    from ficheros_ops4 import MAX_FICHERO, leer_fichero  # noqa: E402
     from systemctl_ops4 import ejecutar_systemctl  # noqa: E402
 
 OPS4_POR_DEFECTO = "/var/lib/zascarr/ops4"
@@ -106,29 +108,104 @@ def _emitir(
     return codigo
 
 
+_GIT_ENTORNO = {
+    "PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C",
+    "GIT_CONFIG_NOSYSTEM": "1", "GIT_OPTIONAL_LOCKS": "0",
+    "GIT_CONFIG_GLOBAL": "/dev/null", "HOME": "/nonexistent",
+    "XDG_CONFIG_HOME": "/nonexistent",
+}
+_MODOS_BLOB = frozenset({"100644", "100755"})
+_OID = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
+
+
+def _git(repo: str, *argumentos: str, tiempo: int = 10) -> bytes:
+    """Ejecuta una orden de fontanería de Git como root; eleva si falla.
+
+    Solo se llama con `rev-parse`, `ls-tree` y `cat-file blob`: ninguna aplica
+    atributos ni filtros del checkout (`smudge`/`clean`), a diferencia de
+    `archive` o `status` (especificacion-ops4-h3-lectura-sin-filtros.md).
+    """
+    proceso = subprocess.run(
+        [
+            "git", "-c", f"safe.directory={repo}",
+            "-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null",
+            "-C", repo, *argumentos,
+        ],
+        env=dict(_GIT_ENTORNO),
+        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL, timeout=tiempo, check=False,
+    )
+    if proceso.returncode != 0:
+        raise OSError("git falló")
+    return proceso.stdout
+
+
+def _origenes() -> tuple[str, ...]:
+    return tuple(artefacto.origen for artefacto in identidad_ops4.ARTEFACTOS)
+
+
+def _arbol_del_commit(repo: str, referencia: str) -> dict[str, str]:
+    """`origen -> oid` de los artefactos del catálogo en `referencia`.
+
+    Cada origen debe aparecer una sola vez, como blob regular (`100644` o
+    `100755`); un enlace, un submódulo, un árbol, una ausencia o una entrada
+    sobrante elevan `ValueError`.
+    """
+    origenes = _origenes()
+    salida = _git(repo, "ls-tree", "-z", "--full-tree", referencia, "--", *origenes)
+    entradas: dict[str, str] = {}
+    for registro in salida.split(b"\0"):
+        if not registro:
+            continue
+        cabecera, separador, ruta_bytes = registro.partition(b"\t")
+        partes = cabecera.split(b" ")
+        if not separador or len(partes) != 3:
+            raise ValueError("salida de ls-tree inesperada")
+        modo, tipo, oid = (parte.decode("ascii") for parte in partes)
+        ruta = ruta_bytes.decode("utf-8")
+        if ruta not in origenes or ruta in entradas:
+            raise ValueError("entrada fuera del catálogo o repetida")
+        if tipo != "blob" or modo not in _MODOS_BLOB or _OID.fullmatch(oid) is None:
+            raise ValueError("el artefacto no es un fichero regular")
+        entradas[ruta] = oid
+    if set(entradas) != set(origenes):
+        raise ValueError("faltan artefactos en el commit")
+    return entradas
+
+
+def _oid_de(datos: bytes, oid: str) -> str:
+    """Identificador de objeto Git de `datos`, con el algoritmo del `oid` dado."""
+    algoritmo = hashlib.sha1 if len(oid) == 40 else hashlib.sha256
+    return algoritmo(b"blob %d\0" % len(datos) + datos).hexdigest()
+
+
+def _escribir_en(raiz: str, relativa: str, datos: bytes) -> None:
+    ruta = os.path.join(raiz, relativa)
+    os.makedirs(os.path.dirname(ruta), mode=0o700, exist_ok=True)
+    fd = os.open(
+        ruta, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600,
+    )
+    try:
+        visto = 0
+        while visto < len(datos):
+            visto += os.write(fd, datos[visto:])
+    finally:
+        os.close(fd)
+
+
 def _extraer_snapshot(repo: str, sha: str) -> str:
-    """Extrae los bytes del commit a un directorio root 0700 y lo devuelve."""
+    """Copia los artefactos del catálogo en `sha` a un directorio root 0700.
+
+    Lee los blobs con `cat-file blob` (sin filtros) y comprueba que los bytes
+    corresponden a su `oid`. Solo existen los ficheros del catálogo.
+    """
     destino = tempfile.mkdtemp(prefix="ops4-plan-")
     try:
-        proceso = subprocess.run(
-            [
-                "git", "-c", f"safe.directory={repo}",
-                "-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null",
-                "-C", repo, "archive", "--format=tar", sha,
-            ],
-            env={
-                "PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C",
-                "GIT_CONFIG_NOSYSTEM": "1", "GIT_OPTIONAL_LOCKS": "0",
-                "GIT_CONFIG_GLOBAL": "/dev/null", "HOME": "/nonexistent",
-                "XDG_CONFIG_HOME": "/nonexistent",
-            },
-            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL, timeout=60, check=False,
-        )
-        if proceso.returncode != 0:
-            raise OSError("git archive falló")
-        with tarfile.open(fileobj=io.BytesIO(proceso.stdout), mode="r:") as archivo:
-            archivo.extractall(destino, filter="data")
+        for origen, oid in _arbol_del_commit(repo, sha).items():
+            datos = _git(repo, "cat-file", "blob", oid, tiempo=30)
+            if len(datos) > MAX_FICHERO or _oid_de(datos, oid) != oid:
+                raise ValueError("blob inválido")
+            _escribir_en(destino, origen, datos)
         return destino
     except BaseException:
         shutil.rmtree(destino, ignore_errors=True)
@@ -138,32 +215,9 @@ def _extraer_snapshot(repo: str, sha: str) -> str:
 def _sha_git(repo: str) -> str | None:
     """HEAD del checkout; no usa shell ni red."""
     try:
-        proceso = subprocess.run(
-            [
-                "git", "-c", f"safe.directory={repo}",
-                "-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null",
-                "-C", repo, "rev-parse", "HEAD",
-            ],
-            env={
-                "PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C",
-                "GIT_CONFIG_NOSYSTEM": "1", "GIT_OPTIONAL_LOCKS": "0",
-                "GIT_CONFIG_GLOBAL": "/dev/null", "HOME": "/nonexistent",
-                "XDG_CONFIG_HOME": "/nonexistent",
-            },
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            timeout=10,
-            check=False,
-            text=True,
-            encoding="utf-8",
-            errors="strict",
-        )
+        return _git(repo, "rev-parse", "HEAD").decode("ascii").strip()
     except (OSError, subprocess.SubprocessError, UnicodeError, ValueError):
         return None
-    if proceso.returncode != 0:
-        return None
-    return proceso.stdout.strip()
 
 
 def _leer_b1(ruta: str):
@@ -176,32 +230,19 @@ def _leer_b1(ruta: str):
 
 
 def _arbol_limpio(repo: str) -> bool:
-    """Sin cambios tracked ni en el índice; los untracked no se usan."""
+    """Los artefactos del árbol de trabajo son los de HEAD, byte a byte.
+
+    No usa `git status` (aplicaría el filtro `clean` del checkout): compara en
+    Python el identificador de objeto de cada fichero con el de HEAD. El resto
+    del árbol no importa: lo que se instala sale del commit.
+    """
     try:
-        proceso = subprocess.run(
-            [
-                "git", "-c", f"safe.directory={repo}",
-                "-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null",
-                "-C", repo, "status", "--porcelain", "--untracked-files=no",
-            ],
-            env={
-                "PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C",
-                "GIT_CONFIG_NOSYSTEM": "1", "GIT_OPTIONAL_LOCKS": "0",
-                "GIT_CONFIG_GLOBAL": "/dev/null", "HOME": "/nonexistent",
-                "XDG_CONFIG_HOME": "/nonexistent",
-            },
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            timeout=10,
-            check=False,
-            text=True,
-            encoding="utf-8",
-            errors="strict",
-        )
-    except (OSError, subprocess.SubprocessError, UnicodeError, ValueError):
+        for origen, oid in _arbol_del_commit(repo, "HEAD").items():
+            if _oid_de(leer_fichero(os.path.join(repo, origen)), oid) != oid:
+                return False
+    except (OSError, subprocess.SubprocessError, ValueError):
         return False
-    return proceso.returncode == 0 and proceso.stdout.strip() == ""
+    return True
 
 
 def _rutas(entorno: dict[str, str]) -> tuple[str, str, str] | None:
@@ -516,7 +557,7 @@ def main(
     def leer_b1():
         return _leer_b1(ruta_b1)
     repo_plan = repo
-    if args.si and snapshot_fn is not None:
+    if (args.si or args.seco) and snapshot_fn is not None:
         try:
             repo_plan = snapshot_fn(repo, sha)
         except Exception:  # noqa: BLE001

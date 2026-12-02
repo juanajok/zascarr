@@ -33,32 +33,10 @@ def env(**extra):
 
 
 class CliTest(unittest.TestCase):
-    def test_arbol_limpio_usa_safe_directory(self) -> None:
-        with patch(
-            "deploy.ops.zascarr_migrar_ops4.subprocess.run",
-            return_value=SimpleNamespace(returncode=0, stdout=""),
-        ) as ejecutar:
-            self.assertTrue(cli._arbol_limpio("/srv/zascarr"))
-        argumentos = ejecutar.call_args.args[0]
-        self.assertIn("safe.directory=/srv/zascarr", argumentos)
-        self.assertIn("--untracked-files=no", argumentos)
-        self.assertIn("core.fsmonitor=", argumentos)
-        self.assertIn("core.hooksPath=/dev/null", argumentos)
-        self.assertEqual(
-            ejecutar.call_args.kwargs["env"]["GIT_CONFIG_NOSYSTEM"], "1",
-        )
-        self.assertEqual(ejecutar.call_args.kwargs["env"]["HOME"], "/nonexistent")
-        self.assertIn("core.fsmonitor=", argumentos)
-        self.assertIn("core.hooksPath=/dev/null", argumentos)
-        self.assertEqual(
-            ejecutar.call_args.kwargs["env"]["GIT_CONFIG_NOSYSTEM"], "1",
-        )
-        self.assertEqual(ejecutar.call_args.kwargs["env"]["HOME"], "/nonexistent")
-
     def test_sha_git_acota_safe_directory(self) -> None:
         with patch(
             "deploy.ops.zascarr_migrar_ops4.subprocess.run",
-            return_value=SimpleNamespace(returncode=0, stdout="a" * 40 + "\n"),
+            return_value=SimpleNamespace(returncode=0, stdout=b"a" * 40 + b"\n"),
         ) as ejecutar:
             self.assertEqual(cli._sha_git("/srv/zascarr"), "a" * 40)
         argumentos = ejecutar.call_args.args[0]
@@ -417,38 +395,6 @@ class CliTest(unittest.TestCase):
             finally:
                 for descriptor in descriptores.values():
                     os.close(descriptor)
-
-    def test_snapshot_usa_los_bytes_del_commit(self) -> None:
-        import os
-        import shutil
-        import subprocess
-        import tempfile
-
-        with tempfile.TemporaryDirectory() as directorio:
-            repo = os.path.join(directorio, "repo")
-            os.mkdir(repo)
-            subprocess.run(["git", "-C", repo, "init", "-q"], check=True)
-            archivo = os.path.join(repo, "a.txt")
-            with open(archivo, "w", encoding="utf-8") as stream:
-                stream.write("del commit\n")
-            subprocess.run(["git", "-C", repo, "add", "a.txt"], check=True)
-            subprocess.run(
-                ["git", "-C", repo, "-c", "user.name=t",
-                 "-c", "user.email=t@t.invalid", "commit", "-qm", "x"],
-                check=True,
-            )
-            sha = subprocess.run(
-                ["git", "-C", repo, "rev-parse", "HEAD"],
-                capture_output=True, text=True, check=True,
-            ).stdout.strip()
-            with open(archivo, "w", encoding="utf-8") as stream:
-                stream.write("sucio\n")
-            snapshot = cli._extraer_snapshot(repo, sha)
-            try:
-                with open(os.path.join(snapshot, "a.txt"), encoding="utf-8") as stream:
-                    self.assertEqual(stream.read(), "del commit\n")
-            finally:
-                shutil.rmtree(snapshot)
 
     def test_manifiesto_aprobado_se_coteja_con_el_plan(self) -> None:
         import hashlib
