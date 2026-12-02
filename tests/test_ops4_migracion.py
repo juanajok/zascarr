@@ -133,6 +133,20 @@ class MigracionTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             migracion.leer(self.dir, self.uid, self.gid)
 
+    def test_lee_registro_archivado_por_nombre(self) -> None:
+        self.escribir()
+        os.rename(
+            self.dir / migracion.NOMBRE,
+            self.dir / ("migracion-" + "a" * 32 + ".json"),
+        )
+        leido = migracion.leer_nombre(
+            self.dir, "migracion-" + "a" * 32 + ".json", self.uid, self.gid,
+        )
+        self.assertEqual(leido["id"], "a" * 32)
+        for nombre in ("", ".", "..", "a/b", "../x"):
+            with self.subTest(nombre=nombre), self.assertRaises(ValueError):
+                migracion.leer_nombre(self.dir, nombre, self.uid, self.gid)
+
     def test_metadatos_incorrectos_fallan(self) -> None:
         self.escribir()
         with self.assertRaises(ValueError):

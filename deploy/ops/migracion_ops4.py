@@ -179,16 +179,37 @@ def leer(
         os.close(dir_fd)
 
 
+def leer_nombre(
+    directorio: object,
+    nombre: str,
+    uid: int = 0,
+    gid: int = 0,
+    modo: int = 0o600,
+) -> dict | None:
+    """Lee un registro con nombre explícito (archivados), con las mismas reglas."""
+    if not isinstance(nombre, str) or nombre in {"", ".", ".."} or "/" in nombre:
+        raise ValueError("nombre de registro inválido")
+    dir_fd = os.open(
+        os.fspath(directorio),
+        os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC,
+    )
+    try:
+        return leer_fd(dir_fd, uid=uid, gid=gid, modo=modo, nombre=nombre)
+    finally:
+        os.close(dir_fd)
+
+
 def leer_fd(
     dir_fd: int,
     uid: int = 0,
     gid: int = 0,
     modo: int = 0o600,
+    nombre: str = NOMBRE,
 ) -> dict | None:
     """Devuelve el registro validado o `None`; una anomalía eleva."""
     try:
         fd = os.open(
-            NOMBRE,
+            nombre,
             os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC,
             dir_fd=dir_fd,
         )
