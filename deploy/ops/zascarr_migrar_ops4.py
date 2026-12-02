@@ -565,9 +565,15 @@ def main(
         sha_manifiesto = resultado_m
     identificador = secrets.token_hex(16)
     try:
+        admitidos_svc = {
+            valor for valor in (
+                datos_entorno.get("ZASCARR_ORIGEN_ADMITIDO") or ""
+            ).split(",") if valor
+        }
         svc = servicios_fn(
             repo=repo_plan, ops4_dir=ops4, ruta_unidad=RUTA_UNIDAD, uid=0, gid=0,
             render=render, leer_estado_b1=leer_b1,
+            verificar_origen=lambda: origen_fn() in admitidos_svc,
         )
         salida = ejecutar_fn(
             repo=repo_plan, ops4_dir=ops4, ruta_cerrojo=ruta_cerrojo,

@@ -110,6 +110,7 @@ class Servicios:
     leer_registro: Callable | None = None
     instalar_guarda: Callable | None = None
     verificar_guarda: Callable | None = None
+    verificar_origen: Callable | None = None
 
 
 def _ok(resultado: object) -> bool:
@@ -203,6 +204,15 @@ def ejecutar(
                 dir_fd = svc.abrir_dir(ops4_dir)
             except Exception:  # noqa: BLE001
                 return Salida(69, "rechazado", "directorio", "preparada")
+            if svc.verificar_origen is not None:
+                try:
+                    origen_ok = svc.verificar_origen()
+                except Exception:  # noqa: BLE001
+                    return Salida(65, "rechazado", "origen", "preparada")
+                if origen_ok is not True:
+                    return Salida(
+                        65, "rechazado", "origen_no_admitido", "preparada",
+                    )
             if svc.leer_registro is not None:
                 try:
                     previo = svc.leer_registro(dir_fd)

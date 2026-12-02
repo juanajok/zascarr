@@ -75,6 +75,7 @@ def crear(
     ahora: Callable[[], int] | None = None,
     render: dict[str, str] | None = None,
     leer_estado_b1: Callable[[], dict | None] | None = None,
+    verificar_origen: Callable[[], bool] | None = None,
 ) -> Servicios:
     """Construye los servicios reales para un ejecutor con efectos."""
     reloj = ahora or (lambda: int(time.time()))
@@ -178,4 +179,5 @@ def crear(
         leer_registro=leer_registro,
         instalar_guarda=instalar_guarda,
         verificar_guarda=verificar_guarda,
+        verificar_origen=verificar_origen,
     )
