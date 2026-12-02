@@ -205,10 +205,15 @@ def _reentrada_real(*, plan, ops4: str, ruta_unidad: str, seco: bool):
                 effective_verified=observacion.effective_verified,
             )
             return codigo, motivo, observacion.record_id, observacion.recorded_identity
-        return reentrada_ops4.check_existing_installation_detailed(
+        codigo, motivo, observacion = reentrada_ops4.check_existing_installation_detailed(
             ops4, os.path.join("/run", "zascarr-ops.lock"),
             os.path.join(ops4, "admision.lock"),
             plan.identidad_generacion, verificar, uid=0, gid=0,
+        )
+        if observacion is None:
+            return codigo, motivo, None, None
+        return (
+            codigo, motivo, observacion.record_id, observacion.recorded_identity,
         )
     except Exception:  # noqa: BLE001 — sin evidencia fiable no se declara éxito
         return 70, "reentrada", None, None
