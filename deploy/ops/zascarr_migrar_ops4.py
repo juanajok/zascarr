@@ -443,7 +443,7 @@ def main(
             datos = manifiesto_ops4.serializar_manifiesto(manifiesto)
         except Exception:  # noqa: BLE001
             return _emitir(70, "incierto", "manifiesto", None)
-        sys.stdout.write(datos.decode("ascii") + "\n")
+        sys.stdout.write(datos.decode("ascii"))
         print(manifiesto_ops4.digest_manifiesto(datos), file=sys.stderr)
         return 0
     if getattr(args, "origen", False):

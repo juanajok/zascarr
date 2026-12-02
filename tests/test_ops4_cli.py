@@ -199,7 +199,7 @@ class CliTest(unittest.TestCase):
                     manifiesto_fn=None, origen_fn=lambda: "f" * 64,
                 )
             self.assertEqual(codigo, 0)
-            datos = salida.getvalue().rstrip("\n").encode()
+            datos = salida.getvalue().encode()
             manifiesto = json.loads(datos)
             self.assertEqual(manifiesto["sha"], "a" * 40)
             self.assertEqual(len(manifiesto["artefactos"]), 14)
