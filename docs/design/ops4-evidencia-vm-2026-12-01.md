@@ -45,6 +45,11 @@ archivo), P10 (`70/incierta/cierre`) y P11 (socket activo → `0`, socket
 parado). Con eso P1–P12 quedan repetidas con D5 v2; P11 sigue cubriendo solo
 el socket.
 
+**Instalador real:** se copiaron `deploy/` y `scripts/` al repo fixture y se
+ejecutó `instalar_actualizacion_ops4.sh --yes --sin-systemd` (código 0). El
+arnés posterior dio P1 `0`, P7 `0` con identidad `970ba3b1…5fb6` y registro v2,
+y P12 `0/sin_cambios`. Evidencia: `/root/ops4-evidencia-1796202375`.
+
 **Alcance de P12:** el `0/migrada` de la tabla es un resultado histórico,
 no una acreditación de la instalación efectiva. El [plan de VM actual](ops4-pruebas-vm.md#L65)
 espera `70/reentrada` sin cambios para un registro no acreditado. En la VM,
