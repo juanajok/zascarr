@@ -67,9 +67,9 @@ No se deben ejecutar ni reabrir los bloqueos para satisfacer la tabla.
 | P5 | Identidad distinta | cambiar un byte de un artefacto del repo | 65/69; sin marcador |
 | P6 | Shim distinto | alterar la unidad fija instalada | 65 `origen_no_admitido` (el origen deja de coincidir); sin marcador ni registro |
 | P7 | Éxito completo | `--si` con SHA e identidad correctos | 0; registro `migrada`; marcador retirado; hashes de M6 correctos; socket y unidad inactivos |
-| P8 | Caída tras M2 | matar el proceso al ver `cerrando` en el registro | marcador presente; admisión cerrada; reentrada 70; D3b `--seco` y `--si` reabren |
-| P9 | Caída en M5 | matar al ver `sustituyendo` | registro `incierta`; marcador presente; M6 no se ejecuta; D3b, comprobar unidades y archivar el registro (§5.2); nueva migración |
-| P10 | `fsync`/verificación falla | inyectar fallo en el directorio o hash | 70 `incierta`; no se publica `migrada`; marcador presente |
+| P8 | Caída tras M2 | matar el proceso al ver `cerrando` en el registro | conservar y examinar marcador y registro; no reabrir ni reintentar sin procedimiento aprobado |
+| P9 | Caída en M5 | matar al ver `sustituyendo` | conservar y examinar el estado; `kill -9` no publica por sí mismo `incierta`; puede existir instalación mixta y no hay recuperación aprobada |
+| P10 | `fsync`/verificación falla | inyectar fallo en cada frontera del directorio o hash | resultado incierto; conservar evidencia y comprobar D3/D5: tras retirar D3 no se garantiza que el marcador siga presente |
 | P11 | Socket con conexión pendiente | abrir conexión y migrar | el socket se detiene; el auxiliar no crea intento nuevo; el cerrojo de admisión rechaza |
 | P12 | Reentrada verificada | repetir `--si` tras P7 con D5 v2 | 0 `sin_cambios`; no reescribe el registro ni recrea el marcador. La deriva y el D5 v1 se prueban aparte con 70. |
 
@@ -83,7 +83,8 @@ No hay un `--falla-en` en el código; para P8/P9:
 1. Lanzar `--si` en una consola.
 2. En otra, seguir `ops4/migracion.json` con `inotifywait` o un bucle de 50 ms.
 3. Al aparecer la fase, `kill -9` al PID del migrador.
-4. No borrar el marcador ni el registro; usar D3b/reconciliador según el estado.
+4. No borrar, archivar ni editar el marcador o registro; conservar evidencia y
+   escalar. D3b con efectos y el archivo están bloqueados.
 
 La caída debe dejar el sistema en un estado **detectable**: o admisión cerrada
 con marcador, o admisión abierta con registro no `migrada`. Nunca un `migrada`

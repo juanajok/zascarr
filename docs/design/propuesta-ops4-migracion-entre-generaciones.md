@@ -71,8 +71,10 @@ del conjunto de sustitución. `systemctl mask` sobre ese fichero local y un mero
    el marcador puesto y volver a inspeccionar, no continuar automáticamente.
 3. Sustituir A por B manteniendo las guardas y el marcador. Tras recargar,
    verificar los bytes y metadatos de B, el fragmento efectivo, las guardas y
-   la ausencia de trabajos. Un fallo conserva la barrera y la evidencia;
-   reapertura manual no equivale a recuperación de una instalación mixta.
+   la ausencia de trabajos. El protocolo propuesto debe conservar barrera y
+   evidencia ante fallos; el prototipo no lo garantiza en todas las fronteras:
+   puede retirar D3 y fallar antes de publicar `migrada`. La reapertura manual
+   no equivale a recuperación de una instalación mixta.
 4. Solo liberar D3 con B verificada. La guarda no debe desaparecer durante M5 ni
    depender de `/run`. Definir y probar su ciclo de vida antes de aprobarla.
 
@@ -175,26 +177,19 @@ no aprobó la guarda de M4 ni el uso operativo del migrador.
   No se cambiaron unidades ni se ejecutó el migrador. Esto valida el
   formato de la consulta, no GEN-04/05 completos ni la barrera M4.
 
-## Integración pendiente de la CLI
+## Reentrada terminal integrada en el prototipo
 
-- El atajo `0/hecho` ya se retiró de la [CLI local](../../deploy/ops/zascarr_migrar_ops4.py#L253-L255): un registro terminal sin verificación devuelve `70/reentrada`. La reentrada positiva aún no está integrada.
-  El [ejecutor](../../deploy/ops/ejecutor_ops4.py#L60-L67) debe distinguir el registro
-  terminal antes de aplicar las precondiciones de una transición nueva.
-- No comparar la identidad D2 histórica como si fuese una identidad de generación.
-  Para registros anteriores sin una identidad B acreditable, rechazar la reentrada
-  sin escrituras. No reinterpretar ni convertir ese registro automáticamente.
-  El [plan histórico](../../deploy/ops/plan_ops4.py#L46-L48) resume un mapa
-  de destinos absolutos a hashes; la [identidad propuesta](../../deploy/ops/paquete_prototipo_ops4.py#L17-L22)
-  resume identificadores de catálogo, modos y hashes con un dominio propio.
-  Ambos valores tienen 64 caracteres hexadecimales: la forma no distingue
-  los esquemas. Antes de integrar la reentrada positiva, definir un formato
-  durable que indique explícitamente el esquema de identidad y probar que
-  un registro histórico no se acepta aunque se le inyecte el mismo digest.
-  Adaptar el [inventario existente](../../deploy/ops/identidad_ops4.py#L29-L57)
-  a identificadores estables definidos en código, sin aceptar rutas del paquete.
-- Probar ambos modos desde la CLI: `--seco` no toma ni crea cerrojos; `--si`
-  usa el verificador bajo los dos cerrojos existentes. En ninguno de los dos
-  se llama al ejecutor de escritura cuando el registro es terminal.
+- La [CLI local](../../deploy/ops/zascarr_migrar_ops4.py) distingue el registro
+  terminal y puede devolver `sin_cambios` después de la comprobación de
+  reentrada; una verificación insuficiente no debe devolver éxito. La migración
+  nueva permanece bloqueada y la comprobación efectiva de systemd sigue pendiente.
+- D5 v2 declara el esquema de identidad de generación, distinto de D2. Un
+  registro histórico sin identidad B acreditable no debe reinterpretarse ni
+  convertirse automáticamente. El catálogo usa identificadores fijados en código.
+- En reentrada, `--seco` no toma ni crea cerrojos; `--si` usa los dos cerrojos
+  existentes. Ninguno llama al ejecutor de escritura para el registro terminal.
+  `--si` puede crear antes un snapshot temporal. El control de manifiesto para
+  una migración nueva está después de la rama de reentrada terminal.
 
 ### Formato D5 propuesto para revisión
 
@@ -259,9 +254,10 @@ faltan pruebas de gid/setuid y del lector instalable como script suelto.
 ## Manifiesto aprobado por canal externo (prototipo)
 
 Forma v2: incluye `origen` auditado y perfil de render; el digest es
-reproducible sin valores implícitos del host. El PO aprobó que **`--si` exige
-manifiesto**. La validación está implementada en `deploy/ops/manifiesto_ops4.py`;
-`--seco` no exige manifiesto y la migración nueva está bloqueada. En una VM y
+reproducible sin valores implícitos del host. Para una migración nueva, la
+validación del manifiesto se ejecuta antes del bloqueo actual; la reentrada
+terminal `--si` se resuelve antes y no exige ese manifiesto. `--seco` tampoco
+lo exige. La migración nueva permanece bloqueada. En una VM y
 SHA anteriores se probó la escritura del digest en D5 v2; esa evidencia no
 acredita el diff actual.
 
@@ -313,10 +309,12 @@ Propuesta:
 
 ## Ancla inmutable de los bytes (H3, implementado en local)
 
-El CLI ejecuta Git con `fsmonitor`, hooks y configuración del sistema
+La CLI ejecuta Git con `fsmonitor`, hooks y configuración del sistema
 desactivados y, para `--si`, extrae `git archive HEAD` a un directorio temporal
-root `0700`; planifica, sustituye y registra desde ese snapshot. La prueba
-modifica el árbol tras el commit y confirma que se usan los bytes del commit.
+root `0700` antes de preparar el plan. La migración nueva está bloqueada y no
+sustituye ni registra desde la CLI actual. Una prueba histórica comprobó bytes
+del commit; no acredita el diff actual en VM. La limpieza normal del snapshot
+no está garantizada ante `SIGKILL` o caída de la máquina.
 
 1. Tras verificar SHA y árbol limpio, extraer `git archive HEAD` a un
    directorio temporal root `0700`, sin seguir enlaces.
@@ -326,8 +324,9 @@ modifica el árbol tras el commit y confirma que se usan los bytes del commit.
 4. Prueba: modificar un artefacto tracked entre `git status` y la extracción;
    el plan debe usar los bytes del commit, no los del árbol.
 
-Esto cierra la ventana señalada por H3, pero no convierte el checkout en una
-atestación externa: el manifiesto aprobado sigue siendo la raíz de confianza.
+Esta técnica pretende acotar H3, pero `--seco` todavía lee el checkout y no
+queda anclado al snapshot. Tampoco convierte el checkout en atestación externa:
+el canal independiente de aprobación del manifiesto sigue pendiente.
 
 **Siguiente paso:** revisar la fuente de confianza y la barrera de M4 antes
 de integrar el camino de escritura; contrastar primero la comprobación de
