@@ -145,8 +145,18 @@ class Pagina:
                 "pagina_desde",
                 "pagina_hasta",
                 "borradores",
+                "propuestos",
             )
         ]
+        if not self.filas:
+            # El resumen guarda marcas y números en campos ocultos; el navegador los reenvía.
+            for m in re.findall(r'<input type="hidden" name="marcar" value="([^"]+)">', self.t):
+                campos.append(("marcar", html.unescape(m)))
+            for n, v in re.findall(
+                r'<input type="hidden" name="(numero(?:_base|_origen)?:[^"]+)" value="([^"]*)">',
+                self.t,
+            ):
+                campos.append((n, html.unescape(v)))
         quitar = set(desmarcar)
         for f in self.filas:
             if f.estado in ("ya_vinculado", "fuera_de_la_pagina"):
