@@ -226,9 +226,10 @@ la Pi ni las pruebas de B4/B5/B6. No se debe usar para habilitar OPS4 hoy.
 
 Antes de ejecutar `--si`, la unidad de root debe definir:
 
-- `ZASCARR_ORIGEN_ADMITIDO`: identidad (64 hex) de la generación instalada,
-  obtenida con `zascarr-migrar-ops4 --origen`. Si no coincide, el comando
-  devuelve `65/origen_no_admitido`.
+- `ZASCARR_ORIGEN_ADMITIDO`: identidad (64 hex) de una generación **auditada**
+  y aprobada por el operador. `zascarr-migrar-ops4 --origen` es solo un
+  diagnóstico: no convierte automáticamente lo instalado en admitido. Si no
+  coincide, el comando devuelve `65/origen_no_admitido`.
 - `ZASCARR_MANIFIESTO` y `ZASCARR_MANIFIESTO_SHA256`: ruta del manifiesto root
   `0600` y digest publicado por el canal externo. Sin ellos, `64/manifiesto`.
 - El manifiesto fija el SHA candidato; si no coincide con el ejecutado, se
