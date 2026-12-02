@@ -9,11 +9,15 @@ from pathlib import Path
 
 import pytest
 
+from deploy.ops.identidad_ops4 import ARTEFACTOS
 from deploy.ops.paquete_prototipo_ops4 import (
+    CATALOGO,
+    DestinoAcreditado,
     generation_identity,
     open_package_directory,
     read_package,
     verify_installed_artifact,
+    verify_installed_catalogue,
     verify_installed_generation,
     verify_package,
 )
@@ -82,6 +86,50 @@ def test_generation_rejects_same_destination_through_two_descriptors(tmp_path: P
             os.close(second)
     finally:
         os.close(first)
+
+
+def test_catalogo_real_cubre_todos_los_artefactos() -> None:
+    assert len(CATALOGO) == len(ARTEFACTOS) == 14
+    assert len({destino.identificador for destino in CATALOGO}) == 14
+    assert {(destino.ruta, destino.modo) for destino in CATALOGO} == {
+        (artefacto.destino, artefacto.modo) for artefacto in ARTEFACTOS
+    }
+
+
+@pytest.mark.parametrize("caso", ["ok", "falta", "sobra", "modo", "nombre", "repetido"])
+def test_catalogo_exacto_rechaza_completitud_o_destino(tmp_path: Path, caso: str) -> None:
+    catalogo = (
+        DestinoAcreditado("uno", str(tmp_path / "uno.conf"), 0o644),
+        DestinoAcreditado("dos", str(tmp_path / "dos.conf"), 0o755),
+    )
+    verified = (("uno", 0o644, b"a"), ("dos", 0o755, b"b"))
+    for clave, modo, payload in verified:
+        (tmp_path / f"{clave}.conf").write_bytes(payload)
+        (tmp_path / f"{clave}.conf").chmod(modo)
+    fd = os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        destinations = {"uno": (fd, "uno.conf"), "dos": (fd, "dos.conf")}
+        if caso == "falta":
+            destinations.pop("dos")
+        elif caso == "sobra":
+            destinations["tres"] = (fd, "uno.conf")
+        elif caso == "modo":
+            verified = (("uno", 0o755, b"a"), verified[1])
+        elif caso == "nombre":
+            destinations["uno"] = (fd, "dos.conf")
+        elif caso == "repetido":
+            destinations["dos"] = (fd, "uno.conf")
+        if caso == "ok":
+            assert verify_installed_catalogue(
+                verified, destinations, catalogo=catalogo, owner=os.geteuid(),
+            ) == generation_identity(verified)
+        else:
+            with pytest.raises(ValueError):
+                verify_installed_catalogue(
+                    verified, destinations, catalogo=catalogo, owner=os.geteuid(),
+                )
+    finally:
+        os.close(fd)
 
 
 def test_generation_identity_binds_bytes_modes_and_ids_not_order() -> None:

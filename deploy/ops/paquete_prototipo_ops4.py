@@ -8,6 +8,9 @@ import os
 import re
 import stat
 from collections.abc import Mapping
+from dataclasses import dataclass
+
+from deploy.ops.identidad_ops4 import ARTEFACTOS
 
 MAX_MANIFEST = 64 * 1024
 MAX_ARTIFACT = 1024 * 1024
@@ -150,6 +153,75 @@ def verify_installed_artifact(
         return _read_entry(directory_fd, name, owner, len(expected), mode=mode) == expected
     except (OSError, ValueError):
         return False
+
+
+@dataclass(frozen=True)
+class DestinoAcreditado:
+    """Identificador estable, ruta absoluta y modo fijados por el código."""
+
+    identificador: str
+    ruta: str
+    modo: int
+
+
+_IDENTIFICADORES = {
+    "/etc/systemd/system/zascarr-actualizar.service": "unidad-actualizar",
+    "/etc/systemd/system/zascarr-actualizar.socket": "socket-actualizar",
+    "/etc/systemd/system/zascarr-actualizar@.service": "unidad-instancia",
+    "/etc/systemd/system/zascarr-actualizar-trabajo@.service": "unidad-trabajo",
+    "/usr/local/lib/zascarr/zascarr-actualizar-aux": "auxiliar",
+    "/usr/local/lib/zascarr/zascarr-actualizar-entrada": "entrada",
+    "/usr/local/lib/zascarr/zascarr-estado-actualizar-ops4": "estado",
+    "/usr/local/lib/zascarr/zascarr-reconciliar-reserva-ops4": "reconciliador",
+    "/usr/local/lib/zascarr/zascarr-reabrir-admision-ops4": "reabrir",
+    "/usr/local/lib/zascarr/protocolo_actualizar_v4_ops4.py": "protocolo",
+    "/usr/local/lib/zascarr/verificador_autorizacion_ops4.py": "verificador",
+    "/usr/local/lib/zascarr/registro_repeticiones_ops4.py": "repeticiones",
+    "/usr/local/lib/zascarr/admision_ops4.py": "admision",
+    "/usr/local/lib/zascarr/escritor_estado_actualizar_ops4.py": "escritor-estado",
+}
+
+CATALOGO: tuple[DestinoAcreditado, ...] = tuple(
+    DestinoAcreditado(
+        _IDENTIFICADORES[artefacto.destino], artefacto.destino, artefacto.modo,
+    )
+    for artefacto in ARTEFACTOS
+)
+
+
+def verify_installed_catalogue(
+    verified: tuple[tuple[str, int, bytes], ...],
+    destinations: Mapping[str, tuple[int, str]],
+    *,
+    catalogo: tuple[DestinoAcreditado, ...] = CATALOGO,
+    owner: int = 0,
+) -> str | None:
+    """Exige el catálogo exacto de código: ids, modos y nombres de destino."""
+    por_id = {destino.identificador: destino for destino in catalogo}
+    ids = {clave for clave, _, _ in verified}
+    if (
+        len(por_id) != len(catalogo) or not ids or len(ids) != len(verified)
+        or ids != set(por_id) or set(destinations) != ids
+    ):
+        raise ValueError("Catálogo de destinos incompleto o inesperado")
+    vistos: set[tuple[int, int, str]] = set()
+    for clave, modo, payload in verified:
+        destino = por_id[clave]
+        if modo != destino.modo:
+            raise ValueError("Modo de artefacto distinto del catálogo")
+        directory_fd, nombre = destinations[clave]
+        if nombre != os.path.basename(destino.ruta):
+            raise ValueError("Nombre de destino distinto del catálogo")
+        info = os.fstat(directory_fd)
+        ubicacion = (info.st_dev, info.st_ino, nombre)
+        if ubicacion in vistos:
+            raise ValueError("Destino de artefacto repetido")
+        vistos.add(ubicacion)
+        if not verify_installed_artifact(
+            directory_fd, nombre, payload, modo, owner=owner,
+        ):
+            return None
+    return generation_identity(verified)
 
 
 def verify_installed_generation(
