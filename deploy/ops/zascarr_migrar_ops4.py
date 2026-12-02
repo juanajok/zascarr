@@ -9,7 +9,6 @@ import io
 import json
 import os
 import re
-import secrets
 import shutil
 import stat
 import subprocess
@@ -24,7 +23,6 @@ try:  # importado como paquete (pruebas, `python -m`)
         cerrojo_ops4,
         ejecutor_ops4,
         manifiesto_ops4,
-        migracion_ops4,
         plan_ops4,
         reentrada_ops4,
         servicios_ops4,
@@ -42,7 +40,6 @@ except ImportError:  # instalado como script suelto
     import cerrojo_ops4  # noqa: E402
     import ejecutor_ops4  # noqa: E402
     import manifiesto_ops4  # noqa: E402
-    import migracion_ops4  # noqa: E402
     import plan_ops4  # noqa: E402
     import reentrada_ops4  # noqa: E402
     import servicios_ops4  # noqa: E402
@@ -372,6 +369,35 @@ def _reentrada_real(
             os.close(descriptor)
 
 
+def _marcador_presente(ops4: str, *, uid: int = 0, gid: int = 0) -> bool:
+    """Observa D3 sin seguir enlaces ni crear archivos o cerrojos."""
+    if (
+        not os.path.isabs(ops4) or ops4.startswith("//")
+        or os.path.normpath(ops4) != ops4 or ops4 == "/"
+    ):
+        raise ValueError("ruta OPS4 no normalizada")
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+    fd = os.open("/", flags)
+    try:
+        for componente in ops4.split("/")[1:]:
+            siguiente = os.open(componente, flags, dir_fd=fd)
+            os.close(fd)
+            fd = siguiente
+        info = os.fstat(fd)
+        if (
+            not stat.S_ISDIR(info.st_mode) or info.st_uid != uid or info.st_gid != gid
+            or stat.S_IMODE(info.st_mode) != 0o700
+        ):
+            raise ValueError("directorio OPS4 no acreditado")
+        try:
+            os.stat("admision-cerrada.json", dir_fd=fd, follow_symlinks=False)
+        except FileNotFoundError:
+            return False
+        return True
+    finally:
+        os.close(fd)
+
+
 def main(
     argv: list[str] | None = None,
     *,
@@ -390,6 +416,7 @@ def main(
     manifiesto_fn=_manifiesto_aprobado,
     snapshot_fn=_extraer_snapshot,
     origen_fn=_identidad_instalada,
+    marcador_fn=_marcador_presente,
 ) -> int:
     argumentos = list(sys.argv[1:] if argv is None else argv)
     datos_entorno = dict(os.environ if entorno is None else entorno)
@@ -420,24 +447,8 @@ def main(
     if args.archivar:
         if args.id is None or _ID32.fullmatch(args.id) is None:
             return _emitir(64, "rechazado", "id", None)
-        try:
-            fd_ops = tomar_ops_fn(ruta_cerrojo)
-        except Exception:  # noqa: BLE001
-            return _emitir(69, "rechazado", "cerrojo", "archivada")
-        if fd_ops is None:
-            return _emitir(75, "rechazado", "cerrojo", "archivada")
-        try:
-            resultado = archivar_fn(
-                ops4_dir=ops4, id_esperado=args.id, uid=0, gid=0,
-                verificar_estado=verificar_estado_fn,
-            )
-        except Exception:  # noqa: BLE001
-            return _emitir(70, "incierto", "interno", "archivada")
-        finally:
-            liberar_ops_fn(fd_ops)
-        if not resultado.ok:
-            return _emitir(65, "rechazado", resultado.motivo, "archivada")
-        return _emitir(0, "hecho", "ok", "archivada", id_=args.id)
+        # No alterar evidencia mientras la recuperación no esté aprobada.
+        return _emitir(70, "rechazado", "archivo_no_disponible", None)
     if args.id is not None:
         return _emitir(64, "rechazado", "id", None)
     if getattr(args, "manifiesto", False):
@@ -477,11 +488,11 @@ def main(
             return _emitir(65, "rechazado", "origen", None)
         return _emitir(0, "hecho", "origen", "preparada", identidad=identidad_origen)
     if (
-        args.si or args.manifiesto or args.recuperar is not None
+        args.si or args.seco or args.manifiesto or args.recuperar is not None
     ) and _SHA40.fullmatch(sha) is None:
         return _emitir(64, "rechazado", "sha", None)
     if (
-        args.si or args.manifiesto or args.recuperar is not None
+        args.si or args.seco or args.manifiesto or args.recuperar is not None
     ) and sha_fn is not None:
         try:
             real = sha_fn(repo)
@@ -496,62 +507,8 @@ def main(
         if not limpio:
             return _emitir(64, "rechazado", "arbol", None)
     if args.recuperar is not None:
-        if _ID32.fullmatch(args.recuperar) is None:
-            return _emitir(64, "rechazado", "id", None)
-        repo_plan = repo
-        if snapshot_fn is not None:
-            try:
-                repo_plan = snapshot_fn(repo, sha)
-            except Exception:  # noqa: BLE001
-                return _emitir(69, "rechazado", "snapshot", None)
-            atexit.register(shutil.rmtree, repo_plan, ignore_errors=True)
-        try:
-            plan = plan_ops4.planificar(repo_plan, render=render)
-            archivo = migracion_ops4.leer_nombre(
-                ops4, f"migracion-{args.recuperar}.json", 0, 0,
-            )
-        except Exception:  # noqa: BLE001
-            return _emitir(65, "rechazado", "recuperar", None)
-        if (
-            archivo is None
-            or archivo["fase"] not in {
-                "cerrando", "neutralizando", "sustituyendo", "verificando",
-                "incierta", "fallida",
-            }
-            or archivo["identidad"] != plan.identidad_generacion
-        ):
-            return _emitir(65, "rechazado", "recuperar", None)
-        sha_manifiesto = None
-        if manifiesto_fn is not None:
-            try:
-                sha_manifiesto = manifiesto_fn(
-                    plan=plan, entorno=datos_entorno, render=render,
-                    ignorar_origen=True,
-                )
-            except Exception:  # noqa: BLE001
-                sha_manifiesto = None
-        if sha_manifiesto is None:
-            return _emitir(64, "rechazado", "manifiesto", None)
-        if sha_manifiesto is False or sha_manifiesto != archivo["sha256_manifiesto"]:
-            return _emitir(65, "rechazado", "manifiesto", None)
-        identificador = secrets.token_hex(16)
-        try:
-            svc = servicios_fn(
-                repo=repo_plan, ops4_dir=ops4, ruta_unidad=RUTA_UNIDAD,
-                uid=0, gid=0, render=render, leer_estado_b1=lambda: None,
-                verificar_origen=lambda: True,
-            )
-            salida = ejecutar_fn(
-                repo=repo_plan, ops4_dir=ops4, ruta_cerrojo=ruta_cerrojo,
-                plan=plan, sha_origen=sha, permitir_efectos=True,
-                svc=svc, id_=identificador, sha256_manifiesto=sha_manifiesto,
-            )
-        except Exception:  # noqa: BLE001
-            return _emitir(70, "incierto", "interno", "preparada")
-        return _emitir(
-            salida.codigo, salida.resultado, salida.motivo, salida.fase,
-            id_=identificador, identidad=plan.identidad_generacion,
-        )
+        # Prototipo retirado: no se ha acreditado la recuperación segura.
+        return _emitir(65, "rechazado", "recuperacion_no_disponible", None)
     ruta_b1 = os.path.join(
         datos_entorno.get("ZASCARR_OPS_DIR") or OPS_POR_DEFECTO,
         "actualizar-status.json",
@@ -600,6 +557,12 @@ def main(
         )
     if args.seco:
         try:
+            marcador = marcador_fn(ops4)
+        except Exception:  # noqa: BLE001 — no se declara preparado sin evidencia
+            return _emitir(70, "incierto", "marcador", "preparada")
+        if marcador is not False:
+            return _emitir(65, "rechazado", "admision_cerrada", "preparada")
+        try:
             identidad_seco = origen_fn()
         except Exception:  # noqa: BLE001
             return _emitir(65, "rechazado", "origen", None)
@@ -627,7 +590,6 @@ def main(
         }
         if identidad_actual not in admitidos:
             return _emitir(65, "rechazado", "origen_no_admitido", None)
-    sha_manifiesto = None
     if args.si and manifiesto_fn is not None:
         try:
             resultado_m = manifiesto_fn(
@@ -639,30 +601,9 @@ def main(
             return _emitir(64, "rechazado", "manifiesto", "preparada")
         if resultado_m is False:
             return _emitir(65, "rechazado", "manifiesto", "preparada")
-        sha_manifiesto = resultado_m
-    identificador = secrets.token_hex(16)
-    try:
-        admitidos_svc = {
-            valor for valor in (
-                datos_entorno.get("ZASCARR_ORIGEN_ADMITIDO") or ""
-            ).split(",") if valor
-        }
-        svc = servicios_fn(
-            repo=repo_plan, ops4_dir=ops4, ruta_unidad=RUTA_UNIDAD, uid=0, gid=0,
-            render=render, leer_estado_b1=leer_b1,
-            verificar_origen=lambda: origen_fn() in admitidos_svc,
-        )
-        salida = ejecutar_fn(
-            repo=repo_plan, ops4_dir=ops4, ruta_cerrojo=ruta_cerrojo,
-            plan=preparacion.plan, sha_origen=sha, permitir_efectos=True,
-            svc=svc, id_=identificador, sha256_manifiesto=sha_manifiesto,
-        )
-    except Exception:  # noqa: BLE001 — no se publica una duda como éxito
-        return _emitir(70, "incierto", "interno", "preparada")
-    return _emitir(
-        salida.codigo, salida.resultado, salida.motivo, salida.fase,
-        id_=identificador, identidad=preparacion.plan.identidad_generacion,
-    )
+    # No ejecutar la sustitución mientras systemd no acredite la condición
+    # efectiva para todas las vías, instancias y drop-ins de la generación.
+    return _emitir(70, "rechazado", "barrera_no_acreditada", "preparada")
 
 
 if __name__ == "__main__":

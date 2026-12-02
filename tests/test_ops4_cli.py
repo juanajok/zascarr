@@ -9,7 +9,6 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from deploy.ops import archivar_ops4 as archivar
 from deploy.ops import catalogo_ops4 as catalogo
 from deploy.ops import ejecutor_ops4 as ejecutor
 from deploy.ops import manifiesto_ops4
@@ -77,6 +76,7 @@ class CliTest(unittest.TestCase):
             manifiesto_fn=None,
             snapshot_fn=None,
             origen_fn=lambda: "f" * 64,
+            marcador_fn=lambda _ops4: False,
         )
         opciones.update(kw)
         with contextlib.redirect_stdout(salida):
@@ -111,6 +111,78 @@ class CliTest(unittest.TestCase):
         )
         self.assertEqual(codigo, 64)
         self.assertEqual(datos["motivo"], "rutas")
+
+    def test_seco_rechaza_sha_distinto_o_arbol_sucio_antes_de_preparar(self) -> None:
+        for sha_actual, limpio, motivo in (
+            ("b" * 40, True, "sha"),
+            ("a" * 40, False, "arbol"),
+        ):
+            with self.subTest(motivo=motivo):
+                llamadas = []
+                codigo, datos = self.ejecutar(
+                    "--seco", sha_fn=lambda _repo, valor=sha_actual: valor,
+                    limpio_fn=lambda _repo, valor=limpio: valor,
+                    preparar_fn=lambda llamadas=llamadas, **_kw: llamadas.append("preparar"),
+                )
+                self.assertEqual(codigo, 64)
+                self.assertEqual(datos["motivo"], motivo)
+                self.assertEqual(llamadas, [])
+
+    def test_inspeccion_d3_detecta_archivo_y_enlace_roto(self) -> None:
+        import os
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as directorio:
+            ruta = Path(directorio)
+            marcador = ruta / "admision-cerrada.json"
+            kw = dict(uid=os.geteuid(), gid=os.getegid())
+            self.assertFalse(cli._marcador_presente(directorio, **kw))
+            marcador.write_text("{}", encoding="utf-8")
+            self.assertTrue(cli._marcador_presente(directorio, **kw))
+            marcador.unlink()
+            marcador.symlink_to("inexistente")
+            self.assertTrue(cli._marcador_presente(directorio, **kw))
+            ruta.chmod(0o755)
+            with self.assertRaises(ValueError):
+                cli._marcador_presente(directorio, **kw)
+
+    def test_inspeccion_d3_rechaza_enlaces_antecesores_y_rutas_ambiguas(self) -> None:
+        import os
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as directorio:
+            base = Path(directorio)
+            real = base / "real"
+            real.mkdir(mode=0o700)
+            ops4 = real / "ops4"
+            ops4.mkdir(mode=0o700)
+            enlace = base / "enlace"
+            enlace.symlink_to(real, target_is_directory=True)
+            kw = dict(uid=os.geteuid(), gid=os.getegid())
+            self.assertFalse(cli._marcador_presente(str(ops4), **kw))
+            with self.assertRaises(OSError):
+                cli._marcador_presente(str(enlace / "ops4"), **kw)
+            with self.assertRaises(ValueError):
+                cli._marcador_presente(f"{real}/../real/ops4", **kw)
+            with self.assertRaises(ValueError):
+                cli._marcador_presente(f"/{ops4}", **kw)
+
+    def test_seco_con_marcador_o_error_no_declara_preparado(self) -> None:
+        def fallo(_ops4):
+            raise OSError("directorio ilegible")
+
+        for lector, codigo_esperado, motivo in (
+            (lambda _ops4: True, 65, "admision_cerrada"),
+            (fallo, 70, "marcador"),
+        ):
+            with self.subTest(motivo=motivo):
+                codigo, datos = self.ejecutar(
+                    "--seco", preparar_fn=self.preparar_ok, marcador_fn=lector,
+                )
+                self.assertEqual(codigo, codigo_esperado)
+                self.assertEqual(datos["motivo"], motivo)
 
     def test_si_sin_sha(self) -> None:
         codigo, datos = self.ejecutar(
@@ -206,7 +278,7 @@ class CliTest(unittest.TestCase):
             with contextlib.redirect_stdout(salida), contextlib.redirect_stderr(errores):
                 codigo = cli.main(
                     ["--manifiesto"], geteuid=lambda: 0,
-                    entorno=env(ZASCARR_REPO=raiz),
+                    entorno=env(ZASCARR_REPO=raiz, ZASCARR_DATA_DIR="/var/lib/zascarr"),
                     sha_fn=lambda _repo: "a" * 40,
                     limpio_fn=lambda _repo: True,
                     snapshot_fn=lambda repo, _sha: repo,
@@ -236,17 +308,17 @@ class CliTest(unittest.TestCase):
                 self.assertEqual(codigo, esperado)
                 self.assertEqual(datos["motivo"], "manifiesto")
 
-    def test_si_pasa_el_digest_aprobado_al_ejecutor(self) -> None:
-        visto = {}
-        codigo, _ = self.ejecutar(
+    def test_si_con_manifiesto_aprobado_no_inicia_ejecutor(self) -> None:
+        llamadas = []
+        codigo, datos = self.ejecutar(
             "--si", preparar_fn=self.preparar_ok,
             manifiesto_fn=lambda **_kw: "e" * 64,
-            ejecutar_fn=lambda **kw: (
-                visto.update(kw) or ejecutor.Salida(0, "hecho", "ok", "migrada")
-            ),
+            servicios_fn=lambda **_kw: llamadas.append("servicios"),
+            ejecutar_fn=lambda **_kw: llamadas.append("ejecutor"),
         )
-        self.assertEqual(codigo, 0)
-        self.assertEqual(visto.get("sha256_manifiesto"), "e" * 64)
+        self.assertEqual(codigo, 70)
+        self.assertEqual(datos["motivo"], "barrera_no_acreditada")
+        self.assertEqual(llamadas, [])
 
     def test_migrada_verificada_es_noop(self) -> None:
         identidad = "b" * 64
@@ -266,6 +338,17 @@ class CliTest(unittest.TestCase):
                 self.assertEqual(datos["identidad"], identidad)
                 self.assertEqual(datos["id"], "a" * 32)
         self.assertEqual(llamado, [])
+
+    def test_seco_con_sha_distinto_no_llega_a_reentrada(self) -> None:
+        llamadas = []
+        codigo, datos = self.ejecutar(
+            "--seco", sha_fn=lambda _repo: "b" * 40,
+            preparar_fn=lambda **_kw: llamadas.append("preparar"),
+            reentrada_fn=lambda **_kw: llamadas.append("reentrada"),
+        )
+        self.assertEqual(codigo, 64)
+        self.assertEqual(datos["motivo"], "sha")
+        self.assertEqual(llamadas, [])
 
     def test_migrada_con_destino_distinto_no_declara_exito(self) -> None:
         codigo, datos = self.ejecutar(
@@ -467,46 +550,17 @@ class CliTest(unittest.TestCase):
                 render=render, uid=os.geteuid(),
             ) is False
 
-    def test_recuperar_repara_instalacion_mixta(self) -> None:
-        archivo = {
-            "version": 2, "id": "a" * 32, "fase": "incierta", "epoch": 1,
-            "sha_origen": "a" * 40, "identidad": "d" * 64, "motivo": "identidad",
-            "esquema_identidad": "ops4-generation-v1",
-            "sha256_manifiesto": "e" * 64,
-        }
-        visto = {}
-        with patch(
-            "deploy.ops.plan_ops4.planificar", return_value=plan_falso(),
-        ), patch(
-            "deploy.ops.migracion_ops4.leer_nombre", return_value=archivo,
-        ):
-            codigo, datos = self.ejecutar(
-                "--recuperar", "a" * 32,
-                manifiesto_fn=lambda **_kw: "e" * 64,
-                servicios_fn=lambda **kw: visto.update(kw) or None,
-                ejecutar_fn=lambda **_kw: ejecutor.Salida(0, "hecho", "ok", "migrada"),
-            )
-        self.assertEqual(codigo, 0)
-        self.assertEqual(datos["fase"], "migrada")
-        self.assertTrue(visto["verificar_origen"]())
-
-    def test_recuperar_rechaza_archivo_no_reparable(self) -> None:
-        for archivo in (None, dict(
-            version=2, id="a" * 32, fase="migrada", epoch=1,
-            sha_origen="a" * 40, identidad="d" * 64, motivo="ok",
-            esquema_identidad="ops4-generation-v1",
-            sha256_manifiesto="e" * 64,
-        )):
-            with self.subTest(archivo=archivo), patch(
-                "deploy.ops.plan_ops4.planificar", return_value=plan_falso(),
-            ), patch(
-                "deploy.ops.migracion_ops4.leer_nombre", return_value=archivo,
-            ):
-                codigo, datos = self.ejecutar(
-                    "--recuperar", "a" * 32, manifiesto_fn=lambda **_kw: "e" * 64,
-                )
-                self.assertEqual(codigo, 65)
-                self.assertEqual(datos["motivo"], "recuperar")
+    def test_recuperar_no_disponible_no_ejecuta_ni_prepara_servicios(self) -> None:
+        llamadas = []
+        codigo, datos = self.ejecutar(
+            "--recuperar", "a" * 32,
+            servicios_fn=lambda **_kw: llamadas.append("servicios"),
+            ejecutar_fn=lambda **_kw: llamadas.append("ejecutar"),
+            manifiesto_fn=lambda **_kw: llamadas.append("manifiesto"),
+        )
+        self.assertEqual(codigo, 65)
+        self.assertEqual(datos["motivo"], "recuperacion_no_disponible")
+        self.assertEqual(llamadas, [])
 
     def test_b1_y_reentrada(self) -> None:
         for motivo, esperado in (("b1", 75), ("reentrada", 70), ("plan", 65)):
@@ -520,52 +574,22 @@ class CliTest(unittest.TestCase):
                 self.assertEqual(codigo, esperado)
                 self.assertEqual(datos["motivo"], motivo)
 
-    def test_archivar_exige_id_y_no_usa_sha(self) -> None:
+    def test_archivar_requiere_id_y_esta_bloqueado_sin_efectos(self) -> None:
         codigo, datos = self.ejecutar("--archivar")
         self.assertEqual(codigo, 64)
         self.assertEqual(datos["motivo"], "id")
+        llamadas = []
         codigo, datos = self.ejecutar(
             "--archivar", "--id", "a" * 32,
-            archivar_fn=lambda **_kw: archivar.Informe(True, "ok"),
+            entorno={"ZASCARR_OPS4_DIR": "/ops4", "ZASCARR_OPS_DIR": "/ops"},
+            tomar_ops_fn=lambda _ruta: llamadas.append("cerrojo"),
+            archivar_fn=lambda **_kw: llamadas.append("archivar"),
         )
-        self.assertEqual(codigo, 0)
-        self.assertEqual(datos["fase"], "archivada")
-        self.assertEqual(datos["id"], "a" * 32)
-
-    def test_archivar_sin_repo(self) -> None:
-        codigo, datos = self.ejecutar(
-            "--archivar", "--id", "a" * 32,
-            entorno={
-                "ZASCARR_OPS4_DIR": "/ops4",
-                "ZASCARR_OPS_DIR": "/ops",
-            },
-            archivar_fn=lambda **_kw: archivar.Informe(True, "ok"),
-        )
-        self.assertEqual(codigo, 0)
-        self.assertEqual(datos["fase"], "archivada")
-
-    def test_archivar_rechaza_marcador(self) -> None:
-        codigo, datos = self.ejecutar(
-            "--archivar", "--id", "a" * 32,
-            archivar_fn=lambda **_kw: archivar.Informe(False, "marcador"),
-        )
-        self.assertEqual(codigo, 65)
-        self.assertEqual(datos["motivo"], "marcador")
-
-    def test_archivar_con_cerrojo_ocupado(self) -> None:
-        casos = (
-            (lambda _r: None, 75),
-            (lambda _r: (_ for _ in ()).throw(OSError()), 69),
-        )
-        for tomar, esperado in casos:
-            with self.subTest(esperado=esperado):
-                codigo, datos = self.ejecutar(
-                    "--archivar", "--id", "a" * 32,
-                    tomar_ops_fn=tomar,
-                    archivar_fn=lambda **_kw: self.fail("no debe archivar"),
-                )
-                self.assertEqual(codigo, esperado)
-                self.assertEqual(datos["motivo"], "cerrojo")
+        self.assertEqual(codigo, 70)
+        self.assertEqual(datos["resultado"], "rechazado")
+        self.assertEqual(datos["motivo"], "archivo_no_disponible")
+        self.assertIsNone(datos["fase"])
+        self.assertEqual(llamadas, [])
 
     def test_id_solo_es_para_archivar(self) -> None:
         codigo, datos = self.ejecutar("--seco", "--id", "a" * 32)
@@ -579,36 +603,17 @@ class CliTest(unittest.TestCase):
         codigo, datos = self.ejecutar("--seco", preparar_fn=rompe)
         self.assertEqual(codigo, 70)
         self.assertEqual(datos["motivo"], "interno")
+
+    def test_si_sin_manifiesto_inyectado_tampoco_inicia_ejecutor(self) -> None:
+        llamadas = []
         codigo, datos = self.ejecutar(
-            "--si",
-            preparar_fn=self.preparar_ok,
-            ejecutar_fn=rompe,
-            servicios_fn=lambda **_kw: None,
+            "--si", preparar_fn=self.preparar_ok,
+            ejecutar_fn=lambda **_kw: llamadas.append("ejecutor"),
+            servicios_fn=lambda **_kw: llamadas.append("servicios"),
         )
         self.assertEqual(codigo, 70)
-        self.assertEqual(datos["motivo"], "interno")
-
-    def test_si_ejecuta_con_plan_y_sha(self) -> None:
-        recibido = {}
-
-        def ejecutar_falso(**kw):
-            recibido.update(kw)
-            return ejecutor.Salida(0, "hecho", "ok", "migrada")
-
-        codigo, datos = self.ejecutar(
-            "--si",
-            preparar_fn=self.preparar_ok,
-            ejecutar_fn=ejecutar_falso,
-            servicios_fn=lambda **_kw: None,
-        )
-        self.assertEqual(codigo, 0)
-        self.assertEqual(datos["fase"], "migrada")
-        self.assertEqual(recibido["sha_origen"], "a" * 40)
-        self.assertEqual(recibido["plan"], plan_falso())
-        self.assertTrue(recibido["permitir_efectos"])
-        self.assertRegex(recibido["id_"], r"^[0-9a-f]{32}$")
-        self.assertEqual(datos["id"], recibido["id_"])
-        self.assertEqual(datos["identidad"], plan_falso().identidad_generacion)
+        self.assertEqual(datos["motivo"], "barrera_no_acreditada")
+        self.assertEqual(llamadas, [])
 
 
 if __name__ == "__main__":

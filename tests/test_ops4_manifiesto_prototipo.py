@@ -73,6 +73,34 @@ def test_construir_rechaza_alteraciones(cambio: str) -> None:
         serializar_manifiesto(manifiesto)
 
 
+@pytest.mark.parametrize("cambio", ["version", "origen", "render", "artefactos", "extra"])
+def test_lector_completo_rechaza_estructura_invalida_con_digest_coincidente(
+    cambio: str,
+) -> None:
+    manifiesto = crear()
+    if cambio == "version":
+        manifiesto["version"] = 1
+    elif cambio == "origen":
+        manifiesto["origen"] = "invalido"
+    elif cambio == "render":
+        manifiesto["render"]["repo"] = "/tmp/%n"
+    elif cambio == "artefactos":
+        manifiesto["artefactos"].pop()
+    else:
+        manifiesto["extra"] = True
+    datos = json.dumps(manifiesto).encode("utf-8")
+    with pytest.raises(ValueError):
+        cargar_manifiesto_completo(datos, digest_manifiesto(datos))
+
+
+@pytest.mark.parametrize("ruta", ["/tmp/%n", "/tmp/a b", "/tmp/a\rb", "/tmp/../b", "//tmp/b"])
+def test_manifiesto_rechaza_rutas_no_representables(ruta: str) -> None:
+    for clave in ("repo", "data_dir", "backup_dir"):
+        perfil = {**RENDER, clave: ruta}
+        with pytest.raises(ValueError, match="ruta de render"):
+            crear(render=perfil)
+
+
 def test_digest_aprobado_obliga_a_los_bytes_exactos() -> None:
     datos, digest = aprobado(crear())
     assert cargar_manifiesto(datos, digest)

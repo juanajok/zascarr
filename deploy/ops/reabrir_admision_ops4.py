@@ -1,10 +1,9 @@
 #!/usr/bin/python3 -I
-"""Reabre a mano una admisión OPS4 cerrada por una migración interrumpida.
+"""Diagnóstico del cierre de admisión OPS4; reapertura con efectos desactivada.
 
-Comando de operador, solo root y nunca automático. Toma el cerrojo de
-operaciones y el de admisión (permitiendo el cierre), valida el `id` contra el
-marcador durable y, solo con `--si`, lo retira. `--seco` no retira el marcador.
-No actualiza, no restaura y no toca la app.
+Comando de operador, solo root y nunca automático. `--seco` toma los cerrojos
+existentes o los crea y valida el marcador sin retirarlo. `--si` se rechaza
+mientras no haya una recuperación de migración aprobada.
 """
 from __future__ import annotations
 
@@ -207,6 +206,10 @@ def main(
         return _emitir(77, "rechazado", "root", None)
     if _ID.fullmatch(args.id) is None:
         return _emitir(64, "rechazado", "uso", None)
+    if args.si:
+        # Una instalación interrumpida puede estar mezclada: no retirar D3
+        # hasta disponer de una recuperación acreditada y revisada.
+        return _emitir(70, "rechazado", "reapertura_no_disponible", args.id)
     rutas = _rutas(datos_entorno)
     if rutas is None:
         return _emitir(64, "rechazado", "uso", None)

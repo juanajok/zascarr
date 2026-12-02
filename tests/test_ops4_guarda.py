@@ -22,6 +22,24 @@ def test_instala_guarda_en_cada_unidad(tmp_path) -> None:
         assert os.stat(ruta).st_mode & 0o777 == 0o644
 
 
+@pytest.mark.parametrize("marcador", [
+    "relativo", "/ruta con espacios/marcador", "/ruta/%n/marcador",
+    "/ruta/\nConditionPathExists=/otro", "/ruta/../otro", "/ruta//otro",
+    "//ruta/marcador", "/ruta/\\\\escape", "/ruta/ñ", "/",
+])
+def test_rechaza_ruta_no_representable_sin_crear_drop_in(tmp_path, marcador) -> None:
+    informe = guarda_ops4.instalar(
+        base=str(tmp_path), marcador=marcador, unidades=("uno.service",),
+        uid=os.geteuid(), gid=os.getegid(),
+    )
+    assert informe == guarda_ops4.Informe(False, "instalacion")
+    assert not (tmp_path / "uno.service.d").exists()
+    assert not guarda_ops4.verificar(
+        lambda _args: (0, ""), base=str(tmp_path), marcador=marcador,
+        unidades=("uno.service",),
+    )
+
+
 def test_verificar_plantilla_usa_cat(tmp_path) -> None:
     base = str(tmp_path)
     guarda_ops4.instalar(
@@ -56,6 +74,45 @@ def test_verificar_exige_drop_in_cargado(tmp_path) -> None:
     )
     assert not guarda_ops4.verificar(
         lambda _args: (1, ""), base=base, unidades=("uno.service",),
+    )
+
+
+@pytest.mark.parametrize("unidad", ["uno.service", "plantilla@.service"])
+def test_verificar_rechaza_ruta_que_solo_contiene_la_esperada(tmp_path, unidad) -> None:
+    assert guarda_ops4.instalar(
+        base=str(tmp_path), unidades=(unidad,), uid=os.geteuid(), gid=os.getegid(),
+    ).ok
+    ruta = tmp_path / f"{unidad}.d" / guarda_ops4.NOMBRE
+    prefijo = "# " if "@" in unidad else ""
+    for salida in (f"{prefijo}{ruta}.otro\n", f"{prefijo}/otro{ruta}\n"):
+        assert not guarda_ops4.verificar(
+            lambda _args, salida=salida: (0, salida), base=str(tmp_path), unidades=(unidad,),
+        )
+
+
+@pytest.mark.parametrize("unidad", ["uno.service", "plantilla@.service"])
+def test_verificar_rechaza_contenido_alterado_aunque_systemd_indique_la_ruta(
+    tmp_path, unidad: str,
+) -> None:
+    marcador = "/datos/admision-cerrada.json"
+    assert guarda_ops4.instalar(
+        base=str(tmp_path), marcador=marcador, unidades=(unidad,),
+        uid=os.geteuid(), gid=os.getegid(),
+    ).ok
+    ruta = tmp_path / f"{unidad}.d" / guarda_ops4.NOMBRE
+    prefijo = "# " if "@" in unidad else ""
+    ejecutar = lambda _args: (0, f"{prefijo}{ruta}\n")  # noqa: E731
+    assert guarda_ops4.verificar(
+        ejecutar, base=str(tmp_path), marcador=marcador, unidades=(unidad,),
+    )
+    for contenido in (b"", b"[Unit]\nConditionPathExists=!/otro\n"):
+        ruta.write_bytes(contenido)
+        assert not guarda_ops4.verificar(
+            ejecutar, base=str(tmp_path), marcador=marcador, unidades=(unidad,),
+        )
+    ruta.unlink()
+    assert not guarda_ops4.verificar(
+        ejecutar, base=str(tmp_path), marcador=marcador, unidades=(unidad,),
     )
 
 

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import re
 import stat
 
 try:  # importado como paquete (pruebas, `python -m`)
@@ -44,6 +45,13 @@ class Informe:
 
 def contenido(marcador: str = MARCADOR) -> bytes:
     """Drop-in que condiciona el arranque a que no exista el marcador."""
+    if (
+        not isinstance(marcador, str)
+        or re.fullmatch(r"/[A-Za-z0-9_./-]+", marcador) is None
+        or marcador.startswith("//")
+        or os.path.normpath(marcador) != marcador
+    ):
+        raise ValueError("ruta de marcador no representable en systemd")
     return f"[Unit]\nConditionPathExists=!{marcador}\n".encode("ascii")
 
 
@@ -65,8 +73,8 @@ def instalar(
     unidades: tuple[str, ...] = UNIDADES, uid: int = 0, gid: int = 0,
 ) -> Informe:
     """Crea el drop-in en cada unidad y comprueba bytes, modo y dueño."""
-    datos = contenido(marcador)
     try:
+        datos = contenido(marcador)
         for unidad in unidades:
             directorio = _directorio(base, unidad, uid)
             resultado = sustituir_fichero(
@@ -101,7 +109,7 @@ def verificar(
             with open(ruta, "rb") as stream:
                 if stream.read() != contenido(marcador):
                     return False
-        except OSError:
+        except (OSError, ValueError):
             return False
         try:
             if "@" in unidad:
@@ -112,6 +120,11 @@ def verificar(
                 )
         except Exception:  # noqa: BLE001
             return False
-        if codigo != 0 or ruta not in salida:
+        if codigo != 0 or not isinstance(salida, str):
+            return False
+        encontrada = (
+            f"# {ruta}" in salida.splitlines() if "@" in unidad else ruta in salida.split()
+        )
+        if not encontrada:
             return False
     return True

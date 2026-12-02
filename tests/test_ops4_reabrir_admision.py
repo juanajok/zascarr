@@ -59,27 +59,30 @@ class ReabrirAdmisionTest(unittest.TestCase):
     def marcador(self) -> Path:
         return self.ops4 / admision.NOMBRE_MARCADOR
 
-    def test_seco_no_retira_y_si_retira(self) -> None:
+    def test_si_bloqueado_no_retira_ni_toma_cerrojo(self) -> None:
         self.escribir()
+        antes = self.marcador().read_bytes()
+        codigo, datos, _ = self.ejecutar("--id", self.id, "--si")
+        self.assertEqual(codigo, 70)
+        self.assertEqual(datos["resultado"], "rechazado")
+        self.assertEqual(datos["motivo"], "reapertura_no_disponible")
+        self.assertEqual(self.marcador().read_bytes(), antes)
+        self.assertFalse(self.lock.exists())
         codigo, datos, _ = self.ejecutar("--id", self.id, "--seco")
         self.assertEqual(codigo, 0)
         self.assertEqual(datos["resultado"], "seco")
         self.assertTrue(self.marcador().exists())
-        codigo, datos, _ = self.ejecutar("--id", self.id, "--si")
-        self.assertEqual(codigo, 0)
-        self.assertEqual(datos["resultado"], "hecho")
-        self.assertFalse(self.marcador().exists())
 
     def test_id_ajeno_no_retira(self) -> None:
         self.escribir()
-        codigo, datos, _ = self.ejecutar("--id", "b" * 32, "--si")
+        codigo, datos, _ = self.ejecutar("--id", "b" * 32, "--seco")
         self.assertEqual(codigo, 65)
         self.assertEqual(datos["resultado"], "rechazado")
         self.assertTrue(self.marcador().exists())
         self.assertEqual(datos["motivo"], "ajeno")
 
     def test_sin_marcador_rechaza(self) -> None:
-        codigo, datos, _ = self.ejecutar("--id", self.id, "--si")
+        codigo, datos, _ = self.ejecutar("--id", self.id, "--seco")
         self.assertEqual(codigo, 65)
         self.assertEqual(datos["motivo"], "ausente")
         self.assertFalse(self.marcador().exists())
@@ -88,7 +91,7 @@ class ReabrirAdmisionTest(unittest.TestCase):
         fd = os.open(self.lock, os.O_RDWR | os.O_CREAT, 0o600)
         self.addCleanup(os.close, fd)
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        codigo, datos, _ = self.ejecutar("--id", self.id, "--si")
+        codigo, datos, _ = self.ejecutar("--id", self.id, "--seco")
         self.assertEqual(codigo, 75)
         self.assertEqual(datos["motivo"], "cerrojo")
 
@@ -116,7 +119,7 @@ class ReabrirAdmisionTest(unittest.TestCase):
     def test_marcador_corrupto_no_se_retira(self) -> None:
         self.marcador().write_bytes(b"{")
         os.chmod(self.marcador(), 0o600)
-        codigo, datos, _ = self.ejecutar("--id", self.id, "--si")
+        codigo, datos, _ = self.ejecutar("--id", self.id, "--seco")
         self.assertEqual(codigo, 65)
         self.assertEqual(datos["motivo"], "marcador")
         self.assertTrue(self.marcador().exists())

@@ -6,6 +6,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from deploy.ops import admision_ops4 as admision
 from deploy.ops import archivar_ops4 as archivar
@@ -54,6 +55,18 @@ class ArchivarTest(unittest.TestCase):
         self.assertEqual(self.archivar(), archivar.Informe(True, "ok"))
         self.assertFalse((self.ops4 / migracion.NOMBRE).exists())
         self.assertTrue((self.ops4 / f"migracion-{ID}.json").exists())
+
+    def test_lee_d5_y_d3_desde_el_mismo_directorio_abierto(self) -> None:
+        self.escribir()
+        original_d5 = migracion.leer_fd
+        original_d3 = admision.leer_cierre_durable
+        with (
+            patch.object(migracion, "leer", side_effect=AssertionError("reabre ruta")),
+            patch.object(migracion, "leer_fd", wraps=original_d5) as leer_d5,
+            patch.object(admision, "leer_cierre_durable", wraps=original_d3) as leer_d3,
+        ):
+            self.assertEqual(self.archivar(), archivar.Informe(True, "ok"))
+        self.assertEqual(leer_d5.call_args.args[0], leer_d3.call_args.args[0])
 
     def test_archiva_registro_v2(self) -> None:
         generacion = migracion.construir_v2(
@@ -114,6 +127,22 @@ class ArchivarTest(unittest.TestCase):
         )
         self.assertTrue((self.ops4 / migracion.NOMBRE).exists())
 
+    def test_archivo_requiere_comprobacion_de_estado_fiable(self) -> None:
+        self.escribir()
+
+        def falla():
+            raise OSError("systemd inaccesible")
+
+        for verificar in (None, True, falla, lambda: object()):
+            with self.subTest(verificar=verificar):
+                informe = archivar.archivar(
+                    ops4_dir=str(self.ops4), id_esperado=ID,
+                    uid=self.uid, gid=self.gid, verificar_estado=verificar,
+                )
+                self.assertEqual(informe, archivar.Informe(False, "estado"))
+                self.assertTrue((self.ops4 / migracion.NOMBRE).exists())
+                self.assertFalse((self.ops4 / f"migracion-{ID}.json").exists())
+
     def test_archivo_previo_no_se_sobrescribe(self) -> None:
         self.escribir()
         (self.ops4 / f"migracion-{ID}.json").write_text("previo")
@@ -122,6 +151,17 @@ class ArchivarTest(unittest.TestCase):
             self.archivar(), archivar.Informe(False, "existe")
         )
         self.assertTrue((self.ops4 / migracion.NOMBRE).exists())
+
+    def test_directorio_con_grupo_distinto_no_archiva(self) -> None:
+        self.escribir()
+        informe = archivar.archivar(
+            ops4_dir=str(self.ops4), id_esperado=ID,
+            uid=self.uid, gid=self.gid + 1,
+            verificar_estado=lambda: verificacion.Informe(True, "ok"),
+        )
+        self.assertEqual(informe, archivar.Informe(False, "directorio"))
+        self.assertTrue((self.ops4 / migracion.NOMBRE).exists())
+        self.assertFalse((self.ops4 / f"migracion-{ID}.json").exists())
 
     def test_directorio_no_acreditado(self) -> None:
         os.chmod(self.ops4, 0o755)

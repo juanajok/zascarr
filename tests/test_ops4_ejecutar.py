@@ -119,8 +119,12 @@ def servicios(falso: Falso, b1=None, revalidar=None) -> ejecutor.Servicios:
         daemon_reload=falso.daemon_reload,
         leer_origen=falso.leer_origen,
         ahora=falso.ahora,
-        leer_estado_b1=b1,
-        revalidar_cerrojos=revalidar,
+        leer_estado_b1=b1 if b1 is not None else lambda: None,
+        revalidar_cerrojos=revalidar if revalidar is not None else lambda: None,
+        leer_registro=lambda _fd: None,
+        instalar_guarda=lambda: type("G", (), {"ok": True})(),
+        verificar_guarda=lambda: True,
+        verificar_origen=lambda: True,
     )
 
 
@@ -144,6 +148,28 @@ class EjecutarTest(unittest.TestCase):
         self.assertEqual(falso.registros, [])
         self.assertEqual(falso.cierres, [])
 
+    def test_rechaza_controles_ausentes_antes_de_cualquier_efecto(self) -> None:
+        for nombre in (
+            "leer_estado_b1", "revalidar_cerrojos", "leer_registro",
+            "instalar_guarda", "verificar_guarda", "verificar_origen",
+        ):
+            for valor in (None, True, "control"):
+                with self.subTest(control=nombre, valor=valor):
+                    falso = Falso()
+                    svc = replace(servicios(falso), **{nombre: valor})
+                    salida = ejecutar(falso, svc=svc)
+                    self.assertEqual(
+                        salida, ejecutor.Salida(70, "rechazado", "controles", "preparada"),
+                    )
+                    self.assertEqual(falso.llamadas, [])
+                    self.assertEqual(falso.cierres, [])
+                    self.assertEqual(falso.registros, [])
+                    seco = ejecutar(falso, svc=svc, permitir_efectos=False)
+                    self.assertEqual(seco, ejecutor.Salida(0, "seco", "ok", "preparada"))
+                    self.assertEqual(falso.llamadas, [])
+                    self.assertEqual(falso.cierres, [])
+                    self.assertEqual(falso.registros, [])
+
     def test_exito_completo(self) -> None:
         falso = Falso()
         salida = ejecutar(falso)
@@ -156,6 +182,39 @@ class EjecutarTest(unittest.TestCase):
         self.assertEqual(falso.liberados, ["admision", "ops"])
         self.assertEqual(falso.sustituciones, 1)
         self.assertEqual(falso.llamadas[-2:], ["reload", "verificar"])
+
+    def test_fallo_publicacion_final_no_afirma_fase_persistida(self) -> None:
+        falso = Falso()
+
+        def escribir(_dir, datos, **_kw):
+            if datos["fase"] == "migrada":
+                raise OSError("resultado durable desconocido")
+            return falso.escribir_registro(_dir, datos, **_kw)
+
+        salida = ejecutar(falso, svc=replace(servicios(falso), escribir_registro=escribir))
+        self.assertEqual(salida, ejecutor.Salida(70, "incierta", "registro", None))
+        self.assertEqual(falso.registros[-1], "verificando")
+        self.assertEqual(falso.cierres, ["escribir", "retirar"])
+        self.assertEqual(falso.liberados, ["admision", "ops"])
+
+    def test_fallo_al_anotar_incierta_no_afirma_fase_persistida(self) -> None:
+        for modo in ("error", "excepcion"):
+            with self.subTest(modo=modo):
+                falso = Falso(neutralizar=True)
+
+                def escribir(_dir, datos, modo=modo, falso=falso, **_kw):
+                    if datos["fase"] == "incierta":
+                        if modo == "excepcion":
+                            raise OSError("resultado durable desconocido")
+                        return "invalido"
+                    return falso.escribir_registro(_dir, datos, **_kw)
+
+                svc = replace(servicios(falso), escribir_registro=escribir)
+                salida = ejecutar(falso, svc=svc)
+                self.assertEqual(salida, ejecutor.Salida(70, "incierta", "identidad", None))
+                self.assertEqual(falso.registros[-1], "neutralizando")
+                self.assertEqual(falso.cierres, ["escribir"])
+                self.assertEqual(falso.liberados, ["admision", "ops"])
 
     def test_ops_ocupado(self) -> None:
         falso = Falso(ops=True)
@@ -182,8 +241,49 @@ class EjecutarTest(unittest.TestCase):
         )
         salida = ejecutar(falso, svc=svc)
         self.assertEqual(salida.codigo, 0)
-        self.assertEqual(orden, ["instalar", "verificar"])
+        self.assertEqual(orden, ["instalar", "verificar", "verificar"])
         self.assertGreaterEqual(falso.sustituciones, 1)
+
+    def test_reload_fallido_antes_de_d3_no_publica_cierre(self) -> None:
+        falso = Falso(reload=True)
+        verificaciones = []
+        svc = replace(
+            servicios(falso),
+            instalar_guarda=lambda: type("G", (), {"ok": True})(),
+            verificar_guarda=lambda: verificaciones.append(True) or True,
+        )
+        salida = ejecutar(falso, svc=svc)
+        self.assertEqual(salida, ejecutor.Salida(70, "incierta", "guarda", "preparada"))
+        self.assertEqual(falso.cierres, [])
+        self.assertEqual(falso.registros, [])
+        self.assertEqual(falso.sustituciones, 0)
+        self.assertEqual(verificaciones, [])
+        self.assertEqual(falso.liberados, ["admision", "ops"])
+
+    def test_guarda_falla_tras_reload_conserva_cierre(self) -> None:
+        for falla_con_excepcion in (False, True):
+            with self.subTest(excepcion=falla_con_excepcion):
+                falso = Falso()
+                llamadas = iter((True, False))
+
+                def verificar(llamadas=llamadas, falla_con_excepcion=falla_con_excepcion):
+                    resultado = next(llamadas)
+                    if not resultado and falla_con_excepcion:
+                        raise OSError("guarda ilegible")
+                    return resultado
+
+                svc = replace(
+                    servicios(falso),
+                    instalar_guarda=lambda: type("G", (), {"ok": True})(),
+                    verificar_guarda=verificar,
+                )
+                salida = ejecutar(falso, svc=svc)
+                self.assertEqual(salida.codigo, 70)
+                self.assertEqual(salida.motivo, "guarda")
+                self.assertEqual(falso.cierres, ["escribir"])
+                self.assertEqual(falso.registros[-1], "incierta")
+                self.assertIn("reload", falso.llamadas)
+                self.assertNotIn("verificar", falso.llamadas)
 
     def test_fallo_de_guarda_deja_incierta_sin_sustituir(self) -> None:
         falso = Falso()
@@ -218,6 +318,30 @@ class EjecutarTest(unittest.TestCase):
         self.assertEqual(falso.cierres, [])
         self.assertEqual(falso.registros, [])
 
+    def test_rechazos_tempranos_cierran_descriptor_de_directorio(self) -> None:
+        for caso in ("origen", "registro", "guarda"):
+            with self.subTest(caso=caso):
+                falso = Falso()
+                descriptores = []
+
+                def abrir(ruta, falso=falso, descriptores=descriptores):
+                    descriptor = falso.abrir_dir(ruta)
+                    descriptores.append(descriptor)
+                    return descriptor
+
+                svc = replace(servicios(falso), abrir_dir=abrir)
+                if caso == "origen":
+                    svc = replace(svc, verificar_origen=lambda: False)
+                elif caso == "registro":
+                    svc = replace(svc, leer_registro=lambda _fd: {"fase": "migrada"})
+                else:
+                    svc = replace(svc, instalar_guarda=lambda: None)
+                self.assertNotEqual(ejecutar(falso, svc=svc).codigo, 0)
+                self.assertEqual(len(descriptores), 1)
+                with self.assertRaises(OSError):
+                    os.fstat(descriptores[0])
+                self.assertEqual(falso.liberados, ["admision", "ops"])
+
     def test_registro_aparece_bajo_cerrojos_no_migra(self) -> None:
         falso = Falso()
         svc = replace(
@@ -251,7 +375,7 @@ class EjecutarTest(unittest.TestCase):
         self.assertEqual(salida.codigo, 70)
         self.assertEqual(falso.sustituciones, 1)
         self.assertEqual(falso.registros[-1], "incierta")
-        self.assertNotIn("reload", falso.llamadas)
+        self.assertEqual(falso.llamadas.count("reload"), 1)
 
     def test_sustituir_lanza_deja_incierta(self) -> None:
         falso = Falso(sustituir_excepcion=True)
@@ -259,7 +383,7 @@ class EjecutarTest(unittest.TestCase):
         self.assertEqual(salida.codigo, 70)
         self.assertEqual(salida.motivo, "sustitucion")
         self.assertEqual(falso.registros[-1], "incierta")
-        self.assertNotIn("reload", falso.llamadas)
+        self.assertEqual(falso.llamadas.count("reload"), 1)
 
     def test_cerrojo_reemplazado_aborta(self) -> None:
         falso = Falso()

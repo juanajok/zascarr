@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # instalar_actualizacion_ops4.sh — provisiona OPS4 sin habilitarlo por defecto.
 #
-# Crea clave dedicada y registro durable, copia auxiliar/módulos/unidades y,
-# solo con --activar, habilita el socket. No cambia la UI ni la bandera
-# OPS4_ACTUALIZACION_HABILITADA. Con --dry-run no escribe; --quitar retira
-# unidades y binarios, conservando clave/datos salvo --borrar-clave.
+# Crea clave dedicada y registro durable, copia auxiliar/módulos/unidades.
+# --activar está desactivado; no cambia la UI ni su bandera. Con --dry-run
+# no escribe; --quitar con efectos está desactivado hasta aprobar un protocolo
+# de retirada segura.
 set -euo pipefail
+# Los rangos de las validaciones deben ser ASCII, independientemente del locale.
+export LC_ALL=C
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -32,6 +34,20 @@ if [[ -z "${GRUPO}" ]] || ! getent group "${GRUPO}" >/dev/null 2>&1; then
 fi
 if [[ "${DATA_DIR}${REPO_DIR}${BACKUP_DIR}" == *[[:space:]]* ]]; then
     echo "Las rutas de datos, repo y copias no pueden contener espacios ni saltos de línea." >&2
+    exit 1
+fi
+# Estos valores se interpolan literalmente en unidades systemd; restringirlos
+# evita inyectar separadores, escapes o especificadores como %n.
+for ruta in "${DATA_DIR}" "${REPO_DIR}" "${BACKUP_DIR}"; do
+    if [[ ! "${ruta}" =~ ^/[A-Za-z0-9_./-]+$ || "${ruta}" == *//* || \
+          "${ruta}" == */./* || "${ruta}" == */../* || \
+          "${ruta}" == */. || "${ruta}" == */.. || "${ruta}" == */ ]]; then
+        echo "Las rutas deben ser absolutas, normalizadas y aptas para systemd." >&2
+        exit 1
+    fi
+done
+if [[ ! "${GRUPO}" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]]; then
+    echo "El grupo no se puede interpolar de forma segura en systemd." >&2
     exit 1
 fi
 if [[ "${ZASCARR_PRUEBAS:-}" == "1" ]]; then
@@ -66,8 +82,24 @@ for arg in "$@"; do
         *) echo "Opción desconocida: ${arg}" >&2; exit 2 ;;
     esac
 done
+if (( ACTIVAR )); then
+    echo "--activar no está disponible: OPS4 aún no tiene aprobación operativa." >&2
+    exit 1
+fi
+if (( SOLO_MIGRADOR )); then
+    echo "--solo-migrador no está disponible: puede sobrescribir módulos de una generación existente." >&2
+    exit 1
+fi
 if (( BORRAR_CLAVE )) && (( ! QUITAR )); then
     echo "--borrar-clave solo se usa con --quitar." >&2; exit 2
+fi
+if (( SIN_SYSTEMD && ! DRY_RUN )) && [[ "${ZASCARR_PRUEBAS:-}" != "1" ]]; then
+    echo "--sin-systemd solo se permite para pruebas aisladas o simulación." >&2
+    exit 1
+fi
+if (( QUITAR && ! DRY_RUN )); then
+    echo "--quitar no está disponible: no hay retirada concurrente segura aprobada." >&2
+    exit 1
 fi
 if (( ! DRY_RUN )) && [[ "${ZASCARR_PRUEBAS:-}" != "1" ]]; then
     [[ "$(id -u)" -eq 0 ]] || { echo "Ejecútalo con sudo." >&2; exit 1; }
@@ -87,7 +119,7 @@ run() {
 sustituir() {
     shopt -u patsub_replacement 2>/dev/null || true
     local texto
-    texto="$(cat "$1"; printf x)"
+    texto="$(cat "$1" && printf x)" || return 1
     texto="${texto%x}"
     texto="${texto//@ZASCARR_DATA_DIR@/${DATA_DIR}}"
     texto="${texto//@GRUPO@/${GRUPO}}"
@@ -98,9 +130,19 @@ sustituir() {
     fi
     printf '%s' "${texto}"
 }
-copiar() {
+copiar() (
     local origen="$1" destino="$2" modo="$3" tmp
+    if (( DRY_RUN )); then
+        if [[ "${origen}" == *.service || "${origen}" == *.socket ]]; then
+            sustituir "${origen}" >/dev/null
+        else
+            [[ -f "${origen}" && -r "${origen}" ]] || return 1
+        fi
+        run install -D -m "${modo}" "${origen}" "${destino}"
+        return
+    fi
     tmp="$(mktemp)"
+    trap 'rm -f -- "${tmp}"' EXIT
     if [[ "${origen}" == *.service || "${origen}" == *.socket ]]; then
         sustituir "${origen}" > "${tmp}"
     else
@@ -108,7 +150,7 @@ copiar() {
     fi
     run install -D -m "${modo}" "${tmp}" "${destino}"
     rm -f "${tmp}"
-}
+)
 crear_dirs() {
     local d
     for d in "${DATA_DIR}/update-home" "${DATA_DIR}/update-docker"; do
@@ -142,18 +184,26 @@ crear_dirs() {
         chown "root:${GRUPO}" "${OPS_DIR}"
     fi
 }
-crear_clave() {
+crear_clave() (
     local key="${OPS_DIR}/actualizar.key" tmp
-    if [[ -f "${key}" ]]; then say "Clave existente: se conserva."; return; fi
+    if [[ -e "${key}" || -L "${key}" ]]; then
+        echo "Hay una clave OPS4 previa; no se acredita ni se modifica en bootstrap." >&2
+        return 1
+    fi
     if (( DRY_RUN )); then say "[dry-run] crear ${key} (0440 root:${GRUPO})"; return; fi
     tmp="$(umask 077; mktemp "${OPS_DIR}/.actualizar.key.XXXXXX")"
+    trap 'rm -f -- "${tmp}"' EXIT
     python3 -c 'import secrets; print(secrets.token_hex(32))' > "${tmp}"
     chmod 0440 "${tmp}"
     if [[ "${ZASCARR_PRUEBAS:-}" != "1" ]]; then chown "root:${GRUPO}" "${tmp}"; fi
-    mv -n "${tmp}" "${key}"
+    if ! ln -T -- "${tmp}" "${key}"; then
+        rm -f "${tmp}"
+        echo "No se pudo publicar la clave nueva sin reemplazar otra existente." >&2
+        return 1
+    fi
     rm -f "${tmp}"
     say "Clave de actualización creada."
-}
+)
 
 # La retirada tampoco puede ejecutarse con unidades o trabajos vivos.
 if (( ! DRY_RUN && ! SIN_SYSTEMD )); then
@@ -178,6 +228,14 @@ if (( ! DRY_RUN && ! SIN_SYSTEMD )); then
 fi
 
 if (( QUITAR )); then
+    # No destruir evidencia ni abrir la admisión en una migración pendiente.
+    # También se rechazan enlaces simbólicos, incluso si su destino no existe.
+    if [[ -e "${OPS4_DIR}/migracion.json" || -L "${OPS4_DIR}/migracion.json" || \
+          -e "${OPS4_DIR}/admision-cerrada.json" || -L "${OPS4_DIR}/admision-cerrada.json" ]]; then
+        echo "Hay estado de migración o admisión cerrada; no se retira OPS4." >&2
+        echo "Conserva el estado y consulta el procedimiento de recuperación." >&2
+        exit 1
+    fi
     say "Retirando OPS4..."
     if (( ! SIN_SYSTEMD )); then
         run systemctl disable --now zascarr-actualizar.socket 2>/dev/null || true
@@ -219,10 +277,9 @@ if (( QUITAR )); then
         "${DEST_LIB}/archivar_ops4.py"
     for sufijo in zascarr-actualizar.service zascarr-actualizar.socket \
                    zascarr-actualizar@.service zascarr-actualizar-trabajo@.service; do
-        rm -f "${DEST_UNITS}/${sufijo}.d/zz-ops4-guarda.conf"
-        rmdir "${DEST_UNITS}/${sufijo}.d" 2>/dev/null || true
+        run rm -f "${DEST_UNITS}/${sufijo}.d/zz-ops4-guarda.conf"
+        run rmdir "${DEST_UNITS}/${sufijo}.d" 2>/dev/null || true
     done
-    run rm -f "${OPS4_DIR}/migracion.json" "${OPS4_DIR}/admision-cerrada.json"
     if (( ! SIN_SYSTEMD )); then run systemctl daemon-reload || true; fi
     if (( BORRAR_CLAVE )); then run rm -f "${OPS_DIR}/actualizar.key"; say "Clave borrada."; else
         say "Se conserva ${OPS_DIR}/actualizar.key."
@@ -258,33 +315,54 @@ fi
 say "Repo: ${REPO_DIR}"
 say "Datos OPS4: ${OPS4_DIR}"
 say "Socket auxiliar: ${OPS_DIR}/actualizar.sock"
-if (( SOLO_MIGRADOR )); then
-    run install -d -m 0755 "${DEST_LIB}" "${DEST_SBIN}"
-    copiar "${REPO_DIR}/deploy/ops/zascarr_migrar_ops4.py" \
-        "${DEST_LIB}/zascarr-migrar-ops4" 0755
-    for modulo in "${MODULOS[@]}"; do
-        copiar "${REPO_DIR}/deploy/ops/${modulo}" "${DEST_LIB}/${modulo}" 0644
-    done
-    run ln -sfn "${DEST_LIB}/zascarr-migrar-ops4" "${DEST_SBIN}/zascarr-migrar-ops4"
-    say "Migrador instalado sin tocar artefactos, unidades ni estado."
-    exit 0
-fi
-if [[ -e "${DEST_UNITS}/zascarr-actualizar.service" || -e "${DEST_AUX}" ]]; then
-    echo "Ya hay una generación OPS4 instalada (A o B)." >&2
-    echo "Para entregar el migrador sin tocar artefactos: --solo-migrador." >&2
-    exit 1
-fi
+# Un bootstrap no debe reemplazar ni siquiera una instalación parcial.
+DESTINOS_EXISTENTES=(
+    "${DEST_AUX}" "${DEST_TMPFILES}/zascarr-ops.conf"
+    "${DEST_UNITS}/zascarr-actualizar.service"
+    "${DEST_UNITS}/zascarr-actualizar.socket"
+    "${DEST_UNITS}/zascarr-actualizar@.service"
+    "${DEST_UNITS}/zascarr-actualizar-trabajo@.service"
+    "${DEST_LIB}/zascarr-estado-actualizar-ops4"
+    "${DEST_LIB}/zascarr-actualizar-entrada"
+    "${DEST_LIB}/zascarr-reconciliar-reserva-ops4"
+    "${DEST_LIB}/zascarr-reabrir-admision-ops4"
+    "${DEST_LIB}/zascarr-migrar-ops4"
+    "${DEST_SBIN}/zascarr-reconciliar-reserva-ops4"
+    "${DEST_SBIN}/zascarr-reabrir-admision-ops4"
+    "${DEST_SBIN}/zascarr-migrar-ops4"
+)
+for modulo in "${MODULOS[@]}"; do
+    DESTINOS_EXISTENTES+=("${DEST_LIB}/${modulo}")
+done
+for destino in "${DESTINOS_EXISTENTES[@]}"; do
+    if [[ -e "${destino}" || -L "${destino}" ]]; then
+        echo "Ya hay una generación OPS4 instalada o parcial (A o B)." >&2
+        echo "No hay una vía de entrega del migrador aprobada todavía." >&2
+        exit 1
+    fi
+done
 
 if (( ! YES && ! DRY_RUN )); then
     read -r -p "¿Provisionar OPS4 (sin habilitar la UI)? [s/N] " respuesta
     [[ "${respuesta}" == "s" || "${respuesta}" == "S" ]] || { echo "Cancelado."; exit 1; }
 fi
 
-if [[ -e "${OPS4_DIR}/migracion.json" || -e "${OPS4_DIR}/admision-cerrada.json" ]]; then
+if [[ -e "${OPS4_DIR}/migracion.json" || -L "${OPS4_DIR}/migracion.json" || \
+      -e "${OPS4_DIR}/admision-cerrada.json" || -L "${OPS4_DIR}/admision-cerrada.json" ]]; then
     echo "Hay una generación OPS4 viva (D5 o D3); el instalador es solo bootstrap." >&2
-    echo "Usa el migrador OPS4 o retira OPS4 con --quitar antes de reinstalar." >&2
+    echo "Conserva el estado y consulta el procedimiento pendiente de revisión." >&2
     exit 1
 fi
+if [[ -e "${OPS_DIR}/actualizar.key" || -L "${OPS_DIR}/actualizar.key" ]]; then
+    echo "Hay una clave OPS4 previa; no se acredita ni se modifica en bootstrap." >&2
+    exit 1
+fi
+for directorio in "${OPS4_DIR}" "${DATA_DIR}/update-home" "${DATA_DIR}/update-docker"; do
+    if [[ -e "${directorio}" || -L "${directorio}" ]]; then
+        echo "Hay un directorio OPS4 previo; no se acredita ni se modifica en bootstrap." >&2
+        exit 1
+    fi
+done
 
 crear_dirs
 crear_clave
@@ -326,17 +404,11 @@ fi
 
 if (( ! SIN_SYSTEMD )); then
     run systemctl daemon-reload
-    if (( ACTIVAR )); then
-        run systemctl start zascarr-actualizar.socket
-        say "Socket iniciado (no persistente). La unidad fija puede ejecutar update.sh si recibe una petición válida."
-        say "La bandera de UI depende de OPS4_ACTUALIZACION_HABILITADA (por defecto false)."
-    else
-        say "Unidades instaladas, NO activadas. Usa --activar para iniciar el socket."
-    fi
+    say "Unidades instaladas, NO activadas. --activar está bloqueado."
 else
     say "Instalación de archivos completada; systemd omitido (--sin-systemd)."
 fi
 say "La bandera de UI es OPS4_ACTUALIZACION_HABILITADA (por defecto false)."
 say "Reconciliador manual de reservas (solo root, no automático): zascarr-reconciliar-reserva-ops4"
-say "Reapertura manual de la admisión (solo root, tras reconciliar): zascarr-reabrir-admision-ops4"
-say "Migrador OPS4 (solo root, sin unidad ni activación; probar en VM): zascarr-migrar-ops4"
+say "Diagnóstico de admisión: zascarr-reabrir-admision-ops4 --seco (--si bloqueado)."
+say "Migrador OPS4: migración nueva bloqueada hasta acreditar la barrera."

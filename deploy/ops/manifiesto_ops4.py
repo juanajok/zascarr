@@ -12,12 +12,14 @@ import re
 
 try:  # importado como paquete (pruebas, `python -m`)
     from .catalogo_ops4 import CATALOGO, DestinoAcreditado
+    from .render_ops4 import grupo_representable, ruta_representable
 except ImportError:  # instalado como script suelto
     import os
     import sys
 
     sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
     from catalogo_ops4 import CATALOGO, DestinoAcreditado
+    from render_ops4 import grupo_representable, ruta_representable
 
 CLAVES = frozenset({"version", "sha", "origen", "render", "artefactos"})
 CLAVES_ARTEFACTO = frozenset({"id", "modo", "sha256"})
@@ -63,14 +65,9 @@ def validar_render(perfil: object) -> dict[str, str]:
     if type(perfil) is not dict or set(perfil) != CLAVES_RENDER:
         raise ValueError("perfil de render inválido")
     for clave in ("repo", "data_dir", "backup_dir"):
-        valor = perfil[clave]
-        if not isinstance(valor, str) or not valor.startswith("/"):
+        if not ruta_representable(perfil[clave]):
             raise ValueError("ruta de render inválida")
-    grupo = perfil["grupo"]
-    if (
-        not isinstance(grupo, str) or not grupo.isascii()
-        or not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", grupo)
-    ):
+    if not grupo_representable(perfil["grupo"]):
         raise ValueError("grupo de render inválido")
     return dict(perfil)
 
@@ -165,6 +162,7 @@ def cargar_manifiesto_completo(
         raise ValueError("manifiesto ilegible") from exc
     if type(manifiesto) is not dict:
         raise ValueError("esquema del manifiesto inválido")
+    _validar_estructura(manifiesto, catalogo)
     return manifiesto
 
 

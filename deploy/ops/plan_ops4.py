@@ -1,8 +1,8 @@
 """Plan de sustitución de la migración OPS4: qué se reemplaza y qué no.
 
-No escribe, no para unidades y no ejecuta systemd. Excluye el shim de la
-unidad fija (M4 lo verifica por hash) y produce la identidad que el ejecutor
-compara antes y después.
+No escribe, no para unidades y no ejecuta systemd. Incluye la unidad fija en
+las sustituciones y produce la identidad que el ejecutor compara antes y
+después. El plan no acredita por sí solo la barrera efectiva de systemd.
 """
 from __future__ import annotations
 

@@ -44,15 +44,20 @@ def archivar(
     """Archiva el registro si es seguro; `verificar_estado` es inyectable."""
     if _ID.fullmatch(id_esperado) is None:
         raise ValueError("id inválido")
+    if not callable(verificar_estado):
+        return Informe(False, "estado")
     dir_fd = os.open(
         ops4_dir, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
     )
     try:
         info = os.fstat(dir_fd)
-        if info.st_uid != uid or stat.S_IMODE(info.st_mode) != 0o700:
+        if (
+            info.st_uid != uid or info.st_gid != gid
+            or stat.S_IMODE(info.st_mode) != 0o700
+        ):
             return Informe(False, "directorio")
         try:
-            registro = migracion_ops4.leer(ops4_dir, uid, gid)
+            registro = migracion_ops4.leer_fd(dir_fd, uid, gid)
         except (OSError, ValueError):
             return Informe(False, "registro")
         if registro is None:
@@ -69,10 +74,12 @@ def archivar(
                 return Informe(False, "marcador")
         except (OSError, ValueError):
             return Informe(False, "marcador")
-        if verificar_estado is not None:
+        try:
             estado = verificar_estado()
-            if not getattr(estado, "ok", False):
-                return Informe(False, "estado")
+        except Exception:  # noqa: BLE001 — no archivar sin evidencia
+            return Informe(False, "estado")
+        if getattr(estado, "ok", False) is not True:
+            return Informe(False, "estado")
         destino = f"migracion-{id_esperado}.json"
         try:
             os.stat(destino, dir_fd=dir_fd, follow_symlinks=False)

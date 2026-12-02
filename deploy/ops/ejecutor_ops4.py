@@ -84,7 +84,7 @@ class Salida:
     codigo: int
     resultado: str
     motivo: str
-    fase: str
+    fase: str | None
 
 
 @dataclass
@@ -121,7 +121,7 @@ def _registro(
     id_: str, fase: str, epoch: int, sha_origen: str, plan: Plan, motivo: str,
     sha256_manifiesto: str | None = None,
 ) -> dict:
-    """Registro v2; usa el digest aprobado o, en su defecto, el del plan."""
+    """Construye un registro v2 ligado al digest del manifiesto aprobado."""
     return construir_v2(
         identificador=id_,
         fase=fase,
@@ -151,6 +151,12 @@ def ejecutar(
     """Ejecuta M1–M8 con los servicios inyectados; `permitir_efectos=False` no escribe."""
     if not permitir_efectos:
         return Salida(0, "seco", "ok", "preparada")
+    controles = (
+        svc.leer_estado_b1, svc.revalidar_cerrojos, svc.leer_registro,
+        svc.instalar_guarda, svc.verificar_guarda, svc.verificar_origen,
+    )
+    if not all(callable(control) for control in controles):
+        return Salida(70, "rechazado", "controles", "preparada")
     if re.fullmatch(r"[0-9a-f]{64}", sha256_manifiesto or "") is None:
         return Salida(70, "incierto", "manifiesto", "preparada")
     if not re.fullmatch(r"[0-9a-f]{40}", sha_origen):
@@ -160,11 +166,7 @@ def ejecutar(
         return Salida(64, "rechazado", "id", "preparada")
     ahora = epoch if epoch is not None else svc.ahora()
     ruta_admision = os.path.join(ops4_dir, "admision.lock")
-    fase = "preparada"
-
     def anotar(nueva: str, motivo: str) -> bool:
-        nonlocal fase
-        fase = nueva
         try:
             return _ok(
                 svc.escribir_registro(
@@ -181,8 +183,8 @@ def ejecutar(
             return False
 
     def incierta(motivo: str) -> Salida:
-        anotar("incierta", motivo)
-        return Salida(70, "incierta", motivo, fase)
+        registrada = anotar("incierta", motivo)
+        return Salida(70, "incierta", motivo, "incierta" if registrada else None)
 
     try:
         fd_ops = svc.tomar_ops(ruta_cerrojo)
@@ -204,39 +206,48 @@ def ejecutar(
                 dir_fd = svc.abrir_dir(ops4_dir)
             except Exception:  # noqa: BLE001
                 return Salida(69, "rechazado", "directorio", "preparada")
-            if svc.verificar_origen is not None:
-                try:
-                    origen_ok = svc.verificar_origen()
-                except Exception:  # noqa: BLE001
-                    return Salida(65, "rechazado", "origen", "preparada")
-                if origen_ok is not True:
-                    return Salida(
-                        65, "rechazado", "origen_no_admitido", "preparada",
-                    )
-            if svc.leer_registro is not None:
-                try:
-                    previo = svc.leer_registro(dir_fd)
-                except Exception:  # noqa: BLE001 — no se migra sin evidencia
-                    return Salida(70, "incierto", "registro", "preparada")
-                if previo is not None:
-                    return Salida(70, "incierto", "reentrada", "preparada")
-            if svc.instalar_guarda is not None:
-                try:
-                    guarda = svc.instalar_guarda()
-                except Exception:  # noqa: BLE001
-                    return Salida(70, "incierta", "guarda", "preparada")
-                if not getattr(guarda, "ok", False):
-                    return Salida(70, "incierta", "guarda", "preparada")
-                try:
-                    svc.daemon_reload()
-                except Exception:  # noqa: BLE001
-                    return Salida(70, "incierta", "guarda", "preparada")
-                try:
-                    cargada = svc.verificar_guarda()
-                except Exception:  # noqa: BLE001
-                    cargada = False
-                if cargada is not True:
-                    return Salida(70, "incierta", "guarda", "preparada")
+            comprobaciones_ok = False
+            try:
+                if svc.verificar_origen is not None:
+                    try:
+                        origen_ok = svc.verificar_origen()
+                    except Exception:  # noqa: BLE001
+                        return Salida(65, "rechazado", "origen", "preparada")
+                    if origen_ok is not True:
+                        return Salida(
+                            65, "rechazado", "origen_no_admitido", "preparada",
+                        )
+                if svc.leer_registro is not None:
+                    try:
+                        previo = svc.leer_registro(dir_fd)
+                    except Exception:  # noqa: BLE001 — no se migra sin evidencia
+                        return Salida(70, "incierto", "registro", "preparada")
+                    if previo is not None:
+                        return Salida(70, "incierto", "reentrada", "preparada")
+                if svc.instalar_guarda is not None:
+                    try:
+                        guarda = svc.instalar_guarda()
+                    except Exception:  # noqa: BLE001
+                        return Salida(70, "incierta", "guarda", "preparada")
+                    if not getattr(guarda, "ok", False):
+                        return Salida(70, "incierta", "guarda", "preparada")
+                    try:
+                        codigo, _ = svc.daemon_reload()
+                    except Exception:  # noqa: BLE001
+                        return Salida(70, "incierta", "guarda", "preparada")
+                    if codigo != 0:
+                        return Salida(70, "incierta", "guarda", "preparada")
+                    try:
+                        cargada = svc.verificar_guarda()
+                    except Exception:  # noqa: BLE001
+                        cargada = False
+                    if cargada is not True:
+                        return Salida(70, "incierta", "guarda", "preparada")
+                comprobaciones_ok = True
+            finally:
+                if not comprobaciones_ok:
+                    with contextlib.suppress(OSError):
+                        os.close(dir_fd)
             try:
                 try:
                     cierre = svc.escribir_cierre(dir_fd, identificador, ahora)
@@ -318,6 +329,13 @@ def ejecutar(
                     return incierta("reload")
                 if codigo != 0:
                     return incierta("reload")
+                if svc.verificar_guarda is not None:
+                    try:
+                        guarda_cargada = svc.verificar_guarda()
+                    except Exception:  # noqa: BLE001
+                        return incierta("guarda")
+                    if guarda_cargada is not True:
+                        return incierta("guarda")
                 hashes = {SHIM_DESTINO: plan.shim}
                 hashes.update({s.destino: s.sha256 for s in plan.sustituciones})
                 try:
@@ -338,7 +356,9 @@ def ejecutar(
                 if not _ok(retirado):
                     return incierta("reapertura")
                 if not anotar("migrada", "ok"):
-                    return Salida(70, "incierta", "registro", "migrada")
+                    # La escritura pudo fallar antes o después de publicar: no
+                    # afirmamos qué fase quedó persistida en el disco.
+                    return Salida(70, "incierta", "registro", None)
                 return Salida(0, "hecho", "ok", "migrada")
             finally:
                 with contextlib.suppress(OSError):

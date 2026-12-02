@@ -43,6 +43,12 @@ class RenderTest(unittest.TestCase):
             with self.subTest(clave=clave), self.assertRaises(ValueError):
                 render.renderizar(b"x", valores)
 
+    def test_rutas_con_sintaxis_de_systemd_o_ambiguas_se_rechazan(self) -> None:
+        for clave in ("@REPO@", "@ZASCARR_DATA_DIR@", "@BACKUP_DIR@"):
+            for ruta in ("/tmp/%n", "/tmp/a b", "/tmp/a\\rb", "/tmp/../b", "//tmp/b"):
+                with self.subTest(clave=clave, ruta=ruta), self.assertRaises(ValueError):
+                    render.renderizar(b"x", {**VALORES, clave: ruta})
+
     def test_grupo_invalido_o_no_utf8(self) -> None:
         valores = dict(VALORES)
         valores["@GRUPO@"] = "dos palabras"
