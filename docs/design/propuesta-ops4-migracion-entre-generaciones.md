@@ -277,6 +277,22 @@ Propuesta:
    reentrada positiva bajo cerrojos en VM. El dictamen de SecOps se ata al SHA
    que incluya este cambio.
 
+## Ancla inmutable de los bytes (H3, pendiente)
+
+El CLI ya ejecuta Git con `fsmonitor`, hooks y configuración del sistema
+desactivados. Falta que los bytes planificados no dependan del árbol de trabajo:
+
+1. Tras verificar SHA y árbol limpio, extraer `git archive HEAD` a un
+   directorio temporal root `0700`, sin seguir enlaces.
+2. Planificar y sustituir desde ese snapshot; renderizar con los valores del
+   host, no con la ruta del snapshot.
+3. Borrar el snapshot al terminar, también en error.
+4. Prueba: modificar un artefacto tracked entre `git status` y la extracción;
+   el plan debe usar los bytes del commit, no los del árbol.
+
+Esto cierra la ventana señalada por H3, pero no convierte el checkout en una
+atestación externa: el manifiesto aprobado sigue siendo la raíz de confianza.
+
 **Siguiente paso:** revisar la fuente de confianza y la barrera de M4 antes
 de integrar el camino de escritura; contrastar primero la comprobación de
 systemd con unidades sintéticas en VM. Después, validar con dos generaciones
