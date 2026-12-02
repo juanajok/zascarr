@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import io
 import json
-import shutil
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -195,6 +194,6 @@ def barrer_temporales(covers: Path) -> int:
     except OSError:
         return 0
     for hijo in hijos:
-        shutil.rmtree(hijo, ignore_errors=True)
+        lector_rar.borrar_arbol(hijo)    # BL-LEC6 rev. 2 (R15): también si trae directorios en 000
         borrados += 1
     return borrados

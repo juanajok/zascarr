@@ -176,7 +176,7 @@ services:
       # #418 (ADR 0015): interruptor del lector de .cbr con `unar` (por defecto, encendido)
       - LECTOR_RAR_ENABLED=${LECTOR_RAR_ENABLED:-true}
       # BL-LEC6 (ADR 0028): segundo lector de .cbr con `bsdtar` cuando `unar` no puede (por defecto, encendido)
-      - LECTOR_RAR_LIBARCHIVE_ENABLED=${LECTOR_RAR_LIBARCHIVE_ENABLED:-true}
+      - LECTOR_RAR_LIBARCHIVE_ENABLED=${LECTOR_RAR_LIBARCHIVE_ENABLED:-false}
       # UXA-08b (#1205): prueba controlada de la barra inferior del móvil («a» = la de siempre)
       - NAV_MOVIL_VARIANTE=${NAV_MOVIL_VARIANTE:-a}
       - TZ=${TZ:-Europe/Madrid}

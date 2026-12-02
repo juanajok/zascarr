@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import asyncio
 import os
-import shutil
 import tempfile
 import threading
 import time
@@ -19,7 +18,7 @@ import structlog
 
 from zascarr.config import Settings, get_settings
 from zascarr.models import File, MotivoRar
-from zascarr.utils.lector_rar import ErrorRar, extraer_completo
+from zascarr.utils.lector_rar import ErrorRar, borrar_arbol, extraer_completo
 
 logger = structlog.get_logger()
 
@@ -155,7 +154,7 @@ class CacheLectura:
                 continue
             if ahora - self._mtime(hijo) < ACTIVO_S:
                 continue
-            shutil.rmtree(hijo, ignore_errors=True)
+            borrar_arbol(hijo)
             total -= tam
             if total + necesario <= self.cuota:
                 return
@@ -205,11 +204,11 @@ class CacheLectura:
                 os.replace(imagen.ruta, destino)
             final = self.base / clave
             if final.exists():
-                shutil.rmtree(final, ignore_errors=True)
+                borrar_arbol(final)
             os.replace(limpio, final)
             os.utime(final, None)
         finally:
-            shutil.rmtree(trabajo, ignore_errors=True)
+            borrar_arbol(trabajo)
 
     def leer_pagina(self, file: File, n: int) -> tuple[bytes, str]:
         paginas = self._paginas(file)
@@ -231,6 +230,6 @@ def barrer_temporales(base: Path) -> int:
     borrados = 0
     for hijo in base.iterdir():
         if hijo.is_dir() and hijo.name.startswith(".tmp-"):
-            shutil.rmtree(hijo, ignore_errors=True)
+            borrar_arbol(hijo)
             borrados += 1
     return borrados
