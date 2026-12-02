@@ -129,6 +129,7 @@ def ejecutar(falso: Falso, **kw):
         repo="/repo", ops4_dir="/ops4", ruta_cerrojo="/run/x",
         plan=plan_falso(), sha_origen="d" * 40, permitir_efectos=True,
         svc=servicios(falso), id_="e" * 32, epoch=1000, uid=1000, gid=1000,
+        sha256_manifiesto="f" * 64,
     )
     opciones.update(kw)
     return ejecutor.ejecutar(**opciones)

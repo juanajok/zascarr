@@ -22,6 +22,8 @@ export ZASCARR_OPS4_DIR="${ZASCARR_OPS4_DIR:-/var/lib/zascarr/ops4}"
 export ZASCARR_DATA_DIR="${ZASCARR_DATA_DIR:-/var/lib/zascarr}"
 export ZASCARR_BACKUP_DIR="${ZASCARR_BACKUP_DIR:-/var/backups/zascarr/postgres}"
 export ZASCARR_GRUPO="${ZASCARR_GRUPO:?exporta ZASCARR_GRUPO}"
+export ZASCARR_MANIFIESTO="${ZASCARR_MANIFIESTO:?exporta ZASCARR_MANIFIESTO}"
+export ZASCARR_MANIFIESTO_SHA256="${ZASCARR_MANIFIESTO_SHA256:?exporta ZASCARR_MANIFIESTO_SHA256}"
 
 EVIDENCIA="${EVIDENCIA:-/root/ops4-evidencia-$(date +%s)}"
 install -d -m 0700 "${EVIDENCIA}"

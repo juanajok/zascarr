@@ -125,7 +125,7 @@ def _registro(
         epoch=epoch,
         sha_origen=sha_origen,
         identidad=plan.identidad_generacion,
-        sha256_manifiesto=sha256_manifiesto or plan.identidad,
+        sha256_manifiesto=sha256_manifiesto,
         motivo=motivo,
     )
 
@@ -148,6 +148,8 @@ def ejecutar(
     """Ejecuta M1–M8 con los servicios inyectados; `permitir_efectos=False` no escribe."""
     if not permitir_efectos:
         return Salida(0, "seco", "ok", "preparada")
+    if re.fullmatch(r"[0-9a-f]{64}", sha256_manifiesto or "") is None:
+        return Salida(70, "incierto", "manifiesto", "preparada")
     if not re.fullmatch(r"[0-9a-f]{40}", sha_origen):
         return Salida(64, "rechazado", "sha", "preparada")
     identificador = id_ or secrets.token_hex(16)

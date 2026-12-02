@@ -93,7 +93,7 @@ def verify_full_state(
     if not verificar_estado(ejecutar=execute, unidad_fija=unit).ok:
         return False
     codigo, _ = execute(["is-active", "--quiet", UNIDAD_SOCKET])
-    return codigo in (3, 4)
+    return codigo == 3
 
 
 def verify_catalogue_installation(

@@ -8,7 +8,7 @@ import json
 import pytest
 
 from deploy.ops.catalogo_ops4 import CATALOGO
-from deploy.ops.manifiesto_prototipo_ops4 import (
+from deploy.ops.manifiesto_ops4 import (
     cargar_manifiesto,
     construir_manifiesto,
     digest_manifiesto,

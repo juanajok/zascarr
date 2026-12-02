@@ -47,11 +47,13 @@ class CliTest(unittest.TestCase):
         self.assertEqual(
             ejecutar.call_args.kwargs["env"]["GIT_CONFIG_NOSYSTEM"], "1",
         )
+        self.assertEqual(ejecutar.call_args.kwargs["env"]["HOME"], "/nonexistent")
         self.assertIn("core.fsmonitor=", argumentos)
         self.assertIn("core.hooksPath=/dev/null", argumentos)
         self.assertEqual(
             ejecutar.call_args.kwargs["env"]["GIT_CONFIG_NOSYSTEM"], "1",
         )
+        self.assertEqual(ejecutar.call_args.kwargs["env"]["HOME"], "/nonexistent")
 
     def test_sha_git_acota_safe_directory(self) -> None:
         with patch(
@@ -341,7 +343,11 @@ class CliTest(unittest.TestCase):
             with open(ruta, "wb") as stream:
                 stream.write(datos)
             os.chmod(ruta, 0o600)
-            entorno = {"ZASCARR_MANIFIESTO": ruta, "ZASCARR_MANIFIESTO_SHA256": digest}
+            entorno = {
+                "ZASCARR_MANIFIESTO": ruta,
+                "ZASCARR_MANIFIESTO_SHA256": digest,
+                "ZASCARR_SHA_ORIGEN": "a" * 40,
+            }
             assert cli._manifiesto_aprobado(
                 plan=plan_real, entorno=entorno, uid=os.geteuid(),
             ) == digest
@@ -349,6 +355,20 @@ class CliTest(unittest.TestCase):
             assert cli._manifiesto_aprobado(
                 plan=plan_real, entorno=entorno, uid=os.geteuid(),
             ) is None
+            otro_sha = manifiesto_ops4.serializar_manifiesto(
+                manifiesto_ops4.construir_manifiesto(sha="b" * 40, hashes=hashes)
+            )
+            with open(ruta, "wb") as stream:
+                stream.write(otro_sha)
+            assert cli._manifiesto_aprobado(
+                plan=plan_real,
+                entorno={
+                    "ZASCARR_MANIFIESTO": ruta,
+                    "ZASCARR_MANIFIESTO_SHA256": manifiesto_ops4.digest_manifiesto(otro_sha),
+                    "ZASCARR_SHA_ORIGEN": "a" * 40,
+                },
+                uid=os.geteuid(),
+            ) is False
             otro = dict(hashes)
             otro[catalogo.CATALOGO[0].identificador] = "e" * 64
             datos = manifiesto_ops4.serializar_manifiesto(
@@ -361,6 +381,7 @@ class CliTest(unittest.TestCase):
                 entorno={
                     "ZASCARR_MANIFIESTO": ruta,
                     "ZASCARR_MANIFIESTO_SHA256": manifiesto_ops4.digest_manifiesto(datos),
+                    "ZASCARR_SHA_ORIGEN": "a" * 40,
                 },
                 uid=os.geteuid(),
             ) is False

@@ -117,6 +117,8 @@ def _extraer_snapshot(repo: str, sha: str) -> str:
             env={
                 "PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C",
                 "GIT_CONFIG_NOSYSTEM": "1", "GIT_OPTIONAL_LOCKS": "0",
+                "GIT_CONFIG_GLOBAL": "/dev/null", "HOME": "/nonexistent",
+                "XDG_CONFIG_HOME": "/nonexistent",
             },
             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL, timeout=60, check=False,
@@ -143,6 +145,8 @@ def _sha_git(repo: str) -> str | None:
             env={
                 "PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C",
                 "GIT_CONFIG_NOSYSTEM": "1", "GIT_OPTIONAL_LOCKS": "0",
+                "GIT_CONFIG_GLOBAL": "/dev/null", "HOME": "/nonexistent",
+                "XDG_CONFIG_HOME": "/nonexistent",
             },
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
@@ -181,6 +185,8 @@ def _arbol_limpio(repo: str) -> bool:
             env={
                 "PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C",
                 "GIT_CONFIG_NOSYSTEM": "1", "GIT_OPTIONAL_LOCKS": "0",
+                "GIT_CONFIG_GLOBAL": "/dev/null", "HOME": "/nonexistent",
+                "XDG_CONFIG_HOME": "/nonexistent",
             },
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
@@ -248,6 +254,8 @@ def _manifiesto_aprobado(
         if len(datos) > 64 * 1024:
             return None
         entradas = manifiesto_ops4.cargar_manifiesto(datos, digest)
+        if json.loads(datos)["sha"] != entorno.get("ZASCARR_SHA_ORIGEN"):
+            return False
     except (OSError, ValueError):
         return None
     hashes = _hashes_plan(plan)
