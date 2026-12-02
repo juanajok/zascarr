@@ -1,7 +1,7 @@
 # Especificación BL-VINC2 — Devolver un lote de vínculos erróneos a «Por revisar»
 
 > **Estado:** aprobada por el PO el 2026-12-02 con las propuestas D1–D6, fusionada en #1366 (`8c588ab6`) y
-> desplegada por el PO el mismo día. **Pendiente de aceptar en la Pi** (§8). Pedida por el PO el mismo día.
+> desplegada por el PO el mismo día y **aceptada en la Pi el 2026-12-02** con dos grupos (§8). Pedida por el PO el mismo día.
 > **Base:** `main` en `8805f7e5`. **Antecedentes:** [BL-VINC1](especificacion-BL-VINC1.md) (§7: «BL-VINC2,
 > corrección por lotes»), [BL-MATCH1](especificacion-BL-MATCH1.md) y la
 > [segunda foto del embudo](embudo-parser-matcher-2026-11-26.md) (§6).
@@ -174,10 +174,18 @@ permiso aparte del de lectura.
 |---|---|
 | Pruebas C1–C16 y una con el matcher real, con el rojo acreditado en #1366 (las 17 fallaban al importar) | **PASS** (18 pruebas; 765 relacionadas con Postgres; CI en verde sobre `b6006fb7`) |
 | Medición previa de alcance (§8, antes de programar) | **PASS**: los 99 frenados salen en algún grupo; 20 grupos con 164 archivos, todos elegibles |
-| Despliegue en la Pi | **NOT RUN** por mí: lo comunicó el PO; no comprobé la versión desplegada |
-| Pantalla en un navegador | **NOT RUN**: los textos y el botón se comprueban con el HTML de las pruebas |
-| Vista previa de cada grupo en la Pi (solo lectura) | **NOT RUN** |
-| Confirmar un grupo en la Pi (escribe; permiso aparte, copia reciente, un grupo cada vez) | **NOT RUN** |
+| Despliegue en la Pi | **PASS**: el módulo del lote se importa en el contenedor de la aplicación (`MAX_ARCHIVOS_LOTE` = 200) |
+| Buscar vínculos dudosos en la Pi | **PASS**: 164 archivos en 20 grupos y 3 series que mezclan volúmenes, como en la medición previa; las series mezcladas no llevan botón |
+| Vista previa de cada grupo (solo lectura) | **PASS**: los 20 grupos responden 200 y ofrecen confirmar; 164 elegibles y 0 no elegibles; 61 números se quedarían sin archivo, repartidos en 6 grupos |
+| Confirmar un grupo, con copia reciente comprobada y un grupo cada vez | **PASS** con dos grupos de 3 archivos: uno que no deja números sin archivo y otro frenado por la guarda de volumen que deja 3 sin archivo; el aviso es «3 archivos devueltos a Por revisar» |
+| Los archivos salen del número y están en «Por revisar» | **PASS**: consulta de solo lectura sobre la base de datos; en los dos casos los 3 archivos quedan sin número y fuera de los ignorados; «Por revisar» sube de 588 a 591 y de 591 a 594 |
+| El informe ya no muestra el grupo | **PASS**: tras el primer grupo, la búsqueda repetida da 19 grupos; tras el segundo no se repitió |
+| Pantalla en un navegador | **PASS** funcional en el navegador integrado (botones, vista previa, confirmación y textos); **NOT RUN** el aspecto visual y el móvil |
+| Los ficheros no cambian | **NOT RUN** por mí en el disco; el diseño no toca el disco y no se comprobó por la Pi |
+| Los números siguen existiendo y figuran como «me faltan» | **NOT RUN**: la vista previa lo anuncia, pero no se miró la ficha de la serie |
+| Grupos grandes (51 y 30 archivos) y fallo por cambios entre vista previa y confirmación | **NOT RUN** en la Pi (esto último lo cubren las pruebas con Postgres) |
+
+**Cierre.** Se acepta con lo comprobado (2026-12-02). Quedan 18 grupos sin tocar: los confirma la persona, uno cada vez.
 
 ## 9. Fuera de alcance y límites
 
