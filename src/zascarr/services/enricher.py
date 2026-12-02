@@ -1127,7 +1127,7 @@ class EnrichmentService:
             if "release_date" not in locked and issue.release_date is None and detalle.release_date:
                 issue.release_date = detalle.release_date
             if "synopsis" not in locked and not issue.synopsis and detalle.synopsis:
-                issue.synopsis = texto_plano(detalle.synopsis) or None
+                issue.synopsis = texto_de_wiki(detalle.synopsis)
             if "cover_url" not in locked and not issue.cover_url and detalle.cover_url:
                 issue.cover_url = detalle.cover_url
             if issue.metadata_source is None:

@@ -57,6 +57,7 @@ from zascarr.utils.cortesia import (
 )
 from zascarr.utils.peticiones import ErrorDePeticion, pedir_con_cortesia
 from zascarr.utils.robots import USER_AGENT, GestorRobots, gestor_robots_de_proceso
+from zascarr.utils.texto_html import texto_de_wiki
 
 logger = structlog.get_logger()
 
@@ -390,8 +391,24 @@ def _quitar_externos(texto: str) -> str:
         i = cierre + 1
 
 
+def _abre_etiqueta(texto: str, pos: int) -> bool:
+    """¿El `<` de `pos` abre una etiqueta? Solo si sigue una letra, `/` y una letra, o `!`.
+
+    Un `<` seguido de espacio, cifra u otro signo es texto («3 < 4», «<3»), no una etiqueta.
+    """
+    siguiente = texto[pos + 1:pos + 2]
+    if siguiente == "!":
+        return True
+    if siguiente == "/":
+        siguiente = texto[pos + 2:pos + 3]
+    return siguiente.isascii() and siguiente.isalpha()
+
+
 def _quitar_etiquetas(texto: str) -> str:
-    """Quita `<etiqueta …>` con búsqueda de `>` por índice (lineal); un `<` sin `>` se conserva."""
+    """Quita `<etiqueta …>` con búsqueda de `>` por índice (lineal).
+
+    Un `<` que no abre etiqueta (BL-SINOP3) o que no tiene `>` detrás se conserva.
+    """
     partes: list[str] = []
     i = 0
     while True:
@@ -399,14 +416,14 @@ def _quitar_etiquetas(texto: str) -> str:
         if inicio < 0:
             partes.append(texto[i:])
             return "".join(partes)
+        if not _abre_etiqueta(texto, inicio):
+            partes.append(texto[i:inicio + 1])
+            i = inicio + 1
+            continue
         fin = texto.find(">", inicio + 1)
         if fin < 0:
             partes.append(texto[i:])
             return "".join(partes)
-        if fin == inicio + 1:             # `<>` no es una etiqueta
-            partes.append(texto[i:fin])
-            i = fin
-            continue
         partes.append(texto[i:inicio])
         i = fin + 1
 
@@ -950,7 +967,7 @@ class FandomClient:
             end_year=fin,
             total_issues=_entero(parametros.get("totalissues")),
             kind=limpiar_markup(parametros.get("type") or parametros.get("format")) or None,
-            description=primer_parrafo(wikitext),
+            description=texto_de_wiki(primer_parrafo(wikitext)),
             cover_url=cover,
             story_arcs=arcos,
         )
