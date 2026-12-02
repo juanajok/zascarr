@@ -236,3 +236,16 @@ Antes de ejecutar `--si`, la unidad de root debe definir:
 
 OPS4 sigue deshabilitado: este runbook documenta el procedimiento, no autoriza
 activarlo.
+
+
+### Generar y publicar el manifiesto
+
+1. En el host, con el checkout del SHA candidato limpio:
+   `zascarr-migrar-ops4 --manifiesto > manifiesto.json` (el digest sale por
+   stderr).
+2. Publicar ese digest por el canal independiente acordado (notas de versión /
+   registro de despliegue). No vale copiarlo del propio checkout.
+3. Guardar `manifiesto.json` como root `0600` y exportar
+   `ZASCARR_MANIFIESTO` y `ZASCARR_MANIFIESTO_SHA256`.
+4. `--si` comprueba digest, SHA del manifiesto, catálogo y origen admitido
+   antes de cerrar la admisión.
