@@ -157,9 +157,33 @@ no aprobó la guarda de M4 ni el uso operativo del migrador.
 - No comparar la identidad D2 histórica como si fuese una identidad de generación.
   Para registros anteriores sin una identidad B acreditable, rechazar la reentrada
   sin escrituras. No reinterpretar ni convertir ese registro automáticamente.
+  El [plan histórico](../../deploy/ops/plan_ops4.py#L46-L48) resume un mapa
+  de destinos absolutos a hashes; la [identidad propuesta](../../deploy/ops/paquete_prototipo_ops4.py#L17-L22)
+  resume identificadores de catálogo, modos y hashes con un dominio propio.
+  Ambos valores tienen 64 caracteres hexadecimales: la forma no distingue
+  los esquemas. Antes de integrar la reentrada positiva, definir un formato
+  durable que indique explícitamente el esquema de identidad y probar que
+  un registro histórico no se acepta aunque se le inyecte el mismo digest.
+  Adaptar el [inventario existente](../../deploy/ops/identidad_ops4.py#L29-L57)
+  a identificadores estables definidos en código, sin aceptar rutas del paquete.
 - Probar ambos modos desde la CLI: `--seco` no toma ni crea cerrojos; `--si`
   usa el verificador bajo los dos cerrojos existentes. En ninguno de los dos
   se llama al ejecutor de escritura cuando el registro es terminal.
+
+### Formato D5 propuesto para revisión
+
+- `version: 2` conserva `id`, `fase`, `epoch`, `sha_origen`, `identidad` y
+  `motivo`. Añade `esquema_identidad: "ops4-generation-v1"` y
+  `sha256_manifiesto`, ambos obligatorios. `identidad` identifica B;
+  `sha256_manifiesto` vincula la transición autorizada, no sustituye a la
+  identidad de B. El SHA Git identifica la revisión candidata.
+- Seleccionar el esquema antes de interpretar el digest. Una versión, un
+  esquema o una clave desconocidos se rechazan sin efectos. La versión 1
+  solo se interpreta con sus reglas históricas, nunca como evidencia de B.
+- **GEN-09:** construir dos registros con el mismo `id` y `identidad`, uno
+  histórico y uno de versión 2. Solo el segundo puede proceder a verificar
+  B. Probar también un registro v2 incompleto y otro con esquema desconocido;
+  ninguno debe declarar éxito, reescribir D5 ni retirar D3.
 
 **Siguiente paso:** revisar la fuente de confianza y la barrera de M4 antes
 de integrar el camino de escritura; contrastar primero la comprobación de

@@ -81,6 +81,22 @@ class MigracionTest(unittest.TestCase):
                     migracion.leer(self.dir, self.uid, self.gid)
                 self.assertEqual(ruta.read_bytes(), contenido)
 
+    def test_lector_v1_no_reinterpreta_identidad_de_otro_esquema(self) -> None:
+        ruta = self.dir / migracion.NOMBRE
+        historico = registro(fase="migrada")
+        generacion = dict(
+            historico, version=2, esquema_identidad="ops4-generation-v1",
+            sha256_manifiesto="d" * 64,
+        )
+        ruta.write_text(json.dumps(historico), encoding="utf-8")
+        ruta.chmod(0o600)
+        self.assertEqual(migracion.leer(self.dir, self.uid, self.gid), historico)
+        contenido = json.dumps(generacion).encode()
+        ruta.write_bytes(contenido)
+        with self.assertRaises(ValueError):
+            migracion.leer(self.dir, self.uid, self.gid)
+        self.assertEqual(ruta.read_bytes(), contenido)
+
     def test_duplicados_y_corrupto_fallan(self) -> None:
         ruta = self.dir / migracion.NOMBRE
         ruta.write_text(
