@@ -14,6 +14,7 @@ from dataclasses import dataclass
 
 try:  # importado como paquete (pruebas, `python -m`)
     from .ficheros_ops4 import sha256_bytes
+    from .migracion_ops4 import construir_v2
     from .migracion_ops4 import leer as leer_registro
     from .plan_ops4 import SHIM_DESTINO, Plan, planificar
     from .verificacion_ops4 import verificar_estado
@@ -23,6 +24,7 @@ except ImportError:  # instalado como script suelto
 
     sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
     from ficheros_ops4 import sha256_bytes
+    from migracion_ops4 import construir_v2
     from migracion_ops4 import leer as leer_registro
     from plan_ops4 import SHIM_DESTINO, Plan, planificar
     from verificacion_ops4 import verificar_estado
@@ -114,15 +116,16 @@ def _ok(resultado: object) -> bool:
 def _registro(
     id_: str, fase: str, epoch: int, sha_origen: str, plan: Plan, motivo: str
 ) -> dict:
-    return {
-        "version": 1,
-        "id": id_,
-        "fase": fase,
-        "epoch": epoch,
-        "sha_origen": sha_origen,
-        "identidad": plan.identidad,
-        "motivo": motivo,
-    }
+    """Registro v2 de la transición; el manifiesto es el mapa planificado."""
+    return construir_v2(
+        identificador=id_,
+        fase=fase,
+        epoch=epoch,
+        sha_origen=sha_origen,
+        identidad=plan.identidad_generacion,
+        sha256_manifiesto=plan.identidad,
+        motivo=motivo,
+    )
 
 
 def ejecutar(

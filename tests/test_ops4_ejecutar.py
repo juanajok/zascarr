@@ -16,6 +16,7 @@ def plan_falso() -> plan.Plan:
         "a" * 64,
         "b" * 64,
         (plan.Sustitucion("origen", "/destino/x", 0o644, "c" * 64),),
+        "d" * 64,
     )
 
 
@@ -225,6 +226,7 @@ class EjecutarTest(unittest.TestCase):
         malo = plan.Plan(
             "a" * 64, "b" * 64,
             (plan.Sustitucion("origen", "/destino/x", 0o644, "c" * 64, b"x"),),
+            "d" * 64,
         )
         falso = Falso()
         falso.planificar = lambda _repo, **_kw: malo
@@ -259,7 +261,7 @@ class EjecutarTest(unittest.TestCase):
 
     def test_plan_cambia_en_revalidacion(self) -> None:
         falso = Falso()
-        otro = plan.Plan("f" * 64, "b" * 64, ())
+        otro = plan.Plan("f" * 64, "b" * 64, (), "d" * 64)
         falso.planificar = lambda _repo: otro
         salida = ejecutar(falso, svc=servicios(falso))
         self.assertEqual(salida.codigo, 70)

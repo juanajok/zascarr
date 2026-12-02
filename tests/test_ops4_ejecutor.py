@@ -11,7 +11,7 @@ from deploy.ops import verificacion_ops4 as verificacion
 
 class PrepararTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.plan = plan.Plan("a" * 64, "b" * 64, ())
+        self.plan = plan.Plan("a" * 64, "b" * 64, (), "d" * 64)
         self.llamadas: list[str] = []
 
     def preparar(self, **kw):

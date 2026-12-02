@@ -16,7 +16,7 @@ from deploy.ops import zascarr_migrar_ops4 as cli
 
 
 def plan_falso() -> plan.Plan:
-    return plan.Plan("a" * 64, "b" * 64, ())
+    return plan.Plan("a" * 64, "b" * 64, (), "d" * 64)
 
 
 def env(**extra):
@@ -279,7 +279,7 @@ class CliTest(unittest.TestCase):
         self.assertTrue(recibido["permitir_efectos"])
         self.assertRegex(recibido["id_"], r"^[0-9a-f]{32}$")
         self.assertEqual(datos["id"], recibido["id_"])
-        self.assertEqual(datos["identidad"], plan_falso().identidad)
+        self.assertEqual(datos["identidad"], plan_falso().identidad_generacion)
 
 
 if __name__ == "__main__":

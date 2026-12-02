@@ -339,7 +339,7 @@ def main(
         )
     if args.seco:
         return _emitir(
-            0, "seco", "ok", "preparada", identidad=preparacion.plan.identidad
+            0, "seco", "ok", "preparada", identidad=preparacion.plan.identidad_generacion
         )
     if preparacion.plan is None:
         return _emitir(70, "incierto", "plan", "preparada")
@@ -358,7 +358,7 @@ def main(
         return _emitir(70, "incierto", "interno", "preparada")
     return _emitir(
         salida.codigo, salida.resultado, salida.motivo, salida.fase,
-        id_=identificador, identidad=preparacion.plan.identidad,
+        id_=identificador, identidad=preparacion.plan.identidad_generacion,
     )
 
 
