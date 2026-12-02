@@ -145,9 +145,7 @@ def crear(
         )
 
     def neutralizar(**kw):
-        return neutralizar_ops4.neutralizar(
-            ejecutar=ejecutar, ruta_unidad=ruta_unidad, **kw
-        )
+        return neutralizar_ops4.neutralizar(ejecutar=ejecutar, **kw)
 
     def verificar_estado():
         return verificacion_ops4.verificar_estado(ejecutar=ejecutar)

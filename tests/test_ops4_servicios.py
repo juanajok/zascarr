@@ -115,7 +115,7 @@ class ServiciosTest(unittest.TestCase):
 
     def test_neutralizar_y_verificar(self) -> None:
         sha = hashlib.sha256(self.unidad.read_bytes()).hexdigest()
-        self.assertTrue(self.svc.neutralizar(hash_esperado=sha).ok)
+        self.assertTrue(self.svc.neutralizar().ok)
         self.assertTrue(self.svc.verificar_estado().ok)
         self.assertTrue(self.svc.verificar(hashes={str(self.unidad): sha}).ok)
 

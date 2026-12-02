@@ -66,8 +66,6 @@ def planificar(repo: object, *, render: dict[str, str] | None = None) -> Plan:
         raise ValueError("el shim cambió durante el plan")
     sustituciones = []
     for artefacto in ARTEFACTOS:
-        if artefacto.destino == SHIM_DESTINO:
-            continue
         datos = leer_fichero(os.path.join(os.fspath(repo), artefacto.origen))
         if render is not None and artefacto.origen.endswith((".service", ".socket")):
             datos = renderizar(datos, render)

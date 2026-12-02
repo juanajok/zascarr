@@ -12,11 +12,9 @@ import sys
 from dataclasses import dataclass
 
 try:  # importado como paquete (pruebas, `python -m`)
-    from .ficheros_ops4 import sha256_fichero
     from .systemctl_ops4 import ejecutar_systemctl
 except ImportError:  # instalado como script suelto
     sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-    from ficheros_ops4 import sha256_fichero
     from systemctl_ops4 import ejecutar_systemctl
 
 UNIDAD_FIJA = "zascarr-actualizar.service"
@@ -52,22 +50,18 @@ def neutralizar(
     ejecutar=ejecutar_systemctl,
     unidad: str = UNIDAD_FIJA,
     socket: str = UNIDAD_SOCKET,
-    ruta_unidad: str = RUTA_UNIDAD,
-    hash_esperado: str,
 ) -> Informe:
-    """Para socket y unidad, verifica el shim por hash y que no esté activa."""
+    """Detiene socket y unidad y exige que no queden activos.
+
+    La generación de origen se acredita antes por identidad auditada; la unidad
+    fija forma parte de la sustitución, así que no se compara con el shim de B.
+    """
     codigo, _ = _llamar(ejecutar, ["stop", socket])
     if codigo not in (0, 5):
         return Informe(False, "socket_stop")
     codigo, _ = _llamar(ejecutar, ["stop", unidad])
     if codigo not in (0, 5):
         return Informe(False, "unidad_stop")
-    try:
-        calculado = sha256_fichero(ruta_unidad)
-    except (OSError, ValueError):
-        return Informe(False, "identidad")
-    if calculado != hash_esperado:
-        return Informe(False, "identidad")
     codigo, _ = _llamar(ejecutar, ["is-active", "--quiet", unidad])
     if codigo == 0:
         return Informe(False, "unidad_activa")

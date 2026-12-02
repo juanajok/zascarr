@@ -21,11 +21,11 @@ class PlanTest(unittest.TestCase):
             ruta.parent.mkdir(parents=True, exist_ok=True)
             ruta.write_bytes(f"contenido-{indice}\n".encode())
 
-    def test_plan_excluye_el_shim(self) -> None:
+    def test_plan_incluye_la_unidad_fija(self) -> None:
         resultado = plan.planificar(self.raiz)
-        self.assertEqual(len(resultado.sustituciones), len(identidad.ARTEFACTOS) - 1)
+        self.assertEqual(len(resultado.sustituciones), len(identidad.ARTEFACTOS))
         destinos = {s.destino for s in resultado.sustituciones}
-        self.assertNotIn(plan.SHIM_DESTINO, destinos)
+        self.assertIn(plan.SHIM_DESTINO, destinos)
         self.assertRegex(resultado.identidad, r"^[0-9a-f]{64}$")
         self.assertRegex(resultado.shim, r"^[0-9a-f]{64}$")
 

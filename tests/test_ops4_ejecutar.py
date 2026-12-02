@@ -196,7 +196,7 @@ class EjecutarTest(unittest.TestCase):
         self.assertEqual(salida.codigo, 70)
         self.assertEqual(salida.motivo, "guarda")
         self.assertEqual(falso.sustituciones, 0)
-        self.assertEqual(falso.registros[-1], "incierta")
+        self.assertEqual(falso.registros, [])
 
     def test_origen_no_admitido_bajo_cerrojos_no_migra(self) -> None:
         falso = Falso()

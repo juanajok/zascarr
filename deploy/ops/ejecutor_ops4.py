@@ -220,6 +220,23 @@ def ejecutar(
                     return Salida(70, "incierto", "registro", "preparada")
                 if previo is not None:
                     return Salida(70, "incierto", "reentrada", "preparada")
+            if svc.instalar_guarda is not None:
+                try:
+                    guarda = svc.instalar_guarda()
+                except Exception:  # noqa: BLE001
+                    return Salida(70, "incierta", "guarda", "preparada")
+                if not getattr(guarda, "ok", False):
+                    return Salida(70, "incierta", "guarda", "preparada")
+                try:
+                    svc.daemon_reload()
+                except Exception:  # noqa: BLE001
+                    return Salida(70, "incierta", "guarda", "preparada")
+                try:
+                    cargada = svc.verificar_guarda()
+                except Exception:  # noqa: BLE001
+                    cargada = False
+                if cargada is not True:
+                    return Salida(70, "incierta", "guarda", "preparada")
             try:
                 try:
                     cierre = svc.escribir_cierre(dir_fd, identificador, ahora)
@@ -255,25 +272,8 @@ def ejecutar(
                         return incierta("cerrojo")
                 if not anotar("neutralizando", "ok"):
                     return incierta("registro")
-                if svc.instalar_guarda is not None:
-                    try:
-                        guarda = svc.instalar_guarda()
-                    except Exception:  # noqa: BLE001
-                        return incierta("guarda")
-                    if not getattr(guarda, "ok", False):
-                        return incierta("guarda")
-                    try:
-                        svc.daemon_reload()
-                    except Exception:  # noqa: BLE001
-                        return incierta("guarda")
-                    try:
-                        cargada = svc.verificar_guarda()
-                    except Exception:  # noqa: BLE001
-                        cargada = False
-                    if cargada is not True:
-                        return incierta("guarda")
                 try:
-                    neutralizado = svc.neutralizar(hash_esperado=plan.shim)
+                    neutralizado = svc.neutralizar()
                 except Exception:  # noqa: BLE001
                     return incierta("neutralizar")
                 if not getattr(neutralizado, "ok", False):

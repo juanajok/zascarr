@@ -43,8 +43,6 @@ class NeutralizarTest(unittest.TestCase):
         self.hash = hashlib.sha256(self.unidad.read_bytes()).hexdigest()
 
     def neutralizar(self, falso, **kw):
-        kw.setdefault("ruta_unidad", str(self.unidad))
-        kw.setdefault("hash_esperado", self.hash)
         return neutralizar.neutralizar(ejecutar=falso, **kw)
 
     def test_secuencia_correcta(self) -> None:
@@ -58,21 +56,6 @@ class NeutralizarTest(unittest.TestCase):
                 ["is-active", "--quiet", UNIDAD],
                 ["is-active", "--quiet", SOCKET],
             ],
-        )
-
-    def test_hash_distinto_detiene(self) -> None:
-        falso = Falso(base())
-        self.assertEqual(
-            self.neutralizar(falso, hash_esperado="0" * 64),
-            neutralizar.Informe(False, "identidad"),
-        )
-        self.assertEqual(len(falso.llamadas), 2)
-
-    def test_unidad_ausente_detiene(self) -> None:
-        falso = Falso(base())
-        self.assertEqual(
-            self.neutralizar(falso, ruta_unidad=str(self.unidad) + ".no"),
-            neutralizar.Informe(False, "identidad"),
         )
 
     def test_unidad_activa_bloquea(self) -> None:
