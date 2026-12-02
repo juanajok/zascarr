@@ -26,6 +26,10 @@
 | P5 árbol sucio | modificar un artefacto tracked + `--si` | `codigo=64`, `motivo=arbol`; después, árbol limpio y reentrada 0 |
 | P6 shim alterado | modificar la unidad fija instalada + `--si` | `codigo=70`, `fase=incierta`, `motivo=identidad`; marcador presente |
 | B4 recuperación | D3b `--seco`/`--si` y `--archivar` | marcador retirado; registro archivado como `migracion-<id>.json` |
+| P8 caída en `cerrando` | `--si` + `kill -9` | `rc=137`, marcador presente, fase `cerrando`; D3b y archivo recuperan |
+| P9 caída en `sustituyendo` | `--si` + `kill -9` | `rc=137`, marcador presente, fase `sustituyendo`; D3b y archivo recuperan |
+| P10 `fsync` | `strace -e inject=fsync:error=EIO` | `70/incierta`, motivo `cierre`, sin marcador ni registro |
+| P11 socket | socket activo + `--seco`/`--si` | `--seco` 0; `--si` `migrada`, socket parado, sin marcador |
 | P12 reentrada | `--si` de nuevo | `codigo=0`, `motivo=migrada`; registro con el mismo SHA-256; marcador ausente |
 
 Tras P7: `migracion.json` (root 0600) en `fase=migrada`,
@@ -35,16 +39,25 @@ Tras P7: `migracion.json` (root 0600) en `fase=migrada`,
 
 ## Fallo encontrado y corregido
 
-La primera ejecución de `--si` devolvió `64/sha`: `git` ejecutado como root
-rechazaba `/srv/zascarr` por *dubious ownership*. Se añadió
-`-c safe.directory=<repo>` acotado a esa ruta (`8d6bf5c4`) y se repitió P7 con
-éxito. Además, P5 mostró que un árbol sucio con el mismo HEAD pasaba; se exige
-árbol limpio (`edfc6528`). Pruebas de regresión en `tests/test_ops4_cli.py`.
+Fallos encontrados por la VM:
+
+- `git` como root rechazaba el repo por *dubious ownership*; se añadió
+  `safe.directory` acotado (`8d6bf5c4`).
+- Un árbol sucio con el mismo HEAD pasaba; se exige árbol limpio (`edfc6528`).
+- `daemon-reload` tarda 5–7 s en la VM y el plazo era de 5 s; ahora tiene
+  plazo propio de 90 s (`acfcba10`).
+- M0/M3 exigían el socket inactivo y M6 lo mezclaba con una instancia activa;
+  ahora M0/M3 lo permiten y M6 lo exige inactivo (`cb2b2f7c`, `2e46db20`).
+
+Pruebas de regresión en `tests/test_ops4_cli.py`, `test_ops4_verificacion.py`
+y `test_ops4_servicios.py`.
 
 ## Límites de esta evidencia
 
-- **P8–P11 no se ejecutaron**: inyección de caída, fallo de `fsync`, socket con
-  conexión pendiente y app/Docker/PostgreSQL reales.
+- **P11 es parcial**: valida socket activo/parado, pero no una conexión
+  pendiente, la app, Docker/PostgreSQL ni un `update.sh` real.
+- **P10** inyecta un solo `fsync` (el del marcador); no cubre el `fsync` del
+  directorio ni todos los artefactos.
 - No se usó un `update.sh` real, ni Docker, ni la app; la VM solo valida
   systemd, ficheros, cerrojos, marcador y registro.
 - La VM es x86_64; la Pi es aarch64. En la Pi ya se ejecutaron 133 pruebas

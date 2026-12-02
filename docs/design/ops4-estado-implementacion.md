@@ -38,15 +38,15 @@
 | Gate | Estado | Qué falta |
 |---|---|---|
 | **G1 Especificación** | Borradores completos (contrato, D2, D3, M4–M6, ejecutor) | Aprobación formal de SecOps y del PO; pasar de borrador a aprobado |
-| **G2 Pruebas** | Unitarias: 737 verdes; VM: P1–P7 y P12, más recuperación B4 | Faltan P8–P11, Docker/PostgreSQL, `update.sh` real y Pi |
+| **G2 Pruebas** | Unitarias: 741 verdes; VM: P1–P10, P12 y recuperación B4 | P11 solo parcial (socket); faltan app, Docker/PostgreSQL, `update.sh` real y Pi |
 | **G3 Seguridad** | Revisiones independientes hechas y hallazgos corregidos | **Dictamen formal de SecOps sobre el SHA final**; revisión de la VM |
 | **G4 Aprobación humana** | Aprobaciones del pipeline para una ejecución de 40 KB | Aprobación de fusión/despliegue; no solicitada ni concedida |
 
 ## 4. Riesgos y límites abiertos
 
-- **VM/Pi:** la VM desechable ya ejecutó P1–P7, P12 y la recuperación B4 (ver
-  [evidencia](ops4-evidencia-vm-2026-12-01.md)); faltan P8–P11. La Pi solo
-  ejecutó 133 unitarias, no la migración.
+- **VM/Pi:** la VM desechable ya ejecutó P1–P10, P12 y la recuperación B4 (ver
+  [evidencia](ops4-evidencia-vm-2026-12-01.md)); P11 solo cubre el socket. La Pi
+  solo ejecutó 133 unitarias, no la migración.
 - **Instalador:** copia la CLI y los módulos, pero no crea unidad ni activa
   nada; el comando sigue siendo manual.
 - **B4:** no hay continuación automática; la recuperación es D3b + archivo del
@@ -61,8 +61,8 @@
 
 ## 5. Siguiente paso
 
-1. Completar en la VM [P8–P11](ops4-pruebas-vm.md), con Docker/PostgreSQL y un
-   `update.sh` fixture.
+1. Completar el resto de [P11](ops4-pruebas-vm.md): conexión pendiente, app,
+   Docker/PostgreSQL y `update.sh` real.
 2. Si P1–P12 pasan, pedir el dictamen formal de SecOps sobre ese SHA.
 3. Solo después, decidir fusión y despliegue; la activación de OPS4 es un paso
    separado y explícito.
