@@ -56,7 +56,7 @@ guiados por la matriz.
 | P3 | B1 activo | dejar `actualizar-status.json` en `aceptada` | 75; no migra; no cierra B1 |
 | P4 | Cerrojo ocupado | `flock /run/zascarr-ops.lock sleep 60` y lanzar | 75; sin marcador |
 | P5 | Identidad distinta | cambiar un byte de un artefacto del repo | 65/69; sin marcador |
-| P6 | Shim distinto | sustituir la unidad fija por una generación antigua | 69 `identidad`; sin sustituciones |
+| P6 | Shim distinto | alterar la unidad fija instalada | 65 `origen_no_admitido` (el origen deja de coincidir); sin marcador ni registro |
 | P7 | Éxito completo | `--si` con SHA e identidad correctos | 0; registro `migrada`; marcador retirado; hashes de M6 correctos; socket y unidad inactivos |
 | P8 | Caída tras M2 | matar el proceso al ver `cerrando` en el registro | marcador presente; admisión cerrada; reentrada 70; D3b `--seco` y `--si` reabren |
 | P9 | Caída en M5 | matar al ver `sustituyendo` | registro `incierta`; marcador presente; M6 no se ejecuta; D3b, comprobar unidades y archivar el registro (§5.2); nueva migración |
