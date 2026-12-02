@@ -1186,8 +1186,23 @@ const drenar = (vistas) => {
   }
   return { eventos, bucle: cola.length > 0 };
 };
-const tecla = (key, target) => (doc.listeners.keydown || []).forEach((f) => f({
-  key, target: target || lienzo, preventDefault: () => {}, shiftKey: false }));
+// BL-LECUX8: la barra y sus controles. `contains` del arnés mira solo al padre directo, así que los
+// botones del menú cuelgan de la barra; `interactivo` hace que `closest()` los trate como controles
+// con uso nativo de las teclas (deslizador, `summary`).
+const barra = get("lector-barra");
+for (const id of ["lector-menu-boton", "lector-volver", "lector-menu", "lector-brillo", "lector-ayuda"]) {
+  get(id).parent = barra;
+}
+get("lector-brillo").interactivo = true;
+get("lector-ayuda").interactivo = true;
+for (const b of modos) b.parent = barra;
+const focos = { doble: modos[2] };
+let interceptada = false;
+const tecla = (key, target) => {
+  interceptada = false;
+  (doc.listeners.keydown || []).forEach((f) => f({
+    key, target: target || lienzo, preventDefault: () => { interceptada = true; }, shiftKey: false }));
+};
 const rtl = (op.sentido || "ltr") === "rtl";
 const acciones = {
   nada: () => {},
@@ -1201,15 +1216,23 @@ const acciones = {
   quedarme: () => (get("fin-quedarme").listeners.click || []).forEach((f) => f({})),
   // Un `load` repetido de la página A ya cargada (el navegador lo emite, p. ej., al reasignar).
   recargar: () => { cargar(imagen); },
+  abrirMenu: () => (get("lector-menu-boton").listeners.click || []).forEach((f) => f({})),
+};
+// Una acción también puede ser `{tecla, foco}`: la tecla con el foco en ese elemento.
+const ejecutar = (accion) => {
+  if (typeof accion === "string") { interceptada = false; acciones[accion](); return; }
+  tecla(accion.tecla, focos[accion.foco] || get(accion.foco));
 };
 const traza = [];
 for (const nombre of ["nada", ...(op.acciones || [])]) {
   const antesPosts = posts.length;
   const vistas = [];
-  acciones[nombre]();
+  ejecutar(nombre);
+  const intercepto = interceptada;
   vistas.push(vista());
   const { eventos, bucle } = drenar(vistas);
-  traza.push({ accion: nombre, vista: vista(), vistas, eventos, bucle,
+  traza.push({ accion: nombre, vista: vista(), vistas, eventos, bucle, interceptada: intercepto,
+    menuAbierto: get("lector-menu").hidden === false,
     pagina: root.dataset.pagina, contador: get("lector-contador").textContent,
     fin: get("fin").hidden === false, posts: posts.slice(antesPosts) });
 }
@@ -1400,3 +1423,76 @@ def test_doble_pagina_rtl_mismas_vistas(tmp_path):
     traza = _doble(tmp_path, total=10, apaisadas=[5], sentido="rtl", acciones=["avanzar"] * 6)
     assert _sin_bucle(traza)
     assert [p["vista"] for p in traza] == ["1", "2+3", "4", "5", "6+7", "8+9", "10"]
+
+
+# --- BL-LECUX8: Inicio y Fin con el foco en la barra (especificacion-BL-LECUX8-inicio-fin-barra.md)
+
+def _barra(tmp_path, *acciones, **op):
+    """Lector en «Pantalla» (salvo que se diga otro modo), 6 páginas, abierto en la 3."""
+    op.setdefault("modo", "pantalla")
+    op.setdefault("total", 6)
+    op.setdefault("pagina", 3)
+    return _doble(tmp_path, acciones=list(acciones), **op)
+
+
+@requiere_node
+def test_inicio_y_fin_con_foco_en_la_barra_cambian_de_pagina(tmp_path):
+    """CA-1, CA-2 (regresión): Home/End no estaban entre las teclas que atraviesan la barra."""
+    traza = _barra(tmp_path, {"tecla": "Home", "foco": "lector-menu-boton"},
+                   {"tecla": "End", "foco": "lector-menu-boton"})
+    assert traza[1]["pagina"] == "1" and traza[1]["interceptada"]
+    assert traza[2]["pagina"] == "6" and traza[2]["interceptada"]
+
+
+@requiere_node
+def test_fin_con_foco_en_el_enlace_volver_va_a_la_ultima(tmp_path):
+    """CA-3: el enlace «Volver al número» es de la barra; Fin lleva a la última página."""
+    traza = _barra(tmp_path, {"tecla": "End", "foco": "lector-volver"})
+    assert traza[1]["pagina"] == "6" and traza[1]["interceptada"]
+
+
+@requiere_node
+def test_inicio_con_el_menu_abierto_no_lo_cierra(tmp_path):
+    """CA-4: con «Opciones» abierto y el foco en «Doble página», Inicio va a la 1 y el menú sigue."""
+    traza = _barra(tmp_path, "abrirMenu", {"tecla": "Home", "foco": "doble"})
+    assert traza[1]["menuAbierto"]
+    assert traza[2]["pagina"] == "1" and traza[2]["menuAbierto"]
+
+
+@requiere_node
+def test_inicio_y_fin_en_la_barra_respetan_la_vista_doble(tmp_path):
+    """CA-5: en «Doble», Fin y luego Inicio desde la barra muestran la vista de la 10 y la 1."""
+    traza = _barra(tmp_path, {"tecla": "End", "foco": "lector-menu-boton"},
+                   {"tecla": "Home", "foco": "lector-menu-boton"}, modo="doble", total=10, pagina=4)
+    assert _sin_bucle(traza)
+    assert traza[1]["vista"] == "10"
+    assert traza[2]["vista"] == "1"
+
+
+@requiere_node
+def test_inicio_y_fin_en_un_deslizador_son_nativos(tmp_path):
+    """CA-6: en el control de brillo, Inicio/Fin no se interceptan y la página no cambia."""
+    traza = _barra(tmp_path, {"tecla": "Home", "foco": "lector-brillo"},
+                   {"tecla": "End", "foco": "lector-brillo"})
+    assert [(p["pagina"], p["interceptada"]) for p in traza[1:]] == [("3", False), ("3", False)]
+
+
+@requiere_node
+def test_fin_en_el_resumen_de_ayuda_es_nativo(tmp_path):
+    """CA-7: en el `summary` «Cómo leer», Fin no se intercepta."""
+    traza = _barra(tmp_path, {"tecla": "End", "foco": "lector-ayuda"})
+    assert traza[1]["pagina"] == "3" and not traza[1]["interceptada"]
+
+
+@requiere_node
+def test_espacio_en_la_barra_activa_el_boton_y_no_pasa_pagina(tmp_path):
+    """CA-8: Espacio con el foco en «Opciones» no se intercepta ni cambia de página."""
+    traza = _barra(tmp_path, {"tecla": " ", "foco": "lector-menu-boton"})
+    assert traza[1]["pagina"] == "3" and not traza[1]["interceptada"]
+
+
+@requiere_node
+def test_inicio_en_la_barra_con_sentido_rtl_va_a_la_primera(tmp_path):
+    """CA-9: el sentido no cambia Inicio: va a la página 1."""
+    traza = _barra(tmp_path, {"tecla": "Home", "foco": "lector-menu-boton"}, sentido="rtl")
+    assert traza[1]["pagina"] == "1"
