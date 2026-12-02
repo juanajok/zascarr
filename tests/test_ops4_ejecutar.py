@@ -198,6 +198,17 @@ class EjecutarTest(unittest.TestCase):
         self.assertEqual(falso.sustituciones, 0)
         self.assertEqual(falso.registros, [])
 
+    def test_origen_cambia_tras_cierre_deja_incierta(self) -> None:
+        falso = Falso()
+        llamadas = iter((True, False))
+        svc = replace(servicios(falso), verificar_origen=lambda: next(llamadas))
+        salida = ejecutar(falso, svc=svc)
+        self.assertEqual(salida.codigo, 70)
+        self.assertEqual(salida.motivo, "origen")
+        self.assertEqual(falso.cierres, ["escribir"])
+        self.assertEqual(falso.registros[-1], "incierta")
+        self.assertEqual(falso.sustituciones, 0)
+
     def test_origen_no_admitido_bajo_cerrojos_no_migra(self) -> None:
         falso = Falso()
         svc = replace(servicios(falso), verificar_origen=lambda: False)

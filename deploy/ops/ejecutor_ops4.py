@@ -246,6 +246,13 @@ def ejecutar(
                     return Salida(70, "incierta", "cierre", "preparada")
                 if not anotar("cerrando", "ok"):
                     return incierta("registro")
+                if svc.verificar_origen is not None:
+                    try:
+                        origen_tardio = svc.verificar_origen()
+                    except Exception:  # noqa: BLE001
+                        return incierta("origen")
+                    if origen_tardio is not True:
+                        return incierta("origen")
                 try:
                     plan_actual = svc.planificar(repo)
                 except Exception:  # noqa: BLE001
