@@ -18,12 +18,22 @@ const assert = require('node:assert/strict');
     for (const ancho of [360, 1280]) {
       const page = await browser.newPage({ viewport: { width: ancho, height: 800 } });
       await page.goto(`${base}/ui/pendientes/carpetas/asistente/vinculacion?clave=Flash&series_id=${fixture.series_id}`);
+      // Intro dentro del número no debe activar el primer botón masivo ni añadir una marca.
+      await page.getByRole('button', { name: 'Revisar Flash 01.cbz' }).click();
+      const numeroSinMarcar = page.locator(`#n-${fixture.file_id}`);
+      await numeroSinMarcar.waitFor();
+      assert.equal(await page.locator(`#marca-${fixture.file_id}`).isChecked(), false);
+      await numeroSinMarcar.fill('2');
+      await numeroSinMarcar.press('Enter');
+      await page.locator('#vinc-resumen').waitFor();
+      assert.equal(await page.locator('#revision input[name="token"]').count(), 0,
+        'Intro en un número sin marcar no debe preparar una vinculación');
       await page.getByRole('button', { name: 'Revisar Flash 01.cbz' }).focus();
       await page.keyboard.press('Enter');
       await page.locator(`#marca-${fixture.file_id}`).waitFor();
       await page.waitForFunction(id => document.activeElement?.id === `marca-${id}`, fixture.file_id);
       await page.keyboard.press('Space');
-      await page.getByRole('button', { name: 'Actualizar propuesta' }).focus();
+      await page.locator('button.btn[name="vista"][value="resumen"]').focus();
       await page.keyboard.press('Enter');
       await page.getByRole('button', { name: 'Vincular 1 archivo' }).waitFor();
       await page.waitForFunction(() => document.activeElement?.id === 'vinc-resumen');
@@ -33,7 +43,7 @@ const assert = require('node:assert/strict');
       const numero = page.locator(`#n-${fixture.file_id}`);
       await numero.waitFor();
       await numero.fill('999');
-      await page.getByRole('button', { name: 'Actualizar propuesta' }).focus();
+      await page.locator('button.btn[name="vista"][value="resumen"]').focus();
       await page.keyboard.press('Enter');
       await page.getByRole('alert').waitFor();
       await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'alert');

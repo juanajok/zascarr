@@ -1,6 +1,6 @@
 # BL-RD1 — Anexo de evidencia externa (aportada por el operador)
 
-**No es una aprobación ni una revisión independiente.** Los revisores del pipeline no ejecutan pruebas y no pueden reproducir estos resultados desde el snapshot. Este anexo es **contexto declarado por el operador**, no evidencia verificada por ellos. Cualquier afirmación de cobertura debe contrastarse con la SPEC y con las limitaciones de §5.
+**No es una aprobación ni una revisión independiente.** Los revisores del pipeline no ejecutan pruebas y no pueden reproducir estos resultados desde el snapshot. Este anexo es **contexto declarado por el operador**, no evidencia verificada por ellos. Cualquier afirmación de cobertura debe contrastarse con la SPEC y con las limitaciones de §6.
 
 ## 1. Referencias
 
@@ -33,9 +33,15 @@
 
 Pruebas PostgreSQL añadidas o ejecutadas para los hallazgos de revisión: cambio de número/ruta entre evaluaciones, cambio de `stat`, cambio de snapshot editorial con el mismo `Issue`, candidato ausente con otro estable y su edición posterior, grupo entero desaparecido, colisión tardía, crecimiento a 100→101, propuesto desplazado a la página 2 y publicaciones indistinguibles con corrección explícita. Están en `tests/test_bl_rd1_pg.py`, y las aisladas en `tests/test_bl_rd1_web.py` y `tests/test_bl_rd1_elegibilidad.py`.
 
-## 5. Lo que este anexo no acredita
+## 5. Ensayo posterior de navegador (2026-12-02)
 
-- No sustituye la ejecución del pipeline ni sus controles; el run sigue en `REQUESTED`.
+Sobre el código de aplicación del commit `9167c5eeca7796c5b09f8607e90d462ba7ab99ed` y el ensayo de teclado actualizado en esta rama, Playwright 1.65.2 con Chromium headless pasó a **360 y 1280 px**. El ensayo pulsó Intro dentro de un campo de número inicialmente sin marcar y comprobó que el resumen no ofrece un token; también comprobó foco, estado, error de revisión y ocultación de la confirmación al interrumpir una petición. La aplicación empleó un servicio simulado con un solo archivo, no PostgreSQL ni datos reales.
+
+La ejecución usó dos contenedores Docker con red interna sin acceso externo ni puertos publicados, usuario 65534 y código montado en solo lectura. El navegador corrió con todas las capacidades eliminadas y `no-new-privileges`; su sandbox interno estaba desactivado, con autorización explícita, porque la creación de namespaces de usuario fallaba. El resultado no demuestra aislamiento absoluto ni sustituye pruebas con lector de pantalla, con varios archivos, sin HTMX o con datos reales. La dependencia Playwright y el navegador se instalaron localmente, fuera de las dependencias del proyecto; la receta no está fijada por digest.
+
+## 6. Lo que este anexo no acredita
+
+- No sustituye la ejecución del pipeline ni sus controles; el run fue cancelado por las limitaciones del motor y el operador aceptó el candidato sin pipeline.
 - No acredita C2–C6 completos, accesibilidad real con lector de pantalla, idempotencia bajo concurrencia real ni la suite completa en verde.
 - No acredita aislamiento de agentes ni separación del almacén: el directorio del run tiene permisos `0700`, pero otros procesos del mismo UID pueden acceder.
 - No acredita la procedencia, receta ni reproducibilidad de la imagen; solo se observaron su ID, fecha, etiquetas de Compose y Python 3.11.18.
