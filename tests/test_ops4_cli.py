@@ -397,8 +397,15 @@ class CliTest(unittest.TestCase):
             ).hexdigest()
             for destino in catalogo.CATALOGO
         }
+        render = {
+            "@REPO@": "/srv/zascarr", "@ZASCARR_DATA_DIR@": "/var/lib/zascarr",
+            "@BACKUP_DIR@": "/var/backups/zascarr/postgres", "@GRUPO@": "zascarr",
+        }
         datos = manifiesto_ops4.serializar_manifiesto(
-            manifiesto_ops4.construir_manifiesto(sha="a" * 40, hashes=hashes)
+            manifiesto_ops4.construir_manifiesto(
+                sha="a" * 40, origen="f" * 64, hashes=hashes,
+                render=manifiesto_ops4.normalizar_render(render),
+            )
         )
         digest = manifiesto_ops4.digest_manifiesto(datos)
         with tempfile.TemporaryDirectory() as directorio:
@@ -410,16 +417,22 @@ class CliTest(unittest.TestCase):
                 "ZASCARR_MANIFIESTO": ruta,
                 "ZASCARR_MANIFIESTO_SHA256": digest,
                 "ZASCARR_SHA_ORIGEN": "a" * 40,
+                "ZASCARR_ORIGEN_ADMITIDO": "f" * 64,
             }
             assert cli._manifiesto_aprobado(
-                plan=plan_real, entorno=entorno, uid=os.geteuid(),
+                plan=plan_real, entorno=entorno, render=render,
+                uid=os.geteuid(),
             ) == digest
             entorno["ZASCARR_MANIFIESTO_SHA256"] = "0" * 64
             assert cli._manifiesto_aprobado(
-                plan=plan_real, entorno=entorno, uid=os.geteuid(),
+                plan=plan_real, entorno=entorno, render=render,
+                uid=os.geteuid(),
             ) is None
             otro_sha = manifiesto_ops4.serializar_manifiesto(
-                manifiesto_ops4.construir_manifiesto(sha="b" * 40, hashes=hashes)
+                manifiesto_ops4.construir_manifiesto(
+                    sha="b" * 40, origen="f" * 64, hashes=hashes,
+                    render=manifiesto_ops4.normalizar_render(render),
+                )
             )
             with open(ruta, "wb") as stream:
                 stream.write(otro_sha)
@@ -429,13 +442,17 @@ class CliTest(unittest.TestCase):
                     "ZASCARR_MANIFIESTO": ruta,
                     "ZASCARR_MANIFIESTO_SHA256": manifiesto_ops4.digest_manifiesto(otro_sha),
                     "ZASCARR_SHA_ORIGEN": "a" * 40,
+                    "ZASCARR_ORIGEN_ADMITIDO": "f" * 64,
                 },
-                uid=os.geteuid(),
+                render=render, uid=os.geteuid(),
             ) is False
             otro = dict(hashes)
             otro[catalogo.CATALOGO[0].identificador] = "e" * 64
             datos = manifiesto_ops4.serializar_manifiesto(
-                manifiesto_ops4.construir_manifiesto(sha="a" * 40, hashes=otro)
+                manifiesto_ops4.construir_manifiesto(
+                    sha="a" * 40, origen="f" * 64, hashes=otro,
+                    render=manifiesto_ops4.normalizar_render(render),
+                )
             )
             with open(ruta, "wb") as stream:
                 stream.write(datos)
@@ -445,8 +462,9 @@ class CliTest(unittest.TestCase):
                     "ZASCARR_MANIFIESTO": ruta,
                     "ZASCARR_MANIFIESTO_SHA256": manifiesto_ops4.digest_manifiesto(datos),
                     "ZASCARR_SHA_ORIGEN": "a" * 40,
+                    "ZASCARR_ORIGEN_ADMITIDO": "f" * 64,
                 },
-                uid=os.geteuid(),
+                render=render, uid=os.geteuid(),
             ) is False
 
     def test_b1_y_reentrada(self) -> None:

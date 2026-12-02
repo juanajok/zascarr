@@ -1,6 +1,7 @@
 """Manifiesto de artefactos OPS4 aprobado por un canal externo.
 
-Fija forma, validación y digest; la CLI lo exige para `--si` y lo publica en D5.
+Fija SHA, origen auditado, perfil de render, forma y digest. La CLI lo exige
+para `--si`, coteja origen/render/artefactos y lo publica en D5.
 """
 
 from __future__ import annotations
@@ -8,7 +9,6 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections.abc import Mapping
 
 try:  # importado como paquete (pruebas, `python -m`)
     from .catalogo_ops4 import CATALOGO, DestinoAcreditado
@@ -19,8 +19,9 @@ except ImportError:  # instalado como script suelto
     sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
     from catalogo_ops4 import CATALOGO, DestinoAcreditado
 
-CLAVES = frozenset({"version", "sha", "artefactos"})
+CLAVES = frozenset({"version", "sha", "origen", "render", "artefactos"})
 CLAVES_ARTEFACTO = frozenset({"id", "modo", "sha256"})
+CLAVES_RENDER = frozenset({"repo", "data_dir", "backup_dir", "grupo"})
 _SHA40 = re.compile(r"[0-9a-f]{40}\Z")
 _SHA64 = re.compile(r"[0-9a-f]{64}\Z")
 
@@ -45,15 +46,48 @@ def digest_manifiesto(datos: bytes) -> str:
     return hashlib.sha256(datos).hexdigest()
 
 
+def normalizar_render(render: dict[str, str]) -> dict[str, str]:
+    """Perfil de render del manifiesto a partir de los valores del host."""
+    if type(render) is not dict:
+        raise ValueError("render inválido")
+    perfil = {
+        "repo": render.get("@REPO@"),
+        "data_dir": render.get("@ZASCARR_DATA_DIR@"),
+        "backup_dir": render.get("@BACKUP_DIR@"),
+        "grupo": render.get("@GRUPO@"),
+    }
+    return validar_render(perfil)
+
+
+def validar_render(perfil: object) -> dict[str, str]:
+    if type(perfil) is not dict or set(perfil) != CLAVES_RENDER:
+        raise ValueError("perfil de render inválido")
+    for clave in ("repo", "data_dir", "backup_dir"):
+        valor = perfil[clave]
+        if not isinstance(valor, str) or not valor.startswith("/"):
+            raise ValueError("ruta de render inválida")
+    grupo = perfil["grupo"]
+    if (
+        not isinstance(grupo, str) or not grupo.isascii()
+        or not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", grupo)
+    ):
+        raise ValueError("grupo de render inválido")
+    return dict(perfil)
+
+
 def _validar_estructura(
     datos: object, catalogo: tuple[DestinoAcreditado, ...],
 ) -> tuple[tuple[str, int, str], ...]:
     if type(datos) is not dict or set(datos) != CLAVES:
         raise ValueError("esquema del manifiesto inválido")
-    if type(datos["version"]) is not int or datos["version"] != 1:
+    if type(datos["version"]) is not int or datos["version"] != 2:
         raise ValueError("versión del manifiesto inválida")
     if not isinstance(datos["sha"], str) or _SHA40.fullmatch(datos["sha"]) is None:
         raise ValueError("sha del manifiesto inválido")
+    origen = datos["origen"]
+    if not isinstance(origen, str) or _SHA64.fullmatch(origen) is None:
+        raise ValueError("origen del manifiesto inválido")
+    validar_render(datos["render"])
     if not isinstance(datos["artefactos"], list):
         raise ValueError("artefactos del manifiesto inválidos")
     por_id = {destino.identificador: destino for destino in catalogo}
@@ -108,6 +142,17 @@ def cargar_manifiesto(
     catalogo: tuple[DestinoAcreditado, ...] = CATALOGO,
 ) -> tuple[tuple[str, int, str], ...]:
     """Verifica el digest de los bytes exactos recibidos y luego su estructura."""
+    return _validar_estructura(
+        cargar_manifiesto_completo(datos, aprobado, catalogo), catalogo,
+    )
+
+
+def cargar_manifiesto_completo(
+    datos: bytes,
+    aprobado: str,
+    catalogo: tuple[DestinoAcreditado, ...] = CATALOGO,
+) -> dict:
+    """Como `cargar_manifiesto`, pero devuelve también sha/origen/render."""
     if digest_manifiesto(datos) != aprobado:
         raise ValueError("manifiesto no aprobado")
     try:
@@ -118,18 +163,25 @@ def cargar_manifiesto(
         )
     except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
         raise ValueError("manifiesto ilegible") from exc
-    return _validar_estructura(manifiesto, catalogo)
+    if type(manifiesto) is not dict:
+        raise ValueError("esquema del manifiesto inválido")
+    return manifiesto
 
 
 def construir_manifiesto(
     *,
     sha: str,
-    hashes: Mapping[str, str],
+    origen: str,
+    hashes: dict[str, str],
+    render: dict[str, str],
     catalogo: tuple[DestinoAcreditado, ...] = CATALOGO,
 ) -> dict:
     """Construye un manifiesto desde hashes por identificador del catálogo."""
     if not isinstance(sha, str) or _SHA40.fullmatch(sha) is None:
         raise ValueError("sha del manifiesto inválido")
+    if not isinstance(origen, str) or _SHA64.fullmatch(origen) is None:
+        raise ValueError("origen del manifiesto inválido")
+    perfil = validar_render(render)
     ids = {destino.identificador for destino in catalogo}
     if set(hashes) != ids:
         raise ValueError("inventario del manifiesto incompleto")
@@ -137,8 +189,10 @@ def construir_manifiesto(
         if not isinstance(digest, str) or _SHA64.fullmatch(digest) is None:
             raise ValueError("digest del manifiesto inválido")
     return {
-        "version": 1,
+        "version": 2,
         "sha": sha,
+        "origen": origen,
+        "render": perfil,
         "artefactos": [
             {
                 "id": destino.identificador,

@@ -232,7 +232,7 @@ def _hashes_plan(plan) -> dict[str, str]:
 
 
 def _manifiesto_aprobado(
-    *, plan, entorno: dict[str, str], uid: int = 0,
+    *, plan, entorno: dict[str, str], render: dict[str, str], uid: int = 0,
 ):
     """Lee el manifiesto y su digest aprobado; `None`/`False` si no cuadra."""
     ruta = entorno.get("ZASCARR_MANIFIESTO")
@@ -255,8 +255,13 @@ def _manifiesto_aprobado(
             os.close(fd)
         if len(datos) > 64 * 1024:
             return None
+        manifiesto = manifiesto_ops4.cargar_manifiesto_completo(datos, digest)
         entradas = manifiesto_ops4.cargar_manifiesto(datos, digest)
-        if json.loads(datos)["sha"] != entorno.get("ZASCARR_SHA_ORIGEN"):
+        if manifiesto["sha"] != entorno.get("ZASCARR_SHA_ORIGEN"):
+            return False
+        if manifiesto["origen"] != entorno.get("ZASCARR_ORIGEN_ADMITIDO"):
+            return False
+        if manifiesto["render"] != manifiesto_ops4.normalizar_render(render):
             return False
     except (OSError, ValueError):
         return None
@@ -447,7 +452,11 @@ def main(
         try:
             plan = plan_ops4.planificar(repo_plan, render=render)
             hashes = _hashes_plan(plan)
-            manifiesto = manifiesto_ops4.construir_manifiesto(sha=sha, hashes=hashes)
+            origen_manifiesto = datos_entorno.get("ZASCARR_ORIGEN_ADMITIDO") or ""
+            manifiesto = manifiesto_ops4.construir_manifiesto(
+                sha=sha, origen=origen_manifiesto, hashes=hashes,
+                render=manifiesto_ops4.normalizar_render(render),
+            )
             datos = manifiesto_ops4.serializar_manifiesto(manifiesto)
         except Exception:  # noqa: BLE001
             return _emitir(70, "incierto", "manifiesto", None)
@@ -554,7 +563,7 @@ def main(
     if args.si and manifiesto_fn is not None:
         try:
             resultado_m = manifiesto_fn(
-                plan=preparacion.plan, entorno=datos_entorno,
+                plan=preparacion.plan, entorno=datos_entorno, render=render,
             )
         except Exception:  # noqa: BLE001
             resultado_m = None
