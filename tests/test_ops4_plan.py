@@ -29,6 +29,19 @@ class PlanTest(unittest.TestCase):
         self.assertRegex(resultado.identidad, r"^[0-9a-f]{64}$")
         self.assertRegex(resultado.shim, r"^[0-9a-f]{64}$")
 
+    def test_identidad_de_generacion_deriva_del_catalogo(self) -> None:
+        resultado = plan.planificar(self.raiz)
+        hashes = identidad.calcular(self.raiz)
+        self.assertEqual(resultado.identidad_generacion, identidad.generacion(hashes))
+        self.assertRegex(resultado.identidad_generacion, r"^[0-9a-f]{64}$")
+        self.assertNotEqual(resultado.identidad, resultado.identidad_generacion)
+
+    def test_generacion_cambia_si_cambia_un_artefacto(self) -> None:
+        primera = plan.planificar(self.raiz).identidad_generacion
+        artefacto = identidad.ARTEFACTOS[1]
+        (self.raiz / artefacto.origen).write_bytes(b"distinto")
+        self.assertNotEqual(primera, plan.planificar(self.raiz).identidad_generacion)
+
     def test_shim_es_el_hash_del_origen(self) -> None:
         shim = next(a for a in identidad.ARTEFACTOS if a.destino == plan.SHIM_DESTINO)
         esperado = hashlib.sha256((self.raiz / shim.origen).read_bytes()).hexdigest()

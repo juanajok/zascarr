@@ -1,4 +1,4 @@
-"""Lee y verifica un paquete local sin instalar ni ejecutar sus artefactos."""
+"""Lectura y verificación del paquete; la instalación vive en `catalogo_ops4`."""
 
 from __future__ import annotations
 
@@ -8,21 +8,19 @@ import os
 import re
 import stat
 from collections.abc import Mapping
-from dataclasses import dataclass
 
-from deploy.ops.identidad_ops4 import ARTEFACTOS
+from deploy.ops.catalogo_ops4 import (  # noqa: F401 — fachada del prototipo
+    CATALOGO,
+    DestinoAcreditado,
+    generation_identity,
+    verify_installed_artifact,
+    verify_installed_catalogue,
+    verify_installed_generation,
+)
 
 MAX_MANIFEST = 64 * 1024
 MAX_ARTIFACT = 1024 * 1024
 MAX_PACKAGE = 16 * MAX_ARTIFACT
-
-
-def generation_identity(verified: tuple[tuple[str, int, bytes], ...]) -> str:
-    """Identifica los artefactos acreditados, independientemente del manifiesto."""
-    entries = [(key, mode, hashlib.sha256(data).hexdigest())
-               for key, mode, data in sorted(verified)]
-    canonical = json.dumps(entries, ensure_ascii=True, separators=(",", ":")).encode("ascii")
-    return hashlib.sha256(b"ops4-generation-v1\0" + canonical).hexdigest()
 
 
 def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -126,125 +124,6 @@ def _check_directory(fd: int, owner: int) -> None:
     info = os.fstat(fd)
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != owner or info.st_mode & 0o022:
         raise ValueError("Directorio de paquete no acreditado")
-
-
-def verify_installed_artifact(
-    directory_fd: int, name: str, expected: bytes, mode: int, *, owner: int = 0,
-) -> bool:
-    """Compara bytes y modo en un destino fijado por un catálogo de confianza.
-
-    Cualquier deriva (contenido, modo o longitud) o un destino ausente es
-    `False`; solo una ruta o un directorio no acreditados elevan.
-    """
-    if name in {"", ".", ".."} or "/" in name or len(expected) > MAX_ARTIFACT:
-        raise ValueError("Destino de artefacto inválido")
-    _check_directory(directory_fd, owner)
-    try:
-        info = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
-    except OSError:
-        return False
-    if (
-        not stat.S_ISREG(info.st_mode) or info.st_uid != owner
-        or stat.S_IMODE(info.st_mode) != mode or info.st_nlink != 1
-        or info.st_size != len(expected)
-    ):
-        return False
-    try:
-        return _read_entry(directory_fd, name, owner, len(expected), mode=mode) == expected
-    except (OSError, ValueError):
-        return False
-
-
-@dataclass(frozen=True)
-class DestinoAcreditado:
-    """Identificador estable, ruta absoluta y modo fijados por el código."""
-
-    identificador: str
-    ruta: str
-    modo: int
-
-
-_IDENTIFICADORES = {
-    "/etc/systemd/system/zascarr-actualizar.service": "unidad-actualizar",
-    "/etc/systemd/system/zascarr-actualizar.socket": "socket-actualizar",
-    "/etc/systemd/system/zascarr-actualizar@.service": "unidad-instancia",
-    "/etc/systemd/system/zascarr-actualizar-trabajo@.service": "unidad-trabajo",
-    "/usr/local/lib/zascarr/zascarr-actualizar-aux": "auxiliar",
-    "/usr/local/lib/zascarr/zascarr-actualizar-entrada": "entrada",
-    "/usr/local/lib/zascarr/zascarr-estado-actualizar-ops4": "estado",
-    "/usr/local/lib/zascarr/zascarr-reconciliar-reserva-ops4": "reconciliador",
-    "/usr/local/lib/zascarr/zascarr-reabrir-admision-ops4": "reabrir",
-    "/usr/local/lib/zascarr/protocolo_actualizar_v4_ops4.py": "protocolo",
-    "/usr/local/lib/zascarr/verificador_autorizacion_ops4.py": "verificador",
-    "/usr/local/lib/zascarr/registro_repeticiones_ops4.py": "repeticiones",
-    "/usr/local/lib/zascarr/admision_ops4.py": "admision",
-    "/usr/local/lib/zascarr/escritor_estado_actualizar_ops4.py": "escritor-estado",
-}
-
-CATALOGO: tuple[DestinoAcreditado, ...] = tuple(
-    DestinoAcreditado(
-        _IDENTIFICADORES[artefacto.destino], artefacto.destino, artefacto.modo,
-    )
-    for artefacto in ARTEFACTOS
-)
-
-
-def verify_installed_catalogue(
-    verified: tuple[tuple[str, int, bytes], ...],
-    destinations: Mapping[str, tuple[int, str]],
-    *,
-    catalogo: tuple[DestinoAcreditado, ...] = CATALOGO,
-    owner: int = 0,
-) -> str | None:
-    """Exige el catálogo exacto de código: ids, modos y nombres de destino."""
-    por_id = {destino.identificador: destino for destino in catalogo}
-    ids = {clave for clave, _, _ in verified}
-    if (
-        len(por_id) != len(catalogo) or not ids or len(ids) != len(verified)
-        or ids != set(por_id) or set(destinations) != ids
-    ):
-        raise ValueError("Catálogo de destinos incompleto o inesperado")
-    vistos: set[tuple[int, int, str]] = set()
-    for clave, modo, payload in verified:
-        destino = por_id[clave]
-        if modo != destino.modo:
-            raise ValueError("Modo de artefacto distinto del catálogo")
-        directory_fd, nombre = destinations[clave]
-        if nombre != os.path.basename(destino.ruta):
-            raise ValueError("Nombre de destino distinto del catálogo")
-        info = os.fstat(directory_fd)
-        ubicacion = (info.st_dev, info.st_ino, nombre)
-        if ubicacion in vistos:
-            raise ValueError("Destino de artefacto repetido")
-        vistos.add(ubicacion)
-        if not verify_installed_artifact(
-            directory_fd, nombre, payload, modo, owner=owner,
-        ):
-            return None
-    return generation_identity(verified)
-
-
-def verify_installed_generation(
-    verified: tuple[tuple[str, int, bytes], ...],
-    destinations: Mapping[str, tuple[int, str]],
-    *,
-    owner: int = 0,
-) -> str | None:
-    """Acredita todos los destinos del catálogo; no comprueba systemd."""
-    keys = {key for key, _, _ in verified}
-    if not keys or len(keys) != len(verified) or keys != set(destinations):
-        raise ValueError("Catálogo de destinos incompleto o inesperado")
-    seen: set[tuple[int, int, str]] = set()
-    for key, mode, payload in verified:
-        directory_fd, name = destinations[key]
-        directory = os.fstat(directory_fd)
-        location = (directory.st_dev, directory.st_ino, name)
-        if location in seen:
-            raise ValueError("Destino de artefacto repetido")
-        seen.add(location)
-        if not verify_installed_artifact(directory_fd, name, payload, mode, owner=owner):
-            return None
-    return generation_identity(verified)
 
 
 def read_package(

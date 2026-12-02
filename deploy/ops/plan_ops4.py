@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 try:  # importado como paquete (pruebas, `python -m`)
     from .ficheros_ops4 import leer_fichero, sha256_bytes
-    from .identidad_ops4 import ARTEFACTOS, UNIDADES, calcular
+    from .identidad_ops4 import ARTEFACTOS, UNIDADES, calcular, generacion
     from .render_ops4 import renderizar
 except ImportError:  # instalado como script suelto
     import os
@@ -21,7 +21,7 @@ except ImportError:  # instalado como script suelto
 
     sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
     from ficheros_ops4 import leer_fichero, sha256_bytes
-    from identidad_ops4 import ARTEFACTOS, UNIDADES, calcular
+    from identidad_ops4 import ARTEFACTOS, UNIDADES, calcular, generacion
     from render_ops4 import renderizar
 
 SHIM_DESTINO = f"{UNIDADES}/zascarr-actualizar.service"
@@ -41,6 +41,7 @@ class Plan:
     identidad: str
     shim: str
     sustituciones: tuple[Sustitucion, ...]
+    identidad_generacion: str = ""
 
 
 def _digest(hashes: dict[str, str]) -> str:
@@ -71,4 +72,6 @@ def planificar(repo: object, *, render: dict[str, str] | None = None) -> Plan:
         )
     if not sustituciones:
         raise ValueError("plan sin sustituciones")
-    return Plan(_digest(hashes), shim, tuple(sustituciones))
+    return Plan(
+        _digest(hashes), shim, tuple(sustituciones), generacion(hashes),
+    )
