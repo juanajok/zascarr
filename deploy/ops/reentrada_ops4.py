@@ -57,14 +57,16 @@ class TerminalObservation:
 
 def verify_loaded_unit(
     execute: Callable[[list[str]], tuple[int, str]], unit: str, fragment: str,
+    *, dropin_permitido: str | None = None,
 ) -> bool:
-    """Exige un fragmento cargado e inactivo sin overrides ni recarga pendiente."""
+    """Exige fragmento cargado e inactivo; admite solo la guarda conocida."""
+    dropins = "" if dropin_permitido is None else dropin_permitido
     expected = {
         "Id": unit,
         "LoadState": "loaded",
         "ActiveState": "inactive",
         "FragmentPath": fragment,
-        "DropInPaths": "",
+        "DropInPaths": dropins,
         "NeedDaemonReload": "no",
     }
     code, output = execute([
@@ -88,7 +90,8 @@ def verify_full_state(
     fragment: str = _FRAGMENTO_FIJO,
 ) -> bool:
     """Compone unidad cargada con el estado terminal: trabajos, enabled y socket."""
-    if not verify_loaded_unit(execute, unit, fragment):
+    guarda = f"/etc/systemd/system/{UNIDAD_FIJA}.d/zz-ops4-guarda.conf"
+    if not verify_loaded_unit(execute, unit, fragment, dropin_permitido=guarda):
         return False
     if not verificar_estado(ejecutar=execute, unidad_fija=unit).ok:
         return False

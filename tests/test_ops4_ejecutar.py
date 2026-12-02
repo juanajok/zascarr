@@ -170,6 +170,34 @@ class EjecutarTest(unittest.TestCase):
         self.assertEqual(salida.codigo, 75)
         self.assertEqual(falso.liberados, ["ops"])
 
+    def test_guarda_se_instala_y_verifica_antes_de_sustituir(self) -> None:
+        falso = Falso()
+        orden = []
+        svc = replace(
+            servicios(falso),
+            instalar_guarda=lambda: (
+                orden.append("instalar") or type("G", (), {"ok": True})()
+            ),
+            verificar_guarda=lambda: orden.append("verificar") or True,
+        )
+        salida = ejecutar(falso, svc=svc)
+        self.assertEqual(salida.codigo, 0)
+        self.assertEqual(orden, ["instalar", "verificar"])
+        self.assertGreaterEqual(falso.sustituciones, 1)
+
+    def test_fallo_de_guarda_deja_incierta_sin_sustituir(self) -> None:
+        falso = Falso()
+        svc = replace(
+            servicios(falso),
+            instalar_guarda=lambda: type("G", (), {"ok": False})(),
+            verificar_guarda=lambda: True,
+        )
+        salida = ejecutar(falso, svc=svc)
+        self.assertEqual(salida.codigo, 70)
+        self.assertEqual(salida.motivo, "guarda")
+        self.assertEqual(falso.sustituciones, 0)
+        self.assertEqual(falso.registros[-1], "incierta")
+
     def test_registro_aparece_bajo_cerrojos_no_migra(self) -> None:
         falso = Falso()
         svc = replace(

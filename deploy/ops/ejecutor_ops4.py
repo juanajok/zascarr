@@ -108,6 +108,8 @@ class Servicios:
     leer_estado_b1: Callable | None = None
     revalidar_cerrojos: Callable | None = None
     leer_registro: Callable | None = None
+    instalar_guarda: Callable | None = None
+    verificar_guarda: Callable | None = None
 
 
 def _ok(resultado: object) -> bool:
@@ -243,6 +245,23 @@ def ejecutar(
                         return incierta("cerrojo")
                 if not anotar("neutralizando", "ok"):
                     return incierta("registro")
+                if svc.instalar_guarda is not None:
+                    try:
+                        guarda = svc.instalar_guarda()
+                    except Exception:  # noqa: BLE001
+                        return incierta("guarda")
+                    if not getattr(guarda, "ok", False):
+                        return incierta("guarda")
+                    try:
+                        svc.daemon_reload()
+                    except Exception:  # noqa: BLE001
+                        return incierta("guarda")
+                    try:
+                        cargada = svc.verificar_guarda()
+                    except Exception:  # noqa: BLE001
+                        cargada = False
+                    if cargada is not True:
+                        return incierta("guarda")
                 try:
                     neutralizado = svc.neutralizar(hash_esperado=plan.shim)
                 except Exception:  # noqa: BLE001

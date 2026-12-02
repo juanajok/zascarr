@@ -15,6 +15,7 @@ try:  # importado como paquete (pruebas, `python -m`)
     from . import (
         admision_ops4,
         cerrojo_ops4,
+        guarda_ops4,
         migracion_ops4,
         neutralizar_ops4,
         plan_ops4,
@@ -28,6 +29,7 @@ except ImportError:  # instalado como script suelto
     sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
     import admision_ops4
     import cerrojo_ops4
+    import guarda_ops4
     import migracion_ops4
     import neutralizar_ops4
     import plan_ops4
@@ -124,6 +126,12 @@ def crear(
             fd, id_, uid_esperado=uid, gid_esperado=gid
         )
 
+    def instalar_guarda():
+        return guarda_ops4.instalar(uid=uid, gid=gid)
+
+    def verificar_guarda():
+        return guarda_ops4.verificar(ejecutar)
+
     def leer_registro(directorio):
         return migracion_ops4.leer_fd(directorio, uid=uid, gid=gid)
 
@@ -166,4 +174,6 @@ def crear(
         leer_estado_b1=leer_estado_b1,
         revalidar_cerrojos=revalidar_cerrojos,
         leer_registro=leer_registro,
+        instalar_guarda=instalar_guarda,
+        verificar_guarda=verificar_guarda,
     )

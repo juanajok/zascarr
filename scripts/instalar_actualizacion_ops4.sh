@@ -195,6 +195,7 @@ if (( QUITAR )); then
         "${DEST_LIB}/catalogo_ops4.py" \
         "${DEST_LIB}/reentrada_ops4.py" \
         "${DEST_LIB}/manifiesto_ops4.py" \
+        "${DEST_LIB}/guarda_ops4.py" \
         "${DEST_LIB}/migracion_ops4.py" \
         "${DEST_LIB}/identidad_ops4.py" \
         "${DEST_LIB}/ficheros_ops4.py" \
@@ -205,6 +206,10 @@ if (( QUITAR )); then
         "${DEST_LIB}/systemctl_ops4.py" \
         "${DEST_LIB}/cerrojo_ops4.py" \
         "${DEST_LIB}/archivar_ops4.py"
+    rm -rf "${DEST_UNITS}/zascarr-actualizar.service.d" \
+        "${DEST_UNITS}/zascarr-actualizar.socket.d" \
+        "${DEST_UNITS}/zascarr-actualizar@.service.d" \
+        "${DEST_UNITS}/zascarr-actualizar-trabajo@.service.d"
     if (( ! SIN_SYSTEMD )); then run systemctl daemon-reload || true; fi
     if (( BORRAR_CLAVE )); then run rm -f "${OPS_DIR}/actualizar.key"; say "Clave borrada."; else
         say "Se conserva ${OPS_DIR}/actualizar.key."
@@ -262,7 +267,8 @@ for modulo in protocolo_actualizar_v4_ops4.py verificador_autorizacion_ops4.py \
               registro_repeticiones_ops4.py admision_ops4.py \
               escritor_estado_actualizar_ops4.py ejecutor_ops4.py \
               servicios_ops4.py plan_ops4.py catalogo_ops4.py \
-              reentrada_ops4.py manifiesto_ops4.py migracion_ops4.py \
+              reentrada_ops4.py manifiesto_ops4.py guarda_ops4.py \
+              migracion_ops4.py \
               identidad_ops4.py ficheros_ops4.py render_ops4.py \
               neutralizar_ops4.py sustitucion_ops4.py verificacion_ops4.py \
               systemctl_ops4.py cerrojo_ops4.py archivar_ops4.py; do

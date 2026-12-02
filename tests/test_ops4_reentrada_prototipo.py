@@ -33,7 +33,8 @@ def _execute_estado_ok(unit: str, fragment: str):
         if args[0] == "show":
             return 0, (
                 f"Id={unit}\nFragmentPath={fragment}\nLoadState=loaded\n"
-                "ActiveState=inactive\nDropInPaths=\nNeedDaemonReload=no\n"
+                f"ActiveState=inactive\nDropInPaths=/etc/systemd/system/{unit}.d/"
+                "zz-ops4-guarda.conf\nNeedDaemonReload=no\n"
             )
         if args[0] == "is-active":
             return 3, ""
@@ -94,7 +95,8 @@ def test_full_state_includes_jobs_enabled_and_socket(job: str) -> None:
         if args[0] == "show":
             return 0, (
                 f"Id={unit}\nFragmentPath={fragment}\nLoadState=loaded\n"
-                "ActiveState=inactive\nDropInPaths=\nNeedDaemonReload=no\n"
+                f"ActiveState=inactive\nDropInPaths=/etc/systemd/system/{unit}.d/"
+                "zz-ops4-guarda.conf\nNeedDaemonReload=no\n"
             )
         if args[0] == "is-active":
             return 3, ""
@@ -118,7 +120,8 @@ def test_full_state_exige_socket_inactivo(socket_code: int) -> None:
         if args[0] == "show":
             return 0, (
                 f"Id={unit}\nFragmentPath={fragment}\nLoadState=loaded\n"
-                "ActiveState=inactive\nDropInPaths=\nNeedDaemonReload=no\n"
+                f"ActiveState=inactive\nDropInPaths=/etc/systemd/system/{unit}.d/"
+                "zz-ops4-guarda.conf\nNeedDaemonReload=no\n"
             )
         if args[0] == "is-active":
             return (3, "") if unit in args else (socket_code, "")
@@ -137,7 +140,8 @@ def test_full_state_rejects_enabled_unit() -> None:
         if args[0] == "show":
             return 0, (
                 f"Id={unit}\nFragmentPath={fragment}\nLoadState=loaded\n"
-                "ActiveState=inactive\nDropInPaths=\nNeedDaemonReload=no\n"
+                f"ActiveState=inactive\nDropInPaths=/etc/systemd/system/{unit}.d/"
+                "zz-ops4-guarda.conf\nNeedDaemonReload=no\n"
             )
         if args[0] == "is-active":
             return 3, ""

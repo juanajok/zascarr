@@ -249,7 +249,9 @@ class CliTest(unittest.TestCase):
                     return 0, (
                         f"Id=zascarr-actualizar.service\n"
                         f"FragmentPath={catalogue[0].ruta}\nLoadState=loaded\n"
-                        "ActiveState=inactive\nDropInPaths=\nNeedDaemonReload=no\n"
+                        "ActiveState=inactive\nDropInPaths=/etc/systemd/system/"
+                        "zascarr-actualizar.service.d/zz-ops4-guarda.conf\n"
+                        "NeedDaemonReload=no\n"
                     )
                 if args[0] == "is-active":
                     return 3, ""
