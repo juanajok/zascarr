@@ -103,6 +103,9 @@ encierro y se acepta **solo** si cada imagen cuadra con el listado de `lsar`. Lo
   `SIN_IMAGENES`, `PAQUETE`, `HERRAMIENTA_AUSENTE` o `INESPERADO`, o es un `ILEGIBLE` de las comprobaciones previas,
   ENTONCES el sistema NO DEBE llamar a `bsdtar` y DEBE propagar ese motivo como hoy.
 - **R3.** CUANDO `unar` tiene éxito, el sistema NO DEBE llamar a `bsdtar`.
+- **R1b.** `lector_rar` DEBE leer el interruptor con `zascarr.config.get_settings()` **en cada** segundo intento
+  (sin caché propia): apagarlo surte efecto sin reiniciar el lector. Es la única importación nueva del módulo;
+  la prueba que fija sus importaciones (`test_el_modulo_no_conoce_portadas_ni_la_web`) se amplía con ella.
 - **R4.** SI `bsdtar` no está o el interruptor está apagado, ENTONCES el resultado DEBE ser idéntico al de hoy;
   la primera vez por proceso que se habría usado y no está, se registra `lector_rar.libarchive_no_disponible`
   (sin rutas ni nombres).
@@ -117,8 +120,10 @@ encierro y se acepta **solo** si cada imagen cuadra con el listado de `lsar`. Lo
 - **R6.** El segundo intento DEBE escribir en una carpeta **nueva y vacía** (0700) dentro del temporal del
   llamador, nunca en la que dejó `unar`, y lo de `unar` DEBE borrarse antes de devolver.
 - **R7.** Para **una entrada** (`leer_entrada`, `extraer_entrada_a`), el argumento final DEBE ser `--` seguido
-  del nombre del listado con `\`, `*`, `?`, `[` y `]` escapados con `\`, más `-q` (primera coincidencia). SI el
-  listado tiene más de una entrada con ese nombre, ENTONCES `ILEGIBLE` sin llamar a `bsdtar`.
+  del nombre del listado con `\`, `*`, `?`, `[` y `]` escapados con `\`, más `-q` (primera coincidencia). Estas
+  funciones reciben **una** entrada, no el listado: un nombre duplicado en el archivo no se detecta antes; si
+  `bsdtar` saca el homónimo equivocado, la verificación de R8 (tamaño y CRC de **esa** entrada) da `ILEGIBLE`.
+  En una entrada, «el fichero» es el **único** fichero regular bajo la carpeta (`bsdtar` quita una `/` inicial).
 - **R8.** Lo que extraiga `bsdtar` DEBE verificarse **por entrada** contra el listado de `lsar`: existe un fichero
   regular (no enlace, `nlink == 1`, dentro de la carpeta) con el nombre de la entrada, con su **tamaño** y, si el
   listado trae CRC32, su **CRC32**. Cualquier diferencia, sobrante de imagen o enlace DEBE dar `ILEGIBLE`.
@@ -183,7 +188,7 @@ encierro y se acepta **solo** si cada imagen cuadra con el listado de `lsar`. Lo
 | `test_segundo_lector_usa_carpeta_nueva_y_borra_lo_de_unar` | R6 | falso |
 | `test_segundo_lector_argumentos_fijos_sin_P_ni_insecure` | R5 | falso |
 | `test_segundo_lector_escapa_comodines_en_el_nombre` | CA7 | falso |
-| `test_segundo_lector_rechaza_nombre_duplicado_en_el_listado` | R7 | falso |
+| `test_segundo_lector_homonimo_equivocado_es_ilegible` | R7, R8 | falso |
 | `test_segundo_lector_registra_sin_rutas_ni_nombres` | CA10 | falso |
 | `test_marca_de_contrato_1_ya_no_vale` | CA9 | unidad |
 | `test_cache_lectura_prepara_un_rar_que_solo_lee_bsdtar` | CA1 | falso, servicio |
