@@ -251,7 +251,8 @@ def main(
             "preparada",
         )
     if preparacion.motivo == "migrada":
-        return _emitir(0, "hecho", "migrada", "migrada")
+        # D5 histórico no acredita por sí solo la instalación efectiva.
+        return _emitir(70, "incierto", "reentrada", "migrada")
     if args.seco:
         return _emitir(
             0, "seco", "ok", "preparada", identidad=preparacion.plan.identidad

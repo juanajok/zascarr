@@ -134,15 +134,20 @@ class CliTest(unittest.TestCase):
         self.assertEqual(datos["resultado"], "seco")
         self.assertEqual(llamado, [])
 
-    def test_migrada_es_noop(self) -> None:
-        codigo, datos = self.ejecutar(
-            "--seco",
-            preparar_fn=lambda **_kw: ejecutor.Preparacion(
-                True, "migrada", plan_falso()
-            ),
-        )
-        self.assertEqual(codigo, 0)
-        self.assertEqual(datos["motivo"], "migrada")
+    def test_migrada_sin_verificar_no_declara_exito(self) -> None:
+        for modo in ("--seco", "--si"):
+            with self.subTest(modo=modo):
+                llamadas = []
+                codigo, datos = self.ejecutar(
+                    modo,
+                    preparar_fn=lambda **_kw: ejecutor.Preparacion(
+                        True, "migrada", plan_falso()
+                    ),
+                    ejecutar_fn=lambda _llamadas=llamadas, **_kw: _llamadas.append(True),
+                )
+                self.assertEqual(codigo, 70)
+                self.assertEqual(datos["motivo"], "reentrada")
+                self.assertEqual(llamadas, [])
 
     def test_b1_y_reentrada(self) -> None:
         for motivo, esperado in (("b1", 75), ("reentrada", 70), ("plan", 65)):
