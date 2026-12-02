@@ -73,6 +73,10 @@ class VerificacionTest(unittest.TestCase):
             verificacion.Informe(False, "socket_activo"),
         )
 
+    def test_estado_permite_socket_activo(self) -> None:
+        falso = Falso(base({("is-active", "--quiet", SOCKET): (0, "")}))
+        self.assertTrue(verificacion.verificar_estado(ejecutar=falso).ok)
+
     def test_unidad_instanciada_activa(self) -> None:
         salida = "zascarr-actualizar@abc.service loaded active running aux\n"
         self.assertEqual(

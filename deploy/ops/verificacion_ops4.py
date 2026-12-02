@@ -58,11 +58,6 @@ def verificar_estado(
     _, salida = _llamar(ejecutar, ["is-enabled", unidad_fija])
     if salida.strip() != estado_unidad:
         return Informe(False, "estado_unidad")
-    codigo, _ = _llamar(ejecutar, ["is-active", "--quiet", socket])
-    if codigo == 0:
-        return Informe(False, "socket_activo")
-    if codigo not in (3, 4):
-        return Informe(False, "estado_socket")
     codigo, salida = _llamar(ejecutar, ["list-jobs", "--no-legend", "--no-pager"])
     if codigo != 0:
         return Informe(False, "trabajos")
@@ -105,6 +100,11 @@ def verificar(
     )
     if not estado.ok:
         return estado
+    codigo, _ = _llamar(ejecutar, ["is-active", "--quiet", socket])
+    if codigo == 0:
+        return Informe(False, "socket_activo")
+    if codigo not in (3, 4):
+        return Informe(False, "estado_socket")
     if not hashes:
         return Informe(False, "sin_hashes")
     for ruta, esperado in hashes.items():
