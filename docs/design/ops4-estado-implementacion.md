@@ -38,7 +38,7 @@
 | Gate | Estado | Qué falta |
 |---|---|---|
 | **G1 Especificación** | Borradores completos (contrato, D2, D3, M4–M6, ejecutor) | Aprobación formal de SecOps y del PO; pasar de borrador a aprobado |
-| **G2 Pruebas** | Unitarias: 741 verdes; VM: P1–P10, P12 y recuperación B4 | P11 solo parcial (socket); faltan app, Docker/PostgreSQL, `update.sh` real y Pi |
+| **G2 Pruebas** | Unitarias: 844 verdes; VM: P1–P12 con D5 v2 (P11 parcial) | Faltan app/Docker/PostgreSQL y `update.sh` real; Pi sin migrar; SecOps y manifiesto aprobado pendientes |
 | **G3 Seguridad** | Revisiones independientes hechas y hallazgos corregidos | **Dictamen formal de SecOps sobre el SHA final**; revisión de la VM |
 | **G4 Aprobación humana** | Aprobaciones del pipeline para una ejecución de 40 KB | Aprobación de fusión/despliegue; no solicitada ni concedida |
 
