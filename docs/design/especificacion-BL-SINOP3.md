@@ -80,7 +80,7 @@ fuentes, y no se debe ampliar su criterio (decisión D1 de BL-SINOP2).
 | C4 | R2 `get_volume` traduce las entidades de la descripción, también si solo hay `&ndash;` | `test_get_volume_traduce_entidades` |
 | C5 | R2 la serie guarda `1990–1995` | `test_serie_de_fandom_guarda_texto` |
 | C6 | R3 el enriquecimiento guarda `A <3 B` y traduce entidades | `test_sinopsis_de_numero_de_fandom_conserva_texto` |
-| C7 | R4 | `test_edicion_manual_no_cambia` (el ya existente de BL-SINOP1 sigue verde) |
+| C7 | R4 | `test_edicion_manual_no_limpia` (la ya existente de BL-SINOP1, sin cambios) |
 
 C1, C4, C5 y C6 deben fallar antes de implementar. C2, C3 y C7 protegen comportamiento y pueden
 nacer en verde.
