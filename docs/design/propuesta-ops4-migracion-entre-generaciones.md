@@ -240,7 +240,9 @@ faltan pruebas de gid/setuid y del lector instalable como script suelto.
 
 ## Manifiesto aprobado por canal externo (prototipo)
 
-Forma aprobada por el PO el 2026-12-02: **`--si` exige manifiesto**. Está
+Forma v2: incluye `origen` auditado y perfil de render; el digest es
+reproducible sin valores implícitos del host. El PO aprobó que **`--si` exige
+manifiesto**. Está
 implementada en `deploy/ops/manifiesto_ops4.py` y conectada a la CLI; `--seco`
 no lo exige. Probado en VM: sin manifiesto → `64`, con digest aprobado → D5 v2
 con ese digest.
