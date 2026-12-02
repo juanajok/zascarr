@@ -128,11 +128,28 @@ def _check_directory(fd: int, owner: int) -> None:
 def verify_installed_artifact(
     directory_fd: int, name: str, expected: bytes, mode: int, *, owner: int = 0,
 ) -> bool:
-    """Compara bytes y modo en un destino fijado por un catálogo de confianza."""
+    """Compara bytes y modo en un destino fijado por un catálogo de confianza.
+
+    Cualquier deriva (contenido, modo o longitud) o un destino ausente es
+    `False`; solo una ruta o un directorio no acreditados elevan.
+    """
     if name in {"", ".", ".."} or "/" in name or len(expected) > MAX_ARTIFACT:
         raise ValueError("Destino de artefacto inválido")
     _check_directory(directory_fd, owner)
-    return _read_entry(directory_fd, name, owner, len(expected), mode=mode) == expected
+    try:
+        info = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+    except OSError:
+        return False
+    if (
+        not stat.S_ISREG(info.st_mode) or info.st_uid != owner
+        or stat.S_IMODE(info.st_mode) != mode or info.st_nlink != 1
+        or info.st_size != len(expected)
+    ):
+        return False
+    try:
+        return _read_entry(directory_fd, name, owner, len(expected), mode=mode) == expected
+    except (OSError, ValueError):
+        return False
 
 
 def verify_installed_generation(

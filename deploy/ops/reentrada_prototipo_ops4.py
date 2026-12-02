@@ -85,34 +85,55 @@ def _sin_duplicados(pairs: list[tuple[str, object]]) -> dict:
     return datos
 
 
-def _leer_v2(directory: Path, *, uid: int = 0, gid: int = 0) -> dict:
-    """Lector estricto del registro terminal v2; no interpreta v1 como B."""
-    dir_fd = os.open(
-        os.fspath(directory), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+def _abrir_directorio(directory: Path, owner: int) -> int:
+    """Abre y acredita el directorio de estado: root y 0700, sin enlaces."""
+    fd = os.open(
+        os.fspath(directory),
+        os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC,
     )
     try:
-        fd = os.open(
-            _NOMBRE_REGISTRO, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
-            dir_fd=dir_fd,
-        )
-        try:
-            info = os.fstat(fd)
-            if (
-                not stat.S_ISREG(info.st_mode) or info.st_uid != uid
-                or info.st_gid != gid or stat.S_IMODE(info.st_mode) != 0o600
-                or info.st_size > _MAX_REGISTRO
-            ):
-                raise ValueError("metadatos del registro v2 inválidos")
-            datos = os.read(fd, _MAX_REGISTRO + 1)
-            if len(datos) > _MAX_REGISTRO:
-                raise ValueError("registro v2 demasiado grande")
-        finally:
-            os.close(fd)
+        info = os.fstat(fd)
+        if (
+            not stat.S_ISDIR(info.st_mode) or info.st_uid != owner
+            or stat.S_IMODE(info.st_mode) != 0o700
+        ):
+            raise ValueError("directorio de estado no acreditado")
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def _leer_v2_fd(dir_fd: int, *, uid: int = 0, gid: int = 0) -> dict:
+    """Lector estricto v2 sobre un directorio ya anclado y acreditado."""
+    fd = os.open(
+        _NOMBRE_REGISTRO, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+        dir_fd=dir_fd,
+    )
+    try:
+        info = os.fstat(fd)
+        if (
+            not stat.S_ISREG(info.st_mode) or info.st_uid != uid
+            or info.st_gid != gid or stat.S_IMODE(info.st_mode) != 0o600
+            or info.st_nlink != 1 or info.st_size > _MAX_REGISTRO
+        ):
+            raise ValueError("metadatos del registro v2 inválidos")
+        datos = os.read(fd, _MAX_REGISTRO + 1)
+        if len(datos) > _MAX_REGISTRO:
+            raise ValueError("registro v2 demasiado grande")
+        despues = os.fstat(fd)
+        if (
+            (despues.st_size, despues.st_mtime_ns, despues.st_ctime_ns)
+            != (info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+        ):
+            raise ValueError("el registro v2 cambió durante la lectura")
     finally:
-        os.close(dir_fd)
+        os.close(fd)
     try:
         registro = json.loads(
-            datos.decode("utf-8"), object_pairs_hook=_sin_duplicados,
+            datos.decode("utf-8"),
+            object_pairs_hook=_sin_duplicados,
+            parse_constant=lambda _valor: (_ for _ in ()).throw(ValueError()),
         )
     except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
         raise ValueError("registro v2 ilegible") from exc
@@ -135,7 +156,22 @@ def _leer_v2(directory: Path, *, uid: int = 0, gid: int = 0) -> dict:
         raise ValueError("sha de origen del registro v2 inválido")
     if type(registro["epoch"]) is not int or not 0 <= registro["epoch"] < 2**63:
         raise ValueError("epoch del registro v2 inválido")
+    motivo = registro["motivo"]
+    if (
+        not isinstance(motivo, str) or not 1 <= len(motivo) <= 64
+        or not motivo.isascii()
+    ):
+        raise ValueError("motivo del registro v2 inválido")
     return registro
+
+
+def _leer_v2(directory: Path, *, uid: int = 0, gid: int = 0) -> dict:
+    """Abre el directorio acreditado y delega en el lector estricto v2."""
+    dir_fd = _abrir_directorio(directory, uid)
+    try:
+        return _leer_v2_fd(dir_fd, uid=uid, gid=gid)
+    finally:
+        os.close(dir_fd)
 
 
 def observe_terminal(
@@ -145,22 +181,27 @@ def observe_terminal(
     uid: int = 0,
     gid: int = 0,
 ) -> TerminalObservation:
-    """Lee D5 v2 y D3 en un directorio previamente acreditado por el llamador."""
+    """Lee D5 v2 y D3 desde el mismo descriptor de directorio acreditado."""
+    dir_fd = _abrir_directorio(directory, uid)
     try:
-        registro = _leer_v2(directory, uid=uid, gid=gid)
-    except FileNotFoundError as exc:
-        raise ValueError("No hay un registro terminal de migración") from exc
-    revision = (registro["epoch"], registro["sha_origen"], registro["motivo"])
-    try:
-        (directory / NOMBRE_MARCADOR).lstat()
-    except FileNotFoundError:
-        identity, verified = verify_effective()
+        try:
+            registro = _leer_v2_fd(dir_fd, uid=uid, gid=gid)
+        except FileNotFoundError as exc:
+            raise ValueError("No hay un registro terminal de migración") from exc
+        revision = (registro["epoch"], registro["sha_origen"], registro["motivo"])
+        try:
+            os.stat(NOMBRE_MARCADOR, dir_fd=dir_fd, follow_symlinks=False)
+        except FileNotFoundError:
+            identity, verified = verify_effective()
+            return TerminalObservation(
+                registro["id"], registro["identidad"], True, identity, verified,
+                revision,
+            )
         return TerminalObservation(
-            registro["id"], registro["identidad"], True, identity, verified, revision,
+            registro["id"], registro["identidad"], False, None, False, revision,
         )
-    return TerminalObservation(
-        registro["id"], registro["identidad"], False, None, False, revision,
-    )
+    finally:
+        os.close(dir_fd)
 
 
 def assess_revalidated_reentry(
@@ -224,7 +265,7 @@ def check_terminal_reentry(
         initial = observe()
         with hold_locks():
             decision = assess_revalidated_reentry(requested_identity, initial, observe())
-    except (OSError, ValueError):
+    except Exception:  # noqa: BLE001 — cualquier duda debe quedar cerrada
         return 70, "reentrada"
     return decision
 

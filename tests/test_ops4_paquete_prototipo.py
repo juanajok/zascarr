@@ -19,23 +19,24 @@ from deploy.ops.paquete_prototipo_ops4 import (
 )
 
 
-@pytest.mark.parametrize("case", ["ok", "content", "mode", "symlink"])
+@pytest.mark.parametrize("case", ["ok", "content", "mode", "symlink", "longer", "missing"])
 def test_installed_artifact_detects_drift(tmp_path: Path, case: str) -> None:
     artifact = tmp_path / "shim"
     if case == "symlink":
         artifact.symlink_to("missing")
-    else:
+    elif case == "longer":
+        artifact.write_bytes(b"old-longer")
+    elif case != "missing":
         artifact.write_bytes(b"new" if case == "content" else b"old")
+    if case in {"ok", "content"}:
+        artifact.chmod(0o644)
+    elif case in {"mode", "longer"}:
         artifact.chmod(0o755 if case == "mode" else 0o644)
     fd = os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY)
     try:
-        if case in {"mode", "symlink"}:
-            with pytest.raises((OSError, ValueError)):
-                verify_installed_artifact(fd, "shim", b"old", 0o644, owner=os.geteuid())
-        else:
-            assert verify_installed_artifact(
-                fd, "shim", b"old", 0o644, owner=os.geteuid(),
-            ) is (case == "ok")
+        assert verify_installed_artifact(
+            fd, "shim", b"old", 0o644, owner=os.geteuid(),
+        ) is (case == "ok")
     finally:
         os.close(fd)
 

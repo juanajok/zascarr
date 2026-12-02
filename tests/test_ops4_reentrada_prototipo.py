@@ -114,6 +114,64 @@ def test_terminal_observation_reads_real_record_and_marker(tmp_path: Path, case:
             observe()
 
 
+@pytest.mark.parametrize("caso", ["claves_incompletas", "duplicadas", "modo", "motivo"])
+def test_lector_v2_estricto(tmp_path: Path, caso: str) -> None:
+    record = tmp_path / "migracion.json"
+    if caso == "claves_incompletas":
+        datos = {clave: valor for clave, valor in registro_v2().items()
+                 if clave not in {"esquema_identidad", "sha256_manifiesto"}}
+        record.write_text(json.dumps(datos), encoding="utf-8")
+    elif caso == "duplicadas":
+        texto = json.dumps(registro_v2())
+        record.write_text(texto[:-1] + ', "id": "' + "a" * 32 + '"}', encoding="utf-8")
+    elif caso == "modo":
+        record.write_text(json.dumps(registro_v2()), encoding="utf-8")
+        record.chmod(0o644)
+    else:
+        record.write_text(json.dumps(registro_v2(motivo=[])), encoding="utf-8")
+    record.chmod(0o600) if caso != "modo" else None
+    with pytest.raises(ValueError):
+        observe_terminal(
+            tmp_path, lambda: (IDENTITY, True),
+            uid=os.geteuid(), gid=os.getegid(),
+        )
+
+
+def test_excepcion_inesperada_se_cierra_como_reentrada(tmp_path: Path) -> None:
+    def observe() -> TerminalObservation:
+        raise RuntimeError("fallo no previsto")
+
+    @contextmanager
+    def hold_locks():
+        yield
+
+    assert check_terminal_reentry(IDENTITY, observe, hold_locks) == (70, "reentrada")
+
+
+def test_marcador_regular_bloquea_sin_verificar_ni_escribir(tmp_path: Path) -> None:
+    record = tmp_path / "migracion.json"
+    payload = json.dumps(registro_v2()).encode()
+    record.write_bytes(payload)
+    record.chmod(0o600)
+    (tmp_path / "admision-cerrada.json").write_text("{}", encoding="utf-8")
+    llamado = []
+    result = check_terminal_reentry(
+        IDENTITY,
+        lambda: observe_terminal(
+            tmp_path, lambda: llamado.append(True) or (IDENTITY, True),
+            uid=os.geteuid(), gid=os.getegid(),
+        ),
+        lambda: _nulo(),
+    )
+    assert result == (70, "reentrada") and llamado == []
+    assert record.read_bytes() == payload
+
+
+@contextmanager
+def _nulo():
+    yield
+
+
 @pytest.mark.parametrize("drift", ["none", "disk", "systemd", "record"])
 def test_terminal_reentry_combines_disk_and_both_locks(tmp_path: Path, drift: str) -> None:
     artifact = tmp_path / "shim.service"
