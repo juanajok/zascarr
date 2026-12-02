@@ -72,6 +72,7 @@ esac
 
 #: BL-LEC6: `bsdtar` falso. Extrae lo que haya en `bsdtar_contenido/` (los nombres de las entradas): todo, o
 #: solo la entrada pedida tras `--` (el patrón llega escapado con `\\`, como lo exige libarchive).
+#: Rev. 2: imprime por stdout el contenido de `formato_bsdtar` (lo que el real dice con `-vvv`: «Archive Format: …»).
 _BSDTAR = r"""#!/bin/sh
 d=$(dirname "$0")
 echo "bsdtar $*" >> "$d/llamadas.log"
@@ -92,8 +93,12 @@ extraer() {
     cp -R "$src/." "$out/"
   fi
 }
+cat "$d/formato_bsdtar"
 case "$(cat "$d/modo_bsdtar")" in
   ok) extraer ;;
+  # Rev. 2 (H1 de SecOps): como libarchive con un directorio del archivo en modo 000, aplicado al terminar.
+  dir000) extraer; mkdir "$out/d"; printf 'resto' > "$out/d/resto.bin"; chmod 000 "$out/d" ;;
+  dir000_rc1) mkdir "$out/d"; printf 'resto' > "$out/d/resto.bin"; chmod 000 "$out/d"; exit 1 ;;
   rc1) echo "bsdtar: Error exit delayed from previous errors." >&2; exit 1 ;;
   crc) extraer; for f in "$out"/*; do printf 'X' | dd of="$f" bs=1 count=1 conv=notrunc 2>/dev/null; done ;;
   enlace) extraer; for f in "$out"/*; do rm "$f"; ln -s /etc/passwd "$f"; done ;;
@@ -116,6 +121,10 @@ class RarFalso:
         if bsdtar is not None:
             (self.carpeta / "modo_bsdtar").write_text(bsdtar)
         (self.carpeta / "mensaje").write_text(mensaje)
+
+    def formato(self, linea: str) -> None:
+        """Rev. 2: lo que el `bsdtar` falso imprime por stdout (con el salto de línea que haga falta)."""
+        (self.carpeta / "formato_bsdtar").write_text(linea)
 
     def bsdtar_contenido(self, ficheros: dict[str, bytes]) -> None:
         """BL-LEC6: lo que «hay dentro» para el `bsdtar` falso, por nombre de entrada."""
@@ -185,11 +194,22 @@ def entrada(indice: int, nombre: str, tamano: int, crc32: int | None = None, *,
     return d
 
 
+#: Lo que imprime el `bsdtar` real con `-vvv` al leer un RAR 5 (medido en trixie, 3.7.4).
+FORMATO_RAR5 = "Archive Format: RAR5,  Compression: none\n"
+
+
+def encender_libarchive(monkeypatch) -> None:
+    """BL-LEC6 rev. 2: el interruptor viene apagado por defecto; las pruebas del segundo lector lo encienden."""
+    from zascarr.config import get_settings
+    monkeypatch.setattr(get_settings(), "lector_rar_libarchive_enabled", True)
+
+
 def instalar(carpeta: Path, monkeypatch) -> RarFalso:
     """Crea `lsar`, `unar` y `bsdtar` falsos en `carpeta` y los pone los primeros en el PATH.
 
     BL-LEC6: el `bsdtar` falso arranca en `rc1` («tampoco puede»), así las pruebas anteriores a BL-LEC6 dan el
-    mismo motivo con o sin segundo lector y nunca dependen de un `bsdtar` real del sistema."""
+    mismo motivo con o sin segundo lector y nunca dependen de un `bsdtar` real del sistema. Rev. 2: enciende el
+    interruptor (apagado por defecto) para que esas pruebas sigan ejercitando el segundo lector falso."""
     carpeta.mkdir(parents=True, exist_ok=True)
     (carpeta / "indices_que_fallan").write_text("")
     for nombre, cuerpo in (("lsar", _LSAR), ("unar", _UNAR), ("bsdtar", _BSDTAR)):
@@ -199,6 +219,8 @@ def instalar(carpeta: Path, monkeypatch) -> RarFalso:
     monkeypatch.setenv("PATH", f"{carpeta}:/usr/bin:/bin")
     falso = RarFalso(carpeta)
     falso.modo(lsar="ok", unar="ok", bsdtar="rc1")
+    falso.formato(FORMATO_RAR5)
+    encender_libarchive(monkeypatch)
     falso.listado([])
     falso.contenido(b"")
     return falso

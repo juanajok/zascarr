@@ -35,8 +35,10 @@ def test_rar_real_de_varias_entradas(tmp_path, fixture):
 
 
 @pytest.mark.skipif(shutil.which("bsdtar") is None, reason="requiere bsdtar real")
-def test_rar_real_conversion_a_cbz_de_rar5_solido(tmp_path):
+def test_rar_real_conversion_a_cbz_de_rar5_solido(tmp_path, monkeypatch):
     """BL-LEC6 (CA12, D3): `unar` no extrae el RAR 5 sólido; el segundo lector sí, y el CBZ queda completo."""
+    from tests._rar_falso import encender_libarchive
+    encender_libarchive(monkeypatch)                   # rev. 2: apagado por defecto
     origen = FIXTURES / "solido_rar5.cbr"
     if not origen.exists():
         pytest.skip("falta el fixture solido_rar5.cbr")

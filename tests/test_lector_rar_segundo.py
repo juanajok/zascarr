@@ -10,6 +10,8 @@ comportamiento nuevo exigen que `bsdtar` se haya llamado, así que fallan hasta 
 """
 from __future__ import annotations
 
+import os
+import stat
 import time
 import zlib
 from pathlib import Path
@@ -18,7 +20,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from tests._rar_falso import entrada, instalar
+from tests._rar_falso import FORMATO_RAR5, entrada, instalar
 from zascarr.models import MotivoRar
 from zascarr.utils import lector_rar
 from zascarr.utils.lector_rar import (
@@ -219,9 +221,136 @@ def test_interruptor_se_lee_en_cada_intento(falso, rar, base, monkeypatch):
     assert [n for n, _ in imagenes] == ["01.jpg", "02.jpg"]
 
 
-def test_el_interruptor_existe_en_ajustes_y_esta_encendido_por_defecto():
+def test_interruptor_apagado_por_defecto():
+    """Rev. 2, R16 (C2): el PO no acepta CVE-2026-14164 por defecto; el interruptor viene apagado."""
     from zascarr.config import Settings
-    assert Settings().lector_rar_libarchive_enabled is True
+    assert Settings().lector_rar_libarchive_enabled is False
+
+
+def test_interruptor_apagado_por_defecto_no_llama_a_bsdtar(falso, rar, base, monkeypatch):
+    """CA15: sin la variable (ajustes recién creados), `unar` falla y `bsdtar` no se ejecuta."""
+    from zascarr.config import Settings
+    _dos_paginas(falso)
+    falso.modo(unar="rc1", mensaje=FALLO_UNAR, bsdtar="ok")
+    monkeypatch.delenv("LECTOR_RAR_LIBARCHIVE_ENABLED", raising=False)
+    monkeypatch.setattr(lector_rar, "get_settings", Settings)
+    with pytest.raises(ErrorRar) as exc:
+        _completo(rar, base)
+    assert exc.value.motivo is MotivoRar.ILEGIBLE
+    assert falso.llamadas_de("bsdtar") == []
+
+
+def test_compose_apaga_libarchive_por_defecto():
+    raiz = Path(__file__).resolve().parents[1]
+    assert "LECTOR_RAR_LIBARCHIVE_ENABLED=${LECTOR_RAR_LIBARCHIVE_ENABLED:-false}" in (raiz / "docker-compose.yml").read_text()
+    assert "# LECTOR_RAR_LIBARCHIVE_ENABLED=false" in (raiz / ".env.example").read_text()
+
+
+# ── Rev. 2, R14 (C3): solo se acepta lo que `bsdtar` identifica como RAR ──────────────────────────────
+NO_RAR = {
+    "zip": "Archive Format: ZIP 2.0 (uncompressed),  Compression: none\n",
+    "tar": "Archive Format: GNU tar format,  Compression: none\n",
+    "sin_linea": "",
+    "dos_lineas": FORMATO_RAR5 + FORMATO_RAR5,
+    "comprimido": "Archive Format: RAR5,  Compression: gzip\n",
+    "otro_texto": "Archive Format: RAR5,  Compression: none\nx 01.jpg\n",
+}
+
+
+@pytest.mark.parametrize("caso", sorted(NO_RAR))
+def test_segundo_lector_rechaza_un_formato_que_no_es_rar(falso, rar, base, caso):
+    """CA13: aunque las páginas cuadren con el listado (el ZIP pegado las trae iguales), si `bsdtar` no dice RAR,
+    es `ilegible`: en el libro completo y en una entrada."""
+    _dos_paginas(falso)
+    falso.formato(NO_RAR[caso])
+    falso.modo(unar="rc1", mensaje=FALLO_UNAR, bsdtar="ok")
+    with pytest.raises(ErrorRar) as exc:
+        _completo(rar, base)
+    assert exc.value.motivo is MotivoRar.ILEGIBLE
+    with pytest.raises(ErrorRar) as exc:
+        _una(rar, base, entrada(0, "01.jpg", len(UNO), zlib.crc32(UNO)))
+    assert exc.value.motivo is MotivoRar.ILEGIBLE
+    assert len(falso.llamadas_de("bsdtar")) == 2
+    assert list(base.iterdir()) == []
+
+
+@pytest.mark.parametrize("formato", ["RAR", "RAR5"])
+def test_segundo_lector_acepta_rar_y_rar5(falso, rar, base, formato):
+    _dos_paginas(falso)
+    falso.formato(f"Archive Format: {formato},  Compression: none\n")
+    falso.modo(unar="rc1", mensaje=FALLO_UNAR, bsdtar="ok")
+    imagenes, _ = _completo(rar, base)
+    assert imagenes == [("01.jpg", UNO), ("02.jpg", DOS)]
+    assert _una(rar, base, entrada(1, "02.jpg", len(DOS), zlib.crc32(DOS))) == DOS
+
+
+def test_segundo_lector_pide_el_formato_con_vvv(falso, rar, base):
+    _dos_paginas(falso)
+    falso.modo(unar="rc1", mensaje=FALLO_UNAR, bsdtar="ok")
+    _completo(rar, base)
+    _una(rar, base, entrada(0, "01.jpg", len(UNO), zlib.crc32(UNO)))
+    llamadas = falso.llamadas_de("bsdtar")
+    assert len(llamadas) == 2
+    for llamada in llamadas:
+        assert "-vvv" in llamada.split(" "), llamada
+
+
+# ── Rev. 2, R15 (C1): permisos devueltos antes de verificar y de borrar ───────────────────────────────
+@pytest.mark.parametrize("modo", ["dir000", "dir000_rc1"])
+def test_segundo_lector_devuelve_permisos_antes_de_borrar(falso, rar, base, modo):
+    """CA14: libarchive deja en 000 un directorio del archivo; el temporal se borra entero igualmente."""
+    _dos_paginas(falso)
+    falso.modo(unar="rc1", mensaje=FALLO_UNAR, bsdtar=modo)
+    try:
+        imagenes, _ = _completo(rar, base)
+        assert [n for n, _ in imagenes] == ["01.jpg", "02.jpg"]
+    except ErrorRar as exc:
+        assert modo == "dir000_rc1" and exc.motivo is MotivoRar.ILEGIBLE
+    with pytest.raises(ErrorRar):
+        falso.modo(bsdtar="dir000_rc1")
+        _una(rar, base, entrada(0, "01.jpg", len(UNO), zlib.crc32(UNO)))
+    assert list(base.iterdir()) == [], [str(x) for x in base.rglob("*")]
+
+
+def test_borrar_arbol_borra_directorios_sin_permisos_y_no_sigue_enlaces(tmp_path):
+    fuera = tmp_path / "fuera"
+    fuera.mkdir()
+    (fuera / "intacto.txt").write_text("no se toca")
+    fuera.chmod(0o500)
+    arbol = tmp_path / "arbol"
+    (arbol / "a" / "b").mkdir(parents=True)
+    (arbol / "a" / "b" / "f.bin").write_bytes(b"x")
+    (arbol / "a" / "enlace").symlink_to(fuera, target_is_directory=True)
+    (arbol / "a" / "b").chmod(0o000)
+    (arbol / "a").chmod(0o500)
+    try:
+        lector_rar.borrar_arbol(arbol)
+        assert not arbol.exists()
+        assert stat.S_IMODE(fuera.stat().st_mode) == 0o500
+        assert (fuera / "intacto.txt").read_text() == "no se toca"
+        lector_rar.borrar_arbol(arbol)                          # ya no existe: no lanza
+    finally:
+        fuera.chmod(0o700)
+
+
+@pytest.mark.parametrize("modulo", ["cache_lectura", "portada_rar"])
+def test_barrer_temporales_borra_un_residuo_en_000(tmp_path, modulo):
+    """R15: un residuo antiguo (p. ej. de `338b7d21`) también se limpia al arrancar."""
+    if modulo == "cache_lectura":
+        from zascarr.services.cache_lectura import barrer_temporales
+        base = tmp_path / "lectura"
+        residuo = base / ".tmp-abc-123"
+    else:
+        from zascarr.utils.portada_rar import _CARPETA_TEMPORAL, barrer_temporales
+        base = tmp_path / "covers"
+        residuo = base / _CARPETA_TEMPORAL / "rar-123"
+    encerrada = residuo / "segundo-x" / "d"
+    encerrada.mkdir(parents=True)
+    (encerrada / "p.jpg").write_bytes(b"x" * 1000)
+    encerrada.chmod(0o000)
+    assert barrer_temporales(base) == 1
+    assert not residuo.exists()
+    assert os.access(base, os.W_OK)
 
 
 # ── CA6: un código 0 de `bsdtar` no prueba nada ─────────────────────────────────────────────────────
@@ -301,6 +430,7 @@ def test_segundo_lector_argumentos_fijos_sin_p_ni_insecure(falso, rar, base):
         assert opcion in argv, llamada
     assert "-x" in argv or any(a.startswith("-x") for a in argv), llamada
     assert str(rar) in llamada
+    assert "-vvv" in argv, llamada                              # rev. 2, R14
     for prohibida in ("-P", "--insecure", "-s", "--absolute-paths"):
         assert prohibida not in argv, llamada
     entornos = falso.entornos()

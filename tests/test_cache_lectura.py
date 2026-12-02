@@ -134,3 +134,35 @@ async def test_cache_lectura_prepara_un_rar_que_solo_lee_bsdtar(tmp_path, monkey
     assert lectura.estado(f).estado == "listo", lectura.estado(f)
     assert [lectura.leer_pagina(f, n)[0] for n in (1, 2, 3)] == list(paginas.values())
     assert len(falso.llamadas_de("bsdtar")) == 1
+
+
+# ── BL-LEC6 rev. 2 (CA14): un directorio en 000 no deja residuos fuera de la cuota ────────
+@pytest.mark.asyncio
+async def test_cache_lectura_no_deja_residuos_con_un_directorio_en_000(tmp_path, monkeypatch):
+    import zlib
+
+    from tests._rar_falso import entrada, instalar
+    from zascarr.utils import lector_rar
+
+    monkeypatch.setattr(lector_rar, "_SOPORTA_EL_FLAG", None)
+    falso = instalar(tmp_path / "bin", monkeypatch)
+    paginas = {f"{i:03d}.jpg": b"\xff\xd8" + bytes([i]) * (300 + i) + b"\xff\xd9"
+               for i in range(1, 3)}
+    falso.listado([entrada(i, n, len(d), zlib.crc32(d))
+                   for i, (n, d) in enumerate(paginas.items())])
+    falso.bsdtar_contenido(paginas)
+    falso.modo(unar="rc1", mensaje="Attempted to read more data than was available",
+               bsdtar="dir000")
+    f = _file(tmp_path)
+    f.file_path = str((tmp_path / "AIDP 18.cbr").resolve())
+    (tmp_path / "AIDP 18.cbr").write_bytes(b"Rar!\x1a\x07\x01\x00" + b"x" * 100)
+    base = tmp_path / "cache"
+    lectura = cache.CacheLectura(base, 10_000_000, 10, 1_000_000, 100)
+    await lectura.preparar(f)
+    for tarea in list(lectura._tareas.values()):
+        await tarea
+    assert lectura.estado(f).estado == "listo", lectura.estado(f)
+    # ningún `.tmp-*` que sobreviva
+    assert [x.name for x in base.iterdir()] == [lectura.clave(f)]
+    en_disco = sum(x.lstat().st_size for x in base.rglob("*") if x.is_file())
+    assert en_disco == sum(len(d) for d in paginas.values())
