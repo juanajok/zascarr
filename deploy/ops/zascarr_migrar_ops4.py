@@ -513,7 +513,11 @@ def main(
         except Exception:  # noqa: BLE001
             return _emitir(65, "rechazado", "recuperar", None)
         if (
-            archivo is None or archivo["fase"] not in {"incierta", "fallida"}
+            archivo is None
+            or archivo["fase"] not in {
+                "cerrando", "neutralizando", "sustituyendo", "verificando",
+                "incierta", "fallida",
+            }
             or archivo["identidad"] != plan.identidad_generacion
         ):
             return _emitir(65, "rechazado", "recuperar", None)
