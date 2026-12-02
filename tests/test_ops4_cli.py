@@ -42,6 +42,16 @@ class CliTest(unittest.TestCase):
         argumentos = ejecutar.call_args.args[0]
         self.assertIn("safe.directory=/srv/zascarr", argumentos)
         self.assertIn("--untracked-files=no", argumentos)
+        self.assertIn("core.fsmonitor=", argumentos)
+        self.assertIn("core.hooksPath=/dev/null", argumentos)
+        self.assertEqual(
+            ejecutar.call_args.kwargs["env"]["GIT_CONFIG_NOSYSTEM"], "1",
+        )
+        self.assertIn("core.fsmonitor=", argumentos)
+        self.assertIn("core.hooksPath=/dev/null", argumentos)
+        self.assertEqual(
+            ejecutar.call_args.kwargs["env"]["GIT_CONFIG_NOSYSTEM"], "1",
+        )
 
     def test_sha_git_acota_safe_directory(self) -> None:
         with patch(

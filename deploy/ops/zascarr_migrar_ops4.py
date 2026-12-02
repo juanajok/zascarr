@@ -103,8 +103,15 @@ def _sha_git(repo: str) -> str | None:
     """HEAD del checkout; no usa shell ni red."""
     try:
         proceso = subprocess.run(
-            ["git", "-c", f"safe.directory={repo}", "-C", repo, "rev-parse", "HEAD"],
-            env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"},
+            [
+                "git", "-c", f"safe.directory={repo}",
+                "-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null",
+                "-C", repo, "rev-parse", "HEAD",
+            ],
+            env={
+                "PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C",
+                "GIT_CONFIG_NOSYSTEM": "1", "GIT_OPTIONAL_LOCKS": "0",
+            },
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
@@ -134,9 +141,15 @@ def _arbol_limpio(repo: str) -> bool:
     """Sin cambios tracked ni en el índice; los untracked no se usan."""
     try:
         proceso = subprocess.run(
-            ["git", "-c", f"safe.directory={repo}", "-C", repo, "status",
-             "--porcelain", "--untracked-files=no"],
-            env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"},
+            [
+                "git", "-c", f"safe.directory={repo}",
+                "-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null",
+                "-C", repo, "status", "--porcelain", "--untracked-files=no",
+            ],
+            env={
+                "PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C",
+                "GIT_CONFIG_NOSYSTEM": "1", "GIT_OPTIONAL_LOCKS": "0",
+            },
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
