@@ -310,3 +310,17 @@ de integrar el camino de escritura; contrastar primero la comprobación de
 systemd con unidades sintéticas en VM. Después, validar con dos generaciones
 y vincular el dictamen de seguridad al SHA final. Las correcciones de UI se
 tramitan aparte.
+
+
+## Modelo aceptado (2026-12-02)
+
+- **Instalador = solo bootstrap.** Rechaza escribir si existe D5 o D3; no es
+  una segunda vía de actualización sobre una generación viva.
+- **Migrador = única vía de actualización.** Manifiesto v2 con SHA, origen
+  auditado y perfil de render; digest publicado por el responsable de release.
+- **Prueba A→B** en VM con una generación A distinta (GEN-01/02/03/07) antes de
+  fusionar; no se usará la Pi de producción para P1–P12.
+
+Pendiente de implementar: incluir la unidad fija en el plan de sustitución,
+acreditar A en M4 por identidad auditada (no por el shim de B) e instalar la
+guarda antes de publicar D3.
