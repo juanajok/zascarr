@@ -38,8 +38,12 @@ ARG ZASCARR_BUILD_SHA=""
 ENV BUILD_SHA=${ZASCARR_BUILD_SHA}
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        libpq5 libxml2 libxslt1.1 tini unar \
-    && rm -rf /var/lib/apt/lists/*
+        libpq5 libxml2 libxslt1.1 tini unar libarchive-tools \
+    && rm -rf /var/lib/apt/lists/* \
+    && rm -f /usr/bin/bsdcat /usr/bin/bsdcpio /usr/bin/bsdunzip
+# BL-LEC6 (ADR 0028): `bsdtar` (libarchive-tools) es el segundo lector de RAR, solo cuando `unar` no puede
+# extraer un archivo (RAR 5 como AIDP 18–21). Del paquete se deja únicamente `bsdtar`: `bsdcat`, `bsdcpio` y
+# `bsdunzip` no se usan y se borran por la misma razón que los ejecutables de GNUstep (superficie).
 # `unar` (con `lsar`) lee la portada de los .cbr que son RAR (#418): solo en `runtime`, el
 # `builder` no lo necesita. Se lanza a demanda por subproceso, así que no cambia el arranque.
 # Base Debian trixie (#528): trae `unar`/`lsar` 1.10.8, que conoce `-json-skip-solid-information`.

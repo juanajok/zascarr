@@ -390,6 +390,7 @@ def test_el_modulo_no_conoce_portadas_ni_la_web():
         assert "portada" not in doc.lower()
     importados = [ln for ln in cuerpo.splitlines() if ln.startswith("from zascarr")]
     assert importados == [
+        "from zascarr.config import get_settings",          # BL-LEC6 R1b: interruptor del segundo lector
         "from zascarr.core.formato_contenedor import IMAGE_EXTS, RUIDO, natural_key",
         "from zascarr.models import MotivoRar",
     ]

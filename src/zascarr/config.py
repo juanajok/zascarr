@@ -243,6 +243,12 @@ class Settings(BaseSettings):
     # envía a `unar`, el recorrido de portada lo trata como no candidato SIN gastar intento ni dejar
     # marca, y la cascada sigue.
     lector_rar_enabled: bool = Field(default=True)
+    # BL-LEC6 (ADR 0028): segundo lector de RAR (`bsdtar`, libarchive) cuando `unar` no puede
+    # extraer un archivo (`ilegible`), como los RAR 5 de AIDP 18–21. APAGADO por defecto
+    # (decisión del PO, 2026-12-02): la libarchive de trixie tiene CVE-2026-14164 sin corregir;
+    # encenderlo es aceptar ese riesgo (ADR 0028, «Riesgo aceptado»). Apagado = ADR 0015.
+    # Con `lector_rar_enabled=false` no se usa ninguno de los dos.
+    lector_rar_libarchive_enabled: bool = Field(default=False)
     # UXA-08b (#1205): prueba controlada de la barra inferior del móvil. «a» (por defecto) es la
     # de siempre; «b» pone Biblioteca en la barra y Estado en «Más», con un punto de aviso en «Más».
     nav_movil_variante: Literal["a", "b"] = Field(default="a")
