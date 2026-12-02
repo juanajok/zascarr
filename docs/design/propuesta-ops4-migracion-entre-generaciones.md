@@ -210,8 +210,10 @@ reentrada positiva**: quedan bloqueantes.
 - **A3. D5 v2 unificado y CLI conectada (local).** `migracion_ops4` selecciona
   v1/v2, el plan expone `identidad_generacion` y la CLI verifica el no-op con
   catálogo y estado reales; probado en VM: no-op `0` y deriva/v1 `70/reentrada`.
-  Queda que una transición real escriba v2 con `sha256_manifiesto` y repetir
-  P7→P12. Texto histórico del bloqueante: `migracion_ops4` solo
+  Una transición real ya escribe v2 y P12 devuelve `0/sin_cambios` en VM
+  (ver `verificacion-vm-d5v2-0e580e93.md`). Queda que `sha256_manifiesto` sea
+  un manifiesto aprobado por canal independiente y repetir P1–P12 completo.
+  Texto histórico del bloqueante: `migracion_ops4` solo
   escribe y lee v1; `preparar` y `archivar` rechazan un v2. El lector v2 del
   prototipo sería un cuarto lector. Hay que unificar v1/v2 en `migracion_ops4`,
   actualizar `preparar`, `archivar` y el despacho de la CLI en el mismo cambio,
