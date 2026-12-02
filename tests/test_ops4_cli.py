@@ -175,6 +175,36 @@ class CliTest(unittest.TestCase):
         self.assertEqual(codigo, 65)
         self.assertEqual(datos["motivo"], "origen_no_admitido")
 
+    def test_manifiesto_se_genera_desde_el_snapshot(self) -> None:
+        import contextlib
+        import os
+        import tempfile
+
+        from deploy.ops import identidad_ops4
+
+        with tempfile.TemporaryDirectory() as raiz:
+            for artefacto in identidad_ops4.ARTEFACTOS:
+                ruta = os.path.join(raiz, artefacto.origen)
+                os.makedirs(os.path.dirname(ruta), exist_ok=True)
+                with open(ruta, "wb") as stream:
+                    stream.write(artefacto.destino.encode())
+            salida, errores = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(salida), contextlib.redirect_stderr(errores):
+                codigo = cli.main(
+                    ["--manifiesto"], geteuid=lambda: 0,
+                    entorno=env(ZASCARR_REPO=raiz),
+                    sha_fn=lambda _repo: "a" * 40,
+                    limpio_fn=lambda _repo: True,
+                    snapshot_fn=lambda repo, _sha: repo,
+                    manifiesto_fn=None, origen_fn=lambda: "f" * 64,
+                )
+            self.assertEqual(codigo, 0)
+            datos = salida.getvalue().rstrip("\n").encode()
+            manifiesto = json.loads(datos)
+            self.assertEqual(manifiesto["sha"], "a" * 40)
+            self.assertEqual(len(manifiesto["artefactos"]), 14)
+            self.assertEqual(errores.getvalue().strip(), manifiesto_ops4.digest_manifiesto(datos))
+
     def test_origen_muestra_la_identidad_instalada(self) -> None:
         codigo, datos = self.ejecutar(
             "--origen", origen_fn=lambda: "f" * 64,

@@ -79,6 +79,7 @@ def _parser() -> _Parser:
     grupo.add_argument("--si", action="store_true")
     grupo.add_argument("--archivar", action="store_true")
     grupo.add_argument("--origen", action="store_true")
+    grupo.add_argument("--manifiesto", action="store_true")
     cli.add_argument("--id")
     return cli
 
@@ -427,15 +428,33 @@ def main(
         return _emitir(0, "hecho", "ok", "archivada", id_=args.id)
     if args.id is not None:
         return _emitir(64, "rechazado", "id", None)
+    if getattr(args, "manifiesto", False):
+        repo_plan = repo
+        if snapshot_fn is not None:
+            try:
+                repo_plan = snapshot_fn(repo, sha)
+            except Exception:  # noqa: BLE001
+                return _emitir(69, "rechazado", "snapshot", None)
+            atexit.register(shutil.rmtree, repo_plan, ignore_errors=True)
+        try:
+            plan = plan_ops4.planificar(repo_plan, render=render)
+            hashes = _hashes_plan(plan)
+            manifiesto = manifiesto_ops4.construir_manifiesto(sha=sha, hashes=hashes)
+            datos = manifiesto_ops4.serializar_manifiesto(manifiesto)
+        except Exception:  # noqa: BLE001
+            return _emitir(70, "incierto", "manifiesto", None)
+        sys.stdout.write(datos.decode("ascii") + "\n")
+        print(manifiesto_ops4.digest_manifiesto(datos), file=sys.stderr)
+        return 0
     if getattr(args, "origen", False):
         try:
             identidad_origen = origen_fn()
         except Exception:  # noqa: BLE001
             return _emitir(65, "rechazado", "origen", None)
         return _emitir(0, "hecho", "origen", "preparada", identidad=identidad_origen)
-    if args.si and _SHA40.fullmatch(sha) is None:
+    if (args.si or args.manifiesto) and _SHA40.fullmatch(sha) is None:
         return _emitir(64, "rechazado", "sha", None)
-    if args.si and sha_fn is not None:
+    if (args.si or args.manifiesto) and sha_fn is not None:
         try:
             real = sha_fn(repo)
         except Exception:  # noqa: BLE001
