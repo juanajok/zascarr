@@ -72,6 +72,7 @@ class CliTest(unittest.TestCase):
             tomar_ops_fn=lambda _ruta: 1,
             liberar_ops_fn=lambda _fd: None,
             manifiesto_fn=None,
+            snapshot_fn=None,
         )
         opciones.update(kw)
         with contextlib.redirect_stdout(salida):
@@ -268,6 +269,38 @@ class CliTest(unittest.TestCase):
             finally:
                 for descriptor in descriptores.values():
                     os.close(descriptor)
+
+    def test_snapshot_usa_los_bytes_del_commit(self) -> None:
+        import os
+        import shutil
+        import subprocess
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as directorio:
+            repo = os.path.join(directorio, "repo")
+            os.mkdir(repo)
+            subprocess.run(["git", "-C", repo, "init", "-q"], check=True)
+            archivo = os.path.join(repo, "a.txt")
+            with open(archivo, "w", encoding="utf-8") as stream:
+                stream.write("del commit\n")
+            subprocess.run(["git", "-C", repo, "add", "a.txt"], check=True)
+            subprocess.run(
+                ["git", "-C", repo, "-c", "user.name=t",
+                 "-c", "user.email=t@t.invalid", "commit", "-qm", "x"],
+                check=True,
+            )
+            sha = subprocess.run(
+                ["git", "-C", repo, "rev-parse", "HEAD"],
+                capture_output=True, text=True, check=True,
+            ).stdout.strip()
+            with open(archivo, "w", encoding="utf-8") as stream:
+                stream.write("sucio\n")
+            snapshot = cli._extraer_snapshot(repo, sha)
+            try:
+                with open(os.path.join(snapshot, "a.txt"), encoding="utf-8") as stream:
+                    self.assertEqual(stream.read(), "del commit\n")
+            finally:
+                shutil.rmtree(snapshot)
 
     def test_manifiesto_aprobado_se_coteja_con_el_plan(self) -> None:
         import hashlib

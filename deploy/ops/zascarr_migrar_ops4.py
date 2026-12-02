@@ -3,14 +3,19 @@
 from __future__ import annotations
 
 import argparse
+import atexit
 import hashlib
+import io
 import json
 import os
 import re
 import secrets
+import shutil
 import stat
 import subprocess
 import sys
+import tarfile
+import tempfile
 
 try:  # importado como paquete (pruebas, `python -m`)
     from . import (
@@ -97,6 +102,33 @@ def _emitir(
         )
     )
     return codigo
+
+
+def _extraer_snapshot(repo: str, sha: str) -> str:
+    """Extrae los bytes del commit a un directorio root 0700 y lo devuelve."""
+    destino = tempfile.mkdtemp(prefix="ops4-plan-")
+    try:
+        proceso = subprocess.run(
+            [
+                "git", "-c", f"safe.directory={repo}",
+                "-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null",
+                "-C", repo, "archive", "--format=tar", sha,
+            ],
+            env={
+                "PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C",
+                "GIT_CONFIG_NOSYSTEM": "1", "GIT_OPTIONAL_LOCKS": "0",
+            },
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL, timeout=60, check=False,
+        )
+        if proceso.returncode != 0:
+            raise OSError("git archive falló")
+        with tarfile.open(fileobj=io.BytesIO(proceso.stdout), mode="r:") as archivo:
+            archivo.extractall(destino, filter="data")
+        return destino
+    except BaseException:
+        shutil.rmtree(destino, ignore_errors=True)
+        raise
 
 
 def _sha_git(repo: str) -> str | None:
@@ -314,6 +346,7 @@ def main(
     liberar_ops_fn=cerrojo_ops4.liberar,
     reentrada_fn=None,
     manifiesto_fn=_manifiesto_aprobado,
+    snapshot_fn=_extraer_snapshot,
 ) -> int:
     argumentos = list(sys.argv[1:] if argv is None else argv)
     datos_entorno = dict(os.environ if entorno is None else entorno)
@@ -385,9 +418,16 @@ def main(
     )
     def leer_b1():
         return _leer_b1(ruta_b1)
+    repo_plan = repo
+    if args.si and snapshot_fn is not None:
+        try:
+            repo_plan = snapshot_fn(repo, sha)
+        except Exception:  # noqa: BLE001
+            return _emitir(69, "rechazado", "snapshot", None)
+        atexit.register(shutil.rmtree, repo_plan, ignore_errors=True)
     try:
         preparacion = preparar_fn(
-            repo=repo, ops4_dir=ops4, leer_estado_b1=leer_b1,
+            repo=repo_plan, ops4_dir=ops4, leer_estado_b1=leer_b1,
             uid=0, gid=0, render=render,
         )
     except Exception:  # noqa: BLE001 — un comando root no vuelca traceback
@@ -440,11 +480,11 @@ def main(
     identificador = secrets.token_hex(16)
     try:
         svc = servicios_fn(
-            repo=repo, ops4_dir=ops4, ruta_unidad=RUTA_UNIDAD, uid=0, gid=0,
+            repo=repo_plan, ops4_dir=ops4, ruta_unidad=RUTA_UNIDAD, uid=0, gid=0,
             render=render, leer_estado_b1=leer_b1,
         )
         salida = ejecutar_fn(
-            repo=repo, ops4_dir=ops4, ruta_cerrojo=ruta_cerrojo,
+            repo=repo_plan, ops4_dir=ops4, ruta_cerrojo=ruta_cerrojo,
             plan=preparacion.plan, sha_origen=sha, permitir_efectos=True,
             svc=svc, id_=identificador, sha256_manifiesto=sha_manifiesto,
         )
