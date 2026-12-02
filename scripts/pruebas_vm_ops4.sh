@@ -24,7 +24,8 @@ export ZASCARR_BACKUP_DIR="${ZASCARR_BACKUP_DIR:-/var/backups/zascarr/postgres}"
 export ZASCARR_GRUPO="${ZASCARR_GRUPO:?exporta ZASCARR_GRUPO}"
 export ZASCARR_MANIFIESTO="${ZASCARR_MANIFIESTO:?exporta ZASCARR_MANIFIESTO}"
 export ZASCARR_MANIFIESTO_SHA256="${ZASCARR_MANIFIESTO_SHA256:?exporta ZASCARR_MANIFIESTO_SHA256}"
-export ZASCARR_ORIGEN_ADMITIDO="${ZASCARR_ORIGEN_ADMITIDO:?exporta ZASCARR_ORIGEN_ADMITIDO}"
+# Los orígenes admitidos están en deploy/ops/origenes_ops4.py (no en el entorno).
+unset ZASCARR_ORIGEN_ADMITIDO
 
 EVIDENCIA="${EVIDENCIA:-/root/ops4-evidencia-$(date +%s)}"
 install -d -m 0700 "${EVIDENCIA}"

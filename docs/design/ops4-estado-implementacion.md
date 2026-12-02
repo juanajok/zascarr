@@ -19,6 +19,8 @@
 | M0–M8 | Ejecutor con cerrojos, cierre, neutralización, sustitución, verificación y publicación | Implementado; servicios reales cableados |
 | B4 | Archivo del registro intermedio | Prototipo probado con dobles; `--archivar` desactivado en la CLI |
 | CLI | `zascarr-migrar-ops4`: diagnóstico, generación de manifiesto y reentrada sin modificar D3/D5 | Migración nueva, `--archivar` y `--recuperar` bloqueados; manifiesto y `--si` pueden crear un snapshot temporal antes del rechazo o reentrada; no aprobado para operar |
+| H3-bis | Root solo usa `rev-parse`, `ls-tree` y `cat-file blob`; sin `git archive` ni `git status` ([spec](especificacion-ops4-h3-lectura-sin-filtros.md)) | Implementado y probado con Git real |
+| Orígenes | Commits auditados en `origenes_ops4.py` (vacía), sin `ZASCARR_ORIGEN_ADMITIDO` ([spec](especificacion-ops4-origenes-auditados.md)) | Implementado y probado; ninguna generación auditada todavía |
 | Instalador | Bootstrap y retirada; `--solo-migrador` desactivado | Pendiente exclusión concurrente y entrega segura del migrador |
 
 ## 2. Evidencia ejecutada

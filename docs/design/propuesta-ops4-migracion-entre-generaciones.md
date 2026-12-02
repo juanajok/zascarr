@@ -6,7 +6,7 @@
 
 - El destino se obtiene de un paquete de artefactos preparado fuera del migrador y aprobado para un SHA candidato. El operador libera un manifiesto con su digest esperado por un canal de confianza independiente del checkout. El manifiesto fija SHA, lista cerrada de artefactos, modos y hashes; el plan liga también los valores de renderizado y los hashes resultantes.
 - Root no ejecuta Git en un checkout mutable ni toma de allí los bytes a instalar. El paquete se deposita en una ubicación controlada por root, sin componentes de ruta ni archivos redirigibles por terceros. Se comprueban procedencia, tipos, tamaños y hashes antes de formar el plan; se instalan los mismos bytes verificados, no una segunda lectura de la fuente.
-- El origen instalado se clasifica separadamente del destino. Solo se aceptan generaciones reconocidas y auditadas, con huellas del contenido renderizado y precondiciones de transición explícitas. No se genera la lista de orígenes permitidos a partir de lo que se encuentre instalado.
+- El origen instalado se clasifica separadamente del destino. Solo se aceptan generaciones reconocidas y auditadas, con huellas del contenido renderizado y precondiciones de transición explícitas. No se genera la lista de orígenes permitidos a partir de lo que se encuentre instalado. La lista es de commits auditados en el código (`origenes_ops4.ORIGENES_AUDITADOS`, [especificación](especificacion-ops4-origenes-auditados.md)), no una variable de entorno.
 
 ### Contrato propuesto del paquete
 
