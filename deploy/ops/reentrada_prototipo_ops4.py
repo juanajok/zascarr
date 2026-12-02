@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from deploy.ops.admision_ops4 import NOMBRE_MARCADOR
+from deploy.ops.d5_prototipo_ops4 import validar_v2
 from deploy.ops.paquete_prototipo_ops4 import verify_installed_generation
 from deploy.ops.verificacion_ops4 import verificar_estado
 
@@ -84,10 +85,6 @@ def verify_effective_installation(
     return identity, identity is not None and verify_unit_state() is True
 
 
-_V2_KEYS = frozenset({
-    "version", "id", "fase", "epoch", "sha_origen", "identidad", "motivo",
-    "esquema_identidad", "sha256_manifiesto",
-})
 _NOMBRE_REGISTRO = "migracion.json"
 _MAX_REGISTRO = 4096
 
@@ -153,31 +150,9 @@ def _leer_v2_fd(dir_fd: int, *, uid: int = 0, gid: int = 0) -> dict:
         )
     except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
         raise ValueError("registro v2 ilegible") from exc
-    if type(registro) is not dict or set(registro) != _V2_KEYS:
-        raise ValueError("esquema del registro v2 inválido")
-    if type(registro["version"]) is not int or registro["version"] != 2:
-        raise ValueError("versión del registro v2 inválida")
-    if registro["esquema_identidad"] != "ops4-generation-v1":
-        raise ValueError("esquema de identidad no acreditable")
+    registro = validar_v2(registro)
     if registro["fase"] != "migrada":
         raise ValueError("No hay un registro terminal de migración")
-    if not isinstance(registro["id"], str) or not re.fullmatch(r"[0-9a-f]{32}", registro["id"]):
-        raise ValueError("id del registro v2 inválido")
-    for clave in ("identidad", "sha256_manifiesto"):
-        valor = registro[clave]
-        if not isinstance(valor, str) or not re.fullmatch(r"[0-9a-f]{64}", valor):
-            raise ValueError("digest del registro v2 inválido")
-    sha_origen = registro["sha_origen"]
-    if not isinstance(sha_origen, str) or not re.fullmatch(r"[0-9a-f]{40}", sha_origen):
-        raise ValueError("sha de origen del registro v2 inválido")
-    if type(registro["epoch"]) is not int or not 0 <= registro["epoch"] < 2**63:
-        raise ValueError("epoch del registro v2 inválido")
-    motivo = registro["motivo"]
-    if (
-        not isinstance(motivo, str) or not 1 <= len(motivo) <= 64
-        or not motivo.isascii()
-    ):
-        raise ValueError("motivo del registro v2 inválido")
     return registro
 
 
