@@ -171,20 +171,24 @@ Todas en VM desechable con systemd real; las que usan dobles se marcan
 «dobles». Se registran identidad, comandos, salida y estado; una fila no
 ejecutada es **NOT RUN**, nunca PASS.
 
+Los IDs `MS1`–`MS12` son de este contrato. La matriz ejecutable de la VM
+([ops4-pruebas-vm.md](ops4-pruebas-vm.md)) usa `P1`–`P12` para otros escenarios;
+no son equivalentes.
+
 | ID | Escenario | Resultado exigido |
 |---|---|---|
-| P1 | Fixture de generación antigua que sí ejecuta `update.sh`, arrancado durante M4–M5 | No hay actualización; la unidad fija queda impedida antes de M5 |
-| P2 | `start` inyectado entre M1 y M2 (tras tomar operaciones) | Sale por cerrojo de operaciones sin escribir; no hay migración |
-| P3 | Socket activo con conexión pendiente entre M2 y M5 | M4 detiene el socket; una conexión ya aceptada hace salir al auxiliar sin efectos |
-| P4 | `unlink`/`replace` de `admision.lock` durante la migración | Se detecta `dev:ino` distinto; aborto antes de M5 |
-| P5 | `unlink`/`replace` de `/run/zascarr-ops.lock` | Aborto; sin mezcla de versiones |
-| P6 | Foto inestable entre `list-units` y `list-jobs` (dobles) | No se usa como prueba de quiescencia; sin sustitución |
-| P7 | Identidad o hash inesperado de una unidad antes de M5 | Rechazo antes de M5 |
-| P8 | Fallo de escritura o `fsync` antes de cualquier efecto / después de uno | `fallida` antes; `incierta` después; nunca `migrada` |
-| P9 | Caída tras M5 y antes de M6; reentrada manual | Verificación o `incierta`; sin relanzamiento automático |
-| P10 | Intento B1 `aceptada`/`en_curso` al llegar a M7 | No se publica migración; se reconcilia primero |
-| P11 | `--sin-systemd` sin evidencia de exclusión | Rechazo; el instalador actual salta la guarda y no se reutiliza así |
-| P12 | Concurrencia con copia o restauración | Una sola operación; el resto «ocupado» sin pisar estado |
+| MS1 | Fixture de generación antigua que sí ejecuta `update.sh`, arrancado durante M4–M5 | No hay actualización; la unidad fija queda impedida antes de M5 |
+| MS2 | `start` inyectado entre M1 y M2 (tras tomar operaciones) | Sale por cerrojo de operaciones sin escribir; no hay migración |
+| MS3 | Socket activo con conexión pendiente entre M2 y M5 | M4 detiene el socket; una conexión ya aceptada hace salir al auxiliar sin efectos |
+| MS4 | `unlink`/`replace` de `admision.lock` durante la migración | Se detecta `dev:ino` distinto; aborto antes de M5 |
+| MS5 | `unlink`/`replace` de `/run/zascarr-ops.lock` | Aborto; sin mezcla de versiones |
+| MS6 | Foto inestable entre `list-units` y `list-jobs` (dobles) | No se usa como prueba de quiescencia; sin sustitución |
+| MS7 | Identidad o hash inesperado de una unidad antes de M5 | Rechazo antes de M5 |
+| MS8 | Fallo de escritura o `fsync` antes de cualquier efecto / después de uno | `fallida` antes; `incierta` después; nunca `migrada` |
+| MS9 | Caída tras M5 y antes de M6; reentrada manual | Verificación o `incierta`; sin relanzamiento automático |
+| MS10 | Intento B1 `aceptada`/`en_curso` al llegar a M7 | No se publica migración; se reconcilia primero |
+| MS11 | `--sin-systemd` sin evidencia de exclusión | Rechazo; el instalador actual salta la guarda y no se reutiliza así |
+| MS12 | Concurrencia con copia o restauración | Una sola operación; el resto «ocupado» sin pisar estado |
 
 ## 9. Decisiones abiertas
 
@@ -212,5 +216,5 @@ El detalle, las opciones y la recomendación de cada una están en [la ficha de 
 
 No afirma que la migración esté implementada, probada ni aprobada; no
 demuestra quiescencia, durabilidad ni recuperación; no autoriza instalar,
-habilitar ni desplegar OPS4. Las pruebas P1–P12 están pendientes y las
+habilitar ni desplegar OPS4. Las pruebas MS1–MS12 están pendientes y las
 decisiones de §9 deben resolverse antes de programar el ejecutor.

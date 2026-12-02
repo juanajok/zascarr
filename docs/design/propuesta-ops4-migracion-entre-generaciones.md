@@ -309,23 +309,27 @@ Propuesta:
 
 ## Ancla inmutable de los bytes (H3, implementado en local)
 
-La CLI ejecuta Git con `fsmonitor`, hooks y configuración del sistema
-desactivados y, para `--si`, extrae `git archive HEAD` a un directorio temporal
-root `0700` antes de preparar el plan. La migración nueva está bloqueada y no
+La CLI ejecuta solo fontanería de Git (`rev-parse`, `ls-tree`, `cat-file blob`)
+con `fsmonitor`, hooks y configuración del sistema desactivados y, para `--seco`,
+`--si` y `--manifiesto`, copia los 14 artefactos del commit a un directorio
+temporal root `0700` antes de preparar el plan. `git archive` y `git status` se
+retiraron porque aplicaban los filtros `smudge`/`clean` del checkout como root
+([H3-bis](especificacion-ops4-h3-lectura-sin-filtros.md)). La migración nueva está bloqueada y no
 sustituye ni registra desde la CLI actual. Una prueba histórica comprobó bytes
 del commit; no acredita el diff actual en VM. La limpieza normal del snapshot
 no está garantizada ante `SIGKILL` o caída de la máquina.
 
-1. Tras verificar SHA y árbol limpio, extraer `git archive HEAD` a un
-   directorio temporal root `0700`, sin seguir enlaces.
+1. Tras verificar SHA y que los artefactos del árbol son los de HEAD (en Python,
+   sin `git status`), copiar sus blobs con `cat-file blob` a un directorio
+   temporal root `0700`; rechazar enlaces, ausencias y blobs que no cuadren con
+   su `oid`.
 2. Planificar y sustituir desde ese snapshot; renderizar con los valores del
    host, no con la ruta del snapshot.
 3. Borrar el snapshot al terminar, también en error.
 4. Prueba: modificar un artefacto tracked entre `git status` y la extracción;
    el plan debe usar los bytes del commit, no los del árbol.
 
-Esta técnica pretende acotar H3, pero `--seco` todavía lee el checkout y no
-queda anclado al snapshot. Tampoco convierte el checkout en atestación externa:
+Esta técnica acota H3; `--seco` también planifica ya desde el snapshot. Tampoco convierte el checkout en atestación externa:
 el canal independiente de aprobación del manifiesto sigue pendiente.
 
 **Siguiente paso:** revisar la fuente de confianza y la barrera de M4 antes

@@ -58,20 +58,23 @@ Los resultados de migración y reapertura de esta tabla son objetivos histórico
 para un protocolo futuro, **no resultados esperables de los comandos actuales**.
 No se deben ejecutar ni reabrir los bloqueos para satisfacer la tabla.
 
+Estos `P1`–`P12` no son los del contrato: allí la matriz se llama `MS1`–`MS12`
+([ops4-migracion-segura.md](ops4-migracion-segura.md) §8).
+
 | ID | Escenario | Acción | Resultado esperado |
 |---|---|---|---|
 | P1 | Seco correcto | `zascarr-migrar-ops4 --seco` | JSON `seco`, código 0; no crea marcador ni registro; unidades siguen inactivas |
 | P2 | Sin root | ejecutar como usuario no root | 77; no toca nada |
 | P3 | B1 activo | dejar `actualizar-status.json` en `aceptada` | 75; no migra; no cierra B1 |
 | P4 | Cerrojo ocupado | `flock /run/zascarr-ops.lock sleep 60` y lanzar | 75; sin marcador |
-| P5 | Identidad distinta | cambiar un byte de un artefacto del repo | 65/69; sin marcador |
+| P5 | Árbol distinto del commit | cambiar un byte de un artefacto en el árbol de trabajo | 64 `arbol`; sin marcador ni registro. Los bytes que se instalan salen del commit, no del árbol ([H3-bis](especificacion-ops4-h3-lectura-sin-filtros.md)) |
 | P6 | Shim distinto | alterar la unidad fija instalada | 65 `origen_no_admitido` (el origen deja de coincidir); sin marcador ni registro |
-| P7 | Éxito completo | `--si` con SHA e identidad correctos | 0; registro `migrada`; marcador retirado; hashes de M6 correctos; socket y unidad inactivos |
+| P7 | Éxito completo | `--si` con SHA e identidad correctos | **Bloqueada en la CLI actual:** `70 barrera_no_acreditada`, sin efectos. Objetivo futuro: 0; registro `migrada`; marcador retirado; hashes de M6 correctos; socket y unidad inactivos |
 | P8 | Caída tras M2 | matar el proceso al ver `cerrando` en el registro | conservar y examinar marcador y registro; no reabrir ni reintentar sin procedimiento aprobado |
 | P9 | Caída en M5 | matar al ver `sustituyendo` | conservar y examinar el estado; `kill -9` no publica por sí mismo `incierta`; puede existir instalación mixta y no hay recuperación aprobada |
 | P10 | `fsync`/verificación falla | inyectar fallo en cada frontera del directorio o hash | resultado incierto; conservar evidencia y comprobar D3/D5: tras retirar D3 no se garantiza que el marcador siga presente |
 | P11 | Socket con conexión pendiente | abrir conexión y migrar | el socket se detiene; el auxiliar no crea intento nuevo; el cerrojo de admisión rechaza |
-| P12 | Reentrada verificada | repetir `--si` tras P7 con D5 v2 | 0 `sin_cambios`; no reescribe el registro ni recrea el marcador. La deriva y el D5 v1 se prueban aparte con 70. |
+| P12 | Reentrada verificada | repetir `--si` tras P7 con D5 v2 (**depende de P7, bloqueada**) | 0 `sin_cambios`; no reescribe el registro ni recrea el marcador. La deriva y el D5 v1 se prueban aparte con 70. |
 
 ## 4. Inyección de caídas
 
