@@ -91,12 +91,18 @@ def instalar(
 
 
 def verificar(
-    ejecutar, *, base: str = BASE,
+    ejecutar, *, base: str = BASE, marcador: str = MARCADOR,
     unidades: tuple[str, ...] = UNIDADES,
 ) -> bool:
-    """Exige que systemd tenga cargado el drop-in de cada unidad."""
+    """Exige el drop-in cargado y con el contenido de la guarda."""
     for unidad in unidades:
         ruta = os.path.join(base, f"{unidad}.d", NOMBRE)
+        try:
+            with open(ruta, "rb") as stream:
+                if stream.read() != contenido(marcador):
+                    return False
+        except OSError:
+            return False
         try:
             if "@" in unidad:
                 codigo, salida = ejecutar(["cat", unidad])

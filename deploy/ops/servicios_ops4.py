@@ -126,11 +126,13 @@ def crear(
             fd, id_, uid_esperado=uid, gid_esperado=gid
         )
 
+    marcador = os.path.join(ops4_dir, "admision-cerrada.json")
+
     def instalar_guarda():
-        return guarda_ops4.instalar(uid=uid, gid=gid)
+        return guarda_ops4.instalar(uid=uid, gid=gid, marcador=marcador)
 
     def verificar_guarda():
-        return guarda_ops4.verificar(ejecutar)
+        return guarda_ops4.verificar(ejecutar, marcador=marcador)
 
     def leer_registro(directorio):
         return migracion_ops4.leer_fd(directorio, uid=uid, gid=gid)

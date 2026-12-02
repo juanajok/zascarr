@@ -206,10 +206,11 @@ if (( QUITAR )); then
         "${DEST_LIB}/systemctl_ops4.py" \
         "${DEST_LIB}/cerrojo_ops4.py" \
         "${DEST_LIB}/archivar_ops4.py"
-    rm -rf "${DEST_UNITS}/zascarr-actualizar.service.d" \
-        "${DEST_UNITS}/zascarr-actualizar.socket.d" \
-        "${DEST_UNITS}/zascarr-actualizar@.service.d" \
-        "${DEST_UNITS}/zascarr-actualizar-trabajo@.service.d"
+    for sufijo in zascarr-actualizar.service zascarr-actualizar.socket \
+                   zascarr-actualizar@.service zascarr-actualizar-trabajo@.service; do
+        rm -f "${DEST_UNITS}/${sufijo}.d/zz-ops4-guarda.conf"
+        rmdir "${DEST_UNITS}/${sufijo}.d" 2>/dev/null || true
+    done
     if (( ! SIN_SYSTEMD )); then run systemctl daemon-reload || true; fi
     if (( BORRAR_CLAVE )); then run rm -f "${OPS_DIR}/actualizar.key"; say "Clave borrada."; else
         say "Se conserva ${OPS_DIR}/actualizar.key."
