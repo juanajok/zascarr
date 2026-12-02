@@ -1,0 +1,168 @@
+# Propuesta de revisión — migración OPS4 entre generaciones (#443)
+
+**Pendiente de aprobación del PO y revisión de SecOps.** No modifica el contrato vigente ni autoriza ejecutar, instalar o activar OPS4. Base revisada: `d15cc6c2`. La evidencia de VM anterior acredita una reinstalación de la misma generación, no una transición entre generaciones.
+
+## Identidad y origen de confianza
+
+- El destino se obtiene de un paquete de artefactos preparado fuera del migrador y aprobado para un SHA candidato. El operador libera un manifiesto con su digest esperado por un canal de confianza independiente del checkout. El manifiesto fija SHA, lista cerrada de artefactos, modos y hashes; el plan liga también los valores de renderizado y los hashes resultantes.
+- Root no ejecuta Git en un checkout mutable ni toma de allí los bytes a instalar. El paquete se deposita en una ubicación controlada por root, sin componentes de ruta ni archivos redirigibles por terceros. Se comprueban procedencia, tipos, tamaños y hashes antes de formar el plan; se instalan los mismos bytes verificados, no una segunda lectura de la fuente.
+- El origen instalado se clasifica separadamente del destino. Solo se aceptan generaciones reconocidas y auditadas, con huellas del contenido renderizado y precondiciones de transición explícitas. No se genera la lista de orígenes permitidos a partir de lo que se encuentre instalado.
+
+### Contrato propuesto del paquete
+
+- El manifiesto versionado fija el SHA revisado, la transición A→B y, para cada
+  artefacto, un identificador de catálogo, longitud, modo y SHA-256 de los bytes
+  finales. El catálogo del migrador fija los destinos; el paquete no aporta
+  rutas de escritura ni comandos. Quedan fuera las claves, los datos y `.env`.
+- Para esta primera entrega se propone preparar los bytes ya renderizados para
+  la instalación de destino. La aprobación cubre esos bytes y su perfil de
+  instalación. El migrador no sustituye variables ni acepta overrides de
+  renderizado después de verificar el paquete.
+- Verificar primero el digest de los bytes exactos del manifiesto contra el
+  valor aprobado por un canal independiente. Después validar el esquema y el
+  catálogo: rechazar claves o entradas duplicadas, artefactos ausentes o extra,
+  tipos no regulares y excesos de tamaño. El digest identifica el manifiesto;
+  por sí solo no autentica a quien lo aprueba.
+- La identidad de generación B se calcula sobre el catálogo ordenado y los
+  modos y hashes de los bytes finales. Se mantiene separada del digest del
+  manifiesto y del SHA Git. Así se compara la instalación efectiva sin
+  confundirla con el paquete que autorizó una transición concreta.
+- Pruebas de contrato: modificar por separado el manifiesto, un artefacto o su
+  modo; incluir un artefacto no permitido; y comprobar que el rechazo ocurre en
+  M0, sin escribir el registro ni cerrar la admisión. La prueba positiva debe
+  comparar los bytes aprobados con los publicados por M5.
+
+## Fases y reentrada propuestas
+
+- **M0 (`--seco` incluido):** acreditar el paquete, identificar la unidad efectiva de origen y comprobar las precondiciones de la transición. Un origen desconocido se rechaza con `65/origen_no_admitido`, sin marcador, registro ni cambios en systemd. La huella del fichero por sí sola no acredita la configuración efectiva: comprobar también fragmento cargado, overrides y necesidad de recarga.
+- **M3:** repetir la comprobación de origen y del estado bajo los cerrojos de operaciones y admisión. Un cambio detectado después del cierre durable da `70/incierta` y conserva el marcador; no sustituye nada.
+- **M4–M5:** acreditar una barrera efectiva contra el arranque de la generación anterior antes de cualquier sustitución. Un `stop`, un estado `static` o el marcador D3 no demuestran esa barrera para una unidad antigua que no respeta D3. La estrategia concreta de neutralización de esa unidad exige revisión separada para el layout local de systemd. Hasta que se apruebe, esa transición se rechaza en M0. Tras acreditar la barrera, M5 puede incluir la unidad fija en la sustitución; el cambio nunca debe quitar la barrera antes de verificar la generación nueva.
+- **M6–M7:** comprobar la identidad instalada completa y la configuración efectiva de systemd antes de publicar `migrada` o reabrir. No activar el socket ni la UI.
+- **Reentrada con `migrada`:** solo devolver `0` como no-op si coinciden identidad solicitada, registrada y efectiva, no hay marcador y las comprobaciones de estado pasan. Si se pide otro destino, `65/generacion_distinta`; si hay deriva o evidencia insuficiente, `70/reentrada`. No sobrescribir ni archivar automáticamente el registro ni abrir la admisión. Segunda migración desde un registro terminal: fuera de esta propuesta.
+
+## Candidata a barrera M4 — pendiente de revisión
+
+Para una unidad antigua instalada como fichero regular local, evaluar una guarda
+persistente de systemd ligada al marcador D3, en un *drop-in* dedicado y fuera
+del conjunto de sustitución. `systemctl mask` sobre ese fichero local y un mero
+`stop` quedan descartados como barrera. Este apartado no da por aprobada la guarda.
+
+1. Acreditar el fragmento, los *drop-ins* y las vías de arranque de la generación
+   A. Si alguna vía no queda cubierta (incluidos socket e instancias), rechazar
+   esa generación. No suponer que la unidad fija es la única entrada.
+2. Bajo ambos cerrojos, publicar D3 y dejar durables las guardas. Recargar
+   systemd y comprobar que las aplica; drenar trabajos e instancias y acreditar
+   inactividad. **No sustituir ningún artefacto hasta acreditar esta frontera.**
+   Una caída previa no demuestra que la guarda estuviera cargada: recuperar con
+   el marcador puesto y volver a inspeccionar, no continuar automáticamente.
+3. Sustituir A por B manteniendo las guardas y el marcador. Tras recargar,
+   verificar los bytes y metadatos de B, el fragmento efectivo, las guardas y
+   la ausencia de trabajos. Un fallo conserva la barrera y la evidencia;
+   reapertura manual no equivale a recuperación de una instalación mixta.
+4. Solo liberar D3 con B verificada. La guarda no debe desaparecer durante M5 ni
+   depender de `/run`. Definir y probar su ciclo de vida antes de aprobarla.
+
+**Prueba de aceptación de la barrera (GEN-07):** en VM, con una unidad A que
+solo escribe una marca de prueba, intentar un arranque mientras D3 está puesto
+tras acreditar M4, durante M5 y tras un reinicio en esa frontera. Verificar que
+no aparece la marca y que no existe otro activador capaz de ejecutar A. Una
+respuesta correcta de `systemctl` sin esa evidencia no basta. Incluir un
+control positivo sin barrera para demostrar que el fixture sí arranca.
+
+## Reentrada terminal: orden de comprobación
+
+La fase terminal abre una rama de **verificación**, no una transición nueva.
+No se vuelve a exigir que esté instalada A: después de una migración correcta
+la instalación efectiva debe ser B. Acreditar el destino solicitado y leer el
+registro estricto; antes de admitir un no-op, contrastar el registro, la
+ausencia de D3 y el estado efectivo en una observación coherente. En `--si`,
+revalidar bajo ambos cerrojos sin publicar D3 ni reescribir D5. En `--seco`,
+no crear ni modificar cerrojos: la observación es diagnóstica y no autoriza
+ninguna operación posterior. Si no se puede acreditar, no declarar éxito.
+
+| Caso | Resultado propuesto |
+|---|---|
+| D3 presente o ilegible, o D5 contradictorio | `70/reentrada`, incluso si la identidad solicitada coincide |
+| D5 válido y sin D3, pero destino solicitado distinto | `65/generacion_distinta`; no archivar ni sustituir |
+| Mismo destino, pero distinto contenido, modo, dueño, fragmento efectivo o trabajo vivo | `70/reentrada`; no intentar reparar |
+| Mismo destino, instalación verificada y sin D3 | `0`, resultado explícito de no-op; conservar el id y la identidad registrados |
+
+GEN-04 debe comprobar que D5 conserva bytes y metadatos de modificación y que
+no se invocan M4, M5 ni M7. GEN-05 debe probar también la reentrada con D3
+presente y simular cambios entre la lectura inicial y la revalidación.
+
+## Frontera de publicación y recuperación
+
+D5 y D3 son archivos distintos: no se presupone una transacción entre ellos.
+Se propone publicar primero una fase durable `verificada_pendiente_reapertura`
+con el id, la identidad de B y el digest del manifiesto, bajo ambos cerrojos.
+Solo entonces se retira D3 de forma durable y se publica `migrada`. Esa fase
+no se interpreta nunca como éxito de una invocación anterior.
+
+| Evidencia tras una interrupción | Interpretación y acción |
+|---|---|
+| Fase anterior a la verificación y D3 presente | Instalación posiblemente mixta. Conservar D3; no reabrir ni continuar automáticamente. |
+| `verificada_pendiente_reapertura` y D3 presente, con id coincidente | Aún cerrada. Exigir intervención y repetir M6 bajo ambos cerrojos antes de autorizar la retirada. |
+| `verificada_pendiente_reapertura` y D3 ausente | La admisión puede estar abierta. No devolver éxito ni reinstalar; exigir intervención y revalidar B y el estado de las unidades antes de finalizar. |
+| `migrada` y D3 presente, o ids incoherentes | Evidencia contradictoria. Rechazar con `70/reentrada`; no retirar D3. |
+
+**GEN-08:** interrumpir por separado después de persistir la fase de
+verificación, después de retirar D3 y antes de confirmar `migrada`. Acreditar
+que la reentrada no afirma éxito ni repite la sustitución en ninguna de esas
+fronteras. Inyectar también el fallo de publicación final; no inferir si D3
+está presente solo por el código de retorno.
+
+## Evidencia exigida
+
+Usar identificadores nuevos para no confundir los P1–P12 del contrato histórico con los P1–P12 del plan de VM. No atribuir resultados anteriores a estos escenarios.
+
+| ID | Escenario | Resultado exigido |
+|---|---|---|
+| GEN-01 | VM limpia, origen admitido A y destino B con bytes de shim distintos | Evidencia de ambas identidades, barrera efectiva durante la sustitución y verificación de B antes de publicar éxito |
+| GEN-02 | Origen desconocido, con `--seco` y `--si` | `65/origen_no_admitido`, sin efectos |
+| GEN-03 | Origen cambia entre M0 y M3 | `70/incierta`, marcador conservado, sin sustitución |
+| GEN-04 | Reentrada con misma identidad e instalación intacta | `0`, sin escritura ni reinicio |
+| GEN-05 | Reentrada con destino distinto o deriva instalada | `65/generacion_distinta` o `70/reentrada`, respectivamente; sin cambios |
+| GEN-06 | Paquete o manifiesto distinto del aprobado | Rechazo antes de tomar efectos; ningún fichero instalado |
+
+## Evidencia local del prototipo
+
+El PO autorizó las pruebas y el prototipo local del paquete y la reentrada;
+no aprobó la guarda de M4 ni el uso operativo del migrador.
+
+- **GEN-04 y GEN-05 (parcial):** [pruebas locales de reentrada](../../tests/test_ops4_reentrada_prototipo.py)
+  con registro, artefactos y cerrojos reales en un directorio temporal;
+  systemd simulado. No acreditan la CLI ni el estado de un host.
+- **GEN-06 (parcial):** [pruebas locales del paquete](../../tests/test_ops4_paquete_prototipo.py)
+  con manifiestos y artefactos sintéticos. No acreditan el rechazo en M0 de
+  la CLI ni la procedencia de un paquete operativo.
+- Suite local OPS4 e instalador: **803 pruebas y 61 subpruebas aprobadas**.
+  Esa ejecución precede al commit del prototipo y no acredita un SHA final.
+  Las 62 pruebas específicas del paquete y la reentrada pasaron antes de
+  fijar el prototipo en `b8692537`; no incluyen la integración en la CLI.
+
+- VM Debian de pruebas, consulta de solo lectura por SSH con clave cotejada
+  con la consola: el prototipo acepta la salida real de `systemctl show` para
+  la unidad fija inactiva y rechaza esa misma salida si el fragmento esperado
+  difiere. Una segunda consulta confirmó que systemd devuelve también el `Id`
+  canónico esperado y que el verificador actualizado acepta las seis propiedades.
+  No se cambiaron unidades ni se ejecutó el migrador. Esto valida el
+  formato de la consulta, no GEN-04/05 completos ni la barrera M4.
+
+## Integración pendiente de la CLI
+
+- El atajo `0/hecho` ya se retiró de la [CLI local](../../deploy/ops/zascarr_migrar_ops4.py#L253-L255): un registro terminal sin verificación devuelve `70/reentrada`. La reentrada positiva aún no está integrada.
+  El [ejecutor](../../deploy/ops/ejecutor_ops4.py#L60-L67) debe distinguir el registro
+  terminal antes de aplicar las precondiciones de una transición nueva.
+- No comparar la identidad D2 histórica como si fuese una identidad de generación.
+  Para registros anteriores sin una identidad B acreditable, rechazar la reentrada
+  sin escrituras. No reinterpretar ni convertir ese registro automáticamente.
+- Probar ambos modos desde la CLI: `--seco` no toma ni crea cerrojos; `--si`
+  usa el verificador bajo los dos cerrojos existentes. En ninguno de los dos
+  se llama al ejecutor de escritura cuando el registro es terminal.
+
+**Siguiente paso:** revisar la fuente de confianza y la barrera de M4 antes
+de integrar el camino de escritura; contrastar primero la comprobación de
+systemd con unidades sintéticas en VM. Después, validar con dos generaciones
+y vincular el dictamen de seguridad al SHA final. Las correcciones de UI se
+tramitan aparte.
