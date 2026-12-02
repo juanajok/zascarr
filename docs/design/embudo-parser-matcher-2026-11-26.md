@@ -142,3 +142,64 @@ F3 y F4 se precisaron con un prototipo sobre esta misma foto y se especificaron 
 - Los 8 `Superman Vol2 Especial N` son un **falso positivo latente**: solo los frena el empate de F1.
   Con el catálogo arreglado, el matcher buscaría la grapa #N, y el catálogo los guarda como `E1…E8`.
   Por eso F4 tiene que ir antes que F1.
+
+## 6. Segunda foto (2026-12-02)
+
+Misma medición de solo lectura que la foto inicial: «parsear + decidir» sobre cada archivo no ausente,
+en una transacción `READ ONLY` terminada en `ROLLBACK`, sin abrir ningún archivo de la biblioteca, con
+el código desplegado en la Pi (imagen `sha256:6587b598…`; no se ha comprobado a qué commit
+corresponde, pero trae BL-MATCH1 y BL-SINOP2). 5.096 archivos, 271 series, 0 errores, 22 s. Las
+capturas con nombres quedan fuera del repo.
+
+### 6.1 Frente a la foto inicial
+
+| Frente al vínculo | 2026-11-26 | 2026-12-02 |
+|---|---:|---:|
+| Archivos con vínculo | 4.501 | 4.507 |
+| Mismo número | 3.930 (87,3 %) | **4.122 (91,5 %)** |
+| Elige otra serie | 34 | 0 |
+| Se abstiene | 537 | 385 |
+
+Motivos de abstención con vínculo: guarda de volumen 99, parser sin título o número 83, sin candidato
+sobre el umbral 83, serie sí y número no en el catálogo 40, número compartido entre ediciones 33,
+colecciones mezcladas 27, empate ambiguo 17 (eran 206) y número ya ocupado 3. Sin vínculo (589): 336
+sin candidato, 226 sin título o número y 11 que enlazarían hoy.
+
+**Efecto de los tres volúmenes declarados por el PO (frente al 2026-11-30).** 25 vínculos dejan de
+reproducirse, todos por la guarda de volumen; no gana ninguno y los datos no cambian (BL-MATCH1 solo
+frena). La guarda pasa de frenar 51 archivos a 99. De los 25, 15 son casos conocidos de BL-VINC1 y 10
+no estaban entre los 128: 7 cuyo nombre dice volumen 2 frente a una serie declarada de volumen 1 y 3
+cuyo nombre dice volumen 3 frente a una serie declarada de volumen 4, en una carpeta de otra serie.
+**Pendiente de que el PO los revise:** no se sabe si están mal vinculados o falta una serie.
+
+### 6.2 Los 309 archivos sin título o número
+
+| Forma del nombre | Archivos |
+|---|---:|
+| Sin ningún número (una sola entrega o novela gráfica) | 208 |
+| Número delante, que es el orden dentro de la carpeta | 76 |
+| Con «#N» que el parser no toma (4 rangos, 4 anuales, 3 de otras formas) | 11 |
+| Marcador de tomo, integral o parte con número | 8 |
+| Otro número suelto | 4 |
+| Rango entre paréntesis | 2 |
+
+Los 208 sin número no tienen número que leer, y el catálogo ya los modela como número vacío (49 de
+los 83 con vínculo). **Estimación local, no el matcher real:** buscando la serie por título exacto en
+los que no llevan «#N» ni número delante, 135 no tienen serie con ese título (cobertura del
+catálogo), 51 la tienen con varios números (especiales que no se pueden situar), 2 tienen varias
+fichas, 30 tienen una ficha de un solo número que coincide con el vínculo, 3 sin vínculo enlazarían
+y 1 discrepa del vínculo. Una regla para «una sola entrega sin número» ganaría del orden de 30
+archivos; los anuales con «#N», 4. **El techo del parser en este bloque es de unos 45 archivos de
+309.**
+
+### 6.3 Qué queda y de quién es
+
+- **Corregir los vínculos erróneos** (los 99 frenados, BL-VINC2): decisión del PO; sin especificar.
+- **Series que no están en el catálogo** (unos 420 sin candidato): cobertura del catálogo o del
+  enriquecimiento, sin historia.
+- **Parser sin número:** unos 45 archivos alcanzables; no se ha abierto historia; queda como
+  dato para priorizar.
+
+**Límites.** El vínculo no es verdad de referencia (§1). La estimación de 6.2 usa coincidencia exacta
+de título normalizado, no el emparejamiento real. Un archivo cambió de vínculo y de lectura entre la
+captura del 2026-11-30 y esta.
