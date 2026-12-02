@@ -467,6 +467,41 @@ class CliTest(unittest.TestCase):
                 render=render, uid=os.geteuid(),
             ) is False
 
+    def test_recuperar_repara_instalacion_mixta(self) -> None:
+        archivo = {
+            "version": 2, "id": "a" * 32, "fase": "incierta", "epoch": 1,
+            "sha_origen": "a" * 40, "identidad": "d" * 64, "motivo": "identidad",
+            "esquema_identidad": "ops4-generation-v1",
+            "sha256_manifiesto": "e" * 64,
+        }
+        visto = {}
+        with patch(
+            "deploy.ops.plan_ops4.planificar", return_value=plan_falso(),
+        ), patch(
+            "deploy.ops.migracion_ops4.leer_nombre", return_value=archivo,
+        ):
+            codigo, datos = self.ejecutar(
+                "--recuperar", "a" * 32,
+                manifiesto_fn=lambda **_kw: "e" * 64,
+                servicios_fn=lambda **kw: visto.update(kw) or None,
+                ejecutar_fn=lambda **_kw: ejecutor.Salida(0, "hecho", "ok", "migrada"),
+            )
+        self.assertEqual(codigo, 0)
+        self.assertEqual(datos["fase"], "migrada")
+        self.assertTrue(visto["verificar_origen"]())
+
+    def test_recuperar_rechaza_archivo_no_reparable(self) -> None:
+        with patch(
+            "deploy.ops.plan_ops4.planificar", return_value=plan_falso(),
+        ), patch(
+            "deploy.ops.migracion_ops4.leer_nombre", return_value=None,
+        ):
+            codigo, datos = self.ejecutar(
+                "--recuperar", "a" * 32, manifiesto_fn=lambda **_kw: "e" * 64,
+            )
+        self.assertEqual(codigo, 65)
+        self.assertEqual(datos["motivo"], "recuperar")
+
     def test_b1_y_reentrada(self) -> None:
         for motivo, esperado in (("b1", 75), ("reentrada", 70), ("plan", 65)):
             with self.subTest(motivo=motivo):

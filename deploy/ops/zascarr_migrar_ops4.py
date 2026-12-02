@@ -24,6 +24,7 @@ try:  # importado como paquete (pruebas, `python -m`)
         cerrojo_ops4,
         ejecutor_ops4,
         manifiesto_ops4,
+        migracion_ops4,
         plan_ops4,
         reentrada_ops4,
         servicios_ops4,
@@ -41,6 +42,7 @@ except ImportError:  # instalado como script suelto
     import cerrojo_ops4  # noqa: E402
     import ejecutor_ops4  # noqa: E402
     import manifiesto_ops4  # noqa: E402
+    import migracion_ops4  # noqa: E402
     import plan_ops4  # noqa: E402
     import reentrada_ops4  # noqa: E402
     import servicios_ops4  # noqa: E402
@@ -80,6 +82,7 @@ def _parser() -> _Parser:
     grupo.add_argument("--archivar", action="store_true")
     grupo.add_argument("--origen", action="store_true")
     grupo.add_argument("--manifiesto", action="store_true")
+    grupo.add_argument("--recuperar", metavar="ID")
     cli.add_argument("--id")
     return cli
 
@@ -233,6 +236,7 @@ def _hashes_plan(plan) -> dict[str, str]:
 
 def _manifiesto_aprobado(
     *, plan, entorno: dict[str, str], render: dict[str, str], uid: int = 0,
+    ignorar_origen: bool = False,
 ):
     """Lee el manifiesto y su digest aprobado; `None`/`False` si no cuadra."""
     ruta = entorno.get("ZASCARR_MANIFIESTO")
@@ -259,7 +263,10 @@ def _manifiesto_aprobado(
         entradas = manifiesto_ops4.cargar_manifiesto(datos, digest)
         if manifiesto["sha"] != entorno.get("ZASCARR_SHA_ORIGEN"):
             return False
-        if manifiesto["origen"] != entorno.get("ZASCARR_ORIGEN_ADMITIDO"):
+        if (
+            not ignorar_origen
+            and manifiesto["origen"] != entorno.get("ZASCARR_ORIGEN_ADMITIDO")
+        ):
             return False
         if manifiesto["render"] != manifiesto_ops4.normalizar_render(render):
             return False
@@ -469,9 +476,13 @@ def main(
         except Exception:  # noqa: BLE001
             return _emitir(65, "rechazado", "origen", None)
         return _emitir(0, "hecho", "origen", "preparada", identidad=identidad_origen)
-    if (args.si or args.manifiesto) and _SHA40.fullmatch(sha) is None:
+    if (
+        args.si or args.manifiesto or args.recuperar is not None
+    ) and _SHA40.fullmatch(sha) is None:
         return _emitir(64, "rechazado", "sha", None)
-    if (args.si or args.manifiesto) and sha_fn is not None:
+    if (
+        args.si or args.manifiesto or args.recuperar is not None
+    ) and sha_fn is not None:
         try:
             real = sha_fn(repo)
         except Exception:  # noqa: BLE001
@@ -484,6 +495,59 @@ def main(
             limpio = False
         if not limpio:
             return _emitir(64, "rechazado", "arbol", None)
+    if args.recuperar is not None:
+        if _ID32.fullmatch(args.recuperar) is None:
+            return _emitir(64, "rechazado", "id", None)
+        repo_plan = repo
+        if snapshot_fn is not None:
+            try:
+                repo_plan = snapshot_fn(repo, sha)
+            except Exception:  # noqa: BLE001
+                return _emitir(69, "rechazado", "snapshot", None)
+            atexit.register(shutil.rmtree, repo_plan, ignore_errors=True)
+        try:
+            plan = plan_ops4.planificar(repo_plan, render=render)
+            archivo = migracion_ops4.leer_nombre(
+                ops4, f"migracion-{args.recuperar}.json", 0, 0,
+            )
+        except Exception:  # noqa: BLE001
+            return _emitir(65, "rechazado", "recuperar", None)
+        if (
+            archivo is None or archivo["fase"] not in {"incierta", "fallida"}
+            or archivo["identidad"] != plan.identidad_generacion
+        ):
+            return _emitir(65, "rechazado", "recuperar", None)
+        sha_manifiesto = None
+        if manifiesto_fn is not None:
+            try:
+                sha_manifiesto = manifiesto_fn(
+                    plan=plan, entorno=datos_entorno, render=render,
+                    ignorar_origen=True,
+                )
+            except Exception:  # noqa: BLE001
+                sha_manifiesto = None
+        if sha_manifiesto is None:
+            return _emitir(64, "rechazado", "manifiesto", None)
+        if sha_manifiesto is False or sha_manifiesto != archivo["sha256_manifiesto"]:
+            return _emitir(65, "rechazado", "manifiesto", None)
+        identificador = secrets.token_hex(16)
+        try:
+            svc = servicios_fn(
+                repo=repo_plan, ops4_dir=ops4, ruta_unidad=RUTA_UNIDAD,
+                uid=0, gid=0, render=render, leer_estado_b1=lambda: None,
+                verificar_origen=lambda: True,
+            )
+            salida = ejecutar_fn(
+                repo=repo_plan, ops4_dir=ops4, ruta_cerrojo=ruta_cerrojo,
+                plan=plan, sha_origen=sha, permitir_efectos=True,
+                svc=svc, id_=identificador, sha256_manifiesto=sha_manifiesto,
+            )
+        except Exception:  # noqa: BLE001
+            return _emitir(70, "incierto", "interno", "preparada")
+        return _emitir(
+            salida.codigo, salida.resultado, salida.motivo, salida.fase,
+            id_=identificador, identidad=plan.identidad_generacion,
+        )
     ruta_b1 = os.path.join(
         datos_entorno.get("ZASCARR_OPS_DIR") or OPS_POR_DEFECTO,
         "actualizar-status.json",

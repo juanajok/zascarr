@@ -222,6 +222,7 @@ if (( QUITAR )); then
         rm -f "${DEST_UNITS}/${sufijo}.d/zz-ops4-guarda.conf"
         rmdir "${DEST_UNITS}/${sufijo}.d" 2>/dev/null || true
     done
+    run rm -f "${OPS4_DIR}/migracion.json" "${OPS4_DIR}/admision-cerrada.json"
     if (( ! SIN_SYSTEMD )); then run systemctl daemon-reload || true; fi
     if (( BORRAR_CLAVE )); then run rm -f "${OPS_DIR}/actualizar.key"; say "Clave borrada."; else
         say "Se conserva ${OPS_DIR}/actualizar.key."

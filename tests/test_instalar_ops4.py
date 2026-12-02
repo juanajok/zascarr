@@ -204,6 +204,21 @@ def test_no_reinstala_sobre_b_y_conserva_la_clave(tmp_path: Path) -> None:
     assert hashlib.sha256(key.read_bytes()).hexdigest() == antes
 
 
+def test_quitar_limpia_estado_y_permite_reinstalar(tmp_path: Path) -> None:
+    assert ejecutar(tmp_path, "--yes", "--sin-systemd").returncode == 0
+    ops4 = tmp_path / "data" / "ops4"
+    (ops4 / "migracion.json").write_text("{}", encoding="utf-8")
+    (ops4 / "admision-cerrada.json").write_text("{}", encoding="utf-8")
+    archivo = ops4 / ("migracion-" + "a" * 32 + ".json")
+    archivo.write_text("{}", encoding="utf-8")
+    r = ejecutar(tmp_path, "--yes", "--sin-systemd", "--quitar")
+    assert r.returncode == 0, r.stderr
+    assert not (ops4 / "migracion.json").exists()
+    assert not (ops4 / "admision-cerrada.json").exists()
+    assert archivo.exists()
+    assert ejecutar(tmp_path, "--yes", "--sin-systemd").returncode == 0
+
+
 def test_dry_run_no_escribe(tmp_path: Path) -> None:
     r = ejecutar(tmp_path, "--dry-run")
     assert r.returncode == 0
