@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
 import secrets
+import stat
 import subprocess
 import sys
 
@@ -16,6 +18,7 @@ try:  # importado como paquete (pruebas, `python -m`)
         catalogo_ops4,
         cerrojo_ops4,
         ejecutor_ops4,
+        manifiesto_ops4,
         plan_ops4,
         reentrada_ops4,
         servicios_ops4,
@@ -32,6 +35,7 @@ except ImportError:  # instalado como script suelto
     import catalogo_ops4  # noqa: E402
     import cerrojo_ops4  # noqa: E402
     import ejecutor_ops4  # noqa: E402
+    import manifiesto_ops4  # noqa: E402
     import plan_ops4  # noqa: E402
     import reentrada_ops4  # noqa: E402
     import servicios_ops4  # noqa: E402
@@ -164,6 +168,50 @@ def _rutas(entorno: dict[str, str]) -> tuple[str, str, str] | None:
     return repo, ops4, cerrojo
 
 
+def _hashes_plan(plan) -> dict[str, str]:
+    """Hashe s por identificador del catálogo a partir del plan."""
+    contenidos = {s.destino: s.contenido for s in plan.sustituciones}
+    contenidos[plan_ops4.SHIM_DESTINO] = plan.contenido_shim
+    return {
+        destino.identificador: hashlib.sha256(contenidos[destino.ruta]).hexdigest()
+        for destino in catalogo_ops4.CATALOGO
+    }
+
+
+def _manifiesto_aprobado(
+    *, plan, entorno: dict[str, str], uid: int = 0,
+):
+    """Lee el manifiesto y su digest aprobado; `None`/`False` si no cuadra."""
+    ruta = entorno.get("ZASCARR_MANIFIESTO")
+    digest = entorno.get("ZASCARR_MANIFIESTO_SHA256")
+    if not ruta or not digest:
+        return None
+    try:
+        fd = os.open(
+            ruta, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC,
+        )
+        try:
+            info = os.fstat(fd)
+            if (
+                not stat.S_ISREG(info.st_mode) or info.st_uid != uid
+                or info.st_nlink != 1 or info.st_size > 64 * 1024
+            ):
+                return None
+            datos = os.read(fd, 64 * 1024 + 1)
+        finally:
+            os.close(fd)
+        if len(datos) > 64 * 1024:
+            return None
+        entradas = manifiesto_ops4.cargar_manifiesto(datos, digest)
+    except (OSError, ValueError):
+        return None
+    hashes = _hashes_plan(plan)
+    if any((clave, modo, hashes.get(clave)) != (clave, modo, sha)
+           for clave, modo, sha in entradas):
+        return False
+    return digest
+
+
 def _construir_verificacion(
     plan, ruta_unidad, *, catalogo=None, ejecutar=None, owner: int = 0,
 ):
@@ -252,6 +300,7 @@ def main(
     tomar_ops_fn=cerrojo_ops4.tomar,
     liberar_ops_fn=cerrojo_ops4.liberar,
     reentrada_fn=None,
+    manifiesto_fn=_manifiesto_aprobado,
 ) -> int:
     argumentos = list(sys.argv[1:] if argv is None else argv)
     datos_entorno = dict(os.environ if entorno is None else entorno)
@@ -362,6 +411,19 @@ def main(
         )
     if preparacion.plan is None:
         return _emitir(70, "incierto", "plan", "preparada")
+    sha_manifiesto = None
+    if args.si and manifiesto_fn is not None:
+        try:
+            resultado_m = manifiesto_fn(
+                plan=preparacion.plan, entorno=datos_entorno,
+            )
+        except Exception:  # noqa: BLE001
+            resultado_m = None
+        if resultado_m is None:
+            return _emitir(64, "rechazado", "manifiesto", "preparada")
+        if resultado_m is False:
+            return _emitir(65, "rechazado", "manifiesto", "preparada")
+        sha_manifiesto = resultado_m
     identificador = secrets.token_hex(16)
     try:
         svc = servicios_fn(
@@ -371,7 +433,7 @@ def main(
         salida = ejecutar_fn(
             repo=repo, ops4_dir=ops4, ruta_cerrojo=ruta_cerrojo,
             plan=preparacion.plan, sha_origen=sha, permitir_efectos=True,
-            svc=svc, id_=identificador,
+            svc=svc, id_=identificador, sha256_manifiesto=sha_manifiesto,
         )
     except Exception:  # noqa: BLE001 — no se publica una duda como éxito
         return _emitir(70, "incierto", "interno", "preparada")

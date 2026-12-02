@@ -115,16 +115,17 @@ def _ok(resultado: object) -> bool:
 
 
 def _registro(
-    id_: str, fase: str, epoch: int, sha_origen: str, plan: Plan, motivo: str
+    id_: str, fase: str, epoch: int, sha_origen: str, plan: Plan, motivo: str,
+    sha256_manifiesto: str | None = None,
 ) -> dict:
-    """Registro v2 de la transición; el manifiesto es el mapa planificado."""
+    """Registro v2; usa el digest aprobado o, en su defecto, el del plan."""
     return construir_v2(
         identificador=id_,
         fase=fase,
         epoch=epoch,
         sha_origen=sha_origen,
         identidad=plan.identidad_generacion,
-        sha256_manifiesto=plan.identidad,
+        sha256_manifiesto=sha256_manifiesto or plan.identidad,
         motivo=motivo,
     )
 
@@ -142,6 +143,7 @@ def ejecutar(
     epoch: int | None = None,
     uid: int = 0,
     gid: int = 0,
+    sha256_manifiesto: str | None = None,
 ) -> Salida:
     """Ejecuta M1–M8 con los servicios inyectados; `permitir_efectos=False` no escribe."""
     if not permitir_efectos:
@@ -162,7 +164,10 @@ def ejecutar(
             return _ok(
                 svc.escribir_registro(
                     ops4_dir,
-                    _registro(identificador, nueva, ahora, sha_origen, plan, motivo),
+                    _registro(
+                        identificador, nueva, ahora, sha_origen, plan, motivo,
+                        sha256_manifiesto,
+                    ),
                     uid=uid,
                     gid=gid,
                 )

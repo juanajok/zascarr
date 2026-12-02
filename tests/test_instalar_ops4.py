@@ -74,7 +74,7 @@ def test_instala_clave_dirs_modulos_y_unidades_sin_activar(tmp_path: Path) -> No
                    "verificador_autorizacion_ops4.py",
                    "registro_repeticiones_ops4.py",
                    "admision_ops4.py", "catalogo_ops4.py",
-                   "reentrada_ops4.py"):
+                   "reentrada_ops4.py", "manifiesto_ops4.py"):
         assert (tmp_path / "lib" / modulo).is_file()
     assert (tmp_path / "tmpfiles" / "zascarr-ops.conf").is_file()
     for unidad in ("zascarr-actualizar.socket", "zascarr-actualizar@.service",

@@ -12,6 +12,7 @@ from unittest.mock import patch
 from deploy.ops import archivar_ops4 as archivar
 from deploy.ops import catalogo_ops4 as catalogo
 from deploy.ops import ejecutor_ops4 as ejecutor
+from deploy.ops import manifiesto_ops4
 from deploy.ops import plan_ops4 as plan
 from deploy.ops import zascarr_migrar_ops4 as cli
 
@@ -60,6 +61,7 @@ class CliTest(unittest.TestCase):
             limpio_fn=lambda _repo: True,
             tomar_ops_fn=lambda _ruta: 1,
             liberar_ops_fn=lambda _fd: None,
+            manifiesto_fn=None,
         )
         opciones.update(kw)
         with contextlib.redirect_stdout(salida):
@@ -150,6 +152,28 @@ class CliTest(unittest.TestCase):
                 self.assertEqual(datos["motivo"], "reentrada")
                 self.assertEqual(llamadas, [])
 
+    def test_si_exige_manifiesto_aprobado(self) -> None:
+        for resultado, esperado in ((None, 64), (False, 65)):
+            with self.subTest(resultado=resultado):
+                codigo, datos = self.ejecutar(
+                    "--si", preparar_fn=self.preparar_ok,
+                    manifiesto_fn=lambda _r=resultado, **_kw: _r,
+                )
+                self.assertEqual(codigo, esperado)
+                self.assertEqual(datos["motivo"], "manifiesto")
+
+    def test_si_pasa_el_digest_aprobado_al_ejecutor(self) -> None:
+        visto = {}
+        codigo, _ = self.ejecutar(
+            "--si", preparar_fn=self.preparar_ok,
+            manifiesto_fn=lambda **_kw: "e" * 64,
+            ejecutar_fn=lambda **kw: (
+                visto.update(kw) or ejecutor.Salida(0, "hecho", "ok", "migrada")
+            ),
+        )
+        self.assertEqual(codigo, 0)
+        self.assertEqual(visto.get("sha256_manifiesto"), "e" * 64)
+
     def test_migrada_verificada_es_noop(self) -> None:
         identidad = "b" * 64
         llamado = []
@@ -234,6 +258,69 @@ class CliTest(unittest.TestCase):
             finally:
                 for descriptor in descriptores.values():
                     os.close(descriptor)
+
+    def test_manifiesto_aprobado_se_coteja_con_el_plan(self) -> None:
+        import hashlib
+        import os
+        import tempfile
+
+        contenidos = {
+            destino.identificador: destino.identificador.encode()
+            for destino in catalogo.CATALOGO
+        }
+        plan_real = plan.Plan(
+            "a" * 64, "b" * 64,
+            tuple(
+                plan.Sustitucion(
+                    "", destino.ruta, destino.modo, "c" * 64,
+                    contenidos[destino.identificador],
+                )
+                for destino in catalogo.CATALOGO
+                if destino.ruta != plan.SHIM_DESTINO
+            ),
+            "d" * 64, contenidos[
+                next(d.identificador for d in catalogo.CATALOGO
+                     if d.ruta == plan.SHIM_DESTINO)
+            ],
+        )
+        hashes = {
+            destino.identificador: hashlib.sha256(
+                contenidos[destino.identificador]
+            ).hexdigest()
+            for destino in catalogo.CATALOGO
+        }
+        datos = manifiesto_ops4.serializar_manifiesto(
+            manifiesto_ops4.construir_manifiesto(sha="a" * 40, hashes=hashes)
+        )
+        digest = manifiesto_ops4.digest_manifiesto(datos)
+        with tempfile.TemporaryDirectory() as directorio:
+            ruta = os.path.join(directorio, "manifiesto.json")
+            with open(ruta, "wb") as stream:
+                stream.write(datos)
+            os.chmod(ruta, 0o600)
+            entorno = {"ZASCARR_MANIFIESTO": ruta, "ZASCARR_MANIFIESTO_SHA256": digest}
+            assert cli._manifiesto_aprobado(
+                plan=plan_real, entorno=entorno, uid=os.geteuid(),
+            ) == digest
+            entorno["ZASCARR_MANIFIESTO_SHA256"] = "0" * 64
+            assert cli._manifiesto_aprobado(
+                plan=plan_real, entorno=entorno, uid=os.geteuid(),
+            ) is None
+            otro = dict(hashes)
+            otro[catalogo.CATALOGO[0].identificador] = "e" * 64
+            datos = manifiesto_ops4.serializar_manifiesto(
+                manifiesto_ops4.construir_manifiesto(sha="a" * 40, hashes=otro)
+            )
+            with open(ruta, "wb") as stream:
+                stream.write(datos)
+            assert cli._manifiesto_aprobado(
+                plan=plan_real,
+                entorno={
+                    "ZASCARR_MANIFIESTO": ruta,
+                    "ZASCARR_MANIFIESTO_SHA256": manifiesto_ops4.digest_manifiesto(datos),
+                },
+                uid=os.geteuid(),
+            ) is False
 
     def test_b1_y_reentrada(self) -> None:
         for motivo, esperado in (("b1", 75), ("reentrada", 70), ("plan", 65)):
