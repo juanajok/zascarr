@@ -1,8 +1,8 @@
 # BL-RD1 — Revisar solo las dudas al vincular una carpeta
 
-**Estado:** borrador para aprobación de producto (revisión 2, 2026-11-27). `BL-RD1` es un identificador local provisional. Las decisiones de producto que esta revisión fija y que el PO debe confirmar están en [Decisiones a confirmar](#decisiones-a-confirmar).
+**Estado:** aprobada por el PO (revisión 2, 2026-11-27; aprobación registrada en la conversación). `BL-RD1` es un identificador local provisional. Las decisiones de producto están confirmadas en [Decisiones aprobadas](#decisiones-aprobadas).
 
-**Dependencia:** la sección «Cómo se trabaja» cita el [ADR 0026](../adr/0026-pipeline-ingenieria-local.md) y el [pipeline](../../.agentic/README.md), que hoy solo están en la rama `feat/agentic-pipeline`. Esta especificación no se fusiona en `main` antes que ellos.
+**Dependencia:** el [ADR 0026](../adr/0026-pipeline-ingenieria-local.md) y el [pipeline](../../.agentic/README.md) ya están en `main`; esta especificación no introduce una dependencia de rama.
 
 ## Historia y evidencia
 
@@ -104,9 +104,9 @@ Las dos reglas **difieren a propósito**, y la diferencia se documenta en el ser
 
 **Fuera de alcance:** elegir o crear serie, mejorar su sugerencia, recordar una carpeta para archivos futuros, sueltos, organización física, deshacer en grupo, cambiar las reglas de correspondencias y elegir sola una publicación existente.
 
-## Decisiones a confirmar
+## Decisiones aprobadas
 
-Decisiones de producto que esta revisión fija para poder escribir pruebas; el PO las confirma o las cambia antes de aprobar:
+El PO confirmó estas decisiones antes de aprobar la revisión 2:
 
 1. **Números catalogados:** se mantiene la confirmación explícita de la publicación (ADR 0008), aunque reduzca la propuesta en series catalogadas. La utilidad se mide también en ese caso.
 2. **Elegir publicación marca el archivo** (comportamiento vigente de `/elegir`), como única excepción a «no se añade un archivo corregido que no haya marcado».
