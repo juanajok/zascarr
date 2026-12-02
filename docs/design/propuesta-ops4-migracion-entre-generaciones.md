@@ -198,8 +198,9 @@ reentrada positiva**: quedan bloqueantes.
   recibe los destinos del llamador y la identidad no cubre rutas ni el número
   de artefactos. Ya existe `CATALOGO` y `verify_installed_catalogue`, derivados
   de `identidad_ops4.ARTEFACTOS`, con ids, modos y nombres exactos y prueba del
-  catálogo real. Falta que la reentrada use ese catálogo de forma obligatoria y
-  que el fragmento verificado sea uno de sus destinos.
+  catálogo real, y `verify_catalogue_installation` ya compone catálogo exacto +
+  estado completo exigiendo que el fragmento sea uno de sus destinos. Falta
+  conectarlo a la CLI y a un D5 v2 escribible (A3).
 - **A2. Estado efectivo incompleto.** La comprobación de systemd no incluye
   trabajos, `is-enabled` ni socket. Una integración ingenua podría devolver
   `0/sin_cambios` con un trabajo OPS4 vivo o el socket activo. El prototipo
