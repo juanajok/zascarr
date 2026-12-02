@@ -1,6 +1,6 @@
 # Especificación BL-VINC2 — Devolver un lote de vínculos erróneos a «Por revisar»
 
-> **Estado:** borrador del 2026-12-02, **sin aprobar**. Pedida por el PO el mismo día.
+> **Estado:** aprobada por el PO el 2026-12-02 con las propuestas D1–D6. Pedida por el PO el mismo día.
 > **Base:** `main` en `8805f7e5`. **Antecedentes:** [BL-VINC1](especificacion-BL-VINC1.md) (§7: «BL-VINC2,
 > corrección por lotes»), [BL-MATCH1](especificacion-BL-MATCH1.md) y la
 > [segunda foto del embudo](embudo-parser-matcher-2026-11-26.md) (§6).
