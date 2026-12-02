@@ -238,3 +238,19 @@ async def test_lote_mayor_de_200_se_trata_por_tandas(entorno):
     resto = await _previa(entorno, sid, ids.values())              # la segunda tanda: lo que quedaba vinculado
     assert len(resto.elegibles) == extra and resto.quedan_fuera_por_tope == 0
     assert {n.motivo for n in resto.no_elegibles} == {"no_vinculado"}
+
+
+# ── El matcher real (R2.3, sin sustituto) ──────────────────────────────────────────────────────
+
+async def test_matcher_real_reproduce_el_vinculo_de_un_archivo_y_no_el_de_otro(entorno):
+    sid = await serie_de_prueba(entorno, "Flash", 1987)
+    ids = await archivos(entorno, "Flash 1.cbz", "Flash 2.cbz", carpeta="Comics/Flash (1987)", en_disco=False)
+    issues = await _vincular(entorno, sid, ids)
+    async with entorno.banco.fabrica() as s:        # el 2.º archivo pasa a estar vinculado al número 1 (el nombre dice «2»)
+        await s.execute(text("UPDATE files SET issue_id = :i WHERE id = :f"),
+                        {"i": issues["Flash 1.cbz"], "f": ids["Flash 2.cbz"]})
+        await s.commit()
+    async with entorno.banco.fabrica() as s:
+        p = await DesvinculacionDeLote(s, secret=SECRETO).previsualizar(sid, list(ids.values()))   # matcher por defecto
+    assert {e.nombre for e in p.elegibles} == {"Flash 2.cbz"}
+    assert {(n.nombre, n.motivo) for n in p.no_elegibles} == {("Flash 1.cbz", "el_matcher_lo_enlazaria")}

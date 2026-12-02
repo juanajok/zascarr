@@ -44,7 +44,13 @@ from zascarr.models import (
     PaqueteOperacion,
     Series,
 )
-from zascarr.services import registro_biblioteca, rescan_biblioteca, tareas, vinculos_dudosos
+from zascarr.services import (
+    desvinculacion_lote,
+    registro_biblioteca,
+    rescan_biblioteca,
+    tareas,
+    vinculos_dudosos,
+)
 from zascarr.services.aceptacion_adopcion import MAX_ILEGIBLES, aceptar, evaluar
 from zascarr.services.apartado_duplicados import (
     ApartadoDuplicadosService,
@@ -312,8 +318,15 @@ async def rescanear(request: Request, db: AsyncSession = Depends(get_db)):
 
 async def _contexto_vinculos(db: AsyncSession, *, ya_en_curso: bool = False) -> dict:
     vigente = await vinculos_dudosos.informe_vigente(db)
+    con_accion: set[tuple[str, str]] = set()
+    if vigente:
+        try:                                    # BL-VINC2 R1: la acción solo sale en los grupos con algo que devolver
+            con_accion = await desvinculacion_lote.lotes_con_elegibles(db, vigente[0])
+        except Exception as e:  # noqa: BLE001 — el informe se enseña igual, sin acciones; sin rutas en el log
+            logger.warning("auditoria.lotes_con_elegibles_fallido", tipo=type(e).__name__)
     return {"estado_busqueda": vinculos_dudosos.estado_actual(), "ya_en_curso": ya_en_curso,
-            "informe": vigente[0] if vigente else None, "cuando": vigente[1] if vigente else None}
+            "informe": vigente[0] if vigente else None, "cuando": vigente[1] if vigente else None,
+            "con_accion": con_accion}
 
 
 @router.get("/vinculos-dudosos", response_class=HTMLResponse)

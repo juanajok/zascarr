@@ -153,7 +153,7 @@ async def test_series_mezcladas_no_ofrecen_la_accion(monkeypatch):
         r = await c.get(RUTA)
     antes, _, despues = r.text.partition("Series que mezclan volúmenes")
     assert despues and "lote/revisar" not in despues
-    assert antes.count("lote/revisar") == 2
+    assert antes.count(f'action="{REVISAR}"') == 2                # uno por grupo con algo que devolver
 
 
 def _vista(**cambios) -> VistaPreviaLote:
