@@ -3,7 +3,7 @@
 > **Estado: APROBADA por el PO el 2026-12-02**, con las cinco propuestas de §6 (D-1 portada sola,
 > D-2 «Desplazar» por tebeo, D-3 sin historial de vistas, D-4 sin recordar formas, D-5 tarjeta
 > BL-LECUX7 P1). Siguiente paso: pruebas en rojo (SDD + TDD, CLAUDE.md §9).
-> **Revisión R1 (2026-12-02), pendiente de aprobación del PO:** al escribir la prueba de CA-2
+> **Revisión R1 (2026-12-02), aprobada por el PO el mismo día:** al escribir la prueba de CA-2
 > apareció un salto de página al retroceder; se añade `objetivo` (§2.1, R-1, R-3, R-5–R-7,
 > R-9–R-11, CA-2 y D-6). No cambia ninguna vista de §2.3 ni ningún texto.
 > **Base contrastada:** rama `fix/lecux7-doble-pagina` sobre `origin/main` `293a68b6` (2026-12-02).
@@ -263,7 +263,7 @@ estable y CPU en reposo con la página quieta.
 | **D-3** | Regla 5 de YACReader (vistas vistas que no cambian) | **No** se implementa: la parada (R-4) y la precarga que aprende (R-8) evitan el salto visible; menos estado | Guardar un historial de vistas mostradas |
 | **D-4** | Recordar formas entre sesiones | **No**: se aprenden al leer y cuestan una carga que ya se hace | Guardarlas en `localStorage` por archivo |
 | **D-5** | Tarjeta | Crear **BL-LECUX7** en el Project 1 (P1 por ser un fallo que bloquea la CPU del cliente), enlazada a la épica #1067 | Reabrir #1067 |
-| **D-6** *(revisión R1, pendiente de aprobar)* | Qué página manda cuando una forma nueva rehace la pareja | **`objetivo`**, la página que la persona pidió (YACReader conserva igual la intención del paso de página). Con «la vista que contiene `pagina`» (texto aprobado), retroceder desde la 10 sin formas conocidas pasaba de 6+7 a 4+5 y, al saber que la 5 es apaisada, mostraba la 4: **se saltaba la 5**. Lo destapó el diseño de la prueba de CA-2 | Mantener `pagina` y aceptar el salto al retroceder |
+| **D-6** *(revisión R1, aprobada el 2026-12-02)* | Qué página manda cuando una forma nueva rehace la pareja | **`objetivo`**, la página que la persona pidió (YACReader conserva igual la intención del paso de página). Con «la vista que contiene `pagina`» (texto aprobado), retroceder desde la 10 sin formas conocidas pasaba de 6+7 a 4+5 y, al saber que la 5 es apaisada, mostraba la 4: **se saltaba la 5**. Lo destapó el diseño de la prueba de CA-2 | Mantener `pagina` y aceptar el salto al retroceder |
 
 ---
 
