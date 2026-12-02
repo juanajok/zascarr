@@ -128,7 +128,7 @@ Usar identificadores nuevos para no confundir los P1–P12 del contrato históri
 |---|---|---|
 | GEN-01 | VM limpia, origen admitido A y destino B con bytes de shim distintos | Evidencia de ambas identidades, barrera efectiva durante la sustitución y verificación de B antes de publicar éxito |
 | GEN-02 | Origen desconocido, con `--seco` y `--si` | `65/origen_no_admitido`, sin efectos |
-| GEN-03 | Origen cambia entre M0 y M3 | `70/incierta`, marcador conservado, sin sustitución |
+| GEN-03 | Origen cambia entre M0 y M3 | Antes de D3: `65/origen_no_admitido` sin efectos. Después de D3: `70/incierta`, marcador conservado, sin sustitución |
 | GEN-04 | Reentrada con misma identidad e instalación intacta | `0`, sin escritura ni reinicio |
 | GEN-05 | Reentrada con destino distinto o deriva instalada | `65/generacion_distinta` o `70/reentrada`, respectivamente; sin cambios |
 | GEN-06 | Paquete o manifiesto distinto del aprobado | Rechazo antes de tomar efectos; ningún fichero instalado |
