@@ -585,6 +585,7 @@ def create_app() -> FastAPI:
     from zascarr.web.datos import router as datos_ui_router
     from zascarr.web.decisiones_reutilizables import router as decisiones_router
     from zascarr.web.desvinculacion import router as desvinculacion_ui_router
+    from zascarr.web.desvinculacion_lote import router as desvinculacion_lote_ui_router
     from zascarr.web.discovery import router as discovery_router
     from zascarr.web.disponibilidad import router as disponibilidad_router
     from zascarr.web.errores import (
@@ -680,6 +681,7 @@ def create_app() -> FastAPI:
     app.include_router(colecciones_ui_router)
     app.include_router(listas_ui_router)
     app.include_router(desvinculacion_ui_router)
+    app.include_router(desvinculacion_lote_ui_router)
     app.include_router(wishlist_ui_router)
     # Bug real (reportado): "/" mandaba a Estado (E1) en vez de a la
     # biblioteca — quien entra por primera vez esperaba ver su colección,

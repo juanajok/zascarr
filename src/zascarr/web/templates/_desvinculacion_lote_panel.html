@@ -1,0 +1,94 @@
+{#- BL-VINC2: vista previa y resultado de «Devolver a Por revisar» un grupo de vínculos dudosos. Sin reglas propias: todo sale de
+    `services/desvinculacion_lote.py`. Texto según CLAUDE.md §6: una frase de entrada, la garantía junto al botón y el detalle plegado.
+    El panel sustituye a `#vinculos-dudosos` (outerHTML); sin JS el formulario es un POST normal y la página entera. -#}
+{% set volver = '/ui/auditoria' %}
+<section id="vinculos-dudosos" class="desvinculacion" data-fase="{{ fase }}" data-resultado="{{ r.resultado if r else '' }}">
+  {% macro pl(n, uno, varios) %}{{ uno if n == 1 else varios }}{% endmacro %}
+
+  {% if fallo %}
+  <div class="card" aria-labelledby="lote-fallo">
+    <h2 id="lote-fallo" class="titulo-frase">{{ fallo.titulo }}</h2>
+    {{ ui.aviso("warn", fallo.mensaje) }}
+    <div class="vinc-acciones">
+      {% if fallo.repetible and token %}
+      <form method="post" action="{{ volver }}/vinculos-dudosos/lote/confirmar"
+            hx-post="{{ volver }}/vinculos-dudosos/lote/confirmar" hx-target="#vinculos-dudosos" hx-swap="outerHTML"
+            hx-disable="find button">
+        <input type="hidden" name="token" value="{{ token }}">
+        <button type="submit" class="primary">{{ "Comprobar el resultado" if fallo.codigo == "resultado_incierto" else "Reintentar" }}</button>
+      </form>
+      {% endif %}
+      <a class="btn ghost sm" href="{{ volver }}" hx-get="{{ volver }}/vinculos-dudosos" hx-target="#vinculos-dudosos" hx-swap="outerHTML">Volver a los vínculos dudosos</a>
+    </div>
+  </div>
+
+  {% elif r %}
+  <div class="card" aria-labelledby="lote-resultado">
+    {% if r.resultado == "devuelto" %}
+    {#- El menú vuelve a pedir SUS contadores (el de «Por revisar» acaba de cambiar). -#}
+    <span class="nav-recuento" hidden hx-get="/ui/_nav/estado" hx-trigger="load" hx-swap="none"></span>
+    <h2 id="lote-resultado" class="titulo-frase">{{ r.devueltos }} {{ pl(r.devueltos, "archivo devuelto", "archivos devueltos") }} a Por revisar.</h2>
+    {{ ui.aviso("ok", "No se ha movido ni borrado nada. Para vincularlos de nuevo, ve a «Por revisar».") }}
+    {% elif r.resultado == "ya_devuelto" %}
+    <h2 id="lote-resultado" class="titulo-frase">Estos archivos ya estaban devueltos</h2>
+    {{ ui.aviso("info", "Ya están en «Por revisar». No se ha cambiado nada más.") }}
+    {% else %}
+    <h2 id="lote-resultado" class="titulo-frase">No se ha devuelto nada</h2>
+    {{ ui.aviso("warn", r.mensaje) }}
+    {% endif %}
+    <div class="vinc-acciones">
+      {% if r.resultado in ("devuelto", "ya_devuelto") %}<a class="btn primary" href="/ui/pendientes">Ir a «Por revisar»</a>{% endif %}
+      <a class="btn ghost sm" href="{{ volver }}" hx-get="{{ volver }}/vinculos-dudosos" hx-target="#vinculos-dudosos" hx-swap="outerHTML">Volver a los vínculos dudosos</a>
+    </div>
+  </div>
+
+  {% else %}
+  {% set n = p.elegibles | length %}
+  <div class="card" aria-labelledby="lote-titulo">
+    <h2 id="lote-titulo" class="titulo-frase">¿Devolver este grupo a Por revisar?</h2>
+    {% if not p.puede_devolver %}
+    {{ ui.aviso("info", "No queda nada que devolver en este grupo.") }}
+    {% else %}
+    <p>
+      <strong>{{ n }}</strong> {{ pl(n, "archivo", "archivos") }} de «{{ carpeta_nombre }}»
+      {{ pl(n, "dejará", "dejarán") }} de estar {{ pl(n, "vinculado", "vinculados") }} a «{{ p.serie_titulo }}»
+      y {{ pl(n, "volverá", "volverán") }} a Por revisar.
+    </p>
+    {% if p.numeros_sin_archivo %}
+    <p>{{ p.numeros_sin_archivo }} {{ pl(p.numeros_sin_archivo, "número de la serie se quedará", "números de la serie se quedarán") }} sin archivo
+      y {{ pl(p.numeros_sin_archivo, "volverá", "volverán") }} a figurar como «{{ pl(p.numeros_sin_archivo, "me falta", "me faltan") }}».</p>
+    {% endif %}
+    {% if p.lecturas %}<p>Tu progreso de lectura de {{ pl(p.lecturas, "ese número se conserva", "esos números se conserva") }}.</p>{% endif %}
+    {% if p.deseados_abiertos %}<p>Hay {{ p.deseados_abiertos }} {{ pl(p.deseados_abiertos, "deseo abierto", "deseos abiertos") }} de esos números: si se quedan sin archivo, ZascArr podría volver a buscarlos.</p>{% endif %}
+    {% if p.quedan_fuera_por_tope %}{{ ui.aviso("info", "Este grupo tiene " ~ p.quedan_fuera_por_tope ~ " archivos más. Se devuelven en otra tanda: ábrelo de nuevo cuando termines esta.") }}{% endif %}
+    {{ ui.aviso("info", "Aquí no se asigna nada: desde Por revisar eliges a qué serie va cada uno.") }}
+    <details>
+      <summary>Ver los {{ n }} {{ pl(n, "archivo", "archivos") }}</summary>
+      <ul class="audit-resumen">
+        {% for e in p.elegibles %}<li>{{ e.nombre }}{% if e.numero %} <strong>#{{ e.numero }}</strong>{% endif %}</li>{% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+    {% if p.no_elegibles %}
+    <details>
+      <summary>{{ p.no_elegibles | length }} {{ pl(p.no_elegibles | length, "archivo no se toca", "archivos no se tocan") }}</summary>
+      <ul class="audit-resumen">
+        {% for e in p.no_elegibles %}<li>{{ e.nombre or "Un archivo" }}: {{ textos_no_elegibles.get(e.motivo, "no se toca") }}.</li>{% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+    <div class="vinc-acciones">
+      {% if p.puede_devolver %}
+      <form method="post" action="{{ volver }}/vinculos-dudosos/lote/confirmar"
+            hx-post="{{ volver }}/vinculos-dudosos/lote/confirmar" hx-target="#vinculos-dudosos" hx-swap="outerHTML"
+            hx-disable="find button">
+        <input type="hidden" name="token" value="{{ token }}">
+        <p class="muted">No se mueve ni se renombra ningún archivo.</p>
+        <button type="submit" class="primary">Devolver {{ n }} {{ pl(n, "archivo", "archivos") }} a Por revisar</button>
+      </form>
+      {% endif %}
+      <a class="btn ghost sm" href="{{ volver }}" hx-get="{{ volver }}/vinculos-dudosos" hx-target="#vinculos-dudosos" hx-swap="outerHTML">Volver a los vínculos dudosos</a>
+    </div>
+  </div>
+  {% endif %}
+</section>

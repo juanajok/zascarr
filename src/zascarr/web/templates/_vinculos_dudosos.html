@@ -34,7 +34,11 @@
     {% if informe.series_mezcladas %}Además, {{ cifra(informe.series_mezcladas | length, "serie mezcla", "series mezclan") }} volúmenes.{% endif %}
   </p>
   <p class="muted">Última búsqueda: {{ cuando | fecha_con_antiguedad }}, {{ cuando | hora }}.</p>
+  {% if con_accion %}
+  {% call ui.aviso("info") %}Puedes devolver un grupo a «Por revisar»: no se mueve ni se borra ningún archivo y tú eliges después a qué serie va.{% endcall %}
+  {% else %}
   {% call ui.aviso("info") %}Esto es solo un informe. Corregir estos archivos llegará más adelante, por grupos.{% endcall %}
+  {% endif %}
 
   {% for lote in informe.lotes %}
   <article class="vinculo-grupo">
@@ -56,6 +60,15 @@
       </li>
       {% endfor %}
     </ul>
+    {% if (lote.serie_id, lote.carpeta) in con_accion %}
+    <form method="post" action="/ui/auditoria/vinculos-dudosos/lote/revisar"
+          hx-post="/ui/auditoria/vinculos-dudosos/lote/revisar" hx-target="#vinculos-dudosos" hx-swap="outerHTML"
+          hx-disable="find button">
+      <input type="hidden" name="serie" value="{{ lote.serie_id }}">
+      <input type="hidden" name="carpeta" value="{{ lote.carpeta }}">
+      <button type="submit" class="ghost sm">Devolver a Por revisar…</button>
+    </form>
+    {% endif %}
   </article>
   {% endfor %}
 
