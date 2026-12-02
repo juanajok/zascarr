@@ -185,6 +185,42 @@ no aprobó la guarda de M4 ni el uso operativo del migrador.
   B. Probar también un registro v2 incompleto y otro con esquema desconocido;
   ninguno debe declarar éxito, reescribir D5 ni retirar D3.
 
+## Revisión adversarial del prototipo (2026-12-02)
+
+Revisión independiente de solo lectura sobre `21ccb872`, con sondas en `/tmp`
+y sin tocar el migrador. Confirmó que el prototipo no escribe: no retira D3 ni
+reescribe D5, y la separación v1/v2 es fail-closed. **No autoriza integrar la
+reentrada positiva**: quedan bloqueantes.
+
+**Bloqueantes:**
+
+- **A1. Catálogo de destinos y completitud.** `verify_installed_generation`
+  recibe los destinos del llamador y la identidad no cubre rutas ni el número
+  de artefactos. Un subconjunto puede parecer una generación válida y
+  `verify_loaded_unit` no liga por sí solo el fragmento a los bytes
+  verificados. Falta un catálogo de código `id → (destino, modo)` derivado de
+  `identidad_ops4.ARTEFACTOS` con igualdad exacta y el fragmento entre los
+  destinos verificados.
+- **A2. Estado efectivo incompleto.** La comprobación de systemd no incluye
+  trabajos, `is-enabled` ni socket. Una integración ingenua podría devolver
+  `0/sin_cambios` con un trabajo OPS4 vivo o el socket activo.
+- **A3. D5 v2 sin escritor y lectores divergentes.** `migracion_ops4` solo
+  escribe y lee v1; `preparar` y `archivar` rechazan un v2. El lector v2 del
+  prototipo sería un cuarto lector. Hay que unificar v1/v2 en `migracion_ops4`,
+  actualizar `preparar`, `archivar` y el despacho de la CLI en el mismo cambio,
+  y cubrir GEN-09.
+
+**Corregido en `efca0f3a`:** directorio de estado anclado y acreditado (root,
+`0700`) con D3 observado por `dir_fd`; excepciones inesperadas cerradas como
+`70/reentrada`; lector v2 con `motivo`, constantes no estándar, estabilidad
+tras lectura y `nlink`; deriva de longitud de un artefacto devuelve «no
+verificado» en vez de elevar.
+
+**Pendiente no bloqueante:** API de composición sin `id`/`identidad` ni camino
+`--seco` sin cerrojos; artefactos o unidades extra no detectados; la revisión
+D5 no cubre `sha256_manifiesto`; el cerrojo no valida nombre ni ruta canónica;
+faltan pruebas de gid/setuid y del lector instalable como script suelto.
+
 **Siguiente paso:** revisar la fuente de confianza y la barrera de M4 antes
 de integrar el camino de escritura; contrastar primero la comprobación de
 systemd con unidades sintéticas en VM. Después, validar con dos generaciones
