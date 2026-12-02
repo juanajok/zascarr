@@ -62,15 +62,38 @@ def test_loaded_unit_rejects_each_inconsistent_property(key: str, value: str | N
     assert verify_loaded_unit(execute, unit, fragment) is (key == "")
 
 
+def registro_v2(**extra):
+    base = {
+        "version": 2, "id": "a" * 32, "fase": "migrada", "epoch": 1,
+        "sha_origen": "b" * 40, "identidad": IDENTITY, "motivo": "ok",
+        "esquema_identidad": "ops4-generation-v1", "sha256_manifiesto": "d" * 64,
+    }
+    base.update(extra)
+    return base
+
+
+def test_terminal_observation_rejects_v1_and_unknown_scheme(tmp_path: Path) -> None:
+    record = tmp_path / "migracion.json"
+    historical = {
+        "version": 1, "id": "a" * 32, "fase": "migrada", "epoch": 1,
+        "sha_origen": "b" * 40, "identidad": IDENTITY, "motivo": "ok",
+    }
+    for datos in (historical, registro_v2(esquema_identidad="otro-esquema")):
+        with pytest.raises(ValueError):
+            record.write_text(json.dumps(datos), encoding="utf-8")
+            record.chmod(0o600)
+            observe_terminal(
+                tmp_path, lambda: (IDENTITY, True),
+                uid=os.geteuid(), gid=os.getegid(),
+            )
+
+
 @pytest.mark.parametrize("case", ["ok", "marker", "missing", "invalid", "nonterminal"])
 def test_terminal_observation_reads_real_record_and_marker(tmp_path: Path, case: str) -> None:
     record = tmp_path / "migracion.json"
     if case != "missing":
-        phase = {"invalid": [], "nonterminal": "incierta"}.get(case, "migrada")
-        record.write_text(json.dumps({
-            "version": 1, "id": "a" * 32, "fase": phase, "epoch": 1,
-            "sha_origen": "b" * 40, "identidad": IDENTITY, "motivo": "ok",
-        }), encoding="utf-8")
+        extra = {"invalid": {"identidad": []}, "nonterminal": {"fase": "incierta"}}.get(case, {})
+        record.write_text(json.dumps(registro_v2(**extra)), encoding="utf-8")
         record.chmod(0o600)
     if case == "marker":
         (tmp_path / "admision-cerrada.json").symlink_to("ausente")
@@ -100,8 +123,9 @@ def test_terminal_reentry_combines_disk_and_both_locks(tmp_path: Path, drift: st
     identity = generation_identity(verified)
     record = tmp_path / "migracion.json"
     payload = json.dumps({
-        "version": 1, "id": "a" * 32, "fase": "migrada", "epoch": 1,
+        "version": 2, "id": "a" * 32, "fase": "migrada", "epoch": 1,
         "sha_origen": "b" * 40, "identidad": identity, "motivo": "ok",
+        "esquema_identidad": "ops4-generation-v1", "sha256_manifiesto": "d" * 64,
     }).encode()
     record.write_bytes(payload)
     record.chmod(0o600)
