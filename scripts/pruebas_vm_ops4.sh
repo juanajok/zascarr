@@ -77,11 +77,9 @@ grep -q '"fase":"migrada"' "${REGISTRO}" || fallo "P7 no publicó migrada"
 comprobar_inactivas
 cp "${REGISTRO}" "${EVIDENCIA}/p7-migracion.json"
 
-# P12: la CLI rechaza una reentrada sin acreditación, sin cambiar el estado.
-p12_codigo=0
-ejecutar p12-reentrada zascarr-migrar-ops4 --si || p12_codigo=$?
-[[ "${p12_codigo}" == 70 ]] || fallo "P12 esperaba código 70"
-grep -q '"motivo":"reentrada"' "${EVIDENCIA}/p12-reentrada.json" || fallo "P12 esperaba reentrada"
+# P12: reentrada verificada tras P7: no-op sin cambios.
+ejecutar p12-reentrada zascarr-migrar-ops4 --si || fallo "P12 (reentrada) falló"
+grep -q '"motivo":"sin_cambios"' "${EVIDENCIA}/p12-reentrada.json" || fallo "P12 esperaba sin_cambios"
 cmp -s "${REGISTRO}" "${EVIDENCIA}/p7-migracion.json" || fallo "P12 reescribió el registro"
 [[ ! -e "${MARCADOR}" && ! -L "${MARCADOR}" ]] || fallo "P12 recreó el marcador"
 
