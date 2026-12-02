@@ -3,6 +3,9 @@
 > **Estado: APROBADA por el PO el 2026-12-02**, con las cinco propuestas de §6 (D-1 portada sola,
 > D-2 «Desplazar» por tebeo, D-3 sin historial de vistas, D-4 sin recordar formas, D-5 tarjeta
 > BL-LECUX7 P1). Siguiente paso: pruebas en rojo (SDD + TDD, CLAUDE.md §9).
+> **Revisión R1 (2026-12-02), pendiente de aprobación del PO:** al escribir la prueba de CA-2
+> apareció un salto de página al retroceder; se añade `objetivo` (§2.1, R-1, R-3, R-5–R-7,
+> R-9–R-11, CA-2 y D-6). No cambia ninguna vista de §2.3 ni ningún texto.
 > **Base contrastada:** rama `fix/lecux7-doble-pagina` sobre `origin/main` `293a68b6` (2026-12-02).
 > **Insumo:** [`benchmark-yacreader-2026-12-02.md`](benchmark-yacreader-2026-12-02.md) §4.1
 > (idea V1 y reproducción del bucle). Ese documento vive todavía en `feat/bl-rd1` sin commitear;
@@ -82,7 +85,12 @@ pareja una página», que sigue existiendo como corrección manual.
   conocida cuenta como vertical**. Una página es apaisada si `naturalWidth > naturalHeight`
   (mismo criterio que hoy, `esApaisada`).
 - `desplazamiento`: 0 o 1 (como hoy), solo en modo «Doble».
-- `pagina`: **primera página de la vista actual** en modo «Doble»; la página visible en los demás.
+- `objetivo` *(revisión R1, §6 D-6)*: la página que la persona **quiere ver**. Lo fija solo una
+  acción suya (avanzar, retroceder, Inicio, Fin, abrir, «Desplazar», cambiar de modo), nunca un
+  `load`. La vista mostrada es siempre `vistaQueContiene(objetivo)`, así que la página buscada
+  sigue en pantalla aunque una forma nueva rehaga la pareja.
+- `pagina`: **primera página de la vista mostrada** en modo «Doble» (lo que refleja
+  `data-pagina`); en los demás modos, `pagina = objetivo`.
 
 ### 2.2 Función de maquetación
 
@@ -127,31 +135,35 @@ Casos límite: `total = 1` → `1`; `total = 2` → `1 · 2`; `total = 3` → `1
 ## 3. Requisitos (EARS)
 
 - **R-1.** MIENTRAS el modo sea «Doble», el lector SHALL mostrar en cada momento exactamente
-  `vistaQueContiene(pagina)` según las formas conocidas en ese momento.
+  `vistaQueContiene(objetivo)` según las formas conocidas en ese momento, y `pagina` SHALL ser
+  su primera página.
 - **R-2.** CUANDO una imagen de página termine de cargar, el lector SHALL anotar su forma en
   `formas` **solo si esa página no tenía forma**; una forma anotada no SHALL cambiar en lo que
   dure la página del lector.
-- **R-3.** CUANDO se anote una forma nueva que cambie `vistaQueContiene(pagina)`, el lector
+- **R-3.** CUANDO se anote una forma nueva que cambie `vistaQueContiene(objetivo)`, el lector
   SHALL repintar una vez; SI la forma anotada no cambia la vista, ENTONCES no SHALL repintar ni
   pedir imágenes.
 - **R-4 (parada).** Sin acción de la persona, el número de re-pintados SHALL ser como mucho el
   número de páginas con forma nueva aprendida; en particular, un `load` de una página **ya
   conocida** no SHALL cambiar la vista.
-- **R-5.** CUANDO la persona avance, `pagina` SHALL pasar al primero de `vistaSiguiente`; SI la
-  vista actual contiene `total`, ENTONCES se abre la página de fin (LEC3, sin cambios).
-- **R-6.** CUANDO la persona retroceda, `pagina` SHALL pasar al primero de `vistaAnterior`; SI
-  la página de fin está abierta, ENTONCES se cierra (sin cambios).
-- **R-7.** CUANDO se llegue a una página por Inicio, Fin, al abrir el lector (progreso guardado)
-  o al entrar en modo «Doble», `pagina` SHALL ser el primero de `vistaQueContiene(n)`.
+- **R-5.** CUANDO la persona avance, `objetivo` SHALL pasar a `último(vista) + 1`; SI la vista
+  actual contiene `total`, ENTONCES se abre la página de fin (LEC3, sin cambios).
+- **R-6.** CUANDO la persona retroceda, `objetivo` SHALL pasar a `primero(vista) − 1`; SI la
+  página de fin está abierta, ENTONCES se cierra (sin cambios).
+- **R-7.** CUANDO se llegue a una página `n` por Inicio (`n = 1`), Fin (`n = total`) o al abrir
+  el lector (progreso guardado), `objetivo` SHALL ser `n`. CUANDO se entre en modo «Doble»,
+  `objetivo` no cambia.
 - **R-8.** MIENTRAS el modo sea «Doble», la precarga SHALL pedir las páginas de la vista
   siguiente (como mucho 2, como hoy) y SHALL anotar su forma cuando carguen, para que la vista
   siguiente salga ya bien maquetada.
 - **R-9.** CUANDO la persona pulse «Desplazar la pareja una página», `desplazamiento` SHALL
-  alternar entre 0 y 1 y `pagina` SHALL pasar al primero de `vistaQueContiene(pagina)`.
+  alternar entre 0 y 1, y `objetivo` SHALL pasar a `primero(vista)` de la vista que se veía.
 - **R-10.** CUANDO la persona salga del modo «Doble», `desplazamiento` SHALL volver a 0 (como
-  hoy) y SHALL mostrarse la página `pagina`; `formas` se conserva.
-- **R-11.** El progreso guardado SHALL seguir siendo `pagina` con `POST /progreso` en cada cambio
-  de página hecho por la persona, nunca por un re-pintado de R-3.
+  hoy), `objetivo` SHALL pasar a `primero(vista)` y SHALL mostrarse esa página; `formas` se
+  conserva.
+- **R-11.** El campo `pagina` de `POST /progreso` SHALL ser `objetivo` (siempre está en la vista
+  mostrada), y se envía en cada cambio de `objetivo` hecho por la persona, nunca por un
+  re-pintado de R-3.
 - **R-12.** El contador SHALL decir «Página N de T» con una página y «Páginas N–M de T» con dos
   (textos de hoy); las imágenes conservan sus `alt` de hoy.
 
@@ -162,7 +174,7 @@ Casos límite: `total = 1` → `1`; `total = 2` → `1 · 2`; `total = 3` → `1
 | ID | Dado / Cuando / Entonces | Requisitos |
 |---|---|---|
 | **CA-1** | Dado un tebeo de 10 páginas con la 5 apaisada en «Doble», cuando avanzo desde la 1, entonces veo 1 · 2+3 · 4 · 5 · 6+7 · 8+9 · 10 y, tras cada paso, la cola de cargas se vacía en ≤ 10 eventos | R-1, R-4, R-5 |
-| **CA-2** | Igual que CA-1 pero retrocediendo desde la 10: veo las mismas vistas en orden inverso y sin bucle | R-6, R-4 |
+| **CA-2** | Igual que CA-1 pero abriendo directamente en la 10 (sin formas conocidas) y retrocediendo: veo 10 · 8+9 · 6+7 · 5 · 4 · 2+3 · 1, sin saltarme la 5 y sin bucle | R-6, R-1, R-4 |
 | **CA-3** | Dada la apaisada en la 3, avanzando veo 1 · 2 · 3 · 4+5… sin bucle | R-1, R-4 |
 | **CA-4** | Dada la apaisada en la 4, avanzando veo 1 · 2+3 · 4 · 5+6… | R-1 |
 | **CA-5** | Dado «Doble» en la página 1, veo la portada sola y el contador «Página 1 de 10» | R-1, R-12 |
@@ -251,6 +263,7 @@ estable y CPU en reposo con la página quieta.
 | **D-3** | Regla 5 de YACReader (vistas vistas que no cambian) | **No** se implementa: la parada (R-4) y la precarga que aprende (R-8) evitan el salto visible; menos estado | Guardar un historial de vistas mostradas |
 | **D-4** | Recordar formas entre sesiones | **No**: se aprenden al leer y cuestan una carga que ya se hace | Guardarlas en `localStorage` por archivo |
 | **D-5** | Tarjeta | Crear **BL-LECUX7** en el Project 1 (P1 por ser un fallo que bloquea la CPU del cliente), enlazada a la épica #1067 | Reabrir #1067 |
+| **D-6** *(revisión R1, pendiente de aprobar)* | Qué página manda cuando una forma nueva rehace la pareja | **`objetivo`**, la página que la persona pidió (YACReader conserva igual la intención del paso de página). Con «la vista que contiene `pagina`» (texto aprobado), retroceder desde la 10 sin formas conocidas pasaba de 6+7 a 4+5 y, al saber que la 5 es apaisada, mostraba la 4: **se saltaba la 5**. Lo destapó el diseño de la prueba de CA-2 | Mantener `pagina` y aceptar el salto al retroceder |
 
 ---
 
