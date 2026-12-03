@@ -33,6 +33,49 @@ Se mantienen `safe.directory=<repo>` acotado, `core.fsmonitor=`,
 `core.hooksPath=/dev/null` y el entorno cerrado (`GIT_CONFIG_NOSYSTEM=1`,
 `GIT_CONFIG_GLOBAL=/dev/null`, `HOME=/nonexistent`, `GIT_OPTIONAL_LOCKS=0`).
 
+### 2.0 Propuesta para SecOps: objetos remotos y reemplazos
+
+**Pendiente de aprobación del PO y revisión de SecOps; no acredita la Pi.**
+SecOps señala además que estas defensas no resuelven por sí mismas la
+contradicción con la garantía «Root no ejecuta Git en un checkout mutable»:
+queda pendiente decidir una excepción expresa o una arquitectura que cumpla
+esa garantía. Esta sección es incompleta hasta resolver esa decisión.
+Una alternativa para estudiar es ejecutar Git con una identidad sin
+privilegios, en un proceso aislado y sin descriptores privilegiados heredados,
+y comprobar desde el proceso privilegiado los objetos y el manifiesto firmado.
+El diseño debe fijar cómo se selecciona y valida la identidad, el acceso al
+repositorio, el control de recursos y las carreras; aún no se autoriza esa
+alternativa ni se presume que resuelva todas las vías de configuración Git.
+SecOps pide además que root trate la respuesta como adversaria y compruebe la
+cadena completa commit → árboles → ruta → blob contra el SHA anclado, o que se
+defina una garantía equivalente del manifiesto firmado. Un OID comunicado por
+el propio hijo no acredita pertenencia al commit. Es preciso especificar cómo
+verifica el PO el manifiesto que firma, y cubrir también `--seco` y reentrada.
+La identidad, grupos, capacidades, descriptores, red, escritura, límites de
+IPC y terminación del grupo requieren contrato y pruebas. Si se adopta esta
+alternativa, deben revisarse §§2, 2.1, 2.2 y H3B-9, que hoy prescriben Git
+como root.
+En todas las invocaciones Git del migrador se añaden al entorno cerrado
+`GIT_NO_LAZY_FETCH=1`, `GIT_ALLOW_PROTOCOL=` (lista permitida vacía) y
+`GIT_NO_REPLACE_OBJECTS=1`. Un objeto ausente se rechaza; no se recupera mediante
+un remoto ni se ejecuta un transporte. El commit y sus árboles y blobs se leen
+sin aplicar `refs/replace`.
+
+Git antiguo puede ignorar `GIT_NO_LAZY_FETCH`. La lista de protocolos vacía es
+una defensa adicional, no se presupone que baste para versiones arbitrarias:
+antes de cualquier Git contra el checkout, incluidos `--seco`, `--si`,
+`--manifiesto` y reentrada, deberá rechazarse sin efectos si el binario y
+empaquetado del host no están acreditados. **Pendiente de diseño:** mecanismo
+que verifica esa acreditación sin confiar únicamente en el número de versión ni
+en una lectura de configuración mutable; código y motivo del rechazo. No se
+autoriza activar, instalar ni desplegar por añadir estas variables.
+
+En Git 2.53.0, una prueba aislada con un blob ausente, un remoto promisor,
+`protocol.ssh.allow=always` y un transporte SSH que crea un testigo observó el
+testigo sin defensas; por separado,
+`GIT_NO_LAZY_FETCH=1` y `GIT_ALLOW_PROTOCOL=` impidieron su creación y el
+comando rechazó el objeto. Esta evidencia no cubre Git de la Pi.
+
 ### 2.1 Snapshot del commit — `_extraer_snapshot(repo, sha) -> str`
 
 1. `git ls-tree -z --full-tree <sha> -- <origen…>` con los 14 orígenes de
@@ -89,10 +132,43 @@ artefacto distinto del commit, `64 arbol` (`--manifiesto`: `64 sha`, como hoy).
 | H3B-8 | Árbol igual al commit → `True` | `test_arbol_limpio_acepta_arbol_igual_al_commit` |
 | H3B-9 | Root solo invoca `rev-parse`, `ls-tree` y `cat-file blob` | `test_root_solo_usa_fontaneria_git` |
 | H3B-10 | `--seco` planifica desde el snapshot | `test_seco_planifica_desde_el_snapshot` |
+| H3B-11 | Objeto o árbol ausente y remoto promisor, con protocolo permitido localmente: rechazo sin transporte; control sin defensa sí lo invoca | Git real con testigo, cada barrera por separado y transportes/ayudantes pertinentes |
+| H3B-12 | Reemplazos de commit y árbol no cambian los bytes originales del snapshot | Git real con `git replace` |
+| H3B-13 | Todas las invocaciones reciben las tres variables; host no acreditado rechaza antes de Git | Entorno exacto en todas las rutas; `--seco` y `--si` completos |
 
 Las pruebas H3B-1/2 usan un repositorio Git real en un temporal con
 `filter.x.smudge`/`clean` que crean un fichero testigo; pasan si el testigo no
 existe. No necesitan root.
+
+## 3.1 Propuesta transitoria: bloquear el acceso al checkout
+
+**Pendiente de aprobación y revisión.** Mientras no exista una arquitectura
+acreditada de lectura, `--seco`, `--si`, `--manifiesto` y `--recuperar`
+responden `70 rechazado / git_no_acreditado`, antes de llamar a Git, al lector
+de origen auditado, al planificador o a cualquier función que modifique el host.
+No crean snapshots, cerrojos ni marcadores. Las validaciones de sintaxis, root,
+rutas, identificador y variables retiradas pueden rechazar antes; la ruta válida
+no debe consultar ni el SHA ni el estado de limpieza. `--origen` sigue siendo de
+solo lectura y no consulta Git; `--archivar` conserva su bloqueo existente.
+Tras esas validaciones previas, el rechazo usa exactamente el esquema JSON v1
+habitual, con `codigo=70`, `resultado=rechazado`, `motivo=git_no_acreditado` y
+`fase`, `id` e `identidad` nulos. Se aplica también con SHA ausente o ID de
+recuperación mal formado: no son comprobaciones previas al bloqueo. `--help`
+sigue sin consultar el repositorio.
+
+Comprobaciones exigidas: los cuatro modos válidos rechazan con ese código y
+motivo sin invocar `sha_fn`, `limpio_fn`, `snapshot_fn`, `admitir_fn`,
+`preparar_fn` ni `ejecutar_fn`; una prueba con repositorio promisor y transporte
+testigo acredita que la entrada completa no invoca el transporte. No introducir
+una opción de CLI, variable de entorno o parámetro de producción que desactive
+el bloqueo. Actualizar los escenarios de diagnóstico afectados. Este bloqueo
+transitorio no resuelve la futura lectura segura ni autoriza la migración.
+Cubrir reentrada `migrada`, variables retiradas y ausencia de snapshots,
+cerrojos, D3 y D5, además de `--origen`, `--archivar` y `--help` sin Git.
+Conservar pruebas de componentes aislados; no presentar el bloqueo de esta CLI
+como eliminación de otros usos de Git en el proyecto ni de las funciones
+internas importables. Las demás rutas de actualización requieren su propia
+evaluación antes de habilitarse.
 
 ## 4. Fuera de alcance
 
