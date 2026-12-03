@@ -15,9 +15,10 @@ import subprocess
 import tempfile
 from collections.abc import Iterable
 
-#: Vacía: el PO aún no ha entregado su clave pública. Sin claves no se acepta
-#: ningún manifiesto. Añadir una exige el dictamen de SecOps del SHA que la añade.
-CLAVES_PO: tuple[str, ...] = ()
+#: La modificación de esta lista exige el dictamen de SecOps del SHA final.
+CLAVES_PO: tuple[str, ...] = (
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMpzr1xpZolkSk13BLhrH/WX1ioAQ4ICPM8kNUoFd58i zascarr-po",
+)
 
 ESPACIO = "zascarr-ops4-manifiesto"
 IDENTIDAD = "zascarr-po"

@@ -21,7 +21,7 @@
 | B4 | Archivo del registro intermedio | Prototipo probado con dobles; `--archivar` desactivado en la CLI |
 | CLI | `zascarr-migrar-ops4`: diagnóstico, generación de manifiesto y reentrada sin modificar D3/D5 | Migración nueva, `--archivar` y `--recuperar` bloqueados; manifiesto y `--si` pueden crear un snapshot temporal antes del rechazo o reentrada; no aprobado para operar |
 | H3-bis | Root solo usa `rev-parse`, `ls-tree` y `cat-file blob`; sin `git archive` ni `git status` ([spec](especificacion-ops4-h3-lectura-sin-filtros.md)) | Implementado y probado con Git real |
-| Firma del manifiesto | `ssh-keygen -Y verify` con las claves del PO de `firma_ops4.py` (vacía), sin `ZASCARR_MANIFIESTO_SHA256` ([spec](especificacion-ops4-firma-manifiesto.md)) | Implementado y probado con `ssh-keygen` real; falta la clave pública del PO |
+| Firma del manifiesto | `ssh-keygen -Y verify` con la clave pública facilitada por el PO en `firma_ops4.py`, sin `ZASCARR_MANIFIESTO_SHA256` ([spec](especificacion-ops4-firma-manifiesto.md)) | Implementado y probado con `ssh-keygen` real; pendiente dictamen de SecOps sobre el SHA final |
 | Orígenes | Commits auditados en `origenes_ops4.py` (vacía), sin `ZASCARR_ORIGEN_ADMITIDO` ([spec](especificacion-ops4-origenes-auditados.md)) | Implementado y probado; ninguna generación auditada todavía |
 | Instalador | Bootstrap y retirada; `--solo-migrador` desactivado | Pendiente exclusión concurrente y entrega segura del migrador |
 
@@ -57,10 +57,10 @@
   concurrentes. No ejecutarlo en producción.
 - **Recuperación:** `--recuperar` está desactivado; D3b y `--archivar` no
   constituyen por sí solos un procedimiento aprobado para una instalación mixta.
-- **Identidad:** el manifiesto incorpora el origen y perfil de render; sigue
-  pendiente un canal independiente y autenticado para publicar su digest.
-- **Guarda:** verificar la ruta y los bytes no acredita que la condición sea
-  efectiva ante otros drop-ins ni que las plantillas estén cargadas.
+- **Identidad:** el manifiesto incorpora el origen y perfil de render; la firma
+  del PO autentica el manifiesto y está pendiente de revisión de SecOps.
+- **Guarda:** la condición efectiva se ha probado en systemd 257; falta repetir
+  la matriz en la Pi y obtener el dictamen de SecOps.
 - **Base de datos/actualización real:** la migración no se ha probado con
   Docker/PostgreSQL ni con un `update.sh` real.
 - **Suite completa del proyecto:** solo se ha ejecutado la superficie OPS4 e
