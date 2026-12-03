@@ -260,5 +260,5 @@ activarlo.
 3. Copiar `manifiesto.json` y `manifiesto.json.sig` como root `0600` y exportar
    `ZASCARR_MANIFIESTO` y `ZASCARR_MANIFIESTO_FIRMA`.
 4. `--si` comprueba la firma y después el SHA del manifiesto, el catálogo y el
-   origen admitido antes de cerrar la admisión. Mientras `CLAVES_PO` esté vacía,
-   ningún manifiesto se acepta.
+   origen admitido antes de cerrar la admisión. Solo vale una firma de la clave
+   del PO de `CLAVES_PO` (huella `SHA256:LMPROxaJ6a+YjxBm4RwjnRuzhqEG1U7vwBVeAKiqjL0`).
