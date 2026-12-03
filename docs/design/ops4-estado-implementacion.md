@@ -12,11 +12,12 @@
 | D2 | Identidad de 14 artefactos, con renderizado de unidades (`identidad_ops4`, `render_ops4`) | Implementado y probado |
 | D3 | Cierre durable `admision-cerrada.json`, lectura bajo `flock`, retirada con `id`/`dev:ino` | Implementado y probado |
 | D3b | `zascarr-reabrir-admision-ops4`, diagnóstico `--seco` | `--si` bloqueado; falta recuperación aprobada |
-| M4 | Guarda persistente systemd (`zz-ops4-guarda.conf`, `ConditionPathExists=!marcador`) instalada antes de D3 | Prototipo local; pendiente acreditar condición efectiva y precedencia de otros drop-ins |
+| M4 | Guarda persistente systemd (`zz-ops4-guarda.conf`, `ConditionPathExists=!marcador`) instalada antes de D3; acreditada por la propiedad D-Bus `Unit.Conditions` ([spec](especificacion-ops4-barrera-efectiva.md)) | Condición efectiva probada en systemd 257 (matriz C0–C16, [evidencia](ops4-evidencia-vm-barrera-2026-12-03.md)); falta repetirla en la Pi y el dictamen para levantar el bloqueo de la CLI |
 | M5 | Sustitución atómica, `fsync`, `rename`, hash y dueño | Implementado y probado |
 | M6 | Verificación de unidad/socket/trabajos/unidades activas/hashes | Implementado y probado con dobles |
 | D5 | Registro `migracion.json` con esquema cerrado y fases | Implementado y probado |
 | M0–M8 | Ejecutor con cerrojos, cierre, neutralización, sustitución, verificación y publicación | Implementado; servicios reales cableados |
+| Recuperación y retirada | Contrato E0…EX, `--recuperar`, publicación en tres pasos, `--quitar` con D3 y drenaje ([spec](especificacion-ops4-recuperacion-retirada.md)) | Propuesta sin código, pendiente de SecOps |
 | B4 | Archivo del registro intermedio | Prototipo probado con dobles; `--archivar` desactivado en la CLI |
 | CLI | `zascarr-migrar-ops4`: diagnóstico, generación de manifiesto y reentrada sin modificar D3/D5 | Migración nueva, `--archivar` y `--recuperar` bloqueados; manifiesto y `--si` pueden crear un snapshot temporal antes del rechazo o reentrada; no aprobado para operar |
 | H3-bis | Root solo usa `rev-parse`, `ls-tree` y `cat-file blob`; sin `git archive` ni `git status` ([spec](especificacion-ops4-h3-lectura-sin-filtros.md)) | Implementado y probado con Git real |
