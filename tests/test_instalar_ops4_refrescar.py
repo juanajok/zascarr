@@ -258,3 +258,36 @@ def test_numeros_de_adr_unicos() -> None:  # C2
     # repetición nueva falla, como el 0029 duplicado del dictamen d31a4c39.
     assert repetidos <= _ADR_REPETIDOS_PREVIOS, repetidos - _ADR_REPETIDOS_PREVIOS
     assert (RAIZ / "docs" / "adr" / "0030-ops4-se-refresca-con-update.md").is_file()
+
+
+def test_refrescar_fallo_de_escritura_no_instala_vacio(tmp_path) -> None:  # RF-10
+    """Disco lleno a mitad de copia: no se instala un fichero vacío ni se recarga."""
+    bin_dir, registro = _systemctl(tmp_path)
+    _instalar(tmp_path, bin_dir, registro)
+    modulo = tmp_path / "lib" / "admision_ops4.py"
+    otro = tmp_path / "lib" / "escritor_estado_actualizar_ops4.py"
+    for destino in (modulo, otro, tmp_path / "lib" / "zascarr-actualizar-aux"):
+        destino.write_text("viejo\n", encoding="utf-8")
+    real = shutil.which("cat")
+    falso = bin_dir / "cat"
+    falso.write_text(
+        "#!/bin/bash\n"
+        'destino="$(readlink /proc/$$/fd/1)"\n'
+        'if [[ "${destino}" == */lib/.admision_ops4.py.* ]]; then\n'
+        f'  "{real}" "$@" | head -c 10; exit 1\n'
+        "fi\n"
+        f'exec "{real}" "$@"\n',
+        encoding="utf-8",
+    )
+    falso.chmod(0o755)
+    r = _ejecutar(tmp_path, "--refrescar", bin_dir=bin_dir)
+    assert r.returncode == 1, (r.stdout, r.stderr)
+    assert "El refresco se detuvo" in r.stderr
+    assert "OPS4 actualizado" not in r.stdout
+    assert modulo.read_text(encoding="utf-8") == "viejo\n"
+    # Lo que va después del fallo no se toca; lo de antes ya quedó sustituido.
+    assert otro.read_text(encoding="utf-8") == "viejo\n"
+    assert (tmp_path / "lib" / "zascarr-actualizar-aux").read_bytes() == \
+        (RAIZ / "deploy/ops/zascarr_actualizar_aux.py").read_bytes()
+    assert [p.name for p in (tmp_path / "lib").iterdir() if p.name.startswith(".")] == []
+    assert _llamadas(registro) == []
