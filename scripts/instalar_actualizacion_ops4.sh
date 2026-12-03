@@ -65,7 +65,7 @@ MODULOS=(protocolo_actualizar_v4_ops4.py verificador_autorizacion_ops4.py
          escritor_estado_actualizar_ops4.py ejecutor_ops4.py
          servicios_ops4.py plan_ops4.py catalogo_ops4.py
          reentrada_ops4.py manifiesto_ops4.py guarda_ops4.py
-         origenes_ops4.py
+         origenes_ops4.py firma_ops4.py
          migracion_ops4.py identidad_ops4.py ficheros_ops4.py
          render_ops4.py neutralizar_ops4.py sustitucion_ops4.py
          verificacion_ops4.py systemctl_ops4.py cerrojo_ops4.py
@@ -266,6 +266,7 @@ if (( QUITAR )); then
         "${DEST_LIB}/reentrada_ops4.py" \
         "${DEST_LIB}/manifiesto_ops4.py" \
         "${DEST_LIB}/origenes_ops4.py" \
+        "${DEST_LIB}/firma_ops4.py" \
         "${DEST_LIB}/guarda_ops4.py" \
         "${DEST_LIB}/migracion_ops4.py" \
         "${DEST_LIB}/identidad_ops4.py" \

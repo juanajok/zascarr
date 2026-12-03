@@ -20,6 +20,7 @@ try:  # importado como paquete (pruebas, `python -m`)
         catalogo_ops4,
         cerrojo_ops4,
         ejecutor_ops4,
+        firma_ops4,
         identidad_ops4,
         manifiesto_ops4,
         origenes_ops4,
@@ -40,6 +41,7 @@ except ImportError:  # instalado como script suelto
     import catalogo_ops4  # noqa: E402
     import cerrojo_ops4  # noqa: E402
     import ejecutor_ops4  # noqa: E402
+    import firma_ops4  # noqa: E402
     import identidad_ops4  # noqa: E402
     import manifiesto_ops4  # noqa: E402
     import origenes_ops4  # noqa: E402
@@ -306,31 +308,52 @@ def _hashes_plan(plan) -> dict[str, str]:
     }
 
 
+_MAX_MANIFIESTO = 64 * 1024
+_MAX_FIRMA = 4 * 1024
+
+
+def _leer_de_root(ruta: str, uid: int, tope: int) -> bytes | None:
+    """Bytes de un fichero regular de `uid`, sin enlaces y con tope; `None` si no."""
+    fd = os.open(ruta, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    try:
+        info = os.fstat(fd)
+        if (
+            not stat.S_ISREG(info.st_mode) or info.st_uid != uid
+            or info.st_nlink != 1 or info.st_size > tope
+        ):
+            return None
+        datos = os.read(fd, tope + 1)
+    finally:
+        os.close(fd)
+    return None if len(datos) > tope else datos
+
+
 def _manifiesto_aprobado(
     *, plan, entorno: dict[str, str], render: dict[str, str], uid: int = 0,
-    origen: str | None = None,
+    origen: str | None = None, verificar_firma=None,
 ):
-    """Lee el manifiesto y su digest aprobado; `None`/`False` si no cuadra."""
+    """Manifiesto firmado por el PO y coherente con el plan.
+
+    `None` si falta o no se puede leer (64); `False` si la firma no vale o el
+    contenido no cuadra (65); si no, el digest de los bytes aceptados.
+    """
     ruta = entorno.get("ZASCARR_MANIFIESTO")
-    digest = entorno.get("ZASCARR_MANIFIESTO_SHA256")
-    if not ruta or not digest:
+    ruta_firma = entorno.get("ZASCARR_MANIFIESTO_FIRMA")
+    if not ruta or not ruta_firma:
         return None
+    if verificar_firma is None:
+        verificar_firma = firma_ops4.verificar
     try:
-        fd = os.open(
-            ruta, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC,
-        )
-        try:
-            info = os.fstat(fd)
-            if (
-                not stat.S_ISREG(info.st_mode) or info.st_uid != uid
-                or info.st_nlink != 1 or info.st_size > 64 * 1024
-            ):
-                return None
-            datos = os.read(fd, 64 * 1024 + 1)
-        finally:
-            os.close(fd)
-        if len(datos) > 64 * 1024:
-            return None
+        datos = _leer_de_root(ruta, uid, _MAX_MANIFIESTO)
+        firma = _leer_de_root(ruta_firma, uid, _MAX_FIRMA)
+    except OSError:
+        return None
+    if datos is None or firma is None:
+        return None
+    if verificar_firma(datos, firma) is not True:
+        return False
+    digest = manifiesto_ops4.digest_manifiesto(datos)
+    try:
         manifiesto = manifiesto_ops4.cargar_manifiesto_completo(datos, digest)
         entradas = manifiesto_ops4.cargar_manifiesto(datos, digest)
         if manifiesto["sha"] != entorno.get("ZASCARR_SHA_ORIGEN"):
@@ -491,6 +514,7 @@ def main(
     marcador_fn=_marcador_presente,
     admitir_fn=None,
     auditados=None,
+    claves_po=None,
 ) -> int:
     argumentos = list(sys.argv[1:] if argv is None else argv)
     datos_entorno = dict(os.environ if entorno is None else entorno)
@@ -525,9 +549,18 @@ def main(
         return _emitir(70, "rechazado", "archivo_no_disponible", None)
     if args.id is not None:
         return _emitir(64, "rechazado", "id", None)
-    if "ZASCARR_ORIGEN_ADMITIDO" in datos_entorno:
-        # Retirada: los orígenes admitidos viven en `origenes_ops4`.
+    if (
+        "ZASCARR_ORIGEN_ADMITIDO" in datos_entorno
+        or "ZASCARR_MANIFIESTO_SHA256" in datos_entorno
+    ):
+        # Retiradas: los orígenes viven en `origenes_ops4` y la aprobación del
+        # manifiesto es la firma del PO (`firma_ops4`).
         return _emitir(64, "rechazado", "entorno", None)
+    lista_claves = firma_ops4.CLAVES_PO if claves_po is None else claves_po
+    try:
+        firma_ops4.validar_claves(lista_claves)
+    except ValueError:
+        return _emitir(70, "rechazado", "firmas", None)
     lista_origenes = (
         origenes_ops4.ORIGENES_AUDITADOS if auditados is None else auditados
     )
@@ -683,6 +716,9 @@ def main(
             resultado_m = manifiesto_fn(
                 plan=preparacion.plan, entorno=datos_entorno, render=render,
                 origen=identidad_actual,
+                verificar_firma=lambda datos, firma: firma_ops4.verificar(
+                    datos, firma, claves=tuple(lista_claves),
+                ),
             )
         except Exception:  # noqa: BLE001
             resultado_m = None
