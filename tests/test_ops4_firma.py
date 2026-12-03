@@ -56,8 +56,11 @@ class Claves(unittest.TestCase):
 
 
 class ListaTest(unittest.TestCase):
-    def test_claves_publicadas_vacias_y_validas(self) -> None:  # FIR-1
-        self.assertEqual(firma_ops4.CLAVES_PO, ())
+    def test_clave_publicada_del_po(self) -> None:  # FIR-1
+        self.assertEqual(firma_ops4.CLAVES_PO, (
+            "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMpzr1xpZolkSk13BLhrH/WX1ioAQ4ICPM8kNUoFd58i "
+            "zascarr-po",
+        ))
         firma_ops4.validar_claves(firma_ops4.CLAVES_PO)
 
     def test_validar_claves_rechaza_invalidas(self) -> None:  # FIR-2
