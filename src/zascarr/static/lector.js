@@ -113,6 +113,8 @@
   const contrasteValor = document.getElementById("lector-contraste-valor");
   const resetImagen = document.getElementById("lector-imagen-reset");
   const desplazar = document.getElementById("lector-desplazar");
+  const formularioIr = document.getElementById("lector-ir");
+  const campoIr = document.getElementById("lector-ir-numero");
   const botonSentido = document.getElementById("lector-sentido");
   const botonPantalla = document.getElementById("lector-pantalla-completa");
   const urlPagina = raiz.dataset.paginaUrl;
@@ -143,6 +145,10 @@
   const ZOOM_MIN = 1;
   const ZOOM_MAX = 4;
   const ZOOM_PASO = 0.25;
+  const RUEDA_UMBRAL = 50;
+  const RUEDA_PAUSA = 250;
+  let ruedaAcumulada = 0;
+  let ruedaUltimoPaso = -Infinity;
 
   const IMAGEN_KEY = "zascarr.lector.imagen";
   const ajustesImagen = { brillo: 0, contraste: 0, sepia: false, invertir: false };
@@ -301,15 +307,35 @@
     precargar();
   };
 
+  // BL-LECUX9: `keepalive` deja terminar el guardado aunque se cierre la pestaña, y al ocultarla
+  // (o descargarla) se reenvía la página si el servidor aún no la confirmó. `confirmada` empieza
+  // en la página que vino del servidor (ya guardada); `reenviada` evita repetir el envío cuando
+  // `visibilitychange` y `pagehide` llegan seguidos.
+  let confirmada = pagina;
+  let reenviada = null;
   const guarda = () => {
-    const cuerpo = new URLSearchParams({ pagina: String(pagina) });
+    const enviada = pagina;
+    const cuerpo = new URLSearchParams({ pagina: String(enviada) });
     fetch(urlProgreso, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: cuerpo.toString(),
       credentials: "same-origin",
+      keepalive: true,
+    }).then((respuesta) => {
+      if (respuesta && respuesta.ok) confirmada = enviada;
     }).catch(() => {});
   };
+  const guardaAlSalir = () => {
+    if (pagina === confirmada || pagina === reenviada) return;
+    reenviada = pagina;
+    guarda();
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") guardaAlSalir();
+    else reenviada = null;
+  });
+  if (typeof window.addEventListener === "function") window.addEventListener("pagehide", guardaAlSalir);
 
   const anunciar = (mensaje) => {
     if (resultado && resultado.textContent !== mensaje) resultado.textContent = mensaje;
@@ -463,6 +489,8 @@
     }
   };
   const cambiarMenu = (abierto, devolverFoco = false) => {
+    // BL-LECUX10: al abrir, «Ir a la página» muestra la página actual (la primera de la vista).
+    if (abierto && campoIr) campoIr.value = String(paginasVisibles()[0]);
     menu.hidden = !abierto;
     menuBoton.setAttribute("aria-expanded", String(abierto));
     if (devolverFoco) menuBoton.focus();
@@ -552,6 +580,33 @@
     }
   });
   menuBoton.addEventListener("click", alternarMenu);
+  // BL-LECUX10: solo un entero entre 1 y `total`; si no, se explica y no se toca nada.
+  if (formularioIr && campoIr) {
+    // R1: el aviso también se ve, en la ayuda del campo (que ya lo describe), y se retira al escribir.
+    const ayudaIr = document.getElementById("lector-ir-ayuda");
+    const marcarIr = (mensaje) => {
+      if (ayudaIr) ayudaIr.textContent = mensaje || `De 1 a ${total}.`;
+      if (mensaje) campoIr.setAttribute("aria-invalid", "true");
+      else campoIr.removeAttribute("aria-invalid");
+    };
+    campoIr.addEventListener("input", () => marcarIr(null));
+    formularioIr.addEventListener("submit", (evento) => {
+      evento.preventDefault();
+      if (finAbierto) return;
+      const texto = String(campoIr.value || "").trim();
+      const n = /^\d+$/.test(texto) ? Number.parseInt(texto, 10) : NaN;
+      if (!(n >= 1 && n <= total)) {
+        const aviso = `Escribe un número de página entre 1 y ${total}.`;
+        marcarIr(aviso);
+        anunciar(aviso);
+        return;
+      }
+      marcarIr(null);
+      ir(n);
+      cambiarMenu(false);
+      if (lienzo && typeof lienzo.focus === "function") lienzo.focus({ preventScroll: true });
+    });
+  }
   // Cierre propio dentro del panel (#1118): con el panel más alto que la pantalla el botón
   // «Opciones» sale de la vista al desplazarlo, y no debe ser el único modo de cerrar.
   const menuCerrar = document.getElementById("lector-menu-cerrar");
@@ -624,6 +679,22 @@
         panY -= evento.deltaY;
         panX -= evento.shiftKey ? evento.deltaY : 0;
         aplicarZoom();
+      } else if (!finAbierto && (modo === "pantalla" || modo === "doble")) {
+        // BL-LECUX11: con la página ajustada, la rueda pasa una vista por gesto. Se acumula hasta
+        // RUEDA_UMBRAL px y se espera RUEDA_PAUSA ms entre pasos para que la inercia del panel
+        // táctil no salte varias. Abajo es siempre «siguiente» (también en RTL) y la rueda nunca
+        // abre la página de fin. En «Ancho» la rueda sigue desplazando la página.
+        evento.preventDefault();
+        const unidad = evento.deltaMode === 1 ? 16 : evento.deltaMode === 2 ? (lienzo.clientHeight || 800) : 1;
+        const delta = (evento.deltaY || 0) * unidad;
+        if (delta === 0) return;
+        if (Math.sign(delta) !== Math.sign(ruedaAcumulada)) ruedaAcumulada = 0;
+        ruedaAcumulada += delta;
+        const ahora = Date.now();
+        if (Math.abs(ruedaAcumulada) < RUEDA_UMBRAL || ahora - ruedaUltimoPaso < RUEDA_PAUSA) return;
+        ruedaAcumulada = 0;
+        ruedaUltimoPaso = ahora;
+        if (delta > 0) { if (!enUltimaPagina()) avanzar(); } else retroceder();
       }
     }, { passive: false });
   }
