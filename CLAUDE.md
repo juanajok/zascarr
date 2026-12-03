@@ -103,6 +103,10 @@ Sigue las guías oficiales con estas precisiones locales:
   instalador sin activación por defecto. No está habilitada ni desplegada.
   La decisión de confianza en `main`, acción fija y riesgo residual de la clave
   compartida está en [ADR 0026](docs/adr/0026-actualizacion-manual-confianza-main.md).
+  **Los ficheros de OPS4 se refrescan con `update.sh`** (`instalar_actualizacion_ops4.sh
+  --refrescar`), como los de OPS1; no hay migrador entre generaciones (decidido el
+  2026-12-03, [ADR 0029](docs/adr/0029-ops4-se-refresca-con-update.md)): el rigor de
+  seguridad va en la frontera web → root, no en defenderse de quien ya controla el checkout.
 
 ## 4. Rendimiento en Pi
 
