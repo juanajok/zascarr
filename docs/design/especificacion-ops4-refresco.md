@@ -12,7 +12,7 @@
 | RF-2 | **Instalado:** para cada artefacto (auxiliar, entrada, finalizador, reconciliador, módulos, cuatro unidades renderizadas y el `tmpfiles`), copia **solo si su contenido difiere** del instalado. El resto no se toca (mismo inodo). |
 | RF-3 | **Sin guarda de unidades vivas:** puede ejecutarse mientras corre el propio trabajo de actualización. La exclusión la da el cerrojo de operaciones que ya tiene `update.sh`. |
 | RF-4 | No crea ni cambia la clave, no crea directorios de datos, no habilita ni arranca el socket. |
-| RF-5 | **Si algo cambió:** `systemctl daemon-reload` y `systemctl try-restart zascarr-actualizar.socket` (reinicia solo si ya estaba activo). Mensaje «OPS4 actualizado». **Si nada cambió:** «Sin cambios», sin llamar a `systemctl`. |
+| RF-5 | Tras preparar y comprobar los archivos, incluso si ya coinciden, ejecutar `systemctl daemon-reload` y `systemctl try-restart zascarr-actualizar.socket` (reinicia solo si ya estaba activo). Un fallo devuelve error; el siguiente intento repite ambas operaciones. |
 | RF-6 | `--refrescar` no se combina con `--quitar`, `--activar`, `--borrar-clave` ni `--dry-run`: código 2. |
 | RF-7 | **Preparación previa** (dictamen SecOps `d31a4c39`, H1/C1): antes de sustituir nada, cada origen debe ser un fichero regular y se renderiza en un directorio temporal. Si falta alguno, no es regular o queda un marcador `@…@`, sale con **código 1** («No se refresca nada: …»), sin escribir en ningún destino y sin llamar a `systemctl`. |
 | RF-8 | **Sustitución atómica** (H3): cada destino que difiere se escribe en un temporal del mismo directorio, con su modo, y se renombra encima (`mv -f`). No se usa `install`, que borra y recrea el destino y deja una ventana sin fichero. No quedan temporales en los destinos. |
