@@ -128,18 +128,33 @@ def test_refrescar_no_toca_clave_ni_activa(tmp_path) -> None:  # RF-4
     assert not {"enable", "start", "restart"} & set(verbos), verbos
 
 
-def test_refrescar_recarga_y_reinicia_solo_si_cambia(tmp_path) -> None:  # RF-5
+def test_refrescar_recarga_y_reinicia_aunque_no_cambie(tmp_path) -> None:  # RF-5
     bin_dir, registro = _systemctl(tmp_path)
     _instalar(tmp_path, bin_dir, registro)
     r = _ejecutar(tmp_path, "--refrescar", bin_dir=bin_dir)
     assert r.returncode == 0 and "Sin cambios" in r.stdout
-    assert _llamadas(registro) == []
+    assert _llamadas(registro) == ["daemon-reload", "try-restart zascarr-actualizar.socket"]
     (tmp_path / "lib" / "zascarr-actualizar-aux").write_text("viejo\n", encoding="utf-8")
     r = _ejecutar(tmp_path, "--refrescar", bin_dir=bin_dir)
     assert r.returncode == 0 and "OPS4 actualizado" in r.stdout
     llamadas = _llamadas(registro)
     assert "daemon-reload" in llamadas
     assert "try-restart zascarr-actualizar.socket" in llamadas
+
+
+@pytest.mark.parametrize("fallo", ["daemon-reload", "try-restart"])
+def test_refrescar_reintenta_sincronizacion_systemd(tmp_path, fallo) -> None:
+    bin_dir, registro = _systemctl(tmp_path)
+    _instalar(tmp_path, bin_dir, registro)
+    (tmp_path / "lib" / "zascarr-actualizar-aux").write_text("viejo\n", encoding="utf-8")
+    comando = bin_dir / "systemctl"
+    original = comando.read_text(encoding="utf-8")
+    comando.write_text(original.replace('case "$1" in', f'[[ "$1" == "{fallo}" ]] && exit 1\ncase "$1" in'), encoding="utf-8")
+    assert _ejecutar(tmp_path, "--refrescar", bin_dir=bin_dir).returncode == 1
+    comando.write_text(original, encoding="utf-8")
+    registro.unlink(missing_ok=True)
+    assert _ejecutar(tmp_path, "--refrescar", bin_dir=bin_dir).returncode == 0
+    assert _llamadas(registro) == ["daemon-reload", "try-restart zascarr-actualizar.socket"]
 
 
 @pytest.mark.parametrize("otra", ["--quitar", "--activar", "--borrar-clave", "--dry-run"])
