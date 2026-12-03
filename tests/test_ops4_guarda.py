@@ -9,6 +9,10 @@ import pytest
 from deploy.ops import guarda_ops4
 
 
+def _EFECTIVA_OK() -> guarda_ops4.Informe:  # noqa: N802 — constante invocable
+    return guarda_ops4.Informe(True, "ok")
+
+
 def test_instala_guarda_en_cada_unidad(tmp_path) -> None:
     base = str(tmp_path)
     informe = guarda_ops4.instalar(
@@ -53,7 +57,7 @@ def test_verificar_plantilla_usa_cat(tmp_path) -> None:
         return 0, f"# {ruta}\n"
 
     assert guarda_ops4.verificar(
-        ejecutar, base=base, unidades=("plantilla@.service",),
+        ejecutar, base=base, unidades=("plantilla@.service",), efectiva=_EFECTIVA_OK,
     )
 
 
@@ -68,7 +72,9 @@ def test_verificar_exige_drop_in_cargado(tmp_path) -> None:
         assert args[:3] == ["show", "--value", "-p"]
         return 0, f"{ruta}\n"
 
-    assert guarda_ops4.verificar(ejecutar, base=base, unidades=("uno.service",))
+    assert guarda_ops4.verificar(
+        ejecutar, base=base, unidades=("uno.service",), efectiva=_EFECTIVA_OK,
+    )
     assert not guarda_ops4.verificar(
         lambda _args: (0, "/otro\n"), base=base, unidades=("uno.service",),
     )
@@ -104,6 +110,7 @@ def test_verificar_rechaza_contenido_alterado_aunque_systemd_indique_la_ruta(
     ejecutar = lambda _args: (0, f"{prefijo}{ruta}\n")  # noqa: E731
     assert guarda_ops4.verificar(
         ejecutar, base=str(tmp_path), marcador=marcador, unidades=(unidad,),
+        efectiva=_EFECTIVA_OK,
     )
     for contenido in (b"", b"[Unit]\nConditionPathExists=!/otro\n"):
         ruta.write_bytes(contenido)
