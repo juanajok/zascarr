@@ -126,7 +126,7 @@ async def test_respuesta_invalida_advierte_que_pudo_empezar(monkeypatch) -> None
     texto = respuesta.body.decode("utf-8")
     assert "podría haber empezado" in texto
     assert "No vuelvas a intentarlo" in texto
-    assert "revisa el estado del host" in texto
+    assert "revisa el equipo donde corre ZascArr" in texto
 
 
 @pytest.mark.asyncio
@@ -262,7 +262,7 @@ async def test_respuesta_incoherente_por_socket_advierte_en_html(tmp_path, monke
         assert "<html" in texto
         assert "podría haber empezado" in texto
         assert "No vuelvas a intentarlo" in texto
-        assert "revisa el estado del host" in texto
+        assert "revisa el equipo donde corre ZascArr" in texto
         assert "Solicitud aceptada" not in texto
     finally:
         reiniciar_estado()
