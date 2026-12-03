@@ -1,6 +1,7 @@
 # Especificación — BL-LECUX9: guardar el progreso al cerrar u ocultar el lector
 
-> **Estado: BORRADOR pendiente de aprobación del PO** (decisiones en §6).
+> **Estado: APROBADA por el PO el 2026-12-03** con todas las propuestas de §6 (tanda 1 del
+> benchmark de YACReader). Siguiente paso: pruebas en rojo (SDD + TDD, CLAUDE.md §9).
 > **Base contrastada:** `origin/main` `d9a0d030` (2026-12-03), rama `feat/lecux9-progreso-keepalive`.
 > **Tarjeta:** [#1377](https://github.com/juanajok/zascarr/issues/1377). **Origen:** idea V2 de
 > [`benchmark-yacreader-2026-12-02.md`](benchmark-yacreader-2026-12-02.md) §4.2.
