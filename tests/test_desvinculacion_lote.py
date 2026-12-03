@@ -206,3 +206,22 @@ def test_ninguna_ruta_automatica_desvincula_lotes():
                 if p.name != "desvinculacion_lote.py" and "desvinculacion_lote" in p.read_text(encoding="utf-8")}
     # solo la pantalla (y su montaje): ni el importador, ni el rescan, ni el arranque, ni una API ni un comando
     assert usuarios <= {"web/auditoria.py", "main.py"}, usuarios
+
+
+@pytest.mark.asyncio
+async def test_vista_previa_de_un_solo_archivo_habla_en_singular(monkeypatch):
+    """Regresión (visto en la Pi, 2026-12-03): con un archivo decía «Ver los 1 archivo»."""
+    _con_informe(monkeypatch)
+    uno = _vista(elegibles=[ArchivoDelLote(file_id=str(uuid4()), nombre="Inventada A 001.cbz", numero="1")],
+                 numeros_sin_archivo=1, quedan_fuera_por_tope=1)
+
+    async def _previsualizar(self, serie_id, archivo_ids):
+        return uno
+    monkeypatch.setattr(DesvinculacionDeLote, "previsualizar", _previsualizar)
+    monkeypatch.setattr("zascarr.web.desvinculacion_lote.get_settings", lambda: type("S", (), {"secret_key": SECRETO})())
+    async with cliente() as c:
+        previa = await c.post(REVISAR, data={"serie": S1, "carpeta": CARPETA_A})
+    t = _texto(previa.text)
+    assert "Ver el archivo" in t and "Ver los 1" not in t
+    assert "Este grupo tiene 1 archivo más. Se devuelve en otra tanda" in t
+    assert "Devolver 1 archivo a Por revisar" in t
