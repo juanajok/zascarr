@@ -145,6 +145,10 @@
   const ZOOM_MIN = 1;
   const ZOOM_MAX = 4;
   const ZOOM_PASO = 0.25;
+  const RUEDA_UMBRAL = 50;
+  const RUEDA_PAUSA = 250;
+  let ruedaAcumulada = 0;
+  let ruedaUltimoPaso = -Infinity;
 
   // BL-LECUX12: los ajustes de imagen se guardan por serie; la clave general queda como valor
   // heredado para las series que aún no tienen los suyos y ya no se escribe.
@@ -682,6 +686,22 @@
         panY -= evento.deltaY;
         panX -= evento.shiftKey ? evento.deltaY : 0;
         aplicarZoom();
+      } else if (!finAbierto && (modo === "pantalla" || modo === "doble")) {
+        // BL-LECUX11: con la página ajustada, la rueda pasa una vista por gesto. Se acumula hasta
+        // RUEDA_UMBRAL px y se espera RUEDA_PAUSA ms entre pasos para que la inercia del panel
+        // táctil no salte varias. Abajo es siempre «siguiente» (también en RTL) y la rueda nunca
+        // abre la página de fin. En «Ancho» la rueda sigue desplazando la página.
+        evento.preventDefault();
+        const unidad = evento.deltaMode === 1 ? 16 : evento.deltaMode === 2 ? (lienzo.clientHeight || 800) : 1;
+        const delta = (evento.deltaY || 0) * unidad;
+        if (delta === 0) return;
+        if (Math.sign(delta) !== Math.sign(ruedaAcumulada)) ruedaAcumulada = 0;
+        ruedaAcumulada += delta;
+        const ahora = Date.now();
+        if (Math.abs(ruedaAcumulada) < RUEDA_UMBRAL || ahora - ruedaUltimoPaso < RUEDA_PAUSA) return;
+        ruedaAcumulada = 0;
+        ruedaUltimoPaso = ahora;
+        if (delta > 0) { if (!enUltimaPagina()) avanzar(); } else retroceder();
       }
     }, { passive: false });
   }
