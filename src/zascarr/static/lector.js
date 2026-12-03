@@ -263,6 +263,13 @@
     }
   };
 
+  // BL-LECUX14: el pliegue mide lo que mide la página (el contenedor ocupa todo el lienzo y una
+  // sombra a toda altura sobresaldría por arriba y por abajo).
+  const ajustarPliegue = () => {
+    if (!paginas || !paginas.style || typeof paginas.style.setProperty !== "function") return;
+    const alto = imagen && imagen.clientHeight ? imagen.clientHeight : 0;
+    paginas.style.setProperty("--alto-pliegue", `${alto}px`);
+  };
   const pinta = () => {
     const visibles = paginasVisibles();
     const fuenteA = urlPagina + visibles[0];
@@ -301,6 +308,9 @@
     raiz.dataset.sentido = sentido;
     raiz.dataset.desplazamiento = String(desplazamiento);
     raiz.dataset.pagina = String(visibles[0]);
+    // BL-LECUX14: con dos páginas a la vista, el CSS pinta la sombra de pliegue entre ellas.
+    raiz.dataset.visibles = String(visibles.length);
+    ajustarPliegue();
     menuBoton.setAttribute("aria-expanded", String(!menu.hidden));
     desplazar.hidden = modo !== "doble";
     for (const boton of document.querySelectorAll(BOTONES_MODO)) {
@@ -569,7 +579,9 @@
   imagen.addEventListener("load", () => {
     if (modo === "doble") aprender(paginaA, imagen);
     else pinta();
+    ajustarPliegue();
   });
+  if (typeof window.addEventListener === "function") window.addEventListener("resize", ajustarPliegue);
   imagenB.addEventListener("load", () => {
     if (modo === "doble") aprender(paginaB, imagenB);
   });

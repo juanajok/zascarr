@@ -494,3 +494,28 @@ class TestAliasRetirados:
                     encontrados -= {"chip"}
                 usadas |= encontrados
         assert not usadas, f"V2 no migra pantallas; las usa alguna ya: {usadas}"
+
+
+
+# --- BL-LECUX14: sombra de pliegue entre las dos páginas en «Doble»
+
+def _bloque_contraste_alto() -> str:
+    cabecera = r"@media \(prefers-contrast: more\), \(forced-colors: active\)"
+    bloque = re.search(cabecera + r"\s*\{(.*?)\n\}", CSS_SIN_COMENTARIOS, re.S)
+    assert bloque
+    return bloque.group(1)
+
+
+def test_pliegue_solo_con_dos_paginas_y_sin_punteros():
+    """CA-3: el pliegue cuelga de `[data-visibles="2"]` y no intercepta el puntero."""
+    regla = re.search(r'\[data-visibles="2"\] \.lector-paginas::after\s*\{([^}]*)\}',
+                      CSS_SIN_COMENTARIOS)
+    assert regla, "falta la regla del pliegue"
+    assert "pointer-events: none" in regla.group(1)
+    assert "linear-gradient(" in regla.group(1)
+
+
+def test_pliegue_se_apaga_con_contraste_alto():
+    """CA-4: con contraste alto o colores forzados, el pliegue no se pinta."""
+    assert re.search(r'\[data-visibles="2"\] \.lector-paginas::after\s*\{\s*display: none;',
+                     _bloque_contraste_alto())

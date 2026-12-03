@@ -1276,6 +1276,7 @@ for (const nombre of ["nada", ...(op.acciones || [])]) {
   const { eventos, bucle } = drenar(vistas);
   traza.push({ accion: nombre, vista: vista(), vistas, eventos, bucle, interceptada: intercepto,
     menuAbierto: get("lector-menu").hidden === false,
+    visibles: root.dataset.visibles ?? null,
     focoEnLienzo: doc.activeElement === lienzo, valorIr: campoIr.value,
     anuncio: get("lector-resultado").textContent,
     ayudaIr: get("lector-ir-ayuda").textContent, campoInvalido: campoIr.attrs["aria-invalid"] ?? null,
@@ -1711,6 +1712,16 @@ def test_ocultar_tras_un_guardado_fallido_lo_reintenta(tmp_path):
     """CA-6: si el guardado falló, ocultar la pestaña lo reintenta."""
     posts = _progreso(tmp_path, "avanzar", "ocultar", respuestas=["falla"])
     assert posts[1] == [{"pagina": "4", "keepalive": True}]
+
+
+# --- BL-LECUX14: sombra de pliegue (especificacion-BL-LECUX14-sombra-de-pliegue.md)
+
+@requiere_node
+def test_doble_pagina_marca_las_paginas_visibles(tmp_path):
+    """CA-1, CA-2: `data-visibles` es 2 con pareja y 1 con portada, apaisada o «Pantalla»."""
+    traza = _doble(tmp_path, total=10, apaisadas=[5], pagina=1, acciones=["avanzar", "avanzar", "avanzar", "pantalla"])
+    assert [(p["vista"], p["visibles"]) for p in traza] == [
+        ("1", "1"), ("2+3", "2"), ("4", "1"), ("5", "1"), ("5", "1")]
 
 
 # --- BL-LECUX12: ajustes de imagen por serie (especificacion-BL-LECUX12-imagen-por-serie.md)
