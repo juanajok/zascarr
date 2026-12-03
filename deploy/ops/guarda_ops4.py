@@ -8,9 +8,12 @@ recarga systemd y se verifica que está cargada. No sustituye artefactos.
 from __future__ import annotations
 
 import contextlib
+import json
 import os
 import re
 import stat
+import subprocess
+from collections.abc import Callable
 
 try:  # importado como paquete (pruebas, `python -m`)
     from .sustitucion_ops4 import Resultado, sustituir_fichero
@@ -29,6 +32,29 @@ UNIDADES = (
     "zascarr-actualizar-trabajo@.service",
 )
 NOMBRE = "zz-ops4-guarda.conf"
+
+#: Unidades cuya lista efectiva de condiciones debe contener la guarda. Las dos
+#: sondas de plantilla ven los drop-ins de plantilla, prefijo y tipo que
+#: heredaría cualquier instancia (especificacion-ops4-barrera-efectiva.md).
+UNIDADES_EFECTIVAS = (
+    "zascarr-actualizar.service",
+    "zascarr-actualizar.socket",
+    "zascarr-actualizar@ops4-sonda.service",
+    "zascarr-actualizar-trabajo@" + "0" * 32 + ".service",
+)
+#: Directorios de unidades de systemd donde puede vivir un drop-in.
+DIRECTORIOS_UNIDADES = (
+    "/etc/systemd/system.control", "/run/systemd/system.control",
+    "/run/systemd/transient", "/run/systemd/generator.early",
+    "/etc/systemd/system", "/etc/systemd/system.attached",
+    "/run/systemd/system", "/run/systemd/generator",
+    "/usr/local/lib/systemd/system", "/usr/lib/systemd/system",
+    "/run/systemd/generator.late",
+)
+_DROPIN_INSTANCIA = re.compile(r"zascarr-actualizar[A-Za-z0-9_-]*@[^.].*\.(service|socket)\.d\Z")
+_PREFIJO_OBJETO = "/org/freedesktop/systemd1/unit/"
+_ENTORNO = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"}
+_PLAZO_S = 10
 
 
 class Informe:
@@ -98,11 +124,87 @@ def instalar(
     return Informe(True, "ok")
 
 
+def _busctl(argumentos: list[str]) -> str:
+    proceso = subprocess.run(
+        ["busctl", *argumentos], env=dict(_ENTORNO), stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=_PLAZO_S,
+        check=False,
+    )
+    if proceso.returncode != 0:
+        raise OSError("busctl falló")
+    return proceso.stdout.decode("utf-8", errors="strict")
+
+
+def consultar_condiciones(unidad: str) -> list[tuple]:
+    """Condiciones efectivas de `unidad` según systemd (propiedad D-Bus)."""
+    salida = _busctl([
+        "call", "org.freedesktop.systemd1", "/org/freedesktop/systemd1",
+        "org.freedesktop.systemd1.Manager", "LoadUnit", "s", unidad,
+    ]).split()
+    if len(salida) != 2 or salida[0] != "o":
+        raise ValueError("respuesta de LoadUnit inesperada")
+    ruta = salida[1].strip('"')
+    if not ruta.startswith(_PREFIJO_OBJETO) or re.fullmatch(r"[A-Za-z0-9_/]+", ruta) is None:
+        raise ValueError("ruta de objeto inesperada")
+    datos = json.loads(_busctl([
+        "--json=short", "get-property", "org.freedesktop.systemd1", ruta,
+        "org.freedesktop.systemd1.Unit", "Conditions",
+    ]))
+    if not isinstance(datos, dict) or datos.get("type") != "a(sbbsi)":
+        raise ValueError("tipo de Conditions inesperado")
+    condiciones = []
+    for elemento in datos.get("data", ()):
+        if (
+            not isinstance(elemento, list) or len(elemento) != 5
+            or not isinstance(elemento[0], str) or type(elemento[1]) is not bool
+            or type(elemento[2]) is not bool or not isinstance(elemento[3], str)
+            or type(elemento[4]) is not int
+        ):
+            raise ValueError("condición inesperada")
+        condiciones.append(tuple(elemento))
+    return condiciones
+
+
+def _hay_dropin_de_instancia(directorios: tuple[str, ...]) -> bool:
+    for directorio in directorios:
+        try:
+            nombres = os.listdir(directorio)
+        except FileNotFoundError:
+            continue
+        if any(_DROPIN_INSTANCIA.fullmatch(nombre) for nombre in nombres):
+            return True
+    return False
+
+
+def verificar_efectiva(
+    *, marcador: str = MARCADOR,
+    consultar: Callable[[str], list] = consultar_condiciones,
+    unidades: tuple[str, ...] = UNIDADES_EFECTIVAS,
+    directorios: tuple[str, ...] = DIRECTORIOS_UNIDADES,
+) -> Informe:
+    """La guarda está en la lista efectiva de condiciones de cada unidad."""
+    guarda = ("ConditionPathExists", False, True, marcador)
+    for unidad in unidades:
+        try:
+            condiciones = consultar(unidad)
+        except Exception:  # noqa: BLE001 — sin lectura fiable no hay barrera
+            return Informe(False, "guarda_ilegible")
+        if not any(tuple(c[:4]) == guarda for c in condiciones):
+            return Informe(False, "guarda_anulada")
+    try:
+        if _hay_dropin_de_instancia(directorios):
+            return Informe(False, "dropin_de_instancia")
+    except OSError:
+        return Informe(False, "guarda_ilegible")
+    return Informe(True, "ok")
+
+
 def verificar(
     ejecutar, *, base: str = BASE, marcador: str = MARCADOR,
     unidades: tuple[str, ...] = UNIDADES,
+    efectiva: Callable[[], Informe] | None = None,
 ) -> bool:
-    """Exige el drop-in cargado y con el contenido de la guarda."""
+    """Exige el drop-in cargado, con el contenido de la guarda y efectivo."""
     for unidad in unidades:
         ruta = os.path.join(base, f"{unidad}.d", NOMBRE)
         try:
@@ -127,4 +229,8 @@ def verificar(
         )
         if not encontrada:
             return False
-    return True
+    try:
+        informe = efectiva() if efectiva is not None else verificar_efectiva(marcador=marcador)
+    except Exception:  # noqa: BLE001
+        return False
+    return getattr(informe, "ok", False) is True
