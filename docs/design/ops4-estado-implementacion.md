@@ -19,7 +19,7 @@
 | M0–M8 | Ejecutor con cerrojos, cierre, neutralización, sustitución, verificación y publicación | Implementado; servicios reales cableados |
 | Recuperación y retirada | Contrato E0…EX, `--recuperar`, publicación en tres pasos, `--quitar` con D3 y drenaje ([spec](especificacion-ops4-recuperacion-retirada.md)) | Propuesta sin código, pendiente de SecOps |
 | B4 | Archivo del registro intermedio | Prototipo probado con dobles; `--archivar` desactivado en la CLI |
-| CLI | `zascarr-migrar-ops4`: diagnóstico, generación de manifiesto y reentrada sin modificar D3/D5 | Migración nueva, `--archivar` y `--recuperar` bloqueados; manifiesto y `--si` pueden crear un snapshot temporal antes del rechazo o reentrada; no aprobado para operar |
+| CLI | `zascarr-migrar-ops4`: consulta de origen y bloqueo transitorio de los modos que consultan Git | `--seco`, `--si`, `--manifiesto` y `--recuperar` rechazan antes de Git; `--archivar` sigue bloqueado; no aprobado para operar |
 | H3-bis | Root solo usa `rev-parse`, `ls-tree` y `cat-file blob`; sin `git archive` ni `git status` ([spec](especificacion-ops4-h3-lectura-sin-filtros.md)) | Implementado y probado con Git real |
 | Firma del manifiesto | `ssh-keygen -Y verify` con la clave pública facilitada por el PO en `firma_ops4.py`, sin `ZASCARR_MANIFIESTO_SHA256` ([spec](especificacion-ops4-firma-manifiesto.md)) | Implementado y probado con `ssh-keygen` real; pendiente dictamen de SecOps sobre el SHA final |
 | Orígenes | Commits auditados en `origenes_ops4.py` (vacía), sin `ZASCARR_ORIGEN_ADMITIDO` ([spec](especificacion-ops4-origenes-auditados.md)) | Implementado y probado; ninguna generación auditada todavía |
@@ -30,6 +30,9 @@
 - La última suite completa registrada para el árbol local pasó **969 pruebas y
   128 subpruebas** (`pytest -q tests/test_ops4_*.py tests/test_instalar_ops4.py`).
   Debe repetirse sobre el SHA candidato definitivo antes de solicitar dictamen.
+- El bloqueo transitorio deja inaccesibles 25 escenarios antiguos de la CLI;
+  se conservan suspendidos explícitamente hasta reabrirla con una lectura Git
+  acreditada. Las pruebas directas de los componentes no quedan suspendidas.
 - `ruff check` limpio en los módulos y pruebas tocados.
 - `bash -n scripts/instalar_actualizacion_ops4.sh` correcto.
 - `compileall deploy/ops` correcto.

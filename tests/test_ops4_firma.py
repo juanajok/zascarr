@@ -181,6 +181,7 @@ class CliTest(unittest.TestCase):
         self.assertEqual((codigo, datos["motivo"]), (64, "entorno"))
         self.assertEqual(llamadas, [])
 
+    @unittest.skip("Bloqueo Git: escenario CLI pendiente hasta reapertura acreditada")
     def test_cli_claves_invalidas(self) -> None:  # FIR-10
         codigo, datos = _main("--seco", claves_po=("ssh-rsa AAAA po",))
         self.assertEqual((codigo, datos["motivo"]), (70, "firmas"))

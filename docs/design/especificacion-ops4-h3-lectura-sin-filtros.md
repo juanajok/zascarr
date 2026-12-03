@@ -142,7 +142,8 @@ existe. No necesitan root.
 
 ## 3.1 Propuesta transitoria: bloquear el acceso al checkout
 
-**Pendiente de aprobación y revisión.** Mientras no exista una arquitectura
+**Aprobado por el PO; pendiente de dictamen de SecOps sobre el SHA final.**
+Mientras no exista una arquitectura
 acreditada de lectura, `--seco`, `--si`, `--manifiesto` y `--recuperar`
 responden `70 rechazado / git_no_acreditado`, antes de llamar a Git, al lector
 de origen auditado, al planificador o a cualquier función que modifique el host.

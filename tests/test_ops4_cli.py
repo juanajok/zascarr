@@ -90,6 +90,7 @@ class CliTest(unittest.TestCase):
         self.assertEqual(codigo, 64)
         self.assertEqual(datos["motivo"], "rutas")
 
+    @unittest.skip("Bloqueo Git: escenario CLI pendiente hasta reapertura acreditada")
     def test_seco_rechaza_sha_distinto_o_arbol_sucio_antes_de_preparar(self) -> None:
         for sha_actual, limpio, motivo in (
             ("b" * 40, True, "sha"),
@@ -147,6 +148,7 @@ class CliTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 cli._marcador_presente(f"/{ops4}", **kw)
 
+    @unittest.skip("Bloqueo Git: escenario CLI pendiente hasta reapertura acreditada")
     def test_seco_con_marcador_o_error_no_declara_preparado(self) -> None:
         def fallo(_ops4):
             raise OSError("directorio ilegible")
@@ -162,6 +164,7 @@ class CliTest(unittest.TestCase):
                 self.assertEqual(codigo, codigo_esperado)
                 self.assertEqual(datos["motivo"], motivo)
 
+    @unittest.skip("Bloqueo Git: escenario CLI pendiente hasta reapertura acreditada")
     def test_si_sin_sha(self) -> None:
         codigo, datos = self.ejecutar(
             "--si", entorno=env(ZASCARR_SHA_ORIGEN="")
@@ -169,6 +172,7 @@ class CliTest(unittest.TestCase):
         self.assertEqual(codigo, 64)
         self.assertEqual(datos["motivo"], "sha")
 
+    @unittest.skip("Bloqueo Git: escenario CLI pendiente hasta reapertura acreditada")
     def test_si_con_sha_que_no_coincide(self) -> None:
         llamado = []
         codigo, datos = self.ejecutar(
@@ -180,6 +184,7 @@ class CliTest(unittest.TestCase):
         self.assertEqual(datos["motivo"], "sha")
         self.assertEqual(llamado, [])
 
+    @unittest.skip("Bloqueo Git: escenario CLI pendiente hasta reapertura acreditada")
     def test_si_rechaza_arbol_sucio(self) -> None:
         llamado = []
         codigo, datos = self.ejecutar(
@@ -191,6 +196,7 @@ class CliTest(unittest.TestCase):
         self.assertEqual(datos["motivo"], "arbol")
         self.assertEqual(llamado, [])
 
+    @unittest.skip("Bloqueo Git: escenario CLI pendiente hasta reapertura acreditada")
     def test_seco_no_ejecuta(self) -> None:
         llamado = []
         codigo, datos = self.ejecutar(
@@ -202,6 +208,7 @@ class CliTest(unittest.TestCase):
         self.assertEqual(datos["resultado"], "seco")
         self.assertEqual(llamado, [])
 
+    @unittest.skip("Bloqueo Git: escenario CLI pendiente hasta reapertura acreditada")
     def test_migrada_sin_verificar_no_declara_exito(self) -> None:
         for modo in ("--seco", "--si"):
             with self.subTest(modo=modo):
@@ -217,6 +224,7 @@ class CliTest(unittest.TestCase):
                 self.assertEqual(datos["motivo"], "reentrada")
                 self.assertEqual(llamadas, [])
 
+    @unittest.skip("Bloqueo Git: escenario CLI pendiente hasta reapertura acreditada")
     def test_seco_rechaza_origen_no_admitido(self) -> None:
         codigo, datos = self.ejecutar(
             "--seco", preparar_fn=self.preparar_ok, origen_fn=lambda: "e" * 64,
@@ -224,6 +232,7 @@ class CliTest(unittest.TestCase):
         self.assertEqual(codigo, 65)
         self.assertEqual(datos["motivo"], "origen_no_admitido")
 
+    @unittest.skip("Bloqueo Git: escenario CLI pendiente hasta reapertura acreditada")
     def test_manifiesto_rechaza_arbol_sucio(self) -> None:
         codigo, datos = self.ejecutar(
             "--manifiesto", limpio_fn=lambda _repo: False,
@@ -231,6 +240,7 @@ class CliTest(unittest.TestCase):
         self.assertEqual(codigo, 64)
         self.assertEqual(datos["motivo"], "sha")
 
+    @unittest.skip("Bloqueo Git: escenario CLI pendiente hasta reapertura acreditada")
     def test_si_rechaza_origen_no_admitido(self) -> None:
         codigo, datos = self.ejecutar(
             "--si", preparar_fn=self.preparar_ok,
@@ -239,6 +249,7 @@ class CliTest(unittest.TestCase):
         self.assertEqual(codigo, 65)
         self.assertEqual(datos["motivo"], "origen_no_admitido")
 
+    @unittest.skip("Bloqueo Git: escenario CLI pendiente hasta reapertura acreditada")
     def test_manifiesto_se_genera_desde_el_snapshot(self) -> None:
         import contextlib
         import os
@@ -277,6 +288,7 @@ class CliTest(unittest.TestCase):
         self.assertEqual(codigo, 0)
         self.assertEqual(datos["identidad"], "f" * 64)
 
+    @unittest.skip("Bloqueo Git: escenario CLI pendiente hasta reapertura acreditada")
     def test_si_exige_manifiesto_aprobado(self) -> None:
         for resultado, esperado in ((None, 64), (False, 65)):
             with self.subTest(resultado=resultado):
@@ -287,6 +299,7 @@ class CliTest(unittest.TestCase):
                 self.assertEqual(codigo, esperado)
                 self.assertEqual(datos["motivo"], "manifiesto")
 
+    @unittest.skip("Bloqueo Git: escenario CLI pendiente hasta reapertura acreditada")
     def test_si_con_manifiesto_aprobado_no_inicia_ejecutor(self) -> None:
         llamadas = []
         codigo, datos = self.ejecutar(
@@ -299,6 +312,7 @@ class CliTest(unittest.TestCase):
         self.assertEqual(datos["motivo"], "barrera_no_acreditada")
         self.assertEqual(llamadas, [])
 
+    @unittest.skip("Bloqueo Git: escenario CLI pendiente hasta reapertura acreditada")
     def test_migrada_verificada_es_noop(self) -> None:
         identidad = "b" * 64
         llamado = []
@@ -318,6 +332,7 @@ class CliTest(unittest.TestCase):
                 self.assertEqual(datos["id"], "a" * 32)
         self.assertEqual(llamado, [])
 
+    @unittest.skip("Bloqueo Git: escenario CLI pendiente hasta reapertura acreditada")
     def test_seco_con_sha_distinto_no_llega_a_reentrada(self) -> None:
         llamadas = []
         codigo, datos = self.ejecutar(
@@ -329,6 +344,7 @@ class CliTest(unittest.TestCase):
         self.assertEqual(datos["motivo"], "sha")
         self.assertEqual(llamadas, [])
 
+    @unittest.skip("Bloqueo Git: escenario CLI pendiente hasta reapertura acreditada")
     def test_migrada_con_destino_distinto_no_declara_exito(self) -> None:
         codigo, datos = self.ejecutar(
             "--si",
@@ -501,6 +517,7 @@ class CliTest(unittest.TestCase):
                 verificar_firma=lambda _d, _f: True,
             ) is False
 
+    @unittest.skip("Bloqueo Git: escenario CLI pendiente hasta reapertura acreditada")
     def test_recuperar_no_disponible_no_ejecuta_ni_prepara_servicios(self) -> None:
         llamadas = []
         codigo, datos = self.ejecutar(
@@ -513,6 +530,7 @@ class CliTest(unittest.TestCase):
         self.assertEqual(datos["motivo"], "recuperacion_no_disponible")
         self.assertEqual(llamadas, [])
 
+    @unittest.skip("Bloqueo Git: escenario CLI pendiente hasta reapertura acreditada")
     def test_b1_y_reentrada(self) -> None:
         for motivo, esperado in (("b1", 75), ("reentrada", 70), ("plan", 65)):
             with self.subTest(motivo=motivo):
@@ -547,6 +565,7 @@ class CliTest(unittest.TestCase):
         self.assertEqual(codigo, 64)
         self.assertEqual(datos["motivo"], "id")
 
+    @unittest.skip("Bloqueo Git: escenario CLI pendiente hasta reapertura acreditada")
     def test_excepcion_no_prevista_devuelve_incierto(self) -> None:
         def rompe(**_kw):
             raise RuntimeError("fallo inesperado")
@@ -555,6 +574,7 @@ class CliTest(unittest.TestCase):
         self.assertEqual(codigo, 70)
         self.assertEqual(datos["motivo"], "interno")
 
+    @unittest.skip("Bloqueo Git: escenario CLI pendiente hasta reapertura acreditada")
     def test_si_sin_manifiesto_inyectado_tampoco_inicia_ejecutor(self) -> None:
         llamadas = []
         codigo, datos = self.ejecutar(

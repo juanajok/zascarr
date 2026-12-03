@@ -556,6 +556,9 @@ def main(
         # Retiradas: los orígenes viven en `origenes_ops4` y la aprobación del
         # manifiesto es la firma del PO (`firma_ops4`).
         return _emitir(64, "rechazado", "entorno", None)
+    if args.seco or args.si or args.manifiesto or args.recuperar is not None:
+        # Ninguna lectura del checkout es segura hasta acreditar el diseño Git.
+        return _emitir(70, "rechazado", "git_no_acreditado", None)
     lista_claves = firma_ops4.CLAVES_PO if claves_po is None else claves_po
     try:
         firma_ops4.validar_claves(lista_claves)
