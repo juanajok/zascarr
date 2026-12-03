@@ -558,15 +558,26 @@
   menuBoton.addEventListener("click", alternarMenu);
   // BL-LECUX10: solo un entero entre 1 y `total`; si no, se explica y no se toca nada.
   if (formularioIr && campoIr) {
+    // R1: el aviso también se ve, en la ayuda del campo (que ya lo describe), y se retira al escribir.
+    const ayudaIr = document.getElementById("lector-ir-ayuda");
+    const marcarIr = (mensaje) => {
+      if (ayudaIr) ayudaIr.textContent = mensaje || `De 1 a ${total}.`;
+      if (mensaje) campoIr.setAttribute("aria-invalid", "true");
+      else campoIr.removeAttribute("aria-invalid");
+    };
+    campoIr.addEventListener("input", () => marcarIr(null));
     formularioIr.addEventListener("submit", (evento) => {
       evento.preventDefault();
       if (finAbierto) return;
       const texto = String(campoIr.value || "").trim();
       const n = /^\d+$/.test(texto) ? Number.parseInt(texto, 10) : NaN;
       if (!(n >= 1 && n <= total)) {
-        anunciar(`Escribe un número de página entre 1 y ${total}.`);
+        const aviso = `Escribe un número de página entre 1 y ${total}.`;
+        marcarIr(aviso);
+        anunciar(aviso);
         return;
       }
+      marcarIr(null);
       ir(n);
       cambiarMenu(false);
       if (lienzo && typeof lienzo.focus === "function") lienzo.focus({ preventScroll: true });
