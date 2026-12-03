@@ -655,3 +655,12 @@ def test_instalador_incluye_origenes(tmp_path: Path) -> None:
     assert (tmp_path / "lib" / "origenes_ops4.py").is_file()
     texto = SCRIPT.read_text(encoding="utf-8")
     assert '"${DEST_LIB}/origenes_ops4.py"' in texto
+
+
+def test_instalador_incluye_firma(tmp_path: Path) -> None:
+    """FIR-11: la verificación de la firma del PO viaja con el migrador."""
+    r = ejecutar(tmp_path, "--yes", "--sin-systemd")
+    assert r.returncode == 0, r.stderr
+    assert (tmp_path / "lib" / "firma_ops4.py").is_file()
+    texto = SCRIPT.read_text(encoding="utf-8")
+    assert '"${DEST_LIB}/firma_ops4.py"' in texto

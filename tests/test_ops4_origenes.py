@@ -44,6 +44,10 @@ def _sin_restos(antes: set[str]) -> set[str]:
             if n.startswith("ops4-plan-")}
 
 
+def _firma_ok(_datos: bytes, _firma: bytes) -> bool:
+    return True
+
+
 class RepoGeneraciones(unittest.TestCase):
     """Repositorio con dos versiones del catálogo: A (auditada) y B."""
 
@@ -195,21 +199,25 @@ class ManifiestoTest(RepoGeneraciones):
         with open(ruta, "wb") as stream:
             stream.write(datos)
         os.chmod(ruta, 0o600)
+        firma = os.path.join(self.dir, "manifiesto.json.sig")
+        with open(firma, "wb") as stream:
+            stream.write(b"firma")
+        os.chmod(firma, 0o600)
         entorno = {
-            "ZASCARR_MANIFIESTO": ruta, "ZASCARR_MANIFIESTO_SHA256": digest,
+            "ZASCARR_MANIFIESTO": ruta, "ZASCARR_MANIFIESTO_FIRMA": firma,
             "ZASCARR_SHA_ORIGEN": "a" * 40,
         }
         self.assertEqual(
             cli._manifiesto_aprobado(
                 plan=plan_real, entorno=entorno, render=RENDER,
-                uid=os.geteuid(), origen="f" * 64,
+                uid=os.geteuid(), verificar_firma=_firma_ok, origen="f" * 64,
             ),
             digest,
         )
         self.assertIs(
             cli._manifiesto_aprobado(
                 plan=plan_real, entorno=entorno, render=RENDER,
-                uid=os.geteuid(), origen="e" * 64,
+                uid=os.geteuid(), verificar_firma=_firma_ok, origen="e" * 64,
             ),
             False,
         )

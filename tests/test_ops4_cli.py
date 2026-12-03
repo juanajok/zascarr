@@ -443,20 +443,25 @@ class CliTest(unittest.TestCase):
             with open(ruta, "wb") as stream:
                 stream.write(datos)
             os.chmod(ruta, 0o600)
+            firma = os.path.join(directorio, "manifiesto.json.sig")
+            with open(firma, "wb") as stream:
+                stream.write(b"firma")
+            os.chmod(firma, 0o600)
             entorno = {
                 "ZASCARR_MANIFIESTO": ruta,
-                "ZASCARR_MANIFIESTO_SHA256": digest,
+                "ZASCARR_MANIFIESTO_FIRMA": firma,
                 "ZASCARR_SHA_ORIGEN": "a" * 40,
             }
             assert cli._manifiesto_aprobado(
                 plan=plan_real, entorno=entorno, render=render,
                 uid=os.geteuid(), origen="f" * 64,
+                verificar_firma=lambda _d, _f: True,
             ) == digest
-            entorno["ZASCARR_MANIFIESTO_SHA256"] = "0" * 64
             assert cli._manifiesto_aprobado(
                 plan=plan_real, entorno=entorno, render=render,
                 uid=os.geteuid(), origen="f" * 64,
-            ) is None
+                verificar_firma=lambda _d, _f: False,
+            ) is False
             otro_sha = manifiesto_ops4.serializar_manifiesto(
                 manifiesto_ops4.construir_manifiesto(
                     sha="b" * 40, origen="f" * 64, hashes=hashes,
@@ -469,10 +474,11 @@ class CliTest(unittest.TestCase):
                 plan=plan_real,
                 entorno={
                     "ZASCARR_MANIFIESTO": ruta,
-                    "ZASCARR_MANIFIESTO_SHA256": manifiesto_ops4.digest_manifiesto(otro_sha),
+                    "ZASCARR_MANIFIESTO_FIRMA": firma,
                     "ZASCARR_SHA_ORIGEN": "a" * 40,
                 },
                 render=render, uid=os.geteuid(), origen="f" * 64,
+                verificar_firma=lambda _d, _f: True,
             ) is False
             otro = dict(hashes)
             otro[catalogo.CATALOGO[0].identificador] = "e" * 64
@@ -488,10 +494,11 @@ class CliTest(unittest.TestCase):
                 plan=plan_real,
                 entorno={
                     "ZASCARR_MANIFIESTO": ruta,
-                    "ZASCARR_MANIFIESTO_SHA256": manifiesto_ops4.digest_manifiesto(datos),
+                    "ZASCARR_MANIFIESTO_FIRMA": firma,
                     "ZASCARR_SHA_ORIGEN": "a" * 40,
                 },
                 render=render, uid=os.geteuid(), origen="f" * 64,
+                verificar_firma=lambda _d, _f: True,
             ) is False
 
     def test_recuperar_no_disponible_no_ejecuta_ni_prepara_servicios(self) -> None:
