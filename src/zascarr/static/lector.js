@@ -301,15 +301,35 @@
     precargar();
   };
 
+  // BL-LECUX9: `keepalive` deja terminar el guardado aunque se cierre la pestaña, y al ocultarla
+  // (o descargarla) se reenvía la página si el servidor aún no la confirmó. `confirmada` empieza
+  // en la página que vino del servidor (ya guardada); `reenviada` evita repetir el envío cuando
+  // `visibilitychange` y `pagehide` llegan seguidos.
+  let confirmada = pagina;
+  let reenviada = null;
   const guarda = () => {
-    const cuerpo = new URLSearchParams({ pagina: String(pagina) });
+    const enviada = pagina;
+    const cuerpo = new URLSearchParams({ pagina: String(enviada) });
     fetch(urlProgreso, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: cuerpo.toString(),
       credentials: "same-origin",
+      keepalive: true,
+    }).then((respuesta) => {
+      if (respuesta && respuesta.ok) confirmada = enviada;
     }).catch(() => {});
   };
+  const guardaAlSalir = () => {
+    if (pagina === confirmada || pagina === reenviada) return;
+    reenviada = pagina;
+    guarda();
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") guardaAlSalir();
+    else reenviada = null;
+  });
+  if (typeof window.addEventListener === "function") window.addEventListener("pagehide", guardaAlSalir);
 
   const anunciar = (mensaje) => {
     if (resultado && resultado.textContent !== mensaje) resultado.textContent = mensaje;
