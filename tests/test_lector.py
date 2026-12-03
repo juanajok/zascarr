@@ -903,3 +903,16 @@ def test_ayuda_del_lector_menciona_la_rueda():
                  / "lector.html").read_text(encoding="utf-8")
     ayuda = plantilla.split("<summary>Cómo leer</summary>", 1)[1].split("</details>", 1)[0]
     assert "la rueda del ratón o desliza para pasar página" in ayuda
+
+
+def test_lector_tiene_el_formulario_ir_a_pagina(tmp_path, monkeypatch):
+    """BL-LECUX10 CA-6: «Ir a la página» en «Opciones», con etiqueta, límites y ayuda."""
+    f, db = _pantalla_con_siguiente(tmp_path, monkeypatch, "sin_siguiente")
+    with use_fake_session(db) as client:
+        r = client.get(f"/ui/leer/{f.id}")
+    menu = r.text.split('id="lector-menu"', 1)[1].split("</header>", 1)[0]
+    assert '<form class="lector-ir" id="lector-ir" novalidate>' in menu
+    assert '<label for="lector-ir-numero">Ir a la página</label>' in menu
+    campo = menu.split('id="lector-ir-numero"', 1)[1].split(">", 1)[0]
+    assert 'min="1"' in campo and 'max="3"' in campo and 'value="1"' in campo
+    assert '>Ir</button>' in menu and "De 1 a 3." in menu

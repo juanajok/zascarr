@@ -1232,6 +1232,7 @@ const acciones = {
   abrirMenu: () => (get("lector-menu-boton").listeners.click || []).forEach((f) => f({})),
   ancho: () => (modos[0].listeners.click || []).forEach((f) => f({})),
   ampliar: () => tecla("+"),
+  escribirIr: () => (get("lector-ir-numero").listeners.input || []).forEach((f) => f({})),
   ocultar: () => {
     doc.visibilityState = "hidden";
     (doc.listeners.visibilitychange || []).forEach((f) => f({}));
@@ -1239,7 +1240,10 @@ const acciones = {
   descargar: () => (ventana.listeners.pagehide || []).forEach((f) => f({})),
 };
 // Una acción también puede ser `{tecla, foco}`: la tecla con el foco en ese elemento.
+// BL-LECUX10: `{ir: "15"}` escribe ese valor en «Ir a la página» y envía el formulario.
 // BL-LECUX11: `{rueda: deltaY, lineas?, ms?, ctrl?}` espera `ms` y gira la rueda sobre el lienzo.
+const campoIr = get("lector-ir-numero");
+campoIr.focus = () => { doc.activeElement = campoIr; };
 const ejecutar = (accion) => {
   if (typeof accion === "string") { interceptada = false; acciones[accion](); return; }
   if (accion.rueda !== undefined) {
@@ -1248,6 +1252,14 @@ const ejecutar = (accion) => {
     (lienzo.listeners.wheel || []).forEach((f) => f({
       deltaY: accion.rueda, deltaX: 0, deltaMode: accion.lineas ? 1 : 0, ctrlKey: !!accion.ctrl,
       metaKey: false, shiftKey: false, target: lienzo, preventDefault: () => { interceptada = true; } }));
+    return;
+  }
+  if (accion.ir !== undefined) {
+    interceptada = false;
+    campoIr.value = accion.ir;
+    doc.activeElement = campoIr;
+    (get("lector-ir").listeners.submit || []).forEach((f) => f({
+      target: get("lector-ir"), preventDefault: () => { interceptada = true; } }));
     return;
   }
   tecla(accion.tecla, focos[accion.foco] || get(accion.foco));
@@ -1264,6 +1276,9 @@ for (const nombre of ["nada", ...(op.acciones || [])]) {
   const { eventos, bucle } = drenar(vistas);
   traza.push({ accion: nombre, vista: vista(), vistas, eventos, bucle, interceptada: intercepto,
     menuAbierto: get("lector-menu").hidden === false,
+    focoEnLienzo: doc.activeElement === lienzo, valorIr: campoIr.value,
+    anuncio: get("lector-resultado").textContent,
+    ayudaIr: get("lector-ir-ayuda").textContent, campoInvalido: campoIr.attrs["aria-invalid"] ?? null,
     pagina: root.dataset.pagina, contador: get("lector-contador").textContent,
     fin: get("fin").hidden === false, posts: posts.slice(antesPosts) });
 }
@@ -1599,6 +1614,60 @@ def test_rueda_normaliza_lineas_a_pixeles(tmp_path):
     """CA-9: en líneas (×16 px), 3 líneas (48 px) no pasan; 4 (64 px) sí."""
     assert _rueda(tmp_path, {"rueda": 3, "lineas": True})[1]["pagina"] == "3"
     assert _rueda(tmp_path, {"rueda": 4, "lineas": True})[1]["pagina"] == "4"
+
+
+# --- BL-LECUX10: ir a una página por su número (especificacion-BL-LECUX10-ir-a-pagina.md)
+
+@requiere_node
+def test_ir_a_pagina_salta_y_cierra_el_menu(tmp_path):
+    """CA-1: un número válido salta, cierra «Opciones», devuelve el foco y guarda el progreso."""
+    traza = _doble(tmp_path, modo="pantalla", total=20, pagina=3, acciones=["abrirMenu", {"ir": "15"}])
+    paso = traza[2]
+    assert paso["pagina"] == "15" and paso["interceptada"]
+    assert not paso["menuAbierto"] and paso["focoEnLienzo"]
+    assert [p["pagina"] for p in paso["posts"]] == ["15"]
+
+
+@requiere_node
+def test_ir_a_pagina_en_doble_muestra_la_vista_que_la_contiene(tmp_path):
+    """CA-2: en «Doble», ir a la 7 muestra la vista 6+7."""
+    traza = _doble(tmp_path, modo="doble", total=10, pagina=1, acciones=["abrirMenu", {"ir": "7"}])
+    assert traza[2]["vista"] == "6+7"
+
+
+@requiere_node
+@pytest.mark.parametrize("valor", ["0", "21", "abc", "", "4.5"])
+def test_ir_a_pagina_rechaza_valores_fuera_de_rango(tmp_path, valor):
+    """CA-3: un valor que no es una página válida no salta y lo explica."""
+    traza = _doble(tmp_path, modo="pantalla", total=20, pagina=3, acciones=["abrirMenu", {"ir": valor}])
+    paso = traza[2]
+    assert paso["pagina"] == "3" and paso["menuAbierto"] and paso["posts"] == []
+    assert paso["anuncio"] == "Escribe un número de página entre 1 y 20."
+
+
+@requiere_node
+def test_ir_a_pagina_muestra_la_actual_al_abrir_opciones(tmp_path):
+    """CA-4: al abrir «Opciones», el campo vale la página actual."""
+    traza = _doble(tmp_path, modo="pantalla", total=20, pagina=9, acciones=["abrirMenu"])
+    assert traza[1]["valorIr"] == "9"
+
+
+@requiere_node
+def test_ir_a_la_misma_pagina_no_guarda(tmp_path):
+    """CA-5: ir a la página en la que ya se está cierra el menú sin guardar nada."""
+    traza = _doble(tmp_path, modo="pantalla", total=20, pagina=3, acciones=["abrirMenu", {"ir": "3"}])
+    assert traza[2]["pagina"] == "3" and traza[2]["posts"] == [] and not traza[2]["menuAbierto"]
+
+
+@requiere_node
+def test_ir_a_pagina_error_visible_se_limpia_al_escribir(tmp_path):
+    """R1 (CA-3, CA-7): el aviso se ve en la ayuda del campo, lo marca no válido y se limpia al escribir."""
+    traza = _doble(tmp_path, modo="pantalla", total=20, pagina=3,
+                   acciones=["abrirMenu", {"ir": "25"}, "escribirIr"])
+    error, limpio = traza[2], traza[3]
+    assert error["ayudaIr"] == "Escribe un número de página entre 1 y 20."
+    assert error["campoInvalido"] == "true"
+    assert limpio["ayudaIr"] == "De 1 a 20." and limpio["campoInvalido"] is None
 
 
 # --- BL-LECUX9: guardar el progreso al cerrar u ocultar (especificacion-BL-LECUX9-progreso-keepalive.md)
