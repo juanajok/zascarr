@@ -1,6 +1,6 @@
 # Especificación — BL-LEC7: libarchive de forky y segundo lector de RAR encendido por defecto
 
-> **Estado: PROPUESTA** (2026-12-03), pendiente de la aprobación del PO (D1–D3 del
+> **Estado: APROBADA por el PO el 2026-12-03** (D1–D3 del
 > [ADR 0029](../adr/0029-libarchive-de-forky-y-segundo-lector-encendido.md)). Siguiente paso SDD + TDD
 > (CLAUDE.md §9): commit `test:` con las pruebas de §6.1 en rojo. **La fusión espera el dictamen de SecOps** sobre
 > el SHA final (CLAUDE.md §5).
@@ -50,7 +50,7 @@ El código del lector (`utils/lector_rar.py`, `services/cache_lectura.py`, `util
 | Los directorios extraídos no quedan con escritura para todos (CVE-2023-30571) | `drwxr-xr-x` con `--no-same-permissions` |
 | Un fallo de construcción en `update.sh` deja el contenedor anterior en marcha | `scripts/update.sh:165` (`die` antes de migrar y de `up -d`) |
 
-## 3. Decisiones (ADR 0029, pendientes del PO)
+## 3. Decisiones (ADR 0029, aprobadas por el PO el 2026-12-03)
 
 - **D1.** Solo esos tres paquetes vienen de forky; si forky pidiera otra dependencia suya, la construcción falla.
 - **D2.** Versión mínima `3.8.11-1`, no exacta.

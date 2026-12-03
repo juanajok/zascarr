@@ -1,7 +1,7 @@
 # ADR 0029: libarchive de Debian forky en la imagen y segundo lector de RAR encendido por defecto
 
-- Estado: **Propuesto** · 2026-12-03. Pendiente de la aprobación del PO (D1–D3) y del dictamen de SecOps sobre el
-  SHA final (CLAUDE.md §5).
+- Estado: **Aprobado por el PO** · 2026-12-03 (D1–D3). Pendiente del dictamen de SecOps sobre el SHA final
+  (CLAUDE.md §5): no se fusiona sin él.
 - **Revisa** el ADR 0028: cambia su D4 (interruptor apagado por defecto) y su apartado «Riesgo aceptado». El resto
   del 0028 sigue: cuándo entra el segundo lector, encierro, verificación contra `lsar`, punto 7 (solo RAR) y punto 8
   (permisos antes de borrar).
@@ -32,7 +32,7 @@ En A, `bsdtar -vvv` sigue imprimiendo `Archive Format: RAR5,  Compression: none`
 sin cambios, y los directorios extraídos salen `drwxr-xr-x` (CVE-2023-30571 no se manifiesta con
 `--no-same-permissions`).
 
-## Decisión (propuesta)
+## Decisión
 
 1. **D1. La imagen instala libarchive de forky** (A). Solo `libarchive13t64`, `libarchive-tools` y su dependencia
    `libxml2-16` vienen de forky; todo lo demás, de trixie. Se fija con preferencias de APT: forky con prioridad 1
@@ -45,7 +45,7 @@ sin cambios, y los directorios extraídos salen `drwxr-xr-x` (CVE-2023-30571 no 
 3. **D3. El segundo lector viene encendido por defecto** (`LECTOR_RAR_LIBARCHIVE_ENABLED`, `true`). El interruptor se
    queda para apagarlo; una instalación con `false` explícito en su `.env` lo conserva.
 
-## Riesgo aceptado (si el PO aprueba D1–D3)
+## Riesgo aceptado (D1–D3, aprobadas por el PO)
 
 - **Superficie por defecto:** cualquier archivo que `unar` rechace por `ilegible` llega a libarchive. Un archivo
   hostil puede forzar ese camino. Mitigación: el encierro del 0015/0028 (subproceso sin shell, entorno mínimo,
