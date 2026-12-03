@@ -2,6 +2,9 @@
 
 > **Estado: APROBADA por el PO el 2026-12-03** (D1–D3). Siguiente paso SDD + TDD
 > (CLAUDE.md §9): commit `test:` con las pruebas de §6.1 en rojo.
+> **Aclaración (2026-12-03, antes de las pruebas; mismo comportamiento aprobado):** R8 y R9 precisan **quién** borra
+> un transitorio. Solo la página del lector (`reintentar=True`); la consulta de estado no, porque relanzaría en bucle
+> una extracción que agotó su tiempo, contra lo que ya dice §7.
 > **Base contrastada:** `origin/main` = `354b7ee9` (2026-12-03).
 > **Origen:** medición M1 de BL-LEC6/BL-LEC7 en la Pi (2026-12-03). AIDP 18–21 se leen bien (158/178/155/126
 > páginas en la caché), pero **solo tras pulsar «Reintentar»**: la pantalla deja de esperar antes de que el servidor
@@ -75,10 +78,14 @@
 - **R6 (D3).** CUANDO se pulse «Reintentar», el cliente DEBE parar el sondeo y recargar la página.
 - **R7.** CUANDO una extracción termine con `OCUPADO` o `TIEMPO`, el estado DEBE pasar a `error` con su texto de
   `_MOTIVO` y DEBE recordarse como **transitorio**.
-- **R8.** CUANDO se llame a `preparar` con un error transitorio recordado, DEBE borrarlo y relanzar la extracción.
-  Un error definitivo NO se borra (como hoy).
-- **R9.** CUANDO se consulte `GET /ui/leer/{id}/estado` con el estado `preparando` y sin extracción en marcha para
-  esa clave, el servidor DEBE lanzarla (como `preparar`). No lanza una segunda si ya hay una en marcha.
+- **R8.** CUANDO se abra la página del lector (`GET /ui/leer/{id}`, que es lo que hace «Reintentar») con un error
+  transitorio recordado, `preparar(file, reintentar=True)` DEBE borrarlo y relanzar la extracción. Sin
+  `reintentar`, `preparar` devuelve el transitorio como `error` y no lanza nada. Un error definitivo NO se borra
+  nunca (como hoy).
+- **R9.** CUANDO se consulte `GET /ui/leer/{id}/estado`, el servidor DEBE llamar a `preparar(file)` **sin**
+  `reintentar`: con el estado `preparando` y sin extracción en marcha para esa clave, la lanza; con una en marcha, no
+  lanza otra; con un transitorio, lo devuelve sin relanzar (así no relanza en bucle una extracción que agotó su
+  tiempo).
 - **R10.** Los textos visibles no cambian; no se añade ninguna dependencia ni más JavaScript que el de este bloque
   (ADR 0021).
 
@@ -86,8 +93,8 @@
 
 - **CA1 (R2, R3).** Dado un servidor que responde `preparando` 15 veces y luego `listo`, cuando se abre la pantalla
   de espera, entonces el cliente hace 16 consultas y recarga una vez, sin pulsar nada.
-- **CA2 (D2).** Dadas 6 respuestas `preparando`, entonces las esperas programadas son 1500, 2250, 3375, 5000 y
-  5000 ms.
+- **CA2 (D2).** Dadas 6 respuestas `preparando` y luego `listo`, entonces las esperas programadas son 1500, 2250,
+  3375, 5000, 5000 y 5000 ms.
 - **CA3 (R5).** Dado `data-espera-s="10"` y un servidor siempre en `preparando`, cuando la suma de esperas llega a
   10 s, entonces el cliente para, no deja temporizadores y muestra «sigue preparándose».
 - **CA4 (R2).** Sin `data-espera-s`, el presupuesto es 390 s.
@@ -96,10 +103,12 @@
 - **CA6 (R7).** Dada una extracción que termina con `OCUPADO` (o `TIEMPO`), entonces `estado()` devuelve `error`
   con «El lector está ocupado preparando otro tebeo; vuelve a intentarlo.» (o «El archivo tarda demasiado en
   prepararse; vuelve a intentarlo.»).
-- **CA7 (R8).** Dado ese transitorio, cuando se llama a `preparar`, entonces devuelve `preparando` y lanza una
-  extracción nueva; dado un error definitivo (`ILEGIBLE`), `preparar` lo devuelve sin lanzar nada.
-- **CA8 (R9).** Dado un archivo sin páginas, sin error y sin tarea en marcha (p. ej., tras reiniciar el proceso),
-  cuando se consulta el estado, entonces se lanza una extracción; con una tarea en marcha, no se lanza otra.
+- **CA7 (R8).** Dado ese transitorio, `preparar(f, reintentar=True)` devuelve `preparando` y lanza una extracción
+  nueva; `preparar(f)` devuelve el `error` sin lanzar nada. Dado un error definitivo (`ILEGIBLE`), ninguna de las dos
+  lanza nada.
+- **CA8 (R8, R9).** La consulta de estado llama a `preparar(f)` sin `reintentar`, y la página del lector, con
+  `reintentar=True`. Dado un archivo sin páginas, sin error y sin tarea en marcha (p. ej., tras reiniciar el
+  proceso), `preparar(f)` lanza una extracción; con una tarea en marcha, no se lanza otra.
 - **CA9 (R1).** Con `lector_extraccion_timeout_s = 120`, la página de espera lleva `data-espera-s="390"`.
 - **CA10.** En la Pi, abrir por primera vez un número de AIDP que no esté en la caché lo abre sin pulsar
   «Reintentar» (manual).
@@ -117,10 +126,12 @@
 | `test_reintentar_recarga_la_pagina` (sustituye a `test_reintentar_reinicia_un_solo_sondeo`) | ídem | CA5 | vuelve a consultar en vez de recargar |
 | `test_el_sondeo_de_preparando_se_detiene_y_reintenta` (solo cambia lo que hace «Reintentar»: recarga) | ídem | CA5 | `recargas == 0` |
 | `test_ocupado_y_tiempo_quedan_como_error_transitorio_con_su_texto` (parametrizada) | `tests/test_cache_lectura.py` | CA6 | el estado sigue `preparando` |
-| `test_preparar_borra_el_transitorio_y_relanza` | ídem | CA7 | no hay transitorio que borrar |
-| `test_preparar_no_relanza_un_error_definitivo` | ídem | CA7 | — (ya pasa: protege lo de hoy) |
-| `test_estado_relanza_si_no_hay_tarea_ni_paginas` | `tests/test_lector.py` | CA8 | no se lanza nada |
-| `test_estado_no_lanza_otra_si_ya_hay_una_en_marcha` | ídem | CA8 | — (protege R9) |
+| `test_preparar_con_reintentar_borra_el_transitorio_y_relanza` | ídem | CA7 | `preparar` no acepta `reintentar` |
+| `test_preparar_sin_reintentar_devuelve_el_transitorio_sin_lanzar` | ídem | CA7 | el estado sigue `preparando` |
+| `test_preparar_no_relanza_un_error_definitivo` (parametrizada con y sin `reintentar`) | ídem | CA7 | `preparar` no acepta `reintentar` |
+| `test_preparar_relanza_tras_reiniciar_si_no_hay_tarea_ni_paginas` | ídem | CA8 | — (ya pasa; `test_concurrencia_una_sola_extraccion` protege «no otra») |
+| `test_estado_llama_a_preparar_sin_reintentar` (sustituye al doble de `test_estado_rar_listo`) | `tests/test_lector.py` | CA8 | la consulta usa `CACHE.estado` |
+| `test_leer_llama_a_preparar_con_reintentar` | ídem | CA8 | se llama sin `reintentar` |
 | `test_la_espera_lleva_el_presupuesto_del_servidor` | ídem | CA9 | no hay `data-espera-s` |
 
 ### 6.2 Manuales (evidencia PASS/FAIL/NOT RUN en la PR)
