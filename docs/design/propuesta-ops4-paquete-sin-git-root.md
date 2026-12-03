@@ -4,6 +4,9 @@
 > instalación ni activación.** Las cuatro entradas del migrador permanecen
 > bloqueadas por `git_no_acreditado`. Esta propuesta desarrolla la alternativa
 > del paquete ya descrita en `propuesta-ops4-migracion-entre-generaciones.md`.
+> Tras la observación del PO sobre `update.sh`, se estudia también la
+> [alternativa de activación sin migrador](propuesta-ops4-activacion-sin-migrador.md).
+> No se presupone que este paquete vaya a exigirse en la actualización diaria.
 
 ## Objetivo y límites de confianza
 
@@ -32,6 +35,79 @@ dictamen de SecOps ni a la auditoría de las generaciones de origen.
 3. El paquete, la firma y el manifiesto llegan al host por un procedimiento
    operativo separado. La entrega puede ser adversaria: una ruta de entrega o
    un archivo no se convierten en confiables por estar junto a la firma.
+
+## Candidata concreta para revisión, aún no aprobada
+
+La candidata separa expresamente la primera raíz de confianza del paquete de
+una actualización ordinaria:
+
+1. **Bootstrap manual:** un operador autorizado obtiene el verificador y su
+   inventario de hashes SHA-256 por canales independientes previamente
+   identificados en el runbook y aprobados por SecOps; verifica fuera del
+   checkout los bytes exactos y los instala como root en rutas no escribibles
+   por el usuario del repositorio. La clave pública del PO y el catálogo de
+   orígenes forman parte del verificador acreditado. Si falta un canal, una
+   correspondencia o una propiedad de ruta, no hay bootstrap. Esta propuesta
+   no presupone que tales canales o un instalador confiable ya existan.
+2. **Formato:** examinar compatibilidad con manifiesto v2 sin reinterpretarlo:
+   sus hashes son de bytes finales y su perfil y modos son obligatorios; el
+   transporte nuevo es un directorio con los identificadores del catálogo y
+   esos mismos bytes finales. Si la comprobación detecta diferencias
+   semánticas, definir un formato nuevo en vez de aceptar v2 por aproximación.
+3. **Origen:** el verificador acredita cada origen mediante un registro
+   inmutable incluido en la versión revisada del verificador, con catálogo y
+   reglas o plantillas de render **de ese origen**, límites y referencia a su
+   auditoría. La identidad instalada se calcula con las reglas de ese origen y
+   el perfil local, y se revalida bajo ambos cerrojos antes de efectos. Una
+   identidad obtenida del host no añade una entrada al catálogo. La estructura
+   binaria o serializada exacta y sus límites requieren especificación propia.
+4. **Aceptación:** la firma autentica el manifiesto completo, que liga origen,
+   destino, SHA declarado, perfil y hashes finales. El PO firma después de una
+   reproducción independiente que coteja esos hashes con los objetos del
+   commit revisado; esa evidencia se guarda identificada por SHA-256 y se
+   enlaza en el dictamen. Si no puede reproducirse o no identifica las
+   herramientas y sus restricciones, no se firma ni instala.
+5. **Repetición y retroceso:** no se autoriza el downgrade ni una nueva
+   generación por el solo hecho de tener una firma antigua. Una reentrada
+   idéntica puede ser observacional si identidad, registro e instalación
+   coinciden; una transición distinta, incluido un rollback, requiere origen
+   auditado, autorización explícita y protocolo durable. Su política exacta de
+   vigencia, revocación y sustitución de claves sigue pendiente.
+
+Estas decisiones son una candidata para acotar la revisión, no una aprobación
+ni un contrato completo: siguen pendientes el procedimiento reproducible del
+PO, la verificación real del bootstrap, la semántica de crash y las pruebas
+exigidas abajo. En particular, no se atribuye al SHA-1 de Git una garantía
+criptográfica equivalente a los hashes SHA-256 firmados.
+
+### Candidata de canales de bootstrap
+
+Para concretar la separación, se propone que el **canal de distribución** sea
+un archivo de bootstrap y su manifiesto firmado publicados en una release
+concreta de `juanajok/zascarr`, tratada como fuente de bytes no confiables. El
+**canal de anclaje** sería la clave pública del PO verificada presencialmente o
+por otro medio autenticado acordado con el operador, independiente de esa
+release. El operador registra la huella y coteja personalmente la clave antes
+de usarla; la clave que acompañe a la descarga no establece confianza por sí
+misma. La conversación donde se recibió una clave no demuestra por sí sola
+que el operador del host haya completado ese cotejo.
+
+La instalación usaría únicamente herramientas del sistema operativo que el
+operador ya haya acreditado como parte de su base de confianza, ejecutadas
+desde rutas y configuración propiedad de root, para verificar la firma y los
+SHA-256 del inventario completo antes de ejecutar el verificador descargado.
+El inventario debe enumerar los bytes del lector, módulos propios, claves y
+catálogo, y fijar las dependencias externas y configuración permitidas. Hay
+que definir cómo se acreditan también el intérprete, sus imports transitivos y
+las librerías del sistema, sin asumir que todos se cubren por enumerar solo los
+archivos propios. Cualquier falta de identidad, firma, hash o dependencia exige
+rechazar. La ruta de entrega y GitHub no son raíces de confianza.
+
+Esta es una propuesta de canales, no una afirmación de que exista ya una
+release firmada, ni de que el medio alternativo del PO o el entorno del host
+estén acreditados. El runbook debe concretar procedimientos, responsables y
+recuperación del bootstrap interrumpido; SecOps debe revisar las dependencias y
+la separación antes de solicitar aprobación.
 
 ## Recepción privilegiada propuesta
 
@@ -125,3 +201,38 @@ todavía**. La siguiente versión debe resolver, como mínimo:
 Añadir pruebas de sustitución del propio verificador, replay y downgrade,
 origen/render de otra generación, manipulación tras el hash, catálogo histórico
 distinto y fallo en cada frontera. La revisión no es un dictamen del SHA final.
+
+## Segunda revisión preliminar de SecOps
+
+La candidata necesita concretar antes de su aprobación:
+
+1. Los dos canales de bootstrap, sus autoridades, autenticación e
+   independencia; el inventario transitivo del lector, intérprete, librerías y
+   configuración; y cómo se verifican antes de ejecutar nada y se reanuda un
+   bootstrap interrumpido sin utilizar ejecutables del checkout.
+2. Autorizaciones separadas para destino, verificador, reglas, catálogos y
+   claves; versión y política antirretroceso y de revocación del verificador.
+   Firmar un destino no autoriza implícitamente cambiar el verificador o la
+   clave que aceptará destinos futuros.
+3. Orígenes históricos con catálogo, reglas y semántica propias, perfil,
+   archivos, UID/GID, permisos, unidades y rutas. Si un origen histórico no
+   puede representarse, se rechaza; la versión destino no define
+   unilateralmente qué significa reconocer ese origen.
+4. Procedencia y control del perfil local; validación de rutas y grupo,
+   render seguro frente a inyección en systemd, configuración efectiva y
+   revalidación bajo cerrojos.
+5. Política ejecutable de repetición y rollback con evidencia durable que
+   vincule ID y digest, y manejo de las caídas. Una firma válida y una
+   «autorización explícita» sin ese vínculo no acreditan antirreplay.
+6. Lectura acotada del manifiesto y firma antes de autenticar; conservación de
+   los mismos bytes finales en memoria o snapshot root sin alias mutables;
+   tipos, enlaces, permisos, directorios padre, montajes, límites y errores.
+   Una segunda consulta de `stat` no prueba que nadie alterara el contenido.
+7. Evidencia accesible y autenticada que relacione commit, árboles, herramienta
+   de construcción y SHA-256 finales renderizados con los bytes firmados,
+   incluyendo reemplazos, filtros, colisiones y confianza en el checkout.
+
+La evidencia debe incluir bootstrap real, sustitución del verificador,
+permisos e identidad, formatos incompatibles, mutaciones concurrentes,
+revocación, replay/downgrade e interrupciones reales de persistencia. Ninguna
+de estas cuestiones se considera cerrada por listar las tres variables Git.

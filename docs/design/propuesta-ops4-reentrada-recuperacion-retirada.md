@@ -21,6 +21,42 @@ frente a actividad aceptada antes de adquirir los cerrojos. Las condiciones y
 salidas de E4 deben concordar en §§2–4 y en PUB-2; E2/E3 conservan D3 y no
 pueden tratarse como E4.
 
+### Candidata conservadora: E4 sin recuperación automática
+
+Para no inferir lo ocurrido durante la apertura, se propone que E4 siempre
+devuelva `70 intervencion_necesaria`, sin publicar `migrada`, recrear o retirar
+D3 ni modificar D5. Una caída después de retirar D3 puede por tanto exigir
+intervención humana. El procedimiento concreto de esa intervención no queda
+autorizado aquí: debe conservar evidencias y diseñarse y aprobarse aparte.
+
+La clasificación debe validar D5 v2 y comprobar la ausencia real de D3 con
+descriptores y directorios acreditados, bajo ambos cerrojos existentes y
+revalidados. D3 ilegible, enlace, D5 corrupto, IDs contradictorios o cerrojos
+no acreditados no son E4 confirmado: fallan cerrados sin declarar éxito. Hay
+que fijar cómo tomar los cerrojos sin crearlos y sin efectos en esta ruta; si
+no puede hacerse, no se presume la clasificación. Las pruebas deben comprobar
+bytes e inodos de D3/D5, trabajos anteriores y posteriores, D3 reaparecido,
+errores de lectura y sustitución de cerrojos. Este apartado sigue siendo una
+propuesta; no autoriza ejecutar la recuperación.
+
+### Candidata para E2: mismo manifiesto
+
+Sin introducir una transición de destino nueva, se propone exigir el mismo ID
+en D3 y D5, fase y versión admitidas, SHA de destino registrado, digest sobre
+los bytes exactos originales del manifiesto, firma válida y perfil y origen
+auditado correspondientes. La identidad B reconstruida de los bytes finales
+del paquete firmado debe coincidir con D5 antes de M5. Una instalación mixta
+no tiene que coincidir con la identidad del origen para poder recuperarse.
+
+En D5 v2 el campo llamado `sha_origen` guarda el SHA Git candidato; no es la
+identidad A. La identidad A procede del manifiesto autenticado, no de un campo
+de D5 que no existe. Se requiere conservar o volver a proporcionar el
+manifiesto original y decidir la política de revocación y rotación de claves
+entre intento y recuperación. Si faltan esas evidencias, no se aceptará un
+manifiesto diferente y no se producirán efectos. Es necesario revalidar
+cerrojos, barrera systemd efectiva, B1 y quiescencia antes de cada efecto.
+E3 y las transiciones E2→E3→E4 necesitan todavía su propio contrato.
+
 SecOps señala que B1 terminal e inactividad actual no reconstruyen lo que
 ocurrió con D3 ausente: otra actualización pudo terminar y alterar datos
 externos sin cambiar el catálogo. Se necesita evidencia durable de la historia
