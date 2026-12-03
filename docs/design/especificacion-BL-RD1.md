@@ -1,6 +1,6 @@
 # BL-RD1 — Revisar solo las dudas al vincular una carpeta
 
-**Estado:** aprobada por el PO (revisión 2, 2026-11-27; aprobación registrada en la conversación). `BL-RD1` es un identificador local provisional. Las decisiones de producto están confirmadas en [Decisiones aprobadas](#decisiones-aprobadas).
+**Estado:** aprobada por el PO (revisión 2, 2026-11-27; aprobación registrada en la conversación). La revisión 3 (2026-12-03) solo deja escrito lo que la implementación ya hace tras la revisión de código: qué hace Intro en el editor (C3) y la prueba de los enlaces de vuelta del resultado (C1); no cambia ningún criterio aprobado. `BL-RD1` es un identificador local provisional. Las decisiones de producto están confirmadas en [Decisiones aprobadas](#decisiones-aprobadas).
 
 **Dependencia:** el [ADR 0027](../adr/0027-pipeline-ingenieria-local.md) y el [pipeline](../../.agentic/README.md) ya están en `main`; esta especificación no introduce una dependencia de rama.
 
@@ -71,6 +71,8 @@ Rutas (todas las de lectura reutilizan `POST /ui/pendientes/carpetas/asistente/v
 | Elegir / quitar publicación | `POST …/elegir` (vigente) | editor, con el aviso vigente |
 | Confirmar | `POST …/confirmar` (vigente) | resultado (C5) |
 
+**Intro en el editor.** Pulsar Intro en un campo del editor equivale a «Actualizar propuesta» (`vista=resumen`) y nunca a otra acción del formulario: ni «Marcar todos», ni «Desmarcar todos», ni quitar un archivo, ni cambiar de página. Para ello el primer botón de envío del formulario, en el orden del documento, es un «Actualizar propuesta» sin presencia visual ni parada de tabulación; el visible sigue al final.
+
 `vista` ausente o desconocida vale `resumen`. `foco` que no sea el id de un archivo de la página se ignora. El foco usa el atributo `autofocus`, que respetan tanto la carga completa como la sustitución de htmx; no se añade JavaScript.
 
 El editor conserva las acciones actuales: selección individual o en grupo («Marcar todos los que se pueden vincular», «Desmarcar todos»), corrección de número y elección explícita de publicación. En el editor **no hay botón de confirmación ni token**, y su formulario se envía solo con `submit` (se quita `change` del `hx-trigger`): marcar una casilla o escribir un número no cierra el editor. Los recuentos y estados de las filas identifican la última revisión del servidor; se advierte que no reflejan los cambios hasta actualizar y que las casillas muestran la selección actual. Si hay archivos marcables o marcados, ambos controles masivos permanecen disponibles: la selección puede cambiar sin petición y el servidor vuelve a evaluarla al enviarlos. «Actualizar propuesta» devuelve el resumen, que es el único lugar desde el que se confirma.
@@ -136,6 +138,7 @@ Después de aprobar la SPEC: `test:` con el rojo acreditado por el fallo funcion
 | C3 | `test_fallo_al_actualizar_no_deja_confirmar_lo_anterior`: un `/revisar` que falla (grupo desaparecido, cursor inválido) no devuelve token ni formulario de confirmación. |
 | C3 | `test_editor_rutas_vista_y_foco`: `vista=editor` sin `foco`, con `foco` válido (lleva `autofocus` en esa fila) y con `foco` ajeno (se ignora); `vista` desconocida da el resumen; el formulario del editor no lleva `change` en `hx-trigger`. |
 | C3 | `test_revisar_y_actualizar_con_teclado` (navegador, lo ejecuta el operador): orden de foco al abrir una fila, volver al resumen y recibir un fallo de actualización; recuentos anunciados en `role="status"`. Revisar a 360 y 1280 px. |
+| C3 | `test_intro_en_un_numero_actualiza_la_propuesta`: el primer botón de envío del editor es `vista=resumen`, sin parada de tabulación, antes de «Marcar todos», «Quitar» y la paginación. (Revisión 3.) |
 | C4 | `test_carpeta_paginada_no_se_prepara`: 101 archivos, dos con el mismo número en páginas distintas; no hay propuesta, aparece el texto de varias páginas y los marcables salen como «Sin marcar». |
 | C4 | `test_reanudar_y_volver_del_resultado_no_preparan_otra_vez`: con borrador guardado se ofrece «Reanudar revisión» y no se prepara; reanudar conserva la selección parcial y el número corregido; volver del resultado no marca otros archivos. Cubrir también la recuperación de cursor inválido. |
 | C6 | `test_marcar_todos_vive_en_el_servicio_con_su_regla_vigente`: los casos de U20 dan el mismo resultado llamando a `elegibles_para_marcar_todos`; el router ya no define `elegir_para_marcar_todos`. |
@@ -144,6 +147,7 @@ Después de aprobar la SPEC: `test:` con el rojo acreditado por el fallo funcion
 
 | Criterio | Prueba prevista y comprobación |
 |---|---|
+| C1 | `test_los_enlaces_de_vuelta_del_resultado_no_preparan`: ninguna plantilla del resultado (inmediato o guardado) enlaza la revisión con `preparar`. (Revisión 3.) |
 | C4 | `test_marcar_todos_en_pagina_no_firma_filas_de_otra`: con 101 archivos, la acción explícita en la primera página no firma filas de la segunda. |
 | C5 | `test_confirmar_procesa_solo_lo_mostrado_y_explica_los_cambios`: con dos claros y una duda, uno de los claros deja de ser válido antes de confirmar; se vincula solo el otro, el resultado lo explica y no cambian nombres, rutas ni bytes. Reenviar no repite la escritura. |
 | C1–C5 | La suite vigente de U20 y del asistente (`tests/test_asistente_vinculacion*.py`) sigue en verde, salvo las aserciones que esta especificación cambia a propósito (apertura con `preparar=1`, `hx-trigger` del editor), que se listan en la PR con su motivo. |
