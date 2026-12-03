@@ -122,9 +122,8 @@ def test_refrescar_no_toca_clave_ni_activa(tmp_path) -> None:  # RF-4
     r = _ejecutar(tmp_path, "--refrescar", bin_dir=bin_dir)
     assert r.returncode == 0, r.stderr
     assert clave.read_bytes() == contenido and clave.stat().st_ino == inodo
-    llamadas = " | ".join(_llamadas(registro))
-    for prohibida in ("enable", "start zascarr", "restart zascarr"):
-        assert prohibida not in llamadas.replace("try-restart", "try_restart"), llamadas
+    verbos = [linea.split()[0] for linea in _llamadas(registro) if linea.strip()]
+    assert not {"enable", "start", "restart"} & set(verbos), verbos
 
 
 def test_refrescar_recarga_y_reinicia_solo_si_cambia(tmp_path) -> None:  # RF-5

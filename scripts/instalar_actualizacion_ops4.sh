@@ -5,6 +5,8 @@
 # solo con --activar, habilita el socket. No cambia la UI ni la bandera
 # OPS4_ACTUALIZACION_HABILITADA. Con --dry-run no escribe; --quitar retira
 # unidades y binarios, conservando clave/datos salvo --borrar-clave.
+# --refrescar (lo usa update.sh, ADR 0029): si ya está instalado, copia lo que
+# cambió y reinicia el socket solo si estaba activo; si no, solo informa.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -42,7 +44,7 @@ if [[ "${ZASCARR_PRUEBAS:-}" == "1" ]]; then
     DEST_TMPFILES="${OPS4_DEST_TMPFILES:-${DEST_TMPFILES}}"
 fi
 
-DRY_RUN=0; YES=0; ACTIVAR=0; SIN_SYSTEMD=0; QUITAR=0; BORRAR_CLAVE=0
+DRY_RUN=0; YES=0; ACTIVAR=0; SIN_SYSTEMD=0; QUITAR=0; BORRAR_CLAVE=0; REFRESCAR=0
 for arg in "$@"; do
     case "${arg}" in
         --dry-run) DRY_RUN=1 ;;
@@ -51,12 +53,17 @@ for arg in "$@"; do
         --sin-systemd) SIN_SYSTEMD=1 ;;
         --quitar) QUITAR=1 ;;
         --borrar-clave) BORRAR_CLAVE=1 ;;
-        -h|--help) sed -n '2,8p' "$0"; exit 0 ;;
+        --refrescar) REFRESCAR=1 ;;
+        -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
         *) echo "Opción desconocida: ${arg}" >&2; exit 2 ;;
     esac
 done
 if (( BORRAR_CLAVE )) && (( ! QUITAR )); then
     echo "--borrar-clave solo se usa con --quitar." >&2; exit 2
+fi
+if (( REFRESCAR )) && (( QUITAR || ACTIVAR || BORRAR_CLAVE || DRY_RUN )); then
+    echo "--refrescar no se combina con --quitar, --activar, --borrar-clave ni --dry-run." >&2
+    exit 2
 fi
 if (( ! DRY_RUN )) && [[ "${ZASCARR_PRUEBAS:-}" != "1" ]]; then
     [[ "$(id -u)" -eq 0 ]] || { echo "Ejecútalo con sudo." >&2; exit 1; }
@@ -144,6 +151,64 @@ crear_clave() {
     say "Clave de actualización creada."
 }
 
+# Copia `origen` (renderizado si es unidad) solo si difiere del instalado.
+# Devuelve 0 si escribió y 1 si ya estaba igual.
+copiar_si_cambia() {
+    local origen="$1" destino="$2" modo="$3" tmp
+    tmp="$(mktemp)"
+    if [[ "${origen}" == *.service || "${origen}" == *.socket ]]; then
+        sustituir "${origen}" > "${tmp}"
+    else
+        cat "${origen}" > "${tmp}"
+    fi
+    if [[ -f "${destino}" ]] && cmp -s "${tmp}" "${destino}"; then
+        rm -f "${tmp}"; return 1
+    fi
+    install -D -m "${modo}" "${tmp}" "${destino}"
+    rm -f "${tmp}"
+    return 0
+}
+
+# ── --refrescar (ADR 0029): mismo modelo que OPS1 (FR-27). Sin guarda de unidades
+# vivas: puede correr dentro del propio trabajo de actualización, y la exclusión
+# la da el cerrojo de operaciones que ya tiene update.sh. No toca clave ni datos
+# y nunca instala ni activa.
+if (( REFRESCAR )); then
+    if [[ ! -e "${DEST_AUX}" ]]; then
+        say "Puedes activar la actualización desde la interfaz: sudo bash scripts/instalar_actualizacion_ops4.sh"
+        exit 0
+    fi
+    CAMBIO=0
+    copiar_si_cambia "${REPO_DIR}/deploy/ops/zascarr_actualizar_aux.py" "${DEST_AUX}" 0755 && CAMBIO=1
+    copiar_si_cambia "${REPO_DIR}/deploy/ops/estado_actualizar_ops4.py" \
+        "${DEST_LIB}/zascarr-estado-actualizar-ops4" 0755 && CAMBIO=1
+    copiar_si_cambia "${REPO_DIR}/deploy/ops/zascarr_actualizar_entrada.py" \
+        "${DEST_LIB}/zascarr-actualizar-entrada" 0755 && CAMBIO=1
+    copiar_si_cambia "${REPO_DIR}/deploy/ops/reconciliador_reserva_ops4.py" \
+        "${DEST_LIB}/zascarr-reconciliar-reserva-ops4" 0755 && CAMBIO=1
+    for modulo in protocolo_actualizar_v4_ops4.py verificador_autorizacion_ops4.py \
+                  registro_repeticiones_ops4.py admision_ops4.py \
+                  escritor_estado_actualizar_ops4.py; do
+        copiar_si_cambia "${REPO_DIR}/deploy/ops/${modulo}" "${DEST_LIB}/${modulo}" 0644 && CAMBIO=1
+    done
+    for unidad in zascarr-actualizar.socket zascarr-actualizar@.service \
+                  zascarr-actualizar.service zascarr-actualizar-trabajo@.service; do
+        copiar_si_cambia "${REPO_DIR}/deploy/systemd/${unidad}" "${DEST_UNITS}/${unidad}" 0644 && CAMBIO=1
+    done
+    copiar_si_cambia "${REPO_DIR}/deploy/systemd/zascarr-ops.tmpfiles.conf" \
+        "${DEST_TMPFILES}/zascarr-ops.conf" 0644 && CAMBIO=1
+    if (( ! CAMBIO )); then
+        say "Sin cambios: la actualización desde la interfaz ya estaba al día."
+        exit 0
+    fi
+    if (( ! SIN_SYSTEMD )); then
+        systemctl daemon-reload
+        systemctl try-restart zascarr-actualizar.socket
+    fi
+    say "OPS4 actualizado: ficheros copiados del repositorio."
+    exit 0
+fi
+
 # La retirada tampoco puede ejecutarse con unidades o trabajos vivos.
 if (( ! DRY_RUN && ! SIN_SYSTEMD )); then
     if ! command -v systemctl >/dev/null 2>&1; then
@@ -194,7 +259,7 @@ fi
 
 # La sustitución de unidades con trabajos vivos no es segura. Se exige una
 # consulta correcta a systemd y cero unidades/jobs de OPS4; en caso de duda,
-# no se escribe nada. Es un prototipo: la migración sigue pendiente.
+# no se escribe nada. Las actualizaciones posteriores usan --refrescar (ADR 0029).
 if (( ! DRY_RUN && ! SIN_SYSTEMD )); then
     if ! command -v systemctl >/dev/null 2>&1; then
         echo "No se pudo consultar systemd; no se instala nada." >&2; exit 1

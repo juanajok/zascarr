@@ -234,6 +234,10 @@ podar_refs_huerfanas "${UPDATE_REF}"
 # Informativo: un fallo aquí nunca estropea una actualización ya hecha.
 bash "${SCRIPT_DIR}/instalar_ops.sh" --refrescar || warn "No se pudo refrescar «Hacer una copia ahora» (la actualización sigue válida)."
 
+# ── 10. Actualizar desde la interfaz (OPS4, ADR 0029): mismo modelo que el paso 9 ───────────────────
+# Si ya estaba instalado, copia lo que cambió; si no, solo informa. Nunca lo activa.
+bash "${SCRIPT_DIR}/instalar_actualizacion_ops4.sh" --refrescar || warn "No se pudo refrescar la actualización desde la interfaz (la actualización sigue válida)."
+
 echo -e "\n${B}====================================${N}"
 echo -e "${G}${B}  Actualización completada${N}"
 echo -e "${B}====================================${N}\n"
