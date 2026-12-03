@@ -2,6 +2,9 @@
 
 > **Estado: APROBADA por el PO el 2026-12-03** con todas las propuestas de §6 (tanda 1 del
 > benchmark de YACReader). Siguiente paso: pruebas en rojo (SDD + TDD, CLAUDE.md §9).
+> **Revisión R1 (2026-12-03), aprobada por el PO el mismo día:** en la verificación con la app real
+> el aviso de valor no válido solo llegaba a `#lector-resultado` (`.sr`, invisible). Ahora se ve:
+> sustituye el texto de ayuda del campo y el campo lleva `aria-invalid="true"` (§2, R-2, CA-3, CA-7).
 > **Base contrastada:** `origin/main` `d9a0d030` (2026-12-03), rama `feat/lecux10-ir-a-pagina`.
 > **Tarjeta:** [#1378](https://github.com/juanajok/zascarr/issues/1378). **Origen:** idea V4 de
 > [`benchmark-yacreader-2026-12-02.md`](benchmark-yacreader-2026-12-02.md) §4.2.
@@ -40,6 +43,9 @@ En «Opciones», después del grupo de modos:
   BL-LECUX7), se cierra el menú y el foco vuelve a la zona de lectura.
 - Valor vacío, no entero o fuera de rango: no se cambia de página, el menú sigue abierto, el
   foco sigue en el campo y se anuncia el mensaje de error. No se corrige el valor en silencio.
+- **R1:** el mismo mensaje se **ve**: sustituye el texto de `#lector-ir-ayuda` y el campo lleva
+  `aria-invalid="true"` (la ayuda ya está en su `aria-describedby`). Al volver a escribir en el
+  campo, o tras un salto válido, la ayuda vuelve a «De 1 a N.» y se quita `aria-invalid`.
 - Al abrir «Opciones», el campo muestra la página actual (la primera de la vista en «Doble»).
 - Teclado: el campo es `input`, así que flechas, Inicio y Fin son suyos (UATP-09, BL-LECUX8);
   Intro envía el formulario.
@@ -49,8 +55,11 @@ En «Opciones», después del grupo de modos:
 
 - **R-1** CUANDO se envía un entero entre 1 y `total`, el lector irá a esa página, cerrará el
   menú y devolverá el foco a la zona de lectura.
-- **R-2** SI el valor no es un entero entre 1 y `total`, ENTONCES no cambia de página y se
-  anuncia «Escribe un número de página entre 1 y N.».
+- **R-2** SI el valor no es un entero entre 1 y `total`, ENTONCES no cambia de página, se
+  anuncia «Escribe un número de página entre 1 y N.» y ese mismo texto se ve en la ayuda del
+  campo, que queda marcado `aria-invalid="true"` (R1).
+- **R-6** CUANDO se vuelve a escribir en el campo, la ayuda vuelve a «De 1 a N.» y se quita
+  `aria-invalid` (R1).
 - **R-3** CUANDO se abre «Opciones», el campo mostrará la página actual.
 - **R-4** El envío no recarga la página (`preventDefault`) ni hace peticiones salvo el
   guardado de progreso de `ir()`.
@@ -62,11 +71,12 @@ En «Opciones», después del grupo de modos:
 |---|---|---|---|
 | CA-1 | «Pantalla», pág. 3 de 20 | Escribe 15 e Intro | Pág. 15, menú cerrado, foco en el lienzo, un `POST` de progreso con 15 |
 | CA-2 | «Doble», portada en la 1, sin apaisadas | Va a la 7 | Vista 6+7 |
-| CA-3 | Pág. 3 | Envía 0, 21, «abc» o vacío | Sigue en la 3, menú abierto, mensaje de error anunciado |
+| CA-3 | Pág. 3 | Envía 0, 21, «abc» o vacío | Sigue en la 3, menú abierto, mensaje de error anunciado **y visible en la ayuda**, campo `aria-invalid="true"` |
 | CA-4 | Pág. 9 | Abre «Opciones» | El campo vale 9 |
 | CA-5 | Pág. 3 | Envía 3 | Sin cambio ni `POST`; el menú se cierra |
 | CA-6 | La plantilla | Se pinta | Etiqueta asociada al campo, `min`/`max` correctos, textos de §2 |
-| CA-7 | Regresión | Suite del lector | Verde |
+| CA-7 | Tras un error | Vuelve a escribir en el campo | Ayuda «De 1 a N.», sin `aria-invalid` (R1) |
+| CA-8 | Regresión | Suite del lector | Verde |
 
 ## 5. Pruebas
 
@@ -78,6 +88,7 @@ En «Opciones», después del grupo de modos:
 | `test_ir_a_pagina_muestra_la_actual_al_abrir_opciones` | `test_lector_js.py` | CA-4 |
 | `test_ir_a_la_misma_pagina_no_guarda` | `test_lector_js.py` | CA-5 |
 | `test_lector_tiene_el_formulario_ir_a_pagina` | `test_lector.py` | CA-6 |
+| `test_ir_a_pagina_error_visible_se_limpia_al_escribir` (R1) | `test_lector_js.py` | CA-3, CA-7 |
 
 **Rojo esperado:** todas fallan hoy (no existe el formulario). CSS: el texto de ayuda usa
 `.caption` (14 px, `test_web_css_contraste`).
