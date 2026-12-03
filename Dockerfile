@@ -37,8 +37,22 @@ FROM python:3.11-slim-trixie AS runtime
 ARG ZASCARR_BUILD_SHA=""
 ENV BUILD_SHA=${ZASCARR_BUILD_SHA}
 
+# BL-LEC7 (ADR 0029): libarchive viene de Debian forky (CVE-2026-14164 corregida; trixie la deja `no-dsa`). Las
+# preferencias dejan forky a prioridad 1 salvo `libarchive13t64`, `libarchive-tools` y `libxml2-16` (990). La
+# construcción FALLA si libarchive es menor que 3.8.11-1 (D2: mínima, no exacta) o si queda instalado de forky
+# cualquier otro paquete (D1). `apt list` nombra forky por su archivo, «testing»; un paquete que también está en
+# trixie con la misma versión sale «stable,testing» y no cuenta.
+COPY docker/apt/forky.sources /etc/apt/sources.list.d/forky.sources
+COPY docker/apt/forky-libarchive.pref /etc/apt/preferences.d/forky-libarchive.pref
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libpq5 libxml2 libxslt1.1 tini unar libarchive-tools \
+    && dpkg --compare-versions "$(dpkg-query -W -f '${Version}' libarchive13t64)" ge 3.8.11-1 \
+    && dpkg --compare-versions "$(dpkg-query -W -f '${Version}' libarchive-tools)" ge 3.8.11-1 \
+    && DE_FORKY_ESPERADO="libarchive-tools libarchive13t64 libxml2-16" \
+    && DE_FORKY="$(apt list --installed 2>/dev/null | awk -F'[/ ]' '$2 == "testing,now" {print $1}' | sort | xargs)" \
+    && if [ "${DE_FORKY}" != "${DE_FORKY_ESPERADO}" ]; then \
+           echo "BL-LEC7: de forky se esperaba «${DE_FORKY_ESPERADO}» y hay «${DE_FORKY}»" >&2; exit 1; \
+       fi \
     && rm -rf /var/lib/apt/lists/* \
     && rm -f /usr/bin/bsdcat /usr/bin/bsdcpio /usr/bin/bsdunzip
 # BL-LEC6 (ADR 0028): `bsdtar` (libarchive-tools) es el segundo lector de RAR, solo cuando `unar` no puede

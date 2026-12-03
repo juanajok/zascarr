@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -43,19 +44,31 @@ HERRAMIENTAS_QUE_NO_DEBEN_ESTAR = (
 )
 #: Excepciones de RUNTIME que sí deben seguir: GNUstep y sus dependencias inmediatas.
 HERRAMIENTAS_QUE_DEBEN_ESTAR = ("dpkg-architecture", "perl", "dpkg", "lsar", "unar", "bsdtar")
-#: BL-LEC6: versión de libarchive medida con AIDP 18 y 23 y los fixtures (ADR 0028). Si cambia, repasar el
-#: *tracker* de libarchive y volver a medir antes de aceptarla.
-VERSION_BSDTAR = "bsdtar 3.7.4"
-#: BL-LEC6 rev. 2 (R17, I3 de SecOps): revisión EXACTA de Debian. La tabla de CVE del ADR 0028 vale para esta; otra
-#: (también la que corrija CVE-2026-14164) exige repasarla y decidir si el interruptor cambia de valor por defecto.
-REVISION_LIBARCHIVE = "3.7.4-4+deb13u1"
+#: BL-LEC7 (ADR 0029, D2): versión MÍNIMA de libarchive (forky), la medida con AIDP 18–21 y los fixtures. Una mayor
+#: pasa: así llegan sus correcciones al reconstruir; una menor (p. ej. la de trixie, con CVE-2026-14164) es rojo.
+VERSION_MINIMA_LIBARCHIVE = "3.8.11-1"
+VERSION_MINIMA_BSDTAR = (3, 8, 11)
 PAQUETES_LIBARCHIVE = ("libarchive-tools", "libarchive13t64")
 
 
+def _version_ge(version: str, minima: str) -> bool:
+    """Comparación de versiones de Debian con `dpkg --compare-versions` (la misma que usa el Dockerfile)."""
+    return subprocess.run(["dpkg", "--compare-versions", version, "ge", minima], check=False).returncode == 0
+
+
 def problemas_de_libarchive(versiones: dict[str, str]) -> list[str]:
-    """`versiones` = {paquete: versión de dpkg}. Rojo si falta un paquete o su revisión no es la medida."""
-    return [f"{paquete}: {versiones.get(paquete)!r}, se esperaba {REVISION_LIBARCHIVE!r} (repasar el ADR 0028)"
-            for paquete in PAQUETES_LIBARCHIVE if versiones.get(paquete) != REVISION_LIBARCHIVE]
+    """`versiones` = {paquete: versión de dpkg}. Rojo si falta un paquete o es menor que la mínima."""
+    return [f"{paquete}: {versiones.get(paquete)!r}, se esperaba ≥ {VERSION_MINIMA_LIBARCHIVE!r} (ADR 0029)"
+            for paquete in PAQUETES_LIBARCHIVE
+            if versiones.get(paquete) is None or not _version_ge(versiones[paquete], VERSION_MINIMA_LIBARCHIVE)]
+
+
+def problemas_de_bsdtar(version: str) -> list[str]:
+    """`bsdtar --version` («bsdtar 3.8.11 - libarchive 3.8.11 …»): rojo si no es ≥ la mínima."""
+    m = re.match(r"bsdtar (\d+)\.(\d+)\.(\d+)", version)
+    if m and tuple(int(x) for x in m.groups()) >= VERSION_MINIMA_BSDTAR:
+        return []
+    return [f"bsdtar no es ≥ {'.'.join(map(str, VERSION_MINIMA_BSDTAR))} (ADR 0029): {version!r}"]
 
 
 @contextlib.contextmanager
@@ -78,14 +91,22 @@ def _unar_que_falla():
 
 
 @contextlib.contextmanager
-def _libarchive_encendido():
+def _libarchive(encendido: bool):
     ajustes = get_settings()
     antes = ajustes.lector_rar_libarchive_enabled
-    ajustes.lector_rar_libarchive_enabled = True
+    ajustes.lector_rar_libarchive_enabled = encendido
     try:
         yield
     finally:
         ajustes.lector_rar_libarchive_enabled = antes
+
+
+def _libarchive_encendido():
+    return _libarchive(True)
+
+
+def _libarchive_apagado():
+    return _libarchive(False)
 
 
 
@@ -119,8 +140,7 @@ def main() -> int:
     problemas += problemas_de_libarchive(versiones)
     version_bsdtar = _salida("bsdtar", "--version")
     print("bsdtar:", version_bsdtar)
-    if not version_bsdtar.startswith(VERSION_BSDTAR):
-        problemas.append(f"bsdtar no es la versión medida ({VERSION_BSDTAR}): {version_bsdtar!r}")
+    problemas += problemas_de_bsdtar(version_bsdtar)
 
     # #530 C2/R1: `lsar`/`unar` (GNUstep) invocan `dpkg-architecture` en runtime para DEB_HOST_MULTIARCH;
     # sin él abortan (SIGABRT) y el lector entero deja de funcionar. Y es un script Perl. La limpieza
@@ -150,23 +170,23 @@ def main() -> int:
                 print(f"{nombre}: portada de {len(jpeg)} B")
             except ErrorRar as exc:
                 problemas.append(f"{nombre}: no se leyó ({exc.motivo.value})")
-        # BL-LEC6 (ADR 0028): `unar` sigue sin extraer el RAR 5 sólido. Rev. 2 (R16, R17): con el valor por defecto
-        # el segundo lector está apagado y sale `ilegible`; encendido, lo lee `bsdtar`.
-        if get_settings().lector_rar_libarchive_enabled:
-            problemas.append("el segundo lector está ENCENDIDO por defecto en esta imagen (ADR 0028: apagado)")
+        # BL-LEC6 (ADR 0028): `unar` sigue sin extraer el RAR 5 sólido. BL-LEC7 (R8, ADR 0029): con el valor por
+        # defecto el segundo lector está ENCENDIDO y lo lee `bsdtar`; apagado a propósito, sale `ilegible`.
+        if not get_settings().lector_rar_libarchive_enabled:
+            problemas.append("el segundo lector está APAGADO por defecto en esta imagen (ADR 0029: encendido)")
         try:
-            portada_de_rar(FIXTURES / "solido_rar5.cbr", covers, ancho=600)
-            problemas.append("solido_rar5.cbr: se leyó con el interruptor por defecto (debía dar ilegible)")
+            jpeg, _ = portada_de_rar(FIXTURES / "solido_rar5.cbr", covers, ancho=600)
+            print(f"solido_rar5.cbr por defecto: portada de {len(jpeg)} B (segundo lector)")
         except ErrorRar as exc:
-            print(f"solido_rar5.cbr por defecto: {exc.motivo.value} (esperado ilegible)")
-            if exc.motivo is not MotivoRar.ILEGIBLE:
-                problemas.append(f"solido_rar5.cbr por defecto: {exc.motivo.value}, se esperaba ilegible")
-        with _libarchive_encendido():
+            problemas.append(f"solido_rar5.cbr: no se leyó con el valor por defecto ({exc.motivo.value})")
+        with _libarchive_apagado():
             try:
-                jpeg, _ = portada_de_rar(FIXTURES / "solido_rar5.cbr", covers / "encendido", ancho=600)
-                print(f"solido_rar5.cbr encendido: portada de {len(jpeg)} B (segundo lector)")
+                portada_de_rar(FIXTURES / "solido_rar5.cbr", covers / "apagado", ancho=600)
+                problemas.append("solido_rar5.cbr: se leyó con el interruptor apagado (debía dar ilegible)")
             except ErrorRar as exc:
-                problemas.append(f"solido_rar5.cbr: no se leyó con el segundo lector ({exc.motivo.value})")
+                print(f"solido_rar5.cbr apagado: {exc.motivo.value} (esperado ilegible)")
+                if exc.motivo is not MotivoRar.ILEGIBLE:
+                    problemas.append(f"solido_rar5.cbr apagado: {exc.motivo.value}, se esperaba ilegible")
     # N-1 (SecOps): los seis RAR hostiles con el unar de ESTA imagen y como este usuario, con el mismo criterio que
     # `tests/test_lector_rar_real.py::test_rar_real_hostil_…`: nada fuera del temporal, el temporal se borra, ningún
     # nombre en el mensaje y solo `ErrorRar` como fallo.
