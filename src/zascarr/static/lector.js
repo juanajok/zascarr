@@ -150,7 +150,10 @@
   let ruedaAcumulada = 0;
   let ruedaUltimoPaso = -Infinity;
 
+  // BL-LECUX12: los ajustes de imagen se guardan por serie; la clave general queda como valor
+  // heredado para las series que aún no tienen los suyos y ya no se escribe.
   const IMAGEN_KEY = "zascarr.lector.imagen";
+  const IMAGEN_SERIE_KEY = raiz.dataset.serie ? `${IMAGEN_KEY}.serie.${raiz.dataset.serie}` : IMAGEN_KEY;
   const ajustesImagen = { brillo: 0, contraste: 0, sepia: false, invertir: false };
   const numeroAcotado = (valor) => {
     const n = Number.parseInt(valor, 10);
@@ -158,7 +161,8 @@
   };
   const cargarImagen = () => {
     try {
-      const guardado = JSON.parse(window.localStorage.getItem(IMAGEN_KEY) || "null");
+      const guardado = JSON.parse(window.localStorage.getItem(IMAGEN_SERIE_KEY)
+        || window.localStorage.getItem(IMAGEN_KEY) || "null");
       if (guardado && typeof guardado === "object") {
         ajustesImagen.brillo = numeroAcotado(guardado.brillo);
         ajustesImagen.contraste = numeroAcotado(guardado.contraste);
@@ -185,7 +189,7 @@
     if (contrasteValor) contrasteValor.textContent = String(ajustesImagen.contraste);
   };
   const guardarImagen = () => {
-    try { window.localStorage.setItem(IMAGEN_KEY, JSON.stringify(ajustesImagen)); } catch (_) { /* igual */ }
+    try { window.localStorage.setItem(IMAGEN_SERIE_KEY, JSON.stringify(ajustesImagen)); } catch (_) { /* igual */ }
   };
   const cambiarImagen = (cambio) => {
     Object.assign(ajustesImagen, cambio);
@@ -634,7 +638,10 @@
   if (resetImagen) resetImagen.addEventListener("click", () => {
     ajustesImagen.brillo = 0; ajustesImagen.contraste = 0; ajustesImagen.sepia = false; ajustesImagen.invertir = false;
     aplicarImagen();
-    try { window.localStorage.removeItem(IMAGEN_KEY); } catch (_) { /* igual */ }
+    // Por serie se guardan los neutros (si no, volvería el ajuste general heredado); sin serie,
+    // como antes, se borra la clave general.
+    if (IMAGEN_SERIE_KEY !== IMAGEN_KEY) guardarImagen();
+    else try { window.localStorage.removeItem(IMAGEN_KEY); } catch (_) { /* igual */ }
   });
   aplicarImagen();
   const acotarPan = () => {
