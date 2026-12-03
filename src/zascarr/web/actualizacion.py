@@ -29,7 +29,7 @@ router = APIRouter(tags=["ui"])
 templates = crear_templates()
 
 _ESTADOS = {
-    EstadoActualizacion.ACEPTADA: "El host ha aceptado la solicitud.",
+    EstadoActualizacion.ACEPTADA: "El equipo donde corre ZascArr ha aceptado la solicitud.",
     EstadoActualizacion.EN_CURSO: "La actualización está en curso.",
     EstadoActualizacion.HECHA: "La actualización ha terminado.",
     EstadoActualizacion.FALLIDA: "La actualización ha fallado.",
@@ -50,11 +50,11 @@ _MENSAJES = {
     ResultadoSolicitudV4.RECHAZADA: "La solicitud fue rechazada. No se ha actualizado nada.",
     ResultadoSolicitudV4.INCIERTA: (
         "No se pudo confirmar el resultado. No vuelvas a intentarlo: "
-        "revisa el estado del host antes de actuar."
+        "revisa el equipo donde corre ZascArr antes de actuar."
     ),
     ResultadoSolicitudV4.RESPUESTA_INVALIDA: (
         "No se pudo confirmar el resultado. La actualización podría haber empezado. "
-        "No vuelvas a intentarlo: revisa el estado del host antes de actuar."
+        "No vuelvas a intentarlo: revisa el equipo donde corre ZascArr antes de actuar."
     ),
 }
 
@@ -117,13 +117,13 @@ async def actualizar(
         if estado is EstadoActualizacion.FALLIDA:
             tipo = "warn"
             mensaje = (
-                "La actualización no terminó bien. Revisa el estado del host "
+                "La actualización no terminó bien. Revisa el equipo donde corre ZascArr "
                 "antes de reintentar."
             )
         elif estado is EstadoActualizacion.INCIERTA:
             tipo = "warn"
             mensaje = (
                 "No se pudo confirmar el resultado. No vuelvas a intentarlo: "
-                "revisa el estado del host antes de actuar."
+                "revisa el equipo donde corre ZascArr antes de actuar."
             )
     return _respuesta(request, mensaje, tipo, 200, estado_texto=estado_texto)

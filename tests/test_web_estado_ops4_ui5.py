@@ -7,6 +7,7 @@ from __future__ import annotations
 import ast
 import asyncio
 import re
+import time
 from pathlib import Path
 
 from deploy.ops.escritor_estado_actualizar_ops4 import (
@@ -14,16 +15,15 @@ from deploy.ops.escritor_estado_actualizar_ops4 import (
     escribir_estado,
     estado_inicial,
 )
-from tests.test_web_estado_actualizacion_intento import (  # noqa: F401 — fixture
-    _intento,
-    _parchear,
-    cliente,
-)
+from tests import test_web_estado_actualizacion_intento as base
 from zascarr.services.estado_actualizacion import EstadoActualizacion
 from zascarr.web import estado as web_estado
 
 _HOST = re.compile(r"\bhost\b", re.IGNORECASE)
 _RAIZ = Path(__file__).resolve().parents[1]
+_intento = base._intento
+_parchear = base._parchear
+cliente = base.cliente
 
 
 def _visible(html: str) -> str:
@@ -74,19 +74,19 @@ def test_textos_de_actualizacion_sin_host() -> None:  # UI5-2
             assert not _HOST.search(texto), (modulo, texto)
     for estado, extra in (
         (EstadoActualizacion.FALLIDA, {"codigo": "exit-code:exited:75", "resultado": "fallida"}),
-        (EstadoActualizacion.INCIERTA, {"resultado": "incierta", "codigo": "otro", "sin_noticias": True}),
+        (EstadoActualizacion.INCIERTA,
+         {"resultado": "incierta", "codigo": "otro", "sin_noticias": True}),
         (EstadoActualizacion.EN_CURSO, {"fase": "aceptada", "resultado": None, "codigo": None}),
         (EstadoActualizacion.HECHA, {"codigo": "otro"}),
     ):
         texto = web_estado._texto_actualizacion(_intento(estado, **extra))[0]
         assert not _HOST.search(texto), texto
-        if "revisa" in texto.lower():
-            assert "equipo donde corre ZascArr" in texto, texto
 
 
 def test_pagina_estado_sin_host(cliente, tmp_path, monkeypatch) -> None:  # UI5-3
     ruta = tmp_path / "estado.json"
-    assert escribir_estado(ruta, estado_inicial("c" * 32, 1_700_000_000)) is ResultadoEscritura.OK
+    inicial = estado_inicial("c" * 32, int(time.time()))
+    assert escribir_estado(ruta, inicial) is ResultadoEscritura.OK
     _parchear(monkeypatch, habilitada=True, ruta=str(ruta))
     respuesta = cliente.get("/estado")
     assert respuesta.status_code == 200

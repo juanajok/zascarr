@@ -14,7 +14,7 @@
   <h2 id="actualizacion-titulo" class="seccion">Actualizar ZascArr</h2>
   {% if actualizacion_habilitada and auth_activo() %}
   <form method="post" action="/ui/actualizar">
-    <p>Se comprobará tu contraseña actual y se pedirá al host que prepare la actualización. No se instala nada hasta que el host la acepte.</p>
+    <p>Se comprobará tu contraseña actual y se pedirá al equipo donde corre ZascArr que prepare la actualización. No se instala nada hasta que el equipo la acepte.</p>
     <label for="actualizacion-contrasena">Contraseña actual</label>
     <input id="actualizacion-contrasena" type="password" name="contrasena" required maxlength="512" autocomplete="current-password">
     <label><input type="checkbox" name="entiendo" value="si" required> Entiendo que la actualización modificará el código y la base de datos.</label>

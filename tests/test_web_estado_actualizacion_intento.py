@@ -53,7 +53,7 @@ def test_textos_cerrados_sin_id_ni_rutas() -> None:
         EstadoActualizacion.FALLIDA, codigo="exit-code:exited:75",
         resultado="fallida", sha_actual=None,
     ))[0]
-    assert "estaba ocupado" in fallida and "Revisa el estado del host" in fallida
+    assert "estaba ocupado" in fallida and "Revisa el equipo donde corre ZascArr" in fallida
     reconciliada = web_estado._texto_actualizacion(_intento(
         EstadoActualizacion.FALLIDA, codigo="reconciliada", resultado="fallida",
     ))[0]
