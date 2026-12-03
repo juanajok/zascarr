@@ -174,19 +174,26 @@ artefactos_ops4() {
 }
 
 # Sustituye `destino` por el fichero ya preparado si su contenido difiere, de
-# forma atómica: temporal en el mismo directorio y `mv -f` (rename). Devuelve 0
-# si escribió y 1 si ya estaba igual. No usa `install`, que borra y recrea.
+# forma atómica: temporal en el mismo directorio y `mv -f` (rename). No usa
+# `install`, que borra y recrea. Devuelve 0 si escribió, 1 si ya estaba igual y
+# 2 si falló algún paso (disco lleno…): entonces borra el temporal y deja el
+# destino como estaba. Cada paso se comprueba a mano porque la función se llama
+# dentro de un `if`, donde `set -e` no actúa (dictamen SecOps, H5).
 copiar_si_cambia() {
     local preparado="$1" destino="$2" modo="$3" directorio tmp
     if [[ -f "${destino}" ]] && cmp -s "${preparado}" "${destino}"; then
         return 1
     fi
     directorio="$(dirname "${destino}")"
-    mkdir -p "${directorio}"
-    tmp="$(mktemp "${directorio}/.$(basename "${destino}").XXXXXX")"
-    cat "${preparado}" > "${tmp}"
-    chmod "${modo}" "${tmp}"
-    mv -f "${tmp}" "${destino}"
+    mkdir -p "${directorio}" || return 2
+    tmp="$(mktemp "${directorio}/.$(basename "${destino}").XXXXXX")" || return 2
+    if ! cat "${preparado}" > "${tmp}" \
+        || ! cmp -s "${preparado}" "${tmp}" \
+        || ! chmod "${modo}" "${tmp}" \
+        || ! mv -f "${tmp}" "${destino}"; then
+        rm -f "${tmp}"
+        return 2
+    fi
     return 0
 }
 
@@ -220,7 +227,14 @@ if (( REFRESCAR )); then
     n=0
     while IFS='|' read -r origen destino modo; do
         n=$((n + 1))
-        if copiar_si_cambia "${PREPARACION}/${n}" "${destino}" "${modo}"; then CAMBIO=1; fi
+        resultado=0
+        copiar_si_cambia "${PREPARACION}/${n}" "${destino}" "${modo}" || resultado=$?
+        case "${resultado}" in
+            0) CAMBIO=1 ;;
+            1) ;;
+            *) echo "El refresco se detuvo: no se pudo escribir ${destino} (¿disco lleno?). No se ha recargado systemd; vuelve a ejecutarlo cuando haya espacio." >&2
+               exit 1 ;;
+        esac
     done < <(artefactos_ops4)
     if (( ! CAMBIO )); then
         say "Sin cambios: la actualización desde la interfaz ya estaba al día."
