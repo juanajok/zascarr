@@ -1156,12 +1156,23 @@ imagen.src = "/p/" + pagina;
 function Image() { const e = new E("precarga"); e.cargable = true; e.precarga = true; return e; }
 const almacen = { getItem: (k) => (k === "zascarr.lector.modo" ? (op.modo || "doble") : null),
                   setItem: () => {}, removeItem: () => {} };
+const respuestas = [...(op.respuestas || [])];
+const ventana = { localStorage: almacen, location: { assign: () => {} }, listeners: {},
+  addEventListener: (t, f) => { (ventana.listeners[t] ||= []).push(f); } };
+doc.visibilityState = "visible";
 const sandbox = {
   document: doc, Image,
-  window: { localStorage: almacen, location: { assign: () => {} }, addEventListener: () => {} },
+  window: ventana,
   URLSearchParams,
+  // BL-LECUX9: cada `POST` de progreso anota su cuerpo y si lleva `keepalive`; `op.respuestas` dice,
+  // en orden, cómo contesta el servidor («ok», «falla» o «pendiente», que nunca responde).
   fetch: (url, init) => {
-    if (url === "/prog") posts.push(Object.fromEntries(new URLSearchParams(String(init?.body || ""))));
+    if (url !== "/prog") return Promise.resolve({ ok: true });
+    posts.push({ ...Object.fromEntries(new URLSearchParams(String(init?.body || ""))),
+      keepalive: init?.keepalive === true });
+    const respuesta = respuestas.length ? respuestas.shift() : "ok";
+    if (respuesta === "falla") return Promise.reject(new Error("red"));
+    if (respuesta === "pendiente") return new Promise(() => {});
     return Promise.resolve({ ok: true });
   },
   HTMLInputElement: function () {}, HTMLTextAreaElement: function () {}, console,
@@ -1217,14 +1228,33 @@ const acciones = {
   // Un `load` repetido de la página A ya cargada (el navegador lo emite, p. ej., al reasignar).
   recargar: () => { cargar(imagen); },
   abrirMenu: () => (get("lector-menu-boton").listeners.click || []).forEach((f) => f({})),
+  escribirIr: () => (get("lector-ir-numero").listeners.input || []).forEach((f) => f({})),
+  ocultar: () => {
+    doc.visibilityState = "hidden";
+    (doc.listeners.visibilitychange || []).forEach((f) => f({}));
+  },
+  descargar: () => (ventana.listeners.pagehide || []).forEach((f) => f({})),
 };
 // Una acción también puede ser `{tecla, foco}`: la tecla con el foco en ese elemento.
+// BL-LECUX10: `{ir: "15"}` escribe ese valor en «Ir a la página» y envía el formulario.
+const campoIr = get("lector-ir-numero");
+campoIr.focus = () => { doc.activeElement = campoIr; };
 const ejecutar = (accion) => {
   if (typeof accion === "string") { interceptada = false; acciones[accion](); return; }
+  if (accion.ir !== undefined) {
+    interceptada = false;
+    campoIr.value = accion.ir;
+    doc.activeElement = campoIr;
+    (get("lector-ir").listeners.submit || []).forEach((f) => f({
+      target: get("lector-ir"), preventDefault: () => { interceptada = true; } }));
+    return;
+  }
   tecla(accion.tecla, focos[accion.foco] || get(accion.foco));
 };
 const traza = [];
+(async () => {
 for (const nombre of ["nada", ...(op.acciones || [])]) {
+  await new Promise((r) => setImmediate(r));  // deja contestar a los `fetch` ya resueltos
   const antesPosts = posts.length;
   const vistas = [];
   ejecutar(nombre);
@@ -1233,10 +1263,14 @@ for (const nombre of ["nada", ...(op.acciones || [])]) {
   const { eventos, bucle } = drenar(vistas);
   traza.push({ accion: nombre, vista: vista(), vistas, eventos, bucle, interceptada: intercepto,
     menuAbierto: get("lector-menu").hidden === false,
+    focoEnLienzo: doc.activeElement === lienzo, valorIr: campoIr.value,
+    anuncio: get("lector-resultado").textContent,
+    ayudaIr: get("lector-ir-ayuda").textContent, campoInvalido: campoIr.attrs["aria-invalid"] ?? null,
     pagina: root.dataset.pagina, contador: get("lector-contador").textContent,
     fin: get("fin").hidden === false, posts: posts.slice(antesPosts) });
 }
 process.stdout.write(JSON.stringify(traza));
+})();
 '''
 
 
@@ -1405,7 +1439,7 @@ def test_doble_pagina_repintar_no_guarda_progreso(tmp_path):
     """CA-13: el re-pintado de CA-6 no envía progreso; el avance, uno, con la página pedida."""
     traza = _doble(tmp_path, total=10, apaisadas=[7], precargaSinCarga=True, acciones=["avanzar"] * 4)
     assert traza[0]["posts"] == []
-    assert traza[3]["posts"] == [{"pagina": "6"}]
+    assert [p["pagina"] for p in traza[3]["posts"]] == ["6"]  # BL-LECUX9 añade `keepalive` al registro
 
 
 @requiere_node
@@ -1496,3 +1530,100 @@ def test_inicio_en_la_barra_con_sentido_rtl_va_a_la_primera(tmp_path):
     """CA-9: el sentido no cambia Inicio: va a la página 1."""
     traza = _barra(tmp_path, {"tecla": "Home", "foco": "lector-menu-boton"}, sentido="rtl")
     assert traza[1]["pagina"] == "1"
+
+
+# --- BL-LECUX10: ir a una página por su número (especificacion-BL-LECUX10-ir-a-pagina.md)
+
+@requiere_node
+def test_ir_a_pagina_salta_y_cierra_el_menu(tmp_path):
+    """CA-1: un número válido salta, cierra «Opciones», devuelve el foco y guarda el progreso."""
+    traza = _doble(tmp_path, modo="pantalla", total=20, pagina=3, acciones=["abrirMenu", {"ir": "15"}])
+    paso = traza[2]
+    assert paso["pagina"] == "15" and paso["interceptada"]
+    assert not paso["menuAbierto"] and paso["focoEnLienzo"]
+    assert [p["pagina"] for p in paso["posts"]] == ["15"]
+
+
+@requiere_node
+def test_ir_a_pagina_en_doble_muestra_la_vista_que_la_contiene(tmp_path):
+    """CA-2: en «Doble», ir a la 7 muestra la vista 6+7."""
+    traza = _doble(tmp_path, modo="doble", total=10, pagina=1, acciones=["abrirMenu", {"ir": "7"}])
+    assert traza[2]["vista"] == "6+7"
+
+
+@requiere_node
+@pytest.mark.parametrize("valor", ["0", "21", "abc", "", "4.5"])
+def test_ir_a_pagina_rechaza_valores_fuera_de_rango(tmp_path, valor):
+    """CA-3: un valor que no es una página válida no salta y lo explica."""
+    traza = _doble(tmp_path, modo="pantalla", total=20, pagina=3, acciones=["abrirMenu", {"ir": valor}])
+    paso = traza[2]
+    assert paso["pagina"] == "3" and paso["menuAbierto"] and paso["posts"] == []
+    assert paso["anuncio"] == "Escribe un número de página entre 1 y 20."
+
+
+@requiere_node
+def test_ir_a_pagina_muestra_la_actual_al_abrir_opciones(tmp_path):
+    """CA-4: al abrir «Opciones», el campo vale la página actual."""
+    traza = _doble(tmp_path, modo="pantalla", total=20, pagina=9, acciones=["abrirMenu"])
+    assert traza[1]["valorIr"] == "9"
+
+
+@requiere_node
+def test_ir_a_la_misma_pagina_no_guarda(tmp_path):
+    """CA-5: ir a la página en la que ya se está cierra el menú sin guardar nada."""
+    traza = _doble(tmp_path, modo="pantalla", total=20, pagina=3, acciones=["abrirMenu", {"ir": "3"}])
+    assert traza[2]["pagina"] == "3" and traza[2]["posts"] == [] and not traza[2]["menuAbierto"]
+
+
+@requiere_node
+def test_ir_a_pagina_error_visible_se_limpia_al_escribir(tmp_path):
+    """R1 (CA-3, CA-7): el aviso se ve en la ayuda del campo, lo marca no válido y se limpia al escribir."""
+    traza = _doble(tmp_path, modo="pantalla", total=20, pagina=3,
+                   acciones=["abrirMenu", {"ir": "25"}, "escribirIr"])
+    error, limpio = traza[2], traza[3]
+    assert error["ayudaIr"] == "Escribe un número de página entre 1 y 20."
+    assert error["campoInvalido"] == "true"
+    assert limpio["ayudaIr"] == "De 1 a 20." and limpio["campoInvalido"] is None
+
+
+# --- BL-LECUX9: guardar el progreso al cerrar u ocultar (especificacion-BL-LECUX9-progreso-keepalive.md)
+
+def _progreso(tmp_path, *acciones, respuestas=()):
+    """Lector en «Pantalla», 10 páginas, abierto en la 3; devuelve los `POST` de cada acción."""
+    traza = _doble(tmp_path, modo="pantalla", total=10, pagina=3, acciones=list(acciones),
+                   respuestas=list(respuestas))
+    return [p["posts"] for p in traza[1:]]
+
+
+@requiere_node
+def test_guardar_progreso_usa_keepalive(tmp_path):
+    """CA-1: pasar página envía el progreso con `keepalive`."""
+    assert _progreso(tmp_path, "avanzar") == [[{"pagina": "4", "keepalive": True}]]
+
+
+@requiere_node
+def test_ocultar_la_pestana_reenvia_la_pagina_sin_confirmar(tmp_path):
+    """CA-2 (regresión): sin confirmar el guardado, ocultar la pestaña lo envía otra vez."""
+    posts = _progreso(tmp_path, "avanzar", "ocultar", respuestas=["pendiente"])
+    assert posts[1] == [{"pagina": "4", "keepalive": True}]
+
+
+@requiere_node
+def test_ocultar_con_la_pagina_confirmada_no_envia_nada(tmp_path):
+    """CA-3, CA-4: con la página confirmada (o recién abierta) ocultar no envía nada."""
+    assert _progreso(tmp_path, "avanzar", "ocultar")[1] == []
+    assert _progreso(tmp_path, "ocultar") == [[]]
+
+
+@requiere_node
+def test_ocultar_y_descargar_seguidos_envian_una_vez(tmp_path):
+    """CA-5: `visibilitychange` oculto y `pagehide` seguidos envían un solo guardado más."""
+    posts = _progreso(tmp_path, "avanzar", "ocultar", "descargar", respuestas=["pendiente", "pendiente"])
+    assert len(posts[1]) + len(posts[2]) == 1
+
+
+@requiere_node
+def test_ocultar_tras_un_guardado_fallido_lo_reintenta(tmp_path):
+    """CA-6: si el guardado falló, ocultar la pestaña lo reintenta."""
+    posts = _progreso(tmp_path, "avanzar", "ocultar", respuestas=["falla"])
+    assert posts[1] == [{"pagina": "4", "keepalive": True}]
