@@ -8,6 +8,16 @@
 > `--recuperar`, `--archivar`, `--quitar` con efectos y `--solo-migrador`
 > siguen bloqueados como en `3e838008`.
 
+> **Bloqueantes de revisión:** esta propuesta contiene contradicciones que
+> impiden aprobarla o implementarla como está. §3.1 exige E2/E3 y D3 presente,
+> pero §4 y PUB-2 exigen recuperar E4 sin D3. §5.1 solo permite retirar desde
+> E0/E1, pero §5.2 y RET-3 exigen reanudar una retirada parcialmente ejecutada,
+> que puede tener D3 y artefactos ausentes. Falta definir evidencia durable que
+> distinga esa retirada de EX, su identidad, las fases y la reentrada bajo
+> cerrojos; no se debe inferir de D3 a solas. La secuencia de borrado y la
+> barrera efectiva también deben revisarse ante activaciones concurrentes. Hasta
+> resolverlo no hay contrato aprobado de recuperación ni de retirada.
+
 ## 1. Piezas que ya existen (y no cambian)
 
 | Pieza | Qué es | Dónde |
