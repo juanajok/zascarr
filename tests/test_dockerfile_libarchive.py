@@ -51,4 +51,6 @@ def test_dockerfile_trae_libarchive_de_forky_y_solo_esos_paquetes():
     assert 'DE_FORKY_ESPERADO="libarchive-tools libarchive13t64 libxml2-16"' in runtime
 
     permitidos = (RAIZ / ".dockerignore").read_text().splitlines()
-    assert "!docker/" in permitidos and "!docker/apt/**" in permitidos
+    for patron in ("!docker/", "!docker/apt/", "!docker/apt/forky.sources",
+                   "!docker/apt/forky-libarchive.pref"):
+        assert patron in permitidos, patron
