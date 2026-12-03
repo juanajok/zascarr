@@ -75,3 +75,22 @@ C16  | ops4-tmpl@sonda.service            | rc=0 | se ejecutó=SI | reset en la 
 - C11 (drop-in de una instancia concreta) no lo ve una sonda de otra instancia:
   se cubre buscando esos directorios.
 - C5 y C9 confirman la precedencia de `/etc` sobre `/run` para el mismo nombre.
+
+## Implementación real (`guarda_ops4.verificar_efectiva`)
+
+Mismo equipo, con unidades llamadas como las de ZascArr (`zascarr-actualizar.service`,
+`.socket`, `zascarr-actualizar@.service`, `zascarr-actualizar-trabajo@.service`), la
+guarda instalada con `guarda_ops4.instalar()` y el marcador D3 presente. Código de la
+rama `ops4-git-sin-filtros` antes de su commit de implementación.
+
+```
+instalar: ok
+G1 guardas instaladas        : True ok
+G2 reset en plantilla trabajo: False guarda_anulada
+G4 system.control del socket : False guarda_anulada
+G5 drop-in de instancia      : False dropin_de_instancia
+G6 limpio otra vez           : True ok
+G7 start socket con guarda: activo=inactive
+G3 reset en service.d (tipo) : False guarda_anulada
+G6b limpio otra vez          : True ok
+```
