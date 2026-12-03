@@ -237,8 +237,10 @@ Antes de ejecutar `--si`, la unidad de root debe definir:
   vacía hasta que SecOps audite una generación. `ZASCARR_ORIGEN_ADMITIDO` se
   retiró: si está definida, el comando responde `64/entorno` sin hacer nada.
   `--origen` es solo un diagnóstico.
-- `ZASCARR_MANIFIESTO` y `ZASCARR_MANIFIESTO_SHA256`: ruta del manifiesto root
-  `0600` y digest publicado por el canal externo. Sin ellos, `64/manifiesto`.
+- `ZASCARR_MANIFIESTO` y `ZASCARR_MANIFIESTO_FIRMA`: rutas del manifiesto y de
+  su firma SSH del PO, ambos de root `0600`. Sin ellos, `64/manifiesto`; firma
+  no válida, `65/manifiesto` ([especificación](especificacion-ops4-firma-manifiesto.md)).
+  `ZASCARR_MANIFIESTO_SHA256` se retiró: si está definida, `64/entorno`.
 - El manifiesto fija el SHA candidato; si no coincide con el ejecutado, se
   rechaza.
 
@@ -251,9 +253,12 @@ activarlo.
 1. En el host, con el checkout del SHA candidato limpio:
    `zascarr-migrar-ops4 --manifiesto > manifiesto.json` (el digest sale por
    stderr).
-2. Publicar ese digest por el canal independiente acordado (notas de versión /
-   registro de despliegue). No vale copiarlo del propio checkout.
-3. Guardar `manifiesto.json` como root `0600` y exportar
-   `ZASCARR_MANIFIESTO` y `ZASCARR_MANIFIESTO_SHA256`.
-4. `--si` comprueba digest, SHA del manifiesto, catálogo y origen admitido
-   antes de cerrar la admisión.
+2. El PO comprueba que el `sha` del manifiesto es el SHA revisado y lo firma
+   **en su equipo**, con su clave (la pública está en `deploy/ops/firma_ops4.py`):
+   `ssh-keygen -Y sign -f ~/.ssh/zascarr_po -n zascarr-ops4-manifiesto manifiesto.json`.
+   La clave privada nunca va a la Pi.
+3. Copiar `manifiesto.json` y `manifiesto.json.sig` como root `0600` y exportar
+   `ZASCARR_MANIFIESTO` y `ZASCARR_MANIFIESTO_FIRMA`.
+4. `--si` comprueba la firma y después el SHA del manifiesto, el catálogo y el
+   origen admitido antes de cerrar la admisión. Mientras `CLAVES_PO` esté vacía,
+   ningún manifiesto se acepta.
