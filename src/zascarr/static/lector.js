@@ -145,8 +145,15 @@
   const ZOOM_MIN = 1;
   const ZOOM_MAX = 4;
   const ZOOM_PASO = 0.25;
+  const RUEDA_UMBRAL = 50;
+  const RUEDA_PAUSA = 250;
+  let ruedaAcumulada = 0;
+  let ruedaUltimoPaso = -Infinity;
 
+  // BL-LECUX12: los ajustes de imagen se guardan por serie; la clave general queda como valor
+  // heredado para las series que aún no tienen los suyos y ya no se escribe.
   const IMAGEN_KEY = "zascarr.lector.imagen";
+  const IMAGEN_SERIE_KEY = raiz.dataset.serie ? `${IMAGEN_KEY}.serie.${raiz.dataset.serie}` : IMAGEN_KEY;
   const ajustesImagen = { brillo: 0, contraste: 0, sepia: false, invertir: false };
   const numeroAcotado = (valor) => {
     const n = Number.parseInt(valor, 10);
@@ -154,7 +161,8 @@
   };
   const cargarImagen = () => {
     try {
-      const guardado = JSON.parse(window.localStorage.getItem(IMAGEN_KEY) || "null");
+      const guardado = JSON.parse(window.localStorage.getItem(IMAGEN_SERIE_KEY)
+        || window.localStorage.getItem(IMAGEN_KEY) || "null");
       if (guardado && typeof guardado === "object") {
         ajustesImagen.brillo = numeroAcotado(guardado.brillo);
         ajustesImagen.contraste = numeroAcotado(guardado.contraste);
@@ -181,7 +189,7 @@
     if (contrasteValor) contrasteValor.textContent = String(ajustesImagen.contraste);
   };
   const guardarImagen = () => {
-    try { window.localStorage.setItem(IMAGEN_KEY, JSON.stringify(ajustesImagen)); } catch (_) { /* igual */ }
+    try { window.localStorage.setItem(IMAGEN_SERIE_KEY, JSON.stringify(ajustesImagen)); } catch (_) { /* igual */ }
   };
   const cambiarImagen = (cambio) => {
     Object.assign(ajustesImagen, cambio);
@@ -255,6 +263,13 @@
     }
   };
 
+  // BL-LECUX14: el pliegue mide lo que mide la página (el contenedor ocupa todo el lienzo y una
+  // sombra a toda altura sobresaldría por arriba y por abajo).
+  const ajustarPliegue = () => {
+    if (!paginas || !paginas.style || typeof paginas.style.setProperty !== "function") return;
+    const alto = imagen && imagen.clientHeight ? imagen.clientHeight : 0;
+    paginas.style.setProperty("--alto-pliegue", `${alto}px`);
+  };
   const pinta = () => {
     const visibles = paginasVisibles();
     const fuenteA = urlPagina + visibles[0];
@@ -293,6 +308,9 @@
     raiz.dataset.sentido = sentido;
     raiz.dataset.desplazamiento = String(desplazamiento);
     raiz.dataset.pagina = String(visibles[0]);
+    // BL-LECUX14: con dos páginas a la vista, el CSS pinta la sombra de pliegue entre ellas.
+    raiz.dataset.visibles = String(visibles.length);
+    ajustarPliegue();
     menuBoton.setAttribute("aria-expanded", String(!menu.hidden));
     desplazar.hidden = modo !== "doble";
     for (const boton of document.querySelectorAll(BOTONES_MODO)) {
@@ -561,7 +579,9 @@
   imagen.addEventListener("load", () => {
     if (modo === "doble") aprender(paginaA, imagen);
     else pinta();
+    ajustarPliegue();
   });
+  if (typeof window.addEventListener === "function") window.addEventListener("resize", ajustarPliegue);
   imagenB.addEventListener("load", () => {
     if (modo === "doble") aprender(paginaB, imagenB);
   });
@@ -630,7 +650,10 @@
   if (resetImagen) resetImagen.addEventListener("click", () => {
     ajustesImagen.brillo = 0; ajustesImagen.contraste = 0; ajustesImagen.sepia = false; ajustesImagen.invertir = false;
     aplicarImagen();
-    try { window.localStorage.removeItem(IMAGEN_KEY); } catch (_) { /* igual */ }
+    // Por serie se guardan los neutros (si no, volvería el ajuste general heredado); sin serie,
+    // como antes, se borra la clave general.
+    if (IMAGEN_SERIE_KEY !== IMAGEN_KEY) guardarImagen();
+    else try { window.localStorage.removeItem(IMAGEN_KEY); } catch (_) { /* igual */ }
   });
   aplicarImagen();
   const acotarPan = () => {
@@ -675,6 +698,22 @@
         panY -= evento.deltaY;
         panX -= evento.shiftKey ? evento.deltaY : 0;
         aplicarZoom();
+      } else if (!finAbierto && (modo === "pantalla" || modo === "doble")) {
+        // BL-LECUX11: con la página ajustada, la rueda pasa una vista por gesto. Se acumula hasta
+        // RUEDA_UMBRAL px y se espera RUEDA_PAUSA ms entre pasos para que la inercia del panel
+        // táctil no salte varias. Abajo es siempre «siguiente» (también en RTL) y la rueda nunca
+        // abre la página de fin. En «Ancho» la rueda sigue desplazando la página.
+        evento.preventDefault();
+        const unidad = evento.deltaMode === 1 ? 16 : evento.deltaMode === 2 ? (lienzo.clientHeight || 800) : 1;
+        const delta = (evento.deltaY || 0) * unidad;
+        if (delta === 0) return;
+        if (Math.sign(delta) !== Math.sign(ruedaAcumulada)) ruedaAcumulada = 0;
+        ruedaAcumulada += delta;
+        const ahora = Date.now();
+        if (Math.abs(ruedaAcumulada) < RUEDA_UMBRAL || ahora - ruedaUltimoPaso < RUEDA_PAUSA) return;
+        ruedaAcumulada = 0;
+        ruedaUltimoPaso = ahora;
+        if (delta > 0) { if (!enUltimaPagina()) avanzar(); } else retroceder();
       }
     }, { passive: false });
   }

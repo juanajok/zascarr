@@ -8,6 +8,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from zascarr.core.volumen import VOLUMEN
 from zascarr.database import get_db
 from zascarr.models import File, Issue, ReadingProgress, ReadingStatus, Series
 from zascarr.services.lector import (
@@ -38,6 +39,23 @@ def _error(request: Request, texto: str, status: int = 404) -> HTMLResponse:
     return respuesta
 
 
+def titulo_pestana(serie: Series | None, numero: Issue | None) -> str:
+    """Título de la pestaña del lector: «Leer — {serie}[ vol. V][ #N]» (BL-LECUX13).
+
+    El volumen se añade solo si la serie lo tiene y su título no lo menciona ya
+    («Batman Vol 2» no pasa a «Batman Vol 2 vol. 2»). La plantilla lo escapa.
+    """
+    if serie is None:
+        return "Leer — ZascArr"
+    partes = [f"Leer — {serie.title}"]
+    volumen = getattr(serie, "volume", None)
+    if volumen is not None and not VOLUMEN.search(serie.title or ""):
+        partes.append(f"vol. {volumen}")
+    if numero is not None and getattr(numero, "issue_number", None):
+        partes.append(f"#{numero.issue_number}")
+    return " ".join(partes)
+
+
 @router.get("/{file_id}", response_class=HTMLResponse)
 async def leer(request: Request, file_id: UUID,
                db: AsyncSession = Depends(get_db)) -> HTMLResponse:
@@ -51,8 +69,10 @@ async def leer(request: Request, file_id: UUID,
         estado = await CACHE.preparar(f)
         if estado.estado != "listo":
             failed = estado.estado == "error"
+            serie_espera = await db.get(Series, numero.series_id)
             respuesta = templates.TemplateResponse(request, "lector.html", {
-                "archivo": f, "numero": numero, "serie": await db.get(Series, numero.series_id),
+                "archivo": f, "numero": numero, "serie": serie_espera,
+                "titulo_pestana": titulo_pestana(serie_espera, numero),
                 "total": 0, "pagina_actual": 1, "sentido": "ltr",
                 "origen_sentido": "tradicion", "preparando": True,
                 "error_inicial": estado.motivo or "No se ha podido preparar el tebeo."
@@ -77,6 +97,7 @@ async def leer(request: Request, file_id: UUID,
     leido = progreso is not None and progreso.status is ReadingStatus.COMPLETED
     respuesta = templates.TemplateResponse(request, "lector.html", {
         "archivo": f, "numero": numero, "serie": serie, "total": total,
+        "titulo_pestana": titulo_pestana(serie, numero),
         "pagina_actual": actual, "sentido": sentido,
         "origen_sentido": origen_sentido, "siguiente": siguiente,
         "legal_aceptado": legal_aceptado, "leido": leido,

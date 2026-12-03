@@ -137,6 +137,10 @@ Sigue las guías oficiales con estas precisiones locales:
   por subproceso acotado, uno a la vez, solo en la etapa `runtime` de la imagen); un fallo por causa del
   archivo se recuerda en `covers/v3/fallos/<file_id>.json` (sin ruta ni nombre) hasta que el archivo cambie.
   Ver `docs/design/especificacion-BL-PORT3.md`.
+- **Segundo lector de RAR** (BL-LEC6/BL-LEC7, ADR 0028 y 0029): si `unar` no puede extraer un `.cbr` (algunos
+  RAR 5), lo intenta `bsdtar` con el mismo encierro. **libarchive viene de Debian forky** (solo sus paquetes, versión
+  mínima 3.8.11-1; `docker/apt/`): la de trixie tiene CVE-2026-14164 sin corregir. Encendido por defecto;
+  `LECTOR_RAR_LIBARCHIVE_ENABLED=false` lo apaga. Volver a trixie cuando la estable la corrija, con dictamen.
 - El refresco periódico del orchestrator/importer corre en el propio proceso (un solo worker), con los
   intervalos de `config.py`; no hay cola ni caché externa (ADR-0011: Redis retirado).
 

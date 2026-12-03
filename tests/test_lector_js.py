@@ -1160,8 +1160,10 @@ const respuestas = [...(op.respuestas || [])];
 const ventana = { localStorage: almacen, location: { assign: () => {} }, listeners: {},
   addEventListener: (t, f) => { (ventana.listeners[t] ||= []).push(f); } };
 doc.visibilityState = "visible";
+// BL-LECUX11: reloj controlado para la pausa entre pasos de rueda.
+let reloj = 10000;
 const sandbox = {
-  document: doc, Image,
+  document: doc, Image, Date: { now: () => reloj },
   window: ventana,
   URLSearchParams,
   // BL-LECUX9: cada `POST` de progreso anota su cuerpo y si lleva `keepalive`; `op.respuestas` dice,
@@ -1228,6 +1230,8 @@ const acciones = {
   // Un `load` repetido de la página A ya cargada (el navegador lo emite, p. ej., al reasignar).
   recargar: () => { cargar(imagen); },
   abrirMenu: () => (get("lector-menu-boton").listeners.click || []).forEach((f) => f({})),
+  ancho: () => (modos[0].listeners.click || []).forEach((f) => f({})),
+  ampliar: () => tecla("+"),
   escribirIr: () => (get("lector-ir-numero").listeners.input || []).forEach((f) => f({})),
   ocultar: () => {
     doc.visibilityState = "hidden";
@@ -1237,10 +1241,19 @@ const acciones = {
 };
 // Una acción también puede ser `{tecla, foco}`: la tecla con el foco en ese elemento.
 // BL-LECUX10: `{ir: "15"}` escribe ese valor en «Ir a la página» y envía el formulario.
+// BL-LECUX11: `{rueda: deltaY, lineas?, ms?, ctrl?}` espera `ms` y gira la rueda sobre el lienzo.
 const campoIr = get("lector-ir-numero");
 campoIr.focus = () => { doc.activeElement = campoIr; };
 const ejecutar = (accion) => {
   if (typeof accion === "string") { interceptada = false; acciones[accion](); return; }
+  if (accion.rueda !== undefined) {
+    interceptada = false;
+    reloj += accion.ms ?? 1000;
+    (lienzo.listeners.wheel || []).forEach((f) => f({
+      deltaY: accion.rueda, deltaX: 0, deltaMode: accion.lineas ? 1 : 0, ctrlKey: !!accion.ctrl,
+      metaKey: false, shiftKey: false, target: lienzo, preventDefault: () => { interceptada = true; } }));
+    return;
+  }
   if (accion.ir !== undefined) {
     interceptada = false;
     campoIr.value = accion.ir;
@@ -1263,6 +1276,7 @@ for (const nombre of ["nada", ...(op.acciones || [])]) {
   const { eventos, bucle } = drenar(vistas);
   traza.push({ accion: nombre, vista: vista(), vistas, eventos, bucle, interceptada: intercepto,
     menuAbierto: get("lector-menu").hidden === false,
+    visibles: root.dataset.visibles ?? null,
     focoEnLienzo: doc.activeElement === lienzo, valorIr: campoIr.value,
     anuncio: get("lector-resultado").textContent,
     ayudaIr: get("lector-ir-ayuda").textContent, campoInvalido: campoIr.attrs["aria-invalid"] ?? null,
@@ -1532,6 +1546,77 @@ def test_inicio_en_la_barra_con_sentido_rtl_va_a_la_primera(tmp_path):
     assert traza[1]["pagina"] == "1"
 
 
+# --- BL-LECUX11: la rueda pasa página (especificacion-BL-LECUX11-rueda-pasa-pagina.md)
+
+def _rueda(tmp_path, *acciones, **op):
+    op.setdefault("modo", "pantalla")
+    op.setdefault("total", 10)
+    op.setdefault("pagina", 3)
+    return _doble(tmp_path, acciones=list(acciones), **op)
+
+
+@requiere_node
+def test_rueda_pasa_pagina_en_pantalla(tmp_path):
+    """CA-1: con zoom 1× en «Pantalla», 100 px de rueda abajo pasan una página y se cancela el evento."""
+    traza = _rueda(tmp_path, {"rueda": 100})
+    assert traza[1]["pagina"] == "4" and traza[1]["interceptada"]
+
+
+@requiere_node
+def test_rueda_acumula_hasta_el_umbral(tmp_path):
+    """CA-2: cinco giros de 20 px seguidos pasan una sola página, al superar 50."""
+    traza = _rueda(tmp_path, *[{"rueda": 20, "ms": 10}] * 5)
+    assert [p["pagina"] for p in traza[1:]] == ["3", "3", "4", "4", "4"]
+
+
+@requiere_node
+def test_rueda_espera_entre_pasos(tmp_path):
+    """CA-3: dos giros a 100 ms pasan una página; a 300 ms, dos."""
+    assert _rueda(tmp_path, {"rueda": 100}, {"rueda": 100, "ms": 100})[2]["pagina"] == "4"
+    assert _rueda(tmp_path, {"rueda": 100}, {"rueda": 100, "ms": 300})[2]["pagina"] == "5"
+
+
+@requiere_node
+def test_rueda_en_doble_pasa_la_vista(tmp_path):
+    """CA-4: en «Doble», desde 2+3 la rueda lleva a 4+5; hacia arriba vuelve."""
+    traza = _rueda(tmp_path, {"rueda": 100}, {"rueda": -100}, modo="doble", pagina=2)
+    assert [p["vista"] for p in traza] == ["2+3", "4+5", "2+3"]
+
+
+@requiere_node
+def test_rueda_en_ancho_es_nativa(tmp_path):
+    """CA-5: en «Ancho» la rueda no cambia de página ni se cancela."""
+    traza = _rueda(tmp_path, {"rueda": 100}, modo="ancho")
+    assert traza[1]["pagina"] == "3" and not traza[1]["interceptada"]
+
+
+@requiere_node
+def test_rueda_con_zoom_desplaza_la_imagen(tmp_path):
+    """CA-6: con zoom > 1× la rueda desplaza la imagen como hoy, sin pasar página."""
+    traza = _rueda(tmp_path, "ampliar", {"rueda": 100})
+    assert traza[2]["pagina"] == "3" and traza[2]["interceptada"]
+
+
+@requiere_node
+def test_rueda_no_abre_la_pagina_de_fin(tmp_path):
+    """CA-7: en la última página la rueda abajo no abre la página de fin."""
+    traza = _rueda(tmp_path, {"rueda": 100}, pagina=10)
+    assert traza[1]["pagina"] == "10" and not traza[1]["fin"]
+
+
+@requiere_node
+def test_rueda_en_rtl_abajo_es_siguiente(tmp_path):
+    """CA-8: en derecha a izquierda, rueda abajo también es la página siguiente."""
+    assert _rueda(tmp_path, {"rueda": 100}, sentido="rtl")[1]["pagina"] == "4"
+
+
+@requiere_node
+def test_rueda_normaliza_lineas_a_pixeles(tmp_path):
+    """CA-9: en líneas (×16 px), 3 líneas (48 px) no pasan; 4 (64 px) sí."""
+    assert _rueda(tmp_path, {"rueda": 3, "lineas": True})[1]["pagina"] == "3"
+    assert _rueda(tmp_path, {"rueda": 4, "lineas": True})[1]["pagina"] == "4"
+
+
 # --- BL-LECUX10: ir a una página por su número (especificacion-BL-LECUX10-ir-a-pagina.md)
 
 @requiere_node
@@ -1627,3 +1712,99 @@ def test_ocultar_tras_un_guardado_fallido_lo_reintenta(tmp_path):
     """CA-6: si el guardado falló, ocultar la pestaña lo reintenta."""
     posts = _progreso(tmp_path, "avanzar", "ocultar", respuestas=["falla"])
     assert posts[1] == [{"pagina": "4", "keepalive": True}]
+
+
+# --- BL-LECUX14: sombra de pliegue (especificacion-BL-LECUX14-sombra-de-pliegue.md)
+
+@requiere_node
+def test_doble_pagina_marca_las_paginas_visibles(tmp_path):
+    """CA-1, CA-2: `data-visibles` es 2 con pareja y 1 con portada, apaisada o «Pantalla»."""
+    traza = _doble(tmp_path, total=10, apaisadas=[5], pagina=1, acciones=["avanzar", "avanzar", "avanzar", "pantalla"])
+    assert [(p["vista"], p["visibles"]) for p in traza] == [
+        ("1", "1"), ("2+3", "2"), ("4", "1"), ("5", "1"), ("5", "1")]
+
+
+# --- BL-LECUX12: ajustes de imagen por serie (especificacion-BL-LECUX12-imagen-por-serie.md)
+
+HARNESS_IMAGEN_SERIE = HARNESS_IMAGEN.split("const con = run(true);", 1)[0].replace(
+    'function run(conStorage) {', 'function run(conStorage, serie, previo) {').replace(
+    '    progresoUrl: "/prog", sentidoUrl: "/sent", volver: "/volver" };\n  const store = new Map();',
+    '    progresoUrl: "/prog", sentidoUrl: "/sent", volver: "/volver" };\n'
+    '  if (serie) root.dataset.serie = serie;\n'
+    '  const store = new Map(Object.entries(previo || {}));') + r"""
+const op = JSON.parse(process.argv[3]);
+const l = run(true, op.serie, op.store);
+for (const [accion, valor] of op.acciones || []) {
+  if (accion === "reset") l.fire(l.els["lector-imagen-reset"], "click");
+  else { l.els["lector-" + accion].value = String(valor); l.fire(l.els["lector-" + accion], "input"); }
+}
+process.stdout.write(JSON.stringify({
+  brillo: l.els["lector-brillo"].value, contraste: l.els["lector-contraste"].value,
+  filtro: l.els["lector-paginas"].style.filter, store: Object.fromEntries(l.store) }));
+"""
+
+GENERAL = "zascarr.lector.imagen"
+
+
+def _clave(serie):
+    return f"zascarr.lector.imagen.serie.{serie}"
+
+
+def _ajustes(brillo=0, contraste=0, sepia=False, invertir=False):
+    return json.dumps({"brillo": brillo, "contraste": contraste, "sepia": sepia, "invertir": invertir})
+
+
+def _imagen(tmp_path, serie="A", store=None, acciones=()):
+    harness = tmp_path / "imagen-serie.js"
+    harness.write_text(HARNESS_IMAGEN_SERIE, encoding="utf-8")
+    op = {"serie": serie, "store": store or {}, "acciones": [list(a) for a in acciones]}
+    r = subprocess.run(["node", str(harness), str(JS), json.dumps(op)], capture_output=True,
+                       text=True, timeout=30, check=True)
+    return json.loads(r.stdout)
+
+
+@requiere_node
+def test_imagen_se_recuerda_por_serie(tmp_path):
+    """CA-1: los ajustes guardados de la serie se aplican al abrir."""
+    r = _imagen(tmp_path, store={_clave("A"): _ajustes(brillo=20)})
+    assert r["brillo"] == "20" and "brightness(1.2)" in r["filtro"]
+
+
+@requiere_node
+def test_imagen_sin_ajustes_de_serie_usa_los_generales(tmp_path):
+    """CA-2: sin ajustes de la serie, valen los generales heredados."""
+    r = _imagen(tmp_path, serie="B", store={GENERAL: _ajustes(contraste=-10)})
+    assert r["contraste"] == "-10"
+
+
+@requiere_node
+def test_cambiar_imagen_escribe_solo_la_serie(tmp_path):
+    """CA-3: un cambio se guarda en la clave de la serie y la general no cambia."""
+    general = _ajustes(contraste=-10)
+    r = _imagen(tmp_path, serie="B", store={GENERAL: general}, acciones=[("brillo", 15)])
+    assert json.loads(r["store"][_clave("B")])["brillo"] == 15
+    assert r["store"][GENERAL] == general
+
+
+@requiere_node
+def test_imagen_de_otra_serie_no_se_aplica(tmp_path):
+    """CA-4: los ajustes de la serie A no se aplican a la B."""
+    r = _imagen(tmp_path, serie="B", store={_clave("A"): _ajustes(brillo=20)})
+    assert r["brillo"] == "0" and r["filtro"] == "none"
+
+
+@requiere_node
+def test_restablecer_imagen_deja_la_serie_neutra(tmp_path):
+    """CA-5: «Restablecer imagen» deja la serie neutra aunque haya ajustes generales."""
+    r = _imagen(tmp_path, serie="B", store={GENERAL: _ajustes(sepia=True)}, acciones=[("reset", None)])
+    assert r["filtro"] == "none"
+    assert json.loads(r["store"][_clave("B")]) == json.loads(_ajustes())
+    reabierto = _imagen(tmp_path, serie="B", store=r["store"])
+    assert reabierto["filtro"] == "none"
+
+
+@requiere_node
+def test_imagen_de_serie_se_acota(tmp_path):
+    """CA-6: un brillo guardado fuera de rango se acota a 40."""
+    r = _imagen(tmp_path, store={_clave("A"): _ajustes(brillo=999)})
+    assert r["brillo"] == "40"
