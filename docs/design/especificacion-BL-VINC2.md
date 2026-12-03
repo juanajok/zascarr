@@ -94,6 +94,9 @@ puede ajustar:
 - Aviso: «Aquí no se asigna nada: desde Por revisar eliges a qué serie va cada uno.»
 - Conflicto: «El lote ha cambiado desde que lo revisaste. No se ha hecho nada: ábrelo de nuevo.»
 - Resultado: «N archivos devueltos a Por revisar.»
+- Singular (corrección del 2026-12-03, vista en la Pi): con un solo archivo, el desplegable dice «Ver el
+  archivo» y nunca «Ver los 1 archivo»; si el tope deja fuera uno solo, «Este grupo tiene 1 archivo más. Se
+  devuelve en otra tanda».
 
 ## 5. Datos que toca y errores
 
