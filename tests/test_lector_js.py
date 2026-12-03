@@ -1160,8 +1160,10 @@ const respuestas = [...(op.respuestas || [])];
 const ventana = { localStorage: almacen, location: { assign: () => {} }, listeners: {},
   addEventListener: (t, f) => { (ventana.listeners[t] ||= []).push(f); } };
 doc.visibilityState = "visible";
+// BL-LECUX11: reloj controlado para la pausa entre pasos de rueda.
+let reloj = 10000;
 const sandbox = {
-  document: doc, Image,
+  document: doc, Image, Date: { now: () => reloj },
   window: ventana,
   URLSearchParams,
   // BL-LECUX9: cada `POST` de progreso anota su cuerpo y si lleva `keepalive`; `op.respuestas` dice,
@@ -1228,6 +1230,8 @@ const acciones = {
   // Un `load` repetido de la página A ya cargada (el navegador lo emite, p. ej., al reasignar).
   recargar: () => { cargar(imagen); },
   abrirMenu: () => (get("lector-menu-boton").listeners.click || []).forEach((f) => f({})),
+  ancho: () => (modos[0].listeners.click || []).forEach((f) => f({})),
+  ampliar: () => tecla("+"),
   escribirIr: () => (get("lector-ir-numero").listeners.input || []).forEach((f) => f({})),
   ocultar: () => {
     doc.visibilityState = "hidden";
@@ -1237,10 +1241,19 @@ const acciones = {
 };
 // Una acción también puede ser `{tecla, foco}`: la tecla con el foco en ese elemento.
 // BL-LECUX10: `{ir: "15"}` escribe ese valor en «Ir a la página» y envía el formulario.
+// BL-LECUX11: `{rueda: deltaY, lineas?, ms?, ctrl?}` espera `ms` y gira la rueda sobre el lienzo.
 const campoIr = get("lector-ir-numero");
 campoIr.focus = () => { doc.activeElement = campoIr; };
 const ejecutar = (accion) => {
   if (typeof accion === "string") { interceptada = false; acciones[accion](); return; }
+  if (accion.rueda !== undefined) {
+    interceptada = false;
+    reloj += accion.ms ?? 1000;
+    (lienzo.listeners.wheel || []).forEach((f) => f({
+      deltaY: accion.rueda, deltaX: 0, deltaMode: accion.lineas ? 1 : 0, ctrlKey: !!accion.ctrl,
+      metaKey: false, shiftKey: false, target: lienzo, preventDefault: () => { interceptada = true; } }));
+    return;
+  }
   if (accion.ir !== undefined) {
     interceptada = false;
     campoIr.value = accion.ir;
@@ -1530,6 +1543,77 @@ def test_inicio_en_la_barra_con_sentido_rtl_va_a_la_primera(tmp_path):
     """CA-9: el sentido no cambia Inicio: va a la página 1."""
     traza = _barra(tmp_path, {"tecla": "Home", "foco": "lector-menu-boton"}, sentido="rtl")
     assert traza[1]["pagina"] == "1"
+
+
+# --- BL-LECUX11: la rueda pasa página (especificacion-BL-LECUX11-rueda-pasa-pagina.md)
+
+def _rueda(tmp_path, *acciones, **op):
+    op.setdefault("modo", "pantalla")
+    op.setdefault("total", 10)
+    op.setdefault("pagina", 3)
+    return _doble(tmp_path, acciones=list(acciones), **op)
+
+
+@requiere_node
+def test_rueda_pasa_pagina_en_pantalla(tmp_path):
+    """CA-1: con zoom 1× en «Pantalla», 100 px de rueda abajo pasan una página y se cancela el evento."""
+    traza = _rueda(tmp_path, {"rueda": 100})
+    assert traza[1]["pagina"] == "4" and traza[1]["interceptada"]
+
+
+@requiere_node
+def test_rueda_acumula_hasta_el_umbral(tmp_path):
+    """CA-2: cinco giros de 20 px seguidos pasan una sola página, al superar 50."""
+    traza = _rueda(tmp_path, *[{"rueda": 20, "ms": 10}] * 5)
+    assert [p["pagina"] for p in traza[1:]] == ["3", "3", "4", "4", "4"]
+
+
+@requiere_node
+def test_rueda_espera_entre_pasos(tmp_path):
+    """CA-3: dos giros a 100 ms pasan una página; a 300 ms, dos."""
+    assert _rueda(tmp_path, {"rueda": 100}, {"rueda": 100, "ms": 100})[2]["pagina"] == "4"
+    assert _rueda(tmp_path, {"rueda": 100}, {"rueda": 100, "ms": 300})[2]["pagina"] == "5"
+
+
+@requiere_node
+def test_rueda_en_doble_pasa_la_vista(tmp_path):
+    """CA-4: en «Doble», desde 2+3 la rueda lleva a 4+5; hacia arriba vuelve."""
+    traza = _rueda(tmp_path, {"rueda": 100}, {"rueda": -100}, modo="doble", pagina=2)
+    assert [p["vista"] for p in traza] == ["2+3", "4+5", "2+3"]
+
+
+@requiere_node
+def test_rueda_en_ancho_es_nativa(tmp_path):
+    """CA-5: en «Ancho» la rueda no cambia de página ni se cancela."""
+    traza = _rueda(tmp_path, {"rueda": 100}, modo="ancho")
+    assert traza[1]["pagina"] == "3" and not traza[1]["interceptada"]
+
+
+@requiere_node
+def test_rueda_con_zoom_desplaza_la_imagen(tmp_path):
+    """CA-6: con zoom > 1× la rueda desplaza la imagen como hoy, sin pasar página."""
+    traza = _rueda(tmp_path, "ampliar", {"rueda": 100})
+    assert traza[2]["pagina"] == "3" and traza[2]["interceptada"]
+
+
+@requiere_node
+def test_rueda_no_abre_la_pagina_de_fin(tmp_path):
+    """CA-7: en la última página la rueda abajo no abre la página de fin."""
+    traza = _rueda(tmp_path, {"rueda": 100}, pagina=10)
+    assert traza[1]["pagina"] == "10" and not traza[1]["fin"]
+
+
+@requiere_node
+def test_rueda_en_rtl_abajo_es_siguiente(tmp_path):
+    """CA-8: en derecha a izquierda, rueda abajo también es la página siguiente."""
+    assert _rueda(tmp_path, {"rueda": 100}, sentido="rtl")[1]["pagina"] == "4"
+
+
+@requiere_node
+def test_rueda_normaliza_lineas_a_pixeles(tmp_path):
+    """CA-9: en líneas (×16 px), 3 líneas (48 px) no pasan; 4 (64 px) sí."""
+    assert _rueda(tmp_path, {"rueda": 3, "lineas": True})[1]["pagina"] == "3"
+    assert _rueda(tmp_path, {"rueda": 4, "lineas": True})[1]["pagina"] == "4"
 
 
 # --- BL-LECUX10: ir a una página por su número (especificacion-BL-LECUX10-ir-a-pagina.md)

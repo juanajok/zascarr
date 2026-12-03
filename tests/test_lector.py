@@ -896,6 +896,15 @@ def test_el_asa_dice_controles_y_la_barra_compacta_esconde_secundarios():
     assert ".lector-zoom { display: none; }" not in css
 
 
+def test_ayuda_del_lector_menciona_la_rueda():
+    """BL-LECUX11 R-6: «Cómo leer» cuenta que la rueda pasa página."""
+    from pathlib import Path
+    plantilla = (Path(__file__).resolve().parents[1] / "src" / "zascarr" / "web" / "templates"
+                 / "lector.html").read_text(encoding="utf-8")
+    ayuda = plantilla.split("<summary>Cómo leer</summary>", 1)[1].split("</details>", 1)[0]
+    assert "la rueda del ratón o desliza para pasar página" in ayuda
+
+
 def test_lector_tiene_el_formulario_ir_a_pagina(tmp_path, monkeypatch):
     """BL-LECUX10 CA-6: «Ir a la página» en «Opciones», con etiqueta, límites y ayuda."""
     f, db = _pantalla_con_siguiente(tmp_path, monkeypatch, "sin_siguiente")
