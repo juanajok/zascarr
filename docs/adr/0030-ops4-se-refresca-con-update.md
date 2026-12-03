@@ -1,4 +1,4 @@
-# ADR 0029 — OPS4 se refresca con `update.sh`, sin migrador entre generaciones (#443)
+# ADR 0030 — OPS4 se refresca con `update.sh`, sin migrador entre generaciones (#443)
 
 **Estado:** aceptado por el PO el 2026-12-03. Pendiente de la conformidad de
 SecOps sobre el SHA que lo implemente.
@@ -46,14 +46,20 @@ aceptado («misma confianza que `update.sh`»).
 
 - Una actualización puede sustituir el auxiliar, la entrada o el finalizador
   **mientras corre el propio trabajo de actualización** (si se lanzó desde la
-  interfaz). Cada fichero se sustituye entero (inodo nuevo), así que el proceso
-  en marcha no se ve afectado; el finalizador (`ExecStopPost`) de ese trabajo
+  interfaz). Cada fichero se sustituye de forma atómica (temporal en el mismo
+  directorio y `rename`), así que ni el proceso en marcha ni un `exec` nuevo ven
+  un fichero ausente o a medias; el finalizador (`ExecStopPost`) de ese trabajo
   será el de la versión nueva. Por eso el contrato del estado durable (B1) debe
   seguir siendo compatible entre versiones consecutivas: un cambio incompatible
   exige su propia historia.
-- No hay recuperación automática de una mezcla de versiones: si un refresco
-  falla a medias, la siguiente ejecución de `update.sh` (o del instalador)
+- Antes de sustituir nada se comprueban y renderizan **todos** los orígenes: si
+  falta uno o queda un marcador sin sustituir, no se instala nada y el refresco
+  falla (dictamen de SecOps sobre `d31a4c39`, H1). Si aun así un refresco se
+  interrumpe a medias, la siguiente ejecución de `update.sh` (o del instalador)
   vuelve a copiar lo que difiera. Es el mismo modelo que OPS1.
+- `--refrescar` no toma el cerrojo de operaciones: lo hereda de `update.sh`, y
+  volver a tomarlo desde el hijo lo bloquearía contra sí mismo. Si se ejecuta a
+  mano, hay que hacerlo sin ninguna operación en curso.
 - La activación sigue siendo una decisión explícita del operador
   (`--activar`) y de la bandera `OPS4_ACTUALIZACION_HABILITADA`.
 

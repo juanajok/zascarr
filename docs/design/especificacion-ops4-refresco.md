@@ -1,7 +1,7 @@
 # Especificación — refresco de OPS4 desde `update.sh` (#443)
 
 > **Estado: propuesta para aprobación del PO y revisión de SecOps.** Implementa el
-> [ADR 0029](../adr/0029-ops4-se-refresca-con-update.md). Sigue el precedente de
+> [ADR 0030](../adr/0030-ops4-se-refresca-con-update.md). Sigue el precedente de
 > BL-OPS1 FR-27 (`instalar_ops.sh --refrescar`). No habilita OPS4.
 
 ## 1. `instalar_actualizacion_ops4.sh --refrescar`
@@ -14,6 +14,9 @@
 | RF-4 | No crea ni cambia la clave, no crea directorios de datos, no habilita ni arranca el socket. |
 | RF-5 | **Si algo cambió:** `systemctl daemon-reload` y `systemctl try-restart zascarr-actualizar.socket` (reinicia solo si ya estaba activo). Mensaje «OPS4 actualizado». **Si nada cambió:** «Sin cambios», sin llamar a `systemctl`. |
 | RF-6 | `--refrescar` no se combina con `--quitar`, `--activar`, `--borrar-clave` ni `--dry-run`: código 2. |
+| RF-7 | **Preparación previa** (dictamen SecOps `d31a4c39`, H1/C1): antes de sustituir nada, cada origen debe ser un fichero regular y se renderiza en un directorio temporal. Si falta alguno, no es regular o queda un marcador `@…@`, sale con **código 1** («No se refresca nada: …»), sin escribir en ningún destino y sin llamar a `systemctl`. |
+| RF-8 | **Sustitución atómica** (H3): cada destino que difiere se escribe en un temporal del mismo directorio, con su modo, y se renombra encima (`mv -f`). No se usa `install`, que borra y recrea el destino y deja una ventana sin fichero. No quedan temporales en los destinos. |
+| RF-9 | **Cerrojo** (H4): `--refrescar` no toma el cerrojo de operaciones; lo hereda de `update.sh`. Ejecutado a mano, la persona responde de que no haya operaciones en curso (se dice en la ayuda del script). |
 
 ## 2. `update.sh`
 
@@ -32,6 +35,10 @@
 | RF-5 | `test_refrescar_recarga_y_reinicia_solo_si_cambia` |
 | RF-6 | `test_refrescar_no_se_combina` |
 | UP-1 | `test_update_refresca_ops4_sin_tumbar_la_actualizacion` |
+| RF-7 | `test_refrescar_origen_ausente_no_instala_nada`, `test_refrescar_marcador_sin_sustituir_no_instala_nada` |
+| RF-8 | `test_refrescar_sustituye_con_rename_sin_install`, `test_refrescar_no_deja_temporales` |
+| RF-9 | `test_ayuda_avisa_del_cerrojo` |
+| ADR | `test_numeros_de_adr_unicos` (H2/C2: dos ADR no comparten número) |
 
 Todas con destinos temporales (`ZASCARR_PRUEBAS=1`) y un `systemctl` falso que
 registra las llamadas; no tocan systemd ni la Pi.
