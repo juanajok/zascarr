@@ -5,8 +5,10 @@
 # solo con --activar, habilita el socket. No cambia la UI ni la bandera
 # OPS4_ACTUALIZACION_HABILITADA. Con --dry-run no escribe; --quitar retira
 # unidades y binarios, conservando clave/datos salvo --borrar-clave.
-# --refrescar (lo usa update.sh, ADR 0029): si ya está instalado, copia lo que
-# cambió y reinicia el socket solo si estaba activo; si no, solo informa.
+# --refrescar (lo usa update.sh, ADR 0030): si ya está instalado, copia lo que
+# cambió y reinicia el socket solo si estaba activo; si no, solo informa. No
+# toma el cerrojo de operaciones (lo hereda de update.sh): a mano, úsalo solo
+# sin ninguna operación en curso.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -54,7 +56,7 @@ for arg in "$@"; do
         --quitar) QUITAR=1 ;;
         --borrar-clave) BORRAR_CLAVE=1 ;;
         --refrescar) REFRESCAR=1 ;;
-        -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
         *) echo "Opción desconocida: ${arg}" >&2; exit 2 ;;
     esac
 done
@@ -151,52 +153,75 @@ crear_clave() {
     say "Clave de actualización creada."
 }
 
-# Copia `origen` (renderizado si es unidad) solo si difiere del instalado.
-# Devuelve 0 si escribió y 1 si ya estaba igual.
+# Artefactos de OPS4: «origen relativo al repo|destino|modo».
+artefactos_ops4() {
+    local modulo unidad
+    printf '%s\n' \
+        "deploy/ops/zascarr_actualizar_aux.py|${DEST_AUX}|0755" \
+        "deploy/ops/estado_actualizar_ops4.py|${DEST_LIB}/zascarr-estado-actualizar-ops4|0755" \
+        "deploy/ops/zascarr_actualizar_entrada.py|${DEST_LIB}/zascarr-actualizar-entrada|0755" \
+        "deploy/ops/reconciliador_reserva_ops4.py|${DEST_LIB}/zascarr-reconciliar-reserva-ops4|0755"
+    for modulo in protocolo_actualizar_v4_ops4.py verificador_autorizacion_ops4.py \
+                  registro_repeticiones_ops4.py admision_ops4.py \
+                  escritor_estado_actualizar_ops4.py; do
+        printf '%s\n' "deploy/ops/${modulo}|${DEST_LIB}/${modulo}|0644"
+    done
+    for unidad in zascarr-actualizar.socket zascarr-actualizar@.service \
+                  zascarr-actualizar.service zascarr-actualizar-trabajo@.service; do
+        printf '%s\n' "deploy/systemd/${unidad}|${DEST_UNITS}/${unidad}|0644"
+    done
+    printf '%s\n' "deploy/systemd/zascarr-ops.tmpfiles.conf|${DEST_TMPFILES}/zascarr-ops.conf|0644"
+}
+
+# Sustituye `destino` por el fichero ya preparado si su contenido difiere, de
+# forma atómica: temporal en el mismo directorio y `mv -f` (rename). Devuelve 0
+# si escribió y 1 si ya estaba igual. No usa `install`, que borra y recrea.
 copiar_si_cambia() {
-    local origen="$1" destino="$2" modo="$3" tmp
-    tmp="$(mktemp)"
-    if [[ "${origen}" == *.service || "${origen}" == *.socket ]]; then
-        sustituir "${origen}" > "${tmp}"
-    else
-        cat "${origen}" > "${tmp}"
+    local preparado="$1" destino="$2" modo="$3" directorio tmp
+    if [[ -f "${destino}" ]] && cmp -s "${preparado}" "${destino}"; then
+        return 1
     fi
-    if [[ -f "${destino}" ]] && cmp -s "${tmp}" "${destino}"; then
-        rm -f "${tmp}"; return 1
-    fi
-    install -D -m "${modo}" "${tmp}" "${destino}"
-    rm -f "${tmp}"
+    directorio="$(dirname "${destino}")"
+    mkdir -p "${directorio}"
+    tmp="$(mktemp "${directorio}/.$(basename "${destino}").XXXXXX")"
+    cat "${preparado}" > "${tmp}"
+    chmod "${modo}" "${tmp}"
+    mv -f "${tmp}" "${destino}"
     return 0
 }
 
-# ── --refrescar (ADR 0029): mismo modelo que OPS1 (FR-27). Sin guarda de unidades
+# ── --refrescar (ADR 0030): mismo modelo que OPS1 (FR-27). Sin guarda de unidades
 # vivas: puede correr dentro del propio trabajo de actualización, y la exclusión
 # la da el cerrojo de operaciones que ya tiene update.sh. No toca clave ni datos
-# y nunca instala ni activa.
+# y nunca instala ni activa. Antes de sustituir nada prepara TODOS los orígenes:
+# si falta uno o queda un marcador, no se instala nada (dictamen SecOps, H1).
 if (( REFRESCAR )); then
     if [[ ! -e "${DEST_AUX}" ]]; then
         say "Puedes activar la actualización desde la interfaz: sudo bash scripts/instalar_actualizacion_ops4.sh"
         exit 0
     fi
+    PREPARACION="$(mktemp -d)"
+    trap 'rm -rf "${PREPARACION}"' EXIT
+    n=0
+    while IFS='|' read -r origen destino modo; do
+        n=$((n + 1))
+        if [[ -L "${REPO_DIR}/${origen}" || ! -f "${REPO_DIR}/${origen}" ]]; then
+            echo "No se refresca nada: falta ${origen} en el repositorio." >&2; exit 1
+        fi
+        if [[ "${origen}" == *.service || "${origen}" == *.socket ]]; then
+            if ! sustituir "${REPO_DIR}/${origen}" > "${PREPARACION}/${n}"; then
+                echo "No se refresca nada: ${origen} no se pudo preparar." >&2; exit 1
+            fi
+        elif ! cat "${REPO_DIR}/${origen}" > "${PREPARACION}/${n}"; then
+            echo "No se refresca nada: ${origen} no se pudo leer." >&2; exit 1
+        fi
+    done < <(artefactos_ops4)
     CAMBIO=0
-    copiar_si_cambia "${REPO_DIR}/deploy/ops/zascarr_actualizar_aux.py" "${DEST_AUX}" 0755 && CAMBIO=1
-    copiar_si_cambia "${REPO_DIR}/deploy/ops/estado_actualizar_ops4.py" \
-        "${DEST_LIB}/zascarr-estado-actualizar-ops4" 0755 && CAMBIO=1
-    copiar_si_cambia "${REPO_DIR}/deploy/ops/zascarr_actualizar_entrada.py" \
-        "${DEST_LIB}/zascarr-actualizar-entrada" 0755 && CAMBIO=1
-    copiar_si_cambia "${REPO_DIR}/deploy/ops/reconciliador_reserva_ops4.py" \
-        "${DEST_LIB}/zascarr-reconciliar-reserva-ops4" 0755 && CAMBIO=1
-    for modulo in protocolo_actualizar_v4_ops4.py verificador_autorizacion_ops4.py \
-                  registro_repeticiones_ops4.py admision_ops4.py \
-                  escritor_estado_actualizar_ops4.py; do
-        copiar_si_cambia "${REPO_DIR}/deploy/ops/${modulo}" "${DEST_LIB}/${modulo}" 0644 && CAMBIO=1
-    done
-    for unidad in zascarr-actualizar.socket zascarr-actualizar@.service \
-                  zascarr-actualizar.service zascarr-actualizar-trabajo@.service; do
-        copiar_si_cambia "${REPO_DIR}/deploy/systemd/${unidad}" "${DEST_UNITS}/${unidad}" 0644 && CAMBIO=1
-    done
-    copiar_si_cambia "${REPO_DIR}/deploy/systemd/zascarr-ops.tmpfiles.conf" \
-        "${DEST_TMPFILES}/zascarr-ops.conf" 0644 && CAMBIO=1
+    n=0
+    while IFS='|' read -r origen destino modo; do
+        n=$((n + 1))
+        if copiar_si_cambia "${PREPARACION}/${n}" "${destino}" "${modo}"; then CAMBIO=1; fi
+    done < <(artefactos_ops4)
     if (( ! CAMBIO )); then
         say "Sin cambios: la actualización desde la interfaz ya estaba al día."
         exit 0
@@ -259,7 +284,7 @@ fi
 
 # La sustitución de unidades con trabajos vivos no es segura. Se exige una
 # consulta correcta a systemd y cero unidades/jobs de OPS4; en caso de duda,
-# no se escribe nada. Las actualizaciones posteriores usan --refrescar (ADR 0029).
+# no se escribe nada. Las actualizaciones posteriores usan --refrescar (ADR 0030).
 if (( ! DRY_RUN && ! SIN_SYSTEMD )); then
     if ! command -v systemctl >/dev/null 2>&1; then
         echo "No se pudo consultar systemd; no se instala nada." >&2; exit 1
