@@ -926,3 +926,47 @@ def test_lector_tiene_el_formulario_ir_a_pagina(tmp_path, monkeypatch):
     campo = menu.split('id="lector-ir-numero"', 1)[1].split(">", 1)[0]
     assert 'min="1"' in campo and 'max="3"' in campo and 'value="1"' in campo
     assert '>Ir</button>' in menu and "De 1 a 3." in menu
+
+
+# --- BL-LECUX13: título completo en la pestaña (especificacion-BL-LECUX13-titulo-pestana.md)
+
+def _titulo_pestana(tmp_path, monkeypatch, titulo, volumen=None, numero="1"):
+    f, db = _pantalla_con_siguiente(tmp_path, monkeypatch, "sin_siguiente")
+    for (modelo, _id), obj in db._get_map.items():
+        if modelo is Series:
+            obj.title, obj.volume = titulo, volumen
+        if modelo is Issue:
+            obj.issue_number = numero
+    with use_fake_session(db) as client:
+        r = client.get(f"/ui/leer/{f.id}")
+    assert r.status_code == 200
+    return r.text.split("<title>", 1)[1].split("</title>", 1)[0]
+
+
+def test_titulo_de_la_pestana_lleva_serie_y_numero(tmp_path, monkeypatch):
+    """CA-1: serie y número."""
+    assert _titulo_pestana(tmp_path, monkeypatch, "Mortadelo y Filemón", numero="123") == \
+        "Leer — Mortadelo y Filemón #123"
+
+
+def test_titulo_de_la_pestana_anade_el_volumen(tmp_path, monkeypatch):
+    """CA-2: con volumen que el título no menciona, «vol. V»."""
+    assert _titulo_pestana(tmp_path, monkeypatch, "Batman", volumen=2, numero="12") == \
+        "Leer — Batman vol. 2 #12"
+
+
+def test_titulo_de_la_pestana_no_repite_el_volumen(tmp_path, monkeypatch):
+    """CA-3: si el título ya lleva el volumen, no se repite."""
+    assert _titulo_pestana(tmp_path, monkeypatch, "Batman Vol 2", volumen=2, numero="12") == \
+        "Leer — Batman Vol 2 #12"
+
+
+def test_titulo_de_la_pestana_sin_numero(tmp_path, monkeypatch):
+    """CA-4: sin número, solo la serie."""
+    assert _titulo_pestana(tmp_path, monkeypatch, "Akira", numero=None) == "Leer — Akira"
+
+
+def test_titulo_de_la_pestana_se_escapa(tmp_path, monkeypatch):
+    """CA-5: el título se escapa."""
+    assert _titulo_pestana(tmp_path, monkeypatch, "Tom & <Jerry>", numero="1") == \
+        "Leer — Tom &amp; &lt;Jerry&gt; #1"

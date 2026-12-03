@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Leer — {{ serie.title if serie else "ZascArr" }}{% endblock %}
+{% block title %}{{ titulo_pestana if titulo_pestana is defined else "Leer — " ~ (serie.title if serie else "ZascArr") }}{% endblock %}
 {% block content %}
 <div class="lector lector-escena{% if preparando %} lector-escena-preparando{% endif %}"
      {% if preparando %}data-estado-url="/ui/leer/{{ archivo.id }}/estado"
