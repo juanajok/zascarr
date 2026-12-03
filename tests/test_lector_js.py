@@ -1156,14 +1156,25 @@ imagen.src = "/p/" + pagina;
 function Image() { const e = new E("precarga"); e.cargable = true; e.precarga = true; return e; }
 const almacen = { getItem: (k) => (k === "zascarr.lector.modo" ? (op.modo || "doble") : null),
                   setItem: () => {}, removeItem: () => {} };
+const respuestas = [...(op.respuestas || [])];
+const ventana = { localStorage: almacen, location: { assign: () => {} }, listeners: {},
+  addEventListener: (t, f) => { (ventana.listeners[t] ||= []).push(f); } };
+doc.visibilityState = "visible";
 // BL-LECUX11: reloj controlado para la pausa entre pasos de rueda.
 let reloj = 10000;
 const sandbox = {
   document: doc, Image, Date: { now: () => reloj },
-  window: { localStorage: almacen, location: { assign: () => {} }, addEventListener: () => {} },
+  window: ventana,
   URLSearchParams,
+  // BL-LECUX9: cada `POST` de progreso anota su cuerpo y si lleva `keepalive`; `op.respuestas` dice,
+  // en orden, cómo contesta el servidor («ok», «falla» o «pendiente», que nunca responde).
   fetch: (url, init) => {
-    if (url === "/prog") posts.push(Object.fromEntries(new URLSearchParams(String(init?.body || ""))));
+    if (url !== "/prog") return Promise.resolve({ ok: true });
+    posts.push({ ...Object.fromEntries(new URLSearchParams(String(init?.body || ""))),
+      keepalive: init?.keepalive === true });
+    const respuesta = respuestas.length ? respuestas.shift() : "ok";
+    if (respuesta === "falla") return Promise.reject(new Error("red"));
+    if (respuesta === "pendiente") return new Promise(() => {});
     return Promise.resolve({ ok: true });
   },
   HTMLInputElement: function () {}, HTMLTextAreaElement: function () {}, console,
@@ -1221,6 +1232,11 @@ const acciones = {
   abrirMenu: () => (get("lector-menu-boton").listeners.click || []).forEach((f) => f({})),
   ancho: () => (modos[0].listeners.click || []).forEach((f) => f({})),
   ampliar: () => tecla("+"),
+  ocultar: () => {
+    doc.visibilityState = "hidden";
+    (doc.listeners.visibilitychange || []).forEach((f) => f({}));
+  },
+  descargar: () => (ventana.listeners.pagehide || []).forEach((f) => f({})),
 };
 // Una acción también puede ser `{tecla, foco}`: la tecla con el foco en ese elemento.
 // BL-LECUX11: `{rueda: deltaY, lineas?, ms?, ctrl?}` espera `ms` y gira la rueda sobre el lienzo.
@@ -1237,7 +1253,9 @@ const ejecutar = (accion) => {
   tecla(accion.tecla, focos[accion.foco] || get(accion.foco));
 };
 const traza = [];
+(async () => {
 for (const nombre of ["nada", ...(op.acciones || [])]) {
+  await new Promise((r) => setImmediate(r));  // deja contestar a los `fetch` ya resueltos
   const antesPosts = posts.length;
   const vistas = [];
   ejecutar(nombre);
@@ -1250,6 +1268,7 @@ for (const nombre of ["nada", ...(op.acciones || [])]) {
     fin: get("fin").hidden === false, posts: posts.slice(antesPosts) });
 }
 process.stdout.write(JSON.stringify(traza));
+})();
 '''
 
 
@@ -1418,7 +1437,7 @@ def test_doble_pagina_repintar_no_guarda_progreso(tmp_path):
     """CA-13: el re-pintado de CA-6 no envía progreso; el avance, uno, con la página pedida."""
     traza = _doble(tmp_path, total=10, apaisadas=[7], precargaSinCarga=True, acciones=["avanzar"] * 4)
     assert traza[0]["posts"] == []
-    assert traza[3]["posts"] == [{"pagina": "6"}]
+    assert [p["pagina"] for p in traza[3]["posts"]] == ["6"]  # BL-LECUX9 añade `keepalive` al registro
 
 
 @requiere_node
@@ -1580,3 +1599,46 @@ def test_rueda_normaliza_lineas_a_pixeles(tmp_path):
     """CA-9: en líneas (×16 px), 3 líneas (48 px) no pasan; 4 (64 px) sí."""
     assert _rueda(tmp_path, {"rueda": 3, "lineas": True})[1]["pagina"] == "3"
     assert _rueda(tmp_path, {"rueda": 4, "lineas": True})[1]["pagina"] == "4"
+
+
+# --- BL-LECUX9: guardar el progreso al cerrar u ocultar (especificacion-BL-LECUX9-progreso-keepalive.md)
+
+def _progreso(tmp_path, *acciones, respuestas=()):
+    """Lector en «Pantalla», 10 páginas, abierto en la 3; devuelve los `POST` de cada acción."""
+    traza = _doble(tmp_path, modo="pantalla", total=10, pagina=3, acciones=list(acciones),
+                   respuestas=list(respuestas))
+    return [p["posts"] for p in traza[1:]]
+
+
+@requiere_node
+def test_guardar_progreso_usa_keepalive(tmp_path):
+    """CA-1: pasar página envía el progreso con `keepalive`."""
+    assert _progreso(tmp_path, "avanzar") == [[{"pagina": "4", "keepalive": True}]]
+
+
+@requiere_node
+def test_ocultar_la_pestana_reenvia_la_pagina_sin_confirmar(tmp_path):
+    """CA-2 (regresión): sin confirmar el guardado, ocultar la pestaña lo envía otra vez."""
+    posts = _progreso(tmp_path, "avanzar", "ocultar", respuestas=["pendiente"])
+    assert posts[1] == [{"pagina": "4", "keepalive": True}]
+
+
+@requiere_node
+def test_ocultar_con_la_pagina_confirmada_no_envia_nada(tmp_path):
+    """CA-3, CA-4: con la página confirmada (o recién abierta) ocultar no envía nada."""
+    assert _progreso(tmp_path, "avanzar", "ocultar")[1] == []
+    assert _progreso(tmp_path, "ocultar") == [[]]
+
+
+@requiere_node
+def test_ocultar_y_descargar_seguidos_envian_una_vez(tmp_path):
+    """CA-5: `visibilitychange` oculto y `pagehide` seguidos envían un solo guardado más."""
+    posts = _progreso(tmp_path, "avanzar", "ocultar", "descargar", respuestas=["pendiente", "pendiente"])
+    assert len(posts[1]) + len(posts[2]) == 1
+
+
+@requiere_node
+def test_ocultar_tras_un_guardado_fallido_lo_reintenta(tmp_path):
+    """CA-6: si el guardado falló, ocultar la pestaña lo reintenta."""
+    posts = _progreso(tmp_path, "avanzar", "ocultar", respuestas=["falla"])
+    assert posts[1] == [{"pagina": "4", "keepalive": True}]
