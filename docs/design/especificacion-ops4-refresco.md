@@ -16,6 +16,7 @@
 | RF-6 | `--refrescar` no se combina con `--quitar`, `--activar`, `--borrar-clave` ni `--dry-run`: código 2. |
 | RF-7 | **Preparación previa** (dictamen SecOps `d31a4c39`, H1/C1): antes de sustituir nada, cada origen debe ser un fichero regular y se renderiza en un directorio temporal. Si falta alguno, no es regular o queda un marcador `@…@`, sale con **código 1** («No se refresca nada: …»), sin escribir en ningún destino y sin llamar a `systemctl`. |
 | RF-8 | **Sustitución atómica** (H3): cada destino que difiere se escribe en un temporal del mismo directorio, con su modo, y se renombra encima (`mv -f`). No se usa `install`, que borra y recrea el destino y deja una ventana sin fichero. No quedan temporales en los destinos. |
+| RF-10 | **Fallo al escribir un destino** (dictamen SecOps `de9f72d1`, H5/C3; p. ej. disco lleno tras `docker build`): cada paso de la sustitución (`mktemp`, copia, comprobación de que el temporal es idéntico al preparado, `chmod`, `mv`) se comprueba de forma explícita, porque dentro de un `if` `set -e` no actúa. Si falla uno: se borra el temporal, ese destino no se toca, **no se sigue con los demás**, no se llama a `systemctl` y se sale con **código 1** («El refresco se detuvo: no se pudo escribir …»). Los destinos ya sustituidos antes del fallo quedan con la versión nueva; la siguiente ejecución completa el resto. |
 | RF-9 | **Cerrojo** (H4): `--refrescar` no toma el cerrojo de operaciones; lo hereda de `update.sh`. Ejecutado a mano, la persona responde de que no haya operaciones en curso (se dice en la ayuda del script). |
 
 ## 2. `update.sh`
@@ -38,6 +39,7 @@
 | RF-7 | `test_refrescar_origen_ausente_no_instala_nada`, `test_refrescar_marcador_sin_sustituir_no_instala_nada` |
 | RF-8 | `test_refrescar_sustituye_con_rename_sin_install`, `test_refrescar_no_deja_temporales` |
 | RF-9 | `test_ayuda_avisa_del_cerrojo` |
+| RF-10 | `test_refrescar_fallo_de_escritura_no_instala_vacio` |
 | ADR | `test_numeros_de_adr_unicos` (H2/C2: dos ADR no comparten número) |
 
 Todas con destinos temporales (`ZASCARR_PRUEBAS=1`) y un `systemctl` falso que

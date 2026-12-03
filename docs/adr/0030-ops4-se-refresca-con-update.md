@@ -54,8 +54,9 @@ aceptado («misma confianza que `update.sh`»).
   exige su propia historia.
 - Antes de sustituir nada se comprueban y renderizan **todos** los orígenes: si
   falta uno o queda un marcador sin sustituir, no se instala nada y el refresco
-  falla (dictamen de SecOps sobre `d31a4c39`, H1). Si aun así un refresco se
-  interrumpe a medias, la siguiente ejecución de `update.sh` (o del instalador)
+  falla (dictamen de SecOps sobre `d31a4c39`, H1). Un fallo al escribir un
+  destino (disco lleno) detiene el refresco con error y sin recargar systemd
+  (pasada sobre `de9f72d1`, H5). Si aun así un refresco se interrumpe a medias, la siguiente ejecución de `update.sh` (o del instalador)
   vuelve a copiar lo que difiera. Es el mismo modelo que OPS1.
 - `--refrescar` no toma el cerrojo de operaciones: lo hereda de `update.sh`, y
   volver a tomarlo desde el hijo lo bloquearía contra sí mismo. Si se ejecuta a
