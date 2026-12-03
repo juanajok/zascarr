@@ -1,4 +1,4 @@
-"""Refresco de OPS4 desde update.sh (ADR 0029, #443).
+"""Refresco de OPS4 desde update.sh (ADR 0030, #443).
 
 Especificación: docs/design/especificacion-ops4-refresco.md. Destinos temporales
 (`ZASCARR_PRUEBAS=1`) y un `systemctl` falso que registra las llamadas.
@@ -6,6 +6,8 @@ Especificación: docs/design/especificacion-ops4-refresco.md. Destinos temporale
 from __future__ import annotations
 
 import os
+import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -38,7 +40,7 @@ def _systemctl(tmp_path: Path, *, unidad_viva: bool = False) -> tuple[Path, Path
     return bin_dir, registro
 
 
-def _ejecutar(tmp_path: Path, *args: str, bin_dir: Path):
+def _ejecutar(tmp_path: Path, *args: str, bin_dir: Path, script: Path = SCRIPT):
     entorno = os.environ.copy()
     entorno.update({
         "ZASCARR_PRUEBAS": "1",
@@ -53,7 +55,7 @@ def _ejecutar(tmp_path: Path, *args: str, bin_dir: Path):
         "OPS4_GROUP": subprocess.check_output(["id", "-gn"], text=True).strip(),
     })
     return subprocess.run(
-        ["bash", str(SCRIPT), *args], env=entorno, capture_output=True, text=True, timeout=60,
+        ["bash", str(script), *args], env=entorno, capture_output=True, text=True, timeout=60,
     )
 
 
@@ -156,3 +158,103 @@ def test_update_refresca_ops4_sin_tumbar_la_actualizacion() -> None:  # UP-1
     )
     assert texto.index(linea) > ops1
     assert "|| warn" in linea and "la actualización sigue válida" in linea
+
+
+def _copia_repo(tmp_path: Path) -> Path:
+    """Copia scripts/ y deploy/ para poder estropear un origen sin tocar el repo."""
+    repo = tmp_path / "repo"
+    for parte in ("scripts", "deploy"):
+        shutil.copytree(RAIZ / parte, repo / parte)
+    return repo / "scripts" / "instalar_actualizacion_ops4.sh"
+
+
+def _huella(tmp_path: Path) -> dict[str, tuple[int, bytes]]:
+    return {
+        str(p.relative_to(tmp_path)): (p.stat().st_ino, p.read_bytes())
+        for raiz in ("lib", "units", "tmpfiles") for p in (tmp_path / raiz).rglob("*")
+        if p.is_file() and not p.is_symlink()
+    }
+
+
+def _preparar_estropeado(tmp_path: Path):
+    bin_dir, registro = _systemctl(tmp_path)
+    script = _copia_repo(tmp_path)
+    r = _ejecutar(tmp_path, "--yes", bin_dir=bin_dir, script=script)
+    assert r.returncode == 0, r.stderr
+    registro.unlink(missing_ok=True)
+    # Que haya algo que refrescar: si no, el fallo no se vería.
+    (tmp_path / "lib" / "zascarr-actualizar-aux").write_text("viejo\n", encoding="utf-8")
+    return bin_dir, registro, script
+
+
+def test_refrescar_origen_ausente_no_instala_nada(tmp_path) -> None:  # RF-7
+    bin_dir, registro, script = _preparar_estropeado(tmp_path)
+    (script.parents[1] / "deploy" / "ops" / "admision_ops4.py").unlink()
+    antes = _huella(tmp_path)
+    r = _ejecutar(tmp_path, "--refrescar", bin_dir=bin_dir, script=script)
+    assert r.returncode == 1, (r.stdout, r.stderr)
+    assert "No se refresca nada" in r.stderr
+    assert "OPS4 actualizado" not in r.stdout
+    assert _huella(tmp_path) == antes
+    assert _llamadas(registro) == []
+
+
+def test_refrescar_marcador_sin_sustituir_no_instala_nada(tmp_path) -> None:  # RF-7
+    bin_dir, registro, script = _preparar_estropeado(tmp_path)
+    unidad = script.parents[1] / "deploy" / "systemd" / "zascarr-actualizar-trabajo@.service"
+    texto = unidad.read_text(encoding="utf-8")
+    unidad.write_text(texto + "Environment=X=@NUEVO@\n", encoding="utf-8")
+    antes = _huella(tmp_path)
+    r = _ejecutar(tmp_path, "--refrescar", bin_dir=bin_dir, script=script)
+    assert r.returncode == 1, (r.stdout, r.stderr)
+    assert "No se refresca nada" in r.stderr
+    assert _huella(tmp_path) == antes
+    assert _llamadas(registro) == []
+
+
+def _bloque_refrescar() -> str:
+    texto = SCRIPT.read_text(encoding="utf-8")
+    inicio = texto.index("if (( REFRESCAR )); then\n    if [[ ! -e")
+    return texto[texto.index("copiar_si_cambia()"):inicio + texto[inicio:].index("\nfi\n")]
+
+
+def test_refrescar_sustituye_con_rename_sin_install() -> None:  # RF-8
+    bloque = _bloque_refrescar()
+    assert "mv -f" in bloque
+    assert re.search(r"^\s*install\b", bloque, re.M) is None, "install borra y recrea el destino"
+
+
+def test_refrescar_no_deja_temporales(tmp_path) -> None:  # RF-8
+    bin_dir, registro = _systemctl(tmp_path)
+    _instalar(tmp_path, bin_dir, registro)
+    for destino in ("lib/zascarr-actualizar-aux", "lib/admision_ops4.py",
+                    "units/zascarr-actualizar.socket", "tmpfiles/zascarr-ops.conf"):
+        (tmp_path / destino).write_text("viejo\n", encoding="utf-8")
+    r = _ejecutar(tmp_path, "--refrescar", bin_dir=bin_dir)
+    assert r.returncode == 0, r.stderr
+    restos = [p.name for raiz in ("lib", "units", "tmpfiles")
+              for p in (tmp_path / raiz).iterdir() if p.name.startswith(".")]
+    assert restos == []
+    assert os.stat(tmp_path / "lib" / "zascarr-actualizar-aux").st_mode & 0o777 == 0o755
+    assert os.stat(tmp_path / "units" / "zascarr-actualizar.socket").st_mode & 0o777 == 0o644
+
+
+def test_ayuda_avisa_del_cerrojo(tmp_path) -> None:  # RF-9
+    bin_dir, _ = _systemctl(tmp_path)
+    r = _ejecutar(tmp_path, "--help", bin_dir=bin_dir)
+    assert r.returncode == 0
+    assert "cerrojo" in r.stdout and "update.sh" in r.stdout
+
+
+_ADR_REPETIDOS_PREVIOS = frozenset({"0020", "0021"})
+
+
+def test_numeros_de_adr_unicos() -> None:  # C2
+    numeros: dict[str, list[str]] = {}
+    for adr in (RAIZ / "docs" / "adr").glob("[0-9][0-9][0-9][0-9]-*.md"):
+        numeros.setdefault(adr.name[:4], []).append(adr.name)
+    repetidos = {n for n, f in numeros.items() if len(f) > 1}
+    # Deuda previa en main (dos 0020 y dos 0021): no se renumeran aquí. Cualquier
+    # repetición nueva falla, como el 0029 duplicado del dictamen d31a4c39.
+    assert repetidos <= _ADR_REPETIDOS_PREVIOS, repetidos - _ADR_REPETIDOS_PREVIOS
+    assert (RAIZ / "docs" / "adr" / "0030-ops4-se-refresca-con-update.md").is_file()
