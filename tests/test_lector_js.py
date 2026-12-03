@@ -1217,6 +1217,7 @@ const acciones = {
   // Un `load` repetido de la página A ya cargada (el navegador lo emite, p. ej., al reasignar).
   recargar: () => { cargar(imagen); },
   abrirMenu: () => (get("lector-menu-boton").listeners.click || []).forEach((f) => f({})),
+  escribirIr: () => (get("lector-ir-numero").listeners.input || []).forEach((f) => f({})),
 };
 // Una acción también puede ser `{tecla, foco}`: la tecla con el foco en ese elemento.
 // BL-LECUX10: `{ir: "15"}` escribe ese valor en «Ir a la página» y envía el formulario.
@@ -1246,6 +1247,7 @@ for (const nombre of ["nada", ...(op.acciones || [])]) {
     menuAbierto: get("lector-menu").hidden === false,
     focoEnLienzo: doc.activeElement === lienzo, valorIr: campoIr.value,
     anuncio: get("lector-resultado").textContent,
+    ayudaIr: get("lector-ir-ayuda").textContent, campoInvalido: campoIr.attrs["aria-invalid"] ?? null,
     pagina: root.dataset.pagina, contador: get("lector-contador").textContent,
     fin: get("fin").hidden === false, posts: posts.slice(antesPosts) });
 }
@@ -1552,3 +1554,14 @@ def test_ir_a_la_misma_pagina_no_guarda(tmp_path):
     """CA-5: ir a la página en la que ya se está cierra el menú sin guardar nada."""
     traza = _doble(tmp_path, modo="pantalla", total=20, pagina=3, acciones=["abrirMenu", {"ir": "3"}])
     assert traza[2]["pagina"] == "3" and traza[2]["posts"] == [] and not traza[2]["menuAbierto"]
+
+
+@requiere_node
+def test_ir_a_pagina_error_visible_se_limpia_al_escribir(tmp_path):
+    """R1 (CA-3, CA-7): el aviso se ve en la ayuda del campo, lo marca no válido y se limpia al escribir."""
+    traza = _doble(tmp_path, modo="pantalla", total=20, pagina=3,
+                   acciones=["abrirMenu", {"ir": "25"}, "escribirIr"])
+    error, limpio = traza[2], traza[3]
+    assert error["ayudaIr"] == "Escribe un número de página entre 1 y 20."
+    assert error["campoInvalido"] == "true"
+    assert limpio["ayudaIr"] == "De 1 a 20." and limpio["campoInvalido"] is None
