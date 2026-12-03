@@ -1,6 +1,6 @@
 # Especificación — BL-LEC8: la pantalla «Preparando el tebeo…» espera lo que tarda el servidor
 
-> **Estado: PROPUESTA** (2026-12-03), pendiente de la aprobación del PO (D1–D3). Siguiente paso SDD + TDD
+> **Estado: APROBADA por el PO el 2026-12-03** (D1–D3). Siguiente paso SDD + TDD
 > (CLAUDE.md §9): commit `test:` con las pruebas de §6.1 en rojo.
 > **Base contrastada:** `origin/main` = `354b7ee9` (2026-12-03).
 > **Origen:** medición M1 de BL-LEC6/BL-LEC7 en la Pi (2026-12-03). AIDP 18–21 se leen bien (158/178/155/126
@@ -50,7 +50,7 @@
 | La extracción tiene un tope de 120 s por herramienta (listado, `unar` y, si falla, `bsdtar`) | `config.py:238` (`lector_extraccion_timeout_s`) |
 | Tiempos de `bsdtar` en la Pi: AIDP 18 2,5 s; 19 9,6 s; 20 9,3 s; 21 9,8 s; antes va el intento fallido de `unar` | registros de la Pi, 2026-12-03 |
 
-## 3. Decisiones (pendientes del PO)
+## 3. Decisiones (aprobadas por el PO el 2026-12-03)
 
 - **D1. Presupuesto de espera del cliente = `3 × lector_extraccion_timeout_s + 30` s** (390 s por defecto). Es el
   peor caso del servidor (tres herramientas en serie, cada una con su tope) más un margen. Lo calcula el servidor y
