@@ -902,4 +902,4 @@ def test_ayuda_del_lector_menciona_la_rueda():
     plantilla = (Path(__file__).resolve().parents[1] / "src" / "zascarr" / "web" / "templates"
                  / "lector.html").read_text(encoding="utf-8")
     ayuda = plantilla.split("<summary>Cómo leer</summary>", 1)[1].split("</details>", 1)[0]
-    assert "la rueda del ratón para pasar página" in ayuda
+    assert "la rueda del ratón o desliza para pasar página" in ayuda
