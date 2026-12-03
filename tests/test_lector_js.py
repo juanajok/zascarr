@@ -1722,3 +1722,89 @@ def test_doble_pagina_marca_las_paginas_visibles(tmp_path):
     traza = _doble(tmp_path, total=10, apaisadas=[5], pagina=1, acciones=["avanzar", "avanzar", "avanzar", "pantalla"])
     assert [(p["vista"], p["visibles"]) for p in traza] == [
         ("1", "1"), ("2+3", "2"), ("4", "1"), ("5", "1"), ("5", "1")]
+
+
+# --- BL-LECUX12: ajustes de imagen por serie (especificacion-BL-LECUX12-imagen-por-serie.md)
+
+HARNESS_IMAGEN_SERIE = HARNESS_IMAGEN.split("const con = run(true);", 1)[0].replace(
+    'function run(conStorage) {', 'function run(conStorage, serie, previo) {').replace(
+    '    progresoUrl: "/prog", sentidoUrl: "/sent", volver: "/volver" };\n  const store = new Map();',
+    '    progresoUrl: "/prog", sentidoUrl: "/sent", volver: "/volver" };\n'
+    '  if (serie) root.dataset.serie = serie;\n'
+    '  const store = new Map(Object.entries(previo || {}));') + r"""
+const op = JSON.parse(process.argv[3]);
+const l = run(true, op.serie, op.store);
+for (const [accion, valor] of op.acciones || []) {
+  if (accion === "reset") l.fire(l.els["lector-imagen-reset"], "click");
+  else { l.els["lector-" + accion].value = String(valor); l.fire(l.els["lector-" + accion], "input"); }
+}
+process.stdout.write(JSON.stringify({
+  brillo: l.els["lector-brillo"].value, contraste: l.els["lector-contraste"].value,
+  filtro: l.els["lector-paginas"].style.filter, store: Object.fromEntries(l.store) }));
+"""
+
+GENERAL = "zascarr.lector.imagen"
+
+
+def _clave(serie):
+    return f"zascarr.lector.imagen.serie.{serie}"
+
+
+def _ajustes(brillo=0, contraste=0, sepia=False, invertir=False):
+    return json.dumps({"brillo": brillo, "contraste": contraste, "sepia": sepia, "invertir": invertir})
+
+
+def _imagen(tmp_path, serie="A", store=None, acciones=()):
+    harness = tmp_path / "imagen-serie.js"
+    harness.write_text(HARNESS_IMAGEN_SERIE, encoding="utf-8")
+    op = {"serie": serie, "store": store or {}, "acciones": [list(a) for a in acciones]}
+    r = subprocess.run(["node", str(harness), str(JS), json.dumps(op)], capture_output=True,
+                       text=True, timeout=30, check=True)
+    return json.loads(r.stdout)
+
+
+@requiere_node
+def test_imagen_se_recuerda_por_serie(tmp_path):
+    """CA-1: los ajustes guardados de la serie se aplican al abrir."""
+    r = _imagen(tmp_path, store={_clave("A"): _ajustes(brillo=20)})
+    assert r["brillo"] == "20" and "brightness(1.2)" in r["filtro"]
+
+
+@requiere_node
+def test_imagen_sin_ajustes_de_serie_usa_los_generales(tmp_path):
+    """CA-2: sin ajustes de la serie, valen los generales heredados."""
+    r = _imagen(tmp_path, serie="B", store={GENERAL: _ajustes(contraste=-10)})
+    assert r["contraste"] == "-10"
+
+
+@requiere_node
+def test_cambiar_imagen_escribe_solo_la_serie(tmp_path):
+    """CA-3: un cambio se guarda en la clave de la serie y la general no cambia."""
+    general = _ajustes(contraste=-10)
+    r = _imagen(tmp_path, serie="B", store={GENERAL: general}, acciones=[("brillo", 15)])
+    assert json.loads(r["store"][_clave("B")])["brillo"] == 15
+    assert r["store"][GENERAL] == general
+
+
+@requiere_node
+def test_imagen_de_otra_serie_no_se_aplica(tmp_path):
+    """CA-4: los ajustes de la serie A no se aplican a la B."""
+    r = _imagen(tmp_path, serie="B", store={_clave("A"): _ajustes(brillo=20)})
+    assert r["brillo"] == "0" and r["filtro"] == "none"
+
+
+@requiere_node
+def test_restablecer_imagen_deja_la_serie_neutra(tmp_path):
+    """CA-5: «Restablecer imagen» deja la serie neutra aunque haya ajustes generales."""
+    r = _imagen(tmp_path, serie="B", store={GENERAL: _ajustes(sepia=True)}, acciones=[("reset", None)])
+    assert r["filtro"] == "none"
+    assert json.loads(r["store"][_clave("B")]) == json.loads(_ajustes())
+    reabierto = _imagen(tmp_path, serie="B", store=r["store"])
+    assert reabierto["filtro"] == "none"
+
+
+@requiere_node
+def test_imagen_de_serie_se_acota(tmp_path):
+    """CA-6: un brillo guardado fuera de rango se acota a 40."""
+    r = _imagen(tmp_path, store={_clave("A"): _ajustes(brillo=999)})
+    assert r["brillo"] == "40"

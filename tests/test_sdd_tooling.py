@@ -45,7 +45,10 @@ class SddToolingTest(unittest.TestCase):
         allowed = {"Dockerfile", "pyproject.toml", "uv.lock", "src/", "src/**",
                    "alembic.ini", "alembic/", "alembic/**", "LICENSE",
                    ".env.example", "docker-entrypoint.sh", "scripts/",
-                   "scripts/comprobar_imagen_rar.py"}
+                   "scripts/comprobar_imagen_rar.py",
+                   # BL-LEC7 (ADR 0029): las fuentes y preferencias de APT de forky, por nombre.
+                   "docker/", "docker/apt/", "docker/apt/forky.sources",
+                   "docker/apt/forky-libarchive.pref"}
         self.assertTrue({line[1:] for line in lines if line.startswith("!")} <= allowed)
 
     def _assert_docker_context_valid(self, content: str) -> None:

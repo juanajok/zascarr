@@ -5,6 +5,7 @@
      {% if preparando %}data-estado-url="/ui/leer/{{ archivo.id }}/estado"
      {% if error_inicial %}data-error-inicial{% endif %}{% else %}
      data-lector data-modo="pantalla" data-total="{{ total }}" data-pagina="{{ pagina_actual }}"
+     data-serie="{{ serie.id }}"
      data-sentido="{{ sentido }}" data-origen-sentido="{{ origen_sentido }}"
      data-pagina-url="/ui/leer/{{ archivo.id }}/pagina/"
      data-progreso-url="/ui/leer/{{ archivo.id }}/progreso"
@@ -60,7 +61,7 @@
         <label class="lector-imagen-check"><input type="checkbox" id="lector-sepia"> Sepia</label>
         <label class="lector-imagen-check"><input type="checkbox" id="lector-invertir"> Invertir</label>
         <button type="button" class="btn ghost sm" id="lector-imagen-reset">Restablecer imagen</button>
-        <p class="caption">Solo afecta a la imagen y se guarda en este dispositivo.</p>
+        <p class="caption">Solo afecta a la imagen y se guarda para esta serie en este dispositivo.</p>
       </fieldset>
       <details class="lector-ayuda">
         <summary>Cómo leer</summary>
