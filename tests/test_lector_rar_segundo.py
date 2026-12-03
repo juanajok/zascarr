@@ -221,18 +221,30 @@ def test_interruptor_se_lee_en_cada_intento(falso, rar, base, monkeypatch):
     assert [n for n, _ in imagenes] == ["01.jpg", "02.jpg"]
 
 
-def test_interruptor_apagado_por_defecto():
-    """Rev. 2, R16 (C2): el PO no acepta CVE-2026-14164 por defecto; el interruptor viene apagado."""
+def test_interruptor_encendido_por_defecto():
+    """BL-LEC7, R5 (D3 del ADR 0029): con libarchive de forky, el segundo lector viene encendido."""
     from zascarr.config import Settings
-    assert Settings().lector_rar_libarchive_enabled is False
+    assert Settings().lector_rar_libarchive_enabled is True
 
 
-def test_interruptor_apagado_por_defecto_no_llama_a_bsdtar(falso, rar, base, monkeypatch):
-    """CA15: sin la variable (ajustes recién creados), `unar` falla y `bsdtar` no se ejecuta."""
+def test_interruptor_encendido_por_defecto_llama_a_bsdtar(falso, rar, base, monkeypatch):
+    """BL-LEC7, CA1: sin la variable (ajustes recién creados), si `unar` falla, lee `bsdtar`."""
     from zascarr.config import Settings
     _dos_paginas(falso)
     falso.modo(unar="rc1", mensaje=FALLO_UNAR, bsdtar="ok")
     monkeypatch.delenv("LECTOR_RAR_LIBARCHIVE_ENABLED", raising=False)
+    monkeypatch.setattr(lector_rar, "get_settings", Settings)
+    imagenes, _ = _completo(rar, base)
+    assert [n for n, _ in imagenes] == ["01.jpg", "02.jpg"]
+    assert len(falso.llamadas_de("bsdtar")) == 1
+
+
+def test_interruptor_apagado_explicito_no_llama_a_bsdtar(falso, rar, base, monkeypatch):
+    """BL-LEC7, CA2 (R7): `LECTOR_RAR_LIBARCHIVE_ENABLED=false` en el entorno lo sigue apagando."""
+    from zascarr.config import Settings
+    _dos_paginas(falso)
+    falso.modo(unar="rc1", mensaje=FALLO_UNAR, bsdtar="ok")
+    monkeypatch.setenv("LECTOR_RAR_LIBARCHIVE_ENABLED", "false")
     monkeypatch.setattr(lector_rar, "get_settings", Settings)
     with pytest.raises(ErrorRar) as exc:
         _completo(rar, base)
@@ -240,10 +252,11 @@ def test_interruptor_apagado_por_defecto_no_llama_a_bsdtar(falso, rar, base, mon
     assert falso.llamadas_de("bsdtar") == []
 
 
-def test_compose_apaga_libarchive_por_defecto():
+def test_compose_enciende_libarchive_por_defecto():
+    """BL-LEC7, CA3 (R6)."""
     raiz = Path(__file__).resolve().parents[1]
-    assert "LECTOR_RAR_LIBARCHIVE_ENABLED=${LECTOR_RAR_LIBARCHIVE_ENABLED:-false}" in (raiz / "docker-compose.yml").read_text()
-    assert "# LECTOR_RAR_LIBARCHIVE_ENABLED=false" in (raiz / ".env.example").read_text()
+    assert "LECTOR_RAR_LIBARCHIVE_ENABLED=${LECTOR_RAR_LIBARCHIVE_ENABLED:-true}" in (raiz / "docker-compose.yml").read_text()
+    assert "# LECTOR_RAR_LIBARCHIVE_ENABLED=true" in (raiz / ".env.example").read_text()
 
 
 # ── Rev. 2, R14 (C3): solo se acepta lo que `bsdtar` identifica como RAR ──────────────────────────────

@@ -4,6 +4,8 @@
   dictamen **NO APTO** de SecOps sobre `338b7d21`: interruptor **apagado** por defecto (D4 cambia), solo formato RAR
   (punto 7) y permisos antes de borrar (punto 8). **Pendiente del dictamen de SecOps** sobre el SHA nuevo
   (CLAUDE.md §5): no se fusiona código de BL-LEC6 sin él.
+- **Revisado por el ADR 0029** (propuesto el 2026-12-03, BL-LEC7): libarchive de forky y D4 cambia a «encendido por
+  defecto». Mientras el 0029 no esté aprobado y fusionado, rige lo que dice este ADR.
 - **Revisa** el ADR 0015 (lector de RAR con `unar`): lo amplía, no lo deroga. Todo lo que el 0015 exige a `unar`
   se exige igual al segundo lector.
 - Relacionado: `docs/design/especificacion-BL-LEC6.md` (contrato y pruebas), `especificacion-BL-PORT3.md`,

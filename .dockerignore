@@ -11,6 +11,10 @@
 !LICENSE
 !.env.example
 !docker-entrypoint.sh
+!docker/
+!docker/apt/
+!docker/apt/forky.sources
+!docker/apt/forky-libarchive.pref
 !scripts/
 !scripts/comprobar_imagen_rar.py
 

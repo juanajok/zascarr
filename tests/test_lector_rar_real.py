@@ -166,8 +166,10 @@ def test_rar_real_hostiles_por_el_segundo_lector_no_escriben_fuera(caso, tmp_pat
 
 
 @requiere_bsdtar
-def test_rar_real_sin_interruptor_el_rar5_solido_no_se_lee(tmp_path, herramientas):
-    """CA15 (rev. 2): con el valor por defecto, todo es como en el ADR 0015: `bsdtar` no se ejecuta."""
+def test_rar_real_con_interruptor_apagado_el_rar5_solido_no_se_lee(tmp_path, herramientas, monkeypatch):
+    """BL-LEC7, CA2 (R7): apagado a propósito, todo es como en el ADR 0015: `bsdtar` no se ejecuta."""
+    from zascarr.config import get_settings
+    monkeypatch.setattr(get_settings(), "lector_rar_libarchive_enabled", False)
     with pytest.raises(ErrorRar) as exc:
         portada_de_rar(_fixture("solido_rar5.cbr"), tmp_path / "covers", ancho=600)
     assert exc.value.motivo is MotivoRar.ILEGIBLE
