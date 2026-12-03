@@ -61,6 +61,8 @@ class CacheLectura:
     max_ficheros: int
     _tareas: dict[str, asyncio.Task] = field(default_factory=dict)
     _errores: dict[str, str] = field(default_factory=dict)
+    #: BL-LEC8 (R7): `OCUPADO` y `TIEMPO`, con su texto. Se ven como `error`, pero solo los borra «Reintentar».
+    _transitorios: dict[str, str] = field(default_factory=dict)
     _cuota_lock: threading.Lock = field(default_factory=threading.Lock)
 
     @classmethod
@@ -92,12 +94,21 @@ class CacheLectura:
         clave = self.clave(file)
         if clave in self._errores:
             return Estado("error", self._errores[clave])
+        if clave in self._transitorios:
+            return Estado("error", self._transitorios[clave])
         if self._paginas(file):
             return Estado("listo")
         return Estado("preparando")
 
-    async def preparar(self, file: File) -> Estado:
+    async def preparar(self, file: File, *, reintentar: bool = False) -> Estado:
+        """Lanza la extracción si no está lista, ni en marcha, ni con error recordado.
+
+        BL-LEC8 (R8, R9): con `reintentar` (la página del lector, que es lo que hace «Reintentar») se borra antes un
+        error transitorio; sin él (la consulta de estado), el transitorio se devuelve y no se relanza en bucle.
+        """
         clave = self.clave(file)
+        if reintentar:
+            self._transitorios.pop(clave, None)
         actual = self.estado(file)
         if actual.estado != "preparando" or clave in self._errores:
             return actual
@@ -114,7 +125,9 @@ class CacheLectura:
         except CacheError as exc:
             self._errores[clave] = str(exc)
         except ErrorRar as exc:
-            if exc.motivo not in (MotivoRar.OCUPADO, MotivoRar.TIEMPO):
+            if exc.motivo in (MotivoRar.OCUPADO, MotivoRar.TIEMPO):
+                self._transitorios[clave] = _MOTIVO[exc.motivo]
+            else:
                 self._errores[clave] = _MOTIVO.get(exc.motivo, _MOTIVO[MotivoRar.INESPERADO])
         except Exception as exc:  # noqa: BLE001 — una extracción no puede tumbar el proceso
             logger.warning("lector.cache_error", tipo=type(exc).__name__)
