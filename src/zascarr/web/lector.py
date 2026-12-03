@@ -58,7 +58,10 @@ def titulo_pestana(serie: Series | None, numero: Issue | None) -> str:
 
 
 def espera_maxima_s() -> int:
-    """BL-LEC8 (R1, D1): lo más que puede tardar el servidor (listado, `unar` y `bsdtar`, cada uno con su tope) + 30 s."""
+    """BL-LEC8 (R1, D1): lo más que puede tardar el servidor + 30 s.
+
+    Listado, `unar` y `bsdtar` en serie, cada uno con su tope de `lector_extraccion_timeout_s`.
+    """
     return round(3 * get_settings().lector_extraccion_timeout_s + 30)
 
 

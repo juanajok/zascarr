@@ -61,7 +61,8 @@ class CacheLectura:
     max_ficheros: int
     _tareas: dict[str, asyncio.Task] = field(default_factory=dict)
     _errores: dict[str, str] = field(default_factory=dict)
-    #: BL-LEC8 (R7): `OCUPADO` y `TIEMPO`, con su texto. Se ven como `error`, pero solo los borra «Reintentar».
+    #: BL-LEC8 (R7): `OCUPADO` y `TIEMPO`, con su texto. Se ven como `error`, pero solo
+    #: los borra «Reintentar».
     _transitorios: dict[str, str] = field(default_factory=dict)
     _cuota_lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -103,8 +104,9 @@ class CacheLectura:
     async def preparar(self, file: File, *, reintentar: bool = False) -> Estado:
         """Lanza la extracción si no está lista, ni en marcha, ni con error recordado.
 
-        BL-LEC8 (R8, R9): con `reintentar` (la página del lector, que es lo que hace «Reintentar») se borra antes un
-        error transitorio; sin él (la consulta de estado), el transitorio se devuelve y no se relanza en bucle.
+        BL-LEC8 (R8, R9): con `reintentar` (la página del lector, que es lo que hace
+        «Reintentar») se borra antes un error transitorio; sin él (la consulta de estado), el
+        transitorio se devuelve y no se relanza en bucle.
         """
         clave = self.clave(file)
         if reintentar:

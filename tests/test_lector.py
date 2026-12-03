@@ -419,7 +419,7 @@ def test_pantalla_rar_muestra_preparando(tmp_path, monkeypatch, estado, motivo, 
 
 
 def test_estado_llama_a_preparar_sin_reintentar(tmp_path, monkeypatch):
-    """BL-LEC8, CA8 (R9): la consulta de estado lanza lo que no esté en marcha, sin borrar transitorios."""
+    """BL-LEC8, CA8 (R9): la consulta de estado lanza lo pendiente, sin borrar transitorios."""
     from zascarr.services.cache_lectura import Estado
     from zascarr.web import lector as wlector
 
@@ -461,7 +461,7 @@ def _pantalla_preparando(tmp_path, monkeypatch, llamadas):
 
 
 def test_leer_llama_a_preparar_con_reintentar(tmp_path, monkeypatch):
-    """BL-LEC8, CA8 (R8): abrir la página (y «Reintentar», que la recarga) borra un transitorio y relanza."""
+    """BL-LEC8, CA8 (R8): abrir la página (y «Reintentar») borra un transitorio y relanza."""
     llamadas = []
     r = _pantalla_preparando(tmp_path, monkeypatch, llamadas)
     assert r.status_code == 200
@@ -469,7 +469,7 @@ def test_leer_llama_a_preparar_con_reintentar(tmp_path, monkeypatch):
 
 
 def test_la_espera_lleva_el_presupuesto_del_servidor(tmp_path, monkeypatch):
-    """BL-LEC8, CA9 (R1): 3 × lector_extraccion_timeout_s + 30 = 390 s con el valor por defecto (120 s)."""
+    """BL-LEC8, CA9 (R1): 3 × lector_extraccion_timeout_s + 30 = 390 s con 120 s."""
     from zascarr.config import get_settings
     monkeypatch.setattr(get_settings(), "lector_extraccion_timeout_s", 120.0)
     r = _pantalla_preparando(tmp_path, monkeypatch, [])
