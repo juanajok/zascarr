@@ -113,6 +113,8 @@
   const contrasteValor = document.getElementById("lector-contraste-valor");
   const resetImagen = document.getElementById("lector-imagen-reset");
   const desplazar = document.getElementById("lector-desplazar");
+  const formularioIr = document.getElementById("lector-ir");
+  const campoIr = document.getElementById("lector-ir-numero");
   const botonSentido = document.getElementById("lector-sentido");
   const botonPantalla = document.getElementById("lector-pantalla-completa");
   const urlPagina = raiz.dataset.paginaUrl;
@@ -487,6 +489,8 @@
     }
   };
   const cambiarMenu = (abierto, devolverFoco = false) => {
+    // BL-LECUX10: al abrir, «Ir a la página» muestra la página actual (la primera de la vista).
+    if (abierto && campoIr) campoIr.value = String(paginasVisibles()[0]);
     menu.hidden = !abierto;
     menuBoton.setAttribute("aria-expanded", String(abierto));
     if (devolverFoco) menuBoton.focus();
@@ -576,6 +580,33 @@
     }
   });
   menuBoton.addEventListener("click", alternarMenu);
+  // BL-LECUX10: solo un entero entre 1 y `total`; si no, se explica y no se toca nada.
+  if (formularioIr && campoIr) {
+    // R1: el aviso también se ve, en la ayuda del campo (que ya lo describe), y se retira al escribir.
+    const ayudaIr = document.getElementById("lector-ir-ayuda");
+    const marcarIr = (mensaje) => {
+      if (ayudaIr) ayudaIr.textContent = mensaje || `De 1 a ${total}.`;
+      if (mensaje) campoIr.setAttribute("aria-invalid", "true");
+      else campoIr.removeAttribute("aria-invalid");
+    };
+    campoIr.addEventListener("input", () => marcarIr(null));
+    formularioIr.addEventListener("submit", (evento) => {
+      evento.preventDefault();
+      if (finAbierto) return;
+      const texto = String(campoIr.value || "").trim();
+      const n = /^\d+$/.test(texto) ? Number.parseInt(texto, 10) : NaN;
+      if (!(n >= 1 && n <= total)) {
+        const aviso = `Escribe un número de página entre 1 y ${total}.`;
+        marcarIr(aviso);
+        anunciar(aviso);
+        return;
+      }
+      marcarIr(null);
+      ir(n);
+      cambiarMenu(false);
+      if (lienzo && typeof lienzo.focus === "function") lienzo.focus({ preventScroll: true });
+    });
+  }
   // Cierre propio dentro del panel (#1118): con el panel más alto que la pantalla el botón
   // «Opciones» sale de la vista al desplazarlo, y no debe ser el único modo de cerrar.
   const menuCerrar = document.getElementById("lector-menu-cerrar");

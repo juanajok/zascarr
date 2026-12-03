@@ -37,6 +37,14 @@
         <button type="button" class="btn ghost" data-modo="pantalla" aria-pressed="true">Ajustar a la pantalla</button>
         <button type="button" class="btn ghost" data-modo="doble" aria-pressed="false">Doble página</button>
       </div>
+      {#- BL-LECUX10: salto directo a una página; lo valida el JS y lo anuncia en #lector-resultado. -#}
+      <form class="lector-ir" id="lector-ir" novalidate>
+        <label for="lector-ir-numero">Ir a la página</label>
+        <input type="number" id="lector-ir-numero" inputmode="numeric" min="1" max="{{ total }}"
+               step="1" value="{{ pagina_actual }}" aria-describedby="lector-ir-ayuda">
+        <button type="submit" class="btn ghost sm">Ir</button>
+        <p class="caption" id="lector-ir-ayuda">De 1 a {{ total }}.</p>
+      </form>
       <button type="button" class="btn ghost" id="lector-desplazar" hidden>Desplazar la pareja una página</button>
       <button type="button" class="btn ghost" id="lector-sentido">Sentido: {{ "derecha a izquierda" if sentido == "rtl" else "izquierda a derecha" }}</button>
       <button type="button" class="btn ghost" id="lector-pantalla-completa" hidden>Pantalla completa</button>
