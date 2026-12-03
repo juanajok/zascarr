@@ -894,3 +894,13 @@ def test_el_asa_dice_controles_y_la_barra_compacta_esconde_secundarios():
     assert ".lector-identidad { display: none; }" in css
     assert ".lector-identidad, .lector-zoom" not in css
     assert ".lector-zoom { display: none; }" not in css
+
+
+def test_lector_lleva_la_serie_para_la_imagen(tmp_path, monkeypatch):
+    """BL-LECUX12 CA-7: la raíz lleva `data-serie` y la ayuda de «Imagen» habla de la serie."""
+    f, db = _pantalla_con_siguiente(tmp_path, monkeypatch, "sin_siguiente")
+    with use_fake_session(db) as client:
+        r = client.get(f"/ui/leer/{f.id}")
+    raiz = r.text.split("data-lector", 1)[1].split(">", 1)[0]
+    assert 'data-serie="' in raiz
+    assert "Solo afecta a la imagen y se guarda para esta serie en este dispositivo." in r.text
