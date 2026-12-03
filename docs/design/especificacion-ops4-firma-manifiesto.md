@@ -18,13 +18,14 @@ independiente»).
 ### 2.1 Claves — `deploy/ops/firma_ops4.py`
 
 ```python
-CLAVES_PO: tuple[str, ...] = ()           # claves públicas OpenSSH del PO
+CLAVES_PO: tuple[str, ...]               # claves públicas OpenSSH del PO
 ESPACIO = "zascarr-ops4-manifiesto"       # namespace de ssh-keygen -Y
 IDENTIDAD = "zascarr-po"                  # principal en allowed_signers
 ```
 
-- **Vacía en este cambio**: el PO no ha entregado aún su clave pública. Sin
-  claves, ningún manifiesto se acepta (falla cerrada).
+- El PO ha facilitado la clave `zascarr-po` con huella
+  `SHA256:LMPROxaJ6a+YjxBm4RwjnRuzhqEG1U7vwBVeAKiqL0`. Es la única
+  clave publicada inicialmente. Sin claves, ningún manifiesto se acepta.
 - Solo `ssh-ed25519` (una línea `ssh-ed25519 <base64> [comentario]`).
   `validar_claves` rechaza con `ValueError` otro tipo, base64 inválido, saltos de
   línea o claves repetidas. La CLI la invoca y, si falla, responde `70 firmas`.
@@ -75,7 +76,7 @@ El PO firma solo tras comprobar que el `sha` del manifiesto es el SHA revisado.
 
 | ID | Criterio | Prueba |
 |---|---|---|
-| FIR-1 | La lista publicada está vacía y es válida | `test_claves_publicadas_vacias_y_validas` |
+| FIR-1 | La lista publicada contiene exactamente la clave facilitada por el PO y es válida | `test_clave_publicada_del_po` |
 | FIR-2 | `validar_claves` rechaza tipo, base64, salto de línea y repetidas | `test_validar_claves_rechaza_invalidas` |
 | FIR-3 | Firma de una clave de la lista sobre esos bytes → `True` | `test_acepta_firma_de_clave_del_po` |
 | FIR-4 | Firma de otra clave → `False` | `test_rechaza_firma_de_otra_clave` |
