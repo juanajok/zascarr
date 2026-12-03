@@ -60,10 +60,10 @@
     {% endif %}
     {% if p.lecturas %}<p>Tu progreso de lectura de {{ pl(p.lecturas, "ese número se conserva", "esos números se conserva") }}.</p>{% endif %}
     {% if p.deseados_abiertos %}<p>Hay {{ p.deseados_abiertos }} {{ pl(p.deseados_abiertos, "deseo abierto", "deseos abiertos") }} de esos números: si se quedan sin archivo, ZascArr podría volver a buscarlos.</p>{% endif %}
-    {% if p.quedan_fuera_por_tope %}{{ ui.aviso("info", "Este grupo tiene " ~ p.quedan_fuera_por_tope ~ " archivos más. Se devuelven en otra tanda: ábrelo de nuevo cuando termines esta.") }}{% endif %}
+    {% if p.quedan_fuera_por_tope %}{{ ui.aviso("info", "Este grupo tiene " ~ p.quedan_fuera_por_tope ~ " " ~ pl(p.quedan_fuera_por_tope, "archivo más. Se devuelve", "archivos más. Se devuelven") ~ " en otra tanda: ábrelo de nuevo cuando termines esta.") }}{% endif %}
     {{ ui.aviso("info", "Aquí no se asigna nada: desde Por revisar eliges a qué serie va cada uno.") }}
     <details>
-      <summary>Ver los {{ n }} {{ pl(n, "archivo", "archivos") }}</summary>
+      <summary>{{ pl(n, "Ver el archivo", "Ver los " ~ n ~ " archivos") }}</summary>
       <ul class="audit-resumen">
         {% for e in p.elegibles %}<li>{{ e.nombre }}{% if e.numero %} <strong>#{{ e.numero }}</strong>{% endif %}</li>{% endfor %}
       </ul>
