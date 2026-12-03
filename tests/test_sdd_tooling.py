@@ -10,7 +10,9 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 TOOLING = ROOT / "tooling" / "sdd"
 PACKAGE = "@fission-ai/openspec"
-VERSION = "2.2.0"
+VERSION = "2.3.0"
+# `skills` pide `tar` 7, con avisos que solo se corrigen en la 8: se fuerza con `overrides`.
+OVERRIDES = {"tar": "8.0.4"}
 
 
 class SddToolingTest(unittest.TestCase):
@@ -32,6 +34,19 @@ class SddToolingTest(unittest.TestCase):
                 with self.subTest(path=path):
                     self.assertTrue(package.get("integrity"))
                     self.assertTrue(package.get("resolved"))
+
+    def test_lock_does_not_carry_the_advisory_versions_of_2026_12(self) -> None:
+        """Regresión de los 18 avisos de Dependabot: `tar` < 8.0.2 y `cross-spawn` < 7.1.0."""
+        manifest = json.loads((TOOLING / "package.json").read_text())
+        packages = json.loads((TOOLING / "package-lock.json").read_text())["packages"]
+        self.assertEqual(manifest.get("overrides"), OVERRIDES)
+        minimum = {"tar": (8, 0, 2), "cross-spawn": (7, 1, 0)}
+        for name, floor in minimum.items():
+            found = [p["version"] for path, p in packages.items() if path.endswith("node_modules/" + name)]
+            self.assertTrue(found, name)
+            for version in found:
+                with self.subTest(name=name, version=version):
+                    self.assertGreaterEqual(tuple(int(x) for x in version.split(".")[:3]), floor)
 
     def test_docker_allowlist_does_not_include_tooling(self) -> None:
         lines = (ROOT / ".dockerignore").read_text().splitlines()
