@@ -236,13 +236,13 @@ if (( REFRESCAR )); then
                exit 1 ;;
         esac
     done < <(artefactos_ops4)
-    if (( ! CAMBIO )); then
-        say "Sin cambios: la actualización desde la interfaz ya estaba al día."
-        exit 0
-    fi
     if (( ! SIN_SYSTEMD )); then
         systemctl daemon-reload
         systemctl try-restart zascarr-actualizar.socket
+    fi
+    if (( ! CAMBIO )); then
+        say "Sin cambios: la actualización desde la interfaz ya estaba al día."
+        exit 0
     fi
     say "OPS4 actualizado: ficheros copiados del repositorio."
     exit 0

@@ -149,7 +149,10 @@ def test_refrescar_reintenta_sincronizacion_systemd(tmp_path, fallo) -> None:
     (tmp_path / "lib" / "zascarr-actualizar-aux").write_text("viejo\n", encoding="utf-8")
     comando = bin_dir / "systemctl"
     original = comando.read_text(encoding="utf-8")
-    comando.write_text(original.replace('case "$1" in', f'[[ "$1" == "{fallo}" ]] && exit 1\ncase "$1" in'), encoding="utf-8")
+    comando.write_text(
+        original.replace('case "$1" in', f'[[ "$1" == "{fallo}" ]] && exit 1\ncase "$1" in'),
+        encoding="utf-8",
+    )
     assert _ejecutar(tmp_path, "--refrescar", bin_dir=bin_dir).returncode == 1
     comando.write_text(original, encoding="utf-8")
     registro.unlink(missing_ok=True)
