@@ -532,3 +532,14 @@ def test_cursor_invalido_avisa_y_no_deja_firmar(contexto):
     assert "revisión guardada" in respuesta.text.lower() or "borrador" in respuesta.text.lower()
     assert 'name="token"' not in respuesta.text
     assert llamadas == [set()]
+
+
+def test_los_enlaces_de_vuelta_del_resultado_no_preparan():
+    """C1: ninguna plantilla del resultado (inmediato o guardado) enlaza con `preparar`."""
+    from pathlib import Path
+
+    plantillas = Path(web.__file__).parent / "templates"
+    for nombre in ("_vinculacion_resultado.html", "asistente_resultado_guardado.html"):
+        texto = (plantillas / nombre).read_text(encoding="utf-8")
+        assert "asistente/vinculacion" in texto, nombre
+        assert "preparar" not in texto, nombre
