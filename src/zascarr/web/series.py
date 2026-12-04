@@ -285,13 +285,14 @@ async def _fondo_confirmar(tid: str, token: str, file_id, serie_id, forzar: bool
     try:
         tareas.actualizar(tid, fase="Convirtiendo", hechos=0, total=1)
         async with database.async_session_factory() as sesion:
-            resultado = await ConversionDeArchivo(sesion).confirmar(
+            resultado = await _servicio_conversion(sesion).confirmar(
                 token, forzar_compartido=forzar,
                 file_id_esperado=file_id, serie_id_esperado=serie_id)
         _CONVERSIONES[tid]["resultado"] = resultado
         tareas.actualizar(tid, fase="Comprobando", hechos=1, total=1)
         tareas.terminar(tid, resumen="Conversión terminada")
     except BaseException as exc:
+        logger.error("conversion.fondo_error", operacion="convertir", tipo=type(exc).__name__)
         _CONVERSIONES[tid]["error"] = type(exc).__name__
         _CONVERSIONES[tid]["error_obj"] = exc
         tareas.error(tid, tipo_error=type(exc).__name__)
@@ -301,13 +302,14 @@ async def _fondo_deshacer(tid: str, token: str, file_id, serie_id, forzar: bool)
     try:
         tareas.actualizar(tid, fase="Deshaciendo", hechos=0, total=1)
         async with database.async_session_factory() as sesion:
-            resultado = await ConversionDeArchivo(sesion).deshacer(
+            resultado = await _servicio_conversion(sesion).deshacer(
                 token, forzar_compartido=forzar,
                 file_id_esperado=file_id, serie_id_esperado=serie_id)
         _CONVERSIONES[tid]["resultado"] = resultado
         tareas.actualizar(tid, fase="Comprobando", hechos=1, total=1)
         tareas.terminar(tid, resumen="Conversión deshecha")
     except BaseException as exc:
+        logger.error("conversion.fondo_error", operacion="deshacer", tipo=type(exc).__name__)
         _CONVERSIONES[tid]["error"] = type(exc).__name__
         _CONVERSIONES[tid]["error_obj"] = exc
         tareas.error(tid, tipo_error=type(exc).__name__)
@@ -317,7 +319,7 @@ async def _fondo_lote(tid: str, serie_id) -> None:
     try:
         tareas.actualizar(tid, fase="Convirtiendo", hechos=0)
         async with database.async_session_factory() as sesion:
-            servicio = ConversionDeArchivo(sesion)
+            servicio = _servicio_conversion(sesion)
 
             def _progreso(hechos: int, total: int) -> None:
                 tareas.actualizar(tid, fase="Convirtiendo", hechos=hechos, total=total)
@@ -327,6 +329,7 @@ async def _fondo_lote(tid: str, serie_id) -> None:
             _CONVERSIONES[tid]["lote"] = await servicio.previsualizar_lote(serie_id)
         tareas.terminar(tid, resumen="Lote convertido")
     except BaseException as exc:
+        logger.error("conversion.fondo_error", operacion="lote", tipo=type(exc).__name__)
         _CONVERSIONES[tid]["error"] = type(exc).__name__
         tareas.error(tid, tipo_error=type(exc).__name__)
 
