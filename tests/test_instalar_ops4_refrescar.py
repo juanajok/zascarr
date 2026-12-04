@@ -128,22 +128,24 @@ def test_refrescar_no_toca_clave_ni_activa(tmp_path) -> None:  # RF-4
     assert not {"enable", "start", "restart"} & set(verbos), verbos
 
 
-def test_refrescar_recarga_y_reinicia_aunque_no_cambie(tmp_path) -> None:  # RF-5
+MARCA = "ops4-sincronizacion-pendiente"
+
+
+def test_refrescar_sincroniza_solo_si_cambia_o_queda_pendiente(tmp_path) -> None:  # RF-5
     bin_dir, registro = _systemctl(tmp_path)
     _instalar(tmp_path, bin_dir, registro)
     r = _ejecutar(tmp_path, "--refrescar", bin_dir=bin_dir)
     assert r.returncode == 0 and "Sin cambios" in r.stdout
-    assert _llamadas(registro) == ["daemon-reload", "try-restart zascarr-actualizar.socket"]
+    assert _llamadas(registro) == [], "un update.sh normal no reinicia el socket"
     (tmp_path / "lib" / "zascarr-actualizar-aux").write_text("viejo\n", encoding="utf-8")
     r = _ejecutar(tmp_path, "--refrescar", bin_dir=bin_dir)
     assert r.returncode == 0 and "OPS4 actualizado" in r.stdout
-    llamadas = _llamadas(registro)
-    assert "daemon-reload" in llamadas
-    assert "try-restart zascarr-actualizar.socket" in llamadas
+    assert _llamadas(registro) == ["daemon-reload", "try-restart zascarr-actualizar.socket"]
+    assert not (tmp_path / "lib" / MARCA).exists()
 
 
 @pytest.mark.parametrize("fallo", ["daemon-reload", "try-restart"])
-def test_refrescar_reintenta_sincronizacion_systemd(tmp_path, fallo) -> None:
+def test_refrescar_reintenta_sincronizacion_systemd(tmp_path, fallo) -> None:  # RF-5
     bin_dir, registro = _systemctl(tmp_path)
     _instalar(tmp_path, bin_dir, registro)
     (tmp_path / "lib" / "zascarr-actualizar-aux").write_text("viejo\n", encoding="utf-8")
@@ -154,10 +156,49 @@ def test_refrescar_reintenta_sincronizacion_systemd(tmp_path, fallo) -> None:
         encoding="utf-8",
     )
     assert _ejecutar(tmp_path, "--refrescar", bin_dir=bin_dir).returncode == 1
+    assert (tmp_path / "lib" / MARCA).is_file()
     comando.write_text(original, encoding="utf-8")
     registro.unlink(missing_ok=True)
-    assert _ejecutar(tmp_path, "--refrescar", bin_dir=bin_dir).returncode == 0
+    r = _ejecutar(tmp_path, "--refrescar", bin_dir=bin_dir)
+    assert r.returncode == 0, r.stderr
+    assert "recarga de systemd pendiente" in r.stdout
     assert _llamadas(registro) == ["daemon-reload", "try-restart zascarr-actualizar.socket"]
+    assert not (tmp_path / "lib" / MARCA).exists()
+    registro.unlink(missing_ok=True)
+    assert _ejecutar(tmp_path, "--refrescar", bin_dir=bin_dir).returncode == 0
+    assert _llamadas(registro) == []
+
+
+def test_refrescar_marca_no_creable_no_instala_nada(tmp_path) -> None:  # RF-5
+    bin_dir, registro = _systemctl(tmp_path)
+    _instalar(tmp_path, bin_dir, registro)
+    aux = tmp_path / "lib" / "zascarr-actualizar-aux"
+    aux.write_text("viejo\n", encoding="utf-8")
+    estorbo = tmp_path / "lib" / MARCA
+    estorbo.mkdir()
+    (estorbo / "x").write_text("", encoding="utf-8")
+    r = _ejecutar(tmp_path, "--refrescar", bin_dir=bin_dir)
+    assert r.returncode == 1, (r.stdout, r.stderr)
+    assert "No se refresca nada" in r.stderr
+    assert aux.read_text(encoding="utf-8") == "viejo\n"
+    assert _llamadas(registro) == []
+
+
+def test_refrescar_marca_enlace_no_instala_nada(tmp_path) -> None:  # RF-5, N1
+    """Una marca que es un enlace no se sigue: no se crea nada en su destino."""
+    bin_dir, registro = _systemctl(tmp_path)
+    _instalar(tmp_path, bin_dir, registro)
+    aux = tmp_path / "lib" / "zascarr-actualizar-aux"
+    aux.write_text("viejo\n", encoding="utf-8")
+    objetivo = tmp_path / "fuera" / "plantado"
+    objetivo.parent.mkdir()
+    (tmp_path / "lib" / MARCA).symlink_to(objetivo)
+    r = _ejecutar(tmp_path, "--refrescar", bin_dir=bin_dir)
+    assert r.returncode == 1, (r.stdout, r.stderr)
+    assert "No se refresca nada" in r.stderr
+    assert not objetivo.exists()
+    assert aux.read_text(encoding="utf-8") == "viejo\n"
+    assert _llamadas(registro) == []
 
 
 @pytest.mark.parametrize("otra", ["--quitar", "--activar", "--borrar-clave", "--dry-run"])

@@ -6,7 +6,7 @@
 # OPS4_ACTUALIZACION_HABILITADA. Con --dry-run no escribe; --quitar retira
 # unidades y binarios, conservando clave/datos salvo --borrar-clave.
 # --refrescar (lo usa update.sh, ADR 0030): si ya está instalado, copia lo que
-# cambió y reinicia el socket solo si estaba activo; si no, solo informa. No
+# cambió y, solo entonces, recarga systemd y reinicia el socket si estaba activo. No
 # toma el cerrojo de operaciones (lo hereda de update.sh): a mano, úsalo solo
 # sin ninguna operación en curso.
 set -euo pipefail
@@ -223,6 +223,30 @@ if (( REFRESCAR )); then
             echo "No se refresca nada: ${origen} no se pudo leer." >&2; exit 1
         fi
     done < <(artefactos_ops4)
+    # RF-5: la sincronización con systemd pendiente se recuerda con una marca que
+    # se crea ANTES de sustituir el primer fichero y se borra solo cuando
+    # daemon-reload y try-restart han ido bien. Así un fallo se repite en la
+    # siguiente pasada sin reiniciar el socket en cada update.sh.
+    MARCA="${DEST_LIB}/ops4-sincronizacion-pendiente"
+    # N1 (SecOps): la marca nunca se sigue si es un enlace.
+    if [[ -L "${MARCA}" ]]; then
+        echo "No se refresca nada: ${MARCA} es un enlace; bórralo y vuelve a ejecutarlo." >&2
+        exit 1
+    fi
+    DIFIERE=0
+    n=0
+    while IFS='|' read -r origen destino modo; do
+        n=$((n + 1))
+        if [[ ! -f "${destino}" ]] || ! cmp -s "${PREPARACION}/${n}" "${destino}"; then
+            DIFIERE=1
+        fi
+    done < <(artefactos_ops4)
+    if (( DIFIERE )) && [[ ! -f "${MARCA}" ]]; then
+        if ! { mkdir -p "${DEST_LIB}" && : > "${MARCA}"; } 2>/dev/null; then
+            echo "No se refresca nada: no se pudo anotar la recarga pendiente de systemd (${MARCA})." >&2
+            exit 1
+        fi
+    fi
     CAMBIO=0
     n=0
     while IFS='|' read -r origen destino modo; do
@@ -236,36 +260,63 @@ if (( REFRESCAR )); then
                exit 1 ;;
         esac
     done < <(artefactos_ops4)
-    if (( ! SIN_SYSTEMD )); then
+    PENDIENTE=0
+    if [[ -f "${MARCA}" ]] && (( ! SIN_SYSTEMD )); then
+        PENDIENTE=1
         systemctl daemon-reload
         systemctl try-restart zascarr-actualizar.socket
+        rm -f "${MARCA}"
     fi
-    if (( ! CAMBIO )); then
+    if (( CAMBIO )); then
+        say "OPS4 actualizado: ficheros copiados del repositorio."
+    elif (( PENDIENTE )); then
+        say "Sin cambios en los ficheros; se completó la recarga de systemd pendiente."
+    else
         say "Sin cambios: la actualización desde la interfaz ya estaba al día."
-        exit 0
     fi
-    say "OPS4 actualizado: ficheros copiados del repositorio."
     exit 0
 fi
 
-# La retirada tampoco puede ejecutarse con unidades o trabajos vivos.
+# La retirada tampoco puede ejecutarse con unidades o trabajos vivos. Con
+# --quitar, el socket se para ANTES de comprobar (RT-1): así no entra una
+# conexión nueva entre la comprobación y la retirada. Si queda otra unidad viva,
+# se vuelve a arrancar y no se toca nada (RT-2).
 if (( ! DRY_RUN && ! SIN_SYSTEMD )); then
     if ! command -v systemctl >/dev/null 2>&1; then
         echo "No se pudo consultar systemd; no se toca OPS4." >&2; exit 1
     fi
+    SOCKET_PARADO=0
+    if (( QUITAR )) && systemctl is-active --quiet zascarr-actualizar.socket; then
+        systemctl stop zascarr-actualizar.socket
+        SOCKET_PARADO=1
+    fi
+    rearrancar_socket() {
+        # N2 (SecOps): si no vuelve a arrancar queda parado (falla cerrado), pero se dice.
+        if (( SOCKET_PARADO )) && ! systemctl start zascarr-actualizar.socket; then
+            echo "No se pudo volver a arrancar el socket de OPS4: queda parado. Arráncalo con: sudo systemctl start zascarr-actualizar.socket" >&2
+        fi
+    }
     if ! activas="$(systemctl list-units --all \
         --state=active,activating,deactivating,reloading \
         --no-legend 'zascarr-actualizar*' 2>/dev/null)"; then
+        rearrancar_socket
         echo "No se pudo consultar las unidades OPS4; no se toca OPS4." >&2; exit 1
     fi
+    if (( QUITAR )); then
+        activas="$(grep -v -E '(^|[[:space:]])zascarr-actualizar\.socket[[:space:]]' \
+            <<<"${activas}" || true)"
+    fi
     if [[ -n "${activas}" ]]; then
+        rearrancar_socket
         echo "Hay una unidad OPS4 viva; detén y drena antes de continuar." >&2
         exit 1
     fi
     if ! trabajos="$(systemctl list-jobs --no-legend 2>/dev/null)"; then
+        rearrancar_socket
         echo "No se pudo consultar los trabajos de systemd; no se toca OPS4." >&2; exit 1
     fi
     if grep -q 'zascarr-actualizar' <<<"${trabajos}"; then
+        rearrancar_socket
         echo "Hay trabajos OPS4 encolados; no se toca OPS4." >&2; exit 1
     fi
 fi
@@ -288,7 +339,8 @@ if (( QUITAR )); then
         "${DEST_LIB}/zascarr-estado-actualizar-ops4" \
         "${DEST_LIB}/reconciliador_reserva_ops4.py" \
         "${DEST_LIB}/zascarr-reconciliar-reserva-ops4" \
-        "${DEST_SBIN}/zascarr-reconciliar-reserva-ops4"
+        "${DEST_SBIN}/zascarr-reconciliar-reserva-ops4" \
+        "${DEST_LIB}/ops4-sincronizacion-pendiente"
     if (( ! SIN_SYSTEMD )); then run systemctl daemon-reload || true; fi
     if (( BORRAR_CLAVE )); then run rm -f "${OPS_DIR}/actualizar.key"; say "Clave borrada."; else
         say "Se conserva ${OPS_DIR}/actualizar.key."
