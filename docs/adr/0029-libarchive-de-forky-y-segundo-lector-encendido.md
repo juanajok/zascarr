@@ -73,4 +73,5 @@ para el formato xar, y el lector rechaza todo lo que `bsdtar -vvv` no identifiqu
 decisión). No cambia D1–D3. Se revisa cuando Debian publique la corrección o si el lector admite otro formato.
 
 **Medido en la Pi (2026-12-03/04):** M1–M4 de BL-LEC6 PASS con esta imagen y el interruptor por defecto; M5
-(conversión a CBZ) NOT RUN, pendiente del PO. Detalle en `docs/BACKLOG.md` (BL-LEC6, BL-LEC7 y BL-LEC8).
+(conversión a CBZ de AIDP 18) PASS el 2026-12-04, tras arreglar la conversión de la ficha (BL-CONV1).
+Detalle en `docs/BACKLOG.md` (BL-LEC6, BL-LEC7, BL-LEC8 y BL-CONV1).
