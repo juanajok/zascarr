@@ -41,7 +41,8 @@ def test_leer_cbl_rechaza_doctype_y_entidad_externa(dtd):
 def test_leer_cbl_no_expande_entidades_anidadas():
     """CA-9."""
     entidades = '<!ENTITY a "aaaaaaaaaa">' + "".join(
-        f'<!ENTITY {n} "{("&" + v + ";") * 10}">' for v, n in zip("abcdefgh", "bcdefghi"))
+        f'<!ENTITY {n} "{("&" + v + ";") * 10}">'
+        for v, n in zip("abcdefgh", "bcdefghi", strict=True))
     datos = (f'<?xml version="1.0"?><!DOCTYPE ReadingList [{entidades}]>'
              "<ReadingList><Name>&i;</Name></ReadingList>").encode()
     with pytest.raises(CblNoAdmitidoError):

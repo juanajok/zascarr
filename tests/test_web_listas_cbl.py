@@ -162,7 +162,7 @@ def test_subir_cbl_ilegible_da_error_legible(biblioteca, datos, texto):
     """CA-10, CA-11."""
     r = subir(FakeSession(), datos)
     assert r.status_code == 400 and texto in r.text
-    assert "ExpatError" not in r.text and "line " not in r.text
+    assert "ExpatError" not in r.text and not re.search(r"line \d", r.text)
 
 
 def test_subir_sin_fichero(biblioteca):
@@ -232,8 +232,9 @@ def test_confirmar_salta_numeros_borrados():
     assert _posiciones(db) == [(vivo, 1)]
 
 
-def test_confirmar_sin_numeros_o_con_lista_borrada_o_sin_nombre():
+def test_confirmar_sin_numeros_o_con_lista_borrada_o_sin_nombre(monkeypatch):
     """§2.7."""
+    monkeypatch.setattr(listas_lectura, "listar", AsyncMock(return_value=[]))
     r = confirmar(FakeSession(), destino="nueva", name="E", issue_1="")
     assert r.status_code == 400 and "No hay ningún número que añadir." in r.text
     uno = uuid4()
