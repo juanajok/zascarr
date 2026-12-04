@@ -29,6 +29,7 @@ Nombres y ubicación canónica únicamente: **no** se copian definiciones mientr
 | **pendiente** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **suelto** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **carpeta** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
+| **búsqueda guardada** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **colección** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **estado de la serie** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **tebeoteca** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |

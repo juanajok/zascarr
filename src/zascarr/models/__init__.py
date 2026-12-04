@@ -527,6 +527,25 @@ class Collection(Base):
     cover_series: Mapped["Series|None"] = relationship(foreign_keys=[cover_series_id])
 
 
+class LibrarySavedView(Base):
+    """BL-BIB5: búsqueda de la Biblioteca guardada con un nombre (consulta canónica)."""
+    __tablename__ = "library_saved_views"
+    __table_args__ = (
+        CheckConstraint("length(btrim(name)) BETWEEN 1 AND 80",
+                        name="ck_library_saved_views_name"),
+        CheckConstraint("query <> ''", name="ck_library_saved_views_query"),
+        Index("uq_library_saved_views_name_lower", text("lower(name)"), unique=True),
+        Index("uq_library_saved_views_query", text("md5(query)"), unique=True),
+    )
+    id: Mapped[str] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid4)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    query: Mapped[str] = mapped_column(String(4096), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
 class Series(Base):
     __tablename__ = "series"
     __table_args__ = (

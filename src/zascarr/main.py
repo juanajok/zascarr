@@ -577,6 +577,7 @@ def create_app() -> FastAPI:
     from zascarr.web.asociar_fuente import router as asociar_fuente_ui_router
     from zascarr.web.auditoria import router as auditoria_router
     from zascarr.web.auth import router as auth_router
+    from zascarr.web.busquedas_guardadas import router as busquedas_guardadas_ui_router
     from zascarr.web.colecciones import router as colecciones_ui_router
     from zascarr.web.contexto_declarado import router as contexto_declarado_router
     from zascarr.web.copias import router as copias_ui_router
@@ -661,6 +662,7 @@ def create_app() -> FastAPI:
     app.include_router(legal_ui_router)
     app.include_router(navegacion_router)
     app.include_router(actualizar_biblioteca_router)
+    app.include_router(busquedas_guardadas_ui_router)
     app.include_router(library_router)
     app.include_router(lector_router)
     app.include_router(mejoras_ui_router)

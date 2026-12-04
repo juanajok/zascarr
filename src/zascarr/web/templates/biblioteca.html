@@ -57,6 +57,12 @@
   </div>
 </form>
 
+{#- BL-BIB5: la lista se pide aparte (presupuesto de 5 SELECT); el enlace sirve sin htmx. -#}
+<div id="busquedas-guardadas" hx-get="/ui/biblioteca/busquedas/lista"
+     hx-trigger="load" hx-swap="outerHTML">
+  <a href="/ui/biblioteca/busquedas">Búsquedas guardadas</a>
+</div>
+
 {#- UXA-08: búsqueda y filtros van antes que las acciones auxiliares (orden de lectura y de teclado). -#}
 {% include "_biblioteca_auxiliar.html" %}
 
