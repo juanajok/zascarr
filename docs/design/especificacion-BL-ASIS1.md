@@ -61,7 +61,8 @@ ambiguo, origen no encontrado).
 ### R3. Páginas y borradores (D1)
 
 - La elección acompaña a toda la revisión de esa carpeta y serie: al pasar de página sigue puesta, se ve en
-  cada una, y cada página se confirma con su propio token.
+  cada una, y cada página se confirma con su propio token. Tras confirmar una página, «Seguir revisando
+  esta carpeta» (o «Revisar de nuevo») la conserva. El enlace de resultado guardado (24 h) no la lleva.
 - «Guardar borrador» la guarda y «Reanudar revisión» la recupera. Un borrador anterior, sin formato, se lee
   como «Según el nombre».
 - Cambiar de serie o de carpeta empieza en «Según el nombre».
@@ -106,6 +107,7 @@ La fila bloqueada por otra edición conserva su texto de hoy, que ya dice el for
 | R2 nunca cambia el formato de un número existente | `test_formato_elegido_distinto_del_existente_bloquea_y_no_lo_cambia` (Postgres) |
 | R2 el token firma el formato; cambiarlo da otro token | `test_el_token_firma_el_formato_elegido` |
 | R3 se conserva al cambiar de página | `test_el_formato_acompana_al_cambio_de_pagina` |
+| R3 se conserva al seguir tras confirmar | `test_seguir_revisando_conserva_el_formato` |
 | R3 se guarda y se recupera en el borrador | `test_borrador_conserva_el_formato` |
 | R3 un borrador sin formato se lee como hoy | `test_borrador_antiguo_sin_formato` |
 | R4 valor no válido en API y web | `test_formato_no_valido_en_la_api`, `test_formato_no_valido_en_la_web_no_deja_token` |
