@@ -1038,7 +1038,8 @@ def test_lector_con_lista_propone_el_siguiente_de_la_lista(tmp_path, monkeypatch
     assert r.status_code == 200
     fin = _bloque_fin(r.text)
     assert "Has terminado el #1. Siguiente en la lista «Crisis»: <strong>B #7</strong>." in fin
-    assert f'<a class="btn primary" href="/ui/leer/{archivos[0].id}?lista={lista.id}">Leer el #7</a>' in fin
+    leer = f'<a class="btn primary" href="/ui/leer/{archivos[0].id}?lista={lista.id}">'
+    assert leer + "Leer el #7</a>" in fin
     assert f'<input type="hidden" name="lista" value="{lista.id}">' in fin
     assert f'href="/ui/listas/{lista.id}">Volver a la lista</a>' in fin
     assert "Volver a la serie" not in fin
@@ -1056,8 +1057,8 @@ def test_lector_con_lista_dice_cuantos_se_saltan(tmp_path, monkeypatch):
         r = client.get(f"/ui/leer/{f.id}?lista={lista.id}")
     fin = _bloque_fin(r.text)
     assert "Siguiente en la lista «Crisis»: <strong>A #2</strong>." in fin
-    assert ('<p class="caption">Se salta 1 número de la lista porque no tiene archivo para leer.</p>'
-            in fin)
+    assert ('<p class="caption">Se salta 1 número de la lista porque no tiene archivo '
+            'para leer.</p>') in fin
 
 
 @pytest.mark.parametrize("caso", ["no_es_un_id", "inexistente", "ajena"])
