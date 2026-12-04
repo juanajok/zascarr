@@ -297,6 +297,51 @@ def test_modo_terminal_sin_codigo_usa_otro(tmp_path) -> None:
     assert (datos["estado"], datos["resultado"], datos["codigo"]) == ("hecha", "hecha", "otro")
 
 
+@pytest.mark.parametrize("fase", ["preparacion", "copia", "git", "build", "migracion", "arranque"])
+def test_fase_exige_marca_y_publica_solo_su_intento(tmp_path, fase) -> None:
+    ruta = _estado(tmp_path)
+    antes = ruta.read_bytes()
+    assert estado.main(["--ruta", str(ruta), "--fase", fase]) == 2
+    assert ruta.read_bytes() == antes
+    assert estado.main(["--ruta", str(ruta), "--fase", fase, *_intento(tmp_path, "b" * 32)]) == 0
+    assert ruta.read_bytes() == antes
+    assert estado.main(["--ruta", str(ruta), "--fase", fase, *_intento(tmp_path)]) == 0
+    assert _leer(ruta)["fase"] == fase
+    assert _leer(ruta)["id"] == ID
+
+
+def test_fase_marca_invalida_no_publica(tmp_path) -> None:
+    ruta = _estado(tmp_path)
+    antes = ruta.read_bytes()
+    assert estado.main(["--ruta", str(ruta), "--fase", "git", *_intento(tmp_path, "invalida")]) == 0
+    assert ruta.read_bytes() == antes
+
+
+def test_fase_no_adopta_otro_intento_en_carrera(tmp_path, monkeypatch) -> None:
+    ruta = _estado(tmp_path)
+    publicar = estado.publicar_transicion
+    def sustituir_antes_de_publicar(ruta, *args, **kwargs):
+        assert escribir_estado(ruta, {
+            "schema": 1, "id": "b" * 32, "estado": "en_curso",
+            "inicio_epoch": AHORA - 5, "actualizado_epoch": AHORA - 5,
+        }) is ResultadoEscritura.OK
+        return publicar(ruta, *args, **kwargs)
+    monkeypatch.setattr(estado, "publicar_transicion", sustituir_antes_de_publicar)
+    assert estado.main(["--ruta", str(ruta), "--fase", "git", *_intento(tmp_path)]) == 0
+    assert _leer(ruta)["id"] == "b" * 32
+    assert _leer(ruta)["schema"] == 1
+
+
+def test_cli_no_admite_codigo_reconciliada(tmp_path) -> None:
+    ruta = _estado(tmp_path)
+    antes = _leer(ruta)
+    assert estado.main([
+        "--ruta", str(ruta), "--resultado", "hecha",
+        "--codigo", "reconciliada", *_intento(tmp_path),
+    ]) == 2
+    assert _leer(ruta) == antes
+
+
 def test_modo_terminal_sin_intento_se_rechaza(tmp_path) -> None:
     ruta = _estado(tmp_path)
     antes = _leer(ruta)

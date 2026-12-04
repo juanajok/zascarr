@@ -11,7 +11,7 @@ sin `--codigo` se usa el código cerrado «otro».
 
 Modo de fase intermedia (contrato B1, §4), para el mismo intento en curso:
   zascarr-estado-actualizar-ops4 --ruta ... --fase preparacion|copia|git|build|migracion|arranque
-                                [--head0 SHA] [--sha-destino SHA] [--sha-actual SHA]
+                                --intento MARCA [--head0 SHA] [--sha-destino SHA] [--sha-actual SHA]
 
 El resultado terminal viene de la tabla cerrada de `ExecStopPost` (A1):
   SERVICE_RESULT:EXIT_CODE:EXIT_STATUS
@@ -41,6 +41,7 @@ import time
 
 try:  # importado como paquete (pruebas, `python -m`): una sola identidad de módulo
     from .escritor_estado_actualizar_ops4 import (  # noqa: E402
+        CODIGO_RECONCILIADA,
         CODIGOS,
         ESTADO_EN_CURSO,
         ESTADOS_TERMINALES,
@@ -54,6 +55,7 @@ try:  # importado como paquete (pruebas, `python -m`): una sola identidad de mó
 except ImportError:  # instalado como script suelto en /usr/local/lib/zascarr
     sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
     from escritor_estado_actualizar_ops4 import (  # noqa: E402
+        CODIGO_RECONCILIADA,
         CODIGOS,
         ESTADO_EN_CURSO,
         ESTADOS_TERMINALES,
@@ -166,11 +168,13 @@ def main(argv: list[str] | None = None) -> int:
             # cierra igualmente con el código cerrado más honesto.
             args.codigo = _CODIGO_POR_DEFECTO
         elif type(args.codigo) is not str or args.codigo not in _CODIGOS:
-            return _aviso("--codigo debe ser success:exited:0, exit-code:exited:75 u otro")
+            return _aviso(
+                "--codigo debe ser success:exited:0, exit-code:exited:75 u otro"
+            )
+        if args.codigo == CODIGO_RECONCILIADA:
+            return _aviso("--codigo reconciliada solo lo usa el reconciliador manual")
         if args.head0 is not None or args.sha_destino is not None or args.sha_actual is not None:
             return _aviso("el cierre terminal no acepta --head0, --sha-destino ni --sha-actual")
-        if args.intento is None:
-            return _aviso("el cierre terminal exige --intento")
     else:
         if args.fase not in _FASES_INTERMEDIAS:
             return _aviso(
@@ -182,13 +186,15 @@ def main(argv: list[str] | None = None) -> int:
         for sha in (args.head0, args.sha_destino, args.sha_actual):
             if not _sha_valido(sha):
                 return _aviso("cada SHA debe ser 40 hexadecimales minúsculas")
-    id_intento = _leer_intento(args.intento) if args.intento is not None else None
-    if args.fase is None and id_intento is None:
+    if args.intento is None:
+        return _aviso("ambos modos exigen --intento")
+    id_intento = _leer_intento(args.intento)
+    if id_intento is None:
         return 0
     lectura, datos = leer_estado_estricto(args.ruta)
     if lectura is not ResultadoLectura.OK or datos is None:
         return 0
-    if datos["estado"] in _RESULTADOS:
+    if datos["id"] != id_intento or datos["estado"] in _RESULTADOS:
         return 0
     if args.fase is not None:
         for nombre, valor, fijado in (
@@ -214,7 +220,7 @@ def main(argv: list[str] | None = None) -> int:
             args.ruta,
             ESTADO_EN_CURSO,
             ahora=ahora,
-            id_=datos["id"],
+            id_=id_intento,
             inicio_epoch=datos["inicio_epoch"],
             fase=args.fase,
             propietario=propietario,

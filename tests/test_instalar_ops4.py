@@ -5,6 +5,7 @@ import hashlib
 import os
 import stat
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -21,6 +22,7 @@ def ejecutar(tmp_path: Path, *args: str, extra_env: dict | None = None,
         "OPS4_DATA_DIR": str(tmp_path / "data"),
         "OPS4_DEST_AUX": str(tmp_path / "bin" / "actualizar-aux"),
         "OPS4_DEST_LIB": str(tmp_path / "lib"),
+        "OPS4_DEST_SBIN": str(tmp_path / "sbin"),
         "OPS4_DEST_UNIDADES": str(tmp_path / "units"),
         "OPS4_DEST_TMPFILES": str(tmp_path / "tmpfiles"),
         "ZASCARR_BACKUP_DIR": str(tmp_path / "backups"),
@@ -46,11 +48,20 @@ def test_instala_clave_dirs_modulos_y_unidades_sin_activar(tmp_path: Path) -> No
     assert (tmp_path / "data" / "ops4" / "intentos").is_dir()
     assert (tmp_path / "data" / "update-home").is_dir()
     assert (tmp_path / "data" / "update-docker").is_dir()
+    gitconfig = tmp_path / "data" / "update-home" / ".gitconfig"
+    assert gitconfig.is_file()
+    assert stat.S_IMODE(gitconfig.stat().st_mode) == 0o600
     assert (tmp_path / "backups").is_dir()
     assert stat.S_IMODE((tmp_path / "data" / "ops4" / "intentos").stat().st_mode) == 0o700
     assert (tmp_path / "bin" / "actualizar-aux").is_file()
     assert (tmp_path / "lib" / "zascarr-estado-actualizar-ops4").is_file()
     assert (tmp_path / "lib" / "zascarr-actualizar-entrada").is_file()
+    assert (tmp_path / "lib" / "zascarr-reconciliar-reserva-ops4").is_file()
+    comando = tmp_path / "sbin" / "zascarr-reconciliar-reserva-ops4"
+    assert comando.is_symlink()
+    assert comando.resolve() == (tmp_path / "lib" / "zascarr-reconciliar-reserva-ops4")
+    assert stat.S_IMODE(comando.stat().st_mode) & 0o111
+    assert not list((tmp_path / "units").glob("*reconciliar*"))
     for modulo in ("protocolo_actualizar_v4_ops4.py",
                    "verificador_autorizacion_ops4.py",
                    "registro_repeticiones_ops4.py",
@@ -58,19 +69,41 @@ def test_instala_clave_dirs_modulos_y_unidades_sin_activar(tmp_path: Path) -> No
         assert (tmp_path / "lib" / modulo).is_file()
     assert (tmp_path / "tmpfiles" / "zascarr-ops.conf").is_file()
     for unidad in ("zascarr-actualizar.socket", "zascarr-actualizar@.service",
-                   "zascarr-actualizar.service"):
+                   "zascarr-actualizar.service",
+                   "zascarr-actualizar-trabajo@.service"):
         destino = tmp_path / "units" / unidad
         assert destino.is_file()
         texto = destino.read_text(encoding="utf-8")
-        if unidad != "zascarr-actualizar.service":
+        if unidad not in ("zascarr-actualizar.service",
+                         "zascarr-actualizar-trabajo@.service"):
             assert str(tmp_path / "data") in texto
     unit_actualizar = (
         tmp_path / "units" / "zascarr-actualizar.service"
     ).read_text(encoding="utf-8")
     assert str(RAIZ) in unit_actualizar
     assert "@REPO@" not in unit_actualizar
+    plantilla = (tmp_path / "units" / "zascarr-actualizar-trabajo@.service").read_text(
+        encoding="utf-8",
+    )
+    assert "ExecStart=/usr/local/lib/zascarr/zascarr-actualizar-entrada %i" in plantilla
+    assert "@REPO@" not in plantilla
     assert "systemd omitido" in r.stdout
     assert "OPS4_ACTUALIZACION_HABILITADA (por defecto false)" in r.stdout
+
+
+def test_comando_reconciliador_instalado_arranca_sin_systemd(tmp_path: Path) -> None:
+    """El comando de `sbin` encuentra sus módulos y no necesita una unidad."""
+    r = ejecutar(tmp_path, "--yes", "--sin-systemd")
+    assert r.returncode == 0, r.stderr
+    comando = tmp_path / "sbin" / "zascarr-reconciliar-reserva-ops4"
+    proceso = subprocess.run(
+        [sys.executable, str(comando), "--help"], capture_output=True,
+        text=True, timeout=30,
+    )
+    assert proceso.returncode == 0, proceso.stderr
+    assert "--id" in proceso.stdout
+    assert "--si" in proceso.stdout
+    assert "--seco" in proceso.stdout
 
 
 def test_unidad_instalada_sustituye_grupo_sin_activar(tmp_path: Path) -> None:
@@ -102,6 +135,7 @@ def test_dry_run_no_escribe(tmp_path: Path) -> None:
     assert r.returncode == 0
     assert not (tmp_path / "data").exists()
     assert not (tmp_path / "units").exists()
+    assert not (tmp_path / "sbin").exists()
     assert "dry-run" in r.stdout
 
 
@@ -111,6 +145,9 @@ def test_quitar_conserva_clave_y_borrar_clave_la_elimina(tmp_path: Path) -> None
     assert ejecutar(tmp_path, "--quitar", "--sin-systemd").returncode == 0
     assert key.exists()
     assert not (tmp_path / "units" / "zascarr-actualizar.socket").exists()
+    assert not (tmp_path / "units" / "zascarr-actualizar-trabajo@.service").exists()
+    assert not (tmp_path / "lib" / "zascarr-reconciliar-reserva-ops4").exists()
+    assert not (tmp_path / "sbin" / "zascarr-reconciliar-reserva-ops4").exists()
     assert ejecutar(
         tmp_path, "--quitar", "--sin-systemd", "--borrar-clave",
     ).returncode == 0
@@ -191,3 +228,48 @@ def test_unidad_instalada_cierra_estado_sin_execstartpost(tmp_path: Path) -> Non
     assert "-/run/zascarr-ops.lock" in texto
     assert str(tmp_path / "data") in texto
     assert "@ZASCARR_DATA_DIR@" not in texto
+
+
+def _fake_systemctl(tmp_path: Path, caso: str) -> Path:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    script = bin_dir / "systemctl"
+    unidades = (
+        'echo "zascarr-actualizar.service loaded active running"'
+        if caso == "activa" else "true"
+    )
+    trabajos = (
+        'echo "123 zascarr-actualizar.service start running"'
+        if caso == "job" else "true"
+    )
+    script.write_text(
+        "#!/bin/bash\n"
+        "case \"$1\" in\n"
+        "  list-units)\n"
+        f"    {unidades}\n"
+        "    ;;\n"
+        "  list-jobs)\n"
+        f"    {trabajos}\n"
+        "    ;;\n"
+        "  *) exit 0 ;;\n"
+        "esac\n",
+        encoding="utf-8",
+    )
+    script.chmod(0o755)
+    return bin_dir
+
+@pytest.mark.parametrize("caso,mensaje", [
+    ("activa", "unidad OPS4 viva"),
+    ("job", "trabajos OPS4 encolados"),
+])
+def test_no_instala_con_unidad_o_job_ops4_vivo(tmp_path, caso, mensaje) -> None:
+    bin_dir = _fake_systemctl(tmp_path, caso)
+    entorno = {"PATH": f"{bin_dir}:{os.environ['PATH']}"}
+    r = ejecutar(tmp_path, "--yes", extra_env=entorno)
+    assert r.returncode == 1
+    assert mensaje in r.stderr
+    assert not (tmp_path / "data").exists()
+    assert not (tmp_path / "units").exists()
+    retirada = ejecutar(tmp_path, "--quitar", extra_env=entorno)
+    assert retirada.returncode == 1
+    assert mensaje in retirada.stderr

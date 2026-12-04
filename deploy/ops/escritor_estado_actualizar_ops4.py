@@ -27,6 +27,9 @@ por el instalador), no de una ruta ni de una cadena libre.
 La guarda de monotonía (`calcular_transicion` y `publicar_transicion`) nunca
 pisa un estado terminal, no baja `actualizado_epoch` y no cambia `id` ni
 `inicio_epoch`; devuelve cerrado (`INVALIDO`/`INCIERTO`) y nunca lanza.
+`publicar_terminal_condicional` es el CAS cerrado del reconciliador manual:
+solo publica `fallida` o `incierta` con `codigo=reconciliada` si la
+instantánea observada sigue siendo exactamente la misma bajo el cerrojo.
 """
 from __future__ import annotations
 
@@ -37,6 +40,7 @@ import os
 import re
 import secrets
 import stat
+import time
 from collections.abc import Callable
 from enum import StrEnum
 from pathlib import Path
@@ -69,7 +73,13 @@ ESTADOS_TERMINALES: frozenset[str] = frozenset({"hecha", "fallida", "incierta"})
 CODIGO_EXITO = "success:exited:0"
 CODIGO_CERROJO = "exit-code:exited:75"
 CODIGO_OTRO = "otro"
-CODIGOS: frozenset[str] = frozenset({CODIGO_EXITO, CODIGO_CERROJO, CODIGO_OTRO})
+#: Código exclusivo del reconciliador manual; no lo emite la unidad.
+CODIGO_RECONCILIADA = "reconciliada"
+CODIGOS: frozenset[str] = frozenset(
+    {CODIGO_EXITO, CODIGO_CERROJO, CODIGO_OTRO, CODIGO_RECONCILIADA}
+)
+#: El CAS de operador solo puede dejar estos terminales; nunca `hecha`.
+ESTADOS_RECONCILIADOS: frozenset[str] = frozenset({"fallida", "incierta"})
 _FASE_INICIAL = FASES[0]
 _FASE_FINAL = FASES[-1]
 _ORDEN_FASES = {fase: posicion for posicion, fase in enumerate(FASES)}
@@ -171,7 +181,7 @@ def _validar_v2(datos: dict[str, object]) -> bool:
     identidad = datos["id"]
     if type(identidad) is not str or _ID.fullmatch(identidad) is None:
         return False
-    if datos["unidad"] != UNIDAD:
+    if type(datos["unidad"]) is not str or datos["unidad"] != UNIDAD:
         return False
     estado = datos["estado"]
     if type(estado) is not str or estado not in ESTADOS:
@@ -185,7 +195,9 @@ def _validar_v2(datos: dict[str, object]) -> bool:
         return False
     resultado, codigo = datos["resultado"], datos["codigo"]
     if estado in ESTADOS_TERMINALES:
-        if fase != _FASE_FINAL or resultado != estado:
+        if fase != _FASE_FINAL or type(resultado) is not str or resultado != estado:
+            return False
+        if codigo == CODIGO_RECONCILIADA and estado == "hecha":
             return False
         return type(codigo) is str and codigo in CODIGOS
     if fase == _FASE_FINAL:
@@ -204,7 +216,7 @@ def validar_estado(datos: object) -> bool:
     cerrada, hash mal formado y épocas invertidas o fuera de rango. No lee el
     reloj: comparar con `ahora` es del llamador.
     """
-    if type(datos) is not dict:
+    if type(datos) is not dict or any(type(clave) is not str for clave in datos):
         return False
     esquema = datos.get("schema")
     if type(esquema) is not int:
@@ -326,9 +338,11 @@ def calcular_transicion(
     previa = cast(str, base["fase"])
     if base["estado"] in ESTADOS_TERMINALES:
         return None
-    if id_ is not None and id_ != base["id"]:
+    if id_ is not None and (type(id_) is not str or id_ != base["id"]):
         return None
-    if inicio_epoch is not None and inicio_epoch != base["inicio_epoch"]:
+    if inicio_epoch is not None and (
+        type(inicio_epoch) is not int or inicio_epoch != base["inicio_epoch"]
+    ):
         return None
     if ahora < base["actualizado_epoch"]:
         return None
@@ -412,6 +426,69 @@ def escribir_estado(
         os.close(fd_dir)
 
 
+def publicar_inicial_condicional(
+    ruta: str | Path,
+    nuevo: object,
+    esperado: object,
+    *,
+    propietario: tuple[int, int] | None = None,
+    fsync: Callable[[int], None] = os.fsync,
+    replace: Callable[[str, str, int], None] = _reemplazar,
+) -> ResultadoEscritura:
+    """Publica un inicio solo si coincide la instantánea observada bajo flock.
+
+    `esperado=None` exige ausencia; en otro caso exige el estado terminal v1 o
+    v2 completo, sin normalizar, y un ID distinto del inicio nuevo. `nuevo`
+    debe ser exactamente un inicio v2 canónico. INVALIDO incluye lectura
+    inválida o discrepancia; INCIERTO indica
+    fallo de cerrojo o publicación durable y nunca debe interpretarse como OK.
+    El cerrojo solo coordina escritores que participan en este protocolo.
+    """
+    if type(nuevo) is not dict:
+        return ResultadoEscritura.INVALIDO
+    candidato = nuevo.copy()
+    if not validar_estado(candidato):
+        return ResultadoEscritura.INVALIDO
+    try:
+        inicial = estado_inicial(cast(str, candidato["id"]), cast(int, candidato["inicio_epoch"]))
+        if candidato != inicial:
+            return ResultadoEscritura.INVALIDO
+    except (KeyError, ValueError):
+        return ResultadoEscritura.INVALIDO
+    if esperado is not None:
+        if type(esperado) is not dict:
+            return ResultadoEscritura.INVALIDO
+        esperado = esperado.copy()
+        if not validar_estado(esperado):
+            return ResultadoEscritura.INVALIDO
+        if (
+            esperado["estado"] not in ESTADOS_TERMINALES
+            or esperado["id"] == candidato["id"]
+        ):
+            return ResultadoEscritura.INVALIDO
+    try:
+        destino = Path(ruta)
+        fd_dir = _abrir_directorio(destino.parent)
+    except (OSError, TypeError, ValueError):
+        return ResultadoEscritura.INVALIDO
+    try:
+        if not _tomar_cerrojo(fd_dir):
+            return ResultadoEscritura.INCIERTO
+        lectura, actual = _leer_en_directorio(fd_dir, destino.name)
+        if esperado is None:
+            coincide = lectura is ResultadoLectura.AUSENTE
+        else:
+            coincide = lectura is ResultadoLectura.OK and actual == esperado
+        if not coincide:
+            return ResultadoEscritura.INVALIDO
+        return _publicar(
+            destino, candidato, fd_dir, fsync=fsync, replace=replace,
+            propietario=propietario,
+        )
+    finally:
+        os.close(fd_dir)
+
+
 def publicar_transicion(
     ruta: str | Path,
     estado: str,
@@ -469,6 +546,67 @@ def publicar_transicion(
             fd_dir,
             fsync=fsync,
             replace=replace,
+            propietario=propietario,
+        )
+    finally:
+        os.close(fd_dir)
+
+
+def publicar_terminal_condicional(
+    ruta: str | Path,
+    esperado: object,
+    *,
+    ahora: int,
+    id_: str,
+    inicio_epoch: int,
+    estado: str,
+    codigo: str,
+    propietario: tuple[int, int] | None = None,
+    fsync: Callable[[int], None] = os.fsync,
+    replace: Callable[[str, str, int], None] = _reemplazar,
+) -> ResultadoEscritura:
+    """Publica un terminal de reconciliación solo si sigue la instantánea.
+
+    Es un CAS (compare-and-swap) de operador: bajo el cerrojo de publicación
+    vuelve a leer, exige igualdad exacta con `esperado` y solo entonces calcula
+    la transición. Solo admite `fallida` o `incierta` con el código
+    `reconciliada`; nunca `hecha` ni otros códigos. Si el fichero cambió, ya es
+    terminal, el `id`/inicio no coinciden o la transición es inválida, devuelve
+    `INVALIDO` sin tocar el fichero. `INCIERTO` sigue significando que no se
+    puede afirmar el resultado durable.
+
+    No demuestra quiescencia del host ni sustituye al cerrojo de operaciones:
+    solo coordina a los escritores que usan el cerrojo del directorio (B1).
+    """
+    if type(esperado) is not dict or not validar_estado(esperado):
+        return ResultadoEscritura.INVALIDO
+    if estado not in ESTADOS_RECONCILIADOS:
+        return ResultadoEscritura.INVALIDO
+    if codigo != CODIGO_RECONCILIADA:
+        return ResultadoEscritura.INVALIDO
+    if type(id_) is not str or esperado.get("id") != id_:
+        return ResultadoEscritura.INVALIDO
+    if type(inicio_epoch) is not int or esperado.get("inicio_epoch") != inicio_epoch:
+        return ResultadoEscritura.INVALIDO
+    try:
+        destino = Path(ruta)
+        fd_dir = _abrir_directorio(destino.parent)
+    except (OSError, TypeError, ValueError):
+        return ResultadoEscritura.INVALIDO
+    try:
+        if not _tomar_cerrojo(fd_dir):
+            return ResultadoEscritura.INCIERTO
+        lectura, actual = _leer_en_directorio(fd_dir, destino.name)
+        if lectura is not ResultadoLectura.OK or actual != esperado:
+            return ResultadoEscritura.INVALIDO
+        nuevo = calcular_transicion(
+            actual, estado, ahora=ahora, id_=id_,
+            inicio_epoch=inicio_epoch, fase=_FASE_FINAL, codigo=codigo,
+        )
+        if nuevo is None:
+            return ResultadoEscritura.INVALIDO
+        return _publicar(
+            destino, nuevo, fd_dir, fsync=fsync, replace=replace,
             propietario=propietario,
         )
     finally:
@@ -547,11 +685,17 @@ def _tomar_cerrojo(fd_dir: int) -> bool:
     llamador devuelva INCIERTO sin escribir. El cerrojo se libera al cerrar el
     descriptor, en todas las salidas.
     """
-    try:
-        fcntl.flock(fd_dir, fcntl.LOCK_EX)
-    except OSError:
-        return False
-    return True
+    limite = time.monotonic() + 1.0
+    while True:
+        try:
+            fcntl.flock(fd_dir, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except BlockingIOError:
+            if time.monotonic() >= limite:
+                return False
+            time.sleep(0.01)
+        except OSError:
+            return False
 
 
 def _leer_en_directorio(
