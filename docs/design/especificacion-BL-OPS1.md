@@ -1,5 +1,7 @@
-# SPEC: «Hacer una copia ahora» desde la interfaz — proceso auxiliar del host (BL-OPS1, issue #443, historia 1) — v1.6
+# SPEC: «Hacer una copia ahora» desde la interfaz — proceso auxiliar del host (BL-OPS1, issue #443, historia 1) — v1.7
 
+> **v1.7 (2026-12-04) — la retirada no deja el fichero de socket (hallazgo en la Pi al probar OPS4, PR #1410; SecOps recomendó aplicarlo a OPS1).** Nuevo **FR-37**: `zascarr-ops.socket` lleva `RemoveOnStop=yes` y `--quitar` borra un `ops.sock` que haya quedado **solo si es un socket** (nunca un fichero normal, un directorio ni un enlace); AC-51, T-32. Las instalaciones existentes lo reciben con `update.sh` (FR-27: la unidad cambia y se reinicia el socket). Sin otros cambios. **Base contrastada de v1.7:** `origin/main` = `da54f218` (fetch del 2026-12-04).
+>
 > **v1.6 (2026-11-13) — aclaración breve pedida por el Brain (decisión que QA dejó abierta en #685).** **Un fallo al iniciar NO consume el intento (reembolso):** una `copia` gasta los 300 s y el tope de 6 diarias **solo si se ACEPTA**, es decir, si el `systemctl start` termina bien (código 0). Lo decían ya FR-09, FR-35 y FR-36 (el `start` va **antes** de anotar en `aceptadas`); v1.6 lo **explicita en FR-10** y añade AC-50 y T-31. **Coordinación con BL-OPS2 (v1.5, añadido mío):** la espera del `flock` de FR-35 es de **5 s para `copia`** y de **12 s para `v=2`** (la verificación de la contraseña se hace dentro de la sección crítica, OPS2 FR-42), y **`RuntimeMaxSec` pasa de 30 s a 45 s** (FR-29). **Base contrastada de v1.6:** `origin/main` = `44867e213a431055cdd2586167772cdd5c9d15b9` (fetch del 2026-11-13). v1.5 se conserva en `especificacion-BL-OPS1-v1.5.md` (sha256 `a1d70237…eb6a`).
 
 
@@ -249,6 +251,11 @@ restauración de comprobación (ya existe en `/estado`).
   Tras instalar `tmpfiles.d` ejecutará `systemd-tmpfiles --create` (no basta con esperar al arranque; SecOps v1.1 M-4a).
 - **FR-27 (refresco)** `update.sh` DEBERÁ, SI el auxiliar ya está instalado, volver a copiar el auxiliar y las unidades solo cuando su hash cambie y reiniciar el socket; SI no
   está instalado, NO lo instalará y escribirá una línea informativa («Puedes activar "Hacer una copia ahora": sudo bash scripts/instalar_ops.sh»). (Q-5.)
+- **FR-37 (la retirada no deja el socket; v1.7)** `zascarr-ops.socket` DEBERÁ llevar `RemoveOnStop=yes` en `[Socket]`, de modo que systemd borre
+  `${OPS_DIR}/ops.sock` al parar el socket (también en el `restart` de FR-27, que lo vuelve a crear). Para las instalaciones anteriores, que lo dejaban, `--quitar` DEBERÁ
+  borrar `${OPS_DIR}/ops.sock` tras parar y retirar las unidades **solo si es un socket y no un enlace** (`-S` y no `-L`); NUNCA borrará un fichero normal, un directorio ni
+  un enlace con ese nombre. Con `--dry-run` solo lo anuncia. La clave sigue la regla de FR-26. *Motivo:* el resto quedaba en el directorio que la app monta (`ops:ro`) y
+  hacía pensar que el canal seguía instalado; nadie escucha en él, así que no es un riesgo, pero la retirada debe dejar el directorio como estaba.
 - **FR-28 (compose)** `docker-compose.yml` DEBERÁ añadir **un único** volumen `${ZASCARR_DATA_DIR:-/var/lib/zascarr}/ops:/run/zascarr-ops:ro` y las variables de FR-18. NO añadirá
   `docker.sock`, `privileged`, `cap_add`, servicios ni cambios de `read_only`. SI el directorio `ops` no existe, la app DEBERÁ arrancar igual y mostrar «No activado en este equipo».
 - **FR-29 (unidad del auxiliar)** `zascarr-ops@.service` DEBERÁ llevar al menos: `StandardInput=socket`, `StandardOutput=socket`, `StandardError=journal`,
@@ -384,6 +391,7 @@ restauración de comprobación (ya existe en `/estado`).
 - **AC-26** *Dado* el compose de la historia, *entonces* no contiene `docker.sock`, `privileged`, `cap_add` ni `network_mode: host`; el volumen `ops` es `:ro`; la app arranca sin el directorio. (FR-28)
 - **AC-27** *Cuando* se reinicia el equipo o el socket (`systemctl restart zascarr-ops.socket`), *entonces* no se ejecuta ninguna petición anterior y el botón sigue funcionando **sin reiniciar el contenedor**. (FR-06, E-5; P-6)
 - **AC-28** *Dado* el auxiliar instalado y un `update.sh`, *cuando* las unidades o el auxiliar del repositorio cambiaron, *entonces* se refrescan y el socket se reinicia; si no estaba instalado, solo se imprime la línea informativa. (FR-27)
+- **AC-51** *Dado* `zascarr-ops.socket` del repositorio, *entonces* su sección `[Socket]` lleva `RemoveOnStop=yes`. *Dado* el auxiliar instalado y un `ops.sock` que es un socket, *cuando* se ejecuta `--quitar`, *entonces* el fichero desaparece y la clave se conserva; *dado* en su lugar un fichero normal, un directorio o un enlace (aunque apunte a un socket), *entonces* `--quitar` termina con 0 y **no** lo borra. (FR-37)
 
 **Registro, texto y coste**
 
@@ -433,6 +441,7 @@ en el ADR):
 | T-29 | sustituto suelto, `TimeoutExpired`, `FileNotFoundError` y excepción inesperada: sin excepción, sin contar, sin escribir | AC-48 | unitaria (reloj y lanzador inyectados) |
 | T-30 | descriptores del `start` y claves de endurecimiento de la unidad | AC-49 | unitaria + estática |
 | T-31 | `start` que falla (`TimeoutExpired`, `OSError`, código 1): sin consumir intento ni tope, reintento inmediato aceptado, `id` gastado | AC-50 | unitaria (reloj y lanzador inyectados) |
+| T-32 | `RemoveOnStop=yes` en la unidad; `--quitar` borra un socket y no un fichero, un directorio ni un enlace | AC-51 | estática + prueba de shell con raíz falsa; systemd real en VM desechable (no en la Pi) |
 
 **Se prueba a mano / en la Pi** (NOT RUN, §11): activación por socket de systemd, `SocketGroup`/`SocketMode` reales, `connect()` a través de un montaje `:ro`, lectura de `ops.key` por grupo desde
 el contenedor, reinicio del socket sin reiniciar el contenedor, `systemctl start --no-block` sobre una unidad `oneshot` ya activa, efecto de `SuccessExitStatus=75`, y todas las mediciones de NFR.
@@ -574,3 +583,4 @@ revisado del auxiliar, **no** un valor en configuración.
 | **v1.4** | 2026-11-12 | **Reconciliación con `main` (`ac108e2`), sin cambios de comportamiento salvo FR-12.** ADR **0015 → 0018** (0015, 0016 y 0017 ocupados; E-12, Q-8, FR-10, R-10, BR-04) · **cerrojo en `scripts/_cerrojo.sh`** (FR-12, FR-12.8, AC-37, T-17, §1; E-14: `restaurar_datos.sh` no usa `_comun.sh`; desviación aceptada por el PO) · E-6 (compose con `no-new-privileges` y `pids: 256`), E-13 (scripts y `deploy/` sin cambios desde `b1a9000`; imagen en trixie, sin efecto en OPS), E-15 (nuevas secciones de `/estado`) · §13: G-1 cumplida en su parte de Ajustes (BL-OPS3). Migraciones 0030 y 0031 ocupadas: **esta spec no nombra ninguna**. Sin otros cambios. |
 | **v1.5** | 2026-11-13 | Enmienda por el dictamen de SecOps sobre el auxiliar real (PR #685, `7d0d707`). **F-3** → FR-11: **ocupado** = `activating`/`active`/`reloading`/`deactivating`, **libre** = `inactive` y **`failed`**, el resto ⇒ `no_disponible` (falla cerrado), se lee la salida y no el código de salida; AC-46, T-27, E-16; **revisado: sin efecto** en §9 ni en `omitida.json`/FR-33. **F-5** → **FR-35** (`flock` exclusivo de la sección crítica de la lectura de `aceptadas` a `ops-status.json`, 5 s máx., `aceptacion.lock`), AC-08 reescrito con **procesos reales**, AC-47, T-05 y T-28. **Añadidos del mismo dictamen:** **F-4** → FR-36, AC-48, T-29; **O18** → descriptores del `start` en FR-09; **N-b** → endurecimiento en FR-29; AC-49, T-30. Sin otros cambios. |
 | **v1.6** | 2026-11-13 | Aclaración pedida por el Brain. **Reembolso explícito:** un fallo al iniciar **no consume** los 300 s ni el tope diario (FR-10; ya implícito en FR-09/FR-35/FR-36), AC-50, T-31. **Coordinación con BL-OPS2 v1.5 (añadido mío, se puede quitar):** espera del `flock` de FR-35 de 5 s (`v=1`) y 12 s (`v=2`), y `RuntimeMaxSec` de 30 s a **45 s** (FR-29). Sin otros cambios. |
+| **v1.7** | 2026-12-04 | Hallazgo en la Pi al probar OPS4 (PR #1410, RT-4) y recomendación de SecOps de aplicarlo a OPS1: **FR-37** (`RemoveOnStop=yes` en `zascarr-ops.socket` y borrado protegido de `ops.sock` en `--quitar`: solo si es un socket y no un enlace), AC-51, T-32. Sin otros cambios. |

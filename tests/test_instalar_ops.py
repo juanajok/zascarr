@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import socket
 import stat
 import subprocess
 from pathlib import Path
@@ -251,3 +252,61 @@ def test_backup_dir_del_env_se_usa_en_la_unidad_de_restauracion(entorno):
     assert "/srv/copias-zascarr" in readwrite
     assert "/var/backups/zascarr/postgres" not in readwrite
     assert "@BACKUP_DIR@" not in unidad
+
+
+def _crear_socket(ruta: Path) -> None:
+    """Crea un fichero de socket Unix (ruta relativa: evita el límite de 108 bytes)."""
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    antes = os.getcwd()
+    os.chdir(ruta.parent)
+    try:
+        s = socket.socket(socket.AF_UNIX)
+        s.bind(ruta.name)
+        s.close()
+    finally:
+        os.chdir(antes)
+    assert stat.S_ISSOCK(ruta.lstat().st_mode)
+
+
+def test_unidad_socket_borra_el_fichero_al_parar():  # FR-37, AC-51
+    texto = (REPO / "deploy" / "systemd" / "zascarr-ops.socket").read_text(encoding="utf-8")
+    seccion = texto.split("[Socket]", 1)[1].split("\n[", 1)[0]
+    assert "RemoveOnStop=yes" in seccion.splitlines()
+
+
+def test_quitar_borra_el_fichero_de_socket(entorno):  # FR-37, AC-51
+    assert _correr(entorno, "--yes").returncode == 0
+    sock = entorno["datos"] / "ops" / "ops.sock"
+    _crear_socket(sock)
+    r = _correr(entorno, "--quitar")
+    assert r.returncode == 0, r.stderr
+    assert not os.path.lexists(sock)
+    assert (entorno["datos"] / "ops" / "ops.key").exists()
+
+
+def test_quitar_en_dry_run_no_borra_el_socket(entorno):  # FR-37
+    assert _correr(entorno, "--yes").returncode == 0
+    sock = entorno["datos"] / "ops" / "ops.sock"
+    _crear_socket(sock)
+    r = _correr(entorno, "--quitar", "--dry-run")
+    assert r.returncode == 0, r.stderr
+    assert stat.S_ISSOCK(sock.lstat().st_mode)
+
+
+@pytest.mark.parametrize("tipo", ["fichero", "directorio", "enlace"])
+def test_quitar_no_borra_lo_que_no_es_un_socket(entorno, tipo):  # FR-37, AC-51
+    assert _correr(entorno, "--yes").returncode == 0
+    ruta = entorno["datos"] / "ops" / "ops.sock"
+    if tipo == "fichero":
+        ruta.write_text("no soy un socket\n", encoding="utf-8")
+    elif tipo == "directorio":
+        ruta.mkdir()
+    else:
+        otro = entorno["tmp"] / "otro" / "real.sock"
+        _crear_socket(otro)
+        ruta.symlink_to(otro)
+    r = _correr(entorno, "--quitar")
+    assert r.returncode == 0, r.stderr
+    assert os.path.lexists(ruta)
+    if tipo == "enlace":
+        assert ruta.is_symlink() and stat.S_ISSOCK(otro.lstat().st_mode)

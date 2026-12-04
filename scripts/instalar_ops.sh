@@ -130,6 +130,11 @@ if [[ "${MODO}" == "quitar" ]]; then
         "${DEST_UNIDADES}/zascarr-restaurar@.service" "${DEST_TMPFILES}" \
         "${DEST_AUXILIAR}" "${DEST_RESTAURAR}"
     run systemctl daemon-reload
+    # FR-37: las instalaciones anteriores dejaban el fichero de socket al pararlo. Solo se borra si de
+    # verdad es un socket: nunca un fichero normal, un directorio ni un enlace.
+    if [[ -S "${OPS_DIR}/ops.sock" && ! -L "${OPS_DIR}/ops.sock" ]]; then
+        run rm -f "${OPS_DIR}/ops.sock"
+    fi
     if (( BORRAR_CLAVE )); then
         run rm -f "${OPS_DIR}/ops.key"
         say "Clave borrada."

@@ -10,6 +10,8 @@ SocketUser=root
 SocketGroup=@GRUPO@
 SocketMode=0660
 DirectoryMode=0750
+# FR-37: al parar el socket, systemd borra el fichero; si no, la retirada lo dejaba.
+RemoveOnStop=yes
 MaxConnections=4
 # Ráfaga de activaciones acotada (FR-29e): pasado el límite systemd deja el socket en `failed` y la app
 # muestra «No activado en este equipo». Solo afecta al grupo con acceso al socket.
