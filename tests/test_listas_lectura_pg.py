@@ -137,7 +137,8 @@ async def test_consultas_acotadas(entorno):
         assert len(entorno.banco.sentencias) - antes == 1
         antes = len(entorno.banco.sentencias)
         await servicio.detalle(s, lid)
-        assert len(entorno.banco.sentencias) - antes <= 2
+        # BL-LEC9 §7: el detalle suma 3 (archivos por defecto por lotes para «Leer»).
+        assert len(entorno.banco.sentencias) - antes <= 5
 
 
 @pytest.mark.asyncio
