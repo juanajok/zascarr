@@ -571,6 +571,8 @@ def test_editor_advierte_una_vez_y_guarda_al_final(contexto):
     html = _editor(cliente, serie)
     assert html.count("los recuentos y las etiquetas, la última revisión") == 1
     assert "no se reflejan" not in html
+    assert "Vas a preparar" not in html
+    assert "Esta pantalla no vincula nada hasta que lo confirmes." in html
     assert re.search(r'<span class="sr">Última revisión:</span>', html)
     actualizar = html.index('class="btn">Actualizar propuesta</button>')
     assert html.index("Guardar borrador") > actualizar
