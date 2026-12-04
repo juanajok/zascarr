@@ -1105,6 +1105,17 @@ def test_lector_con_lista_dice_cuantos_se_saltan(tmp_path, monkeypatch):
             'para leer.</p>') in fin
 
 
+def test_lector_con_lista_dice_en_plural_cuantos_se_saltan(tmp_path, monkeypatch):
+    """CA-2, R-3: con dos números sin archivo, la frase va en plural."""
+    f, lista, _, sesion, _ = _lector_con_lista(
+        tmp_path, monkeypatch,
+        siguientes=(("B", "7", False), ("B", "8", False), ("A", "2", True)))
+    with use_fake_session(sesion()) as client:
+        r = client.get(f"/ui/leer/{f.id}?lista={lista.id}")
+    assert ('<p class="caption">Se saltan 2 números de la lista porque no tienen archivo '
+            'para leer.</p>') in _bloque_fin(r.text)
+
+
 @pytest.mark.parametrize("caso", ["no_es_un_id", "inexistente", "ajena"])
 def test_lector_con_lista_invalida_responde_igual_que_sin_lista(tmp_path, monkeypatch, caso):
     """CA-5, R-2, §8: sin oráculo; la respuesta es la misma que sin parámetro."""
