@@ -421,6 +421,9 @@ PARAMETROS_DE_QUERY = frozenset({
     # UATP-05 (#1143): «cerrar=1» pide el hueco vacío de la previa; es una orden sin datos de
     # la persona (no lleva id, texto ni estado de la vista).
     "cerrar",
+    # BL-BIB6 (#1385): id (UUID) de la lista a la que añadir un CBL, y los dos recuentos del aviso
+    # de importación; sin texto ni datos de la persona.
+    "destino", "n", "f",
     # BL-LEC9 (#1383): id (UUID) de la lista de lectura desde la que se abrió el lector; es
     # contexto de navegación, validado y sin texto ni datos de la persona.
     "lista",

@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Importar una lista — ZascArr{% endblock %}
+{#- BL-BIB6 §2.4: vista previa sin estado en el servidor; todo lo elegido viaja en el formulario,
+    un campo `issue_<posición>` por entrada. -#}
+{% macro del_fichero(e) -%}
+{{ e.serie or "?" }}{% if e.volumen %} ({{ e.volumen }}){% endif %} #{{ e.numero or "?" }}
+{%- endmacro %}
+{% macro tuyo(f) -%}
+{{ f.serie }}{% if f.start_year %} ({{ f.start_year }}){% elif f.volume %} vol. {{ f.volume }}{% endif %} #{{ f.numero }}
+{%- endmacro %}
+{% block content %}
+<a class="back-link" href="/ui/listas">Volver a las listas</a>
+<h1>Importar una lista</h1>
+{% if solo_error %}
+{{ ui.aviso("amber", solo_error, foco=true) }}
+<p><a class="btn ghost" href="/ui/listas#importar">Volver a subir el fichero</a></p>
+{% else %}
+<p class="subtitle">Revisa cómo encaja cada número del fichero con tu biblioteca antes de crear la lista.</p>
+{% set encontrados = grupos.encontrado %}
+{% set dudosos = grupos.confirmar %}
+{% set faltan = grupos.falta %}
+{% set repetidos = grupos.repetido %}
+<p role="status">De {{ total }} números del fichero: {{ encontrados|length }} encontrados, {{ dudosos|length }} por confirmar y {{ faltan|length }} no están en tu biblioteca.{% if repetidos %} {{ repetidos|length }} repetidos solo se añaden una vez.{% endif %}</p>
+<form method="post" action="/ui/listas/importar/confirmar" class="importar-cbl">
+  <input type="hidden" name="no_estan" value="{{ faltan|length }}">
+  {% if encontrados or repetidos %}
+  <section aria-labelledby="cbl-encontrados">
+    <h2 id="cbl-encontrados">Encontrados</h2>
+    <ul class="listas-indice">
+      {% for c in (encontrados + repetidos)|sort(attribute="entrada.posicion") %}
+      {% set f = c.candidatos[0] %}
+      <li>
+        {% if c.estado == "encontrado" %}
+        <label class="cbl-fila"><input type="checkbox" name="issue_{{ c.entrada.posicion }}" value="{{ f.issue_id }}" checked> {{ del_fichero(c.entrada) }}</label>
+        <a href="/ui/series/{{ f.serie_id }}/numero/{{ f.issue_id }}">{{ tuyo(f) }}</a>
+        <span class="muted">{{ pistas[c.nivel] }}</span>
+        {% else %}
+        <span>{{ del_fichero(c.entrada) }}</span>
+        <span class="muted">Repetido: ya está más arriba en el fichero.</span>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  {% if dudosos %}
+  <section aria-labelledby="cbl-dudosos">
+    <h2 id="cbl-dudosos">Por confirmar</h2>
+    {% for c in dudosos %}
+    <fieldset class="cbl-dudoso">
+      <legend>{{ del_fichero(c.entrada) }}</legend>
+      {% for f in c.candidatos %}
+      <label class="cbl-fila"><input type="radio" name="issue_{{ c.entrada.posicion }}" value="{{ f.issue_id }}"> {{ tuyo(f) }}</label>
+      {% endfor %}
+      <label class="cbl-fila"><input type="radio" name="issue_{{ c.entrada.posicion }}" value="" checked> Ninguno: no añadirlo</label>
+    </fieldset>
+    {% endfor %}
+  </section>
+  {% endif %}
+  {% if faltan %}
+  <section aria-labelledby="cbl-faltan">
+    <h2 id="cbl-faltan">No están en tu biblioteca</h2>
+    {% if faltan|length > 10 %}<details><summary>Ver los {{ faltan|length }} números</summary>{% endif %}
+    <ul>
+      {% for c in faltan %}
+      <li>{{ del_fichero(c.entrada) }}{% if not c.entrada.valida %} <span class="muted">(falta la serie o el número en el fichero)</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% if faltan|length > 10 %}</details>{% endif %}
+    <p class="muted">No se añaden a la lista. ZascArr no los busca ni los descarga.</p>
+  </section>
+  {% endif %}
+  <div class="tarjeta formulario formulario-listas">
+    {% if destino %}
+    <input type="hidden" name="destino" value="{{ destino.id }}">
+    <p>Se añadirán al final de «{{ destino.name }}».</p>
+    {% else %}
+    <fieldset class="cbl-dudoso">
+      <legend>Dónde guardarla</legend>
+      <label class="cbl-fila"><input type="radio" name="destino" value="nueva" checked> Crear una lista nueva</label>
+      <label for="cbl-nombre">Nombre</label>
+      <input type="text" id="cbl-nombre" name="name" maxlength="120" value="{{ nombre }}">
+      {% if listas %}
+      <label class="cbl-fila"><input type="radio" name="destino" value="existente"> Añadir al final de una lista que ya tengo</label>
+      <label for="cbl-lista">Lista</label>
+      <select id="cbl-lista" name="lista">
+        {% for l in listas %}<option value="{{ l.id }}">{{ l.nombre }}</option>{% endfor %}
+      </select>
+      {% endif %}
+    </fieldset>
+    {% endif %}
+    <p class="caption">No se crean series ni se descarga nada: solo se ordena lo que ya tienes.</p>
+    <button type="submit" class="btn primary">Guardar la lista</button>
+    <a href="/ui/listas">Cancelar</a>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

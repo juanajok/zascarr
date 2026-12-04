@@ -18,6 +18,17 @@
     <button type="submit" class="btn">Crear lista</button>
   </form>
 </section>
+<section id="importar" aria-labelledby="listas-importar-titulo">
+  <h2 id="listas-importar-titulo">Importar una lista</h2>
+  <form method="post" action="/ui/listas/importar" enctype="multipart/form-data"
+        class="tarjeta formulario formulario-listas">
+    {% if destino %}<input type="hidden" name="destino" value="{{ destino }}">
+    <p class="muted">Lo que importes se añadirá al final de la lista de la que vienes.</p>{% endif %}
+    <label for="cbl-fichero">Fichero CBL</label>
+    <input type="file" id="cbl-fichero" name="fichero" accept=".cbl,.xml" required>
+    <button type="submit" class="btn">Revisar el fichero</button>
+  </form>
+</section>
 {% if listas %}
 <section aria-labelledby="listas-mias-titulo">
   <h2 id="listas-mias-titulo">Tus listas</h2>
