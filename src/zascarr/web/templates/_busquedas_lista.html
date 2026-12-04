@@ -11,7 +11,7 @@
   <ul>
     {% for b in busquedas %}
     <li><a href="{{ b.url }}">{{ b.nombre }}</a>
-      {% if b.recortada %}<span class="caption">Algún filtro ya no existe; se abrirá sin él.</span>{% endif %}</li>
+      {% if b.recortada %}<span class="muted">Algún filtro ya no existe; se abrirá sin él.</span>{% endif %}</li>
     {% endfor %}
   </ul>
   <a href="/ui/biblioteca/busquedas">Cambiar nombres o borrar</a>

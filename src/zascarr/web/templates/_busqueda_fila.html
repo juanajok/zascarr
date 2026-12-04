@@ -3,8 +3,8 @@
 <li id="busqueda-{{ b.id }}" class="tarjeta busqueda-guardada">
   {% if exito_fila %}{{ ui.aviso("ok", exito_fila, foco=true) }}{% endif %}
   <p><a href="{{ b.url }}"><strong>{{ b.nombre }}</strong></a></p>
-  {% if b.resumen %}<p class="caption">{{ b.resumen|join(" · ") }}</p>{% endif %}
-  {% if b.recortada %}<p class="caption">Algún filtro ya no existe; se abrirá sin él.</p>{% endif %}
+  {% if b.resumen %}<p class="muted">{{ b.resumen|join(" · ") }}</p>{% endif %}
+  {% if b.recortada %}<p class="muted">Algún filtro ya no existe; se abrirá sin él.</p>{% endif %}
   <div class="acciones-fila">
     <details{% if error %} open{% endif %}>
       <summary class="btn ghost sm">Cambiar el nombre<span class="sr">: {{ b.nombre }}</span></summary>
