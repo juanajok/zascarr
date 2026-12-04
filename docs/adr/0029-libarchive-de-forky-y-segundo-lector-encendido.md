@@ -64,3 +64,14 @@ sin cambios, y los directorios extraídos salen `drwxr-xr-x` (CVE-2023-30571 no 
 - La prueba de la versión de libarchive del 0028 (`REVISION_LIBARCHIVE` exacta) pasa a mínima (D2).
 - Cuando trixie (o la siguiente estable) traiga una libarchive corregida, una PR quita el origen forky y vuelve a
   trixie, con dictamen de SecOps.
+
+## Nota N1 (2026-12-04): avisos abiertos de `libxml2-16`
+
+`libxml2-16`, que llega de forky junto con libarchive, tiene **8 CVE abiertas** (CVE-2026-137067 a CVE-2026-137082)
+sin corregir en forky, trixie ni sid. SecOps las da por **inalcanzables** en ZascArr: libarchive solo usa libxml2
+para el formato xar, y el lector rechaza todo lo que `bsdtar -vvv` no identifique como RAR o RAR5 (punto 7 de la
+decisión). No cambia D1–D3. Se revisa cuando Debian publique la corrección o si el lector admite otro formato.
+
+**Medido en la Pi (2026-12-03/04):** M1–M4 de BL-LEC6 PASS con esta imagen y el interruptor por defecto; M5
+(conversión a CBZ de AIDP 18) PASS el 2026-12-04, tras arreglar la conversión de la ficha (BL-CONV1).
+Detalle en `docs/BACKLOG.md` (BL-LEC6, BL-LEC7, BL-LEC8 y BL-CONV1).

@@ -9,14 +9,12 @@ import pytest
 from deploy.ops import protocolo_actualizar_v4_ops4 as protocolo
 from deploy.ops import zascarr_actualizar_aux as auxiliar
 from deploy.ops.escritor_estado_actualizar_ops4 import (
+    UNIDAD,
     ResultadoEscritura,
-    escribir_estado,
+    publicar_inicial_condicional,
     publicar_transicion,
 )
-from deploy.ops.zascarr_actualizar_aux import (
-    UNIDAD,
-    Respuesta,
-)
+from deploy.ops.zascarr_actualizar_aux import Respuesta
 from deploy.ops.zascarr_actualizar_aux import (
     procesar as procesar_real,
 )
@@ -63,7 +61,7 @@ class Dobles:
         self.llamadas.append(("iniciar", unidad))
         return self.inicio
 
-    def escribir(self, datos: dict):
+    def escribir(self, datos: dict, esperado):
         self.llamadas.append(("escribir", datos["estado"]))
         self.estados.append(datos)
         return self.escritura
@@ -110,12 +108,26 @@ def ejecutar(linea: bytes, dobles: Dobles) -> Respuesta:
     )
 
 
+def test_start_usa_argv_sin_shell(monkeypatch) -> None:
+    llamadas = []
+
+    def ejecutar(argv, **kwargs):
+        llamadas.append((argv, kwargs))
+        return type("Resultado", (), {"returncode": 0})()
+
+    monkeypatch.setattr(auxiliar.subprocess, "run", ejecutar)
+    unidad = f"zascarr-actualizar-trabajo@{ID}.service"
+    assert auxiliar._iniciar(unidad)
+    assert llamadas[0][0] == ["systemctl", "start", "--no-block", unidad]
+    assert not llamadas[0][1].get("shell", False)
+
+
 def test_acepta_una_vez_y_usa_unidad_fija() -> None:
     dobles = Dobles()
     respuesta = ejecutar(peticion(), dobles)
     assert respuesta.resultado == "aceptada"
     assert respuesta.id == ID
-    assert ("iniciar", UNIDAD) in dobles.llamadas
+    assert ("iniciar", f"zascarr-actualizar-trabajo@{ID}.service") in dobles.llamadas
     assert UNIDAD == "zascarr-actualizar.service"
     cuerpo = json.loads(respuesta.linea())
     assert cuerpo == {"v": 4, "id": ID, "resultado": "aceptada", "codigo": "aceptada"}
@@ -126,7 +138,9 @@ def test_replay_no_vuelve_a_iniciar() -> None:
     assert ejecutar(peticion(), dobles).codigo == "aceptada"
     respuesta = ejecutar(peticion(), dobles)
     assert respuesta.codigo == "repetida"
-    assert [x for x in dobles.llamadas if x[0] == "iniciar"] == [("iniciar", UNIDAD)]
+    assert [x for x in dobles.llamadas if x[0] == "iniciar"] == [
+        ("iniciar", f"zascarr-actualizar-trabajo@{ID}.service"),
+    ]
 
 
 def test_cerrojo_ocupado_no_consume_ni_inicia() -> None:
@@ -191,7 +205,9 @@ def test_fallo_de_inicio_no_se_presenta_como_exito() -> None:
     dobles = Dobles(inicio=False)
     respuesta = ejecutar(peticion(), dobles)
     assert respuesta.codigo == "incierta"
-    assert [x for x in dobles.llamadas if x[0] == "iniciar"] == [("iniciar", UNIDAD)]
+    assert [x for x in dobles.llamadas if x[0] == "iniciar"] == [
+        ("iniciar", f"zascarr-actualizar-trabajo@{ID}.service"),
+    ]
 
 
 def test_clave_invalida_no_consume() -> None:
@@ -215,7 +231,7 @@ def test_escribe_aceptada_antes_de_iniciar_y_nada_despues() -> None:
     assert [e["estado"] for e in dobles.estados] == ["aceptada"]
     assert all(e["id"] == ID for e in dobles.estados)
     posicion_escritura = dobles.llamadas.index(("escribir", "aceptada"))
-    posicion_inicio = dobles.llamadas.index(("iniciar", UNIDAD))
+    posicion_inicio = dobles.llamadas.index(("iniciar", f"zascarr-actualizar-trabajo@{ID}.service"))
     assert posicion_escritura < posicion_inicio
 
 
@@ -252,7 +268,9 @@ def test_fchown_eperm_rechaza_sin_iniciar_unidad(tmp_path, monkeypatch) -> None:
     respuesta = procesar(
         peticion(), clave=CLAVE, ahora=AHORA, reclamar_uso=dobles.reclamar,
         iniciar=dobles.iniciar, cerrojo_ocupado=dobles.ocupado,
-        escribir=lambda datos: escribir_estado(ruta, datos, propietario=(0, 12345)),
+        escribir=lambda datos, esperado: publicar_inicial_condicional(
+            ruta, datos, esperado, propietario=(0, 12345),
+        ),
     )
     assert respuesta.codigo == "no_disponible"
     assert ID not in dobles.usados
@@ -275,8 +293,8 @@ def _ruta_estado(tmp_path):
 
 
 def _callbacks_reales(ruta):
-    def escribir(datos: dict):
-        return escribir_estado(ruta, datos)
+    def escribir(datos: dict, esperado):
+        return publicar_inicial_condicional(ruta, datos, esperado)
 
     def transicionar(estado: str, *, ahora: int, id_: str,
                      inicio_epoch: int, fase: str, codigo: str):

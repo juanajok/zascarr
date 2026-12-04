@@ -946,3 +946,36 @@ def test_previa_generica_cerrar_no_consulta_la_bd(monkeypatch):
     assert r.status_code == 200 and r.text == ""
     assert r.headers["cache-control"] == "no-store"
     assert mock.call_count == 0
+
+
+class TestGuardarEstaBusqueda:
+    """BL-BIB5: el fragmento ofrece guardar la búsqueda y la página carga aparte la lista."""
+
+    def test_fragmento_ofrece_guardar_con_la_consulta_guardable(self):
+        """CA-1, R-1."""
+        session = FakeSession([FakeExecResult(1), FakeExecResult([make_series("A")]),
+                               FakeExecResult(1), FakeExecResult([]),
+                               FakeExecResult(0), FakeExecResult([])])
+        with use_fake_session(session) as client:
+            r = client.get("/ui/biblioteca/resultados?tradition=manga&leido=no&page=1")
+        assert "Guardar esta búsqueda" in r.text
+        assert 'name="consulta" value="tradition=manga&amp;leido=no"' in r.text
+
+    def test_fragmento_sin_filtros_o_con_error_no_ofrece_guardar(self):
+        """CA-2, D-8."""
+        vacio = FakeSession([FakeExecResult(1), FakeExecResult([make_series("A")])])
+        with use_fake_session(vacio) as client:
+            r = client.get("/ui/biblioteca/resultados")
+        assert "Guardar esta búsqueda" not in r.text
+        with use_fake_session(FakeSession(error=SQLAlchemyError())) as client:
+            r = client.get("/ui/biblioteca/resultados?tradition=manga")
+        assert "Guardar esta búsqueda" not in r.text
+
+    def test_la_pagina_carga_las_busquedas_guardadas_aparte(self):
+        """CA-15, R-11: marcador de carga con respaldo; no añade SELECT a la página."""
+        session = FakeSession([FakeExecResult([]), FakeExecResult(0), FakeExecResult([])])
+        with use_fake_session(session) as client:
+            r = client.get("/ui/biblioteca")
+        assert 'hx-get="/ui/biblioteca/busquedas/lista"' in r.text
+        assert '<a href="/ui/biblioteca/busquedas">Búsquedas guardadas</a>' in r.text
+        assert not session._queue

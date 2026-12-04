@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Búsquedas guardadas — ZascArr{% endblock %}
+{% block content %}
+<a class="back-link" href="/ui/biblioteca">Volver a la Biblioteca</a>
+<h1>Búsquedas guardadas</h1>
+<p class="subtitle">Vuelve a una búsqueda de tu biblioteca, cámbiale el nombre o bórrala.</p>
+{% if exito %}{{ ui.aviso("ok", exito, foco=true) }}{% endif %}
+{% if error %}{{ ui.aviso("warn", error, foco=true) }}{% endif %}
+{% if formulario %}
+{% with error_guardar = formulario.error_guardar, forma_guardable = formulario.forma_guardable,
+        nombre = formulario.nombre, tope = formulario.tope %}
+{% if forma_guardable %}{% include "_guardar_busqueda.html" %}{% else %}{{ ui.aviso("warn", error_guardar, foco=true) }}{% endif %}
+{% endwith %}
+{% endif %}
+{% if busquedas %}
+<ul class="arcos-lista">
+  {% for b in busquedas %}{% include "_busqueda_fila.html" %}{% endfor %}
+</ul>
+{% elif busquedas is not none %}
+{{ ui.estado_vacio("Aún no has guardado ninguna búsqueda", "Filtra la Biblioteca y pulsa «Guardar esta búsqueda».", ("Ir a la Biblioteca", "/ui/biblioteca")) }}
+{% endif %}
+{% endblock %}

@@ -6,7 +6,8 @@ recomprimir), conservando nombres y orden. Verifica el temporal con un manifiest
 CRC32 y SHA256) antes de que el servicio lo publique. Sin `unar` real en las pruebas: el lector es
 inyectable.
 
-Límite duro del PO: CBR de **≤150 MiB**; los mayores se bloquean con motivo, sin tocar el original.
+Límites del PO (BL-CONV2): CBR de **≤500 MiB** cuando convierte la persona; **≤150 MiB** en la
+importación automática y para los RAR sólidos. Los mayores se bloquean con motivo, sin tocar el original.
 """
 from __future__ import annotations
 
@@ -21,12 +22,13 @@ from pathlib import Path
 from zascarr.core.formato_contenedor import MAX_ENTRADA_LEIDA, Firma, firma_de
 from zascarr.utils import lector_rar
 
-MAX_CBR_BYTES = 150 * 1024 * 1024
+#: Tope de lo que convierte la persona (BL-CONV2 D1); coincide con el contenido declarado admitido.
+MAX_CBR_BYTES = 500 * 1024 * 1024
+#: Tope de la importación automática (D4) y de los RAR sólidos (D2).
+MAX_CBR_AUTOMATICO = 150 * 1024 * 1024
 MAX_ENTRADAS = 1000
 MAX_DECLARADOS = 500 * 1024 * 1024
 MAX_ENTRADA = MAX_ENTRADA_LEIDA
-#: D5 no recomprime, pero su contenido declarado tampoco puede superar el presupuesto del CBZ.
-MAX_D5_TOTAL = MAX_CBR_BYTES
 _CARPETAS_COMIC = frozenset({".cbr", ".cbz", ".rar", ".zip", ".7z", ".cb7", ".pdf"})
 
 
@@ -56,7 +58,7 @@ _MENSAJES = {
     MotivoConversion.ARCHIVO_AUSENTE: "El archivo ya no está en el disco; no se toca.",
     MotivoConversion.NO_ES_CBR: "Ese archivo no es un CBR; no se toca.",
     MotivoConversion.YA_EXISTE_CBZ: "Ya existe un CBZ con ese nombre; no se sobrescribe.",
-    MotivoConversion.DEMASIADO_GRANDE: "El CBR supera el máximo permitido (150 MB); no se toca.",
+    MotivoConversion.DEMASIADO_GRANDE: "El CBR supera el máximo permitido (500 MB); no se toca.",
     MotivoConversion.SIN_ESPACIO: "No hay espacio suficiente para el CBZ; no se toca.",
     MotivoConversion.OTRO_DISCO: "El temporal y el original estarían en discos distintos; no se toca.",
     MotivoConversion.CIFRADO: "El CBR está cifrado; no se puede convertir.",
@@ -156,22 +158,71 @@ def _validar_entradas(entradas) -> list:
     return regulares
 
 
-def comprobar_tamano(ruta: Path) -> None:
+def comprobar_tamano(ruta: Path, tope: int = MAX_CBR_BYTES) -> None:
     try:
         tamano = ruta.stat().st_size
     except OSError as exc:
         raise ConversionBloqueadaError(MotivoConversion.ARCHIVO_AUSENTE,
                                 "El archivo ya no está en el disco; no se toca.") from exc
-    if tamano > MAX_CBR_BYTES:
+    if tamano > tope:
         raise ConversionBloqueadaError(
             MotivoConversion.DEMASIADO_GRANDE,
-            f"Este CBR ocupa {tamano / (1024 * 1024):.0f} MB y el máximo es 150 MB: "
-            "no se ha tocado. Divide el archivo o espera a una fase posterior.")
+            f"Este CBR ocupa {tamano / (1024 * 1024):.0f} MB y el máximo es "
+            f"{tope // (1024 * 1024)} MB: no se ha tocado.")
 
 
-def analizar(ruta: Path, *, lector=lector_rar) -> Analisis:
+def es_rar_solido(ruta: Path) -> bool:
+    """Bandera «sólido» de la cabecera principal de un RAR 4 o RAR 5. Si la cabecera no se
+    entiende (o no se puede leer), responde `True`: ante la duda no se convierte un grande."""
+    try:
+        with ruta.open("rb") as fh:
+            cabecera = fh.read(64)
+    except OSError:
+        return True
+    if cabecera.startswith(b"Rar!\x1a\x07\x00"):
+        bloque = cabecera[7:14]  # CRC (2), tipo (1), banderas (2), tamaño (2)
+        if len(bloque) < 7 or bloque[2] != 0x73:
+            return True
+        return bool(int.from_bytes(bloque[3:5], "little") & 0x0008)
+    if not cabecera.startswith(b"Rar!\x1a\x07\x01\x00"):
+        return True
+    resto = iter(cabecera[12:])  # tras la firma (8) y el CRC (4)
+
+    def vint() -> int:
+        valor = 0
+        for desplazamiento in range(0, 64, 7):
+            byte = next(resto)
+            valor |= (byte & 0x7F) << desplazamiento
+            if not byte & 0x80:
+                return valor
+        raise ValueError("vint sin terminar")
+
+    try:
+        vint()                      # tamaño de la cabecera
+        if vint() != 1:             # no es la cabecera principal (p. ej. cabeceras cifradas)
+            return True
+        banderas = vint()
+        for presente in (0x0001, 0x0002):  # área extra y área de datos
+            if banderas & presente:
+                vint()
+        return bool(vint() & 0x0004)
+    except (StopIteration, ValueError):
+        return True
+
+
+def _comprobar_solido(ruta: Path) -> None:
+    tamano = ruta.stat().st_size
+    if tamano > MAX_CBR_AUTOMATICO and es_rar_solido(ruta):
+        raise ConversionBloqueadaError(
+            MotivoConversion.DEMASIADO_GRANDE,
+            "Este CBR está comprimido en un solo bloque («sólido») y ocupa "
+            f"{tamano / (1024 * 1024):.0f} MB; así solo se convierten hasta "
+            f"{MAX_CBR_AUTOMATICO // (1024 * 1024)} MB. No se ha tocado: puedes seguir leyéndolo.")
+
+
+def analizar(ruta: Path, *, lector=lector_rar, tope: int = MAX_CBR_BYTES) -> Analisis:
     """Clasifica la conversión sin escribir nada (solo lista el RAR o mira la firma)."""
-    comprobar_tamano(ruta)
+    comprobar_tamano(ruta, tope)
     if firma_de(ruta) is Firma.ZIP:
         # D5: no se publica un ZIP dañado solo porque la extensión sea .cbr.
         try:
@@ -180,7 +231,7 @@ def analizar(ruta: Path, *, lector=lector_rar) -> Analisis:
             raise ConversionBloqueadaError(MotivoConversion.ILEGIBLE,
                                            _MENSAJES[MotivoConversion.ILEGIBLE]) from exc
         total = sum(m.tamano for m in marcas)
-        if total > MAX_D5_TOTAL:
+        if total > tope:
             raise ConversionBloqueadaError(MotivoConversion.DEMASIADO_GRANDE,
                                            _MENSAJES[MotivoConversion.DEMASIADO_GRANDE])
         return Analisis("renombrar_zip", len(marcas), total, total)
@@ -197,6 +248,7 @@ def analizar(ruta: Path, *, lector=lector_rar) -> Analisis:
         raise ConversionBloqueadaError(MotivoConversion.ILEGIBLE,
                                 "No se pudo leer el CBR; no se toca.") from exc
     regulares = _validar_entradas(listado.entradas)
+    _comprobar_solido(ruta)
     return Analisis(
         "recomprimir", len(regulares), sum(e.tamano for e in regulares),
         sum(e.tamano for e in regulares),
@@ -247,9 +299,10 @@ def _sha256(ruta: Path) -> str:
     return h.hexdigest()
 
 
-def construir_cbz(original: Path, temporal: Path, *, lector=lector_rar) -> Construccion:
+def construir_cbz(original: Path, temporal: Path, *, lector=lector_rar,
+                  tope: int = MAX_CBR_BYTES) -> Construccion:
     """Extrae el RAR completo y escribe/verifica un CBZ ZIP_STORED en `temporal`."""
-    comprobar_tamano(original)
+    comprobar_tamano(original, tope)
     _comprobar_lector(lector)
     with tempfile.TemporaryDirectory() as home:
         casa = Path(home)
@@ -259,6 +312,7 @@ def construir_cbz(original: Path, temporal: Path, *, lector=lector_rar) -> Const
             motivo = _motivo_de_error(exc)
             raise ConversionBloqueadaError(motivo, _MENSAJES[motivo]) from exc
         regulares = _validar_entradas(listado.entradas)
+        _comprobar_solido(original)
         manifiesto: list[EntradaManifiesto] = []
         with zipfile.ZipFile(temporal, "w", compression=zipfile.ZIP_STORED) as zf:
             for entrada in regulares:
