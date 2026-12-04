@@ -1,7 +1,8 @@
 # Especificación — BL-BIB6: importar y exportar órdenes de lectura en CBL
 
-> **Estado: BORRADOR para el PO** (2026-12-03). Nada se programa hasta que el PO apruebe §6 y
-> SecOps dictamine §8 (SDD + TDD, CLAUDE.md §9).
+> **Estado: APROBADA por el PO el 2026-12-04** con todas las propuestas de §6 (tanda 2 del benchmark de
+> YACReader) y el ajuste de glosario: el término es «lista de lectura» (no «lista» a secas) y se quita
+> «o lista de lectura» de la definición de «saga». Siguiente paso: pruebas en rojo (SDD + TDD).
 > **Base contrastada:** `origin/main` `99e550d5` (2026-12-03), rama `feat/bib6-cbl`.
 > **Tarjeta:** [#1385](https://github.com/juanajok/zascarr/issues/1385). **Origen:** idea B2 de
 > [`benchmark-yacreader-2026-12-02.md`](benchmark-yacreader-2026-12-02.md) §3.1, §3.2 y §6.
@@ -32,7 +33,7 @@ su código (§9).
 - Rutas en `web/listas_lectura.py`: subir, confirmar y exportar (§2.1, §2.5, §2.6).
 - Plantillas: bloque «Importar una lista» en `listas.html`; vista previa `lista_importar.html`
   (nueva); enlaces «Exportar a CBL» y «Añadir desde un fichero CBL» en `lista_detalle.html`.
-- Glosario §14 de CLAUDE.md: «lista» y «orden de lectura (CBL)» (§6, D-8).
+- Glosario §14 de CLAUDE.md: «lista de lectura» y «orden de lectura (CBL)» (§6, D-8).
 - Pruebas (§5).
 
 **No entra:**
@@ -173,7 +174,7 @@ el primer nivel que da **al menos un** número decide y los siguientes no se mir
 
 ### 2.4 Vista previa (`lista_importar.html`, respuesta 200 a la subida)
 
-Textos exactos (español llano; «número», «serie», «lista», nunca «issue», «match» ni «token»):
+Textos exactos (español llano; «número», «serie», «lista de lectura», nunca «issue», «match» ni «token»):
 
 - Título de la página y `h1`: **«Importar una lista»**.
 - Frase de entrada (15 palabras): **«Revisa cómo encaja cada número del fichero con tu biblioteca
@@ -378,7 +379,7 @@ con Postgres. Las de seguridad (CA-9) se pasan a SecOps con el SHA candidato.
 - **D-7 (propuesta: no se recuerda el CBL de origen).** Ni el fichero ni su nombre se guardan; la
   descripción de una lista nueva queda vacía y editable. Recordarlo solo serviría para «sincronizar»,
   que queda fuera.
-- **D-8 (propuesta: glosario).** Añadir a CLAUDE.md §14 «**lista**» (lista de lectura, #1080: números
+- **D-8 (propuesta: glosario).** Añadir a CLAUDE.md §14 «**lista de lectura**» (#1080: números
   concretos en un orden; no es colección ni saga) y «**orden de lectura (CBL)**» (el fichero que se
   importa o exporta; en superficie «fichero CBL», nunca «archivo», que es el tebeo del disco).
 - **D-9 (propuesta: P2).** Valor alto para grapa americana y eventos; escaso para tebeo español
