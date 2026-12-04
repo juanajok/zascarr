@@ -138,3 +138,70 @@ async def test_consultas_acotadas(entorno):
         antes = len(entorno.banco.sentencias)
         await servicio.detalle(s, lid)
         assert len(entorno.banco.sentencias) - antes <= 2
+
+
+@pytest.mark.asyncio
+async def test_lista_leer_y_sin_archivo_con_postgres(entorno):
+    """BL-LEC9 CA-9, CA-10: «Leer» abre el archivo por defecto (preferido > progreso) con la
+    lista; un número sin archivo dice «Sin archivo para leer»."""
+    sid = uuid4()
+    async with entorno.banco.fabrica() as s:
+        s.add(Series(id=sid, title="Leer"))
+        await s.flush()
+        con = uuid4()
+        s.add(Issue(id=con, series_id=sid, issue_number="1", volume=1))
+        sin = uuid4()
+        s.add(Issue(id=sin, series_id=sid, issue_number="2", volume=1))
+        await s.flush()
+        con_progreso, preferido = uuid4(), uuid4()
+        s.add(File(id=con_progreso, issue_id=con, file_path=f"/tmp/{uuid4()}.cbz",
+                   file_name="a.cbz", file_format=FileFormat.CBZ, metadata_={}, is_missing=False))
+        s.add(File(id=preferido, issue_id=con, file_path=f"/tmp/{uuid4()}.cbz",
+                   file_name="b.cbz", file_format=FileFormat.CBZ, metadata_={}, is_missing=False))
+        await s.flush()
+        (await s.get(Issue, con)).metadata_ = {"lector_archivo": str(preferido)}
+        s.add(ReadingProgress(id=uuid4(), issue_id=con, file_id=con_progreso,
+                              status=ReadingStatus.READING))
+        lista = await servicio.crear(s, "Evento")
+        await s.flush()
+        await servicio.anadir(s, lista.id, con)
+        await servicio.anadir(s, lista.id, sin)
+        await s.commit()
+        lid = lista.id
+    async with cliente() as c:
+        r = await c.get(f"/ui/listas/{lid}")
+    assert r.status_code == 200
+    assert f'href="/ui/leer/{preferido}?lista={lid}"' in r.text
+    assert f'href="/ui/leer/{con_progreso}?lista={lid}"' not in r.text
+    assert r.text.count("Sin archivo para leer") == 1
+
+
+@pytest.mark.asyncio
+async def test_siguiente_de_la_lista_consultas_acotadas(entorno):
+    """BL-LEC9 CA-13: el siguiente de la lista y el detalle no crecen con el tamaño de la lista."""
+    from zascarr.services import lector
+
+    async def _medir(cuantos):
+        sid = uuid4()
+        async with entorno.banco.fabrica() as s:
+            s.add(Series(id=sid, title=f"Cuenta {cuantos}"))
+            await s.flush()
+            ids = [await _numero(s, sid, str(n)) for n in range(1, cuantos + 1)]
+            lista = await servicio.crear(s, f"Larga {cuantos}")
+            await s.flush()
+            for iid in ids:
+                await servicio.anadir(s, lista.id, iid)
+            await s.commit()
+            lid = lista.id
+            primero = (await s.execute(select(File.id).where(File.issue_id == ids[0]))).scalar_one()
+        async with entorno.banco.fabrica() as s:
+            antes = len(entorno.banco.sentencias)
+            r = await lector.siguiente_de_la_lista(s, primero, lid)
+            siguiente = len(entorno.banco.sentencias) - antes
+            assert r.estado == lector.LEER and str(r.issue.id) == str(ids[1])
+            antes = len(entorno.banco.sentencias)
+            await servicio.detalle(s, lid)
+            detalle = len(entorno.banco.sentencias) - antes
+        return siguiente, detalle
+
+    assert await _medir(3) == await _medir(200)

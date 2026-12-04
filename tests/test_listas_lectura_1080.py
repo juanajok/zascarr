@@ -36,3 +36,11 @@ def test_acciones_sueltas_a_44_px():
     css = Path("src/zascarr/static/web.css").read_text()
     assert ".lista-borrar .btn" in css and ".lista-opciones-gestion .btn" in css
     assert "lista-opciones-gestion" in Path("src/zascarr/web/templates/_lista_opciones.html").read_text()
+
+
+def test_detalle_de_lista_tiene_leer_con_la_lista():
+    """BL-LEC9 CA-9: cada fila con archivo abre el lector con la lista; si no, lo dice."""
+    detalle = Path("src/zascarr/web/templates/lista_detalle.html").read_text()
+    assert ('<a class="btn sm" href="/ui/leer/{{ x.archivo_id }}?lista={{ lista.id }}">Leer'
+            '<span class="sr"> {{ x.serie }} #{{ x.numero }}</span></a>') in detalle
+    assert '<span class="muted">Sin archivo para leer</span>' in detalle
