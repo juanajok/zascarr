@@ -43,7 +43,7 @@ instalado a mano, por eso no se vio antes.
 
 | ID | Prueba (`tests/test_bootstrap_requisitos.py`) |
 |---|---|
-| RH-1 | `test_instala_solo_los_paquetes_que_faltan`, `test_no_llama_a_apt_si_no_falta_nada` — ejecutan la función con un `apt-get` falso en el `PATH` que registra sus argumentos. |
+| RH-1 | `test_instala_solo_los_paquetes_que_faltan`, `test_instala_todos_en_una_sola_llamada`, `test_no_llama_a_apt_si_no_falta_nada` — ejecutan la función con un `apt-get` falso en el `PATH` que registra sus argumentos. |
 | RH-2 | `test_requisitos_antes_de_docker_en_los_dos_modos` (estática). |
 | RH-3 | `test_fallo_de_apt_explica_que_instalar` — `apt-get` falso que sale con 100. |
 | RH-4 | `test_cada_requisito_de_update_se_instala_o_es_esencial` (estática: lee los `command -v` de `comprobar_requisitos`). |
