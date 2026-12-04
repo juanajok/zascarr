@@ -456,6 +456,12 @@ esperar_healthcheck "${HEALTH_TIMEOUT}" || die \
   La BD ya está restaurada y el código en ${TARGET_SHA:0:7}, pero el servicio no arranca.
   Revisa: sudo docker compose -f ${COMPOSE_FILE} --env-file ${ENV_FILE} logs zascarr"
 
+# ── 9. Auxiliares del host al día con el código restaurado (H-4, RB-1) ─────────
+# Como los pasos 9 y 10 de update.sh: si no, quedan instalados los de la versión
+# revertida. Heredan el cerrojo de operaciones; un fallo solo avisa.
+bash "${REPO_DIR}/scripts/instalar_ops.sh" --refrescar || warn "No se pudo refrescar «Hacer una copia ahora»: ejecuta sudo bash ${REPO_DIR}/scripts/instalar_ops.sh --refrescar (el rollback sigue válido)."
+bash "${REPO_DIR}/scripts/instalar_actualizacion_ops4.sh" --refrescar || warn "No se pudo refrescar la actualización desde la interfaz: ejecuta sudo bash ${REPO_DIR}/scripts/instalar_actualizacion_ops4.sh --refrescar (el rollback sigue válido)."
+
 # La referencia de rescate de update (REF_USADA) se CONSERVA a propósito:
 # mientras siga ahí, el commit destino seguirá siendo el actual y un rollback
 # repetido se detendrá pidiendo --forzar en vez de irse dos actualizaciones
