@@ -94,8 +94,15 @@ sudo bash /opt/zascarr/zascarr/scripts/instalar_actualizacion_ops4.sh --yes
 
 ```bash
 sudo bash /opt/zascarr/zascarr/scripts/instalar_actualizacion_ops4.sh --yes --activar
-# Petición de prueba firmada por el operador; debe rechazarse sin efectos.
+# Petición SIN firma y mal formada: debe rechazarse sin efectos.
+sudo python3 -I -c 'import socket; s = socket.socket(socket.AF_UNIX); s.settimeout(10); s.connect("/var/lib/zascarr/ops/actualizar.sock"); s.sendall(b"{\"prueba\": true}\n"); s.shutdown(socket.SHUT_WR); print(s.recv(4096))'
+# Después: ninguna unidad zascarr-actualizar-trabajo@ arrancada y el estado sin cambios.
+systemctl list-units --all --no-legend 'zascarr-actualizar-trabajo@*'
 ```
+
+   **No leer ni copiar `actualizar.key`** para firmar una petición de prueba:
+   quedaría en el historial o en `argv`. Para comprobar que se rechaza sin
+   efectos basta una petición sin firma (revisión SecOps R2, 2026-12-04).
 
    `--activar` arranca el socket **sin** habilitarlo (D-3): tras un reinicio
    del equipo el socket no vuelve y hay que repetir este paso. Hacerlo
@@ -107,13 +114,23 @@ sudo bash /opt/zascarr/zascarr/scripts/instalar_actualizacion_ops4.sh --yes --ac
 ## 4. Habilitación de la UI (solo con autorización)
 
 1. Anotar el SHA que se va a ejecutar y el SHA actual de la app.
-2. Poner en el `.env` **solo** `OPS4_ACTUALIZACION_HABILITADA=true`; no cambiar
-   otras variables en el mismo paso.
+2. Poner **solo** `OPS4_ACTUALIZACION_HABILITADA=true`, sin cambiar otras
+   variables en el mismo paso y **sin abrir el `.env` con un editor**, que puede
+   dejar copias de respaldo o temporales con `DB_PASSWORD`. El `.env` se escribe
+   solo con `env_escribir` (ADR 0012; revisión SecOps R1, 2026-12-04):
+
+```bash
+sudo bash -c 'source /opt/zascarr/zascarr/scripts/_credenciales.sh && env_escribir /opt/zascarr/.env OPS4_ACTUALIZACION_HABILITADA true'
+```
+
+   Para apagarla, el mismo comando con `false`.
 3. Recrear el servicio de la app y comprobar `/api/health` y `/estado`.
 4. Comprobar que el botón aparece, que exige contraseña y confirmación, y que
    sin contraseña no se envía ninguna petición.
-5. Hacer **una** actualización controlada con una rama/SHA autorizado y
-   observar: solicitud aceptada, fase `reservada`, fases de `update.sh`,
+5. Hacer **una** actualización controlada y observar. La acción es fija:
+   siempre `update.sh --rama main`; el operador no elige rama, autoriza el SHA
+   de `main` que va a llegar (anotado en el paso 1) y comprueba que es el que
+   queda (revisión SecOps R3). Observar: solicitud aceptada, fase `reservada`, fases de `update.sh`,
    terminal `hecha`, healthcheck y `/estado`.
 6. Verificar que un segundo intento durante la operación recibe “ocupada” y que
    no se ejecuta dos veces. No reintentar tras un resultado incierto.
@@ -157,6 +174,14 @@ sudo zascarr-reconciliar-reserva-ops4 --id <32-hex> --si
 sudo bash /opt/zascarr/zascarr/scripts/instalar_actualizacion_ops4.sh --refrescar
 sudo bash /opt/zascarr/zascarr/scripts/instalar_ops.sh --refrescar
 ```
+
+   Comprobar el código de salida de los dos: `instalar_ops.sh --refrescar`
+   tiene pendiente el mismo fallo que se corrigió en OPS4 (un fichero vacío si
+   queda un marcador o se llena el disco; señalado por SecOps en la #1412).
+   Después, abrir `/estado`: si un rollback cruza un cambio del contrato de
+   estado (por ejemplo, el código `reconciliada`, que llegó en la #1394), la
+   versión vieja puede no leerlo. En ese caso, **no habilitar** hasta
+   reconciliar el estado con §5.
 
    Para retirar OPS4 del todo: `sudo bash
    /opt/zascarr/zascarr/scripts/instalar_actualizacion_ops4.sh --quitar
