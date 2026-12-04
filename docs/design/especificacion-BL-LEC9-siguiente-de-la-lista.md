@@ -1,7 +1,8 @@
 # Especificación — BL-LEC9: el «siguiente» sigue la lista de lectura
 
-> **Estado: BORRADOR para el PO** (2026-12-03). Nada se programa hasta que el PO apruebe §6
-> (SDD + TDD, CLAUDE.md §9).
+> **Estado: APROBADA por el PO el 2026-12-04** con todas las propuestas de §6 (tanda 2 del benchmark de
+> YACReader) y el ajuste de glosario: el término es «lista de lectura» (no «lista» a secas) y se quita
+> «o lista de lectura» de la definición de «saga». Siguiente paso: pruebas en rojo (SDD + TDD).
 > **Base contrastada:** `origin/main` `99e550d5` (2026-12-03), rama `feat/lec9-siguiente-lista`.
 > **Tarjeta:** [#1383](https://github.com/juanajok/zascarr/issues/1383). **Origen:** idea V3 de
 > [`benchmark-yacreader-2026-12-02.md`](benchmark-yacreader-2026-12-02.md) §4.2 y §6; completa
