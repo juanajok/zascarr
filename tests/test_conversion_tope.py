@@ -32,14 +32,15 @@ def _vint(n: int) -> bytes:
 
 def _rar4(solido: bool) -> bytes:
     banderas = 0x0008 if solido else 0x0000
-    return b"Rar!\x1a\x07\x00" + b"\0\0" + b"\x73" + banderas.to_bytes(2, "little") + b"\x0d\0" + b"\0" * 6
+    principal = b"\0\0\x73" + banderas.to_bytes(2, "little") + b"\x0d\0" + b"\0" * 6
+    return b"Rar!\x1a\x07\x00" + principal
 
 
 def _rar5(solido: bool, *, con_extra: bool = False) -> bytes:
-    cuerpo = _vint(1) + _vint(1 if con_extra else 0)          # tipo «principal», banderas de cabecera
+    cuerpo = _vint(1) + _vint(1 if con_extra else 0)  # tipo «principal», banderas
     if con_extra:
-        cuerpo += _vint(200)                                   # tamaño del área extra (vint de 2 bytes)
-    cuerpo += _vint(0x0004 if solido else 0x0000)              # banderas del archivo
+        cuerpo += _vint(200)  # tamaño del área extra (vint de 2 bytes)
+    cuerpo += _vint(0x0004 if solido else 0x0000)  # banderas del archivo
     return b"Rar!\x1a\x07\x01\x00" + b"\0\0\0\0" + _vint(len(cuerpo)) + cuerpo
 
 
@@ -140,5 +141,13 @@ def test_huellas_fuera_del_bucle():
 
 
 def test_textos_del_tope():
-    for mensajes in (mod._MENSAJES, cbr._MENSAJES):
+    for mensajes in (mod.MENSAJES, cbr._MENSAJES):
         assert "500 MB" in mensajes[MotivoConversion.DEMASIADO_GRANDE]
+
+
+@pytest.mark.parametrize(("fichero", "solido"), [
+    ("minimo_rar4.cbr", False), ("solido_rar4.cbr", True),
+    ("minimo_rar5.cbr", False), ("solido_rar5.cbr", True),
+])
+def test_es_rar_solido_con_rar_reales(fichero, solido):
+    assert cbr.es_rar_solido(Path(__file__).parent / "fixtures" / "rar" / fichero) is solido
