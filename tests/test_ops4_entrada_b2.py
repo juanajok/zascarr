@@ -31,7 +31,8 @@ def _repo(tmp_path: Path) -> Path:
         "echo \"fd9=$(test -e /proc/self/fd/9 && echo si || echo no)\" > \"$MARCA\"\n"
         "flock -n 9 && echo \"flock9=si\" >> \"$MARCA\"\n"
         "echo \"lock_fds=$(ls -l /proc/self/fd | grep -c ops.lock)\" >> \"$MARCA\"\n"
-        "echo \"rama=$2\" >> \"$MARCA\"\n",
+        "echo \"rama=$2\" >> \"$MARCA\"\n"
+        "echo \"intento=$ZASCARR_ACTUALIZAR_INTENTO\" >> \"$MARCA\"\n",
         encoding="utf-8",
     )
     (repo / "scripts" / "update.sh").chmod(0o755)
@@ -71,11 +72,33 @@ def _entorno(tmp_path: Path, repo: Path, *, inicio: int | None = None):
     return estado, entorno
 
 
-def _ejecutar(entorno: dict) -> subprocess.CompletedProcess:
+def _ejecutar(entorno: dict, id_trabajo: str = ID) -> subprocess.CompletedProcess:
     return subprocess.run(
-        [sys.executable, str(ENTRADA)], env=entorno,
+        [sys.executable, str(ENTRADA), id_trabajo], env=entorno,
         capture_output=True, text=True, timeout=60,
     )
+
+
+def test_id_invalido_no_crea_cerrojo_ni_ejecuta(tmp_path) -> None:
+    repo = _repo(tmp_path)
+    estado, entorno = _entorno(tmp_path, repo)
+    antes = estado.read_bytes()
+    proceso = _ejecutar(entorno, "../invalido")
+    assert proceso.returncode == 76
+    assert estado.read_bytes() == antes
+    assert not (tmp_path / "ops.lock").exists()
+    assert not (tmp_path / "marca").exists()
+
+
+def test_trabajo_de_otro_id_no_toca_reserva_ni_ejecuta(tmp_path) -> None:
+    repo = _repo(tmp_path)
+    estado, entorno = _entorno(tmp_path, repo)
+    antes = estado.read_bytes()
+    proceso = _ejecutar(entorno, "c" * 32)
+    assert proceso.returncode == 76
+    assert estado.read_bytes() == antes
+    assert not (tmp_path / "marca").exists()
+    assert not (tmp_path / "ops4" / "intentos" / ("inv-" + "b" * 32)).exists()
 
 
 def test_toma_cerrojo_y_reserva_antes_de_update(tmp_path) -> None:
@@ -88,6 +111,7 @@ def test_toma_cerrojo_y_reserva_antes_de_update(tmp_path) -> None:
     assert "flock9=si" in marca
     assert "rama=main" in marca
     assert "lock_fds=1" in marca
+    assert f"intento={tmp_path}/ops4/intentos/inv-{'b' * 32}" in marca
     assert (tmp_path / "ops4" / "intentos" / ("inv-" + "b" * 32)).read_text() == ID + "\n"
     datos = json.loads(estado.read_text(encoding="utf-8"))
     assert (datos["estado"], datos["fase"]) == ("en_curso", "reservada")

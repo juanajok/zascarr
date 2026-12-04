@@ -7,8 +7,14 @@
     const nota = document.getElementById("lector-espera-nota");
     const error = document.getElementById("lector-error");
     const reintentar = document.getElementById("lector-reintentar");
-    const MAX_CONSULTAS = 10;
-    let consultas = 0;
+    // BL-LEC8 (D1, D2): se espera lo que dice el servidor (390 s si no lo dice), con consultas cada vez más
+    // espaciadas: 1,5 s y luego ×1,5 hasta 5 s. El sondeo sigue teniendo final.
+    const presupuesto = Number(espera.dataset.esperaS);
+    const PRESUPUESTO_MS = (Number.isFinite(presupuesto) && presupuesto > 0 ? presupuesto : 390) * 1000;
+    const PRIMERA_ESPERA_MS = 1500;
+    const ESPERA_MAXIMA_MS = 5000;
+    let esperado = 0;
+    let siguienteEspera = PRIMERA_ESPERA_MS;
     let temporizador = null;
     let consultando = false;
     let detenido = false;
@@ -26,14 +32,16 @@
       if (error) error.textContent = motivo || "No se ha podido preparar el tebeo.";
     };
     const volverAProbar = () => {
-      if (consultas >= MAX_CONSULTAS) {
+      if (esperado >= PRESUPUESTO_MS) {
         parar();
         if (aviso) aviso.textContent = "El tebeo sigue preparándose; puedes reintentar cuando quieras.";
         return;
       }
-      consultas += 1;
+      const ms = siguienteEspera;
+      esperado += ms;
+      siguienteEspera = Math.min(Math.round(ms * 1.5), ESPERA_MAXIMA_MS);
       if (typeof setTimeout === "function") {
-        temporizador = setTimeout(consultar, 1500);
+        temporizador = setTimeout(consultar, ms);
       }
     };
     const consultar = () => {
@@ -55,15 +63,11 @@
         .catch(() => mostrarError("No se ha podido consultar el estado del tebeo. Reintenta."))
         .finally(() => { consultando = false; });
     };
+    // BL-LEC8 (D3): «Reintentar» recarga la página, que relanza la preparación (y borra un «ocupado» o un
+    // «tarda demasiado»); volver a preguntar no relanzaba nada.
     const reintentarAhora = () => {
-      if (consultando) return;
       parar();
-      detenido = false;
-      consultas = 0;
-      if (error) error.textContent = "";
-      if (aviso) aviso.textContent = "Preparando el tebeo…";
-      if (nota) nota.hidden = false;
-      consultar();
+      window.location.reload();
     };
     if (reintentar) reintentar.addEventListener("click", reintentarAhora);
     if (!("errorInicial" in espera.dataset)) consultar();

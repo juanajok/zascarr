@@ -1,7 +1,9 @@
 """#1080: listas de lectura curadas de números concretos.
 
-Independientes de Colecciones (series) y Sagas. No son cola de lectura ni
-alimentan el «siguiente» del lector en esta historia.
+Independientes de Colecciones (series) y Sagas. No son cola de lectura. Desde
+BL-LEC9, el lector abierto desde una lista (`?lista=<id>`) propone el siguiente
+número de esa lista (`services.lector.siguiente_de_la_lista`), y cada fila del
+detalle lleva el archivo por defecto de su número para el botón «Leer».
 """
 from __future__ import annotations
 
@@ -19,6 +21,7 @@ from zascarr.models import (
     ReadingStatus,
     Series,
 )
+from zascarr.services.lector import archivos_por_defecto
 
 NOMBRE_MAX = 120
 DESCRIPCION_MAX = 2000
@@ -46,6 +49,9 @@ class ItemLista:
     serie_id: str
     position: int
     leido: bool
+    #: BL-LEC9: archivo por defecto del número (misma regla que la ficha); `None` si no
+    #: tiene archivo legible.
+    archivo_id: str | None = None
 
 
 def _nombre(valor: str) -> str:
@@ -90,10 +96,14 @@ async def detalle(db: AsyncSession, lista_id: UUID) -> dict | None:
         .where(ReadingListItem.reading_list_id == lista_id)
         .order_by(ReadingListItem.position, Issue.issue_number)
     )).all()
-    items = [ItemLista(
-        str(r.issue_id), i.issue_number or "", i.title, s.title, str(s.id), r.position,
-        p is not None and p.status is ReadingStatus.COMPLETED)
-        for r, i, s, p in filas]
+    archivos = await archivos_por_defecto(db, [r.issue_id for r, _, _, _ in filas])
+    items = []
+    for r, i, s, p in filas:
+        archivo = archivos.get(UUID(str(r.issue_id)))
+        items.append(ItemLista(
+            str(r.issue_id), i.issue_number or "", i.title, s.title, str(s.id), r.position,
+            p is not None and p.status is ReadingStatus.COMPLETED,
+            archivo.id if archivo is not None else None))
     return {"lista": lista, "items": items,
             "total": len(items), "leidos": sum(1 for x in items if x.leido)}
 
