@@ -41,6 +41,7 @@ Nombres y ubicación canónica únicamente: **no** se copian definiciones mientr
 | **editorial** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **tradición** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **saga / arco** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
+| **lista de lectura** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **edición** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **mejora** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **publicación** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
