@@ -1,6 +1,6 @@
 # BL-CONV2 — Convertir a CBZ los CBR de más de 150 MB
 
-Estado: **pendiente de aprobación del PO** (D1–D4). Revisa la decisión del PO de #477 (conversión acotada a 150 MiB).
+Historia: #1408. Estado: **aprobada por el PO el 2026-12-04** (D1–D4). Revisa la decisión del PO de #477 (conversión acotada a 150 MiB).
 
 ## 1. Problema
 
