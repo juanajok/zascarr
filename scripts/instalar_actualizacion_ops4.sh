@@ -228,6 +228,11 @@ if (( REFRESCAR )); then
     # daemon-reload y try-restart han ido bien. Así un fallo se repite en la
     # siguiente pasada sin reiniciar el socket en cada update.sh.
     MARCA="${DEST_LIB}/ops4-sincronizacion-pendiente"
+    # N1 (SecOps): la marca nunca se sigue si es un enlace.
+    if [[ -L "${MARCA}" ]]; then
+        echo "No se refresca nada: ${MARCA} es un enlace; bórralo y vuelve a ejecutarlo." >&2
+        exit 1
+    fi
     DIFIERE=0
     n=0
     while IFS='|' read -r origen destino modo; do
@@ -286,7 +291,10 @@ if (( ! DRY_RUN && ! SIN_SYSTEMD )); then
         SOCKET_PARADO=1
     fi
     rearrancar_socket() {
-        if (( SOCKET_PARADO )); then systemctl start zascarr-actualizar.socket || true; fi
+        # N2 (SecOps): si no vuelve a arrancar queda parado (falla cerrado), pero se dice.
+        if (( SOCKET_PARADO )) && ! systemctl start zascarr-actualizar.socket; then
+            echo "No se pudo volver a arrancar el socket de OPS4: queda parado. Arráncalo con: sudo systemctl start zascarr-actualizar.socket" >&2
+        fi
     }
     if ! activas="$(systemctl list-units --all \
         --state=active,activating,deactivating,reloading \
