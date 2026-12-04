@@ -8,6 +8,7 @@ la firma; `INCIERTA` no se presenta como éxito ni invita a reintentar.
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime
 from pathlib import Path
 
 from fastapi import APIRouter, Form, HTTPException, Request
@@ -18,6 +19,7 @@ from zascarr.services.clave_autorizacion import leer_clave_autorizacion
 from zascarr.services.estado_actualizacion import (
     EstadoActualizacion,
     leer_estado_actualizacion,
+    leer_ultimo_intento,
 )
 from zascarr.services.solicitud_actualizacion_v4 import (
     ResultadoSolicitudV4,
@@ -57,6 +59,40 @@ _MENSAJES = {
         "No vuelvas a intentarlo: revisa el equipo donde corre ZascArr antes de actuar."
     ),
 }
+
+
+_OTRA_TAREA = (
+    "El equipo está haciendo otra tarea de mantenimiento, como una copia de seguridad. "
+    "Prueba de nuevo cuando termine."
+)
+
+
+def _mensaje_operacion_en_curso(ruta: object) -> str:
+    """Texto cerrado para `operacion_en_curso` según el último intento (H-3, OC-2).
+
+    Síncrono: se ejecuta fuera del bucle. Nunca pinta id, rutas ni códigos.
+    """
+    if not isinstance(ruta, str) or not ruta:
+        return _OTRA_TAREA
+    try:
+        intento = leer_ultimo_intento(Path(ruta))
+    except Exception:  # noqa: BLE001 — sin lectura fiable, el caso general
+        return _OTRA_TAREA
+    if intento is None:
+        return _OTRA_TAREA
+    desde = datetime.fromtimestamp(intento.inicio_epoch).strftime("%d/%m/%Y %H:%M")
+    if intento.estado in (EstadoActualizacion.ACEPTADA, EstadoActualizacion.EN_CURSO):
+        return (
+            f"Ya hay una actualización en marcha desde el {desde}; no vuelvas a pulsar. "
+            "Si el equipo se apagó mientras tanto, no terminará sola: "
+            "revisa el equipo donde corre ZascArr."
+        )
+    if intento.estado is EstadoActualizacion.INCIERTA and intento.sin_noticias:
+        return (
+            f"Hay una actualización anterior sin cerrar desde el {desde}. "
+            "No vuelvas a intentarlo: revisa el equipo donde corre ZascArr antes de actuar."
+        )
+    return _OTRA_TAREA
 
 
 def _respuesta(
@@ -99,6 +135,11 @@ async def actualizar(
         settings, clave=clave, contrasena=contrasena, entiendo=True,
         habilitada=True,
     )
+    if resultado.resultado is ResultadoSolicitudV4.OPERACION_EN_CURSO:
+        mensaje = await asyncio.to_thread(
+            _mensaje_operacion_en_curso, getattr(settings, "ops4_estado_file", None),
+        )
+        return _respuesta(request, mensaje, "warn", 200)
     mensaje = _MENSAJES.get(
         resultado.resultado, "No se pudo completar la solicitud.",
     )
