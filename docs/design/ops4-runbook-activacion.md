@@ -6,7 +6,19 @@
 > el PO autorice expresamente la habilitación. Este documento describe el
 > procedimiento previsto; no es una autorización.
 
+> **Revisado el 2026-12-04** con el [ADR 0030](../adr/0030-ops4-se-refresca-con-update.md)
+> (OPS4 se refresca con `update.sh`, sin migrador) y con la
+> [evidencia en VM de las puertas](ops4-evidencia-vm-dod-2026-12-04.md). Lo que
+> se dice de cada puerta es el estado a esa fecha; la decisión de habilitar
+> sigue siendo del PO.
+
 ## 1. Antes de empezar: puertas que deben estar cerradas
+
+Estado a 2026-12-04, en VM con instalación real: B4, B5, B7 y N3 **PASS**;
+el rollback (B10) **PASS** con el paso manual de §6; B6 mide las fases, pero un
+fallo antes de efectos se publica como `incierta` (hallazgo H-1, decisión del
+PO). Falta la Pi, la revisión SecOps de este runbook y del SHA final, y la
+autorización.
 
 - [ ] B4: actualización real en una VM desechable con Git, Docker, PostgreSQL,
       migraciones y healthcheck; una sola ejecución; sin intervención manual.
@@ -59,6 +71,10 @@ Criterios de parada:
 
 ## 3. Instalación sin activar (ventana de mantenimiento)
 
+Una vez instalado, **`update.sh` refresca solo los ficheros de OPS4** en su
+paso 10 (ADR 0030): copia lo que cambió y solo entonces recarga systemd y
+reinicia el socket si estaba activo. No hay que reinstalar en cada versión.
+
 1. Copia de seguridad verificada de PostgreSQL y del `.env` (fuera del repo).
 2. Parar el socket si estuviera activo: `systemctl stop zascarr-actualizar.socket`.
 3. Comprobar que no hay unidades ni trabajos OPS4 vivos. El instalador del
@@ -77,9 +93,13 @@ sudo bash /opt/zascarr/zascarr/scripts/instalar_actualizacion_ops4.sh --yes
    apagada, y comprobar que una petición inválida no ejecuta nada:
 
 ```bash
-sudo systemctl start zascarr-actualizar.socket
+sudo bash /opt/zascarr/zascarr/scripts/instalar_actualizacion_ops4.sh --yes --activar
 # Petición de prueba firmada por el operador; debe rechazarse sin efectos.
 ```
+
+   `--activar` arranca el socket **sin** habilitarlo (D-3): tras un reinicio
+   del equipo el socket no vuelve y hay que repetir este paso. Hacerlo
+   persistente (`enable`) es una decisión aparte del PO.
 
 8. Si la comprobación falla, parar el socket y volver al estado anterior. No
    encender la bandera para “ver si funciona”.
@@ -116,6 +136,11 @@ sudo zascarr-reconciliar-reserva-ops4 --id <32-hex> --si
 - Si devuelve `69` (evidencia insuficiente), no borrar marcas ni editar el JSON.
   Recoger evidencia y escalar.
 - El reconciliador es una salida manual, no una prueba de que no hubo efectos.
+- Cómo se reconoce: tras un corte con un trabajo a medias, el estado se queda
+  en `en_curso` sin ninguna unidad viva, y la interfaz rechaza las peticiones
+  nuevas con «Hay otra comprobación en curso; espera un momento.». Esperar no
+  lo resuelve (hallazgo H-3): hace falta este procedimiento. Probado en VM el
+  2026-12-04 con un corte de luz durante la construcción de la imagen.
 
 ## 6. Rollback
 
@@ -125,7 +150,20 @@ sudo zascarr-reconciliar-reserva-ops4 --id <32-hex> --si
 4. Restaurar la versión anterior del código/imagen y, si la actualización llegó
    a migrar, la copia de PostgreSQL correspondiente. Seguir el runbook de
    `rollback.sh` y sus comprobaciones.
-5. Reinstalar/retirar OPS4 con el instalador, sin dejar unidades huérfanas.
+5. Realinear los auxiliares con el código restaurado: `rollback.sh` no lo
+   hace (hallazgo H-4) y, si no, quedan instalados los de la versión nueva:
+
+```bash
+sudo bash /opt/zascarr/zascarr/scripts/instalar_actualizacion_ops4.sh --refrescar
+sudo bash /opt/zascarr/zascarr/scripts/instalar_ops.sh --refrescar
+```
+
+   Para retirar OPS4 del todo: `sudo bash
+   /opt/zascarr/zascarr/scripts/instalar_actualizacion_ops4.sh --quitar
+   --borrar-clave`. Funciona con el socket activo: lo para antes de comprobar y
+   se niega si queda un trabajo vivo. Tras el rollback, Estado puede seguir
+   mostrando la última actualización «hecha» hacia la versión deshecha; no es
+   el código en marcha.
 6. Verificar healthcheck, `/estado` y que la bandera y el socket están apagados.
 7. No relanzar una entrada diferida que pudiera haber sobrevivido: comprobar
    unidades, jobs y estado antes de dar el rollback por terminado.
