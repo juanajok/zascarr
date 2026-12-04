@@ -342,6 +342,11 @@ if (( QUITAR )); then
         "${DEST_SBIN}/zascarr-reconciliar-reserva-ops4" \
         "${DEST_LIB}/ops4-sincronizacion-pendiente"
     if (( ! SIN_SYSTEMD )); then run systemctl daemon-reload || true; fi
+    # RT-4: las instalaciones anteriores dejaban el fichero de socket al pararlo. Solo se borra
+    # si de verdad es un socket: nunca un fichero normal, un directorio ni un enlace.
+    if [[ -S "${OPS_DIR}/actualizar.sock" && ! -L "${OPS_DIR}/actualizar.sock" ]]; then
+        run rm -f "${OPS_DIR}/actualizar.sock"
+    fi
     if (( BORRAR_CLAVE )); then run rm -f "${OPS_DIR}/actualizar.key"; say "Clave borrada."; else
         say "Se conserva ${OPS_DIR}/actualizar.key."
     fi
