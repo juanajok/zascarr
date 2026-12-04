@@ -1,6 +1,6 @@
 # BL-CONV1 — «Convertir a CBZ» desde la ficha de la serie vuelve a funcionar
 
-Historia: #1403. Estado: **pendiente de aprobación del PO** (D1–D2).
+Historia: #1403. Estado: **aprobada por el PO el 2026-12-04** (D1–D2).
 
 ## 1. Problema
 
