@@ -33,7 +33,7 @@
 | RF-2 | `test_refrescar_copia_solo_lo_que_cambia` |
 | RF-3 | `test_refrescar_no_se_detiene_con_unidad_viva` |
 | RF-4 | `test_refrescar_no_toca_clave_ni_activa` |
-| RF-5 | `test_refrescar_recarga_y_reinicia_solo_si_cambia` |
+| RF-5 | `test_refrescar_recarga_y_reinicia_aunque_no_cambie`, `test_refrescar_reintenta_sincronizacion_systemd` |
 | RF-6 | `test_refrescar_no_se_combina` |
 | UP-1 | `test_update_refresca_ops4_sin_tumbar_la_actualizacion` |
 | RF-7 | `test_refrescar_origen_ausente_no_instala_nada`, `test_refrescar_marcador_sin_sustituir_no_instala_nada` |
