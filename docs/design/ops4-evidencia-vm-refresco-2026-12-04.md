@@ -31,17 +31,41 @@
 | UP-1 | Pasos 9 y 10 de `update.sh`, extraídos tal cual con `set -euo pipefail` y `warn` | **PASS**: sin cambios y con cambios llega a «Actualización completada». Si falta un origen: «No se refresca nada…», luego el aviso «No se pudo refrescar la actualización desde la interfaz (la actualización sigue válida).», y termina con código 0 |
 | RF-1 | `--quitar` (con el socket parado) y `--refrescar` | **PASS**: «Puedes activar la actualización desde la interfaz…», código 0; no queda ninguna unidad `zascarr-actualizar*` cargada |
 
+## Segunda ronda: código de la PR #1402 e instalación real
+
+> El código es `93af6742`: RF-5 revisado (systemd se sincroniza solo con cambios o
+> si quedó pendiente) y RT-1/RT-2 (`--quitar` con el socket activo). La misma VM
+> tenía 4 GB de RAM y 4 CPU. ZascArr se instaló de verdad con `bootstrap.sh` de
+> `main` (`271b95ec`): Docker, Postgres y la imagen. Valores por defecto: solo
+> localhost, usuario `media`. Para que los trabajos tuvieran algo que traer, el
+> `origin` del checkout apunta a un repositorio local de la VM con commits de
+> prueba encima de `main`.
+
+| ID | Prueba | Resultado |
+|---|---|---|
+| — | Trabajo real **lanzado desde la interfaz**: contraseña de acceso, `OPS4_ACTUALIZACION_HABILITADA=true`, inicio de sesión y `POST /ui/actualizar` | **PASS**: auxiliar → reserva → `zascarr-actualizar-trabajo@<id>` → `update.sh --rama main` completo (copia, Git, imagen, migraciones, arranque). Resultado `success`; estado `hecha / fin / success:exited:0`; desplegado el commit de prueba `de301ffc`; healthcheck 200 |
+| RF-3, UP-1 | Paso 10 **dentro** de ese trabajo, con un cambio en `admision_ops4.py` | **PASS**: «OPS4 actualizado…»; el módulo instalado lleva el cambio; el socket se reinicia y sigue activo |
+| RT-2 | `--quitar` (código nuevo) con ese trabajo vivo | **PASS**: «Hay una unidad OPS4 viva…», código 1; el socket sigue activo, no se retira nada y el trabajo termina bien |
+| RF-5, UP-1 | `update.sh --rama ops4-prueba` completo por consola (U1): rama de la PR sin cambios en ficheros de OPS4 | **PASS**: código 0; «Sin cambios…»; el socket **no** se reinicia; sin marca |
+| RF-5, UP-1 | U2: un commit que cambia `zascarr-actualizar@.service` | **PASS**: «OPS4 actualizado…»; el socket se reinicia; la unidad instalada lleva el cambio; `NeedDaemonReload=no`; sin marca |
+| RF-5, UP-1 | U3: `update.sh` otra vez, sin nada nuevo | **PASS**: «Sin cambios…»; el socket **no** se reinicia |
+| RT-1 | `--quitar` con el socket activo y sin trabajos | **PASS**: código 0; socket inactivo, ficheros retirados, ninguna unidad `zascarr-actualizar*` cargada y sin marca |
+
 ## Observaciones
 
-- Desde `64ba8b72`, `--refrescar` reinicia el socket **en cada** ejecución,
-  aunque no haya cambios. Es lo que pide RF-5 y SecOps lo aceptó: el socket es
-  `Accept=yes` y el trabajo es otra unidad.
-- `--quitar` se niega mientras el socket está activo (guarda de unidades vivas).
-  Antes hay que parar el socket. No forma parte de esta historia.
+- **Corregido en la PR #1402:** en la primera ronda (`271b95ec`), `--refrescar`
+  reiniciaba el socket en cada `update.sh`, aunque no hubiera cambios. Ahora se
+  sincroniza solo si hubo cambios o si quedó pendiente un fallo anterior (RF-5
+  revisado: marca `ops4-sincronizacion-pendiente`).
+- **Corregido en la PR #1402:** `--quitar` se negaba con el socket activo. Ahora
+  lo para antes de comprobar y retira; si queda otra unidad viva, lo vuelve a
+  arrancar y se niega (RT-1/RT-2).
+- **Hallazgo aparte (no es de esta historia):** `bootstrap.sh` no instala `jq`,
+  pero `update.sh` lo exige (`scripts/_comun.sh:103`). En una instalación nueva,
+  la primera actualización falla con «No encuentro jq». Si se lanza desde la
+  interfaz, el trabajo sale con código 1 y el estado queda `incierta`. La Pi lo
+  tiene instalado.
 
 ## NOT RUN
 
-- `update.sh` completo (Git, copia de seguridad, `docker compose build` y
-  migraciones) con el paso 10 al final.
-- Un trabajo real lanzado desde la interfaz con autorización.
 - La Pi (arm64): hace falta `sudo` y la autorización del PO.
