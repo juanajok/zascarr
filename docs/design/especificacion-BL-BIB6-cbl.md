@@ -3,6 +3,14 @@
 > **Estado: APROBADA por el PO el 2026-12-04** con todas las propuestas de §6 (tanda 2 del benchmark de
 > YACReader) y el ajuste de glosario: el término es «lista de lectura» (no «lista» a secas) y se quita
 > «o lista de lectura» de la definición de «saga». Siguiente paso: pruebas en rojo (SDD + TDD).
+> **Revisión R1 (antes de las pruebas, para que el contrato sea implementable):** (a) el formulario
+> de confirmación manda un campo `issue_<posición>` por entrada (casilla o grupo de radios), no una
+> lista `issue_id`: sin JavaScript, los radios de cada «por confirmar» necesitan nombre propio, y el
+> orden del fichero sale de la posición; el formulario se lee con tope de 2.100 campos (Starlette
+> corta en 1.000). (b) El servidor no guarda la vista previa, así que un error al confirmar (nada
+> elegido, nombre no válido) pinta «Importar una lista» con el error y la salida para volver a subir
+> el fichero, no la vista previa rellena. (c) La pista de cada fila va en `.muted` (U17 reserva
+> `.caption` para notas en bloque).
 > **Base contrastada:** `origin/main` `99e550d5` (2026-12-03), rama `feat/bib6-cbl`.
 > **Tarjeta:** [#1385](https://github.com/juanajok/zascarr/issues/1385). **Origen:** idea B2 de
 > [`benchmark-yacreader-2026-12-02.md`](benchmark-yacreader-2026-12-02.md) §3.1, §3.2 y §6.
@@ -206,9 +214,9 @@ Textos exactos (español llano; «número», «serie», «lista de lectura», nu
 
 ### 2.5 Confirmación (`POST /ui/listas/importar/confirmar`)
 
-- Campos explícitos: `issue_id: list[str] = Form([])` (en orden), `destino: str = Form("nueva")`
-  (`nueva` o UUID), `name: str = Form("")`, `description: str = Form("")`,
-  `no_estan: int = Form(0)` (solo para el aviso final; se acota a 0–2.000).
+- Campos explícitos, leídos por su nombre (R1): `issue_<posición>` (uno por entrada elegida; vacío =
+  «Ninguno»; el orden es el de la posición), `destino` (`nueva` o UUID), `name`, `description` y
+  `no_estan` (solo para el aviso final; se acota a 0–2.000). Cualquier otro campo se ignora.
 - Validación: como mucho 2.000 `issue_id`; cada uno UUID válido de un `Issue` que existe (los que
   dejaron de existir entre la vista previa y la confirmación se saltan y se cuentan); repetidos
   fuera, conservando la primera aparición.
