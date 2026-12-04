@@ -352,3 +352,84 @@ async def test_ocupada_no_se_convierte_en_incierta_por_leer_estado(monkeypatch, 
     assert respuesta.status_code == 200
     assert b"otra comprobaci\xc3\xb3n en curso" in respuesta.body
     assert b"No vuelvas a intentarlo" not in respuesta.body
+
+
+def _estado_intento(
+    ruta, *, estado, fase, inicio, actualizado, resultado=None, codigo=None,
+) -> None:
+    import json
+    ruta.write_text(json.dumps({
+        "schema": 2, "id": "b" * 32, "estado": estado, "fase": fase,
+        "inicio_epoch": inicio, "actualizado_epoch": actualizado,
+        "head0": None, "sha_destino": None, "sha_actual": None,
+        "resultado": resultado, "codigo": codigo,
+    }), encoding="utf-8")
+    ruta.chmod(0o640)
+
+
+async def _post_operacion_en_curso(monkeypatch, ruta):
+    from starlette.requests import Request
+
+    monkeypatch.setattr(actualizacion, "get_settings", lambda: config(
+        ops4_actualizacion_habilitada=True, ops4_estado_file=str(ruta),
+    ))
+    monkeypatch.setattr(actualizacion, "leer_clave_autorizacion", lambda *a, **k: b"k" * 32)
+
+    async def en_curso(_settings, **_kwargs):
+        return SolicitudV4(ResultadoSolicitudV4.OPERACION_EN_CURSO, id="a" * 32)
+
+    monkeypatch.setattr(actualizacion, "solicitar_actualizacion_v4", en_curso)
+    request = Request({
+        "type": "http", "http_version": "1.1", "method": "POST",
+        "path": "/ui/actualizar", "raw_path": b"/ui/actualizar",
+        "query_string": b"", "headers": [], "client": ("test", 1),
+        "server": ("test", 80), "scheme": "http", "root_path": "",
+    })
+    respuesta = await actualizacion.actualizar(request, "clave", "si")
+    assert respuesta.status_code == 200
+    cuerpo = respuesta.body.decode("utf-8")
+    assert "espera un momento" not in cuerpo
+    assert "b" * 32 not in cuerpo and "a" * 32 not in cuerpo and str(ruta) not in cuerpo
+    return cuerpo
+
+
+@pytest.mark.asyncio
+async def test_operacion_en_curso_con_actualizacion_activa(monkeypatch, tmp_path) -> None:
+    """OC-2 a)."""
+    ahora = int(time.time())
+    ruta = tmp_path / "actualizar-status.json"
+    _estado_intento(
+        ruta, estado="en_curso", fase="build", inicio=ahora - 60, actualizado=ahora - 30,
+    )
+    cuerpo = await _post_operacion_en_curso(monkeypatch, ruta)
+    assert "Ya hay una actualización en marcha desde el" in cuerpo
+    assert "no vuelvas a pulsar" in cuerpo
+    assert "no terminará sola" in cuerpo
+
+
+@pytest.mark.asyncio
+async def test_operacion_en_curso_sin_noticias(monkeypatch, tmp_path) -> None:  # OC-2 b)
+    ahora = int(time.time())
+    ruta = tmp_path / "actualizar-status.json"
+    _estado_intento(
+        ruta, estado="en_curso", fase="build", inicio=ahora - 9000, actualizado=ahora - 8000,
+    )
+    cuerpo = await _post_operacion_en_curso(monkeypatch, ruta)
+    assert "Hay una actualización anterior sin cerrar desde el" in cuerpo
+    assert "No vuelvas a intentarlo" in cuerpo
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("caso", ["terminal", "ausente"])
+async def test_operacion_en_curso_sin_actualizacion_activa(monkeypatch, tmp_path, caso) -> None:
+    """OC-2 c) y OC-3."""
+    ahora = int(time.time())
+    ruta = tmp_path / "actualizar-status.json"
+    if caso == "terminal":
+        _estado_intento(
+            ruta, estado="hecha", fase="fin", inicio=ahora - 600, actualizado=ahora - 500,
+            resultado="hecha", codigo="success:exited:0",
+        )
+    cuerpo = await _post_operacion_en_curso(monkeypatch, ruta)
+    assert "otra tarea de mantenimiento" in cuerpo
+    assert "Prueba de nuevo cuando termine" in cuerpo

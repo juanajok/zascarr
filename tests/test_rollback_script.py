@@ -372,3 +372,20 @@ class TestPrecheckRollback:
         assert r.returncode != 0
         assert "Revisión incompatible" in r.stderr or "revisión" in r.stderr.lower()
         _no_destructivo(ctx)
+
+
+def test_rollback_refresca_los_auxiliares_tras_el_healthcheck() -> None:  # RB-1 (H-4)
+    """Tras restaurar, los auxiliares del host vuelven a la versión del código restaurado."""
+    texto = (SCRIPTS / "rollback.sh").read_text(encoding="utf-8")
+    salud = texto.index('esperar_healthcheck "${HEALTH_TIMEOUT}"')
+    lineas = texto.splitlines()
+
+    def linea(patron: str) -> str:
+        return next(fila for fila in lineas if patron in fila and not fila.lstrip().startswith("#"))
+
+    ops1 = linea('instalar_ops.sh" --refrescar')
+    ops4 = linea('instalar_actualizacion_ops4.sh" --refrescar')
+    assert salud < texto.index(ops1) < texto.index(ops4)
+    for fila in (ops1, ops4):
+        assert '"${REPO_DIR}/scripts/' in fila
+        assert "|| warn" in fila and "el rollback sigue válido" in fila

@@ -270,3 +270,28 @@ async def test_contrasena_incorrecta_contra_reauth_real_no_envia() -> None:
         assert enviar.llamadas == []
     finally:
         reiniciar_estado()
+
+
+@pytest.mark.asyncio
+async def test_transporte_ocupada_es_operacion_en_curso() -> None:  # OC-1 (H-3)
+    enviar = Enviar(CodigoTransporteV4.OCUPADA)
+    resultado = await solicitar_actualizacion_v4(
+        SETTINGS, clave=CLAVE, contrasena="clave", entiendo=True,
+        habilitada=True, ahora=AHORA, comprobar=ok, enviar=enviar,
+    )
+    assert resultado.resultado is ResultadoSolicitudV4.OPERACION_EN_CURSO
+    assert resultado.id is not None and len(enviar.llamadas) == 1
+
+
+@pytest.mark.asyncio
+async def test_preparacion_ocupada_sigue_siendo_ocupada() -> None:  # OC-1 (H-3)
+    async def ocupada(contrasena, settings):
+        return ResultadoReauth(Reauth.OCUPADA)
+
+    enviar = Enviar()
+    resultado = await solicitar_actualizacion_v4(
+        SETTINGS, clave=CLAVE, contrasena="clave", entiendo=True,
+        habilitada=True, ahora=AHORA, comprobar=ocupada, enviar=enviar,
+    )
+    assert resultado.resultado is ResultadoSolicitudV4.OCUPADA
+    assert enviar.llamadas == []
