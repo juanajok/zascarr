@@ -14,7 +14,7 @@
       hx-post="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion/revisar') }}" hx-trigger="submit"
       hx-target="#revision" hx-swap="outerHTML" hx-sync="this:replace">
   {#- Intro en un campo de número debe actualizar la propuesta, no activar «Marcar todos» ni cambiar de página. -#}
-  <button type="submit" class="sr" tabindex="-1" name="vista" value="resumen">Actualizar propuesta</button>
+  <button type="submit" class="sr" tabindex="-1" aria-hidden="true" name="vista" value="resumen">Actualizar propuesta</button>
   <input type="hidden" name="clave" value="{{ r.clave }}">
   <input type="hidden" name="series_id" value="{{ s.series_id }}">
   {% for n, v in contexto_campos %}<input type="hidden" name="{{ n }}" value="{{ v }}">{% endfor %}
@@ -23,17 +23,6 @@
   <input type="hidden" name="pagina_hasta" value="{{ r.pagina.hasta }}">
   <input type="hidden" name="borradores" value="{{ borradores_json }}">
   <input type="hidden" name="propuestos" value="{{ propuestos_json }}">
-
-  <div class="vinc-borrador-acciones" role="group" aria-label="Guardar la revisión">
-    <button type="button" class="btn ghost sm"
-            hx-post="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion/guardar') }}"
-            hx-vals='{"salir": "0"}'
-            hx-include="closest form" hx-target="#revision" hx-swap="outerHTML">Guardar borrador</button>
-    <button type="button" class="btn ghost sm"
-            hx-post="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion/guardar') }}"
-            hx-vals='{"salir": "1"}'
-            hx-include="closest form">Guardar y salir</button>
-  </div>
 
   {% if borrador_guardado %}
   <div class="vinc-borrador-guardado" role="status">
@@ -50,7 +39,8 @@
   {% endif %}
 
   <section class="card" aria-labelledby="vinc-contexto">
-    <h2 id="vinc-contexto" class="titulo-frase">{{ r.clave }}</h2>
+    {#- Sin fila ni aviso que enfocar («Cambiar selección»), el foco va al título del editor y no se pierde en el body. -#}
+    <h2 id="vinc-contexto" class="titulo-frase"{% if not foco and not avisos and not accion %} tabindex="-1" autofocus{% endif %}>{{ r.clave }}</h2>
     <dl class="carpeta-datos">
       <dt>Serie elegida</dt><dd>{{ s.titulo }}{% if s.anio %} ({{ s.anio }}){% endif %}</dd>
       <dt>Archivos en la carpeta</dt><dd>{{ r.pagina.en_el_grupo }}</dd>
@@ -68,7 +58,7 @@
     <span>Página {{ r.pagina.desde }}–{{ r.pagina.hasta }} de {{ r.pagina.en_el_grupo }}</span>
     <span>En la última revisión: <strong>{{ n_marcados }}</strong> marcado{{ "s" if n_marcados != 1 }} · <strong>{{ n_incluidos }}</strong> listo{{ "s" if n_incluidos != 1 }}{% if n_bloqueados %} · {{ n_bloqueados }} bloqueado{{ "s" if n_bloqueados != 1 }}{% endif %}</span>
   </div>
-  <p class="caption">Los cambios que hagas aquí no se reflejan en estos resultados hasta volver a revisar. Las casillas muestran tu selección actual; «Actualizar propuesta» revisa los cambios.</p>
+  <p class="caption">Las casillas muestran tu selección; los recuentos y las etiquetas, la última revisión. «Actualizar propuesta» la revisa.</p>
 
   {% if pendientes %}
   <section class="card" aria-labelledby="vinc-borradores">
@@ -115,7 +105,7 @@
         {% else %}
         <span class="nombre-archivo">{{ a.nombre }}</span>
         {% endif %}
-        <span>Última revisión:</span>
+        <span class="sr">Última revisión:</span>
         {% if a.incluido_en_token %}{{ ui.chip("ok", "Se vinculará") }}
         {% elif a.marcado %}{{ ui.chip("warn", "Marcado, pero no se puede vincular") }}
         {% elif a.marcable %}{{ ui.chip("neutro", "Sin marcar") }}
@@ -247,6 +237,17 @@
   {% endif %}
 
   <button type="submit" name="vista" value="resumen" class="btn">Actualizar propuesta</button>
+
+  <div class="vinc-borrador-acciones" role="group" aria-label="Guardar la revisión">
+    <button type="button" class="btn ghost sm"
+            hx-post="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion/guardar') }}"
+            hx-vals='{"salir": "0"}'
+            hx-include="closest form" hx-target="#revision" hx-swap="outerHTML">Guardar borrador</button>
+    <button type="button" class="btn ghost sm"
+            hx-post="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion/guardar') }}"
+            hx-vals='{"salir": "1"}'
+            hx-include="closest form">Guardar y salir</button>
+  </div>
 </form>
 {% endif %}
 

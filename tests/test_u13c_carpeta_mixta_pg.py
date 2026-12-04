@@ -117,8 +117,8 @@ async def test_e7_serie_destino_visible_al_confirmar_un_token_antiguo(entorno):
     assert await estado_de_la_base(entorno.banco) == antes
 
     # La preparación antigua no se invalida y su confirmación sigue mostrando Flash, no Batman.
-    assert "Se vincularán con «Flash»" in p_flash.visible and "Flash (1987)" in p_flash.visible
-    assert "quedarán vinculados a «Flash»" in p_flash.visible
+    assert "Se vincularán con «Flash (1987)»" in p_flash.visible
+    assert "quedará vinculado a «Flash (1987)»" in p_flash.visible
     r = await confirmar(p_flash)
     assert r.estado == "vinculados_todos"
     assert "Serie" in r.visible and "Flash (1987)" in r.visible

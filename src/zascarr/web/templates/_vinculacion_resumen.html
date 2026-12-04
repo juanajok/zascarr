@@ -1,6 +1,8 @@
 <section class="card" aria-labelledby="vinc-resumen">
-  <p><strong>{{ r.clave }}</strong> · {{ s.titulo }}{% if s.anio %} ({{ s.anio }}){% endif %}</p>
-  <p>Esta página: archivos {{ r.pagina.desde }}–{{ r.pagina.hasta }} de {{ r.pagina.en_el_grupo }}</p>
+  {% set serie_con_anio = s.titulo ~ (' (' ~ s.anio ~ ')' if s.anio else '') %}
+  {% set varias_paginas = r.pagina.hay_mas or r.pagina.cursor %}
+  <p>Carpeta: <strong>{{ r.clave }}</strong>{% if not varias_paginas %} ({{ r.pagina.en_el_grupo }} archivo{{ 's' if r.pagina.en_el_grupo != 1 }}){% endif %} · Serie: <strong>{{ serie_con_anio }}</strong></p>
+  {% if varias_paginas %}<p>Esta página: archivos {{ r.pagina.desde }}–{{ r.pagina.hasta }} de {{ r.pagina.en_el_grupo }}</p>{% endif %}
   {% if r.pagina.hay_mas or r.pagina.cursor %}<p>Esta carpeta ocupa varias páginas. Revisa cada página antes de vincular.</p>{% endif %}
   {% for a in avisos %}{{ ui.aviso("amber", a, foco=loop.first) }}{% endfor %}
   {% for av in r.avisos_de_grupo if av.severidad == 'conflicto' %}{{ ui.aviso("amber", av.texto) }}{% endfor %}
@@ -17,7 +19,7 @@
     {% else %}<h2 id="vinc-resumen" class="titulo-frase" tabindex="-1"{% if enfocar_resumen %} autofocus{% endif %}>No quedan archivos por revisar en esta página</h2>{% endif %}
   </div>
   {% if incluidos and r.token %}
-  <p>Se vincularán con «{{ s.titulo }}». No se mueve ni se renombra nada.</p>
+  <p>Se vincularán con «{{ serie_con_anio }}». No se mueve ni se renombra nada.</p>
   {% if numeros_nuevos %}<p>Se crear{{ 'á 1 número' if numeros_nuevos == 1 else 'án ' ~ numeros_nuevos ~ ' números' }} en esta serie.</p>{% endif %}
   <div class="lote-listo">
   <form class="vinculacion-confirmar" method="post" action="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion/confirmar') }}" hx-post="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion/confirmar') }}" hx-target="#revision" hx-swap="outerHTML" hx-disable="find button">
@@ -26,7 +28,7 @@
     <input type="hidden" name="pagina_desde" value="{{ r.pagina.desde }}"><input type="hidden" name="pagina_hasta" value="{{ r.pagina.hasta }}">
     {% for n, v in contexto_campos %}<input type="hidden" name="{{ n }}" value="{{ v }}">{% endfor %}
     <button type="submit" class="primary">Vincular {{ incluidos | length }} archivo{{ 's' if incluidos | length != 1 }}</button>
-    <p class="caption">Al pulsar «Vincular», estos {{ incluidos | length }} archivo{{ 's' if incluidos | length != 1 }} quedarán vinculados a «{{ s.titulo }}» en su sitio y no se crea ninguna serie. Es una acción distinta de revisar: hasta que la pulses, no cambia nada.</p>
+    <p class="caption">Al pulsar «Vincular», {% if incluidos | length == 1 %}este archivo quedará vinculado{% else %}estos {{ incluidos | length }} archivos quedarán vinculados{% endif %} a «{{ serie_con_anio }}» en su sitio y no se crea ninguna serie. Es una acción distinta de revisar: hasta que la pulses, no cambia nada.</p>
   </form>
   </div>
   <details><summary>Ver los archivos que se vincularán</summary><ul>{% for a in incluidos %}<li>{{ a.nombre }} — número {{ a.numero }} · {% if a.issue_existente or a.issue_id_elegida %}Publicación elegida{% if a.eleccion and a.eleccion.formato %} · {{ formatos.get(a.eleccion.formato, a.eleccion.formato) }}{% endif %}{% if a.eleccion and a.eleccion.volumen is defined and a.eleccion.volumen is not none %} · volumen {{ a.eleccion.volumen }}{% endif %}{% else %}Número nuevo{% endif %}</li>{% endfor %}</ul></details>
