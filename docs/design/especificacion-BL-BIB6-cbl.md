@@ -216,7 +216,9 @@ Textos exactos (español llano; «número», «serie», «lista de lectura», nu
 
 - Campos explícitos, leídos por su nombre (R1): `issue_<posición>` (uno por entrada elegida; vacío =
   «Ninguno»; el orden es el de la posición), `destino` (`nueva` o UUID), `name`, `description` y
-  `no_estan` (solo para el aviso final; se acota a 0–2.000). Cualquier otro campo se ignora.
+  `no_estan` (solo para el aviso final; se acota a 0–2.000). Con el radio «Añadir al final de una
+  lista que ya tengo», `destino=existente` y el UUID va en `lista` (el `<select>`). Cualquier otro
+  campo se ignora.
 - Validación: como mucho 2.000 `issue_id`; cada uno UUID válido de un `Issue` que existe (los que
   dejaron de existir entre la vista previa y la confirmación se saltan y se cuentan); repetidos
   fuera, conservando la primera aparición.
