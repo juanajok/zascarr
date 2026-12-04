@@ -358,13 +358,17 @@ def _estado_intento(
     ruta, *, estado, fase, inicio, actualizado, resultado=None, codigo=None,
 ) -> None:
     import json
+
+    from zascarr.services.estado_actualizacion import UNIDAD, leer_ultimo_intento
     ruta.write_text(json.dumps({
-        "schema": 2, "id": "b" * 32, "estado": estado, "fase": fase,
+        "schema": 2, "id": "b" * 32, "unidad": UNIDAD, "estado": estado, "fase": fase,
         "inicio_epoch": inicio, "actualizado_epoch": actualizado,
         "head0": None, "sha_destino": None, "sha_actual": None,
         "resultado": resultado, "codigo": codigo,
     }), encoding="utf-8")
     ruta.chmod(0o640)
+    # La fixture debe ser un estado válido: si no, el caso c) pasaría por error de lectura.
+    assert leer_ultimo_intento(ruta) is not None
 
 
 async def _post_operacion_en_curso(monkeypatch, ruta):
