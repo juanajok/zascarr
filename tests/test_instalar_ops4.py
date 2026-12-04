@@ -330,3 +330,21 @@ def test_quitar_con_otra_unidad_viva_no_toca_nada_y_rearranca_el_socket(tmp_path
         llamadas.index("stop zascarr-actualizar.socket")
     assert (tmp_path / "bin" / "actualizar-aux").exists()
     assert (tmp_path / "units" / "zascarr-actualizar.socket").exists()
+
+
+def test_quitar_avisa_si_el_socket_no_rearranca(tmp_path) -> None:  # RT-2, N2
+    assert ejecutar(tmp_path, "--yes", "--sin-systemd").returncode == 0
+    bin_dir, _ = _systemctl_con_socket(tmp_path, otra_viva=True)
+    script = bin_dir / "systemctl"
+    texto = script.read_text(encoding="utf-8")
+    script.write_text(
+        "\n".join("  start) exit 1 ;;" if linea.startswith("  start)") else linea
+                  for linea in texto.splitlines()) + "\n",
+        encoding="utf-8",
+    )
+    r = ejecutar(tmp_path, "--quitar", extra_env={"PATH": f"{bin_dir}:{os.environ['PATH']}"})
+    assert r.returncode == 1
+    assert "unidad OPS4 viva" in r.stderr
+    assert "No se pudo volver a arrancar el socket de OPS4" in r.stderr
+    assert "sudo systemctl start zascarr-actualizar.socket" in r.stderr
+    assert (tmp_path / "bin" / "actualizar-aux").exists()

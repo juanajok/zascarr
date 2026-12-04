@@ -184,6 +184,23 @@ def test_refrescar_marca_no_creable_no_instala_nada(tmp_path) -> None:  # RF-5
     assert _llamadas(registro) == []
 
 
+def test_refrescar_marca_enlace_no_instala_nada(tmp_path) -> None:  # RF-5, N1
+    """Una marca que es un enlace no se sigue: no se crea nada en su destino."""
+    bin_dir, registro = _systemctl(tmp_path)
+    _instalar(tmp_path, bin_dir, registro)
+    aux = tmp_path / "lib" / "zascarr-actualizar-aux"
+    aux.write_text("viejo\n", encoding="utf-8")
+    objetivo = tmp_path / "fuera" / "plantado"
+    objetivo.parent.mkdir()
+    (tmp_path / "lib" / MARCA).symlink_to(objetivo)
+    r = _ejecutar(tmp_path, "--refrescar", bin_dir=bin_dir)
+    assert r.returncode == 1, (r.stdout, r.stderr)
+    assert "No se refresca nada" in r.stderr
+    assert not objetivo.exists()
+    assert aux.read_text(encoding="utf-8") == "viejo\n"
+    assert _llamadas(registro) == []
+
+
 @pytest.mark.parametrize("otra", ["--quitar", "--activar", "--borrar-clave", "--dry-run"])
 def test_refrescar_no_se_combina(tmp_path, otra) -> None:  # RF-6
     bin_dir, registro = _systemctl(tmp_path)
