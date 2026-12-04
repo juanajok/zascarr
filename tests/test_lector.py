@@ -397,7 +397,7 @@ def test_pantalla_rar_muestra_preparando(tmp_path, monkeypatch, estado, motivo, 
                             tradition=SimpleNamespace(value="american"))
 
     class Cache:
-        async def preparar(self, _f):
+        async def preparar(self, _f, *, reintentar=False):
             return Estado(estado, motivo)
 
     monkeypatch.setattr(wlector, "CACHE", Cache())
@@ -418,14 +418,17 @@ def test_pantalla_rar_muestra_preparando(tmp_path, monkeypatch, estado, motivo, 
     assert f'href="/ui/series/{serie.id}/numero/{issue.id}"' in r.text
 
 
-def test_estado_rar_listo(tmp_path, monkeypatch):
+def test_estado_llama_a_preparar_sin_reintentar(tmp_path, monkeypatch):
+    """BL-LEC8, CA8 (R9): la consulta de estado lanza lo pendiente, sin borrar transitorios."""
     from zascarr.services.cache_lectura import Estado
     from zascarr.web import lector as wlector
 
     f = _rar_file(tmp_path)
+    llamadas = []
 
     class Cache:
-        def estado(self, _f):
+        async def preparar(self, _f, *, reintentar=False):
+            llamadas.append(reintentar)
             return Estado("listo")
 
     monkeypatch.setattr(wlector, "CACHE", Cache())
@@ -433,6 +436,47 @@ def test_estado_rar_listo(tmp_path, monkeypatch):
     with use_fake_session(db) as client:
         r = client.get(f"/ui/leer/{f.id}/estado")
     assert r.status_code == 200 and r.json() == {"estado": "listo", "motivo": ""}
+    assert llamadas == [False]
+
+
+def _pantalla_preparando(tmp_path, monkeypatch, llamadas):
+    from zascarr.services.cache_lectura import Estado
+    from zascarr.web import lector as wlector
+
+    f = _rar_file(tmp_path)
+    issue = SimpleNamespace(id=f.issue_id, issue_number="1", series_id=uuid4())
+    serie = SimpleNamespace(id=issue.series_id, title="Serie", metadata_={},
+                            tradition=SimpleNamespace(value="american"))
+
+    class Cache:
+        async def preparar(self, _f, *, reintentar=False):
+            llamadas.append(reintentar)
+            return Estado("preparando")
+
+    monkeypatch.setattr(wlector, "CACHE", Cache())
+    db = FakeSession(get_map={(File, f.id): f, (Issue, issue.id): issue,
+                              (Series, serie.id): serie})
+    with use_fake_session(db) as client:
+        return client.get(f"/ui/leer/{f.id}")
+
+
+def test_leer_llama_a_preparar_con_reintentar(tmp_path, monkeypatch):
+    """BL-LEC8, CA8 (R8): abrir la página (y «Reintentar») borra un transitorio y relanza."""
+    llamadas = []
+    r = _pantalla_preparando(tmp_path, monkeypatch, llamadas)
+    assert r.status_code == 200
+    assert llamadas == [True]
+
+
+def test_la_espera_lleva_el_presupuesto_del_servidor(tmp_path, monkeypatch):
+    """BL-LEC8, CA9 (R1): 3 × lector_extraccion_timeout_s + 30 = 390 s con 120 s."""
+    from zascarr.config import get_settings
+    monkeypatch.setattr(get_settings(), "lector_extraccion_timeout_s", 120.0)
+    r = _pantalla_preparando(tmp_path, monkeypatch, [])
+    assert 'data-espera-s="390"' in r.text
+    monkeypatch.setattr(get_settings(), "lector_extraccion_timeout_s", 10.5)
+    r = _pantalla_preparando(tmp_path, monkeypatch, [])
+    assert 'data-espera-s="62"' in r.text
 
 
 def _pantalla_con_siguiente(tmp_path, monkeypatch, estado, legal=True, pagina=None, leido=False):

@@ -298,7 +298,7 @@ const flush = () => new Promise((r) => setTimeout(r, 20));
   if (process.env.REINTENTO_TEMPRANO || process.env.ERROR_INICIAL) {
     elementos["lector-reintentar"].listeners.click.forEach((f) => f({}));
     await flush();
-    process.stdout.write(JSON.stringify({ inicial, pendientes: timers.size, consultas }));
+    process.stdout.write(JSON.stringify({ inicial, pendientes: timers.size, consultas, recargas }));
     return;
   }
   if (timers.size) {
@@ -335,8 +335,9 @@ def test_el_sondeo_de_preparando_se_detiene_y_reintenta(tmp_path):
     assert datos["trasError"]["error"] == "RAR cifrado"
     assert datos["trasError"]["errorVisible"] is True
     assert datos["trasError"]["timers"] == 0
-    assert datos["trasReintentar"]["consultas"] == 3
-    assert datos["trasReintentar"]["recargas"] == 0
+    # BL-LEC8, D3 (CA5): «Reintentar» recarga la página (relanza la preparación); no vuelve a consultar.
+    assert datos["trasReintentar"]["consultas"] == 2
+    assert datos["trasReintentar"]["recargas"] == 1
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="requiere Node para ejecutar el JS")
@@ -353,7 +354,8 @@ def test_el_preparando_carga_una_vez_cuando_esta_listo(tmp_path):
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="requiere Node para ejecutar el JS")
 @pytest.mark.parametrize(("opcion", "previas"), [("REINTENTO_TEMPRANO", 1), ("ERROR_INICIAL", 0)])
-def test_reintentar_reinicia_un_solo_sondeo(tmp_path, monkeypatch, opcion, previas):
+def test_reintentar_recarga_la_pagina(tmp_path, monkeypatch, opcion, previas):
+    """BL-LEC8, D3 y CA5: con el sondeo en marcha o tras el error inicial, «Reintentar» para el sondeo y recarga."""
     harness = tmp_path / "estado-reintento.js"
     harness.write_text(HARNESS_ESTADO, encoding="utf-8")
     monkeypatch.setenv(opcion, "1")
@@ -361,8 +363,110 @@ def test_reintentar_reinicia_un_solo_sondeo(tmp_path, monkeypatch, opcion, previ
                        timeout=30, check=True)
     datos = json.loads(r.stdout)
     assert datos["inicial"]["consultas"] == previas
-    assert datos["consultas"] == previas + 1
-    assert datos["pendientes"] == 1
+    assert datos["consultas"] == previas
+    assert datos["pendientes"] == 0
+    assert datos["recargas"] == 1
+
+
+# ── BL-LEC8 (D1, D2): la espera dura lo que dice el servidor y se espacia ─────────────────────────────
+HARNESS_ESPERA = r"""
+const fs = require("fs");
+const vm = require("vm");
+const js = fs.readFileSync(process.argv[2], "utf8");
+function E(id) { this.id = id; this.dataset = {}; this.listeners = {}; this.hidden = false; this.textContent = ""; }
+E.prototype.addEventListener = function (t, f) { (this.listeners[t] ||= []).push(f); };
+const elementos = {};
+const espera = { dataset: { estadoUrl: "/estado" } };
+if (process.env.ESPERA_S !== undefined) espera.dataset.esperaS = process.env.ESPERA_S;
+const respuestas = JSON.parse(process.env.RESPUESTAS || '["preparando"]');
+let consultas = 0, recargas = 0, timerId = 0;
+const timers = new Map();
+const esperas = [];
+const sandbox = {
+  document: {
+    querySelector: (sel) => (sel === "[data-estado-url]" ? espera : null),
+    getElementById: (id) => (elementos[id] ||= new E(id)),
+    addEventListener: () => {},
+  },
+  window: { location: { reload: () => { recargas += 1; } } },
+  fetch: () => {
+    const estado = respuestas[Math.min(consultas, respuestas.length - 1)];
+    consultas += 1;
+    return Promise.resolve({ json: () => Promise.resolve({ estado, motivo: "" }) });
+  },
+  setTimeout: (fn, ms) => { esperas.push(ms); timers.set(++timerId, fn); return timerId; },
+  clearTimeout: (id) => timers.delete(id),
+  console,
+};
+vm.createContext(sandbox);
+vm.runInContext(js, sandbox);
+const flush = () => new Promise((r) => setImmediate(r));
+(async () => {
+  for (let i = 0; i < 5; i++) await flush();
+  for (let vuelta = 0; vuelta < 1000 && timers.size; vuelta++) {
+    const [id, siguiente] = timers.entries().next().value;
+    timers.delete(id);
+    siguiente();
+    for (let i = 0; i < 5; i++) await flush();
+  }
+  process.stdout.write(JSON.stringify({
+    consultas, recargas, esperas, pendientes: timers.size,
+    aviso: (elementos["lector-preparando"] || {}).textContent || "",
+  }));
+})();
+"""
+
+
+def _espera(tmp_path, monkeypatch, respuestas, espera_s=None):
+    harness = tmp_path / "espera.js"
+    harness.write_text(HARNESS_ESPERA, encoding="utf-8")
+    monkeypatch.setenv("RESPUESTAS", json.dumps(respuestas))
+    if espera_s is None:
+        monkeypatch.delenv("ESPERA_S", raising=False)
+    else:
+        monkeypatch.setenv("ESPERA_S", espera_s)
+    r = subprocess.run(["node", str(harness), str(JS)], capture_output=True, text=True,
+                       timeout=60, check=True)
+    return json.loads(r.stdout)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="requiere Node para ejecutar el JS")
+def test_el_sondeo_sigue_mientras_el_servidor_prepara(tmp_path, monkeypatch):
+    """CA1: 15 «preparando» y luego «listo» → 16 consultas y una recarga, sin pulsar nada."""
+    datos = _espera(tmp_path, monkeypatch, ["preparando"] * 15 + ["listo"], espera_s="390")
+    assert datos["consultas"] == 16
+    assert datos["recargas"] == 1
+    assert datos["pendientes"] == 0
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="requiere Node para ejecutar el JS")
+def test_el_sondeo_espacia_las_consultas(tmp_path, monkeypatch):
+    """CA2 (D2): 1,5 s y luego ×1,5 hasta un máximo de 5 s."""
+    datos = _espera(tmp_path, monkeypatch, ["preparando"] * 6 + ["listo"], espera_s="390")
+    assert datos["esperas"] == [1500, 2250, 3375, 5000, 5000, 5000]
+    assert datos["recargas"] == 1
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="requiere Node para ejecutar el JS")
+def test_el_sondeo_para_al_agotar_la_espera_del_servidor(tmp_path, monkeypatch):
+    """CA3 (R5): con 10 s, programa 1500+2250+3375+5000 (= 12,1 s ≥ 10 s) y para tras la quinta consulta."""
+    datos = _espera(tmp_path, monkeypatch, ["preparando"], espera_s="10")
+    assert datos["esperas"] == [1500, 2250, 3375, 5000]
+    assert datos["consultas"] == 5
+    assert datos["pendientes"] == 0
+    assert datos["recargas"] == 0
+    assert datos["aviso"] == "El tebeo sigue preparándose; puedes reintentar cuando quieras."
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="requiere Node para ejecutar el JS")
+@pytest.mark.parametrize("espera_s", [None, "", "abc", "0", "-5"])
+def test_sin_espera_del_servidor_el_presupuesto_es_390_s(tmp_path, monkeypatch, espera_s):
+    """CA4 (R2): sin `data-espera-s` (o sin un número positivo), el presupuesto es 390 s."""
+    datos = _espera(tmp_path, monkeypatch, ["preparando"], espera_s=espera_s)
+    total = sum(datos["esperas"])
+    assert total >= 390_000 and total - datos["esperas"][-1] < 390_000
+    assert datos["consultas"] == len(datos["esperas"]) + 1
+    assert datos["pendientes"] == 0
 
 
 HARNESS_IMAGEN = r'''

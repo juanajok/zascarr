@@ -2,7 +2,7 @@
 {% block title %}{{ titulo_pestana if titulo_pestana is defined else "Leer — " ~ (serie.title if serie else "ZascArr") }}{% endblock %}
 {% block content %}
 <div class="lector lector-escena{% if preparando %} lector-escena-preparando{% endif %}"
-     {% if preparando %}data-estado-url="/ui/leer/{{ archivo.id }}/estado"
+     {% if preparando %}data-estado-url="/ui/leer/{{ archivo.id }}/estado" data-espera-s="{{ espera_s }}"
      {% if error_inicial %}data-error-inicial{% endif %}{% else %}
      data-lector data-modo="pantalla" data-total="{{ total }}" data-pagina="{{ pagina_actual }}"
      data-serie="{{ serie.id }}"
