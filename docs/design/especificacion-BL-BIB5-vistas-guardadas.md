@@ -124,7 +124,8 @@ El enlace es el respaldo sin htmx. La respuesta de `/lista`:
   (navegación completa: la página aplica y explica los filtros como hoy) y al final
   `<a href="/ui/biblioteca/busquedas">Cambiar nombres o borrar</a>`.
 - Si algún filtro guardado ya no pasa la re-validación (§2.4 b), bajo su enlace:
-  `<span class="caption">Algún filtro ya no existe; se abrirá sin él.</span>`.
+  `<span class="muted">Algún filtro ya no existe; se abrirá sin él.</span>` (no `.caption`: U17 la
+  reserva para notas en bloque).
 - Error de BD: el mismo enlace de respaldo, sin cifra ni «no tienes» (nunca un vacío que parezca real).
 
 ### 2.3 Pantalla de gestión `/ui/biblioteca/busquedas`
