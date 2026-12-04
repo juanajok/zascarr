@@ -273,3 +273,60 @@ def test_no_instala_con_unidad_o_job_ops4_vivo(tmp_path, caso, mensaje) -> None:
     retirada = ejecutar(tmp_path, "--quitar", extra_env=entorno)
     assert retirada.returncode == 1
     assert mensaje in retirada.stderr
+
+
+def _systemctl_con_socket(tmp_path: Path, *, otra_viva: bool) -> tuple[Path, Path]:
+    """systemctl falso con estado: el socket deja de listarse al pararlo."""
+    bin_dir = tmp_path / "fake"
+    bin_dir.mkdir()
+    registro = tmp_path / "systemctl.log"
+    parado = tmp_path / "socket-parado"
+    otra = 'echo "zascarr-actualizar-trabajo@abc.service loaded active running"' \
+        if otra_viva else "true"
+    script = bin_dir / "systemctl"
+    script.write_text(
+        "#!/bin/bash\n"
+        f'echo "$*" >> "{registro}"\n'
+        "case \"$1\" in\n"
+        f'  stop) touch "{parado}" ;;\n'
+        f'  start) rm -f "{parado}" ;;\n'
+        f'  is-active) [[ ! -e "{parado}" ]] ;;\n'
+        "  list-units)\n"
+        f'    [[ -e "{parado}" ]] || '
+        'echo "zascarr-actualizar.socket loaded active listening"\n'
+        f"    {otra} ;;\n"
+        "  *) exit 0 ;;\n"
+        "esac\n",
+        encoding="utf-8",
+    )
+    script.chmod(0o755)
+    return bin_dir, registro
+
+
+def test_quitar_con_solo_el_socket_activo_lo_para_y_retira(tmp_path) -> None:  # RT-1
+    assert ejecutar(tmp_path, "--yes", "--sin-systemd").returncode == 0
+    (tmp_path / "lib" / "ops4-sincronizacion-pendiente").write_text("", encoding="utf-8")
+    bin_dir, registro = _systemctl_con_socket(tmp_path, otra_viva=False)
+    r = ejecutar(tmp_path, "--quitar", extra_env={"PATH": f"{bin_dir}:{os.environ['PATH']}"})
+    assert r.returncode == 0, r.stderr
+    llamadas = registro.read_text(encoding="utf-8").splitlines()
+    assert "stop zascarr-actualizar.socket" in llamadas
+    primera_consulta = next(i for i, c in enumerate(llamadas) if c.startswith("list-units"))
+    assert llamadas.index("stop zascarr-actualizar.socket") < primera_consulta
+    assert not (tmp_path / "bin" / "actualizar-aux").exists()
+    assert not (tmp_path / "units" / "zascarr-actualizar.socket").exists()
+    assert not (tmp_path / "lib" / "ops4-sincronizacion-pendiente").exists()
+
+
+def test_quitar_con_otra_unidad_viva_no_toca_nada_y_rearranca_el_socket(tmp_path) -> None:  # RT-2
+    assert ejecutar(tmp_path, "--yes", "--sin-systemd").returncode == 0
+    bin_dir, registro = _systemctl_con_socket(tmp_path, otra_viva=True)
+    r = ejecutar(tmp_path, "--quitar", extra_env={"PATH": f"{bin_dir}:{os.environ['PATH']}"})
+    assert r.returncode == 1
+    assert "unidad OPS4 viva" in r.stderr
+    llamadas = registro.read_text(encoding="utf-8").splitlines()
+    assert "start zascarr-actualizar.socket" in llamadas
+    assert llamadas.index("start zascarr-actualizar.socket") > \
+        llamadas.index("stop zascarr-actualizar.socket")
+    assert (tmp_path / "bin" / "actualizar-aux").exists()
+    assert (tmp_path / "units" / "zascarr-actualizar.socket").exists()
