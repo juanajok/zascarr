@@ -1014,3 +1014,192 @@ def test_titulo_de_la_pestana_se_escapa(tmp_path, monkeypatch):
     """CA-5: el título se escapa."""
     assert _titulo_pestana(tmp_path, monkeypatch, "Tom & <Jerry>", numero="1") == \
         "Leer — Tom &amp; &lt;Jerry&gt; #1"
+
+
+# ── BL-LEC9: el «siguiente» sigue la lista de lectura ────────────────────────────────────────
+def _lector_con_lista(tmp_path, monkeypatch, *, nombre="Crisis", siguientes=(("B", "7", True),),
+                      ajena=False):
+    """Lector de A #1 abierto desde la lista `nombre`, con el servicio real y FakeSession.
+
+    `siguientes`: filas de la lista tras A #1, como (serie, número, ¿tiene archivo legible?).
+    `ajena`: la lista no contiene A #1. Devuelve el archivo, la lista y una fábrica de sesiones
+    (una por petición; `post=True` para la cola de «Marcar como leído»).
+    """
+    from zascarr.models import ReadingList
+    from zascarr.services.lector import SIN_SIGUIENTE, Siguiente
+    from zascarr.web import lector as wlector
+
+    f = _file(tmp_path)
+    serie_a = SimpleNamespace(id=uuid4(), title="A", metadata_={},
+                              tradition=SimpleNamespace(value="american"))
+    issue = SimpleNamespace(id=f.issue_id, issue_number="1", series_id=serie_a.id, metadata_={})
+    lista = SimpleNamespace(id=uuid4(), name=nombre)
+    series = {"A": serie_a}
+    filas, archivos, numeros = [], [], []
+    if not ajena:
+        filas.append((SimpleNamespace(issue_id=issue.id, position=1), issue, serie_a))
+    for posicion, (titulo, n, legible) in enumerate(siguientes, 2):
+        serie = series.setdefault(titulo, SimpleNamespace(id=uuid4(), title=titulo))
+        otro = SimpleNamespace(id=uuid4(), issue_number=n, series_id=serie.id, metadata_={})
+        filas.append((SimpleNamespace(issue_id=otro.id, position=posicion), otro, serie))
+        numeros.append(otro)
+        if legible:
+            archivos.append(File(id=uuid4(), issue_id=otro.id, file_path=f"/b/{n}.cbz",
+                                 file_name=f"{n}.cbz", file_format=FileFormat.CBZ, metadata_={}))
+    llamadas = []
+
+    async def _serie(*_a, **_k):
+        llamadas.append("serie")
+        return Siguiente(SIN_SIGUIENTE, serie=serie_a)
+
+    async def _ack(*_a, **_k):
+        return True
+
+    monkeypatch.setattr(wlector, "siguiente_numero", _serie)
+    monkeypatch.setattr(wlector, "is_acknowledged", _ack)
+
+    def sesion(*, post=False, con_lista=True):
+        cola = [] if post else [FakeExecResult([None])]
+        if con_lista:
+            cola.append(FakeExecResult(filas))
+            if numeros and not ajena:
+                cola += [FakeExecResult(archivos), FakeExecResult(numeros), FakeExecResult([])]
+        return FakeSession(get_map={(File, f.id): f, (Issue, issue.id): issue,
+                                    (Series, serie_a.id): serie_a,
+                                    (ReadingList, lista.id): lista},
+                           exec_queue=cola)
+
+    return f, lista, archivos, sesion, llamadas
+
+
+def test_lector_con_lista_propone_el_siguiente_de_la_lista(tmp_path, monkeypatch):
+    """CA-1, R-1, R-5, R-8: el siguiente es B #7 (otra serie) y la lista viaja en los enlaces."""
+    f, lista, archivos, sesion, llamadas = _lector_con_lista(
+        tmp_path, monkeypatch, siguientes=(("B", "7", True), ("A", "2", True)))
+    db = sesion()
+    with use_fake_session(db) as client:
+        r = client.get(f"/ui/leer/{f.id}?lista={lista.id}")
+    assert r.status_code == 200
+    fin = _bloque_fin(r.text)
+    assert "Has terminado el #1. Siguiente en la lista «Crisis»: <strong>B #7</strong>." in fin
+    leer = f'<a class="btn primary" href="/ui/leer/{archivos[0].id}?lista={lista.id}">'
+    assert leer + "Leer el #7</a>" in fin
+    assert f'<input type="hidden" name="lista" value="{lista.id}">' in fin
+    assert f'href="/ui/listas/{lista.id}">Volver a la lista</a>' in fin
+    assert "Volver a la serie" not in fin
+    assert "Se salta" not in fin
+    assert fin.count("btn primary") == 1
+    assert llamadas == []
+    assert db.commit.await_count == 0
+
+
+def test_lector_con_lista_dice_cuantos_se_saltan(tmp_path, monkeypatch):
+    """CA-2, R-3: B #7 sin archivo se salta y se dice."""
+    f, lista, archivos, sesion, _ = _lector_con_lista(
+        tmp_path, monkeypatch, siguientes=(("B", "7", False), ("A", "2", True)))
+    with use_fake_session(sesion()) as client:
+        r = client.get(f"/ui/leer/{f.id}?lista={lista.id}")
+    fin = _bloque_fin(r.text)
+    assert "Siguiente en la lista «Crisis»: <strong>A #2</strong>." in fin
+    assert ('<p class="caption">Se salta 1 número de la lista porque no tiene archivo '
+            'para leer.</p>') in fin
+
+
+def test_lector_con_lista_dice_en_plural_cuantos_se_saltan(tmp_path, monkeypatch):
+    """CA-2, R-3: con dos números sin archivo, la frase va en plural."""
+    f, lista, _, sesion, _ = _lector_con_lista(
+        tmp_path, monkeypatch,
+        siguientes=(("B", "7", False), ("B", "8", False), ("A", "2", True)))
+    with use_fake_session(sesion()) as client:
+        r = client.get(f"/ui/leer/{f.id}?lista={lista.id}")
+    assert ('<p class="caption">Se saltan 2 números de la lista porque no tienen archivo '
+            'para leer.</p>') in _bloque_fin(r.text)
+
+
+@pytest.mark.parametrize("caso", ["no_es_un_id", "inexistente", "ajena"])
+def test_lector_con_lista_invalida_responde_igual_que_sin_lista(tmp_path, monkeypatch, caso):
+    """CA-5, R-2, §8: sin oráculo; la respuesta es la misma que sin parámetro."""
+    f, lista, _, sesion, llamadas = _lector_con_lista(tmp_path, monkeypatch,
+                                                      ajena=caso == "ajena")
+    valor = {"no_es_un_id": "abc", "inexistente": str(uuid4()), "ajena": str(lista.id)}[caso]
+    with use_fake_session(sesion(con_lista=False)) as client:
+        sin = client.get(f"/ui/leer/{f.id}")
+    with use_fake_session(sesion(con_lista=caso == "ajena")) as client:
+        con = client.get(f"/ui/leer/{f.id}?lista={valor}")
+    assert con.status_code == 200
+    assert con.text == sin.text
+    assert "Volver a la serie" in _bloque_fin(con.text)
+    assert llamadas == ["serie", "serie"]
+
+
+@pytest.mark.parametrize(("siguientes", "frase"), [
+    pytest.param((), "Es el último número de la lista «Crisis».", id="ultimo"),
+    pytest.param((("B", "8", False), ("B", "9", False)),
+                 "Los números que quedan en la lista «Crisis» no tienen archivo para leer.",
+                 id="resto_sin_archivo"),
+])
+def test_fin_de_lista_no_ofrece_deseados_ni_serie(tmp_path, monkeypatch, siguientes, frase):
+    """CA-3, CA-4, R-4, R-6: al final de la lista no se cae a la serie ni a Deseados."""
+    f, lista, _, sesion, llamadas = _lector_con_lista(tmp_path, monkeypatch,
+                                                      siguientes=siguientes)
+    with use_fake_session(sesion()) as client:
+        r = client.get(f"/ui/leer/{f.id}?lista={lista.id}")
+    fin = _bloque_fin(r.text)
+    assert frase in fin
+    assert "Leer el #" not in fin
+    assert "Añadir a Deseados" not in fin
+    assert "Volver a la serie" not in fin
+    assert f'href="/ui/listas/{lista.id}">Volver a la lista</a>' in fin
+    assert "Marcar como leído" in fin
+    assert "Se salta" not in fin
+    assert llamadas == []
+
+
+def test_marcar_leido_conserva_la_lista(tmp_path, monkeypatch):
+    """CA-6, CA-7, R-5: con HTMX el fragmento conserva la lista; sin JS, 303 con `?lista`."""
+    from zascarr.web import lector as wlector
+
+    f, lista, _, sesion, _ = _lector_con_lista(tmp_path, monkeypatch)
+    monkeypatch.setattr(wlector, "marcar", AsyncMock(return_value=None))
+    with use_fake_session(sesion(post=True)) as client:
+        r = client.post(f"/ui/leer/{f.id}/leido",
+                        data={"operacion": "marcar", "lista": str(lista.id)},
+                        headers={"HX-Request": "true"})
+    assert r.status_code == 200
+    assert "Guardado: Leído" in r.text
+    assert "Siguiente en la lista «Crisis»: <strong>B #7</strong>." in r.text
+    assert f'<input type="hidden" name="lista" value="{lista.id}">' in r.text
+    assert f'href="/ui/listas/{lista.id}">Volver a la lista</a>' in r.text
+    with use_fake_session(sesion(post=True)) as client:
+        r2 = client.post(f"/ui/leer/{f.id}/leido",
+                         data={"operacion": "marcar", "lista": str(lista.id)},
+                         follow_redirects=False)
+    assert r2.status_code == 303
+    assert r2.headers["location"] == f"/ui/leer/{f.id}?lista={lista.id}"
+
+
+def test_marcar_leido_con_lista_invalida_vuelve_a_la_serie(tmp_path, monkeypatch):
+    """CA-8: una lista no válida en el formulario se comporta como hoy."""
+    from zascarr.web import lector as wlector
+
+    f, _, _, sesion, _ = _lector_con_lista(tmp_path, monkeypatch)
+    monkeypatch.setattr(wlector, "marcar", AsyncMock(return_value=None))
+    with use_fake_session(sesion(post=True, con_lista=False)) as client:
+        r = client.post(f"/ui/leer/{f.id}/leido", data={"operacion": "marcar", "lista": "abc"},
+                        headers={"HX-Request": "true"})
+        r2 = client.post(f"/ui/leer/{f.id}/leido", data={"operacion": "marcar", "lista": "abc"},
+                         follow_redirects=False)
+    assert r.status_code == 200
+    assert "Volver a la serie" in r.text and 'name="lista"' not in r.text
+    assert r2.status_code == 303 and r2.headers["location"] == f"/ui/leer/{f.id}"
+
+
+def test_nombre_de_lista_escapado_en_el_fin(tmp_path, monkeypatch):
+    """CA-11, §8: el nombre de la lista pasa por el autoescape."""
+    f, lista, _, sesion, _ = _lector_con_lista(tmp_path, monkeypatch,
+                                               nombre="<script>x</script>")
+    with use_fake_session(sesion()) as client:
+        r = client.get(f"/ui/leer/{f.id}?lista={lista.id}")
+    fin = _bloque_fin(r.text)
+    assert "Siguiente en la lista «&lt;script&gt;x&lt;/script&gt;»" in fin
+    assert "<script>x</script>" not in r.text

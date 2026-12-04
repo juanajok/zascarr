@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Form, Request
+from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,8 +18,10 @@ from zascarr.services.lector import (
     es_rar_real,
     guardar_progreso,
     guardar_sentido,
+    lista_id_de,
     pagina,
     sentido_de_lectura,
+    siguiente_de_la_lista,
     siguiente_numero,
     total_paginas,
 )
@@ -57,6 +59,18 @@ def titulo_pestana(serie: Series | None, numero: Issue | None) -> str:
     return " ".join(partes)
 
 
+async def _siguiente_con_lista(db: AsyncSession, file_id: UUID, lista: str):
+    """Siguiente de la lista si `lista` es un contexto válido (BL-LEC9 §2.2); si no, `None`.
+
+    Lo que no vale (no es un id, no existe o no contiene el número) no se distingue:
+    quien llama responde como sin el parámetro.
+    """
+    lista_id = lista_id_de(lista)
+    if lista_id is None:
+        return None
+    return await siguiente_de_la_lista(db, file_id, lista_id)
+
+
 def espera_maxima_s() -> int:
     """BL-LEC8 (R1, D1): lo más que puede tardar el servidor + 30 s.
 
@@ -66,7 +80,7 @@ def espera_maxima_s() -> int:
 
 
 @router.get("/{file_id}", response_class=HTMLResponse)
-async def leer(request: Request, file_id: UUID,
+async def leer(request: Request, file_id: UUID, lista: str = Query(""),
                db: AsyncSession = Depends(get_db)) -> HTMLResponse:
     f = await db.get(File, file_id)
     if f is None or f.issue_id is None:
@@ -102,7 +116,8 @@ async def leer(request: Request, file_id: UUID,
     actual = max(1, min(actual, max(1, total)))
     serie = await db.get(Series, numero.series_id)
     sentido, origen_sentido = await sentido_de_lectura(db, file_id)
-    siguiente = await siguiente_numero(db, file_id)
+    siguiente = (await _siguiente_con_lista(db, file_id, lista)
+                 or await siguiente_numero(db, file_id))
     legal_aceptado = await is_acknowledged(db)
     leido = progreso is not None and progreso.status is ReadingStatus.COMPLETED
     respuesta = templates.TemplateResponse(request, "lector.html", {
@@ -125,6 +140,7 @@ def _es_htmx(request: Request) -> bool:
 async def marcar_leido_lector(
     request: Request, file_id: UUID,
     operacion: str = Form("marcar"),
+    lista: str = Form(""),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     """Marca o desmarca el número desde la tarjeta de fin (LECUX2).
@@ -142,9 +158,14 @@ async def marcar_leido_lector(
         return HTMLResponse("Operación no válida.", status_code=400)
     estado = ReadingStatus.COMPLETED if operacion == "marcar" else ReadingStatus.READING
     await marcar(db, numero.id, estado, series_id=numero.series_id)
+    con_lista = await _siguiente_con_lista(db, file_id, lista)
     if not _es_htmx(request):
-        return RedirectResponse(f"/ui/leer/{f.id}", status_code=303)
-    siguiente = await siguiente_numero(db, file_id)
+        # BL-LEC9 §2.6: el id que vuelve en la URL es el validado, nunca el texto recibido.
+        destino = f"/ui/leer/{f.id}"
+        if con_lista is not None:
+            destino += f"?lista={con_lista.lista.id}"
+        return RedirectResponse(destino, status_code=303)
+    siguiente = con_lista or await siguiente_numero(db, file_id)
     legal_aceptado = await is_acknowledged(db)
     return templates.TemplateResponse(request, "_lector_fin.html", {
         "archivo": f, "numero": numero, "serie": await db.get(Series, numero.series_id),
