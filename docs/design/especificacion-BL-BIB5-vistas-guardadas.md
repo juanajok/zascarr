@@ -3,6 +3,8 @@
 > **Estado: APROBADA por el PO el 2026-12-04** con todas las propuestas de §6 (tanda 2 del benchmark de
 > YACReader) y el ajuste de glosario: el término es «lista de lectura» (no «lista» a secas) y se quita
 > «o lista de lectura» de la definición de «saga». Siguiente paso: pruebas en rojo (SDD + TDD).
+> **Aclaración (al implementar):** tras un `POST` sin htmx la redirección no lleva el nombre, así que
+> `?guardado=` pinta «Búsqueda guardada.», «Nombre cambiado.» o «Búsqueda borrada.» (§2.4).
 > **Base contrastada:** `origin/main` `99e550d5` (2026-12-03), rama `feat/bib5-vistas-guardadas`.
 > **Tarjeta:** [#1384](https://github.com/juanajok/zascarr/issues/1384) («Guardar con nombre una
 > vista de la Biblioteca»; alcance aprobado por el PO el 2026-12-03). **Origen:** idea B1 de
@@ -231,9 +233,9 @@ rama remota usa 0053 a `99e550d5`). Aditiva, sin enums, sin extensiones ni datos
 - `create_table("library_saved_views", …)` con `CheckConstraint("length(btrim(name)) BETWEEN 1 AND 80",
   name="ck_library_saved_views_name")` y `CheckConstraint("query <> ''", name="ck_library_saved_views_query")`.
 - `create_index("uq_library_saved_views_name_lower", …, [sa.text("lower(name)")], unique=True)`.
-- `create_index("uq_library_saved_views_query", …, ["query"], unique=True)` (4096 caracteres caben
-  en un índice B-tree con UTF-8 de 1–2 bytes; si la prueba Postgres lo desmiente, índice único sobre
-  `md5(query)`; decisión de implementación, no de producto).
+- `create_index("uq_library_saved_views_query", …, [sa.text("md5(query)")], unique=True)`: la prueba
+  Postgres confirma que una consulta larga no cabe en un B-tree sobre la columna (fila de 4112 bytes,
+  tope 2704), así que el índice único va sobre `md5(query)` (decisión de implementación).
 - `downgrade()`: borra los dos índices y la tabla.
 
 Si otra PR fusiona antes una 0053, se renumera antes de fusionar (no se reescribe nada aplicado,
