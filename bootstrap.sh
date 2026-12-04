@@ -44,6 +44,24 @@ instalar_git_si_falta() {
     success "git instalado"
 }
 
+# Bug real (VM Debian 13 limpia, 2026-12-04): update.sh y backup.sh exigen jq (comprobar_requisitos en
+# scripts/_comun.sh) y nada lo instalaba: la primera actualización de una instalación nueva fallaba. curl lo
+# usa instalar_docker_si_falta y no viene en una Debian mínima si se ejecuta este script desde un clon.
+# Paquete = comando en ambos. Lo esencial de Debian (gzip, df) no hace falta. Spec: especificacion-requisitos-host.
+PAQUETES_REQUERIDOS=(curl jq)
+
+instalar_requisitos_si_faltan() {
+    local paquete faltan=()
+    for paquete in "${PAQUETES_REQUERIDOS[@]}"; do
+        command -v "${paquete}" >/dev/null 2>&1 || faltan+=("${paquete}")
+    done
+    (( ${#faltan[@]} == 0 )) && return 0
+    info "Instalando ${faltan[*]} (hacen falta para poder actualizar ZascArr y hacer copias)..."
+    apt-get update -qq && apt-get install -y -qq "${faltan[@]}" || die \
+        "No pude instalar ${faltan[*]} automáticamente. Instálalo a mano: sudo apt-get install -y ${PAQUETES_REQUERIDOS[*]}"
+    success "Instalado: ${faltan[*]}"
+}
+
 instalar_docker_si_falta() {
     if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
         return 0
@@ -101,6 +119,7 @@ if [[ ! -f "${_SD}/docker-compose.yml" ]]; then
   curl -fsSL https://raw.githubusercontent.com/juanajok/zascarr/main/bootstrap.sh | sudo bash"
 
     instalar_git_si_falta
+    instalar_requisitos_si_faltan
     instalar_docker_si_falta
 
     # Mismo patrón que el resto de la suite *arr (Sonarr/Radarr/Prowlarr...):
@@ -259,6 +278,7 @@ echo -e "${B}====================================${N}\n"
 
 # ── Comprobaciones previas (A2): cada fallo explica causa y solución, y lo
 # ── que se puede instalar solo, se instala solo. ──
+instalar_requisitos_si_faltan
 instalar_docker_si_falta
 
 info "Comprobando que el demonio de Docker está en marcha..."
