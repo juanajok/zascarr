@@ -1,0 +1,15 @@
+{#- BL-BIB5: guardar con un nombre la búsqueda que se está viendo. No es botón principal. -#}
+<details class="guardar-busqueda" id="guardar-busqueda"{% if error_guardar %} open{% endif %}>
+  <summary class="btn sm">Guardar esta búsqueda</summary>
+  <form method="post" action="/ui/biblioteca/busquedas"
+        hx-post="/ui/biblioteca/busquedas" hx-target="#guardar-busqueda" hx-swap="outerHTML">
+    {% if error_guardar %}{{ ui.aviso("warn", error_guardar, foco=true) }}{% endif %}
+    {% if tope %}<p><a href="/ui/biblioteca/busquedas">Búsquedas guardadas</a></p>{% endif %}
+    <input type="hidden" name="consulta" value="{{ forma_guardable }}">
+    <label for="busqueda-nombre">Nombre</label>
+    <input type="text" id="busqueda-nombre" name="nombre" maxlength="80" required
+           value="{{ nombre if error_guardar else '' }}" aria-describedby="busqueda-nombre-ayuda">
+    <p class="caption" id="busqueda-nombre-ayuda">Por ejemplo: «Manga sin leer de Planeta».</p>
+    <button type="submit" class="btn">Guardar</button>
+  </form>
+</details>

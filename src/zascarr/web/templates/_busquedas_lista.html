@@ -1,0 +1,19 @@
+{#- BL-BIB5 §2.2 b: se pide aparte para no sumar SELECT a la página. Con un fallo, solo el enlace:
+    nunca un vacío que parezca real. -#}
+{% set oob = ' hx-swap-oob="outerHTML"'|safe if fuera_de_banda else '' %}
+{% if fallo %}
+<div id="busquedas-guardadas"{{ oob }}><a href="/ui/biblioteca/busquedas">Búsquedas guardadas</a></div>
+{% elif not busquedas %}
+<div id="busquedas-guardadas"{{ oob }}></div>
+{% else %}
+<details id="busquedas-guardadas" class="busquedas-guardadas"{{ oob }}>
+  <summary>Búsquedas guardadas ({{ busquedas|length }})</summary>
+  <ul>
+    {% for b in busquedas %}
+    <li><a href="{{ b.url }}">{{ b.nombre }}</a>
+      {% if b.recortada %}<span class="caption">Algún filtro ya no existe; se abrirá sin él.</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  <a href="/ui/biblioteca/busquedas">Cambiar nombres o borrar</a>
+</details>
+{% endif %}

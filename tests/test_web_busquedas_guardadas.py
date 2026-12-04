@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from uuid import uuid4
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import SQLAlchemyError
 from structlog.testing import capture_logs
@@ -261,6 +262,7 @@ def test_nombre_con_html_se_escapa_en_lista_y_avisos():
     assert "<script>\"x\"" not in r.text and "&lt;script&gt;" in r.text
 
 
+@pytest.mark.sin_origen
 def test_post_cross_site_se_rechaza():
     """CA-17."""
     f = fila()

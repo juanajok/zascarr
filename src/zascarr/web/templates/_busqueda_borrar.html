@@ -1,0 +1,19 @@
+{#- BL-BIB5: confirmación integrada (sin diálogo nativo). El foco entra por la opción segura. -#}
+<li id="busqueda-{{ busqueda_id }}" class="tarjeta busqueda-guardada">
+  <div role="group" aria-labelledby="borrar-{{ busqueda_id }}">
+    {% call ui.aviso("amber", viva=false) %}
+    <p id="borrar-{{ busqueda_id }}"><strong>¿Borrar «{{ nombre }}»?</strong></p>
+    <p>Solo se borra la búsqueda guardada. Tus series y tus archivos no cambian.</p>
+    <div class="acciones-fila">
+      <form method="post" action="/ui/biblioteca/busquedas/{{ busqueda_id }}/borrar"
+            hx-post="/ui/biblioteca/busquedas/{{ busqueda_id }}/borrar"
+            hx-target="#busqueda-{{ busqueda_id }}" hx-swap="outerHTML">
+        <button type="submit" class="btn">Sí, borrar</button>
+      </form>
+      <a class="btn ghost" autofocus href="/ui/biblioteca/busquedas"
+         hx-get="/ui/biblioteca/busquedas/{{ busqueda_id }}/borrar/cancelar"
+         hx-target="#busqueda-{{ busqueda_id }}" hx-swap="outerHTML">Volver sin borrar</a>
+    </div>
+    {% endcall %}
+  </div>
+</li>

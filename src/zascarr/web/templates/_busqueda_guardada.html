@@ -1,0 +1,4 @@
+<div id="guardar-busqueda" class="guardar-busqueda">
+  {{ ui.aviso("ok", "Búsqueda guardada como «" ~ nombre ~ "». La tienes en «Búsquedas guardadas».") }}
+</div>
+{% with fuera_de_banda = true %}{% include "_busquedas_lista.html" %}{% endwith %}

@@ -1,0 +1,25 @@
+{#- BL-BIB5 §2.3: una búsqueda guardada con sus dos acciones. -#}
+{% set error = error_fila if error_fila and error_fila.id == b.id else none %}
+<li id="busqueda-{{ b.id }}" class="tarjeta busqueda-guardada">
+  {% if exito_fila %}{{ ui.aviso("ok", exito_fila, foco=true) }}{% endif %}
+  <p><a href="{{ b.url }}"><strong>{{ b.nombre }}</strong></a></p>
+  {% if b.resumen %}<p class="caption">{{ b.resumen|join(" · ") }}</p>{% endif %}
+  {% if b.recortada %}<p class="caption">Algún filtro ya no existe; se abrirá sin él.</p>{% endif %}
+  <div class="acciones-fila">
+    <details{% if error %} open{% endif %}>
+      <summary class="btn ghost sm">Cambiar el nombre<span class="sr">: {{ b.nombre }}</span></summary>
+      <form method="post" action="/ui/biblioteca/busquedas/{{ b.id }}/nombre"
+            hx-post="/ui/biblioteca/busquedas/{{ b.id }}/nombre"
+            hx-target="#busqueda-{{ b.id }}" hx-swap="outerHTML">
+        {% if error %}{{ ui.aviso("warn", error.mensaje, foco=true) }}{% endif %}
+        <label for="nombre-{{ b.id }}">Nombre</label>
+        <input type="text" id="nombre-{{ b.id }}" name="nombre" maxlength="80" required
+               value="{{ error.nombre if error else b.nombre }}">
+        <button type="submit" class="btn sm">Guardar el nombre</button>
+      </form>
+    </details>
+    <a class="btn ghost sm" href="/ui/biblioteca/busquedas/{{ b.id }}/borrar/confirmar"
+       hx-get="/ui/biblioteca/busquedas/{{ b.id }}/borrar/confirmar"
+       hx-target="#busqueda-{{ b.id }}" hx-swap="outerHTML"{% if foco_borrar %} autofocus{% endif %}>Borrar<span class="sr">: {{ b.nombre }}</span></a>
+  </div>
+</li>

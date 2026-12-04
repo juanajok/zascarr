@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import secrets
 
 import pytest
 from sqlalchemy import text
@@ -20,7 +21,8 @@ async def _probar(url):
     motor = create_async_engine(url_asyncpg(url))
     try:
         async with AsyncSession(motor, expire_on_commit=False) as db:
-            larga = "q=" + "ñ" * 4090
+            # Al azar a propósito: un texto repetido se comprime y no probaría el tope del índice.
+            larga = "q=" + secrets.token_urlsafe(4000)[:4094]
             assert (await servicio.crear(db, nombre="Ñandú", consulta=larga)).ok
             await db.commit()
             assert [f.name for f in await servicio.listar(db)] == ["Ñandú"]
