@@ -1,7 +1,7 @@
 # ruff: noqa: E501
 """#478 / BL-CNV1: convertir un CBR en CBZ desde la ficha, reversible y verificado.
 
-Un solo trabajo a la vez, locks por `File.id` y cerrojo de ciclo; límite duro de 150 MiB; el
+Un solo trabajo a la vez, locks por `File.id` y cerrojo de ciclo; tope de tamaño de BL-CONV2; el
 original se aparta en la cuarentena de la biblioteca y la MISMA fila `File` pasa a describir el CBZ.
 No toca la relación editorial, `metadata_source` ni `locked_fields`. Sin migración: el diario y el
 estado viven en `File.metadata_` y en `.zascarr/`.
@@ -33,6 +33,7 @@ from zascarr.models import File, FileFormat, Issue
 from zascarr.services.compartidos import EstadoComparticion, estado_de_comparticion
 from zascarr.services.comprobacion_disco import CLAVE_CERROJO_CICLO
 from zascarr.services.conversion_cbr import (
+    MAX_CBR_BYTES,
     ConversionBloqueadaError,
     MotivoConversion,
     analizar,
@@ -56,7 +57,6 @@ from zascarr.utils.espacio import EspacioInsuficienteError, comprobar_espacio
 
 logger = structlog.get_logger()
 
-MAX_CONVERSION = 150 * 1024 * 1024
 MARCADOR_DIARIO = "conversion_diario"
 _VERSION = 1
 
@@ -64,7 +64,7 @@ MENSAJES = {
     MotivoConversion.ARCHIVO_AUSENTE: "El archivo ya no está en el disco; no se toca.",
     MotivoConversion.NO_ES_CBR: "Ese archivo no es un CBR; no se puede convertir.",
     MotivoConversion.YA_EXISTE_CBZ: "Ya existe un CBZ con ese nombre; no se sobrescribe.",
-    MotivoConversion.DEMASIADO_GRANDE: "El CBR supera el máximo de 150 MB; no se convierte.",
+    MotivoConversion.DEMASIADO_GRANDE: "El CBR supera el máximo de 500 MB; no se convierte.",
     MotivoConversion.SIN_ESPACIO: "No hay espacio suficiente para el CBZ; no se convierte.",
     MotivoConversion.OTRO_DISCO: "El CBZ y el original estarían en discos distintos; no se convierte.",
     MotivoConversion.CIFRADO: "El CBR está cifrado; no se puede convertir.",
@@ -161,6 +161,11 @@ def _sha256(ruta: Path) -> str:
     return h.hexdigest()
 
 
+async def _huella(ruta: Path) -> str:
+    """SHA-256 fuera del bucle async (BL-CONV2 D3): un CBR grande tarda segundos."""
+    return await asyncio.to_thread(_sha256, ruta)
+
+
 def _fecha() -> str:
     return datetime.now(UTC).isoformat()
 
@@ -242,16 +247,17 @@ def _vista_bloqueada(file: File, motivo: MotivoConversion, mensaje: str | None =
 
 class ConversionDeArchivo:
     def __init__(self, db: AsyncSession, *, secret: str, ahora: float | None = None,
-                 lector=lector_rar, settings=None):
+                 lector=lector_rar, settings=None, tope_bytes: int = MAX_CBR_BYTES):
         self._db = db
         self._secret = secret
         self._ahora = ahora
         self._lector = lector
+        self._tope = tope_bytes
         self._settings = settings or get_settings()
 
     # ── tokens/estado ───────────────────────────────────────────────────────
-    def _token(self, f: File, *, operacion: str, metodo: str, accion: str) -> str:
-        sha = f.sha256_hash or _sha256(Path(f.file_path))
+    async def _token(self, f: File, *, operacion: str, metodo: str, accion: str) -> str:
+        sha = f.sha256_hash or await _huella(Path(f.file_path))
         st = Path(f.file_path).stat()
         return crear_token_conversion(ConversionFirmada(
             file_id=str(f.id), operacion=operacion, ruta=f.file_path, tamano=st.st_size,
@@ -286,7 +292,7 @@ class ConversionDeArchivo:
             return MotivoConversion.PROPUESTA_DESACTUALIZADA
         if f.sha256_hash and f.sha256_hash != firmada.sha256:
             return MotivoConversion.PROPUESTA_DESACTUALIZADA
-        if _sha256(Path(f.file_path)) != firmada.sha256:
+        if await _huella(Path(f.file_path)) != firmada.sha256:
             return MotivoConversion.PROPUESTA_DESACTUALIZADA
         return None
 
@@ -300,7 +306,8 @@ class ConversionDeArchivo:
         if f.file_format is not FileFormat.CBR:
             return _vista_bloqueada(f, MotivoConversion.NO_ES_CBR)
         try:
-            analisis = await asyncio.to_thread(analizar, ruta, lector=self._lector)
+            analisis = await asyncio.to_thread(
+                    analizar, ruta, lector=self._lector, tope=self._tope)
         except ConversionBloqueadaError as exc:
             return _vista_bloqueada(f, exc.motivo, exc.mensaje)
         destino = ruta.with_suffix(".cbz")
@@ -313,7 +320,7 @@ class ConversionDeArchivo:
             return VistaConversion(**{**v.__dict__, "espacio_libre": exc.bytes_libres})
         decision = await self._compartida(ruta)
         aviso = self._aviso(decision)
-        token = self._token(f, operacion=str(uuid.uuid4()), metodo=analisis.metodo, accion="convertir")
+        token = await self._token(f, operacion=str(uuid.uuid4()), metodo=analisis.metodo, accion="convertir")
         return VistaConversion(
             str(f.id), str(serie_id), f.file_name, nombre_nuevo, analisis.metodo,
             ruta.stat().st_size, analisis.estimado_salida, None,
@@ -410,7 +417,8 @@ class ConversionDeArchivo:
                         shared.estado.value, self._aviso(shared) or "",
                         advertencia=self._aviso(shared))
                 try:
-                    analisis = await asyncio.to_thread(analizar, ruta, lector=self._lector)
+                    analisis = await asyncio.to_thread(
+                    analizar, ruta, lector=self._lector, tope=self._tope)
                 except ConversionBloqueadaError as exc:
                     return _conflicto(exc.motivo, exc.mensaje)
                 if analisis.metodo != firmada.metodo:
@@ -419,7 +427,7 @@ class ConversionDeArchivo:
                 destino = ruta.with_suffix(".cbz")
                 if destino.exists() and destino != ruta:
                     return _conflicto(MotivoConversion.YA_EXISTE_CBZ)
-                if _sha256(ruta) != firmada.sha256:
+                if await _huella(ruta) != firmada.sha256:
                     return _conflicto(MotivoConversion.PROPUESTA_DESACTUALIZADA,
                                       "El archivo cambió mientras se preparaba la conversión.")
                 cuarentena = _cuarentena(self._settings, f.file_path) / str(f.id) / firmada.operacion
@@ -440,7 +448,7 @@ class ConversionDeArchivo:
                         _publicar_sin_sobrescribir(ruta, destino)
                     except FileExistsError:
                         return _conflicto(MotivoConversion.YA_EXISTE_CBZ)
-                    nuevo_sha = _sha256(destino)
+                    nuevo_sha = await _huella(destino)
                     if nuevo_sha != firmada.sha256:
                         with contextlib.suppress(OSError):
                             _publicar_sin_sobrescribir(destino, ruta)
@@ -463,7 +471,7 @@ class ConversionDeArchivo:
                     os.close(fd)
                     tmp = Path(temporal)
                     construccion = await asyncio.to_thread(
-                        construir_cbz, ruta, tmp, lector=self._lector)
+                        construir_cbz, ruta, tmp, lector=self._lector, tope=self._tope)
                     with tmp.open("rb") as fh:
                         os.fsync(fh.fileno())
                     nueva = await self._compartida(ruta)
@@ -474,7 +482,7 @@ class ConversionDeArchivo:
                             advertencia=self._aviso(nueva))
                     # #564: hash FINAL del CBR justo antes de apartarlo. Si otro proceso
                     # lo cambió durante la extracción, no se toca nada (ni cuarentena).
-                    if _sha256(ruta) != firmada.sha256:
+                    if await _huella(ruta) != firmada.sha256:
                         return _conflicto(
                             MotivoConversion.PROPUESTA_DESACTUALIZADA,
                             "El archivo cambió durante la conversión; no se ha tocado nada.")
@@ -634,7 +642,7 @@ class ConversionDeArchivo:
                 conv.get("metodo") != "renombrar_zip":
             return _vista_bloqueada(f, MotivoConversion.ARCHIVO_AUSENTE,
                                     "El original apartado no está; no se puede deshacer.")
-        token = self._token(f, operacion=conv.get("operacion_id", str(uuid.uuid4())),
+        token = await self._token(f, operacion=conv.get("operacion_id", str(uuid.uuid4())),
                             metodo=conv.get("metodo", "recomprimir"), accion="deshacer")
         return VistaConversion(
             str(f.id), str(serie_id), destino.name, original.get("nombre", ""),
@@ -688,7 +696,7 @@ class ConversionDeArchivo:
             return _conflicto(MotivoConversion.PROPUESTA_DESACTUALIZADA)
         if not destino.exists():
             return _conflicto(MotivoConversion.ARCHIVO_AUSENTE)
-        if _sha256(destino) != conv.get("nuevo", {}).get("sha256"):
+        if await _huella(destino) != conv.get("nuevo", {}).get("sha256"):
             return _conflicto(MotivoConversion.PROPUESTA_DESACTUALIZADA,
                               "El CBZ cambió desde la conversión; no se deshace.")
         original = conv.get("original") or {}
@@ -724,8 +732,8 @@ class ConversionDeArchivo:
             return _conflicto(MotivoConversion.ARCHIVO_AUSENTE)
         if (firmada.ruta != str(destino)
                 or (st_actual.st_size, st_actual.st_mtime_ns) != (firmada.tamano, firmada.mtime_ns)
-                or _sha256(destino) != firmada.sha256
-                or _sha256(destino) != conv.get("nuevo", {}).get("sha256")
+                or await _huella(destino) != firmada.sha256
+                or await _huella(destino) != conv.get("nuevo", {}).get("sha256")
                 or st_actual.st_size != conv.get("nuevo", {}).get("tamano")):
             return _conflicto(MotivoConversion.PROPUESTA_DESACTUALIZADA,
                               "La conversión cambió; no se ha deshecho.")
@@ -760,7 +768,7 @@ class ConversionDeArchivo:
         except OSError:
             return _conflicto(MotivoConversion.ILEGIBLE, "No se pudo deshacer; revisa los archivos.")
         # #564: el original debe estar íntegro; si no, se compensa y no se toca la fila.
-        if _sha256(restaurar) != original.get("sha256"):
+        if await _huella(restaurar) != original.get("sha256"):
             with contextlib.suppress(OSError):
                 if conv.get("metodo") == "renombrar_zip":
                     _publicar_sin_sobrescribir(restaurar, destino)
@@ -830,11 +838,11 @@ class ConversionDeArchivo:
                 with contextlib.suppress(Exception):
                     await conexion.close()
 
-    def _coincide(self, ruta: Path, sha: str | None, tamano: int | None) -> bool:
+    async def _coincide(self, ruta: Path, sha: str | None, tamano: int | None) -> bool:
         try:
             if tamano is not None and ruta.stat().st_size != int(tamano):
                 return False
-            return bool(sha) and _sha256(ruta) == sha
+            return bool(sha) and await _huella(ruta) == sha
         except (OSError, ValueError):
             return False
 
@@ -943,9 +951,9 @@ class ConversionDeArchivo:
         destino = Path(datos.get("destino") or "")
         sha_original = datos.get("sha_original")
         tamano_original = datos.get("tamano_original")
-        if not (original.exists() and self._coincide(original, sha_original, tamano_original)):
+        if not (original.exists() and await self._coincide(original, sha_original, tamano_original)):
             return False
-        if destino.exists() and self._coincide(destino, datos.get("sha_nuevo"),
+        if destino.exists() and await self._coincide(destino, datos.get("sha_nuevo"),
                                                datos.get("tamano_nuevo")):
             try:
                 _publicar_sin_sobrescribir(destino, apartada)
@@ -998,7 +1006,7 @@ class ConversionDeArchivo:
             tamano_nuevo = datos.get("tamano_nuevo")
             reparada = False
             if estado in ("preparada", "original_apartado", "fallo_publicacion"):
-                if destino.exists() and self._coincide(destino, sha_nuevo, tamano_nuevo):
+                if destino.exists() and await self._coincide(destino, sha_nuevo, tamano_nuevo):
                     if file_id:
                         await self.reconciliar(UUID(str(file_id)))
                         reparada = await self._fila_coherente(
@@ -1007,7 +1015,7 @@ class ConversionDeArchivo:
                             reparada = await self._reparar_fila_desde_diario(
                                 str(file_id), datos, destino, sha_nuevo, tamano_nuevo)
                 elif apartado.exists() and not original.exists() and \
-                        self._coincide(apartado, sha_original, tamano_original):
+                        await self._coincide(apartado, sha_original, tamano_original):
                     # Restaurar sin pisar nada: si el nombre original reapareció, no se toca.
                     try:
                         os.link(apartado, original)
@@ -1015,20 +1023,20 @@ class ConversionDeArchivo:
                         _fsync_dir(original.parent)
                     except OSError:
                         continue
-                    reparada = self._coincide(original, sha_original, tamano_original)
-                elif original.exists() and self._coincide(
+                    reparada = await self._coincide(original, sha_original, tamano_original)
+                elif original.exists() and await self._coincide(
                         original, sha_original, tamano_original):
                     # El write-ahead quedó antes de mover: nada que reparar y está verificado.
                     reparada = True
             elif estado == "deshaciendo" and file_id:
                 reparada = await self._reparar_deshacer_desde_diario(str(file_id), datos)
-                if not reparada and destino.exists() and self._coincide(
+                if not reparada and destino.exists() and await self._coincide(
                         destino, sha_nuevo, tamano_nuevo):
                     # El deshacer no llegó a mover nada: la fila sigue siendo el CBZ válido.
                     reparada = await self._fila_coherente(
                         str(file_id), destino, sha_nuevo, tamano_nuevo)
             elif estado == "deshecha" and file_id:
-                if original.exists() and self._coincide(
+                if original.exists() and await self._coincide(
                         original, sha_original, tamano_original):
                     try:
                         f = await self._db.get(File, UUID(str(file_id)),
@@ -1041,7 +1049,7 @@ class ConversionDeArchivo:
                         and f.sha256_hash == sha_original
                         and f.file_size_bytes == tamano_original)
             elif estado == "publicado" and file_id:
-                if self._coincide(destino, sha_nuevo, tamano_nuevo):
+                if await self._coincide(destino, sha_nuevo, tamano_nuevo):
                     await self.reconciliar(UUID(str(file_id)))
                     reparada = await self._fila_coherente(
                         str(file_id), destino, sha_nuevo, tamano_nuevo)

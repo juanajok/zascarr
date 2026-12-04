@@ -72,7 +72,7 @@ def test_analizar_bloquea_cbr_demasiado_grande_sin_leerlo(tmp_path):
     with pytest.raises(ConversionBloqueadaError) as exc:
         analizar(ruta, lector=_Lector([]))
     assert exc.value.motivo is MotivoConversion.DEMASIADO_GRANDE
-    assert "150" in exc.value.mensaje
+    assert "500 MB" in exc.value.mensaje
 
 
 def test_analizar_rechaza_nombre_inseguro(tmp_path):

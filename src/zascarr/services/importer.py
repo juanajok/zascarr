@@ -1250,8 +1250,10 @@ class Importer:
             return None
         try:
             from zascarr.services.conversion import ConversionDeArchivo
+            from zascarr.services.conversion_cbr import MAX_CBR_AUTOMATICO
 
-            servicio = ConversionDeArchivo(self._db, secret=get_settings().secret_key)
+            servicio = ConversionDeArchivo(self._db, secret=get_settings().secret_key,
+                                           tope_bytes=MAX_CBR_AUTOMATICO)
             vista = await servicio.previsualizar(result.series_id, file_rec.id)
             if not vista.puede_convertir or not vista.token:
                 logger.info("importer.conversion_omitida",
