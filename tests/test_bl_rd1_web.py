@@ -330,7 +330,9 @@ def test_foco_ajeno_se_ignora_y_vista_desconocida_es_resumen(contexto):
         "foco": str(uuid4()),
     }
     editor = cliente.post(web.RUTA + "/revisar", data=datos, headers={"HX-Request": "true"})
-    assert " autofocus" not in editor.text
+    assert not re.search(r'id="(marca|n)-[^"]*"[^>]*autofocus', editor.text)
+    # Rev. 4: un foco ajeno vale como «sin foco», así que va al título.
+    assert re.search(r'<h2 id="vinc-contexto"[^>]*autofocus', editor.text)
     datos["vista"] = "desconocida"
     resumen = cliente.post(web.RUTA + "/revisar", data=datos, headers={"HX-Request": "true"})
     assert "No hay archivos listos para vincular" in resumen.text
@@ -475,7 +477,7 @@ def test_editor_distingue_ultima_revision_y_permite_acciones_masivas(contexto, m
     respuesta = cliente.post(web.RUTA + "/revisar", data=datos, headers={"HX-Request": "true"})
     assert "En la última revisión" in respuesta.text
     assert "Última revisión:</span>" in respuesta.text
-    assert "Los cambios que hagas aquí no se reflejan en estos resultados" in respuesta.text
+    assert "los recuentos y las etiquetas, la última revisión" in respuesta.text
     for accion in ("marcar_todos", "desmarcar_todos"):
         boton = re.search(
             rf'<button type="submit" name="accion" value="{accion}"[^>]*>', respuesta.text
@@ -493,6 +495,7 @@ def test_intro_en_un_numero_actualiza_la_propuesta(contexto):
     formulario = re.search(r'<form id="vinculacion-form".*?</form>', respuesta.text, re.S).group(0)
     primero = re.search(r'<button type="submit"[^>]*>', formulario)
     assert primero and 'name="vista"' in primero.group(0) and 'value="resumen"' in primero.group(0)
+    assert 'aria-hidden="true"' in primero.group(0)
 
 
 def test_recalcular_con_preparar_vuelve_a_la_propuesta_inicial(contexto):
@@ -543,3 +546,52 @@ def test_los_enlaces_de_vuelta_del_resultado_no_preparan():
         texto = (plantillas / nombre).read_text(encoding="utf-8")
         assert "asistente/vinculacion" in texto, nombre
         assert "preparar" not in texto, nombre
+
+
+def _editor(cliente, serie, **extra):
+    datos = {"clave": "Flash", "series_id": serie, "cursor_actual": "inicio", "vista": "editor"}
+    datos.update(extra)
+    return cliente.post(web.RUTA + "/revisar", data=datos, headers={"HX-Request": "true"}).text
+
+
+def test_editor_sin_foco_enfoca_su_titulo(contexto):
+    """C3 (rev. 4): «Cambiar selección» no deja el foco en el `body`."""
+    cliente, fid, serie, _, _ = contexto
+    titulo = r'<h2 id="vinc-contexto"[^>]*>'
+    assert "autofocus" in re.search(titulo, _editor(cliente, serie)).group(0)
+    assert "autofocus" not in re.search(titulo, _editor(cliente, serie, foco=fid)).group(0)
+    con_aviso = _editor(cliente, serie, **{f"numero:{fid}": "9" * 21, f"numero_base:{fid}": "1"})
+    assert "no se han aplicado" in con_aviso
+    assert "autofocus" not in re.search(titulo, con_aviso).group(0)
+
+
+def test_editor_advierte_una_vez_y_guarda_al_final(contexto):
+    """C3 (rev. 4): una advertencia, rótulo de fila solo para lectores y guardar al final."""
+    cliente, _, serie, _, _ = contexto
+    html = _editor(cliente, serie)
+    assert html.count("los recuentos y las etiquetas, la última revisión") == 1
+    assert "no se reflejan" not in html
+    assert re.search(r'<span class="sr">Última revisión:</span>', html)
+    actualizar = html.index('class="btn">Actualizar propuesta</button>')
+    assert html.index("Guardar borrador") > actualizar
+    assert html.index("Guardar y salir") > actualizar
+
+
+def test_resumen_rotula_carpeta_y_serie_y_concuerda_en_singular(contexto):
+    """C2 (rev. 4): rótulos en la cabecera, serie con año y singular con un archivo."""
+    cliente, _, serie, _, _ = contexto
+    html = cliente.get(web.RUTA, params={"clave": "Flash", "series_id": serie, "preparar": 1}).text
+    texto = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
+    assert "Carpeta: Flash (1 archivo) · Serie: Flash (1987)" in texto
+    assert "Se vincularán con «Flash (1987)»" in texto
+    assert "este archivo quedará vinculado a «Flash (1987)»" in texto
+    assert "estos 1 archivo" not in texto
+    assert "Esta página:" not in texto
+
+
+def test_alcance_de_varias_paginas_dice_esta_pagina(contexto):
+    """C2 (rev. 4): con varias páginas el alcance sigue diciendo «Esta página»."""
+    cliente, _, serie, _, opciones = contexto
+    opciones["multipagina"] = True
+    html = cliente.get(web.RUTA, params={"clave": "Flash", "series_id": serie, "preparar": 1}).text
+    assert "Esta página: archivos 1–1 de 101" in html
