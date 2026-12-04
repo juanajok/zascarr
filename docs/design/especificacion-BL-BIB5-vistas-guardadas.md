@@ -1,7 +1,8 @@
 # Especificación — BL-BIB5: guardar con un nombre una búsqueda de la Biblioteca
 
-> **Estado: BORRADOR para el PO.** No autoriza programar hasta que el PO apruebe §2 y las
-> decisiones de §6 (SDD + TDD, CLAUDE.md §9). No cambia `src/`, `tests/` ni `alembic/`.
+> **Estado: APROBADA por el PO el 2026-12-04** con todas las propuestas de §6 (tanda 2 del benchmark de
+> YACReader) y el ajuste de glosario: el término es «lista de lectura» (no «lista» a secas) y se quita
+> «o lista de lectura» de la definición de «saga». Siguiente paso: pruebas en rojo (SDD + TDD).
 > **Base contrastada:** `origin/main` `99e550d5` (2026-12-03), rama `feat/bib5-vistas-guardadas`.
 > **Tarjeta:** [#1384](https://github.com/juanajok/zascarr/issues/1384) («Guardar con nombre una
 > vista de la Biblioteca»; alcance aprobado por el PO el 2026-12-03). **Origen:** idea B1 de
