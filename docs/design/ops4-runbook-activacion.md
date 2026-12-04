@@ -46,7 +46,7 @@ git -C /opt/zascarr/zascarr rev-parse HEAD
 git -C /opt/zascarr/zascarr status --porcelain
 
 # La función debe seguir apagada.
-grep -E '^OPS4_ACTUALIZACION_HABILITADA=' /opt/zascarr/zascarr/.env || true
+grep -E '^OPS4_ACTUALIZACION_HABILITADA=' /opt/zascarr/.env || echo 'OPS4_ACTUALIZACION_HABILITADA no está en el .env (apagada por defecto)'
 systemctl is-active zascarr-actualizar.socket 2>/dev/null || true
 systemctl list-units --all 'zascarr-actualizar*' --no-legend
 
