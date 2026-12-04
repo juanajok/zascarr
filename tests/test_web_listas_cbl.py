@@ -123,7 +123,7 @@ def test_vista_previa_textos_y_accesibilidad(biblioteca):
     assert 'role="status"' in t
     assert "1 encontrados, 1 por confirmar y 2 no están en tu biblioteca." in t
     assert "1 repetidos solo se añaden una vez." in t
-    assert "Repetido: ya está más arriba en el fichero." in t
+    assert "Repetido: ya aparece antes en el fichero." in t
     assert "<fieldset" in t and "<legend>Mera (1986) #2</legend>" in t
     assert "Ninguno: no añadirlo" in t
     assert re.search(r'type="radio" name="issue_3" value="" checked', t)
