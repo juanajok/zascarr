@@ -8,6 +8,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from zascarr.config import get_settings
 from zascarr.core.volumen import VOLUMEN
 from zascarr.database import get_db
 from zascarr.models import File, Issue, ReadingProgress, ReadingStatus, Series
@@ -56,6 +57,14 @@ def titulo_pestana(serie: Series | None, numero: Issue | None) -> str:
     return " ".join(partes)
 
 
+def espera_maxima_s() -> int:
+    """BL-LEC8 (R1, D1): lo más que puede tardar el servidor + 30 s.
+
+    Listado, `unar` y `bsdtar` en serie, cada uno con su tope de `lector_extraccion_timeout_s`.
+    """
+    return round(3 * get_settings().lector_extraccion_timeout_s + 30)
+
+
 @router.get("/{file_id}", response_class=HTMLResponse)
 async def leer(request: Request, file_id: UUID,
                db: AsyncSession = Depends(get_db)) -> HTMLResponse:
@@ -66,7 +75,7 @@ async def leer(request: Request, file_id: UUID,
     if numero is None:
         return _error(request, "Ese archivo no está vinculado a un número.")
     if es_rar_real(f):
-        estado = await CACHE.preparar(f)
+        estado = await CACHE.preparar(f, reintentar=True)
         if estado.estado != "listo":
             failed = estado.estado == "error"
             serie_espera = await db.get(Series, numero.series_id)
@@ -75,6 +84,7 @@ async def leer(request: Request, file_id: UUID,
                 "titulo_pestana": titulo_pestana(serie_espera, numero),
                 "total": 0, "pagina_actual": 1, "sentido": "ltr",
                 "origen_sentido": "tradicion", "preparando": True,
+                "espera_s": espera_maxima_s(),
                 "error_inicial": estado.motivo or "No se ha podido preparar el tebeo."
                 if failed else "",
             }, status_code=404 if failed else 200)
@@ -167,7 +177,7 @@ async def estado(file_id: UUID, db: AsyncSession = Depends(get_db)) -> JSONRespo
     if not es_rar_real(f):
         return JSONResponse({"estado": "listo", "motivo": ""},
                             headers={"Cache-Control": "no-store"})
-    actual = CACHE.estado(f)
+    actual = await CACHE.preparar(f)
     return JSONResponse({"estado": actual.estado, "motivo": actual.motivo},
                         headers={"Cache-Control": "no-store"})
 
