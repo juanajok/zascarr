@@ -11,6 +11,8 @@
 > elegido, nombre no válido) pinta «Importar una lista» con el error y la salida para volver a subir
 > el fichero, no la vista previa rellena. (c) La pista de cada fila va en `.muted` (U17 reserva
 > `.caption` para notas en bloque).
+> **R2, aprobada por el PO el 2026-12-04:** el texto de un repetido pasa a «Repetido: ya aparece
+> antes en el fichero.» (la regla de textos G2 no admite indicaciones de posición como «arriba»).
 > **Base contrastada:** `origin/main` `99e550d5` (2026-12-03), rama `feat/bib6-cbl`.
 > **Tarjeta:** [#1385](https://github.com/juanajok/zascarr/issues/1385). **Origen:** idea B2 de
 > [`benchmark-yacreader-2026-12-02.md`](benchmark-yacreader-2026-12-02.md) §3.1, §3.2 y §6.
@@ -200,7 +202,7 @@ Textos exactos (español llano; «número», «serie», «lista de lectura», nu
 - **No están en tu biblioteca (F)** — en `<details>` si F > 10, con su texto del fichero y, si la
   entrada no se pudo leer, «(falta la serie o el número en el fichero)». Debajo:
   **«No se añaden a la lista. ZascArr no los busca ni los descarga.»**
-- **Repetidos** — en la fila: **«Repetido: ya está más arriba en el fichero.»**, sin casilla.
+- **Repetidos** — en la fila: **«Repetido: ya aparece antes en el fichero.»**, sin casilla.
 - **Destino** (si no llegó `destino`): radios **«Crear una lista nueva»** (campo «Nombre» con el
   `<Name>` del fichero recortado a 120 caracteres, `NOMBRE_MAX` de `services/listas_lectura.py:24`)
   y **«Añadir al final de una lista que ya tengo»** (`<select>` con las listas). Con `destino`:
