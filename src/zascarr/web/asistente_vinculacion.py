@@ -47,7 +47,11 @@ from zascarr.api.revision import ejecutar_vinculacion
 from zascarr.config import get_settings
 from zascarr.database import get_db
 from zascarr.models import Series
-from zascarr.services.borradores_revision import BorradoresRevision, BorradorNoValidoError
+from zascarr.services.borradores_revision import (
+    BorradoresRevision,
+    BorradorNoValidoError,
+    formato_de_borrador,
+)
 from zascarr.services.descubrimiento_grupo import GrupoNoEncontradoError
 from zascarr.services.ficha_numero import FORMATOS_LEGIBLES
 from zascarr.services.tokens_revision import (
@@ -222,12 +226,17 @@ class Borrador:
     numeros: dict[str, str] = field(default_factory=dict)
     desde: int = 0
     hasta: int = 0
+    #: BL-ASIS1: formato elegido para la revisión; vacío, según el nombre de cada archivo.
+    formato: str = ""
 
     def vacio(self) -> bool:
         return not self.marcados and not self.numeros
 
     def a_json(self) -> dict:
-        return {"marcados": self.marcados, "numeros": self.numeros, "desde": self.desde, "hasta": self.hasta}
+        datos = {"marcados": self.marcados, "numeros": self.numeros, "desde": self.desde, "hasta": self.hasta}
+        if self.formato:
+            datos["formato"] = self.formato
+        return datos
 
 
 def _es_uuid(valor: object) -> bool:
@@ -265,7 +274,8 @@ def leer_borradores(crudo: str) -> dict[str, Borrador]:
             continue
         if not all(isinstance(n, int) and not isinstance(n, bool) and n >= 0 for n in (desde, hasta)):
             continue
-        salida[clave] = Borrador(sorted(set(marcados)), dict(numeros), desde, hasta)
+        salida[clave] = Borrador(sorted(set(marcados)), dict(numeros), desde, hasta,
+                                 formato_de_borrador(b.get("formato")))
     return salida
 
 
@@ -288,7 +298,8 @@ def leer_estado_de_la_pagina(formulario) -> Borrador:
         origen = str(formulario.get(f"numero_origen:{fid}", ""))
         if origen == "persona" or valor != base:
             numeros[fid] = valor
-    return Borrador(marcados, numeros)
+    # Se lee tal cual: si no está en la lista, `_revisar` lo dice y no deja token.
+    return Borrador(marcados, numeros, formato=str(formulario.get("formato", ""))[:40])
 
 
 def separar_numeros_no_validos(numeros: dict[str, str]) -> tuple[dict[str, str], list[str]]:
@@ -306,6 +317,9 @@ def separar_numeros_no_validos(numeros: dict[str, str]) -> tuple[dict[str, str],
     return buenos, malos
 
 
+MENSAJE_FORMATO_NO_VALE = "Ese formato no es válido: elige uno de la lista."
+
+
 def _sin_cache(resp: HTMLResponse) -> HTMLResponse:
     resp.headers["Cache-Control"] = "no-store"
     return resp
@@ -313,7 +327,7 @@ def _sin_cache(resp: HTMLResponse) -> HTMLResponse:
 
 def _contexto_de_la_revision(r: RespuestaVinculacion, cursor_actual: str, otros: dict[str, Borrador],
                              avisos: list[str], accion: dict | None = None,
-                             borrador_guardado=None) -> dict:
+                             borrador_guardado=None, formato: str = "") -> dict:
     por_id = {a.id: a for a in r.archivos}
     pendientes = [
         {"clave": k, "desde": b.desde, "hasta": b.hasta, "n_marcados": len(b.marcados), "n_numeros": len(b.numeros)}
@@ -336,6 +350,7 @@ def _contexto_de_la_revision(r: RespuestaVinculacion, cursor_actual: str, otros:
         "hay_que_marcar": any(a.marcable and not a.marcado for a in r.archivos),
         "hay_marcados": any(a.marcado for a in r.archivos),
         "borrador_guardado": borrador_guardado,
+        "formato": formato,
     }
 
 
@@ -357,6 +372,10 @@ async def _revisar(request: Request, db: AsyncSession, clave: str, series_id: st
     if malos:
         avisos.append(f"{len(malos)} número(s) no se han aplicado: tienen más de 20 caracteres o saltos de línea.")
     resultado_accion: dict | None = None
+    formato = formato_de_borrador(estado.formato)
+    formato_malo = bool(estado.formato) and not formato
+    if formato_malo:
+        avisos.append(MENSAJE_FORMATO_NO_VALE)
     try:
         if accion == "desmarcar_todos":
             quitadas = len(estado.marcados)
@@ -368,11 +387,13 @@ async def _revisar(request: Request, db: AsyncSession, clave: str, series_id: st
             # Se evalúa la página como está y se marca solo lo que el servicio da por marcable (ni bloqueados ni otras
             # páginas); después se vuelve a evaluar con esas marcas, que es lo que se pinta.
             antes = await servicio.previsualizar(
-                clave, UUID(series_id), numeros=numeros, marcados=set(estado.marcados), cursor=cursor or None)
+                clave, UUID(series_id), numeros=numeros, marcados=set(estado.marcados), cursor=cursor or None,
+                formato=formato)
             elegidos, repetidos = elegir_para_marcar_todos(antes)
             estado.marcados = sorted(set(estado.marcados) | set(elegidos))
         r = await servicio.previsualizar(
-            clave, UUID(series_id), numeros=numeros, marcados=set(estado.marcados), cursor=cursor or None)
+            clave, UUID(series_id), numeros=numeros, marcados=set(estado.marcados), cursor=cursor or None,
+            formato=formato)
         if accion == "marcar_todos":
             # El recuento sale de la evaluación FINAL del servicio, no de lo que se pretendía marcar: una marca que
             # acabara bloqueada no se cuenta como «se pueden vincular» ni se deja caer en silencio.
@@ -398,14 +419,19 @@ async def _revisar(request: Request, db: AsyncSession, clave: str, series_id: st
         # Lo que había en esa página ya no encaja con el grupo (se vinculó, se movió…): se muestra la página limpia y
         # se dice. El borrador no se presenta como una revisión válida.
         try:
-            r = await servicio.previsualizar(clave, UUID(series_id))
+            r = await servicio.previsualizar(clave, UUID(series_id), formato=formato)
         except (GrupoNoEncontradoError, SerieElegidaNoExisteError):
             return _sin_cache(templates.TemplateResponse(
                 request, plantilla, {**base, "r": None, "error": MENSAJE_GRUPO_NO_EXISTE}))
         avisos.append(MENSAJE_BORRADOR_NO_VALE)
         cursor = ""
         resultado_accion = None            # la página que se pidió ya no vale: no se cuenta una acción sobre otra
-    ctx = _contexto_de_la_revision(r, cursor, otros, avisos, resultado_accion, borrador_guardado)
+    if formato_malo:
+        # BL-ASIS1 R4: se enseña la revisión según el nombre, pero sin nada que confirmar.
+        r = r.model_copy(update={
+            "token": None, "motivo_sin_token": MENSAJE_FORMATO_NO_VALE,
+            "archivos": [a.model_copy(update={"incluido_en_token": False}) for a in r.archivos]})
+    ctx = _contexto_de_la_revision(r, cursor, otros, avisos, resultado_accion, borrador_guardado, formato)
     return _sin_cache(templates.TemplateResponse(request, plantilla, {**base, **ctx, "error": None}))
 
 
@@ -424,13 +450,14 @@ async def abrir(
     clave: str = Query(..., min_length=1, max_length=MAX_CLAVE_GRUPO),
     series_id: str = Query(default="", max_length=64),
     cursor: str = Query(default="", max_length=LIMITE_CURSOR),
+    formato: str = Query(default="", max_length=40),
     db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     """Abre la preparación para un grupo y una serie LOCAL. Todo empieza sin marcar; no escribe nada. `cursor` (opcional)
     es la posición de la página a la que se vuelve tras una confirmación: un cursor que no vale da la primera página."""
     guardado = await _leer_borrador(db, clave, series_id)
-    return await _revisar(request, db, clave, series_id, estado=Borrador(), cursor=cursor, otros={}, avisos=[],
-                          pagina_completa=True, borrador_guardado=guardado)
+    return await _revisar(request, db, clave, series_id, estado=Borrador(formato=formato), cursor=cursor, otros={},
+                          avisos=[], pagina_completa=True, borrador_guardado=guardado)
 
 
 @router.get("/reabrir", response_class=HTMLResponse)
@@ -467,7 +494,7 @@ async def guardar_borrador(request: Request, db: AsyncSession = Depends(get_db))
     estado = leer_estado_de_la_pagina(f)
     estado.desde, estado.hasta = _entero(f.get("pagina_desde")), _entero(f.get("pagina_hasta"))
     otros.pop(cursor, None)
-    if not estado.vacio():
+    if not estado.vacio() or formato_de_borrador(estado.formato):
         otros[cursor] = estado
     paginas = {k: v.a_json() for k, v in otros.items()}
     salir = str(f.get("salir", "")) == "1"
@@ -537,7 +564,9 @@ async def revisar(request: Request, db: AsyncSession = Depends(get_db)) -> HTMLR
             otros[cursor_actual] = estado
         else:
             otros.pop(cursor_actual, None)
+        formato = estado.formato
         estado = otros.pop(destino, Borrador())
+        estado.formato = formato
     else:
         otros.pop(cursor_actual, None)
     # Sin htmx (un envío normal del formulario) se devuelve la página entera, no un fragmento suelto.
@@ -699,13 +728,16 @@ async def confirmar(
     cursor_actual: str = Form(default=INICIO, max_length=LIMITE_CURSOR),
     pagina_desde: str = Form(default="", max_length=10),
     pagina_hasta: str = Form(default="", max_length=10),
+    formato: str = Form(default="", max_length=40),
     db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     """Confirma el lote de UNA página con SU token. Es la única acción de este asistente que escribe, y solo ocurre
     aquí: abrir, revisar o paginar no la ejecutan. El token se envía tal cual al servicio: no se reconstruye nada."""
     contexto = _contexto_de_la_confirmacion(token)
     base = {**contexto, "cursor_actual": cursor_actual, "inicio": INICIO,
-            "pagina": f"{_entero(pagina_desde)}–{_entero(pagina_hasta)}" if _entero(pagina_hasta) else None}
+            "pagina": f"{_entero(pagina_desde)}–{_entero(pagina_hasta)}" if _entero(pagina_hasta) else None,
+            # BL-ASIS1: solo para volver a la revisión; lo que se vincula lleva su formato firmado en el token.
+            "formato": formato_de_borrador(formato)}
     es_htmx = "hx-request" in request.headers
     plantilla = "asistente_vinculacion.html" if not es_htmx else "_vinculacion_resultado.html"
     base["titulo_serie"] = await _titulo_de_la_serie(db, contexto["series_id"])

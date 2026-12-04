@@ -1,4 +1,4 @@
-# ruff: noqa: E501
+# ruff: noqa: E501, F811
 """BL-ASIS1: elegir el formato al revisar una carpeta. Contrato: `docs/design/especificacion-BL-ASIS1.md`.
 Postgres real y ficheros reales; se saltan sin `TEST_DATABASE_URL`."""
 from __future__ import annotations
@@ -32,7 +32,7 @@ from tests.test_vinculacion_previa_pg import (  # noqa: F401
 )
 from zascarr.models import IssueFormat
 from zascarr.services.tokens_revision import verificar_token_vinculacion
-from zascarr.services.vinculacion_previa import LIMITE_ARCHIVOS
+from zascarr.services.vinculacion_previa import LIMITE_ARCHIVOS, VistaPreviaDeVinculacion
 
 URL = os.environ.get("TEST_DATABASE_URL")
 pytestmark = [
@@ -100,6 +100,12 @@ async def test_formato_elegido_reutiliza_el_tomo_sin_archivos(ent):
     ids = await archivos(ent, SIN_MARCA)
     existente = await sembrar_issue(ent.banco, serie, "1", formato=IssueFormat.TRADE_PAPERBACK)
     assert (await previsualizar(serie)).json()["archivos"][0]["estado"] == "colision_de_edicion"
+    fila = (await previsualizar(serie, marcados=list(ids.values()), formato=TOMO)).json()["archivos"][0]
+    assert fila["issue_existente"] and len(fila["candidatas"]) == 1      # con una sola, también se confirma cuál es
+    async with ent.banco.fabrica() as s:
+        await VistaPreviaDeVinculacion(s, secret=SECRETO).elegir_publicacion(
+            token=fila["token_eleccion"], candidate_id=fila["candidatas"][0]["candidate_id"])
+        await s.commit()
     r = await confirmar(await token_de(serie, ids.values(), formato=TOMO))
     assert r.status_code == 200, r.text
     async with ent.banco.fabrica() as s:

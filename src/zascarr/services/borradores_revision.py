@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from zascarr.models import RevisionBorrador
+from zascarr.models import IssueFormat, RevisionBorrador
 from zascarr.services.tokens_revision import MAX_CLAVE_GRUPO
 
 TTL = timedelta(days=7)
@@ -40,6 +40,11 @@ class BorradorGuardado:
     @property
     def total_marcados(self) -> int:
         return sum(len(set(p.get("marcados", []))) for p in self.paginas.values())
+
+
+def formato_de_borrador(valor: object) -> str:
+    """BL-ASIS1: el formato guardado, o vacío si no hay o no está en la lista."""
+    return valor if isinstance(valor, str) and valor in {f.value for f in IssueFormat} else ""
 
 
 def _limpio(clave: str, series_id: str, cursor: str, paginas: dict) -> tuple[str, UUID, str, dict]:
@@ -73,6 +78,9 @@ def _limpio(clave: str, series_id: str, cursor: str, paginas: dict) -> tuple[str
             raise BorradorNoValidoError("La posición de la página no es válida.")
         salida[pagina] = {"marcados": marcados_ok, "numeros": numeros_ok,
                           "desde": desde, "hasta": hasta}
+        formato = formato_de_borrador(b.get("formato"))
+        if formato:
+            salida[pagina]["formato"] = formato
     if not cursor or len(cursor) > 2000:
         raise BorradorNoValidoError("El cursor de la página no es válido.")
     datos = json.dumps({"cursor": cursor, "paginas": salida}, ensure_ascii=False)
