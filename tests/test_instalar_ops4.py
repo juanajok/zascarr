@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import socket
 import stat
 import subprocess
 import sys
@@ -348,3 +349,50 @@ def test_quitar_avisa_si_el_socket_no_rearranca(tmp_path) -> None:  # RT-2, N2
     assert "No se pudo volver a arrancar el socket de OPS4" in r.stderr
     assert "sudo systemctl start zascarr-actualizar.socket" in r.stderr
     assert (tmp_path / "bin" / "actualizar-aux").exists()
+
+
+def _crear_socket(ruta: Path) -> None:
+    """Crea un fichero de socket Unix (ruta relativa: evita el límite de 108 bytes)."""
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    antes = os.getcwd()
+    os.chdir(ruta.parent)
+    try:
+        s = socket.socket(socket.AF_UNIX)
+        s.bind(ruta.name)
+        s.close()
+    finally:
+        os.chdir(antes)
+    assert stat.S_ISSOCK(ruta.lstat().st_mode)
+
+
+def test_unidad_socket_borra_el_fichero_al_parar() -> None:  # RT-4
+    texto = (RAIZ / "deploy" / "systemd" / "zascarr-actualizar.socket").read_text(encoding="utf-8")
+    seccion = texto.split("[Socket]", 1)[1].split("\n[", 1)[0]
+    assert "RemoveOnStop=yes" in seccion.splitlines()
+
+
+def test_quitar_borra_el_fichero_de_socket(tmp_path) -> None:  # RT-4
+    assert ejecutar(tmp_path, "--yes", "--sin-systemd").returncode == 0
+    sock = tmp_path / "data" / "ops" / "actualizar.sock"
+    _crear_socket(sock)
+    r = ejecutar(tmp_path, "--quitar", "--sin-systemd")
+    assert r.returncode == 0, r.stderr
+    assert not os.path.lexists(sock)
+    assert (tmp_path / "data" / "ops" / "actualizar.key").exists()
+
+
+@pytest.mark.parametrize("tipo", ["fichero", "directorio", "enlace"])
+def test_quitar_no_borra_lo_que_no_es_un_socket(tmp_path, tipo) -> None:  # RT-4
+    assert ejecutar(tmp_path, "--yes", "--sin-systemd").returncode == 0
+    ruta = tmp_path / "data" / "ops" / "actualizar.sock"
+    if tipo == "fichero":
+        ruta.write_text("no soy un socket\n", encoding="utf-8")
+    elif tipo == "directorio":
+        ruta.mkdir()
+    else:
+        otro = tmp_path / "otro" / "real.sock"
+        _crear_socket(otro)
+        ruta.symlink_to(otro)
+    r = ejecutar(tmp_path, "--quitar", "--sin-systemd")
+    assert r.returncode == 0, r.stderr
+    assert os.path.lexists(ruta)

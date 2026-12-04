@@ -26,6 +26,7 @@
 | RT-1 | Si de OPS4 solo está activo el socket (`zascarr-actualizar.socket`), `--quitar` lo para (`systemctl stop`) **antes** de comprobar las demás unidades (así no entra una conexión nueva entre la comprobación y la retirada) y después retira como siempre (`disable --now`, ficheros y `daemon-reload`). Código 0. También borra la marca de RF-5. |
 | RT-2 | Si, con el socket ya parado, queda viva otra unidad de OPS4 (una conexión `zascarr-actualizar@…`, un trabajo `zascarr-actualizar-trabajo@…` o `zascarr-actualizar.service`) o hay trabajos de systemd encolados, no se toca nada: si el socket estaba activo se vuelve a arrancar (`systemctl start`), y se sale con código 1 («Hay una unidad OPS4 viva…»). Si el socket no vuelve a arrancar (nota N2 de SecOps), queda parado (falla cerrado) y se avisa por la salida de error: «No se pudo volver a arrancar el socket de OPS4: queda parado. Arráncalo con: sudo systemctl start zascarr-actualizar.socket». El código sigue siendo 1. |
 | RT-3 | La instalación (sin `--quitar`) mantiene la guarda completa: con el socket activo se niega; para actualizar una instalación existente está `--refrescar`. |
+| RT-4 | **La retirada no deja el fichero de socket** (hallazgo en la Pi, 2026-12-04): la unidad `zascarr-actualizar.socket` lleva `RemoveOnStop=yes`, así que systemd borra `${OPS_DIR}/actualizar.sock` al pararla. Para las instalaciones anteriores, que lo dejaban, `--quitar` borra ese fichero **solo si es un socket** (`-S`); nunca un fichero normal, un directorio ni un enlace con ese nombre. |
 
 ## 3. `update.sh`
 
@@ -45,6 +46,7 @@
 | RT-1 | `test_quitar_con_solo_el_socket_activo_lo_para_y_retira` |
 | RT-2 | `test_quitar_con_otra_unidad_viva_no_toca_nada_y_rearranca_el_socket`, `test_quitar_avisa_si_el_socket_no_rearranca` |
 | RT-3 | `test_no_instala_con_unidad_o_job_ops4_vivo` (sin cambios) |
+| RT-4 | `test_unidad_socket_borra_el_fichero_al_parar`, `test_quitar_borra_el_fichero_de_socket`, `test_quitar_no_borra_lo_que_no_es_un_socket` |
 | RF-6 | `test_refrescar_no_se_combina` |
 | UP-1 | `test_update_refresca_ops4_sin_tumbar_la_actualizacion` |
 | RF-7 | `test_refrescar_origen_ausente_no_instala_nada`, `test_refrescar_marcador_sin_sustituir_no_instala_nada` |
