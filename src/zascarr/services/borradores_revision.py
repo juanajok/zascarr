@@ -115,13 +115,12 @@ class BorradoresRevision:
         if fila is None:
             return None
         if fila.caduca <= datetime.now(UTC):
-            await self.db.delete(fila)
+            # La apertura es de solo lectura; la limpieza periódica retira los caducados.
             return None
         datos = fila.datos if isinstance(fila.datos, dict) else {}
         paginas = datos.get("paginas") if isinstance(datos.get("paginas"), dict) else {}
         cursor = datos.get("cursor") if isinstance(datos.get("cursor"), str) else ""
         if not paginas or not cursor:
-            await self.db.delete(fila)
             return None
         return BorradorGuardado(paginas=paginas, cursor=cursor,
                                 actualizado=fila.actualizado, series_id=fila.series_id)

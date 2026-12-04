@@ -73,6 +73,8 @@ from zascarr.services.vinculacion_previa import (
     RespuestaVinculacion,
     SerieElegidaNoExisteError,
     VistaPreviaDeVinculacion,
+    elegibles_para_marcar_todos,
+    propuesta_inicial,
 )
 from zascarr.web.contexto_carpetas import ContextoCarpetas
 from zascarr.web.routes import crear_templates
@@ -170,31 +172,6 @@ def texto_de_la_pagina(pagina) -> str | None:
             "escribas valen solo para esos archivos.")
 
 
-def elegir_para_marcar_todos(r: RespuestaVinculacion) -> tuple[list[str], int]:
-    """(ids que se marcan, cuántos se dejan sin marcar por compartir número). Solo se marca lo que el servicio da por
-    `marcable`. Si un archivo comparte número con otro que ya está marcado o que también se marcaría, NO se marca ninguno
-    de ellos por la persona: marcar los dos los bloquearía a ambos, y elegir uno sería decidir por ella."""
-    ya = {a.id for a in r.archivos if a.marcado}
-    # D2 revisada (2026-11-11): el masivo no decide sobre archivos que
-    # contradicen la carpeta/serie. Siguen visibles y marcables a mano. La
-    # excepción es un número escrito por la persona: su decisión manda.
-    candidatos = [
-        a for a in r.archivos
-        if a.marcable and not a.marcado
-        and not (a.numero_origen != "persona"
-                 and any(c.severidad == "conflicto" for c in a.conflictos))
-    ]
-    conjunto = ya | {a.id for a in candidatos}
-    elegidos: list[str] = []
-    repetidos = 0
-    for a in candidatos:
-        if any(otro in conjunto for otro in a.repetido_con):
-            repetidos += 1
-        else:
-            elegidos.append(a.id)
-    return elegidos, repetidos
-
-
 def _plural(n: int, uno: str, varios: str) -> str:
     return f"{n} {uno if n == 1 else varios}"
 
@@ -236,6 +213,17 @@ def _es_uuid(valor: object) -> bool:
         return True
     except ValueError:
         return False
+
+
+def leer_propuestos(crudo: str) -> list[str]:
+    """Lee identificadores informativos sin darles autoridad sobre la vinculación."""
+    try:
+        datos = json.loads(crudo)
+    except (ValueError, TypeError):
+        return []
+    if not isinstance(datos, list) or len(datos) > MAX_IDS_POR_BORRADOR:
+        return []
+    return list(dict.fromkeys(i for i in datos if isinstance(i, str) and _es_uuid(i)))
 
 
 def leer_borradores(crudo: str) -> dict[str, Borrador]:
@@ -341,7 +329,9 @@ def _contexto_de_la_revision(r: RespuestaVinculacion, cursor_actual: str, otros:
 
 async def _revisar(request: Request, db: AsyncSession, clave: str, series_id: str, *, estado: Borrador,
                    cursor: str, otros: dict[str, Borrador], avisos: list[str], pagina_completa: bool,
-                   accion: str = "", borrador_guardado=None) -> HTMLResponse:
+                   accion: str = "", borrador_guardado=None, preparar: bool = False,
+                   vista: str = "resumen", foco: str = "", propuestos: list[str] | None = None,
+                   enfocar_resumen: bool = False) -> HTMLResponse:
     """Pide la vista previa al servicio y la pinta. Un fallo recuperable se explica; nunca deja un token a la vista."""
     secreto = get_settings().secret_key
     plantilla = "asistente_vinculacion.html" if pagina_completa else "_vinculacion_revision.html"
@@ -356,8 +346,21 @@ async def _revisar(request: Request, db: AsyncSession, clave: str, series_id: st
     avisos = list(avisos)
     if malos:
         avisos.append(f"{len(malos)} número(s) no se han aplicado: tienen más de 20 caracteres o saltos de línea.")
+        # Una actualización incompleta no puede mostrar un formulario de confirmación.
+        vista = "editor"
     resultado_accion: dict | None = None
+    propuesta_original = {}
     try:
+        r = None
+        if preparar and not cursor and not borrador_guardado:
+            r = await servicio.previsualizar(
+                clave, UUID(series_id), numeros=numeros, marcados=set(estado.marcados), cursor=None)
+            if not r.pagina.hay_mas and r.pagina.en_el_grupo <= LIMITE_ARCHIVOS:
+                propuestos = propuesta_inicial(r)
+                if propuestos:
+                    propuesta_original = servicio.instantanea_de_propuesta(r, set(propuestos))
+                    estado.marcados = list(propuestos)
+                    r = None
         if accion == "desmarcar_todos":
             quitadas = len(estado.marcados)
             estado.marcados = []
@@ -369,10 +372,13 @@ async def _revisar(request: Request, db: AsyncSession, clave: str, series_id: st
             # páginas); después se vuelve a evaluar con esas marcas, que es lo que se pinta.
             antes = await servicio.previsualizar(
                 clave, UUID(series_id), numeros=numeros, marcados=set(estado.marcados), cursor=cursor or None)
-            elegidos, repetidos = elegir_para_marcar_todos(antes)
+            elegidos, repetidos = elegibles_para_marcar_todos(antes)
             estado.marcados = sorted(set(estado.marcados) | set(elegidos))
-        r = await servicio.previsualizar(
-            clave, UUID(series_id), numeros=numeros, marcados=set(estado.marcados), cursor=cursor or None)
+        if r is None:
+            opciones_propuesta = {"propuesta_original": propuesta_original} if propuesta_original else {}
+            r = await servicio.previsualizar(
+                clave, UUID(series_id), numeros=numeros, marcados=set(estado.marcados), cursor=cursor or None,
+                **opciones_propuesta)
         if accion == "marcar_todos":
             # El recuento sale de la evaluación FINAL del servicio, no de lo que se pretendía marcar: una marca que
             # acabara bloqueada no se cuenta como «se pueden vincular» ni se deja caer en silencio.
@@ -406,16 +412,36 @@ async def _revisar(request: Request, db: AsyncSession, clave: str, series_id: st
         cursor = ""
         resultado_accion = None            # la página que se pidió ya no vale: no se cuenta una acción sobre otra
     ctx = _contexto_de_la_revision(r, cursor, otros, avisos, resultado_accion, borrador_guardado)
+    # Un propuesto que se fue a otra página sigue visible con su motivo; los marcados de otras
+    # páginas sin relación con esta preparación no se mezclan en el resumen.
+    archivos_pagina = [a for a in r.archivos
+                       if a.estado != "fuera_de_la_pagina" or a.id in propuesta_original]
+    ids_pagina = {a.id for a in archivos_pagina}
+    propuestos = [i for i in (propuestos or []) if i in ids_pagina and _es_uuid(i)]
+    fuera = [a for a in archivos_pagina if a.id in propuestos and a.marcable and not a.marcado
+             and not a.incluido_en_token]
+    fuera_ids = {a.id for a in fuera}
+    dudas = [a for a in archivos_pagina if not a.incluido_en_token and a.id not in fuera_ids]
+    ctx.update({"vista": vista if vista == "editor" else "resumen", "foco": foco if foco in ids_pagina else "",
+                "enfocar_resumen": enfocar_resumen, "propuestos_json": json.dumps(propuestos),
+                "fuera": fuera, "dudas": dudas,
+                "ausentes_preparacion": getattr(r, "_ausentes_preparacion", set()),
+                "numeros_invalidos": {i: estado.numeros[i] for i in malos},
+                "numeros_nuevos": sum(not a.issue_existente and not a.issue_id_elegida
+                                       for a in ctx["incluidos"])})
     return _sin_cache(templates.TemplateResponse(request, plantilla, {**base, **ctx, "error": None}))
 
 
+BORRADOR_NO_LEIDO = object()
+
+
 async def _leer_borrador(db: AsyncSession, clave: str, series_id: str):
-    """Un borrador guardado nunca es una decisión: se ignora si falla la lectura."""
+    """Distingue la ausencia de borrador de un fallo al comprobar si lo hay."""
     try:
         return await BorradoresRevision(db).obtener(clave=clave, series_id=series_id)
     except Exception as exc:  # noqa: BLE001 — un adorno no puede romper el asistente
         logger.warning("asistente.borrador_ilegible", error=type(exc).__name__)
-        return None
+        return BORRADOR_NO_LEIDO
 
 
 @router.get("", response_class=HTMLResponse)
@@ -424,13 +450,17 @@ async def abrir(
     clave: str = Query(..., min_length=1, max_length=MAX_CLAVE_GRUPO),
     series_id: str = Query(default="", max_length=64),
     cursor: str = Query(default="", max_length=LIMITE_CURSOR),
+    preparar: bool = Query(default=False),
     db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     """Abre la preparación para un grupo y una serie LOCAL. Todo empieza sin marcar; no escribe nada. `cursor` (opcional)
     es la posición de la página a la que se vuelve tras una confirmación: un cursor que no vale da la primera página."""
     guardado = await _leer_borrador(db, clave, series_id)
-    return await _revisar(request, db, clave, series_id, estado=Borrador(), cursor=cursor, otros={}, avisos=[],
-                          pagina_completa=True, borrador_guardado=guardado)
+    ilegible = guardado is BORRADOR_NO_LEIDO
+    avisos = ["No se pudo comprobar si hay una revisión guardada. Inténtalo de nuevo antes de preparar otra."] if ilegible else []
+    return await _revisar(request, db, clave, series_id, estado=Borrador(), cursor=cursor, otros={}, avisos=avisos,
+                          pagina_completa=True, borrador_guardado=None if ilegible else guardado,
+                          preparar=preparar and not ilegible)
 
 
 @router.get("/reabrir", response_class=HTMLResponse)
@@ -442,9 +472,11 @@ async def reabrir(
 ) -> HTMLResponse:
     """Carga el borrador guardado y lo reevalúa; no vincula nada."""
     guardado = await _leer_borrador(db, clave, series_id)
-    if guardado is None:
+    if guardado is None or guardado is BORRADOR_NO_LEIDO:
+        aviso = ("No se pudo leer la revisión guardada. Inténtalo de nuevo."
+                 if guardado is BORRADOR_NO_LEIDO else "No hay un borrador guardado o ha caducado.")
         return await _revisar(request, db, clave, series_id, estado=Borrador(), cursor="", otros={},
-                              avisos=["No hay un borrador guardado o ha caducado."],
+                              avisos=[aviso],
                               pagina_completa="hx-request" not in request.headers)
     otros = leer_borradores(json.dumps(guardado.paginas, ensure_ascii=False))
     cursor = guardado.cursor if guardado.cursor in otros else (next(iter(otros), ""))
@@ -452,7 +484,7 @@ async def reabrir(
     return await _revisar(request, db, clave, series_id, estado=estado, cursor=cursor, otros=otros,
                           avisos=["Revisión reanudada. Nada se vincula hasta que lo confirmes."],
                           pagina_completa="hx-request" not in request.headers,
-                          borrador_guardado=guardado)
+                          borrador_guardado=guardado, vista="editor")
 
 
 @router.post("/guardar", response_class=HTMLResponse)
@@ -495,7 +527,8 @@ async def guardar_borrador(request: Request, db: AsyncSession = Depends(get_db))
     aviso = (f"Borrador guardado ({guardado.total_marcados} marcado"
              f"{'s' if guardado.total_marcados != 1 else ''}). Al volver podrás reanudarlo.")
     return await _revisar(request, db, clave, series_id, estado=estado, cursor=cursor, otros=otros,
-                          avisos=[aviso], pagina_completa="hx-request" not in request.headers)
+                          avisos=[aviso], pagina_completa="hx-request" not in request.headers,
+                          propuestos=leer_propuestos(str(f.get("propuestos", ""))))
 
 
 @router.post("/descartar", response_class=HTMLResponse)
@@ -505,8 +538,15 @@ async def descartar_borrador(request: Request, db: AsyncSession = Depends(get_db
     series_id = str(f.get("series_id", ""))
     try:
         await BorradoresRevision(db).borrar(clave=clave, series_id=series_id)
+        await db.commit()
     except Exception as exc:  # noqa: BLE001
         logger.warning("asistente.borrador_no_borrado", error=type(exc).__name__)
+        await db.rollback()
+        plantilla = "_vinculacion_revision.html" if "hx-request" in request.headers else "asistente_vinculacion.html"
+        return _sin_cache(templates.TemplateResponse(request, plantilla, {
+            "clave": clave, "series_id": series_id, "r": None,
+            "error": "No se pudo descartar el borrador. Vuelve a abrir la revisión e inténtalo de nuevo.",
+        }))
     return await _revisar(request, db, clave, series_id, estado=Borrador(), cursor="", otros={},
                           avisos=["Borrador descartado."], pagina_completa="hx-request" not in request.headers)
 
@@ -541,8 +581,13 @@ async def revisar(request: Request, db: AsyncSession = Depends(get_db)) -> HTMLR
     else:
         otros.pop(cursor_actual, None)
     # Sin htmx (un envío normal del formulario) se devuelve la página entera, no un fragmento suelto.
+    vista = str(f.get("vista", "resumen"))
+    if accion:
+        vista = "editor"
     return await _revisar(request, db, clave, series_id, estado=estado, cursor=destino, otros=otros, avisos=[],
-                          pagina_completa="hx-request" not in request.headers, accion=accion)
+                          pagina_completa="hx-request" not in request.headers, accion=accion, vista=vista,
+                          foco=str(f.get("foco", "")), propuestos=leer_propuestos(str(f.get("propuestos", ""))),
+                          enfocar_resumen=vista != "editor")
 
 
 @router.post("/elegir", response_class=HTMLResponse)
@@ -603,7 +648,8 @@ async def elegir_publicacion(request: Request, db: AsyncSession = Depends(get_db
         return await _revisar(request, db, clave or contexto.clave, series_id or contexto.series_id,
                               estado=estado, cursor=cursor_actual, otros=otros,
                               avisos=[x for x in (aviso, error) if x],
-                              pagina_completa="hx-request" not in request.headers)
+                              pagina_completa="hx-request" not in request.headers, vista="editor",
+                              propuestos=leer_propuestos(str(f.get("propuestos", ""))))
     consulta = {"clave": clave, "series_id": series_id}
     if cursor_actual:
         consulta["cursor"] = cursor_actual
