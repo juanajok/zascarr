@@ -9,6 +9,8 @@ SocketUser=root
 SocketGroup=@GRUPO@
 SocketMode=0660
 DirectoryMode=0750
+# RT-4: al parar el socket, systemd borra el fichero; si no, la retirada lo dejaba.
+RemoveOnStop=yes
 MaxConnections=2
 TriggerLimitIntervalSec=10s
 TriggerLimitBurst=10

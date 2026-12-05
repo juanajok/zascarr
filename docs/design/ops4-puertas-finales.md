@@ -1,4 +1,30 @@
-# OPS4 — puertas finales antes de habilitar (estado a 2026-11-26)
+# OPS4 — puertas finales antes de habilitar
+
+## Estado a 2026-12-04 (sigue NO-GO hasta la autorización del PO)
+
+Desde el 2026-11-26 cambió el rumbo: no hay migrador entre generaciones y OPS4
+se refresca con `update.sh` ([ADR 0030](../adr/0030-ops4-se-refresca-con-update.md)).
+En `main`: PR #1394 (OPS4 simplificado, N3/B6/B7 y refresco), #1402 (systemd
+solo con cambios, `--quitar` con el socket activo) y #1404 (`bootstrap.sh`
+instala `jq`). Pendiente de fusionar: #1410 (la retirada no deja el fichero de
+socket).
+
+| Puerta | Estado | Evidencia |
+|---|---|---|
+| B4 actualización real | **PASS en VM** | [VM 2026-12-04](ops4-evidencia-vm-dod-2026-12-04.md): trabajo desde la interfaz, `update.sh` completo, `hecha` |
+| B5 Git aislado | **PASS en VM** | ganchos hostiles en `/etc/gitconfig` y `/root/.gitconfig` no se ejecutan dentro del trabajo |
+| B6 fases | **Parcial** | fases medidas (61–84 s); un fallo antes de efectos sale `incierta` (H-1, decisión del PO) |
+| B7 último intento | **PASS en VM** | textos de `hecha` e `incierta` en navegador, sin `id` ni rutas; H-2 (botón visible) |
+| N3 identidad/recuperación | **PASS en VM** | corte de luz en `build`, reserva rechazada, reconciliador `--seco`/`--si`, recuperación `hecha`; H-3 (mensaje) |
+| B10 runbook/rollback | **Rollback PASS en VM**; runbook revisado | `rollback.sh --yes` restaura código y base; H-4 (realinear auxiliares, paso manual en el runbook) |
+| Refresco con `update.sh` | **PASS en VM y en la Pi** (systemd real) | [VM](ops4-evidencia-vm-refresco-2026-12-04.md), [Pi](ops4-evidencia-pi-refresco-2026-12-03.md) y comentario en #443 |
+| Actualización desde la interfaz en la Pi | **NOT RUN** | primer paso del runbook en producción |
+| SecOps del SHA final y del runbook | **Pendiente** | dictámenes por PR (#1394, #1402, #1410) |
+| Autorización del PO | **No concedida** | — |
+
+---
+
+# Histórico: estado a 2026-11-26
 
 > **NO-GO para habilitar.** Este documento resume evidencia y bloqueos; no
 > autoriza activar el socket ni poner `OPS4_ACTUALIZACION_HABILITADA=true`.

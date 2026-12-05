@@ -80,6 +80,7 @@ from zascarr.services.vinculacion_previa import (
     LIMITE_CURSOR,
     ArchivoAjenoError,
     CursorNoValidoError,
+    FormatoNoValidoError,
     NumeroNoValidoError,
     RespuestaVinculacion,
     SerieElegidaNoExisteError,
@@ -326,6 +327,8 @@ class PeticionPrevisualizarVinculacion(BaseModel):
     marcados: list[UUID] = Field(default_factory=list, max_length=1000)
     #: Posición de la página (el `siguiente` de la respuesta anterior). Sin cursor: la primera página.
     cursor: str | None = Field(default=None, max_length=LIMITE_CURSOR)
+    #: BL-ASIS1: formato para todos los archivos evaluados. Sin él (o vacío), manda el nombre de cada archivo.
+    formato: str | None = Field(default=None, max_length=40)
 
 
 @router.post("/vinculacion/previsualizar", response_model=RespuestaVinculacion)
@@ -341,7 +344,9 @@ async def previsualizar_vinculacion(
         return await VistaPreviaDeVinculacion(db, secret=_secreto()).previsualizar(
             peticion.clave, peticion.series_id,
             numeros={str(k): v for k, v in peticion.numeros.items()},
-            marcados={str(m) for m in peticion.marcados}, cursor=peticion.cursor)
+            marcados={str(m) for m in peticion.marcados}, cursor=peticion.cursor, formato=peticion.formato)
+    except FormatoNoValidoError as e:
+        raise HTTPException(status_code=422, detail={"codigo": "formato_no_valido", "mensaje": str(e)}) from None
     except GrupoNoEncontradoError:
         raise HTTPException(status_code=404, detail={
             "codigo": "grupo_no_encontrado", "mensaje": "No hay registros pendientes en esa carpeta."}) from None

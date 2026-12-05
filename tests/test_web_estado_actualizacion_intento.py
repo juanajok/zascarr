@@ -45,15 +45,18 @@ def _intento(estado=EstadoActualizacion.HECHA, **cambios):
 
 def test_textos_cerrados_sin_id_ni_rutas() -> None:
     hecha = web_estado._texto_actualizacion(_intento())[0]
-    assert "Última actualización terminada" in hecha
-    assert "aaaaaaa" in hecha and "bbbbbbb" in hecha
+    # PR-6 (especificacion-ops4-progreso.md): sin SHA en el texto; van en «Detalle técnico».
+    assert "ZascArr se ha actualizado a la versión más reciente el " in hecha
+    assert "aaaaaaa" not in hecha and "bbbbbbb" not in hecha
     assert "a" * 32 not in hecha
 
     fallida = web_estado._texto_actualizacion(_intento(
         EstadoActualizacion.FALLIDA, codigo="exit-code:exited:75",
         resultado="fallida", sha_actual=None,
     ))[0]
-    assert "estaba ocupado" in fallida and "Revisa el equipo donde corre ZascArr" in fallida
+    # PR-7: con el 75 no se tocó nada; se puede reintentar sin «revisa el equipo».
+    assert "estaba ocupado" in fallida and "puedes volver a intentarlo" in fallida
+    assert "Revisa el equipo" not in fallida
     reconciliada = web_estado._texto_actualizacion(_intento(
         EstadoActualizacion.FALLIDA, codigo="reconciliada", resultado="fallida",
     ))[0]
@@ -130,8 +133,8 @@ def test_con_hecha_pinta_fechas_y_no_id(cliente, tmp_path, monkeypatch) -> None:
     _parchear(monkeypatch, habilitada=True, ruta=str(ruta))
     respuesta = cliente.get("/estado")
     assert respuesta.status_code == 200
-    assert "Última actualización terminada" in respuesta.text
-    assert "aaaaaaa" in respuesta.text and "bbbbbbb" in respuesta.text
+    assert "ZascArr se ha actualizado a la versión más reciente" in respuesta.text
+    assert "aaaaaaa" in respuesta.text and "bbbbbbb" in respuesta.text  # en «Detalle técnico»
     assert "c" * 32 not in respuesta.text
 
 

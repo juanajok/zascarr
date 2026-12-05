@@ -2,7 +2,7 @@
 {#- Lo que pasó al confirmar (#120). Serie y grupo salen del token firmado; la página, del formulario (solo presentación).
     Nunca se dice «completado» sin que el servicio lo haya confirmado, y un resultado parcial no se presenta como completo. -#}
 {% macro volver(clave, series_id, cursor_actual, inicio, texto) -%}
-<a class="btn ghost sm" href="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion?clave=' ~ (clave | urlencode) ~ '&series_id=' ~ series_id ~ ('&cursor=' ~ (cursor_actual | urlencode) if cursor_actual and cursor_actual != inicio else '')) }}">{{ texto }}</a>
+<a class="btn ghost sm" href="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion?clave=' ~ (clave | urlencode) ~ '&series_id=' ~ series_id ~ ('&cursor=' ~ (cursor_actual | urlencode) if cursor_actual and cursor_actual != inicio else '') ~ ('&formato=' ~ formato if formato else '')) }}">{{ texto }}</a>
 {%- endmacro %}
 <div id="revision" class="vinculacion vinculacion-resultado" data-estado="{{ 'fallo' if fallo else informe.global_ }}">
   <section class="card" aria-labelledby="res-contexto">
@@ -25,6 +25,7 @@
             hx-disable="find button">
         <input type="hidden" name="token" value="{{ token }}">
         <input type="hidden" name="cursor_actual" value="{{ cursor_actual }}">
+        {% if formato %}<input type="hidden" name="formato" value="{{ formato }}">{% endif %}
         {% for n, v in contexto_campos %}<input type="hidden" name="{{ n }}" value="{{ v }}">{% endfor %}
         {% if pagina %}<input type="hidden" name="pagina_desde" value="{{ pagina.split('–')[0] }}">
         <input type="hidden" name="pagina_hasta" value="{{ pagina.split('–')[1] }}">{% endif %}

@@ -82,3 +82,5 @@ Las pruebas usan ficheros dispersos (`truncate`) y cabeceras sintéticas.
 
 - **M1:** convertir AIDP 19 (265 MiB) desde la ficha, con copia de seguridad vigente y lanzado por el PO. Se anota
   tiempo, que la web sigue respondiendo y, en solo lectura, el CBZ y el original apartado.
+
+**Resultado (2026-12-04):** M1 PASS en la Pi; detalle en `docs/BACKLOG.md` (BL-CONV2).

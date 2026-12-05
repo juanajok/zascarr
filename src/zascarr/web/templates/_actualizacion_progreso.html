@@ -1,0 +1,33 @@
+{#- Panel de la última actualización (#443; especificacion-ops4-progreso.md, PR-2…PR-10).
+    Variables: `vista` (web.progreso_actualizacion.VistaActualizacion) y `desde_sondeo` (lo pidió el
+    propio panel). Con un intento activo se pide solo cada 3 s; en estado terminal se devuelve sin
+    disparador y el sondeo se detiene. El anuncio para lectores de pantalla vive fuera
+    (`#actualizacion-anuncio`): aquí no hay región viva que se reescriba en cada sondeo. -#}
+{%- if vista.activa %}
+<div id="actualizacion-progreso" class="actualizacion-progreso" data-activa="si" data-paso="{{ vista.fase }}"
+     hx-get="/ui/actualizar/progreso" hx-trigger="every 3s" hx-swap="outerHTML">
+  <p class="actualizacion-progreso-titulo"><strong>Actualizando ZascArr.</strong> Puedes seguir usando esta página.</p>
+  <ol class="pasos">
+    {%- for paso in vista.pasos %}
+    <li class="paso paso-{{ paso.estado }}"{% if paso.estado == "actual" %} aria-current="step"{% endif %}>{% if paso.estado == "hecho" %}<span class="paso-marca" aria-hidden="true">{{ "ok" | icono }}</span><span class="sr">Hecho: </span>{% endif %}{{ paso.texto }}</li>
+    {%- endfor %}
+  </ol>
+  <p class="muted">Empezó a las {{ vista.empezo }} · {{ vista.lleva }}</p>
+  {%- if vista.aviso_build %}
+  <p class="caption">Es el paso más largo: en una Pi puede tardar varios minutos.</p>
+  {%- endif %}
+  <p id="actualizacion-progreso-aviso" class="caption" hidden></p>
+</div>
+{%- else %}
+<div id="actualizacion-progreso" class="actualizacion-progreso" data-activa="no">
+  {%- if vista.texto %}
+  {% call ui.aviso(vista.clase) %}{{ vista.texto }}{% endcall %}
+  {%- endif %}
+  {%- if vista.detalle %}
+  <details class="actualizacion-detalle"><summary>Detalle técnico</summary><p>{{ vista.detalle }}</p></details>
+  {%- endif %}
+  {%- if desde_sondeo and vista.terminada_bien %}
+  <p><button type="button" class="primary" data-recargar>Recargar la página</button></p>
+  {%- endif %}
+</div>
+{%- endif %}

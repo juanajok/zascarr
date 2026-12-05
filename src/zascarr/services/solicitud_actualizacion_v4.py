@@ -34,6 +34,8 @@ class ResultadoSolicitudV4(StrEnum):
     AUTENTICACION_NO_ACTIVADA = "autenticacion_no_activada"
     CONTRASENA_INCORRECTA = "contrasena_incorrecta"
     OCUPADA = "ocupada"
+    #: El equipo respondió `operacion_en_curso` (H-3): reserva activa o cerrojo tomado.
+    OPERACION_EN_CURSO = "operacion_en_curso"
     BLOQUEADA = "bloqueada"
     NO_DISPONIBLE = "no_disponible"
     ACEPTADA = "aceptada"
@@ -133,7 +135,7 @@ async def solicitar_actualizacion_v4(
 _MAPA_TRANSPORTE = {
     CodigoTransporteV4.ACEPTADA: SolicitudV4(ResultadoSolicitudV4.ACEPTADA),
     CodigoTransporteV4.RECHAZADA: SolicitudV4(ResultadoSolicitudV4.RECHAZADA),
-    CodigoTransporteV4.OCUPADA: SolicitudV4(ResultadoSolicitudV4.OCUPADA),
+    CodigoTransporteV4.OCUPADA: SolicitudV4(ResultadoSolicitudV4.OPERACION_EN_CURSO),
     CodigoTransporteV4.NO_DISPONIBLE: SolicitudV4(ResultadoSolicitudV4.NO_DISPONIBLE),
     CodigoTransporteV4.RESPUESTA_INVALIDA:
         SolicitudV4(ResultadoSolicitudV4.RESPUESTA_INVALIDA),
