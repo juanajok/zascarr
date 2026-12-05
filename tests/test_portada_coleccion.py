@@ -60,6 +60,17 @@ def test_symlink_en_covers_no_cuenta_como_portada(tmp_path):
     assert pc.portada_cacheada(tmp_path / "covers", sid) is None
 
 
+def test_un_id_con_ruta_no_sale_de_covers(tmp_path):
+    """Ficha YACReader §6: la portada se sirve por id; un id con `..` no sale de `covers/`.
+
+    El fichero de fuera existe a propósito: sin la guarda de `_ruta_de_cache_valida`, la
+    ruta construida lo encontraría y lo serviría.
+    """
+    covers = tmp_path / "covers"
+    _jpeg(tmp_path / "secreto.jpg", (7, 7, 7))
+    assert pc.portada_cacheada(covers, "../../secreto") is None
+
+
 def test_imagen_demasiado_grande_no_se_decodifica(tmp_path):
     ruta = tmp_path / "grande.jpg"
     Image.new("RGB", (2200, 2000), (1, 2, 3)).save(ruta, format="JPEG")
