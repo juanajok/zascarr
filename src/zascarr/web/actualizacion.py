@@ -40,7 +40,6 @@ _MENSAJES = {
     ResultadoSolicitudV4.OCUPADA: "Hay otra comprobación en curso; espera un momento.",
     ResultadoSolicitudV4.BLOQUEADA: "Demasiados intentos; espera antes de volver a probar.",
     ResultadoSolicitudV4.NO_DISPONIBLE: "El servicio de actualización no está disponible.",
-    ResultadoSolicitudV4.ACEPTADA: "Solicitud aceptada. La actualización se está preparando.",
     ResultadoSolicitudV4.RECHAZADA: "La solicitud fue rechazada. No se ha actualizado nada.",
     ResultadoSolicitudV4.INCIERTA: (
         "No se pudo confirmar el resultado. No vuelvas a intentarlo: "
@@ -89,13 +88,12 @@ def _mensaje_operacion_en_curso(ruta: object) -> str:
 
 def _respuesta(
     request: Request | None, mensaje: str, tipo: str, status_code: int,
-    estado_texto: str | None = None,
 ) -> HTMLResponse:
     if request is None:
         return HTMLResponse(f"<p>{mensaje}</p>", status_code=status_code)
     return templates.TemplateResponse(
         request, "actualizacion_resultado.html",
-        {"mensaje": mensaje, "tipo": tipo, "estado_texto": estado_texto},
+        {"mensaje": mensaje, "tipo": tipo},
         status_code=status_code,
     )
 
