@@ -1,7 +1,8 @@
 # Especificación — BL-LECUX15: «Ajustar al ancho» ajusta de verdad al ancho
 
-> **Estado: PROPUESTA, pendiente de aprobación del PO.** No se programa hasta aprobarla
-> (SDD + TDD, CLAUDE.md §9).
+> **Estado: APROBADA por el PO el 2026-12-05** con las propuestas D-1…D-5 de §5 (respuesta
+> «Sí, apruébala», trasladada por la sesión que encargó la historia). Siguiente paso: pruebas en
+> rojo (SDD + TDD, CLAUDE.md §9).
 > **Base contrastada:** `origin/main` `fe6317e2` (2026-12-05), rama `feat/lecux15-ancho`.
 > **Tarjeta:** [#1423](https://github.com/juanajok/zascarr/issues/1423). **Origen:** hallazgo F1
 > del benchmark de Perfect Viewer (PR #1422, `benchmark-perfectviewer-2026-12-05.md` §2).
