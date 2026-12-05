@@ -155,6 +155,7 @@ Fichero `tests/test_medir_ambiguedad_cola.py`. Las «pura» no tocan base de dat
 | P14 | `test_total_coincide_con_el_recuento_de_por_revisar` — `total` = `ReviewService.count_pending()` sobre los mismos datos (con ignorados, vinculados y no `unsorted` que no deben contar) | pg | §4.1 |
 | P15 | `test_error_de_conexion_no_muestra_credenciales` — URL inválida con usuario y contraseña marcadores; código 2 y ningún marcador en la salida | pura | §4.6 |
 | P16 | `test_umbral_invalido_sale_con_codigo_64` — `--umbral-porcentaje 101` y `--umbral-numero -1` | pura | §4.6 |
+| P17 | `test_base_sin_migrar_sale_con_codigo_3_por_el_sqlstate` — BD efímera vacía (`tests._pg.bd_efimera`): código 3 y el mensaje de estructura, nunca el de conexión. El motivo se reconoce por el SQLSTATE (`42P01`, `42703`, `3F000`), no por el nombre de la clase del error | pg | §4.6 |
 
 **Interfaz que usan las pruebas** (funciones del script): `clasificar(meta, vigentes) -> str`, `veredicto_g0(*, ambiguos, no_evaluables, total, umbral_numero, umbral_porcentaje) -> str`, `porcentaje(a, total) -> str`, las constantes `PREFIJOS` (clave → prefijo) y `FRAGMENTOS`, `async medir(url, *, umbral_numero=100, umbral_porcentaje=15, _durante=None) -> dict` (`_durante` recibe la conexión dentro de la transacción; solo para pruebas), `_url_de_la_base()` (lee `get_settings().database_url`), `async main_async(argv) -> int` y `main(argv) -> int`.
 
@@ -165,7 +166,7 @@ Fichero `tests/test_medir_ambiguedad_cola.py`. Las «pura» no tocan base de dat
 ## 7. Plan de commits
 
 1. `spec:` esta especificación (aprobada antes de seguir).
-2. `test:` P1–P16 en rojo, con un esqueleto del script cuyas funciones lanzan `NotImplementedError` (para que el rojo sea por la razón esperada y no por un fallo de importación), con la evidencia del rojo en la PR.
+2. `test:` P1–P17 en rojo, con un esqueleto del script cuyas funciones lanzan `NotImplementedError` (para que el rojo sea por la razón esperada y no por un fallo de importación), con la evidencia del rojo en la PR.
 3. `feat:` el script mínimo hasta el verde.
 4. `refactor:` si hace falta, con todo en verde.
 5. `docs:` el informe con las cifras reales y la nota en `docs/BACKLOG.md`.
