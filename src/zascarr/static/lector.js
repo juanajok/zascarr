@@ -153,6 +153,14 @@
   const RUEDA_PAUSA = 250;
   let ruedaAcumulada = 0;
   let ruedaUltimoPaso = -Infinity;
+  // BL-LECUX15: en «Ancho» la zona de páginas se desplaza. Fracciones del alto visible por tecla,
+  // holgura para darse por llegado a un borde y margen para el toque que solo frena la inercia.
+  const PASO_FLECHA = 0.15;
+  const PASO_PANTALLA = 0.9;
+  const HOLGURA_BORDE = 2;
+  const INERCIA_MS = 150;
+  let ultimoDesplazamiento = -Infinity;
+  let reinicioPropio = false;
 
   // BL-LECUX12: los ajustes de imagen se guardan por serie; la clave general queda como valor
   // heredado para las series que aún no tienen los suyos y ya no se escribe.
@@ -411,16 +419,30 @@
       if (typeof lienzo.focus === "function") lienzo.focus({ preventScroll: true });
     }
     fin.hidden = true;
+    volverArriba();
     if (!chromeAntesDeFin) despertarChrome();
     else sincronizarAsa();
     anunciar(`${textoPaginas(paginasVisibles())}.`);
   };
 
+  // BL-LECUX15: toda página que se muestra por un cambio empieza arriba. El `scroll` que provoca
+  // este regreso es del lector, no de la persona: no cuenta como inercia.
+  const volverArriba = () => {
+    if (!paginas || !paginas.scrollTop) return;
+    reinicioPropio = true;
+    paginas.scrollTop = 0;
+  };
+  const desplazarZona = (px) => { paginas.scrollTop += px; };
+  const quedaPagina = (direccion) => (direccion > 0
+    ? paginas.scrollHeight - paginas.clientHeight - paginas.scrollTop
+    : paginas.scrollTop) > HOLGURA_BORDE;
+  const enAnchoSinZoom = () => modo === "ancho" && zoom === 1 && !finAbierto;
   const ir = (n) => {
     if (finAbierto) return;
     const destino = Math.max(1, Math.min(total, n));
     if (destino === pagina) return;
     pagina = destino;
+    volverArriba();
     if (zoom > 1) { panX = 0; panY = 0; }
     pinta();
     guarda();
@@ -541,6 +563,7 @@
       desplazamiento = 0;
     }
     modo = nuevo;
+    volverArriba();
     try { window.localStorage.setItem("zascarr.lector.modo", modo); } catch (_) { /* igual */ }
     if (modo === "pantalla") ocultarBarraInmersiva();
     else {
@@ -691,6 +714,8 @@
   if (zoomMenos) zoomMenos.addEventListener("click", () => cambiarZoom(zoom - ZOOM_PASO));
   if (zoomMas) zoomMas.addEventListener("click", () => cambiarZoom(zoom + ZOOM_PASO));
   if (zoomReset) zoomReset.addEventListener("click", restablecerZoom);
+  const pixelesPorUnidad = (deltaMode) => (deltaMode === 1 ? 16
+    : deltaMode === 2 ? (lienzo.clientHeight || 800) : 1);
   if (lienzo) {
     lienzo.addEventListener("wheel", (evento) => {
       if (evento.ctrlKey || evento.metaKey) {
@@ -702,14 +727,17 @@
         panY -= evento.deltaY;
         panX -= evento.shiftKey ? evento.deltaY : 0;
         aplicarZoom();
+      } else if (enAnchoSinZoom() && (evento.target === anterior || evento.target === siguiente)) {
+        // BL-LECUX15: las flechas cuelgan del lienzo, fuera de la zona que se desplaza.
+        evento.preventDefault();
+        desplazarZona((evento.deltaY || 0) * pixelesPorUnidad(evento.deltaMode));
       } else if (!finAbierto && (modo === "pantalla" || modo === "doble")) {
         // BL-LECUX11: con la página ajustada, la rueda pasa una vista por gesto. Se acumula hasta
         // RUEDA_UMBRAL px y se espera RUEDA_PAUSA ms entre pasos para que la inercia del panel
         // táctil no salte varias. Abajo es siempre «siguiente» (también en RTL) y la rueda nunca
         // abre la página de fin. En «Ancho» la rueda sigue desplazando la página.
         evento.preventDefault();
-        const unidad = evento.deltaMode === 1 ? 16 : evento.deltaMode === 2 ? (lienzo.clientHeight || 800) : 1;
-        const delta = (evento.deltaY || 0) * unidad;
+        const delta = (evento.deltaY || 0) * pixelesPorUnidad(evento.deltaMode);
         if (delta === 0) return;
         if (Math.sign(delta) !== Math.sign(ruedaAcumulada)) ruedaAcumulada = 0;
         ruedaAcumulada += delta;
@@ -870,7 +898,8 @@
       else window.location.assign(volver);
       return;
     }
-    const enLienzo = target === lienzo;
+    // BL-LECUX15: algunos navegadores dejan enfocar la zona que se desplaza; vale como el lienzo.
+    const enLienzo = target === lienzo || target === paginas;
     // WCAG 2.1.4: los atajos de un carácter (+ − 0 f h m) solo actúan con el foco en la zona de
     // lectura; con el foco en el cuerpo o en otro control no hacen nada (#1119).
     if (enLienzo && (key === "+" || key === "=" || key === "NumpadAdd")) {
@@ -912,8 +941,25 @@
       && target.closest("input, select, textarea, summary");
     const teclaDeNavegacion = key === "ArrowLeft" || key === "ArrowRight"
       || key === "PageUp" || key === "PageDown" || key === "Home" || key === "End";
-    if (!enLienzo && !enFlecha && target !== document.body
-        && !(enBarra && !controlDeTexto && teclaDeNavegacion)) return;
+    const enZona = enLienzo || enFlecha || target === document.body;
+    if (!enZona && !(enBarra && !controlDeTexto && teclaDeNavegacion)) return;
+    // BL-LECUX15: en «Ancho», ↑/↓ desplazan; Espacio y AvPág/RePág bajan o suben por la página y
+    // solo en el borde siguen hasta el cambio de página de abajo.
+    if (enAnchoSinZoom()) {
+      if (enZona && (key === "ArrowDown" || key === "ArrowUp")) {
+        evento.preventDefault();
+        desplazarZona((key === "ArrowDown" ? 1 : -1) * PASO_FLECHA * paginas.clientHeight);
+        return;
+      }
+      const espacio = key === " " && !enFlecha;
+      const direccion = key === "PageDown" || (espacio && !evento.shiftKey) ? 1
+        : key === "PageUp" || (espacio && evento.shiftKey) ? -1 : 0;
+      if (direccion && quedaPagina(direccion)) {
+        evento.preventDefault();
+        desplazarZona(direccion * PASO_PANTALLA * paginas.clientHeight);
+        return;
+      }
+    }
     const siguienteTecla = sentido === "rtl" ? "ArrowLeft" : "ArrowRight";
     const anteriorTecla = sentido === "rtl" ? "ArrowRight" : "ArrowLeft";
     if (key === siguienteTecla || key === "PageDown") { evento.preventDefault(); avanzar(); }
@@ -955,6 +1001,11 @@
 
   let toqueInicio = null;
   const distanciaToques = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  if (paginas) paginas.addEventListener("scroll", () => {
+    if (reinicioPropio) { reinicioPropio = false; return; }
+    ultimoDesplazamiento = Date.now();
+    if (toqueInicio) toqueInicio.desplazada = true;
+  }, { passive: true });
   lienzo.addEventListener("touchstart", (evento) => {
     if (evento.target.closest("a, button, input, select, textarea, [contenteditable], [role='button']")) {
       toqueInicio = null; pinchZoom = null; return;
@@ -970,7 +1021,8 @@
     const t = evento.touches[0];
     const rect = lienzo.getBoundingClientRect();
     toqueInicio = { x: t.clientX, y: t.clientY, izquierda: rect.left, ancho: rect.width,
-                    px: panX, py: panY, movido: false, franja: t.clientY <= 44 };
+                    px: panX, py: panY, movido: false, franja: t.clientY <= 44,
+                    frena: Date.now() - ultimoDesplazamiento < INERCIA_MS };
     if (zoom > 1) evento.preventDefault();
   }, { passive: false });
   lienzo.addEventListener("touchmove", (evento) => {
@@ -1011,6 +1063,8 @@
     }
     if (Math.abs(dx) > 12 || Math.abs(dy) > 12) return;
     evento.preventDefault(); // el toque ya se ha atendido; no repetirlo como clic
+    // BL-LECUX15: un toque que solo frena la inercia no pasa página ni alterna los controles.
+    if (modo === "ancho" && (origen.frena || origen.desplazada)) return;
     // UATP-03 D-1: la franja superior (44 px) revela sin cambiar de página; solo un toque sin
     // desplazamiento. Los deslizamientos ya se han resuelto arriba.
     if (origen.franja && raiz.dataset.chrome === "oculto") {
