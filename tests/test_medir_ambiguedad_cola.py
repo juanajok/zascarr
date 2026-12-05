@@ -285,3 +285,18 @@ async def test_total_coincide_con_el_recuento_de_por_revisar(m, datos_sinteticos
     assert datos["total"] == esperado
     assert sum(datos["por_clase"].values()) == datos["total"]
     assert datos["ambiguos"] == datos["por_clase"]["ambiguo:empate"] + datos["por_clase"]["ambiguo:bajo_umbral"]
+
+
+@pg
+async def test_base_sin_migrar_sale_con_codigo_3_por_el_sqlstate(m, monkeypatch, capsys):
+    from tests._pg import bd_efimera
+
+    async with bd_efimera(URL) as url_vacia:
+        from tests._pg import url_asyncpg
+
+        monkeypatch.setattr(m, "_url_de_la_base", lambda: url_asyncpg(url_vacia))
+        codigo = await m.main_async([])
+    salida = capsys.readouterr()
+    assert codigo == 3
+    assert "no tiene la estructura esperada" in salida.err
+    assert "No se pudo conectar" not in salida.err
