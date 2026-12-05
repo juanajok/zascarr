@@ -1623,6 +1623,13 @@ con `--strict`; se retiraron las reglas sin uso (`.topnav`, `.hero-state`, `.toa
 - **Q5 ↔ E3 (parcial).** `scripts/backup.sh` (E2) corre a diario y `scripts/rollback.sh` restaura con su propia copia previa; a E3 le faltan precisamente **el botón** y **probarlo contra Docker + PostgreSQL reales**. Q5 es esa mitad pendiente, con la restricción heredada de E3: el restaurado **no puede adivinar** «la copia más reciente» (puede tener ya el esquema nuevo).
 - **Q1 ↔ presupuesto de 512M.** Es la primera medición en hardware real; sus resultados alimentan O3 y el criterio de rendimiento de abajo.
 - **Q2 ↔ B8/healthcheck.** B8 (toggle por proveedor) y el healthcheck observacional ya existen; Q2 añade la sonda activa por fuente. Debe seguir siendo **observacional, no bloqueante** (CLAUDE.md §3.2).
+- **Q5 hecha, y con ella la épica BL-OPS (#443), cerrada el 2026-12-05.** Actualizar, hacer una copia y restaurar desde la interfaz, sin consola. **Cómo se cerró:** un auxiliar del host por cada operación, activado por socket de systemd. La app firma una petición de lista cerrada con una clave dedicada y el host vuelve a comprobarlo todo (ADR 0021, 0023, 0026 y 0030).
+  - **BL-OPS1, «Hacer una copia ahora»** (#685): cerrojo único de operaciones. En la Pi se pidieron dos copias desde la interfaz el 04/12 y una el 05/12, todas verificadas.
+  - **BL-OPS3, contraseña actual en Ajustes** (#508): condición previa de restaurar.
+  - **BL-OPS2, «Restaurar una copia»** (#1084, desplegada el 17/11 asumiendo el PO el riesgo): restaura sin destruir la base viva hasta el final, cambiando una base por otra por renombrado. La prueba controlada en la Pi del 05/12 restauró una copia recién hecha: `hecha` en unos 20 s, 9 s de parada, 49,5 MB de pico, recuentos idénticos, sesión invalidada y copia previa guardada. Los tiempos son con una base de 43 MB y no extrapolan. El 405 que se vio después se corrigió en #1430.
+  - **OPS4, actualizar** (#1394, #1402, #1410, #1414, #1419 y #1425): acción fija `update.sh --rama main` y estado durable con fases. Habilitada en la Pi el 05/12 con el riesgo de la clave en el grupo `media` aceptado por el PO (adenda al ADR 0026). La primera actualización con imagen nueva, del 05/12, terminó `hecha` y la segunda pulsación recibió «ya hay una en marcha». Estado enseña el progreso por pasos (#1425).
+  - **Deudas abiertas** en #1420: grupo propio para las claves, refresco de OPS1, primera actualización con migración y reinicio de la Pi (D-3).
+  - Evidencia completa en los comentarios de #443.
 
 #### Solapamientos con historias ya registradas (relacionadas, NO duplicar)
 
