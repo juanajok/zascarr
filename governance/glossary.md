@@ -29,6 +29,7 @@ Nombres y ubicación canónica únicamente: **no** se copian definiciones mientr
 | **pendiente** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **suelto** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **carpeta** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
+| **búsqueda guardada** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **colección** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **estado de la serie** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **tebeoteca** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
@@ -41,6 +42,8 @@ Nombres y ubicación canónica únicamente: **no** se copian definiciones mientr
 | **editorial** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **tradición** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **saga / arco** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
+| **lista de lectura** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
+| **orden de lectura (CBL)** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **edición** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **mejora** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **publicación** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |

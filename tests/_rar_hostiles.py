@@ -77,3 +77,35 @@ def generar(destino: Path, fichero: str) -> Path:
     ruta.write_bytes(MARCA + cabecera_principal()
                      + entrada(nombre, datos, atributo=attr, declarado=declarado) + FIN)
     return ruta
+
+
+# ── BL-LEC6 rev. 2 (dictamen de SecOps sobre 338b7d21) ──────────────────────────────────────────────
+S_IFDIR = 0o040000          # directorio con permisos 000: libarchive los aplica al terminar (H1)
+
+
+def _directorio(nombre: bytes, atributo: int) -> bytes:
+    cuerpo = struct.pack("<BHH", 0x74, 0x8000 | 0x00E0, 32 + len(nombre))   # 0x00E0: la entrada es un directorio
+    cuerpo += struct.pack("<IIBIIBBHI", 0, 0, 3, 0, 0x5A000000, 20, 0x30, len(nombre), atributo) + nombre
+    return struct.pack("<H", crc16(cuerpo)) + cuerpo
+
+
+def generar_dir000(destino: Path) -> Path:
+    """H1: RAR 4 con el directorio `d` en modo 000 y la página `d/p.jpg` (JPEG válido) dentro."""
+    destino.mkdir(parents=True, exist_ok=True)
+    ruta = destino / "dir000.cbr"
+    ruta.write_bytes(MARCA + cabecera_principal() + _directorio(b"d", S_IFDIR) + entrada(b"d/p.jpg", JPEG) + FIN)
+    return ruta
+
+
+def generar_con_zip_pegado(destino: Path, nombre: str = "p.jpg") -> Path:
+    """H3: RAR 4 con una página y, pegado detrás, un ZIP con la MISMA página (mismo nombre y bytes): todo cuadra con
+    el listado de `lsar`, pero `bsdtar` lo lee como ZIP. Solo la comprobación de formato lo puede rechazar."""
+    import io
+    import zipfile
+    destino.mkdir(parents=True, exist_ok=True)
+    ruta = destino / "con_zip.cbr"
+    pegado = io.BytesIO()
+    with zipfile.ZipFile(pegado, "w", zipfile.ZIP_STORED) as z:
+        z.writestr(nombre, JPEG)
+    ruta.write_bytes(MARCA + cabecera_principal() + entrada(nombre.encode(), JPEG) + FIN + pegado.getvalue())
+    return ruta

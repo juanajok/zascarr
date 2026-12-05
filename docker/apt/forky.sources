@@ -1,0 +1,6 @@
+# BL-LEC7 (ADR 0029): Debian forky, SOLO para libarchive (ver forky-libarchive.pref).
+Types: deb
+URIs: http://deb.debian.org/debian
+Suites: forky
+Components: main
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg

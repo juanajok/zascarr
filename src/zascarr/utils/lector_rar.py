@@ -16,6 +16,11 @@ FR-02..FR-09 y evaluación de `unar` de #308):
   comodines) y a un directorio temporal vacío que se borra siempre. El original no se toca.
 - Un solo lector vivo en todo el proceso (`RAR_SIMULTANEOS`): 25,8 MiB por proceso en una Pi de
   512 MB compartida.
+- Segundo lector (BL-LEC6, ADR 0028): si la EXTRACCIÓN de `unar` falla por `ilegible`, se repite con
+  `bsdtar` (libarchive) bajo el mismo encierro y turno, en una carpeta nueva, y solo se acepta lo que
+  cuadra entrada a entrada con el listado de `lsar`. Los demás motivos no dan segundo intento.
+  Revisión 2 (dictamen de SecOps sobre `338b7d21`): apagado por defecto, solo se acepta lo que `bsdtar`
+  identifica como RAR, y tras cada `bsdtar` se devuelven los permisos para poder borrar (`borrar_arbol`).
 """
 from __future__ import annotations
 
@@ -25,6 +30,7 @@ import os
 import re
 import shutil
 import signal
+import stat
 import subprocess
 import tempfile
 import threading
@@ -35,6 +41,7 @@ from pathlib import Path, PurePosixPath
 
 import structlog
 
+from zascarr.config import get_settings
 from zascarr.core.formato_contenedor import IMAGE_EXTS, RUIDO, natural_key
 from zascarr.models import MotivoRar
 
@@ -78,6 +85,17 @@ _TURNO = threading.local()
 #: el reintento no repite la comprobación en cada listado y el aviso sale una sola vez.
 _SOPORTA_EL_FLAG: bool | None = None
 _CANDADO_SOPORTE = threading.Lock()
+#: BL-LEC6 (R4): ¿ya se avisó una vez de que falta `bsdtar`? Un solo aviso por proceso, sin rutas.
+_LIBARCHIVE_AVISADO = False
+_CANDADO_AVISO_LIBARCHIVE = threading.Lock()
+#: BL-LEC6 (R5): opciones fijas de `bsdtar`. Nunca `-P`, `--insecure` ni `-s`: libarchive quita la `/` inicial
+#: y rechaza `..` por defecto, y no se restauran dueño, permisos, atributos extendidos, ACL ni flags.
+#: `-vvv` (rev. 2, R14): es lo único que hace decir a `bsdtar` qué formato ha leído («Archive Format: …», por stdout).
+_OPCIONES_BSDTAR = ("-vvv", "--no-same-owner", "--no-same-permissions", "--no-xattrs", "--no-acls", "--no-fflags")
+#: Rev. 2 (R14, C3): la salida estándar EXACTA que se acepta de `bsdtar`. 3.7.4 no deja fijar el formato de
+#: lectura y decide por su cuenta: un RAR con un ZIP pegado lo lee como ZIP. Los nombres de las entradas van por
+#: stderr (escapados), así que no pueden fingir esta línea.
+_SALIDAS_RAR = (b"Archive Format: RAR,  Compression: none\n", b"Archive Format: RAR5,  Compression: none\n")
 
 
 def _decidir_soporte(soportado: bool) -> None:
@@ -125,6 +143,110 @@ def _localizar(nombre: str) -> str | None:
 def disponible() -> bool:
     """¿Están `lsar` y `unar` en el sistema? No lanza nada."""
     return _localizar("lsar") is not None and _localizar("unar") is not None
+
+
+def libarchive_disponible() -> bool:
+    """BL-LEC6: ¿está `bsdtar` (segundo lector)? Es opcional: sin él todo funciona como antes."""
+    return _localizar("bsdtar") is not None
+
+
+def _avisar_sin_libarchive() -> None:
+    global _LIBARCHIVE_AVISADO
+    with _CANDADO_AVISO_LIBARCHIVE:
+        if _LIBARCHIVE_AVISADO:
+            return
+        _LIBARCHIVE_AVISADO = True
+    logger.warning("lector_rar.libarchive_no_disponible")
+
+
+def _segundo_lector(exc: ErrorRar) -> str | None:
+    """Ruta de `bsdtar` si el fallo de `unar` admite segundo intento (R1, R2, R4); si no, `None`.
+
+    Solo `ilegible` lo admite. El interruptor se lee en cada llamada (R1b): apagarlo surte efecto ya.
+    """
+    if exc.motivo is not MotivoRar.ILEGIBLE:
+        return None
+    if not get_settings().lector_rar_libarchive_enabled:
+        return None
+    bsdtar = _localizar("bsdtar")
+    if bsdtar is None:
+        _avisar_sin_libarchive()
+    return bsdtar
+
+
+@contextlib.contextmanager
+def _anotar_segundo_intento(operacion: str):
+    """R11: un evento por segundo intento, con operación, resultado y duración; sin rutas ni nombres."""
+    inicio = time.monotonic()
+    resultado = MotivoRar.INESPERADO.value
+    try:
+        yield
+        resultado = "ok"
+    except ErrorRar as exc:
+        resultado = exc.motivo.value
+        raise
+    finally:
+        logger.info("lector_rar.segundo_intento", operacion=operacion, resultado=resultado,
+                    ms=int((time.monotonic() - inicio) * 1000))
+
+
+def _devolver_permisos(raiz: Path) -> None:
+    """Rev. 2 (R15, C1): `u+rwx` a los directorios y `u+rw` a los ficheros bajo `raiz`, sin seguir enlaces.
+
+    libarchive aplica el modo de los directorios del archivo AL TERMINAR aunque se pida `--no-same-permissions`:
+    un directorio en 000 no se puede recorrer ni borrar, y la cuota no lo ve. Solo se llama con el subproceso ya
+    muerto (grupo matado), así que nadie puede cambiar un directorio por un enlace entre `lstat` y `chmod`.
+    Nunca lanza."""
+    pendientes = [str(raiz)]
+    while pendientes:
+        actual = pendientes.pop()
+        try:
+            estado = os.lstat(actual)
+            if not stat.S_ISDIR(estado.st_mode):
+                continue
+            os.chmod(actual, stat.S_IMODE(estado.st_mode) | 0o700)
+            with os.scandir(actual) as hijos:
+                for hijo in hijos:
+                    if hijo.is_dir(follow_symlinks=False):
+                        pendientes.append(hijo.path)
+                    elif hijo.is_file(follow_symlinks=False):
+                        with contextlib.suppress(OSError):
+                            modo = stat.S_IMODE(hijo.stat(follow_symlinks=False).st_mode)
+                            if modo & 0o600 != 0o600:
+                                os.chmod(hijo.path, modo | 0o600)
+        except OSError:
+            continue
+
+
+def borrar_arbol(ruta: Path) -> None:
+    """Borra un temporal del lector aunque traiga directorios sin permisos (R15). Nunca lanza ni sigue enlaces."""
+    if not ruta.is_symlink():
+        _devolver_permisos(ruta)
+    shutil.rmtree(ruta, ignore_errors=True)
+
+
+def _bsdtar(ejecutar, argv: list[str], carpeta: Path, **kw) -> None:
+    """Lanza `bsdtar` con `ejecutar` (`_ejecutar` o `_ejecutar_con_turno`), devuelve SIEMPRE los permisos de
+    `carpeta` (R15) y exige código 0 y que haya leído RAR (R14). Lo extraído lo verifica quien llama (R8)."""
+    try:
+        codigo, salida, _error = ejecutar(argv, **kw)
+    finally:
+        _devolver_permisos(carpeta)
+    if codigo != 0 or salida not in _SALIDAS_RAR:
+        raise ErrorRar(MotivoRar.ILEGIBLE)
+
+
+def _patron_literal(nombre: str) -> str:
+    """El nombre de una entrada como patrón de libarchive que solo casa consigo mismo (R7)."""
+    return re.sub(r"([\\*?\[\]])", r"\\\1", nombre)
+
+
+def _crc_de_fichero(ruta: Path) -> int:
+    crc = 0
+    with open(ruta, "rb") as f:
+        while bloque := f.read(1024 * 1024):
+            crc = zlib.crc32(bloque, crc)
+    return crc
 
 
 def _tamano_directorio(carpeta: Path) -> int:
@@ -417,13 +539,40 @@ def leer_entrada(ruta: Path, entrada: EntradaRar, tope: int, *, temporal: Path,
         raise ErrorRar(MotivoRar.DEMASIADO_GRANDE)
     destino = temporal / "salida"
     destino.mkdir(mode=0o700)
-    codigo, salida, error = _ejecutar(
-        [unar, "-D", "-f", "-i", "-o", str(destino), str(ruta), str(entrada.indice)],
-        home=temporal, timeout=timeout, tope_salida=RAR_MAX_SALIDA_ERROR,
-        vigilar=destino, tope_escrito=min(tope, entrada.tamano) + 1)
-    if codigo != 0:
-        raise ErrorRar(_motivo_por_mensaje(error + salida))
-    fichero = _unico_fichero_regular(destino)
+    try:
+        codigo, salida, error = _ejecutar(
+            [unar, "-D", "-f", "-i", "-o", str(destino), str(ruta), str(entrada.indice)],
+            home=temporal, timeout=timeout, tope_salida=RAR_MAX_SALIDA_ERROR,
+            vigilar=destino, tope_escrito=min(tope, entrada.tamano) + 1)
+        if codigo != 0:
+            raise ErrorRar(_motivo_por_mensaje(error + salida))
+        return _bytes_verificados(_unico_fichero_regular(destino), entrada, tope)
+    except ErrorRar as exc:
+        bsdtar = _segundo_lector(exc)
+        if bsdtar is None:
+            raise
+    borrar_arbol(destino)
+    with _anotar_segundo_intento("entrada"):
+        fichero = _una_con_bsdtar(bsdtar, ruta, entrada, temporal / "salida-segundo", tope,
+                                  home=temporal, timeout=timeout)
+        return _bytes_verificados(fichero, entrada, tope)
+
+
+def _una_con_bsdtar(bsdtar: str, ruta: Path, entrada: EntradaRar, trabajo: Path, tope: int, *,
+                    home: Path, timeout: float, pass_fds: tuple[int, ...] = ()) -> Path:
+    """Segundo lector para UNA entrada (R5, R7): carpeta nueva, patrón literal y `-q` (primera coincidencia).
+    Devuelve el único fichero regular extraído; quien llama lo verifica contra el listado (R8)."""
+    trabajo.mkdir(mode=0o700)
+    _bsdtar(_ejecutar,
+            [bsdtar, "-x", "-q", "-f", str(ruta), "-C", str(trabajo), *_OPCIONES_BSDTAR,
+             "--", _patron_literal(entrada.nombre)],
+            trabajo, home=home, timeout=timeout, tope_salida=RAR_MAX_SALIDA_ERROR,
+            vigilar=trabajo, tope_escrito=min(tope, entrada.tamano) + 1, pass_fds=pass_fds)
+    return _unico_fichero_regular(trabajo)
+
+
+def _bytes_verificados(fichero: Path, entrada: EntradaRar, tope: int) -> bytes:
+    """Lee la entrada extraída y la contrasta con el listado: tamaño y, si lo hay, CRC32."""
     try:
         estado = fichero.lstat()
         if estado.st_size != entrada.tamano or estado.st_size > tope:
@@ -448,7 +597,7 @@ def carpeta_temporal(base: Path):
         os.chmod(carpeta, 0o700)
         yield carpeta
     finally:
-        shutil.rmtree(carpeta, ignore_errors=True)
+        borrar_arbol(carpeta)
 
 
 def extraer_entrada_a(ruta: Path, entrada: EntradaRar, destino: Path, tope: int, *,
@@ -470,14 +619,34 @@ def extraer_entrada_a(ruta: Path, entrada: EntradaRar, destino: Path, tope: int,
         raise ErrorRar(MotivoRar.DEMASIADO_GRANDE)
     trabajo = temporal / f"salida-{entrada.indice}"
     trabajo.mkdir(mode=0o700)
-    codigo, salida, error = _ejecutar(
-        [unar, "-D", "-f", "-i", "-o", str(trabajo), str(ruta), str(entrada.indice)],
-        home=temporal, timeout=timeout, tope_salida=RAR_MAX_SALIDA_ERROR,
-        vigilar=trabajo, tope_escrito=min(tope, entrada.tamano) + 1,
-        pass_fds=pass_fds)
-    if codigo != 0:
-        raise ErrorRar(_motivo_por_mensaje(error + salida))
-    fichero = _unico_fichero_regular(trabajo)
+    try:
+        codigo, salida, error = _ejecutar(
+            [unar, "-D", "-f", "-i", "-o", str(trabajo), str(ruta), str(entrada.indice)],
+            home=temporal, timeout=timeout, tope_salida=RAR_MAX_SALIDA_ERROR,
+            vigilar=trabajo, tope_escrito=min(tope, entrada.tamano) + 1,
+            pass_fds=pass_fds)
+        if codigo != 0:
+            raise ErrorRar(_motivo_por_mensaje(error + salida))
+        return _copiar_verificado(_unico_fichero_regular(trabajo), entrada, destino, tope, destino_dir_fd)
+    except ErrorRar as exc:
+        bsdtar = _segundo_lector(exc)
+        if bsdtar is None:
+            raise
+    borrar_arbol(trabajo)
+    with _anotar_segundo_intento("entrada"):
+        fichero = _una_con_bsdtar(bsdtar, ruta, entrada, temporal / f"salida-{entrada.indice}-segundo", tope,
+                                  home=temporal, timeout=timeout, pass_fds=pass_fds)
+        return _copiar_verificado(fichero, entrada, destino, tope, destino_dir_fd)
+
+
+def _copiar_verificado(fichero: Path, entrada: EntradaRar, destino: Path, tope: int,
+                       destino_dir_fd: int | None) -> int:
+    """Copia `fichero` a `destino` en streaming verificando tamaño y CRC contra el listado.
+
+    Si la verificación falla, el `destino` que se creó aquí se borra: así un segundo intento puede volver
+    a crearlo (se abre con O_EXCL). El `fichero` extraído se borra siempre.
+    """
+    creado = False
     try:
         estado = fichero.lstat()
         if estado.st_size != entrada.tamano or estado.st_size > tope:
@@ -492,9 +661,11 @@ def extraer_entrada_a(ruta: Path, entrada: EntradaRar, destino: Path, tope: int,
         except BaseException:
             if salida_fd is not None:
                 os.close(salida_fd)
+                _borrar_destino(destino, destino_dir_fd)
             raise
         with entrada_f, (os.fdopen(salida_fd, "wb") if salida_fd is not None
                          else open(destino, "xb")) as salida_f:
+            creado = True
             while bloque := entrada_f.read(1024 * 1024):
                 total += len(bloque)
                 crc = zlib.crc32(bloque, crc)
@@ -506,11 +677,23 @@ def extraer_entrada_a(ruta: Path, entrada: EntradaRar, destino: Path, tope: int,
         if entrada.crc32 is not None and crc != entrada.crc32:
             raise ErrorRar(MotivoRar.ILEGIBLE)
         return total
-    except OSError as exc:
+    except (OSError, ErrorRar) as exc:
+        if creado:
+            _borrar_destino(destino, destino_dir_fd)
+        if isinstance(exc, ErrorRar):
+            raise
         raise ErrorRar(MotivoRar.ILEGIBLE) from exc
     finally:
         with contextlib.suppress(OSError):
             fichero.unlink()
+
+
+def _borrar_destino(destino: Path, destino_dir_fd: int | None) -> None:
+    with contextlib.suppress(OSError):
+        if destino_dir_fd is not None:
+            os.unlink(destino.name, dir_fd=destino_dir_fd)
+        else:
+            destino.unlink()
 
 
 @dataclass(frozen=True)
@@ -538,6 +721,10 @@ def extraer_completo(ruta: Path, destino: Path, *, temporal: Path,
     Es el contrato nuevo de BL-LEC4: no reutiliza el tope de una entrada. Lista primero para
     conocer el tamaño declarado y luego deja que `unar` extraiga todo a un temporal; las rutas
     finales las sanea y renombra el servicio de caché. Falla con `ErrorRar`.
+
+    BL-LEC6: si `unar` falla por `ilegible`, lo intenta `bsdtar` bajo el mismo turno, en una carpeta
+    nueva dentro de `temporal`, y solo se acepta si cada imagen cuadra con el listado. Las imágenes
+    devueltas pueden estar entonces fuera de `destino` (siempre dentro de `temporal`).
     """
     unar = _localizar("unar")
     if unar is None:
@@ -564,11 +751,57 @@ def extraer_completo(ruta: Path, destino: Path, *, temporal: Path,
             home=temporal, timeout=timeout, tope_salida=RAR_MAX_SALIDA_ERROR,
             vigilar=destino, tope_escrito=max_bytes, pass_fds=())
         if codigo != 0:
-            raise ErrorRar(_motivo_por_mensaje(error + salida))
-    raiz = destino.resolve()
+            fallo = ErrorRar(_motivo_por_mensaje(error + salida))
+            bsdtar = _segundo_lector(fallo)
+            if bsdtar is None:
+                raise fallo
+            # R6: lo que dejó `unar` se borra y el segundo lector escribe en una carpeta nueva y vacía.
+            borrar_arbol(destino)
+            carpeta = Path(tempfile.mkdtemp(prefix="segundo-", dir=temporal))
+            with _anotar_segundo_intento("completo"):
+                _bsdtar(_ejecutar_con_turno,
+                        [bsdtar, "-x", "-f", str(ruta), "-C", str(carpeta), *_OPCIONES_BSDTAR],
+                        carpeta, home=temporal, timeout=timeout, tope_salida=RAR_MAX_SALIDA_ERROR,
+                        vigilar=carpeta, tope_escrito=max_bytes, pass_fds=())
+                _verificar_contra_listado(carpeta, imagenes)
+                return _imagenes_de(carpeta, max_ficheros=max_ficheros, max_bytes=max_bytes)
+    return _imagenes_de(destino, max_ficheros=max_ficheros, max_bytes=max_bytes)
+
+
+def _verificar_contra_listado(carpeta: Path, imagenes: list[EntradaRar]) -> None:
+    """R8: cada imagen del listado está en `carpeta` con su nombre, tamaño y CRC32, como fichero regular
+    propio; no hay enlaces ni imágenes que el listado no declare. Un código 0 no prueba nada."""
+    raiz = carpeta.resolve()
+    esperadas: set[Path] = set()
+    for entrada in imagenes:
+        fichero = carpeta / entrada.nombre
+        try:
+            if fichero.is_symlink() or not fichero.is_file():
+                raise ErrorRar(MotivoRar.ILEGIBLE)
+            estado = fichero.lstat()
+            resuelta = fichero.resolve()
+            if (estado.st_nlink != 1 or estado.st_size != entrada.tamano
+                    or not str(resuelta).startswith(str(raiz) + os.sep)):
+                raise ErrorRar(MotivoRar.ILEGIBLE)
+            if entrada.crc32 is not None and _crc_de_fichero(fichero) != entrada.crc32:
+                raise ErrorRar(MotivoRar.ILEGIBLE)
+        except OSError as exc:
+            raise ErrorRar(MotivoRar.ILEGIBLE) from exc
+        esperadas.add(resuelta)
+    for actual in carpeta.rglob("*"):
+        if actual.is_symlink():
+            raise ErrorRar(MotivoRar.ILEGIBLE)
+        if (actual.is_file() and actual.suffix.lower() in IMAGE_EXTS and actual.name.lower() not in RUIDO
+                and actual.resolve() not in esperadas):
+            raise ErrorRar(MotivoRar.ILEGIBLE)
+
+
+def _imagenes_de(carpeta: Path, *, max_ficheros: int, max_bytes: int) -> tuple[ImagenExtraida, ...]:
+    """Las imágenes extraídas en `carpeta`, en orden natural, sin enlaces ni nada que escape (R9)."""
+    raiz = carpeta.resolve()
     halladas: list[ImagenExtraida] = []
     total = 0
-    for actual in destino.rglob("*"):
+    for actual in carpeta.rglob("*"):
         if actual.is_symlink():
             raise ErrorRar(MotivoRar.ILEGIBLE)
         if not actual.is_file():

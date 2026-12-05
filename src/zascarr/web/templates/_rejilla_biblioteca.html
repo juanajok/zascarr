@@ -71,6 +71,7 @@
     </li>
   </ul>
   {% endif %}
+  {% if forma_guardable and not error and modo != "escaparate" %}{% include "_guardar_busqueda.html" %}{% endif %}
   {% if recuento_lectura %}<p class="caption" id="detalle-lectura">{{ recuento_lectura }}</p>{% endif %}
   {% if facetas %}
   <section class="facetas-biblioteca" id="facetas-biblioteca" aria-labelledby="facetas-titulo">

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import threading
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -525,3 +526,31 @@ async def test_hash_final_detecta_cambio_durante_extraccion(entorno_base, tmp_pa
         assert resultado.motivo == "propuesta_desactualizada"
     assert ruta.read_bytes() == b"RAR-cambiado-durante-extraccion"
     assert not ruta.with_suffix(".cbz").exists()
+
+
+@pytest.mark.asyncio
+async def test_huellas_se_calculan_en_otro_hilo(entorno_base, tmp_path, monkeypatch):
+    """BL-CONV2: vista previa, conversión y deshacer no calculan el SHA-256 en el hilo del bucle."""
+    sid, fid, ruta, lector = await _montar(entorno_base, tmp_path)
+    entorno = _EntornoConversion(entorno_base.banco, tmp_path)
+    async with entorno_base.banco.fabrica() as s:
+        f = (await s.execute(select(File).where(File.id == fid))).scalar_one()
+        f.sha256_hash = None
+        await s.commit()
+    en_el_bucle: list[bool] = []
+    real = mod._sha256
+
+    def _espia(camino):
+        en_el_bucle.append(threading.current_thread() is threading.main_thread())
+        return real(camino)
+
+    monkeypatch.setattr(mod, "_sha256", _espia)
+    async with entorno_base.banco.fabrica() as s:
+        servicio = ConversionDeArchivo(s, secret=SECRETO, settings=entorno.settings, lector=lector)
+        vista = await servicio.previsualizar(sid, fid)
+        assert (await servicio.confirmar(vista.token)).resultado == "convertida"
+    async with entorno_base.banco.fabrica() as s:
+        servicio = ConversionDeArchivo(s, secret=SECRETO, settings=entorno.settings, lector=lector)
+        previa = await servicio.previsualizar_deshacer(sid, fid)
+        assert (await servicio.deshacer(previa.token)).resultado == "revertida"
+    assert en_el_bucle and not any(en_el_bucle)

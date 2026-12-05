@@ -56,6 +56,7 @@ def contexto(monkeypatch):
             marcados=None,
             cursor=None,
             propuesta_original=None,
+            formato=None,
         ):
             marcados = marcados or set()
             if opciones["cursor_invalido"] and cursor:

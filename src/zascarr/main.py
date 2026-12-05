@@ -577,6 +577,7 @@ def create_app() -> FastAPI:
     from zascarr.web.asociar_fuente import router as asociar_fuente_ui_router
     from zascarr.web.auditoria import router as auditoria_router
     from zascarr.web.auth import router as auth_router
+    from zascarr.web.busquedas_guardadas import router as busquedas_guardadas_ui_router
     from zascarr.web.colecciones import router as colecciones_ui_router
     from zascarr.web.contexto_declarado import router as contexto_declarado_router
     from zascarr.web.copias import router as copias_ui_router
@@ -585,6 +586,7 @@ def create_app() -> FastAPI:
     from zascarr.web.datos import router as datos_ui_router
     from zascarr.web.decisiones_reutilizables import router as decisiones_router
     from zascarr.web.desvinculacion import router as desvinculacion_ui_router
+    from zascarr.web.desvinculacion_lote import router as desvinculacion_lote_ui_router
     from zascarr.web.discovery import router as discovery_router
     from zascarr.web.disponibilidad import router as disponibilidad_router
     from zascarr.web.errores import (
@@ -660,6 +662,7 @@ def create_app() -> FastAPI:
     app.include_router(legal_ui_router)
     app.include_router(navegacion_router)
     app.include_router(actualizar_biblioteca_router)
+    app.include_router(busquedas_guardadas_ui_router)
     app.include_router(library_router)
     app.include_router(lector_router)
     app.include_router(mejoras_ui_router)
@@ -680,6 +683,7 @@ def create_app() -> FastAPI:
     app.include_router(colecciones_ui_router)
     app.include_router(listas_ui_router)
     app.include_router(desvinculacion_ui_router)
+    app.include_router(desvinculacion_lote_ui_router)
     app.include_router(wishlist_ui_router)
     # Bug real (reportado): "/" mandaba a Estado (E1) en vez de a la
     # biblioteca — quien entra por primera vez esperaba ver su colección,

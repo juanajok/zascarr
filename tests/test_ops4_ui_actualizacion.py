@@ -80,8 +80,9 @@ async def test_servicio_aceptado_y_rechazado_sin_filtrar_secretos(monkeypatch) -
 
     monkeypatch.setattr(actualizacion, "solicitar_actualizacion_v4", servicio)
     respuesta = await actualizacion.actualizar(None, "secreto", "si")
-    assert respuesta.status_code == 200
-    assert b"aceptada" in respuesta.body.lower()
+    # PR-8: aceptada vuelve a Estado, donde se ve el progreso (especificacion-ops4-progreso.md).
+    assert respuesta.status_code == 303
+    assert respuesta.headers["location"] == "/estado#actualizacion"
     assert llamadas and llamadas[0]["contrasena"] == "secreto"
     assert llamadas[0]["habilitada"] is True
     assert b"secreto" not in respuesta.body
@@ -126,7 +127,7 @@ async def test_respuesta_invalida_advierte_que_pudo_empezar(monkeypatch) -> None
     texto = respuesta.body.decode("utf-8")
     assert "podría haber empezado" in texto
     assert "No vuelvas a intentarlo" in texto
-    assert "revisa el estado del host" in texto
+    assert "revisa el equipo donde corre ZascArr" in texto
 
 
 @pytest.mark.asyncio
@@ -202,8 +203,8 @@ async def test_ruta_hasta_socket_real_con_consumo_durable(tmp_path, monkeypatch)
     try:
         async with server:
             respuesta = await actualizacion.actualizar(None, "secreta", "si")
-        assert respuesta.status_code == 200
-        assert b"aceptada" in respuesta.body.lower()
+        assert respuesta.status_code == 303  # PR-8: aceptada → Estado con el progreso
+        assert respuesta.headers["location"] == "/estado#actualizacion"
         assert any(p.name.startswith("autorizacion-") for p in consumidos.iterdir())
     finally:
         reiniciar_estado()
@@ -262,7 +263,7 @@ async def test_respuesta_incoherente_por_socket_advierte_en_html(tmp_path, monke
         assert "<html" in texto
         assert "podría haber empezado" in texto
         assert "No vuelvas a intentarlo" in texto
-        assert "revisa el estado del host" in texto
+        assert "revisa el equipo donde corre ZascArr" in texto
         assert "Solicitud aceptada" not in texto
     finally:
         reiniciar_estado()
@@ -277,10 +278,11 @@ async def test_resultado_se_pinta_en_el_layout_normal(monkeypatch) -> None:
     ))
     monkeypatch.setattr(actualizacion, "leer_clave_autorizacion", lambda *a, **k: b"k" * 32)
 
-    async def aceptada(_settings, **_kwargs):
-        return SolicitudV4(ResultadoSolicitudV4.ACEPTADA, id="a" * 32)
+    async def rechazada(_settings, **_kwargs):
+        # PR-8: aceptada ya no pinta página propia; el resto de resultados sí.
+        return SolicitudV4(ResultadoSolicitudV4.RECHAZADA)
 
-    monkeypatch.setattr(actualizacion, "solicitar_actualizacion_v4", aceptada)
+    monkeypatch.setattr(actualizacion, "solicitar_actualizacion_v4", rechazada)
     request = Request({
         "type": "http", "http_version": "1.1", "method": "POST",
         "path": "/ui/actualizar", "raw_path": b"/ui/actualizar",
@@ -291,7 +293,7 @@ async def test_resultado_se_pinta_en_el_layout_normal(monkeypatch) -> None:
     assert respuesta.status_code == 200
     assert b"<html" in respuesta.body
     assert b"Volver a Estado" in respuesta.body
-    assert b"Solicitud aceptada" in respuesta.body
+    assert b"La solicitud fue rechazada" in respuesta.body
 
 
 @pytest.mark.asyncio
@@ -323,9 +325,12 @@ async def test_estado_fallido_no_se_pinta_como_exito(monkeypatch, tmp_path) -> N
         "server": ("test", 80), "scheme": "http", "root_path": "",
     })
     respuesta = await actualizacion.actualizar(request, "clave", "si")
-    assert respuesta.status_code == 200
-    assert b"no termin\xc3\xb3 bien" in respuesta.body
-    assert b'href="/estado"' in respuesta.body
+    # PR-8: se vuelve a Estado, que pinta el intento fallido como aviso, nunca como éxito.
+    assert respuesta.status_code == 303
+    assert respuesta.headers["location"] == "/estado#actualizacion"
+    from zascarr.web.progreso_actualizacion import vista_actualizacion
+    vista = vista_actualizacion(str(ruta))
+    assert vista.clase == "warn" and not vista.activa
 
 
 @pytest.mark.asyncio
@@ -352,3 +357,88 @@ async def test_ocupada_no_se_convierte_en_incierta_por_leer_estado(monkeypatch, 
     assert respuesta.status_code == 200
     assert b"otra comprobaci\xc3\xb3n en curso" in respuesta.body
     assert b"No vuelvas a intentarlo" not in respuesta.body
+
+
+def _estado_intento(
+    ruta, *, estado, fase, inicio, actualizado, resultado=None, codigo=None,
+) -> None:
+    import json
+
+    from zascarr.services.estado_actualizacion import UNIDAD, leer_ultimo_intento
+    ruta.write_text(json.dumps({
+        "schema": 2, "id": "b" * 32, "unidad": UNIDAD, "estado": estado, "fase": fase,
+        "inicio_epoch": inicio, "actualizado_epoch": actualizado,
+        "head0": None, "sha_destino": None, "sha_actual": None,
+        "resultado": resultado, "codigo": codigo,
+    }), encoding="utf-8")
+    ruta.chmod(0o640)
+    # La fixture debe ser un estado válido: si no, el caso c) pasaría por error de lectura.
+    assert leer_ultimo_intento(ruta) is not None
+
+
+async def _post_operacion_en_curso(monkeypatch, ruta):
+    from starlette.requests import Request
+
+    monkeypatch.setattr(actualizacion, "get_settings", lambda: config(
+        ops4_actualizacion_habilitada=True, ops4_estado_file=str(ruta),
+    ))
+    monkeypatch.setattr(actualizacion, "leer_clave_autorizacion", lambda *a, **k: b"k" * 32)
+
+    async def en_curso(_settings, **_kwargs):
+        return SolicitudV4(ResultadoSolicitudV4.OPERACION_EN_CURSO, id="a" * 32)
+
+    monkeypatch.setattr(actualizacion, "solicitar_actualizacion_v4", en_curso)
+    request = Request({
+        "type": "http", "http_version": "1.1", "method": "POST",
+        "path": "/ui/actualizar", "raw_path": b"/ui/actualizar",
+        "query_string": b"", "headers": [], "client": ("test", 1),
+        "server": ("test", 80), "scheme": "http", "root_path": "",
+    })
+    respuesta = await actualizacion.actualizar(request, "clave", "si")
+    assert respuesta.status_code == 200
+    cuerpo = respuesta.body.decode("utf-8")
+    assert "espera un momento" not in cuerpo
+    assert "b" * 32 not in cuerpo and "a" * 32 not in cuerpo and str(ruta) not in cuerpo
+    return cuerpo
+
+
+@pytest.mark.asyncio
+async def test_operacion_en_curso_con_actualizacion_activa(monkeypatch, tmp_path) -> None:
+    """OC-2 a)."""
+    ahora = int(time.time())
+    ruta = tmp_path / "actualizar-status.json"
+    _estado_intento(
+        ruta, estado="en_curso", fase="build", inicio=ahora - 60, actualizado=ahora - 30,
+    )
+    cuerpo = await _post_operacion_en_curso(monkeypatch, ruta)
+    assert "Ya hay una actualización en marcha desde el" in cuerpo
+    assert "no vuelvas a pulsar" in cuerpo
+    assert "no terminará sola" in cuerpo
+
+
+@pytest.mark.asyncio
+async def test_operacion_en_curso_sin_noticias(monkeypatch, tmp_path) -> None:  # OC-2 b)
+    ahora = int(time.time())
+    ruta = tmp_path / "actualizar-status.json"
+    _estado_intento(
+        ruta, estado="en_curso", fase="build", inicio=ahora - 9000, actualizado=ahora - 8000,
+    )
+    cuerpo = await _post_operacion_en_curso(monkeypatch, ruta)
+    assert "Hay una actualización anterior sin cerrar desde el" in cuerpo
+    assert "No vuelvas a intentarlo" in cuerpo
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("caso", ["terminal", "ausente"])
+async def test_operacion_en_curso_sin_actualizacion_activa(monkeypatch, tmp_path, caso) -> None:
+    """OC-2 c) y OC-3."""
+    ahora = int(time.time())
+    ruta = tmp_path / "actualizar-status.json"
+    if caso == "terminal":
+        _estado_intento(
+            ruta, estado="hecha", fase="fin", inicio=ahora - 600, actualizado=ahora - 500,
+            resultado="hecha", codigo="success:exited:0",
+        )
+    cuerpo = await _post_operacion_en_curso(monkeypatch, ruta)
+    assert "otra tarea de mantenimiento" in cuerpo
+    assert "Prueba de nuevo cuando termine" in cuerpo

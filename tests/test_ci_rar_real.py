@@ -61,6 +61,13 @@ def test_un_runner_con_1_10_1_es_rojo_aunque_el_fallback_lo_tapara(monkeypatch):
     assert any(ci.FLAG_SOLIDOS in p for p in problemas)
 
 
+def test_sin_bsdtar_en_el_runner_es_rojo(monkeypatch):
+    """BL-LEC6: sin `bsdtar` las pruebas del segundo lector se saltan; la puerta lo dice con su nombre."""
+    monkeypatch.setattr(ci.shutil, "which", lambda nombre: None if nombre == "bsdtar" else f"/usr/bin/{nombre}")
+    monkeypatch.setattr(ci, "_salida", lambda *orden: "v1.10.8" if "-v" in orden else ci.FLAG_SOLIDOS)
+    assert any("falta bsdtar" in p for p in ci.problemas_de_la_herramienta())
+
+
 def test_el_runner_correcto_pasa(monkeypatch):
     monkeypatch.setattr(ci.shutil, "which", lambda nombre: f"/usr/bin/{nombre}")
     monkeypatch.setattr(ci, "_salida", lambda *orden: "v1.10.8" if "-v" in orden else ci.FLAG_SOLIDOS)

@@ -147,6 +147,21 @@ class NumeroNoValidoError(ValueError):
 
 # ── Contrato de salida ───────────────────────────────────────────────────────────────────────────
 
+class FormatoNoValidoError(ValueError):
+    """BL-ASIS1: el formato pedido para la revisión no es un `IssueFormat`."""
+
+
+def formato_elegido(valor: str | None) -> str | None:
+    """BL-ASIS1: el formato que la persona eligió para toda la revisión. `None` o vacío: manda el nombre de cada
+    archivo."""
+    if not valor:
+        return None
+    try:
+        return IssueFormat(valor).value
+    except ValueError:
+        raise FormatoNoValidoError("Ese formato no es válido: elige uno de la lista.") from None
+
+
 class CandidataPublicacion(BaseModel):
     """H1 (#183): una publicación local con la que se puede identificar el archivo."""
     candidate_id: str
@@ -472,7 +487,9 @@ class VistaPreviaDeVinculacion:
 
     async def previsualizar(self, clave: str, series_id: UUID, *, numeros: dict[str, str] | None = None,
                             marcados: set[str] | None = None, cursor: str | None = None,
-                            propuesta_original: dict | None = None) -> RespuestaVinculacion:
+                            propuesta_original: dict | None = None,
+                            formato: str | None = None) -> RespuestaVinculacion:
+        elegido = formato_elegido(formato)
         numeros = {k: self._numero_valido(v) for k, v in (numeros or {}).items()}
         marcados = set(marcados or ())
         db = self._db
@@ -525,7 +542,7 @@ class VistaPreviaDeVinculacion:
             del_nombre, descartado = self._numero_del_nombre(p.issue_number)
             if descartado and a.id not in numeros:
                 descartados.add(a.id)
-            formato = EDITION_KIND_A_FORMAT.get(p.edition_kind, IssueFormat.SINGLE_ISSUE).value
+            formato = elegido or EDITION_KIND_A_FORMAT.get(p.edition_kind, IssueFormat.SINGLE_ISSUE).value
             if a.id in numeros:
                 numero, origen = numeros[a.id] or None, "persona"
             else:

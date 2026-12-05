@@ -1073,3 +1073,20 @@ def test_respaldo_con_lector_ocupado_no_store_y_al_liberar_se_cachea_v3(
     r2 = _pedir(series)
     assert r2.status_code == 200 and _ancho(r2.content) == 600
     assert (covers / "v3" / f"{series.id}.jpg").exists()
+
+
+# ── BL-LEC6 (R12, CA9): las marcas del contrato 1 se reintentan con el segundo lector ────────────────
+def test_marca_de_contrato_1_ya_no_vale(tmp_path, monkeypatch):
+    """Una portada que `unar` marcó `ilegible` (AIDP 18) se reintenta una vez tras desplegar el segundo lector."""
+    rar = tmp_path / "AIDP 18.cbr"
+    rar.write_bytes(b"Rar!\x1a\x07\x01\x00" + b"x" * 100)
+    covers = tmp_path / "covers" / "v3"
+    fid = uuid4()
+    with monkeypatch.context() as m:
+        m.setattr(portada_rar, "CONTRATO_PORTADA_RAR", 1)
+        portada_rar.escribir_marca(covers, fid, rar, MotivoRar.ILEGIBLE)
+        assert portada_rar.marca_vigente(covers, fid, rar) is True
+    assert portada_rar.CONTRATO_PORTADA_RAR == 2
+    assert portada_rar.marca_vigente(covers, fid, rar) is False
+    portada_rar.escribir_marca(covers, fid, rar, MotivoRar.ILEGIBLE)          # la nueva sí vale
+    assert portada_rar.marca_vigente(covers, fid, rar) is True

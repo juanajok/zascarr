@@ -33,6 +33,12 @@
       <a href="/ui/series/{{ x.serie_id }}/numero/{{ x.issue_id }}">{{ x.serie }}{% if x.numero %} #{{ x.numero }}{% endif %}</a>
       {% if x.leido %}{{ ui.chip("ok", "Leído") }}{% endif %}
       <div class="lista-item-acciones">
+      {#- BL-LEC9: abre el lector con la lista; el siguiente será el de la lista. -#}
+      {% if x.archivo_id %}
+      <a class="btn sm" href="/ui/leer/{{ x.archivo_id }}?lista={{ lista.id }}">Leer<span class="sr"> {{ x.serie }} #{{ x.numero }}</span></a>
+      {% else %}
+      <span class="muted">Sin archivo para leer</span>
+      {% endif %}
       <form method="post" action="/ui/listas/{{ lista.id }}/mover/{{ x.issue_id }}/subir" class="inline">
         <button type="submit" class="btn ghost sm" {% if loop.first %}disabled{% endif %} aria-label="Subir {{ x.serie }} {{ x.numero }}">Subir</button>
       </form>
@@ -50,6 +56,10 @@
   <p class="muted" role="status">Esta lista está vacía. Añade números desde la ficha de cada número.</p>
   {% endif %}
 </section>
+<p class="acciones-fila">
+  <a class="btn ghost sm" href="/ui/listas?destino={{ lista.id }}#importar">Añadir desde un fichero CBL</a>
+  <a class="btn ghost sm" href="/ui/listas/{{ lista.id }}/exportar.cbl" download>Exportar a CBL</a>
+</p>
 <form method="post" action="/ui/listas/{{ lista.id }}/borrar" class="lista-borrar">
   <button type="submit" class="btn ghost sm">Borrar lista</button>
 </form>

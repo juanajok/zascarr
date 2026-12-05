@@ -431,6 +431,12 @@ PARAMETROS_DE_QUERY = frozenset({
     # BL-RD1: «preparar=1» pide la propuesta inicial al abrir la vinculación; es una orden de
     # la vista, no un dato de la persona.
     "preparar",
+    # BL-BIB6 (#1385): id (UUID) de la lista a la que añadir un CBL, y los dos recuentos del aviso
+    # de importación; sin texto ni datos de la persona.
+    "destino", "n", "f",
+    # BL-LEC9 (#1383): id (UUID) de la lista de lectura desde la que se abrió el lector; es
+    # contexto de navegación, validado y sin texto ni datos de la persona.
+    "lista",
 })
 
 

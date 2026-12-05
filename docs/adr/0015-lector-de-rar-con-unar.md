@@ -1,6 +1,8 @@
 # ADR 0015: Lector de RAR con `unar` — riesgo aceptado y mitigaciones (#418)
 
 - Estado: **Aceptado** · 2026-11-07 (decisión del PO sobre la PR #455, tras el dictamen de SecOps A-1 y el informe de QA).
+  **Revisado por el ADR 0028** (2026-12-02): `bsdtar` (libarchive) es el segundo lector cuando `unar` falla por
+  `ilegible`, con las mismas mitigaciones; retira la limitación del RAR 5 sólido (AC-07) de la tabla de hechos.
 - Relacionado: ADR 0011 (sin Redis), ADR 0012 (credenciales del `.env`), `docs/design/especificacion-BL-PORT3.md`,
   `docs/design/evaluacion-lector-rar-tanda2-2026-10-23.md`, `SECURITY.md`.
 
@@ -18,7 +20,7 @@ Hechos (dictamen de SecOps sobre #455, `0fab248`):
 | Sin aislamiento respecto de la aplicación | corre como el **mismo usuario y en el mismo contenedor**: ve `DATABASE_URL` en el entorno del padre y la biblioteca montada en lectura y escritura |
 | Versión | Debian bookworm empaquetaba `unar`/`lsar` `1.10.7+ds1+really1.10.1-2+b2`: **código de la v1.10.1**, anterior a la 1.10.8; con `gnustep-base-runtime`/`libgnustep-base1.28` `1.28.1+really1.28.0-5` (medido en la imagen el 2026-11-07). **Desde #528 (2026-11-09) la imagen es trixie y lleva `unar`/`lsar` `1.10.8+ds1-9` con `gnustep-base` `1.31.1-3`** |
 | Vulnerabilidades conocidas | en tres búsquedas SecOps no halló CVE aplicable a Linux (la de XADMaster, CVE-2024-22405, es de macOS; las de GNUstep son de `gdomap`, antiguas). **Ausencia de resultados no es ausencia de fallos**: no hay análisis del código ni *fuzzing* |
-| Limitación funcional | `unar` no extrae un RAR 5 **sólido** (v1.10.1 y 1.10.8): da `ilegible` → marca → cascada de portada, sin error 500 (AC-07 aceptado) |
+| Limitación funcional | `unar` no extrae un RAR 5 **sólido** (v1.10.1 y 1.10.8): da `ilegible` → marca → cascada de portada, sin error 500 (AC-07 aceptado). **Retirada por el ADR 0028:** el mismo fallo afecta a RAR 5 no sólidos (AIDP 18–21) y ahora los lee el segundo lector |
 
 ## Decisión
 

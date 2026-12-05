@@ -81,7 +81,7 @@ def _tomar_cerrojo() -> int | None:
     return 9
 
 
-def _marcar_intento(id_: str) -> None:
+def _marcar_intento(id_: str) -> str:
     """Liga esta invocación de la unidad al id de la reserva (N2)."""
     invocacion = os.environ.get("INVOCATION_ID", "")
     if not _INVOCACION.fullmatch(invocacion):
@@ -116,6 +116,7 @@ def _marcar_intento(id_: str) -> None:
             os.fsync(fd_dir)
         finally:
             os.close(fd)
+        return os.path.join(dir_intentos, "inv-" + invocacion)
     finally:
         os.close(fd_dir)
 
@@ -133,6 +134,9 @@ def _head0(repo: str) -> str | None:
 
 
 def main() -> int:
+    if len(sys.argv) != 2 or not _INVOCACION.fullmatch(sys.argv[1]):
+        return _fallo("identificador no válido")
+    id_trabajo = sys.argv[1]
     repo = os.environ.get("ZASCARR_REPO", "/opt/zascarr/zascarr")
     ops = os.environ.get("ZASCARR_OPS_DIR", "/var/lib/zascarr/ops")
     ruta_estado = os.path.join(ops, "actualizar-status.json")
@@ -148,7 +152,7 @@ def main() -> int:
         datos.get("schema") != 2
         or datos.get("estado") != "aceptada"
         or datos.get("fase") != "aceptada"
-        or not isinstance(datos.get("id"), str)
+        or datos.get("id") != id_trabajo
     ):
         return _fallo("reserva: no vigente")
     ahora = int(time.time())
@@ -160,9 +164,10 @@ def main() -> int:
     ):
         return _fallo("reserva: inicio fuera de plazo")
     try:
-        _marcar_intento(datos["id"])
+        ruta_intento = _marcar_intento(datos["id"])
     except (OSError, ValueError):
         return _fallo("intento: no se pudo marcar")
+    os.environ["ZASCARR_ACTUALIZAR_INTENTO"] = ruta_intento
     head0 = _head0(repo)
     if head0 is None:
         return _fallo("head0: git")

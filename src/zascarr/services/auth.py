@@ -147,7 +147,11 @@ _RUTAS_DIAGNOSTICO = {"/api/health", "/estado", "/ui/version/estado", "/login", 
 # menú) o el 503 HTML del arranque degradado serían peores que no responder. Para estas rutas, en
 # lugar de redirigir o de servir el 503, el middleware responde `204 No Content` VACÍO: sin datos,
 # sin diagnóstico, sin página. NO son rutas de diagnóstico (esas se sirven sin comprobar la sesión).
-RUTAS_FRAGMENTO_SILENCIOSO = frozenset({"/ui/_nav/estado", "/ui/_tareas"})
+# El panel de progreso de la actualización (#443, PR-4) también: tras el reinicio de la app no debe
+# pintar /login ni el 503 dentro del panel; un 204 deja el último paso y el sondeo sigue.
+RUTAS_FRAGMENTO_SILENCIOSO = frozenset(
+    {"/ui/_nav/estado", "/ui/_tareas", "/ui/actualizar/progreso"}
+)
 
 
 # ── CSRF / Origen / Host (ficha benchmark-seguridad-auth-origen-host) ─────────
@@ -719,7 +723,9 @@ class AuthMiddleware(BaseHTTPMiddleware):
             return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
         query = f"?{request.url.query}" if request.url.query else ""
-        siguiente = f"{path}{query}"
+        # TR-3 (especificacion-BL-OPS2-tras-restaurar.md): tras entrar se vuelve con GET, así que
+        # la URL de un formulario enviado nunca es destino (acabaría en 405 o repetiría nada).
+        siguiente = f"{path}{query}" if request.method in ("GET", "HEAD") else "/"
         # `next` va como valor de query: sin codificar, un `&` de la query
         # original se parsea como parámetro aparte y trunca el destino.
         if request.headers.get("HX-Request") == "true":

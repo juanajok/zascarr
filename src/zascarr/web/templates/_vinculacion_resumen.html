@@ -24,6 +24,7 @@
   <div class="lote-listo">
   <form class="vinculacion-confirmar" method="post" action="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion/confirmar') }}" hx-post="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion/confirmar') }}" hx-target="#revision" hx-swap="outerHTML" hx-disable="find button">
     <input type="hidden" name="token" value="{{ r.token }}">
+    <input type="hidden" name="formato" value="{{ formato }}">
     <input type="hidden" name="cursor_actual" value="{{ cursor_actual }}">
     <input type="hidden" name="pagina_desde" value="{{ r.pagina.desde }}"><input type="hidden" name="pagina_hasta" value="{{ r.pagina.hasta }}">
     {% for n, v in contexto_campos %}<input type="hidden" name="{{ n }}" value="{{ v }}">{% endfor %}

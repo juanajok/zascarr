@@ -14,6 +14,7 @@ base (lo que anotó el último ciclo), sin mirar el disco. Si la base no contest
 """
 from __future__ import annotations
 
+import asyncio
 import contextlib
 
 import structlog
@@ -28,6 +29,7 @@ from zascarr.services.aviso_version import aviso_version
 from zascarr.services.cortesia_estado import filas_cortesia, snapshot_publico
 from zascarr.web.copias import contexto_bloque as contexto_copias
 from zascarr.web.disponibilidad import registrar_filtros
+from zascarr.web.progreso_actualizacion import texto_actualizacion, vista_actualizacion
 from zascarr.web.routes import crear_templates
 
 logger = structlog.get_logger()
@@ -35,6 +37,9 @@ templates = crear_templates()
 registrar_filtros(templates)
 
 router = APIRouter(tags=["ui"])
+
+# Textos y vista de la actualización: `web/progreso_actualizacion.py` (los comparte el fragmento de progreso).
+_texto_actualizacion = texto_actualizacion
 
 
 @router.get("/ui/version/estado")
@@ -54,6 +59,9 @@ async def estado(request: Request, db: AsyncSession = Depends(get_db)) -> HTMLRe
     # §6.3: el mismo snapshot que el endpoint, pintado en servidor (sin JS nuevo).
     contexto["cortesia"] = filas_cortesia(snapshot_publico(get_settings()), get_settings())
     contexto["aviso_version"] = aviso_version.estado()
+    if contexto["actualizacion_habilitada"]:
+        ruta = getattr(get_settings(), "ops4_estado_file", None)
+        contexto["actualizacion"] = await asyncio.to_thread(vista_actualizacion, ruta)
     try:
         contexto["d"] = await disponibilidad.ultima_comprobacion(db)
         contexto["no_disponibles"] = await disponibilidad.contar_no_disponibles(db)

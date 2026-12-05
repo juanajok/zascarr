@@ -30,7 +30,17 @@ from zascarr.core.formato_contenedor import (
     se_lee_como_zip,
 )
 from zascarr.core.importer_triage import parse_comic_info
-from zascarr.models import File, Firma, Issue, IssueFormat, ReadingProgress, ReadingStatus, Series
+from zascarr.models import (
+    File,
+    Firma,
+    Issue,
+    IssueFormat,
+    ReadingList,
+    ReadingListItem,
+    ReadingProgress,
+    ReadingStatus,
+    Series,
+)
 from zascarr.services.cache_lectura import CacheError, CacheLectura
 from zascarr.services.series import huecos_de_serie, numero_de_grapa, numeros_poseidos
 from zascarr.utils.cover import puede_dar_portada
@@ -164,6 +174,41 @@ async def archivo_por_defecto(db: AsyncSession, issue_id: UUID) -> ArchivoDeLect
     )).scalar_one_or_none()
     return _por_defecto(legibles, progreso.file_id if progreso is not None else None,
                         preferido_guardado(issue))
+
+
+async def archivos_por_defecto(db: AsyncSession,
+                               issue_ids: list) -> dict[UUID, ArchivoDeLectura]:
+    """`archivo_por_defecto` de varios números en tres consultas (BL-LEC9).
+
+    Misma regla (`_por_defecto`) que número a número; los números sin archivo
+    legible no salen en el resultado. Sin números, no consulta nada.
+    """
+    ids = list(dict.fromkeys(UUID(str(i)) for i in issue_ids))
+    if not ids:
+        return {}
+    archivos = (await db.execute(
+        select(File).where(File.issue_id.in_(ids), File.is_missing.is_(False))
+        .order_by(File.file_name)
+    )).scalars().all()
+    issues = (await db.execute(select(Issue).where(Issue.id.in_(ids)))).scalars().all()
+    progresos = (await db.execute(
+        select(ReadingProgress).where(ReadingProgress.issue_id.in_(ids))
+    )).scalars().all()
+    legibles: dict[UUID, list[ArchivoDeLectura]] = {}
+    for f in archivos:
+        if _es_legible(f):
+            legibles.setdefault(UUID(str(f.issue_id)), []).append(ArchivoDeLectura(
+                str(f.id), f.file_name,
+                (f.file_format.value.upper() if f.file_format else "?")))
+    por_issue = {UUID(str(i.id)): i for i in issues}
+    por_progreso = {UUID(str(p.issue_id)): p.file_id for p in progresos}
+    resultado = {}
+    for issue_id, candidatos in legibles.items():
+        elegido = _por_defecto(candidatos, por_progreso.get(issue_id),
+                               preferido_guardado(por_issue.get(issue_id)))
+        if elegido is not None:
+            resultado[issue_id] = elegido
+    return resultado
 
 
 async def _abrir(db: AsyncSession, file_id: UUID) -> File:
@@ -368,6 +413,7 @@ async def numero_de(db: AsyncSession, file_id: UUID) -> Issue | None:
 LEER = "leer"
 FALTA = "falta"
 SIN_SIGUIENTE = "sin_siguiente"
+FIN_DE_LISTA = "fin_de_lista"
 
 
 @dataclass(frozen=True)
@@ -377,6 +423,10 @@ class Siguiente:
     numero: int | None = None
     issue: Issue | None = None
     archivo: ArchivoDeLectura | None = None
+    #: BL-LEC9: lista de lectura desde la que se abrió el lector (contexto ya validado).
+    lista: ReadingList | None = None
+    #: BL-LEC9: números de la lista sin archivo legible saltados hasta el siguiente.
+    saltados: int = 0
 
 
 def _max_grapa(issues: list[Issue]) -> int | None:
@@ -431,6 +481,62 @@ async def siguiente_numero(db: AsyncSession, file_id: UUID) -> Siguiente:
     if huecos.computable and k in huecos.faltantes:
         return Siguiente(FALTA, serie, k)
     return Siguiente(SIN_SIGUIENTE, serie=serie)
+
+
+LISTA_ID_MAX = 36
+
+
+def lista_id_de(texto: str | None) -> UUID | None:
+    """Id de lista recibido en la URL o el formulario; `None` si no vale (BL-LEC9 §8).
+
+    Nunca lanza: un valor raro no puede dar 422 ni romper el lector.
+    """
+    if not texto or len(texto) > LISTA_ID_MAX:
+        return None
+    try:
+        return UUID(texto)
+    except (ValueError, TypeError, AttributeError):
+        return None
+
+
+async def siguiente_de_la_lista(db: AsyncSession, file_id: UUID,
+                                lista_id: UUID) -> Siguiente | None:
+    """Siguiente número de la lista de lectura `lista_id` tras el de `file_id` (BL-LEC9).
+
+    `None` = contexto no válido (la lista no existe o no contiene el número ni
+    ninguno de los que cubre el pack): quien llama sigue la serie como siempre.
+    La posición actual es la mayor de las filas del número o de los que cubre
+    (D-6); los números sin archivo legible se saltan y se cuentan (D-2). Sin
+    candidatos legibles, `FIN_DE_LISTA`: nunca `FALTA` ni el siguiente de la
+    serie (D-4). No escribe nada.
+    """
+    f = await db.get(File, file_id)
+    if f is None or f.issue_id is None:
+        return None
+    lista = await db.get(ReadingList, lista_id)
+    if lista is None:
+        return None
+    filas = (await db.execute(
+        select(ReadingListItem, Issue, Series)
+        .join(Issue, Issue.id == ReadingListItem.issue_id)
+        .join(Series, Series.id == Issue.series_id)
+        .where(ReadingListItem.reading_list_id == lista_id)
+        .order_by(ReadingListItem.position)
+    )).all()
+    propios = {str(f.issue_id), *(str(i) for i in (f.covered_issue_ids or []))}
+    posiciones = [fila.position for fila, _, _ in filas if str(fila.issue_id) in propios]
+    if not posiciones:
+        return None
+    actual = max(posiciones)
+    candidatos = [(issue, serie) for fila, issue, serie in filas if fila.position > actual]
+    archivos = await archivos_por_defecto(db, [issue.id for issue, _ in candidatos])
+    saltados = 0
+    for issue, serie in candidatos:
+        archivo = archivos.get(UUID(str(issue.id)))
+        if archivo is not None:
+            return Siguiente(LEER, serie, None, issue, archivo, lista=lista, saltados=saltados)
+        saltados += 1
+    return Siguiente(FIN_DE_LISTA, lista=lista, saltados=saltados)
 
 
 # ── Destino de lectura de una serie (UXA-09, #1126) ──────────────────────────────────────

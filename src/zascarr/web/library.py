@@ -364,6 +364,19 @@ def _qs(filtros: Filtros, *, page: int, omitir: str | None = None) -> str:
     return urlencode({clave: valor for clave, valor in valores.items() if valor})
 
 
+#: BL-BIB5: presentación; es del dispositivo y no se guarda con la búsqueda (D-6).
+_PRESENTACION = ("vista", "densidad", "modo")
+#: Mismo tope que `MAX_VOLVER` (`web/retorno.py`).
+MAX_CONSULTA = 4096
+
+
+def forma_guardable(filtros: Filtros) -> str:
+    """Filtros y orden como query, sin página ni presentación; `""` = Biblioteca entera."""
+    base = replace(filtros, page=1, vista="tarjetas", densidad="intermedia", modo="gestion")
+    completa = _qs(base, page=1)
+    return "" if completa == "page=1" else completa.removesuffix("&page=1")
+
+
 def _con_query(base: str, filtros: Filtros, *, page: int, omitir: str | None = None) -> str:
     return f"{base}?{_qs(filtros, page=page, omitir=omitir)}"
 
@@ -723,6 +736,7 @@ async def _contexto(
         "contador_corto": contador_corto,
         "contador_largo": contador_largo,
         "url_canonica": url_canonica,
+        "forma_guardable": consulta_guardable(forma_guardable(filtros_finales)) or "",
         "url_chip": lambda clave, valor: url_chip(filtros_finales, clave, valor),
         "url_serie": lambda series_id: url_de_ficha(series_id, url_canonica),
         "url_pagina": lambda p: _url_pagina(filtros_finales, page=p),
@@ -1121,3 +1135,88 @@ def consulta_canonica_de_biblioteca(query: str) -> str | None:
         puntuacion=valores.get("puntuacion", ""),
     )
     return _qs(filtros, page=filtros.page)
+
+
+def consulta_guardable(consulta: str) -> str | None:
+    """`consulta` tal cual si es exactamente una forma guardable; si no, `None` (BL-BIB5 §2.1).
+
+    No repara. Sirve igual para la cadena del formulario y para la leída de la BD.
+    """
+    if not consulta or len(consulta) > MAX_CONSULTA:
+        return None
+    completa = f"{consulta}&page=1"
+    if consulta_canonica_de_biblioteca(completa) != completa:
+        return None
+    if {nombre for nombre, _ in parse_qsl(consulta)} & set(_PRESENTACION):
+        return None
+    return consulta
+
+
+def _filtros_de_consulta(consulta: str) -> Filtros:
+    """Filtros normalizados de una cadena cualquiera: lo desconocido se descarta. No lanza."""
+    admitidos = _PARAMETROS_DE_ESTADO - {"page", *_PRESENTACION}
+    valores = {
+        nombre: valor for nombre, valor in parse_qsl(consulta[:MAX_CONSULTA])
+        if nombre in admitidos and not any(ord(c) < 32 or ord(c) == 127 for c in valor)
+    }
+    return _leer_filtros(
+        "1",
+        valores.get("q", ""),
+        valores.get("tradition", ""),
+        valores.get("publisher_id", ""),
+        valores.get("character_id", ""),
+        valores.get("story_arc_id", ""),
+        "",
+        valores.get("etiquetas", ""),
+        valores.get("leido", ""),
+        valores.get("orden", ""),
+        valores.get("coleccion", ""),
+        author_id=valores.get("author_id", ""),
+        favoritos=valores.get("favoritos", ""),
+        idioma=valores.get("idioma", ""),
+        edicion=valores.get("edicion", ""),
+        anio_desde=valores.get("anio_desde", ""),
+        anio_hasta=valores.get("anio_hasta", ""),
+        naturaleza=valores.get("naturaleza", ""),
+        formato=valores.get("formato", ""),
+        puntuacion=valores.get("puntuacion", ""),
+    )
+
+
+def reconstruir_guardable(consulta: str) -> str:
+    """Forma guardable con lo que aún vale de una cadena guardada (BL-BIB5 §2.6 b)."""
+    return consulta_guardable(forma_guardable(_filtros_de_consulta(consulta))) or ""
+
+
+def apertura_de_busqueda(consulta: str) -> tuple[str, bool]:
+    """(URL de apertura, si hubo que descartar algo). La ruta es fija (R-7, R-8)."""
+    vale = consulta_guardable(consulta)
+    usada = vale if vale is not None else reconstruir_guardable(consulta)
+    destino = f"{usada}&page=1" if usada else "page=1"
+    return f"/ui/biblioteca?{destino}", vale is None
+
+
+#: BL-BIB5 §2.3: sin nombres resueltos, para no gastar un SELECT por fila.
+_ELEGIDOS = {
+    "publisher_id": "Editorial elegida",
+    "character_id": "Personaje elegido",
+    "story_arc_id": "Saga elegida",
+    "author_id": "Autor elegido",
+}
+_ORDEN_LABEL = {
+    "titulo_desc": "Z-A", "anio_desc": "Recientes", "anio_asc": "Antiguas",
+    "reciente": "Añadidas", "valoracion": "Valoración",
+    "leido_ultimo": "Leídas recientemente",
+}
+
+
+def resumen_de_busqueda(consulta: str) -> list[str]:
+    """Los filtros de una búsqueda guardada con las etiquetas de los chips."""
+    filtros = _filtros_de_consulta(consulta)
+    resumen = [_ELEGIDOS.get(f.clave, f.etiqueta) for f in _filtros_activos(filtros, {})]
+    expresion = parse_expresion(filtros.etiquetas)
+    resumen += [f"Etiqueta: {nombre}" for nombre in expresion.positivas]
+    resumen += [f"Sin {nombre}" for nombre in expresion.negativas]
+    if filtros.orden in _ORDEN_LABEL:
+        resumen.append(f"Orden: {_ORDEN_LABEL[filtros.orden]}")
+    return resumen

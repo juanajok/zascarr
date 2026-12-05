@@ -84,6 +84,11 @@ def test_el_instalador_copia_todo_lo_que_importa_el_auxiliar() -> None:
     assert "zascarr-estado-actualizar-ops4" in instalador
 
 
+def test_el_reconciliador_usa_python_aislado() -> None:
+    ruta = RAIZ / "deploy" / "ops" / "reconciliador_reserva_ops4.py"
+    assert ruta.read_text(encoding="utf-8").splitlines()[0] == "#!/usr/bin/python3 -I"
+
+
 def test_el_auxiliar_y_la_unidad_usan_python_aislado() -> None:
     unidad = (
         RAIZ / "deploy" / "systemd" / "zascarr-actualizar@.service"

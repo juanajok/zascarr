@@ -758,6 +758,70 @@ def _longitud_peor_caso_del_token_de_desvinculacion() -> int:
 MAX_TOKEN_DESVINCULACION = _longitud_peor_caso_del_token_de_desvinculacion()
 
 
+# ── Token de devolver un lote de vínculos a «Por revisar» (BL-VINC2) ─────────────────────────────
+
+PROPOSITO_DESVINCULAR_LOTE = "desvincular_lote"
+VERSION_TOKEN_LOTE = 1
+#: Tope de archivos de una confirmación (R8 de BL-VINC2): el token los lleva, así que su tamaño queda acotado.
+MAX_ARCHIVOS_LOTE = 200
+
+
+@dataclass(frozen=True)
+class LoteFirmado:
+    """Lo que la persona vio al pedir devolver UN lote a «Por revisar». El contexto firmado es el `serie_id` (un token de
+    una serie no sirve en otra). `archivos` son los elegibles de la vista previa y `digest` el SHA-256 de su estado
+    (vínculo, huella y procedencia de cada uno): la confirmación lo vuelve a calcular con las filas ya bloqueadas."""
+    serie_id: str
+    archivos: tuple[str, ...]
+    digest: str
+    operacion: str
+    caduca: int = 0
+
+
+def crear_token_lote(d: LoteFirmado, secret: str, *, ahora: float | None = None) -> str:
+    return crear_token(PROPOSITO_DESVINCULAR_LOTE, d.serie_id, {
+        "version": VERSION_TOKEN_LOTE, "archivos": list(d.archivos), "digest": d.digest, "operacion": d.operacion,
+    }, secret, ahora=ahora)
+
+
+def verificar_token_lote(token: str, secret: str, *, ahora: float | None = None,
+                         ignorar_caducidad: bool = False) -> LoteFirmado | None:
+    """El lote firmado, o `None`. Firma, propósito (`desvincular_lote`: no sirve para desvincular un archivo ni para vincular),
+    contexto (el `serie_id`, leído del propio token porque la confirmación recibe solo el token) y caducidad; además el
+    ESQUEMA: UUID canónicos, `digest` de 64 hexadecimales, `version` 1 y entre 1 y `MAX_ARCHIVOS_LOTE` archivos sin repetir."""
+    serie_id = _contexto_del_token(token, secret)
+    if serie_id is None or not _uuid_texto(serie_id):
+        return None
+    verificado = _verificar(token, PROPOSITO_DESVINCULAR_LOTE, serie_id, secret, ahora=ahora,
+                            ignorar_caducidad=ignorar_caducidad)
+    if verificado is None:
+        return None
+    d, caduca = verificado
+    version = d.get("version")
+    if not isinstance(version, int) or isinstance(version, bool) or version != VERSION_TOKEN_LOTE:
+        return None
+    if not _uuid_texto(d.get("operacion")) or not _hex64(d.get("digest")):
+        return None
+    archivos = d.get("archivos")
+    if not isinstance(archivos, list) or not 1 <= len(archivos) <= MAX_ARCHIVOS_LOTE:
+        return None
+    if not all(_uuid_texto(a) for a in archivos) or len(set(archivos)) != len(archivos):
+        return None
+    return LoteFirmado(serie_id, tuple(archivos), d["digest"], d["operacion"], caduca)
+
+
+def _longitud_peor_caso_del_token_de_lote() -> int:
+    """Cota de la longitud de un token de lote válido: `MAX_ARCHIVOS_LOTE` UUID canónicos, una huella de 64 hexadecimales y
+    la época más larga; sale de la serialización, la codificación y la firma reales."""
+    ident = "00000000-0000-4000-8000-000000000000"
+    archivos = tuple(f"{i:08d}-0000-4000-8000-000000000000" for i in range(MAX_ARCHIVOS_LOTE))
+    return len(crear_token_lote(LoteFirmado(ident, archivos, "f" * 64, ident), "x" * 32, ahora=EPOCA_DEL_PEOR_CASO))
+
+
+#: El límite del cuerpo de la confirmación de un lote: acotado e IGUAL al peor caso emitible.
+MAX_TOKEN_LOTE = _longitud_peor_caso_del_token_de_lote()
+
+
 # ── Token de retirar una serie de la biblioteca (BL-SER1, #303) ──────────────────────────────────
 
 VERSION_TOKEN_RETIRAR = 1

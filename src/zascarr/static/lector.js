@@ -7,8 +7,14 @@
     const nota = document.getElementById("lector-espera-nota");
     const error = document.getElementById("lector-error");
     const reintentar = document.getElementById("lector-reintentar");
-    const MAX_CONSULTAS = 10;
-    let consultas = 0;
+    // BL-LEC8 (D1, D2): se espera lo que dice el servidor (390 s si no lo dice), con consultas cada vez más
+    // espaciadas: 1,5 s y luego ×1,5 hasta 5 s. El sondeo sigue teniendo final.
+    const presupuesto = Number(espera.dataset.esperaS);
+    const PRESUPUESTO_MS = (Number.isFinite(presupuesto) && presupuesto > 0 ? presupuesto : 390) * 1000;
+    const PRIMERA_ESPERA_MS = 1500;
+    const ESPERA_MAXIMA_MS = 5000;
+    let esperado = 0;
+    let siguienteEspera = PRIMERA_ESPERA_MS;
     let temporizador = null;
     let consultando = false;
     let detenido = false;
@@ -26,14 +32,16 @@
       if (error) error.textContent = motivo || "No se ha podido preparar el tebeo.";
     };
     const volverAProbar = () => {
-      if (consultas >= MAX_CONSULTAS) {
+      if (esperado >= PRESUPUESTO_MS) {
         parar();
         if (aviso) aviso.textContent = "El tebeo sigue preparándose; puedes reintentar cuando quieras.";
         return;
       }
-      consultas += 1;
+      const ms = siguienteEspera;
+      esperado += ms;
+      siguienteEspera = Math.min(Math.round(ms * 1.5), ESPERA_MAXIMA_MS);
       if (typeof setTimeout === "function") {
-        temporizador = setTimeout(consultar, 1500);
+        temporizador = setTimeout(consultar, ms);
       }
     };
     const consultar = () => {
@@ -55,15 +63,11 @@
         .catch(() => mostrarError("No se ha podido consultar el estado del tebeo. Reintenta."))
         .finally(() => { consultando = false; });
     };
+    // BL-LEC8 (D3): «Reintentar» recarga la página, que relanza la preparación (y borra un «ocupado» o un
+    // «tarda demasiado»); volver a preguntar no relanzaba nada.
     const reintentarAhora = () => {
-      if (consultando) return;
       parar();
-      detenido = false;
-      consultas = 0;
-      if (error) error.textContent = "";
-      if (aviso) aviso.textContent = "Preparando el tebeo…";
-      if (nota) nota.hidden = false;
-      consultar();
+      window.location.reload();
     };
     if (reintentar) reintentar.addEventListener("click", reintentarAhora);
     if (!("errorInicial" in espera.dataset)) consultar();
@@ -113,6 +117,8 @@
   const contrasteValor = document.getElementById("lector-contraste-valor");
   const resetImagen = document.getElementById("lector-imagen-reset");
   const desplazar = document.getElementById("lector-desplazar");
+  const formularioIr = document.getElementById("lector-ir");
+  const campoIr = document.getElementById("lector-ir-numero");
   const botonSentido = document.getElementById("lector-sentido");
   const botonPantalla = document.getElementById("lector-pantalla-completa");
   const urlPagina = raiz.dataset.paginaUrl;
@@ -124,7 +130,15 @@
   // El lector abre ajustado a la pantalla; el resto de modos siguen disponibles.
   let modo = "pantalla";
   let desplazamiento = 0;
-  let paginaBVisible = false;
+  // BL-LECUX7: `pagina` es la página que la persona pidió (el «objetivo» de la especificación);
+  // solo la cambia una acción suya. En «Doble» se ve la vista que la contiene. La forma de cada
+  // página se anota una vez y no se olvida: solo un dato nuevo puede rehacer la pareja, así que
+  // los re-pintados están acotados por el número de páginas (antes, cada `load` reescribía un
+  // sí/no y una apaisada en posición impar dejaba la siguiente en bucle).
+  const formas = new Map();
+  let paginaA = pagina;
+  let paginaB = null;
+  let vistaPintada = "";
   // Zoom propio: el navegador no puede ampliar el lienzo fijo del lector de forma útil.
   let zoom = 1;
   let panX = 0;
@@ -135,8 +149,23 @@
   const ZOOM_MIN = 1;
   const ZOOM_MAX = 4;
   const ZOOM_PASO = 0.25;
+  const RUEDA_UMBRAL = 50;
+  const RUEDA_PAUSA = 250;
+  let ruedaAcumulada = 0;
+  let ruedaUltimoPaso = -Infinity;
+  // BL-LECUX15: en «Ancho» la zona de páginas se desplaza. Fracciones del alto visible por tecla,
+  // holgura para darse por llegado a un borde y margen para el toque que solo frena la inercia.
+  const PASO_FLECHA = 0.15;
+  const PASO_PANTALLA = 0.9;
+  const HOLGURA_BORDE = 2;
+  const INERCIA_MS = 150;
+  let ultimoDesplazamiento = -Infinity;
+  let reinicioPropio = false;
 
+  // BL-LECUX12: los ajustes de imagen se guardan por serie; la clave general queda como valor
+  // heredado para las series que aún no tienen los suyos y ya no se escribe.
   const IMAGEN_KEY = "zascarr.lector.imagen";
+  const IMAGEN_SERIE_KEY = raiz.dataset.serie ? `${IMAGEN_KEY}.serie.${raiz.dataset.serie}` : IMAGEN_KEY;
   const ajustesImagen = { brillo: 0, contraste: 0, sepia: false, invertir: false };
   const numeroAcotado = (valor) => {
     const n = Number.parseInt(valor, 10);
@@ -144,7 +173,8 @@
   };
   const cargarImagen = () => {
     try {
-      const guardado = JSON.parse(window.localStorage.getItem(IMAGEN_KEY) || "null");
+      const guardado = JSON.parse(window.localStorage.getItem(IMAGEN_SERIE_KEY)
+        || window.localStorage.getItem(IMAGEN_KEY) || "null");
       if (guardado && typeof guardado === "object") {
         ajustesImagen.brillo = numeroAcotado(guardado.brillo);
         ajustesImagen.contraste = numeroAcotado(guardado.contraste);
@@ -171,7 +201,7 @@
     if (contrasteValor) contrasteValor.textContent = String(ajustesImagen.contraste);
   };
   const guardarImagen = () => {
-    try { window.localStorage.setItem(IMAGEN_KEY, JSON.stringify(ajustesImagen)); } catch (_) { /* igual */ }
+    try { window.localStorage.setItem(IMAGEN_SERIE_KEY, JSON.stringify(ajustesImagen)); } catch (_) { /* igual */ }
   };
   const cambiarImagen = (cambio) => {
     Object.assign(ajustesImagen, cambio);
@@ -186,14 +216,27 @@
   cargarImagen();
 
   const esApaisada = (img) => img.naturalWidth > img.naturalHeight;
-  const pareja = () => {
-    const base = pagina - ((pagina - 1) % 2) + desplazamiento;
-    return Math.max(1, Math.min(total - 1, base));
+  const apaisada = (n) => formas.get(n) === "apaisada";
+  // Portada sola, apaisada sola y las verticales por parejas desde el inicio de su tramo (el tramo
+  // empieza tras la portada o tras una apaisada). Una página sin forma conocida cuenta como vertical.
+  const vistaQueContiene = (p) => {
+    if (p <= 1) return [1];
+    if (apaisada(p)) return [p];
+    let inicio = p;
+    while (inicio - 1 >= 2 && !apaisada(inicio - 1)) inicio -= 1;
+    let final = p;
+    while (final + 1 <= total && !apaisada(final + 1)) final += 1;
+    let a;
+    if (desplazamiento === 0) a = inicio + Math.floor((p - inicio) / 2) * 2;
+    else if (p === inicio) return [inicio];
+    else a = inicio + 1 + Math.floor((p - inicio - 1) / 2) * 2;
+    return a + 1 <= final ? [a, a + 1] : [a];
   };
-  const paginasVisibles = () => {
-    if (modo !== "doble" || paginaBVisible === false) return [pagina];
-    const a = pareja();
-    return a + 1 <= total ? [a, a + 1] : [a];
+  const paginasVisibles = () => (modo === "doble" ? vistaQueContiene(pagina) : [pagina]);
+  const aprender = (n, img) => {
+    if (!n || formas.has(n) || !img || !img.naturalWidth) return;
+    formas.set(n, esApaisada(img) ? "apaisada" : "vertical");
+    if (modo === "doble" && paginasVisibles().join("+") !== vistaPintada) pinta();
   };
   const textoPaginas = (visibles) => (visibles.length > 1
     ? `Páginas ${visibles[0]}–${visibles[1]} de ${total}`
@@ -212,11 +255,9 @@
     const visibles = paginasVisibles();
     const ultima = visibles[visibles.length - 1];
     const candidatas = [];
-    if (modo === "doble" && paginaBVisible) {
-      if (ultima + 1 <= total) candidatas.push(ultima + 1);
-      if (ultima + 2 <= total) candidatas.push(ultima + 2);
-    } else if (ultima + 1 <= total) {
-      candidatas.push(ultima + 1);
+    if (ultima + 1 <= total) {
+      if (modo === "doble") candidatas.push(...vistaQueContiene(ultima + 1));
+      else candidatas.push(ultima + 1);
     }
     const queridas = new Set(candidatas);
     for (const [numero, img] of precargadas) {
@@ -225,15 +266,29 @@
     for (const numero of candidatas.slice(0, 2)) {
       if (precargadas.has(numero)) continue;
       const img = new Image();
+      // La precarga también enseña la forma: la vista siguiente sale ya bien emparejada.
+      if (typeof img.addEventListener === "function") {
+        img.addEventListener("load", () => aprender(numero, img));
+      }
       img.src = urlPagina + numero;
       precargadas.set(numero, img);
     }
   };
 
+  // BL-LECUX14: el pliegue mide lo que mide la página (el contenedor ocupa todo el lienzo y una
+  // sombra a toda altura sobresaldría por arriba y por abajo).
+  const ajustarPliegue = () => {
+    if (!paginas || !paginas.style || typeof paginas.style.setProperty !== "function") return;
+    const alto = imagen && imagen.clientHeight ? imagen.clientHeight : 0;
+    paginas.style.setProperty("--alto-pliegue", `${alto}px`);
+  };
   const pinta = () => {
     const visibles = paginasVisibles();
     const fuenteA = urlPagina + visibles[0];
     if (imagen.getAttribute("src") !== fuenteA) imagen.src = fuenteA;
+    paginaA = visibles[0];
+    paginaB = visibles.length > 1 ? visibles[1] : null;
+    vistaPintada = visibles.join("+");
     imagen.alt = `Página ${visibles[0]} de ${total}`;
     if (visibles.length > 1) {
       const fuenteB = urlPagina + visibles[1];
@@ -264,7 +319,10 @@
     raiz.dataset.modo = modo;
     raiz.dataset.sentido = sentido;
     raiz.dataset.desplazamiento = String(desplazamiento);
-    raiz.dataset.pagina = String(pagina);
+    raiz.dataset.pagina = String(visibles[0]);
+    // BL-LECUX14: con dos páginas a la vista, el CSS pinta la sombra de pliegue entre ellas.
+    raiz.dataset.visibles = String(visibles.length);
+    ajustarPliegue();
     menuBoton.setAttribute("aria-expanded", String(!menu.hidden));
     desplazar.hidden = modo !== "doble";
     for (const boton of document.querySelectorAll(BOTONES_MODO)) {
@@ -275,15 +333,35 @@
     precargar();
   };
 
+  // BL-LECUX9: `keepalive` deja terminar el guardado aunque se cierre la pestaña, y al ocultarla
+  // (o descargarla) se reenvía la página si el servidor aún no la confirmó. `confirmada` empieza
+  // en la página que vino del servidor (ya guardada); `reenviada` evita repetir el envío cuando
+  // `visibilitychange` y `pagehide` llegan seguidos.
+  let confirmada = pagina;
+  let reenviada = null;
   const guarda = () => {
-    const cuerpo = new URLSearchParams({ pagina: String(pagina) });
+    const enviada = pagina;
+    const cuerpo = new URLSearchParams({ pagina: String(enviada) });
     fetch(urlProgreso, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: cuerpo.toString(),
       credentials: "same-origin",
+      keepalive: true,
+    }).then((respuesta) => {
+      if (respuesta && respuesta.ok) confirmada = enviada;
     }).catch(() => {});
   };
+  const guardaAlSalir = () => {
+    if (pagina === confirmada || pagina === reenviada) return;
+    reenviada = pagina;
+    guarda();
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") guardaAlSalir();
+    else reenviada = null;
+  });
+  if (typeof window.addEventListener === "function") window.addEventListener("pagehide", guardaAlSalir);
 
   const anunciar = (mensaje) => {
     if (resultado && resultado.textContent !== mensaje) resultado.textContent = mensaje;
@@ -341,16 +419,30 @@
       if (typeof lienzo.focus === "function") lienzo.focus({ preventScroll: true });
     }
     fin.hidden = true;
+    volverArriba();
     if (!chromeAntesDeFin) despertarChrome();
     else sincronizarAsa();
     anunciar(`${textoPaginas(paginasVisibles())}.`);
   };
 
+  // BL-LECUX15: toda página que se muestra por un cambio empieza arriba. El `scroll` que provoca
+  // este regreso es del lector, no de la persona: no cuenta como inercia.
+  const volverArriba = () => {
+    if (!paginas || !paginas.scrollTop) return;
+    reinicioPropio = true;
+    paginas.scrollTop = 0;
+  };
+  const desplazarZona = (px) => { paginas.scrollTop += px; };
+  const quedaPagina = (direccion) => (direccion > 0
+    ? paginas.scrollHeight - paginas.clientHeight - paginas.scrollTop
+    : paginas.scrollTop) > HOLGURA_BORDE;
+  const enAnchoSinZoom = () => modo === "ancho" && zoom === 1 && !finAbierto;
   const ir = (n) => {
     if (finAbierto) return;
     const destino = Math.max(1, Math.min(total, n));
     if (destino === pagina) return;
     pagina = destino;
+    volverArriba();
     if (zoom > 1) { panX = 0; panY = 0; }
     pinta();
     guarda();
@@ -358,13 +450,12 @@
   const avanzar = () => {
     if (finAbierto) return;
     if (enUltimaPagina()) { abrirFin(); return; }
-    if (modo === "doble" && paginaBVisible) ir(pagina + 2);
-    else ir(pagina + 1);
+    const visibles = paginasVisibles();
+    ir(visibles[visibles.length - 1] + 1);
   };
   const retroceder = () => {
     if (finAbierto) { cerrarFin(); return; }
-    if (modo === "doble" && paginaBVisible) ir(pagina - 2);
-    else ir(pagina - 1);
+    ir(paginasVisibles()[0] - 1);
   };
   let temporizadorChrome = null;
   const focoEnChrome = () => {
@@ -438,6 +529,8 @@
     }
   };
   const cambiarMenu = (abierto, devolverFoco = false) => {
+    // BL-LECUX10: al abrir, «Ir a la página» muestra la página actual (la primera de la vista).
+    if (abierto && campoIr) campoIr.value = String(paginasVisibles()[0]);
     menu.hidden = !abierto;
     menuBoton.setAttribute("aria-expanded", String(abierto));
     if (devolverFoco) menuBoton.focus();
@@ -465,9 +558,12 @@
   }
   const cambiarModo = (nuevo) => {
     if (nuevo !== "ancho" && nuevo !== "pantalla" && nuevo !== "doble") return;
+    if (modo === "doble" && nuevo !== "doble") {
+      pagina = paginasVisibles()[0];
+      desplazamiento = 0;
+    }
     modo = nuevo;
-    if (modo !== "doble") { desplazamiento = 0; paginaBVisible = false; }
-    else decidirPareja();
+    volverArriba();
     try { window.localStorage.setItem("zascarr.lector.modo", modo); } catch (_) { /* igual */ }
     if (modo === "pantalla") ocultarBarraInmersiva();
     else {
@@ -507,19 +603,14 @@
     pinta();
   };
 
-  const decidirPareja = () => {
-    if (modo !== "doble" || !imagen.naturalWidth) { paginaBVisible = false; return; }
-    paginaBVisible = !esApaisada(imagen);
-  };
   imagen.addEventListener("load", () => {
-    decidirPareja();
-    pinta();
+    if (modo === "doble") aprender(paginaA, imagen);
+    else pinta();
+    ajustarPliegue();
   });
+  if (typeof window.addEventListener === "function") window.addEventListener("resize", ajustarPliegue);
   imagenB.addEventListener("load", () => {
-    if (modo === "doble" && paginaBVisible && esApaisada(imagenB)) {
-      paginaBVisible = false;
-      pinta();
-    }
+    if (modo === "doble") aprender(paginaB, imagenB);
   });
   anterior.addEventListener("click", () => {
     if (anterior.getAttribute("aria-disabled") !== "true") {
@@ -532,6 +623,33 @@
     }
   });
   menuBoton.addEventListener("click", alternarMenu);
+  // BL-LECUX10: solo un entero entre 1 y `total`; si no, se explica y no se toca nada.
+  if (formularioIr && campoIr) {
+    // R1: el aviso también se ve, en la ayuda del campo (que ya lo describe), y se retira al escribir.
+    const ayudaIr = document.getElementById("lector-ir-ayuda");
+    const marcarIr = (mensaje) => {
+      if (ayudaIr) ayudaIr.textContent = mensaje || `De 1 a ${total}.`;
+      if (mensaje) campoIr.setAttribute("aria-invalid", "true");
+      else campoIr.removeAttribute("aria-invalid");
+    };
+    campoIr.addEventListener("input", () => marcarIr(null));
+    formularioIr.addEventListener("submit", (evento) => {
+      evento.preventDefault();
+      if (finAbierto) return;
+      const texto = String(campoIr.value || "").trim();
+      const n = /^\d+$/.test(texto) ? Number.parseInt(texto, 10) : NaN;
+      if (!(n >= 1 && n <= total)) {
+        const aviso = `Escribe un número de página entre 1 y ${total}.`;
+        marcarIr(aviso);
+        anunciar(aviso);
+        return;
+      }
+      marcarIr(null);
+      ir(n);
+      cambiarMenu(false);
+      if (lienzo && typeof lienzo.focus === "function") lienzo.focus({ preventScroll: true });
+    });
+  }
   // Cierre propio dentro del panel (#1118): con el panel más alto que la pantalla el botón
   // «Opciones» sale de la vista al desplazarlo, y no debe ser el único modo de cerrar.
   const menuCerrar = document.getElementById("lector-menu-cerrar");
@@ -540,8 +658,11 @@
     boton.addEventListener("click", () => cambiarModo(boton.dataset.modo));
   }
   desplazar.addEventListener("click", () => {
+    const antes = pagina;
+    pagina = paginasVisibles()[0];
     desplazamiento = desplazamiento === 0 ? 1 : 0;
     pinta();
+    if (pagina !== antes) guarda();
   });
   botonSentido.addEventListener("click", cambiarSentido);
   if (quedarmeFin) quedarmeFin.addEventListener("click", cerrarFin);
@@ -556,7 +677,10 @@
   if (resetImagen) resetImagen.addEventListener("click", () => {
     ajustesImagen.brillo = 0; ajustesImagen.contraste = 0; ajustesImagen.sepia = false; ajustesImagen.invertir = false;
     aplicarImagen();
-    try { window.localStorage.removeItem(IMAGEN_KEY); } catch (_) { /* igual */ }
+    // Por serie se guardan los neutros (si no, volvería el ajuste general heredado); sin serie,
+    // como antes, se borra la clave general.
+    if (IMAGEN_SERIE_KEY !== IMAGEN_KEY) guardarImagen();
+    else try { window.localStorage.removeItem(IMAGEN_KEY); } catch (_) { /* igual */ }
   });
   aplicarImagen();
   const acotarPan = () => {
@@ -590,6 +714,8 @@
   if (zoomMenos) zoomMenos.addEventListener("click", () => cambiarZoom(zoom - ZOOM_PASO));
   if (zoomMas) zoomMas.addEventListener("click", () => cambiarZoom(zoom + ZOOM_PASO));
   if (zoomReset) zoomReset.addEventListener("click", restablecerZoom);
+  const pixelesPorUnidad = (deltaMode) => (deltaMode === 1 ? 16
+    : deltaMode === 2 ? (lienzo.clientHeight || 800) : 1);
   if (lienzo) {
     lienzo.addEventListener("wheel", (evento) => {
       if (evento.ctrlKey || evento.metaKey) {
@@ -601,6 +727,25 @@
         panY -= evento.deltaY;
         panX -= evento.shiftKey ? evento.deltaY : 0;
         aplicarZoom();
+      } else if (enAnchoSinZoom() && (evento.target === anterior || evento.target === siguiente)) {
+        // BL-LECUX15: las flechas cuelgan del lienzo, fuera de la zona que se desplaza.
+        evento.preventDefault();
+        desplazarZona((evento.deltaY || 0) * pixelesPorUnidad(evento.deltaMode));
+      } else if (!finAbierto && (modo === "pantalla" || modo === "doble")) {
+        // BL-LECUX11: con la página ajustada, la rueda pasa una vista por gesto. Se acumula hasta
+        // RUEDA_UMBRAL px y se espera RUEDA_PAUSA ms entre pasos para que la inercia del panel
+        // táctil no salte varias. Abajo es siempre «siguiente» (también en RTL) y la rueda nunca
+        // abre la página de fin. En «Ancho» la rueda sigue desplazando la página.
+        evento.preventDefault();
+        const delta = (evento.deltaY || 0) * pixelesPorUnidad(evento.deltaMode);
+        if (delta === 0) return;
+        if (Math.sign(delta) !== Math.sign(ruedaAcumulada)) ruedaAcumulada = 0;
+        ruedaAcumulada += delta;
+        const ahora = Date.now();
+        if (Math.abs(ruedaAcumulada) < RUEDA_UMBRAL || ahora - ruedaUltimoPaso < RUEDA_PAUSA) return;
+        ruedaAcumulada = 0;
+        ruedaUltimoPaso = ahora;
+        if (delta > 0) { if (!enUltimaPagina()) avanzar(); } else retroceder();
       }
     }, { passive: false });
   }
@@ -753,7 +898,8 @@
       else window.location.assign(volver);
       return;
     }
-    const enLienzo = target === lienzo;
+    // BL-LECUX15: algunos navegadores dejan enfocar la zona que se desplaza; vale como el lienzo.
+    const enLienzo = target === lienzo || target === paginas;
     // WCAG 2.1.4: los atajos de un carácter (+ − 0 f h m) solo actúan con el foco en la zona de
     // lectura; con el foco en el cuerpo o en otro control no hacen nada (#1119).
     if (enLienzo && (key === "+" || key === "=" || key === "NumpadAdd")) {
@@ -786,16 +932,34 @@
       }
       return;
     }
-    // UATP-09 P1: con el foco en la barra las teclas de página siguen funcionando;
-    // solo se respetan los controles que usan flechas de forma nativa.
+    // UATP-09 P1 y BL-LECUX8: con el foco en la barra las teclas de navegación (flechas,
+    // AvPág/RePág, Inicio y Fin) siguen funcionando; solo se respetan los controles que las usan
+    // de forma nativa. Espacio no está: activa el botón enfocado.
     const enBarra = !!barra && (target === barra
       || (typeof barra.contains === "function" && barra.contains(target)));
     const controlDeTexto = target && typeof target.closest === "function"
       && target.closest("input, select, textarea, summary");
-    const teclaDePagina = key === "ArrowLeft" || key === "ArrowRight"
-      || key === "PageUp" || key === "PageDown";
-    if (!enLienzo && !enFlecha && target !== document.body
-        && !(enBarra && !controlDeTexto && teclaDePagina)) return;
+    const teclaDeNavegacion = key === "ArrowLeft" || key === "ArrowRight"
+      || key === "PageUp" || key === "PageDown" || key === "Home" || key === "End";
+    const enZona = enLienzo || enFlecha || target === document.body;
+    if (!enZona && !(enBarra && !controlDeTexto && teclaDeNavegacion)) return;
+    // BL-LECUX15: en «Ancho», ↑/↓ desplazan; Espacio y AvPág/RePág bajan o suben por la página y
+    // solo en el borde siguen hasta el cambio de página de abajo.
+    if (enAnchoSinZoom()) {
+      if (enZona && (key === "ArrowDown" || key === "ArrowUp")) {
+        evento.preventDefault();
+        desplazarZona((key === "ArrowDown" ? 1 : -1) * PASO_FLECHA * paginas.clientHeight);
+        return;
+      }
+      const espacio = key === " " && !enFlecha;
+      const direccion = key === "PageDown" || (espacio && !evento.shiftKey) ? 1
+        : key === "PageUp" || (espacio && evento.shiftKey) ? -1 : 0;
+      if (direccion && quedaPagina(direccion)) {
+        evento.preventDefault();
+        desplazarZona(direccion * PASO_PANTALLA * paginas.clientHeight);
+        return;
+      }
+    }
     const siguienteTecla = sentido === "rtl" ? "ArrowLeft" : "ArrowRight";
     const anteriorTecla = sentido === "rtl" ? "ArrowRight" : "ArrowLeft";
     if (key === siguienteTecla || key === "PageDown") { evento.preventDefault(); avanzar(); }
@@ -837,6 +1001,11 @@
 
   let toqueInicio = null;
   const distanciaToques = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  if (paginas) paginas.addEventListener("scroll", () => {
+    if (reinicioPropio) { reinicioPropio = false; return; }
+    ultimoDesplazamiento = Date.now();
+    if (toqueInicio) toqueInicio.desplazada = true;
+  }, { passive: true });
   lienzo.addEventListener("touchstart", (evento) => {
     if (evento.target.closest("a, button, input, select, textarea, [contenteditable], [role='button']")) {
       toqueInicio = null; pinchZoom = null; return;
@@ -852,7 +1021,8 @@
     const t = evento.touches[0];
     const rect = lienzo.getBoundingClientRect();
     toqueInicio = { x: t.clientX, y: t.clientY, izquierda: rect.left, ancho: rect.width,
-                    px: panX, py: panY, movido: false, franja: t.clientY <= 44 };
+                    px: panX, py: panY, movido: false, franja: t.clientY <= 44,
+                    frena: Date.now() - ultimoDesplazamiento < INERCIA_MS };
     if (zoom > 1) evento.preventDefault();
   }, { passive: false });
   lienzo.addEventListener("touchmove", (evento) => {
@@ -893,6 +1063,8 @@
     }
     if (Math.abs(dx) > 12 || Math.abs(dy) > 12) return;
     evento.preventDefault(); // el toque ya se ha atendido; no repetirlo como clic
+    // BL-LECUX15: un toque que solo frena la inercia no pasa página ni alterna los controles.
+    if (modo === "ancho" && (origen.frena || origen.desplazada)) return;
     // UATP-03 D-1: la franja superior (44 px) revela sin cambiar de página; solo un toque sin
     // desplazamiento. Los deslizamientos ya se han resuelto arriba.
     if (origen.franja && raiz.dataset.chrome === "oculto") {
@@ -955,7 +1127,7 @@
     fin.addEventListener("touchcancel", () => { toqueFin = null; });
   }
 
-  if (imagen.complete && imagen.naturalWidth) decidirPareja();
+  if (imagen.complete && imagen.naturalWidth) aprender(paginaA, imagen);
   aplicarZoom();
   pinta();
 })();

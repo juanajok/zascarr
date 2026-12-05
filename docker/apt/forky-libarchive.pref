@@ -1,0 +1,10 @@
+# BL-LEC7 (ADR 0029, D1): de forky no se instala nada por defecto (prioridad 1)...
+Package: *
+Pin: release n=forky
+Pin-Priority: 1
+
+# ...salvo libarchive (CVE-2026-14164 corregida) y su dependencia nueva. Si forky pidiera otra dependencia
+# suya, APT no la tomaría y la construcción fallaría: no se arrastra nada de forky en silencio.
+Package: libarchive13t64 libarchive-tools libxml2-16
+Pin: release n=forky
+Pin-Priority: 990

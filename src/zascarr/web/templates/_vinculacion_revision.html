@@ -84,6 +84,18 @@
   <p class="caption vinc-sin-candidatos" id="vinc-sin-candidatos">Ahora mismo ninguno de los archivos de esta página se puede marcar: cada fila dice el motivo. Corrige lo que puedas, por ejemplo el número, o déjalos en Pendientes.</p>
   {% endif %}
   {% if r.archivos %}
+  <div class="vinc-numero vinc-formato">
+    <label for="vinc-formato">Formato de los números</label>
+    <select id="vinc-formato" name="formato" aria-describedby="vinc-formato-ayuda">
+      <option value=""{% if not formato %} selected{% endif %}>Según el nombre de cada archivo</option>
+      {% for valor, texto in formatos.items() %}<option value="{{ valor }}"{% if formato == valor %} selected{% endif %}>{{ texto }}</option>{% endfor %}
+    </select>
+    <small class="vinc-origen" id="vinc-formato-ayuda">Solo cambia cómo se anotan los números que se creen. No toca los archivos.</small>
+  </div>
+  {% else %}<input type="hidden" name="formato" value="{{ formato }}">
+  {% endif %}
+
+  {% if r.archivos %}
   <div class="vinc-masivo" role="group" aria-label="Marcar varios a la vez">
     <button type="submit" name="accion" value="marcar_todos" class="btn ghost sm"{% if not (hay_que_marcar or hay_marcados) %} disabled{% endif %}>Marcar todos los que se pueden vincular</button>
     <button type="submit" name="accion" value="desmarcar_todos" class="btn ghost sm"{% if not (hay_que_marcar or hay_marcados) %} disabled{% endif %}>Desmarcar todos</button>

@@ -72,7 +72,7 @@ def test_analizar_bloquea_cbr_demasiado_grande_sin_leerlo(tmp_path):
     with pytest.raises(ConversionBloqueadaError) as exc:
         analizar(ruta, lector=_Lector([]))
     assert exc.value.motivo is MotivoConversion.DEMASIADO_GRANDE
-    assert "150" in exc.value.mensaje
+    assert "500 MB" in exc.value.mensaje
 
 
 def test_analizar_rechaza_nombre_inseguro(tmp_path):
@@ -261,3 +261,47 @@ def test_el_cbz_publicado_hereda_el_modo_del_original(tmp_path):
     _copiar_permisos(destino, original.stat())
 
     assert stat.S_IMODE(destino.stat().st_mode) == 0o640
+
+
+# ── BL-LEC6 (CA12): la conversión pasa por el segundo lector solo en las páginas que falla `unar` ────
+def _falsos_para_conversion(tmp_path, monkeypatch):
+    from tests._rar_falso import entrada, instalar
+    from zascarr.utils import lector_rar
+
+    monkeypatch.setattr(lector_rar, "_SOPORTA_EL_FLAG", None)
+    falso = instalar(tmp_path / "bin", monkeypatch)
+    pagina = b"\xff\xd8" + b"pagina" * 50 + b"\xff\xd9"
+    crc = falso.contenido(pagina)
+    falso.listado([entrada(i, f"{i:02d}.jpg", len(pagina), crc) for i in range(3)])
+    falso.indices_que_fallan([1])                               # como AIDP 18: solo algunas páginas
+    return falso, pagina, _cbr(tmp_path, b"Rar!\x1a\x07\x01\x00" + b"x" * 100)
+
+
+def test_conversion_a_cbz_usa_bsdtar_solo_en_las_paginas_que_falla_unar(tmp_path, monkeypatch):
+    from zascarr.utils import lector_rar
+
+    falso, pagina, ruta = _falsos_para_conversion(tmp_path, monkeypatch)
+    falso.bsdtar_contenido({"01.jpg": pagina})
+    falso.modo(unar="falla_indices", bsdtar="ok")
+    destino = tmp_path / "AIDP 18.cbz"
+    construccion = construir_cbz(ruta, destino, lector=lector_rar)
+    assert [m.nombre for m in construccion.manifiesto] == ["00.jpg", "01.jpg", "02.jpg"]
+    assert all(m.sha256 == hashlib.sha256(pagina).hexdigest() for m in construccion.manifiesto)
+    with zipfile.ZipFile(destino) as zf:
+        assert [zf.read(n) for n in zf.namelist()] == [pagina] * 3
+    llamadas = falso.llamadas_de("bsdtar")
+    assert len(llamadas) == 1 and llamadas[0].endswith("-- 01.jpg"), llamadas
+    assert len(falso.llamadas_de("unar")) == 3
+
+
+def test_conversion_a_cbz_se_bloquea_si_fallan_los_dos_lectores(tmp_path, monkeypatch):
+    from zascarr.utils import lector_rar
+
+    falso, _pagina, ruta = _falsos_para_conversion(tmp_path, monkeypatch)
+    falso.modo(unar="falla_indices", bsdtar="rc1")
+    original = ruta.read_bytes()
+    with pytest.raises(ConversionBloqueadaError) as exc:
+        construir_cbz(ruta, tmp_path / "x.cbz", lector=lector_rar)
+    assert exc.value.motivo is MotivoConversion.ILEGIBLE
+    assert ruta.read_bytes() == original                         # el original no se toca
+    assert len(falso.llamadas_de("bsdtar")) == 1

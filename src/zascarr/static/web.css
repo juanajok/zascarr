@@ -830,7 +830,7 @@ p.empty:has(+ #wishlist-list:not(:empty)) { display: none; }
 /* Cola/progreso de Deseados (benchmark 2026-11-16): una fila por descarga,
    con barra nativa y texto; refresco htmx desde la propia página. */
 .wishlist-progreso { margin-top: var(--space-3); }
-.wishlist-progreso-lista { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: 6px; }
+.wishlist-progreso-lista { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: var(--space-1); }
 .wishlist-progreso-fila { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 .wishlist-progreso-titulo { flex: 1 1 12rem; font-weight: 600; }
 .wishlist-progreso progress { width: 9rem; max-width: 100%; height: 10px; }
@@ -1437,6 +1437,35 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
 .estado-check-row:last-child { border-bottom: none; }
 .estado-check-name { flex: 1; font-weight: 700; }
 .estado-check-status { color: var(--ink-soft); font-size: var(--text-didascalia); }
+
+/* Versión y actualización (#443, especificacion-ops4-progreso.md P-1…P-4, PR-2…PR-9). */
+.bloque-version { margin-bottom: var(--space-5); }
+.bloque-version #actualizacion { margin-top: var(--space-3); }
+.form-actualizar {
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2);
+  margin: var(--space-2) 0;
+}
+.form-actualizar input[type="password"] { width: 100%; max-width: 24rem; }
+.form-actualizar-confirmar { display: flex; align-items: center; gap: var(--space-2); }
+.form-actualizar button { margin-top: var(--space-2); }
+.actualizar-de-todos-modos > summary { cursor: pointer; font-weight: 700; }
+.actualizacion-progreso { margin: var(--space-2) 0; }
+.actualizacion-progreso [hidden] { display: none; }
+.pasos { list-style: none; margin: var(--space-2) 0; padding: 0; display: grid; gap: var(--space-1); }
+.paso {
+  display: flex; align-items: center; gap: var(--space-2);
+  padding: var(--space-1) var(--space-3); border-left: var(--border-control) solid transparent;
+}
+.paso-hecho { color: var(--ok-t); }
+.paso-actual {
+  font-weight: 700; color: var(--ink); border-left-color: var(--ink);
+  background: var(--paper-2); animation: paso-latido 1.8s ease-in-out infinite;
+}
+.paso-pendiente { color: var(--ink-soft); }
+.paso-marca { display: inline-flex; width: 1em; height: 1em; }
+.paso-marca svg { width: 100%; height: 100%; }
+@keyframes paso-latido { 50% { background: var(--paper); } }
+@media (prefers-reduced-motion: reduce) { .paso-actual { animation: none !important; } }
 
 /* §6.3: tabla de cortesía con las fuentes; «Apagada» en gris, nunca como fallo. */
 .cortesia-card { overflow-x: auto; }
@@ -2384,7 +2413,7 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
 /* BL-INF/#132-b: inventario de decisiones reutilizables. */
 .decisiones-filtros { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 14px 0 18px; }
 .decisiones-filtros label { display: grid; gap: var(--space-1); font-weight: 600; }
-.decisiones-check { display: flex; align-items: center; gap: 6px; }
+.decisiones-check { display: flex; align-items: center; gap: var(--space-1); }
 .decisiones-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
 .decision-card { border: var(--border-panel) solid var(--ink); border-radius: var(--radius-panel); background: var(--paper); padding: var(--space-3) 14px; }
 .decision-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin: 6px 0; }
@@ -2640,9 +2669,9 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
   .barra-panel-cerrar { width: 100%; }
 }
 @media (max-width: 480px) {
-  .barra-biblioteca { padding: var(--space-2); gap: 6px; }
+  .barra-biblioteca { padding: var(--space-2); gap: var(--space-1); }
   .contador-resumen { display: none; }
-  .barra-acciones { gap: 6px; }
+  .barra-acciones { gap: var(--space-1); }
   .barra-panel { order: 1; }
   .barra-orden { order: 2; }
   .barra-contador { display: inline-flex; order: 4; }
@@ -3022,6 +3051,15 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
   width: 100%; max-height: 100%; will-change: transform; }
 .lector-paginas[hidden] { display: none; }
 .lector[data-sentido="rtl"] .lector-paginas { flex-direction: row-reverse; }
+/* BL-LECUX14: sombra de pliegue entre las dos páginas de «Doble». Las páginas se tocan y un
+   degradado suave, de la altura de la página (`--alto-pliegue`, lo fija el lector), marca el lomo. */
+.lector-paginas { position: relative; }
+[data-visibles="2"] .lector-paginas { gap: 0; }
+[data-visibles="2"] .lector-paginas::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 48px;
+  height: var(--alto-pliegue, 0px); transform: translate(-50%, -50%); pointer-events: none;
+  background: linear-gradient(to right, transparent, rgba(0, 0, 0, .18) 50%, transparent);
+}
 .lector[data-modo="ancho"] .lector-pagina {
   max-width: 100%; max-height: calc(100vh - 22rem); max-height: calc(100dvh - 22rem); }
 .lector[data-modo="pantalla"] .lector-pagina {
@@ -3039,6 +3077,10 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
 .lector-menu-titulo { margin: 0; font-weight: 700; }
 .lector-modos { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .lector-modos .btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+/* BL-LECUX10: «Ir a la página» en Opciones; el campo cabe cinco cifras y la ayuda va debajo. */
+.lector-ir { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; }
+.lector-ir input { width: 6rem; min-height: 44px; font-variant-numeric: tabular-nums; }
+.lector-ir .caption { flex-basis: 100%; margin: 0; }
 @media (max-width: 480px) {
   .lector { padding-bottom: 1rem; }
   .lector .lector-pagina,
@@ -3205,9 +3247,21 @@ body:has(.lector-escena) .skip { display: none; }
   align-items: center; justify-content: center; gap: 4px;
 }
 .lector-escena .lector-pagina { max-width: 100%; max-height: 100vh; max-height: 100dvh; width: auto; height: auto; }
-.lector-escena[data-modo="ancho"] .lector-pagina { max-width: 100%; max-height: 100vh; max-height: 100dvh; }
 .lector-escena[data-modo="pantalla"] .lector-pagina { max-width: 100%; max-height: 100vh; max-height: 100dvh; }
 .lector-escena[data-modo="doble"] .lector-pagina { max-width: 49%; max-height: 100vh; max-height: 100dvh; }
+.lector-escena .lector-pagina[hidden] { display: none; }
+/* BL-LECUX15: «Ajustar al ancho». Se desplaza la zona de páginas y no el lienzo, para que las
+   flechas no se vayan con la página. `margin-block: auto` centra una apaisada baja y deja pegada
+   arriba la que no cabe (centrar con `align-items` dejaría su principio inalcanzable). */
+.lector-escena[data-modo="ancho"] .lector-paginas {
+  align-items: flex-start; overflow-x: hidden; overflow-y: auto;
+  overscroll-behavior: contain; touch-action: pan-y pinch-zoom;
+}
+.lector-escena[data-modo="ancho"] .lector-pagina {
+  flex: 0 0 auto; width: 100%; max-width: 100%; height: auto; max-height: none; margin-block: auto;
+}
+/* Deja libre la barra de desplazamiento. */
+.lector-escena[data-modo="ancho"] .lector-flecha-siguiente { right: calc(var(--space-2) + 16px); }
 /* El lienzo declara `display: flex` y `position: absolute`: sin esta regla, el atributo `hidden`
    (que el JS pone al abrir la página de fin) no lo ocultaría ni lo sacaría del árbol de foco. */
 .lector-lienzo[hidden] { display: none; }
@@ -3349,6 +3403,11 @@ body:has(.lector-escena) .skip { display: none; }
 .formulario-listas input, .formulario-listas textarea, .formulario-listas select { width: 100%; min-height: 44px; padding: var(--space-1) var(--space-2); box-sizing: border-box; }
 .formulario-listas textarea { min-height: 88px; resize: vertical; }
 .formulario-listas .btn { min-height: 44px; justify-self: start; }
+/* BL-BIB6: filas de la vista previa de un CBL; casillas y radios con objetivo de 44 px. */
+.cbl-fila { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; }
+.formulario-listas .cbl-fila input { width: auto; min-height: 0; }
+.importar-cbl li { margin-bottom: var(--space-2); }
+.cbl-dudoso { margin: 0 0 var(--space-3); }
 .anadir-a-lista > summary { min-height: 44px; display: inline-flex; align-items: center; }
 .form-lista-opciones { display: grid; gap: var(--space-2); align-items: start; }
 .form-lista-opciones label { display: block; font-weight: 700; }
@@ -3364,6 +3423,7 @@ body:has(.lector-escena) .skip { display: none; }
   .pagina-error::after { display: none; }
   .portada-c, .portada-m, .portada-y { background: var(--paper-2); color: var(--ink); }
   .pagina-error h1 { text-shadow: none; }
+  [data-visibles="2"] .lector-paginas::after { display: none; }
   /* El velo del lector es decorativo: quien pide más contraste recibe papel opaco. */
   .lector-asa, .lector-asa-texto { background: var(--paper); }
 }

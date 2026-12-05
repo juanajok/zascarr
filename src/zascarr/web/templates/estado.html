@@ -3,6 +3,26 @@
 {% block content %}
 <h1>Estado</h1>
 <p class="subtitle">Cómo están las piezas de las que depende ZascArr. Se actualiza sola cada 10 segundos.</p>
+<div class="pending-card estado-summary">
+  <div id="summary-dot" class="estado-dot estado-neutral"></div>
+  <div>
+    <div id="summary-label" class="estado-summary-label">Comprobando…</div>
+    <div id="summary-detail" class="estado-summary-detail"></div>
+  </div>
+</div>
+
+{#- P-1…P-5 (especificacion-ops4-progreso.md): versión y actualización, un solo bloque tras el resumen.
+    Dos `section`: la de versión nunca lleva acciones (puerta de #443 A). -#}
+{% macro formulario_actualizar(texto_boton) -%}
+  <form method="post" action="/ui/actualizar" class="form-actualizar">
+    <p>Se comprobará tu contraseña actual y se pedirá al equipo donde corre ZascArr que prepare la actualización. No se instala nada hasta que el equipo la acepte.</p>
+    <label for="actualizacion-contrasena">Contraseña actual</label>
+    <input id="actualizacion-contrasena" type="password" name="contrasena" required maxlength="512" autocomplete="current-password">
+    <label class="form-actualizar-confirmar"><input type="checkbox" name="entiendo" value="si" required> Entiendo que la actualización modificará el código y la base de datos.</label>
+    <button type="submit">{{ texto_boton }}</button>
+  </form>
+{%- endmacro %}
+<div class="bloque-version">
 <section id="version" aria-labelledby="version-titulo">
   <h2 id="version-titulo" class="seccion titulo-frase">Versión de ZascArr</h2>
   <div id="version-aviso" aria-live="polite">
@@ -11,32 +31,38 @@
 </section>
 
 <section id="actualizacion" aria-labelledby="actualizacion-titulo">
-  <h2 id="actualizacion-titulo" class="seccion">Actualizar ZascArr</h2>
-  {% if actualizacion_habilitada and auth_activo() %}
-  <form method="post" action="/ui/actualizar">
-    <p>Se comprobará tu contraseña actual y se pedirá al host que prepare la actualización. No se instala nada hasta que el host la acepte.</p>
-    <label for="actualizacion-contrasena">Contraseña actual</label>
-    <input id="actualizacion-contrasena" type="password" name="contrasena" required maxlength="512" autocomplete="current-password">
-    <label><input type="checkbox" name="entiendo" value="si" required> Entiendo que la actualización modificará el código y la base de datos.</label>
-    <button type="submit">Actualizar ZascArr</button>
-  </form>
-  {% elif actualizacion_habilitada %}
-  {% call ui.aviso("warn") %}
-    Para actualizar hace falta la contraseña de la app. <a href="/ui/ajustes">Actívala en Ajustes → Seguridad</a>.
-  {% endcall %}
+  <h3 id="actualizacion-titulo" class="titulo-frase">Actualizar ZascArr</h3>
+  {% if actualizacion_habilitada %}
+    {% if actualizacion and actualizacion.activa %}
+      {% with vista = actualizacion, desde_sondeo = False %}{% include "_actualizacion_progreso.html" %}{% endwith %}
+    {% else %}
+      {% if auth_activo() %}
+        {% if aviso_version == "disponible" %}
+          {{ formulario_actualizar("Actualizar a la versión nueva") }}
+        {% else %}
+          <details class="actualizar-de-todos-modos">
+            <summary>Actualizar de todos modos</summary>
+            <p>No hay nada nuevo que instalar: se rehará y reiniciará ZascArr igualmente.</p>
+            {{ formulario_actualizar("Actualizar ZascArr") }}
+          </details>
+        {% endif %}
+      {% else %}
+        {% call ui.aviso("warn") %}
+          Para actualizar hace falta la contraseña de la app. <a href="/ui/ajustes">Actívala en Ajustes → Seguridad</a>.
+        {% endcall %}
+      {% endif %}
+      {% if actualizacion %}
+        {% with vista = actualizacion, desde_sondeo = False %}{% include "_actualizacion_progreso.html" %}{% endwith %}
+      {% endif %}
+    {% endif %}
   {% else %}
   <p id="actualizacion-no-disponible">La actualización desde esta página no está disponible. No se instalará nada.</p>
   <button type="button" disabled aria-describedby="actualizacion-no-disponible">Actualizar ZascArr</button>
   {% endif %}
 </section>
-
-<div class="pending-card estado-summary">
-  <div id="summary-dot" class="estado-dot estado-neutral"></div>
-  <div>
-    <div id="summary-label" class="estado-summary-label">Comprobando…</div>
-    <div id="summary-detail" class="estado-summary-detail"></div>
-  </div>
 </div>
+<!-- /bloque-version -->
+{% if actualizacion_habilitada %}<p id="actualizacion-anuncio" class="sr" role="status" aria-live="polite"></p>{% endif %}
 
 <section id="cobertura" class="cobertura" aria-labelledby="cobertura-titulo">
   <h2 id="cobertura-titulo" class="seccion titulo-frase">Qué información tengo</h2>
@@ -238,6 +264,13 @@
   };
 
   function renderHealth(data) {
+    // PR-5: durante una actualización la app se reinicia; que no responda es lo esperado.
+    if ((!data || data.status === "unreachable") && window.zascarrActualizando && window.zascarrActualizando()) {
+      document.getElementById("summary-dot").className = "estado-dot estado-neutral";
+      document.getElementById("summary-label").textContent = "Actualizando…";
+      document.getElementById("summary-detail").textContent = "";
+      return;
+    }
     const meta = SUMMARY_META[data && data.status] || SUMMARY_META.unreachable;
     document.getElementById("summary-dot").className = "estado-dot estado-" + meta.level;
     document.getElementById("summary-label").textContent = meta.label;
@@ -344,4 +377,57 @@
   pollVersion();
   setInterval(pollVersion, POLL_INTERVAL_MS);
 </script>
+{% if actualizacion_habilitada %}
+<script>
+  // Panel de progreso de la actualización (especificacion-ops4-progreso.md, PR-5 y PR-9).
+  (() => {
+    const REINICIO = "ZascArr se está reiniciando. Esta página volverá sola en unos segundos.";
+    const FASES_REINICIO = new Set(["migracion", "arranque"]);
+    const panel = () => document.getElementById("actualizacion-progreso");
+    const activo = () => { const p = panel(); return !!p && p.dataset.activa === "si"; };
+    window.zascarrActualizando = activo;
+
+    // Solo se anuncia el cambio de paso: el nodo vivo no se reescribe si el texto no cambia.
+    function anunciar() {
+      const p = panel();
+      if (!p || !activo()) return;
+      const actual = p.querySelector(".paso-actual");
+      const nombre = actual ? actual.textContent.trim() : "";
+      const vivo = document.getElementById("actualizacion-anuncio");
+      if (!vivo || !nombre) return;
+      const texto = "Paso actual: " + nombre;
+      if (vivo.textContent !== texto) vivo.textContent = texto;
+    }
+
+    function avisarReinicio() {
+      const p = panel();
+      if (!activo() || !FASES_REINICIO.has(p.dataset.paso)) return;
+      const aviso = document.getElementById("actualizacion-progreso-aviso");
+      if (!aviso) return;
+      if (aviso.textContent !== REINICIO) aviso.textContent = REINICIO;
+      aviso.hidden = false;
+    }
+
+    document.addEventListener("htmx:after:swap", anunciar);
+    // Sin conexión (la app se está reiniciando): el panel se queda y el sondeo sigue.
+    document.addEventListener("htmx:error", (evento) => {
+      if (evento.target === panel()) avisarReinicio();
+    });
+    // htmx 4 pinta también los 4xx/5xx: nunca dentro del panel.
+    document.addEventListener("htmx:before:swap", (evento) => {
+      const ctx = evento.detail && evento.detail.ctx;
+      if (!ctx || ctx.sourceElement !== panel()) return;
+      if (ctx.response && ctx.response.status >= 400) {
+        evento.preventDefault();
+        avisarReinicio();
+      }
+    });
+    document.addEventListener("click", (evento) => {
+      const objetivo = evento.target;
+      if (objetivo && objetivo.closest && objetivo.closest("[data-recargar]")) window.location.reload();
+    });
+    anunciar();
+  })();
+</script>
+{% endif %}
 {% endblock %}

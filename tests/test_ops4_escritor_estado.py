@@ -26,6 +26,7 @@ from deploy.ops.escritor_estado_actualizar_ops4 import (
     estado_inicial,
     leer_estado_estricto,
     propietario_servicio,
+    publicar_terminal_condicional,
     publicar_transicion,
     validar_estado,
 )
@@ -52,6 +53,33 @@ def _leer(ruta):
 
 
 # ── Publicación atómica ─────────────────────────────────────────────────────
+
+
+def test_hecha_no_admite_codigo_reconciliada() -> None:
+    inicial = estado_inicial(ID, AHORA)
+    assert calcular_transicion(
+        inicial, "hecha", ahora=AHORA + 1, fase="fin",
+        codigo="reconciliada",
+    ) is None
+    assert calcular_transicion(
+        inicial, "incierta", ahora=AHORA + 1, fase="fin",
+        codigo="reconciliada",
+    ) is not None
+
+
+def test_cerrojo_ocupado_no_bloquea_indefinidamente(tmp_path, monkeypatch) -> None:
+    import time as reloj
+
+    def ocupado(_fd, _operacion):
+        raise BlockingIOError
+
+    monkeypatch.setattr("deploy.ops.escritor_estado_actualizar_ops4.fcntl.flock", ocupado)
+    inicio = reloj.monotonic()
+    assert escribir_estado(
+        tmp_path / "estado.json", {"schema": 1, "id": ID, "estado": "aceptada",
+                                   "inicio_epoch": AHORA, "actualizado_epoch": AHORA},
+    ) is ResultadoEscritura.INCIERTO
+    assert reloj.monotonic() - inicio < 2.0
 
 
 def test_publica_json_canonico(tmp_path) -> None:
@@ -383,6 +411,54 @@ def _cerrar_terminal(ruta) -> None:
             fase="fin", codigo=CODIGO_EXITO,
         ) is ResultadoEscritura.OK:
             return
+
+
+def test_publicar_terminal_condicional_solo_con_la_instantanea_exacta(tmp_path) -> None:
+    ruta = tmp_path / "estado.json"
+    observado = estado_inicial(ID, AHORA)
+    assert escribir_estado(ruta, observado) is ResultadoEscritura.OK
+    assert publicar_terminal_condicional(
+        ruta, observado, ahora=AHORA + 10, id_=ID, inicio_epoch=AHORA,
+        estado="incierta", codigo="reconciliada",
+    ) is ResultadoEscritura.OK
+    datos = _leer(ruta)
+    assert (datos["estado"], datos["fase"], datos["resultado"], datos["codigo"]) == (
+        "incierta", "fin", "incierta", "reconciliada",
+    )
+    assert datos["actualizado_epoch"] == AHORA + 10
+
+
+def test_publicar_terminal_condicional_no_pisa_si_cambio_el_estado(tmp_path) -> None:
+    ruta = tmp_path / "estado.json"
+    observado = estado_inicial(ID, AHORA)
+    assert escribir_estado(ruta, observado) is ResultadoEscritura.OK
+    assert publicar_transicion(
+        ruta, "en_curso", ahora=AHORA + 1, fase="git",
+    ) is ResultadoEscritura.OK
+    antes = ruta.read_bytes()
+    assert publicar_terminal_condicional(
+        ruta, observado, ahora=AHORA + 10, id_=ID, inicio_epoch=AHORA,
+        estado="incierta", codigo="reconciliada",
+    ) is ResultadoEscritura.INVALIDO
+    assert ruta.read_bytes() == antes
+
+
+def test_publicar_terminal_condicional_rechaza_hecha_y_codigo_ajeno(tmp_path) -> None:
+    ruta = tmp_path / "estado.json"
+    observado = estado_inicial(ID, AHORA)
+    assert escribir_estado(ruta, observado) is ResultadoEscritura.OK
+    base = {"id_": ID, "inicio_epoch": AHORA}
+    for cambios in (
+        {"estado": "hecha", "codigo": "reconciliada"},
+        {"estado": "fallida", "codigo": "otro"},
+        {"estado": "incierta", "codigo": "reconciliada", "id_": "b" * 32},
+        {"estado": "incierta", "codigo": "reconciliada", "inicio_epoch": AHORA + 1},
+    ):
+        kwargs = {**base, **cambios}
+        assert publicar_terminal_condicional(
+            ruta, observado, ahora=AHORA + 10, **kwargs,
+        ) is ResultadoEscritura.INVALIDO
+    assert _leer(ruta)["estado"] == "aceptada"
 
 
 def test_publicacion_concurrente_no_pierde_terminal(tmp_path) -> None:

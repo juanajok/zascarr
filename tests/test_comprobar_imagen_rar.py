@@ -6,6 +6,8 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 
+import pytest
+
 RUTA = Path(__file__).resolve().parents[1] / "scripts" / "comprobar_imagen_rar.py"
 spec = importlib.util.spec_from_file_location("comprobar_imagen_rar", RUTA)
 comprobar = importlib.util.module_from_spec(spec)
@@ -42,4 +44,24 @@ def test_las_listas_cubren_lo_que_pide_la_condicion():
     assert set(comprobar.HERRAMIENTAS_QUE_NO_DEBEN_ESTAR) >= {
         "gnutls-cli", "gnutls-serv", "certtool", "make", "patch", "dpkg-buildpackage",
         "dpkg-shlibdeps", "dot", "as", "ld", "ar", "corelist", "cpan", "prove", "perlbug"}
-    assert set(comprobar.HERRAMIENTAS_QUE_DEBEN_ESTAR) == {"dpkg-architecture", "perl", "dpkg", "lsar", "unar"}
+    # BL-LEC6 (ADR 0028): `bsdtar` es opcional al ejecutar, pero la imagen de producción DEBE traerlo.
+    assert set(comprobar.HERRAMIENTAS_QUE_DEBEN_ESTAR) == {"dpkg-architecture", "perl", "dpkg", "lsar", "unar", "bsdtar"}
+
+
+# ── BL-LEC7 (R4, D2 del ADR 0029): libarchive de forky, versión MÍNIMA, no exacta ──────────────────
+@pytest.mark.parametrize("version", ["3.8.11-1", "3.8.11-2", "3.8.12-1", "3.9.0-1", "4.0.0-1~exp1"])
+def test_libarchive_en_la_version_minima_o_mayor_pasa(version):
+    assert comprobar.problemas_de_libarchive({"libarchive-tools": version, "libarchive13t64": version}) == []
+
+
+@pytest.mark.parametrize("version", ["3.7.4-4+deb13u1", "3.8.10-1", "3.8.11-1~bpo13+1", "3.8.11~rc1-1", None])
+def test_libarchive_menor_que_la_minima_es_rojo(version):
+    """Incluye la de trixie (CVE-2026-14164 abierta) y el paquete ausente."""
+    for paquete in ("libarchive-tools", "libarchive13t64"):
+        versiones = {"libarchive-tools": "3.8.11-1", "libarchive13t64": "3.8.11-1"}
+        if version is None:
+            del versiones[paquete]
+        else:
+            versiones[paquete] = version
+        problemas = comprobar.problemas_de_libarchive(versiones)
+        assert any(paquete in p for p in problemas), (paquete, version)

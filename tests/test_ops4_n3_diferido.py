@@ -6,8 +6,8 @@ import time
 
 from deploy.ops.escritor_estado_actualizar_ops4 import (
     ResultadoLectura,
-    escribir_estado,
     leer_estado_estricto,
+    publicar_inicial_condicional,
 )
 from deploy.ops.registro_repeticiones_ops4 import reclamar_intento
 from deploy.ops.zascarr_actualizar_aux import procesar
@@ -47,7 +47,7 @@ def test_entrada_diferida_usa_reserva_original_despues_de_timeout(tmp_path):
             admitir=lambda: "admision", liberar=lambda _admision: None,
             leer_estado=leer,
             crear_intento=lambda intento: reclamar_intento(intento, directorio_fd=fd),
-            escribir=lambda datos: escribir_estado(ruta, datos),
+            escribir=lambda datos, esperado: publicar_inicial_condicional(ruta, datos, esperado),
             reclamar_consumo=lambda _id: True, esperar=lambda _id: "sin",
         )
 

@@ -19,7 +19,8 @@ import sys
 import xml.etree.ElementTree as ET
 
 FICHERO = "test_lector_rar_real"
-#: 3 + 3 + 1 (xfail estricto) + 1 + 1 + 7 hostiles + 1 del enlace (ver el fichero). Bajarlo es una decisión consciente.
+#: 3 + 3 + 1 + 1 + 7 hostiles + 1 del enlace (ver el fichero), más las de BL-LEC6 (RAR 5 sólido, RAR 4 sólido,
+#: comodines y 7 hostiles por el segundo lector). Bajarlo es una decisión consciente.
 MINIMO_DE_PRUEBAS = 17
 #: Versión y flag que exige la imagen de producción desde #528/#530.
 VERSION_EXIGIDA = "1.10.8"
@@ -38,7 +39,7 @@ def motivos(ruta: str, minimo: int = MINIMO_DE_PRUEBAS) -> list[str]:
     if len(casos) < minimo:
         out.append(f"solo {len(casos)} pruebas de RAR real en el informe (mínimo {minimo})")
     if saltadas:
-        out.append(f"{len(saltadas)} pruebas de RAR real saltadas (¿falta `unar` o un fixture?)")
+        out.append(f"{len(saltadas)} pruebas de RAR real saltadas (¿falta `unar`, `bsdtar` o un fixture?)")
     if rotas:
         out.append(f"{len(rotas)} pruebas de RAR real con fallo o error")
     return out
@@ -63,6 +64,10 @@ def problemas_de_la_herramienta() -> list[str]:
     lsar = shutil.which("lsar")
     if lsar is not None and FLAG_SOLIDOS not in _salida(lsar, "--help"):
         out.append(f"lsar no conoce {FLAG_SOLIDOS}")
+    # BL-LEC6 (ADR 0028): el segundo lector. La imagen exige 3.7.4 (`comprobar_imagen_rar.py`); aquí basta con
+    # que esté, para que sus pruebas de RAR real se ejecuten en vez de saltarse.
+    if shutil.which("bsdtar") is None:
+        out.append("falta bsdtar en el PATH (segundo lector de RAR, paquete libarchive-tools)")
     return out
 
 
@@ -75,7 +80,7 @@ def main(argv: list[str] | None = None) -> int:
     for p in problemas:
         print(f"::error::{p}", file=sys.stderr)
     if not problemas:
-        print("Las pruebas de RAR real se ejecutaron con unar/lsar 1.10.8 y el flag (ninguna saltada).")
+        print("Las pruebas de RAR real se ejecutaron con unar/lsar 1.10.8, el flag y bsdtar (ninguna saltada).")
     return 1 if problemas else 0
 
 
