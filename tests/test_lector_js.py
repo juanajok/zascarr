@@ -2127,5 +2127,5 @@ def test_ancho_con_zoom_como_hoy(tmp_path):
 def test_ancho_ayuda_explica_el_desplazamiento():
     """CA-16: «Cómo leer» dice cómo se baja por la página en «Ajustar al ancho»."""
     texto = " ".join(PLANTILLA.read_text(encoding="utf-8").split())
-    assert ("En «Ajustar al ancho», baja por la página con la rueda, el dedo o las flechas arriba y "
-            "abajo; el espacio avanza por la página y, al llegar abajo, pasa a la siguiente.") in texto
+    assert ("En «Ajustar al ancho», recorre la página con la rueda, el dedo o las teclas <kbd>↑</kbd> y "
+            "<kbd>↓</kbd>; el espacio avanza por la página y, al llegar al final, pasa a la siguiente.") in texto

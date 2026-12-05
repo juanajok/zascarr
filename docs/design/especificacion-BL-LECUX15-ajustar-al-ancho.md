@@ -83,8 +83,12 @@ imagen ampliada, no la página. Al volver a 1× se está en la misma posición.
 
 ### 2.7 Texto
 
-«Cómo leer» añade: «En «Ajustar al ancho», baja por la página con la rueda, el dedo o las
-flechas arriba y abajo; el espacio avanza por la página y, al llegar abajo, pasa a la siguiente.»
+«Cómo leer» añade: «En «Ajustar al ancho», recorre la página con la rueda, el dedo o las teclas
+↑ y ↓; el espacio avanza por la página y, al llegar al final, pasa a la siguiente.»
+
+> **Cambio tras la aprobación (2026-12-05):** el texto aprobado decía «flechas arriba y abajo» y
+> «al llegar abajo», que incumple la regla «Sin indicaciones de posición» del sistema de diseño
+> (`test_g2_sin_indicaciones_de_posicion_en_lo_que_se_ve`). Mismo contenido, otras palabras.
 
 ## 3. Requisitos (EARS)
 
