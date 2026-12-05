@@ -1,6 +1,6 @@
 # Especificación — «Actualizar ZascArr» en Estado: revisión de UI/UX y progreso visible (#443)
 
-> **Estado: BORRADOR para aprobación del PO.** No hay código. Nace de la primera
+> **Estado: aprobada por el PO el 2026-12-05** («Sí, apruébala»). Nace de la primera
 > actualización real desde la interfaz en la Pi (2026-12-05, dos intentos `hecha`)
 > y de la petición del PO: «dale una vuelta seria de UI/UX a cómo queda Estado y
 > algo que indique el progreso de la actualización».
