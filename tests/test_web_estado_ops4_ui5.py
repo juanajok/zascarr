@@ -90,7 +90,7 @@ def test_pagina_estado_sin_host(cliente, tmp_path, monkeypatch) -> None:  # UI5-
     _parchear(monkeypatch, habilitada=True, ruta=str(ruta))
     respuesta = cliente.get("/estado")
     assert respuesta.status_code == 200
-    assert "esperando al equipo" in respuesta.text
+    assert "paso-actual" in respuesta.text and "Preparando" in respuesta.text  # PR-2
     assert not _HOST.search(_visible(respuesta.text))
 
 
