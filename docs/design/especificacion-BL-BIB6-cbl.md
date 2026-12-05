@@ -13,6 +13,10 @@
 > `.caption` para notas en bloque).
 > **R2, aprobada por el PO el 2026-12-04:** el texto de un repetido pasa a «Repetido: ya aparece
 > antes en el fichero.» (la regla de textos G2 no admite indicaciones de posición como «arriba»).
+> **R3, aprobada por el PO el 2026-12-05** (hallazgo CX1 del benchmark de Codex): en N3–N5, si la
+> entrada y el número tienen identificador de Comic Vine (de número o de serie) y **no coinciden**,
+> un candidato único deja de ser «encontrado» y pasa a **«por confirmar»**, con «Ninguno» elegido y
+> la nota «Mismo nombre y número, pero en Comic Vine figura como otro.» No se descarta (R-12, CA-22).
 > **Base contrastada:** `origin/main` `99e550d5` (2026-12-03), rama `feat/bib6-cbl`.
 > **Tarjeta:** [#1385](https://github.com/juanajok/zascarr/issues/1385). **Origen:** idea B2 de
 > [`benchmark-yacreader-2026-12-02.md`](benchmark-yacreader-2026-12-02.md) §3.1, §3.2 y §6.
@@ -169,6 +173,9 @@ el primer nivel que da **al menos un** número decide y los siguientes no se mir
 - **Guarda de N4/N5:** una serie **con año o volumen conocido y distinto** del fichero no casa por
   nombre. «Aquaman (1986) #1» no se casa con tu «Aquaman (2011) #1». Es la misma idea que
   BL-MATCH1 (el matcher no enlaza un archivo que declare otro volumen).
+- **Identificador que contradice (R3):** en N3–N5, un identificador de Comic Vine presente en los
+  dos lados y distinto (`cv_numero` o `cv_serie`) hace que la entrada quede **por confirmar** aunque
+  haya un solo candidato. Si falta en un lado, no contradice.
 - **Resultado por entrada:**
   - un único número en el nivel decisivo → **encontrado** (se añade si la persona no lo desmarca);
   - dos o más → **por confirmar**: se muestran **hasta 5** (orden: `start_year`, título, `volume`),
@@ -295,6 +302,8 @@ Ningún error muestra la excepción del parser, la línea ni el contenido del fi
   de la lista, que el propio importador vuelve a leer como «encontrados».
 - **R-11** Ningún valor del fichero ni de la BD rompe el XML exportado ni la cabecera
   `Content-Disposition`.
+- **R-12** SI el único candidato por nombre tiene un identificador de Comic Vine distinto del de la
+  entrada, ENTONCES no irá marcado: quedará «por confirmar» y se dirá por qué.
 
 ## 4. Criterios de aceptación
 
@@ -321,6 +330,7 @@ Ningún error muestra la excepción del parser, la línea ni el contenido del fi
 | CA-19 | Una lista exportada | Se vuelve a importar | Todos encontrados, mismo orden |
 | CA-20 | Las plantillas | Se pintan | Textos de §2.4, un solo `.primary`, `label` en el fichero, `fieldset`/`legend` en cada «por confirmar», texto ≥ 14 px |
 | CA-21 | Regresión | Suite de listas (#1080) | Verde |
+| CA-22 | Entrada con ID de número 111 (o de serie 100) y tu único «Aquaman» #1 tiene 999 (o 555) | Se sube | Por confirmar, «Ninguno» elegido y la nota de R3; con el ID ausente en un lado o igual, como antes |
 
 ## 5. Pruebas
 
@@ -347,6 +357,9 @@ CBL **sintéticos** escritos en las propias pruebas (sin ficheros de terceros, �
 | `test_el_primer_nivel_con_resultado_decide` | `tests/test_listas_cbl_casacion.py` | R-4 |
 | `test_numero_con_ceros_casa_y_decimal_no` | `tests/test_listas_cbl_casacion.py` | CA-8 |
 | `test_repetido_solo_cuenta_la_primera_vez` | `tests/test_listas_cbl_casacion.py` | CA-12 |
+| `test_identificador_distinto_deja_por_confirmar` | `tests/test_listas_cbl_casacion.py` | CA-22 |
+| `test_identificador_ausente_o_igual_no_contradice` | `tests/test_listas_cbl_casacion.py` | CA-22 |
+| `test_vista_previa_explica_el_identificador_que_contradice` | `tests/test_web_listas_cbl.py` | CA-22 |
 | `test_casacion_hace_consultas_acotadas` (Postgres real) | `tests/test_listas_lectura_pg.py` | §2.3 |
 | `test_subir_cbl_muestra_vista_previa_sin_escribir` | `tests/test_web_listas_cbl.py` | CA-1, R-1 |
 | `test_subir_cbl_grande_da_error_legible` | `tests/test_web_listas_cbl.py` | CA-10 |
