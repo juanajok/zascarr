@@ -427,3 +427,20 @@ def _ejecutar_script_progreso(html: str, pasos: list[dict]) -> dict:
     )
     assert ejecucion.returncode == 0, ejecucion.stderr
     return json.loads(ejecucion.stdout)
+
+
+def test_script_del_progreso_solo_en_el_contenido(cliente, tmp_path, monkeypatch) -> None:  # regresión
+    """Visto en el navegador: el script acabó también dentro de <title> (se reemplazó cada endblock)."""
+    ruta = tmp_path / "estado.json"
+    _activa(ruta, "build")
+    _preparar(monkeypatch, ruta)
+    html = cliente.get("/estado").text
+    titulo = re.search(r"<title>(.*?)</title>", html, re.S).group(1)
+    assert "<script" not in titulo and "Panel de progreso" not in titulo
+    assert html.count("Panel de progreso de la actualización") == 1
+
+
+def test_aviso_oculto_del_panel_no_ocupa_sitio() -> None:  # regresión
+    """Visto en el navegador: `.caption` pisaba el atributo `hidden` y dejaba una caja vacía."""
+    css = (_RAIZ / "src/zascarr/static/web.css").read_text(encoding="utf-8")
+    assert re.search(r"\.actualizacion-progreso \[hidden\]\s*\{\s*display: none", css)
