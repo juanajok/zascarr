@@ -1,6 +1,6 @@
 # Especificación — después de restaurar, no acabar en «Algo ha fallado» (BL-OPS2, #443)
 
-> **Estado: BORRADOR para aprobación del PO.** Sale de la prueba controlada en la Pi del
+> **Estado: aprobada por el PO el 2026-12-05** («Sí, apruébala»). Sale de la prueba controlada en la Pi del
 > 2026-12-05 (evidencia en #443): la restauración terminó `hecha`, pero la persona acabó en
 > «Algo ha fallado». Lleva las condiciones de SecOps de ese mismo día. Sin código.
 
