@@ -22,7 +22,9 @@ from zascarr.core.comicinfo_write import MAX_COMICINFO_BYTES
 from zascarr.core.formato_contenedor import (
     IMAGE_EXTS,
     MAX_ENTRADAS,
+    VERSION_PAGINAS,
     EntradaNoLegible,
+    es_basura_de_sistema,
     firma_de,
     leer_acotado,
     motivo_fuera_de_limite,
@@ -244,8 +246,7 @@ def _listado(path: Path) -> list[zipfile.ZipInfo]:
         with zipfile.ZipFile(path) as zf:
             infos = [i for i in zf.infolist()
                      if not i.is_dir() and Path(i.filename).suffix.lower() in IMAGE_EXTS
-                     and Path(i.filename).name.lower() not in (
-                         "thumbs.db", ".ds_store", "desktop.ini", "comicinfo.xml")]
+                     and not es_basura_de_sistema(i.filename)]
     except (OSError, zipfile.BadZipFile, ValueError, NotImplementedError) as exc:
         raise ArchivoNoLegibleError("El archivo está dañado o incompleto.") from exc
     if len(infos) > MAX_ENTRADAS:
@@ -281,7 +282,7 @@ def _etag(f: File, n: int, path: Path) -> str:
             base = str(path.stat().st_mtime_ns)
         except OSError:
             base = hashlib.sha256(str(path).encode()).hexdigest()
-    return f'"{base}-{n}"'
+    return f'"{base}-{VERSION_PAGINAS}-{n}"'
 
 
 async def pagina(db: AsyncSession, file_id: UUID, n: int) -> RecursoPagina:
@@ -309,13 +310,16 @@ async def total_paginas(db: AsyncSession, file_id: UUID) -> int:
 
 
 async def _rellenar_page_count(db: AsyncSession, f: File, total: int) -> None:
-    """#1079: rellena `Issue.page_count` solo si falta y hay un único archivo.
+    """#1079: rellena `Issue.page_count` si falta y hay un único archivo.
 
-    Nunca pisa una cifra existente (fuente/ComicInfo) y no decide nada cuando
-    el número tiene varias ediciones con posibles totales distintos.
+    Nunca pisa una cifra de una fuente o de ComicInfo; la que puso el propio lector sí se corrige
+    (BL-LEC10). No decide nada cuando el número tiene varias ediciones con totales distintos.
     """
     issue = await db.get(Issue, f.issue_id)
-    if issue is None or issue.page_count is not None:
+    if issue is None or issue.page_count == total:
+        return
+    if issue.page_count is not None and (
+            (issue.metadata_ or {}).get("page_count_origen") != "lector"):
         return
     cuantos = (await db.execute(
         select(func.count()).select_from(File).where(

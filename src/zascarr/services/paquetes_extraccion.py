@@ -34,6 +34,7 @@ from zascarr.core.formato_contenedor import (
     MAX_ENTRADA_LEIDA,
     MAX_PIXELES_PORTADA,
     Firma,
+    es_basura_de_sistema,
     firma_de_bytes,
 )
 from zascarr.models import PaqueteEstado, PaqueteOperacion
@@ -390,7 +391,8 @@ def _verificar_contenido_fd(items: list[dict], temp: Path, temp_fd: int) -> None
                 try:
                     with _zip.ZipFile(os.fdopen(os.dup(fd_item), "rb")) as z:
                         imagen = next((n for n in z.namelist()
-                                       if Path(n).suffix.lower() in _EXTS_IMAGEN), None)
+                                       if Path(n).suffix.lower() in _EXTS_IMAGEN
+                                       and not es_basura_de_sistema(n)), None)
                         if imagen is None:
                             raise PaqueteExtraccionError("sin_imagen", "Un tebeo no tiene páginas.")
                         if z.getinfo(imagen).file_size > MAX_ENTRADA_LEIDA:
@@ -420,7 +422,8 @@ def _verificar_contenido_fd(items: list[dict], temp: Path, temp_fd: int) -> None
                                 "ilegible", "Un tebeo RAR extraído no se puede listar.") from exc
                         entrada = next((e for e in listado.entradas
                                         if not e.es_directorio and not e.cifrada
-                                        and Path(e.nombre).suffix.lower() in _EXTS_IMAGEN), None)
+                                        and Path(e.nombre).suffix.lower() in _EXTS_IMAGEN
+                                        and not es_basura_de_sistema(e.nombre)), None)
                         if entrada is None:
                             raise PaqueteExtraccionError(
                                 "sin_imagen", "Un tebeo no tiene páginas.")
