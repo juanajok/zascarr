@@ -139,6 +139,18 @@ def test_vista_previa_textos_y_accesibilidad(biblioteca):
     assert not re.search(r"\b(issue|match|token)\b", visible)
 
 
+def test_vista_previa_explica_el_identificador_que_contradice(biblioteca):
+    """CA-22, R-12 (R3)."""
+    uno = uuid4()
+    biblioteca.append(fila(uno, cv_numero=999))
+    t = subir(FakeSession(), cbl(libro(cv_numero=111))).text
+    assert "0 encontrados, 1 por confirmar" in t
+    assert "Mismo nombre y número, pero en Comic Vine figura como otro." in t
+    assert re.search(r'type="radio" name="issue_1" value="" checked', t)
+    assert f'type="radio" name="issue_1" value="{uno}">' in t
+    assert 'type="checkbox"' not in t.split("<main", 1)[1].split("</main>")[0]
+
+
 def test_subir_cbl_con_destino(biblioteca):
     """§2.4: con destino no hay radios de lista."""
     lista = ReadingList(id=uuid4(), name="Crisis")

@@ -1,6 +1,8 @@
 """BL-BIB6 §2.3: casación por niveles (función pura, sin BD)."""
 from __future__ import annotations
 
+import pytest
+
 from tests._cbl import cbl, libro
 from zascarr.core.cbl import leer_cbl
 from zascarr.core.matcher import normalize_title
@@ -105,3 +107,33 @@ def test_repetido_solo_cuenta_la_primera_vez():
     """CA-12, R-7."""
     uno, dos = resolver([fila("a")], libro(), libro())
     assert (uno.estado, dos.estado, ids(dos)) == (ENCONTRADO, REPETIDO, ["a"])
+
+
+@pytest.mark.parametrize("ids_entrada,ids_fila", [
+    ({"cv_numero": 111}, {"cv_numero": 999}),
+    ({"cv_serie": 100}, {"cv_serie": 555}),
+    ({"cv_serie": 100, "cv_numero": 111}, {"cv_serie": 100, "cv_numero": 999}),
+])
+@pytest.mark.parametrize("titulo,anio,nivel", [
+    ("Aquaman", 1986, 3), ("Aquaman", None, 4), ("Aqua man", None, 5),
+])
+def test_identificador_distinto_deja_por_confirmar(ids_entrada, ids_fila, titulo, anio, nivel):
+    """CA-22, R-12 (R3): el único candidato por nombre no va marcado si Comic Vine dice otro."""
+    [c] = resolver([fila("a", titulo, anio=anio, **ids_fila)], libro(volumen=1986, **ids_entrada))
+    assert (c.estado, c.nivel, ids(c), c.contradice) == (CONFIRMAR, nivel, ["a"], True)
+
+
+@pytest.mark.parametrize("ids_entrada,ids_fila", [
+    ({}, {"cv_numero": 999, "cv_serie": 555}),
+    ({"cv_numero": 111, "cv_serie": 100}, {}),
+    ({"cv_serie": 100}, {"cv_serie": 100, "cv_numero": 999}),
+    ({"cv_numero": 111}, {"cv_serie": 555}),
+])
+def test_identificador_ausente_o_igual_no_contradice(ids_entrada, ids_fila):
+    """CA-22: si falta en un lado o coincide, como antes."""
+    filas = [fila("a", anio=1986, **ids_fila)]
+    entrada = libro(volumen=1986, **ids_entrada)
+    [c] = resolver(filas, entrada)
+    esperado_nivel = 2 if ids_entrada.get("cv_serie") and ids_fila.get("cv_serie") == 100 else 3
+    assert (c.estado, c.nivel, c.contradice) == (ENCONTRADO, esperado_nivel, False)
+
