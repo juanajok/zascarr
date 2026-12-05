@@ -1,7 +1,8 @@
 # ADR 0031: Asistente de IA opcional, externo y que solo propone
 
-- Estado: **Propuesto** · 2026-12-05. Pendiente de decisión del PO y de dictamen de SecOps (toca exposición de datos, superficie de red y entrada no confiable).
-- Relacionado: épica BL-IA (#1297); [ADR 0004](0004-exposicion-de-red.md) (exposición de red), [ADR 0008](0008-catalogacion-explicita-y-propuestas-sin-ejecucion-silenciosa.md) (propuestas sin ejecución silenciosa), [ADR 0011](0011-retirar-redis.md) (sin servicios residentes extra), [ADR 0012](0012-credenciales-del-env.md) (credenciales), [ADR 0013](0013-fuentes-de-metadatos-apagadas-por-defecto.md) (integraciones apagadas por defecto), [ADR 0018](0018-cache-http-y-fuentes-externas-lectura.md); CLAUDE.md §1, §3.1, §3.2, §4, §5 y §14; `LEGAL.md`.
+- Estado: **Propuesto** · 2026-12-05. Decisiones del PO incorporadas el 2026-12-05 (ver «Decisiones del PO»). Pendiente del dictamen de SecOps sobre el SHA final (toca exposición de datos, superficie de red y entrada no confiable).
+- **Sustituye a la épica BL-IA (#1297)** (decisión del PO, 2026-12-05): la épica se reescribe a partir de este ADR.
+- Relacionado: [ADR 0004](0004-exposicion-de-red.md) (exposición de red), [ADR 0008](0008-catalogacion-explicita-y-propuestas-sin-ejecucion-silenciosa.md) (propuestas sin ejecución silenciosa), [ADR 0011](0011-retirar-redis.md) (sin servicios residentes extra), [ADR 0012](0012-credenciales-del-env.md) (credenciales), [ADR 0013](0013-fuentes-de-metadatos-apagadas-por-defecto.md) (integraciones apagadas por defecto), [ADR 0018](0018-cache-http-y-fuentes-externas-lectura.md); CLAUDE.md §1, §3.1, §3.2, §4, §5 y §14; `LEGAL.md`.
 
 ## Contexto
 
@@ -22,11 +23,13 @@ Antes de especificar ninguna historia hay que fijar las restricciones que cualqu
 
 2. **El núcleo no depende de ella.** Toda pantalla y operación existente funciona igual con la IA apagada, caída o sin presupuesto. Un fallo del proveedor se muestra como «Desactivado» o aviso en Estado, nunca bloquea (mismo criterio que el healthcheck observacional, §3.2).
 
-3. **Proveedor externo, sin modelo dentro del contenedor.** ZascArr solo actúa como cliente HTTP de un proveedor configurado por el usuario: una API compatible (en la nube) o un servidor local en **otra máquina** de su red (p. ej. Ollama). No se añade ningún modelo, runtime de inferencia ni base vectorial a la imagen. Ninguna dependencia nueva salvo que la especificación la justifique contra la stdlib y el cliente HTTP ya presente.
+3. **Proveedor externo, sin modelo dentro del contenedor.** ZascArr solo actúa como cliente HTTP de un proveedor configurado por el usuario: un proveedor **en la nube** (por API de pago por uso o con una suscripción) o un servidor local en **otra máquina** de su red (p. ej. Ollama). Una suscripción solo se admite si el proveedor ofrece con ella **acceso programático oficial** y sus condiciones permiten usarlo desde una aplicación de terceros; ZascArr no automatiza interfaces web ni reutiliza sesiones de navegador. Ningún proveedor viene preconfigurado. No se añade ningún modelo, runtime de inferencia ni base vectorial a la imagen. Ninguna dependencia nueva salvo que la especificación la justifique contra la stdlib y el cliente HTTP ya presente.
 
-4. **Qué datos salen, declarado y mínimo.**
-   - Cada función declara en su especificación los campos exactos que envía. Por defecto: título de serie, número, editorial, año, nombre de archivo **sin la ruta**. Nunca rutas completas, nombres de usuario, credenciales, direcciones de red ni el contenido de las páginas.
-   - Ajustes enseña, en español llano y antes de activar, qué se envía y a quién («Se enviarán títulos y nombres de archivo a <proveedor>; no se envía nada más»).
+4. **Qué datos salen: los del tebeo, nunca los del almacenamiento.**
+   - **Pueden salir** los datos y metadatos de los archivos y de la biblioteca: nombre del archivo (solo el nombre final), formato, número de páginas, `ComicInfo.xml`, metadatos de proveedores, datos de serie, número, editorial, autores, tradición, estado de lectura y, si la función lo declara, la portada o páginas del archivo.
+   - **Nunca salen** rutas ni fragmentos de ruta (carpetas, raíces de biblioteca, puntos de montaje), ni ningún dato sobre el almacenamiento o la infraestructura del coleccionista: nombres de disco o volumen, nombre de la máquina, usuarios del sistema, direcciones IP o de red, URL internas, puertos, configuración de servicios vecinos (Transmission, aMule, Prowlarr, Kavita), credenciales ni datos de Ajustes. Un campo de metadatos que contenga uno de estos datos (p. ej. una ruta o una URL interna en las notas de `ComicInfo.xml`) se sanea o se omite antes de enviar.
+   - Cada función declara en su especificación los campos exactos que envía, dentro de ese marco; el saneado es una función única con sus pruebas, no una limpieza por función.
+   - Ajustes enseña, en español llano y antes de activar, qué se envía y a quién («Se enviarán los datos de tus tebeos —títulos, nombres de archivo, metadatos— a <proveedor>; nunca dónde ni cómo los guardas»).
    - Nada se envía en segundo plano sin que la persona lo haya pedido, salvo funciones que lo declaren expresamente y tengan su propio interruptor.
    - Los logs (structlog) no guardan el texto enviado ni la respuesta completa: solo función, proveedor, duración, tokens y resultado.
    - `LEGAL.md` se actualiza para describir la integración; al cambiar su hash se pide de nuevo la aceptación (como en ADR 0013).
@@ -47,9 +50,9 @@ Antes de especificar ninguna historia hay que fijar las restricciones que cualqu
 
 10. **Sin servidor MCP ni control conversacional con escritura en esta fase.** Exponer las herramientas por MCP abre superficie de red nueva (ADR 0004) y un cliente que no controlamos. Queda para un ADR posterior, con autenticación, alcance de solo lectura y dictamen de SecOps.
 
-11. **Credencial y coste.** La clave del proveedor se guarda como cualquier secreto de Ajustes (nunca en `.env.example`, nunca en logs, nunca devuelta al navegador tras guardarla). Hay un **tope de gasto** configurable por día o mes (en tokens o peticiones) con un valor por defecto prudente; al alcanzarlo, la función se detiene y lo dice. Las peticiones al proveedor pasan por un semáforo (1–2 simultáneas) y tienen tiempo límite.
+11. **Credencial y coste.** La clave del proveedor se guarda como cualquier secreto de Ajustes (nunca en `.env.example`, nunca en logs, nunca devuelta al navegador tras guardarla). Hay un **tope de gasto mensual que fija el coleccionista** en Ajustes. Por defecto, **5 € al mes**, convertidos internamente en su equivalente en tokens con la tarifa de referencia de DeepSeek; la especificación registra la tarifa y su fecha, y Ajustes muestra el tope en euros, no en tokens. DeepSeek es solo la referencia de cálculo del valor por defecto, no un proveedor preconfigurado. Al alcanzar el tope, la función se detiene hasta el mes siguiente y lo dice. Las peticiones al proveedor pasan por un semáforo (1–2 simultáneas) y tienen tiempo límite.
 
-12. **Medir antes de ampliar.** La primera historia de IA es una sola y vertical: **propuestas para pendientes ambiguos de «Por revisar»** que el matcher determinista no resuelve. Su especificación fija la métrica (aciertos y errores frente a la decisión del coleccionista sobre un conjunto real de la biblioteca de la Pi, anonimizado) y el umbral para seguir. Ninguna otra función de la propuesta se especifica hasta tener ese resultado.
+12. **Medir antes de ampliar.** La primera historia de IA es una sola y vertical: **propuestas para pendientes ambiguos de «Por revisar»** que el matcher determinista no resuelve. Se mide frente a la decisión del coleccionista sobre un conjunto real de la biblioteca de la Pi, anonimizado. **Umbral para abrir la siguiente historia: ≥ 90 % de propuestas correctas y < 5 % de errores con confianza alta.** La especificación define qué es «correcta» y «confianza alta» y el tamaño mínimo del conjunto. Ninguna otra función de la propuesta se especifica hasta superar ese umbral.
 
 13. **Vocabulario.** En superficie no hay «agentes», «Intelligence», «LLM» ni «tokens»: hay propuestas en las pantallas que ya existen («Sugerencia», con su evidencia y su confianza en palabras). Cualquier término nuevo pasa antes por el glosario (§14).
 
@@ -67,14 +70,14 @@ Antes de especificar ninguna historia hay que fijar las restricciones que cualqu
 - El trabajo de **modelo de datos determinista** que la propuesta llama «grafo de conocimiento» (obra, historia, número, edición, recopilatorio) no depende de este ADR y mejora la aplicación con o sin IA; se trata como historias propias.
 - SecOps debe dictaminar este ADR antes de aceptarlo y cada PR que toque el cliente del proveedor, el saneado de datos salientes o las herramientas expuestas al modelo.
 
-## Preguntas abiertas para el PO
+## Decisiones del PO (2026-12-05)
 
-1. ¿Se admite un proveedor en la nube, o solo servidores locales en la red del usuario?
-2. ¿Qué campos mínimos se aceptan como «datos que salen» por defecto (¿nombre de archivo sí o no?).
-3. ¿Tope de gasto por defecto y unidad (peticiones al día, tokens al mes)?
-4. ¿Umbral de acierto que debe alcanzar la primera historia para abrir la siguiente?
-5. ¿Relación con la épica #1297: este ADR la acota o la sustituye?
+1. **Proveedor:** se admiten proveedores en la nube, por API o con suscripción (punto 3).
+2. **Datos que salen:** cualquier dato o metadato de los archivos, salvo rutas y cualquier dato sobre el almacenamiento o la infraestructura del coleccionista (punto 4).
+3. **Tope de gasto:** lo fija el coleccionista; por defecto 5 €/mes, con su equivalente en tokens según la tarifa de DeepSeek (punto 11).
+4. **Umbral de acierto:** ≥ 90 % de propuestas correctas y < 5 % de errores con confianza alta (punto 12).
+5. **Épica #1297:** este ADR la sustituye.
 
 ## Pruebas (para las historias que se deriven)
 
-Cada historia que implemente este ADR incluye, como mínimo: IA apagada por defecto en instalación nueva y tras actualizar; ninguna petición saliente con la IA apagada; los datos enviados coinciden exactamente con la lista declarada (sin rutas); una salida del modelo que no valida se descarta sin efectos; ninguna herramienta expuesta al modelo escribe; cargas de inyección en nombre de archivo y `ComicInfo.xml` no cambian nada fuera de la propuesta; el tope de gasto detiene la función; los logs no contienen el texto enviado ni la clave.
+Cada historia que implemente este ADR incluye, como mínimo: IA apagada por defecto en instalación nueva y tras actualizar; ninguna petición saliente con la IA apagada; los datos enviados coinciden exactamente con la lista declarada y no contienen rutas ni datos de almacenamiento o infraestructura (también cuando vienen escondidos en `ComicInfo.xml` u otros metadatos); una salida del modelo que no valida se descarta sin efectos; ninguna herramienta expuesta al modelo escribe; cargas de inyección en nombre de archivo y `ComicInfo.xml` no cambian nada fuera de la propuesta; el tope de gasto detiene la función; los logs no contienen el texto enviado ni la clave.
