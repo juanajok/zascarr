@@ -42,7 +42,12 @@ from pathlib import Path, PurePosixPath
 import structlog
 
 from zascarr.config import get_settings
-from zascarr.core.formato_contenedor import IMAGE_EXTS, RUIDO, natural_key
+from zascarr.core.formato_contenedor import (
+    IMAGE_EXTS,
+    RUIDO,
+    es_basura_de_sistema,
+    natural_key,
+)
 from zascarr.models import MotivoRar
 
 logger = structlog.get_logger()
@@ -811,7 +816,9 @@ def _imagenes_de(carpeta: Path, *, max_ficheros: int, max_bytes: int) -> tuple[I
         resuelta = actual.resolve()
         if not str(resuelta).startswith(str(raiz) + os.sep):
             raise ErrorRar(MotivoRar.ILEGIBLE)
-        if actual.suffix.lower() not in IMAGE_EXTS or actual.name.lower() in RUIDO:
+        # BL-LEC10: la basura se comprueba como todo lo demás (arriba), pero no se publica.
+        if (actual.suffix.lower() not in IMAGE_EXTS
+                or es_basura_de_sistema(str(actual.relative_to(carpeta)))):
             continue
         tam = resuelta.stat().st_size
         total += tam

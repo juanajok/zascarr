@@ -55,7 +55,7 @@ def _file(ruta, formato=FileFormat.CBR):
                 file_format=formato, sha256_hash="a" * 64, metadata_={"formato_contenido": FORMATO})
 
 
-# ── P1 ──────────────────────────────────────────────────────────────────────────────────────────────
+# ── P1 ──────────────────────────────────────────────────────────────────────────
 @pytest.mark.parametrize(("nombre", "basura"), [
     ("__MACOSX/a/01.jpg", True),
     ("a/__macosx/01.jpg", True),
@@ -74,7 +74,7 @@ def test_regla_de_basura(nombre, basura):
     assert formato_contenedor.es_basura_de_sistema(nombre) is basura
 
 
-# ── P2 y P3 ─────────────────────────────────────────────────────────────────────────────────────────
+# ── P2 y P3 ──────────────────────────────────────────────────────────────────────────
 @pytest.mark.asyncio
 async def test_lector_ignora_macosx(tmp_path):
     f = _file(_de_mac(tmp_path))
@@ -95,7 +95,7 @@ async def test_lector_solo_basura(tmp_path):
         await lector.total_paginas(db, f.id)
 
 
-# ── P4 ──────────────────────────────────────────────────────────────────────────────────────────────
+# ── P4 ──────────────────────────────────────────────────────────────────────────
 @pytest.mark.parametrize("nombre", ["Batman 705.cbr", "Batman 705.cbz"])
 def test_portada_ignora_macosx(tmp_path, nombre):
     resultado = extract_cover_thumbnail(_de_mac(tmp_path, nombre), FORMATO, ancho=600)
@@ -104,7 +104,7 @@ def test_portada_ignora_macosx(tmp_path, nombre):
         assert img.width == 81
 
 
-# ── P5 ──────────────────────────────────────────────────────────────────────────────────────────────
+# ── P5 ──────────────────────────────────────────────────────────────────────────
 def test_triaje_ignora_macosx(tmp_path):
     resultado = triage(_de_mac(tmp_path, "Batman 705.cbz", comicinfo=True))
     assert resultado.width_px == 81
@@ -112,7 +112,7 @@ def test_triaje_ignora_macosx(tmp_path):
     assert not [a for a in resultado.warnings if "ComicInfo" in a or "portada" in a]
 
 
-# ── P6 ──────────────────────────────────────────────────────────────────────────────────────────────
+# ── P6 ──────────────────────────────────────────────────────────────────────────
 def test_clasificacion_ignora_macosx():
     nombres = [f"a/{n:02d}.jpg" for n in range(1, 13)]
     nombres += ["__MACOSX/a/._01.jpg", "__MACOSX/a/._extra.zip"]
@@ -122,7 +122,7 @@ def test_clasificacion_ignora_macosx():
     assert c.primera_pagina == "a/01.jpg"
 
 
-# ── P7 ──────────────────────────────────────────────────────────────────────────────────────────────
+# ── P7 ──────────────────────────────────────────────────────────────────────────
 def _entrada(i, nombre, tam=10, *, enlace=False):
     return lector_rar.EntradaRar(i, nombre, tam, None, False, False, es_enlace=enlace)
 
@@ -187,7 +187,7 @@ def test_portada_rar_ignora_macosx_interior():
     assert portada_rar.elegir_pagina(listado, ".cbr").nombre == "b/01.jpg"
 
 
-# ── P8 ──────────────────────────────────────────────────────────────────────────────────────────────
+# ── P8 ──────────────────────────────────────────────────────────────────────────
 def test_segundo_lector_con_basura(tmp_path, monkeypatch):
     monkeypatch.setattr(lector_rar, "_SOPORTA_EL_FLAG", None)
     falso = instalar(tmp_path / "bin", monkeypatch)
@@ -205,7 +205,7 @@ def test_segundo_lector_con_basura(tmp_path, monkeypatch):
     assert len(falso.llamadas_de("bsdtar")) == 1
 
 
-# ── P9 ──────────────────────────────────────────────────────────────────────────────────────────────
+# ── P9 ──────────────────────────────────────────────────────────────────────────
 @pytest.mark.asyncio
 async def test_etag_y_clave_v2(tmp_path):
     f = _file(_de_mac(tmp_path))
@@ -215,7 +215,7 @@ async def test_etag_y_clave_v2(tmp_path):
     assert cache.clave(f) == f"{f.id}-{'a' * 12}-v2"
 
 
-# ── P10 ─────────────────────────────────────────────────────────────────────────────────────────────
+# ── P10 ──────────────────────────────────────────────────────────────────────────
 def test_marca_negativa_antigua_no_vale(tmp_path):
     archivo = _de_mac(tmp_path)
     camino = tmp_path / "numero" / "x.jpg"
@@ -237,7 +237,7 @@ def test_huella_positiva_antigua_sigue_valiendo(tmp_path):
     assert portada_numero._huella_vigente(camino, archivo) is True
 
 
-# ── P11 ─────────────────────────────────────────────────────────────────────────────────────────────
+# ── P11 ──────────────────────────────────────────────────────────────────────────
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("origen", "esperado"), [("lector", 21), ("comicinfo", 42), (None, 42)])
 async def test_page_count_del_lector_se_corrige(origen, esperado):
@@ -249,7 +249,7 @@ async def test_page_count_del_lector_se_corrige(origen, esperado):
     assert numero.page_count == esperado
 
 
-# ── P12 ─────────────────────────────────────────────────────────────────────────────────────────────
+# ── P12 ──────────────────────────────────────────────────────────────────────────
 def test_paquete_ignora_macosx(tmp_path):
     temp = tmp_path / "t"
     temp.mkdir()
