@@ -1450,6 +1450,7 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
 .form-actualizar button { margin-top: var(--space-2); }
 .actualizar-de-todos-modos > summary { cursor: pointer; font-weight: 700; }
 .actualizacion-progreso { margin: var(--space-2) 0; }
+.actualizacion-progreso [hidden] { display: none; }
 .pasos { list-style: none; margin: var(--space-2) 0; padding: 0; display: grid; gap: var(--space-1); }
 .paso {
   display: flex; align-items: center; gap: var(--space-2);

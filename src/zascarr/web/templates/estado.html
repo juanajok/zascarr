@@ -1,58 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Estado — ZascArr{% if actualizacion_habilitada %}
-<script>
-  // Panel de progreso de la actualización (especificacion-ops4-progreso.md, PR-5 y PR-9).
-  (() => {
-    const REINICIO = "ZascArr se está reiniciando. Esta página volverá sola en unos segundos.";
-    const FASES_REINICIO = new Set(["migracion", "arranque"]);
-    const panel = () => document.getElementById("actualizacion-progreso");
-    const activo = () => { const p = panel(); return !!p && p.dataset.activa === "si"; };
-    window.zascarrActualizando = activo;
-
-    // Solo se anuncia el cambio de paso: el nodo vivo no se reescribe si el texto no cambia.
-    function anunciar() {
-      const p = panel();
-      if (!p || !activo()) return;
-      const actual = p.querySelector(".paso-actual");
-      const nombre = actual ? actual.textContent.trim() : "";
-      const vivo = document.getElementById("actualizacion-anuncio");
-      if (!vivo || !nombre) return;
-      const texto = "Paso actual: " + nombre;
-      if (vivo.textContent !== texto) vivo.textContent = texto;
-    }
-
-    function avisarReinicio() {
-      const p = panel();
-      if (!activo() || !FASES_REINICIO.has(p.dataset.paso)) return;
-      const aviso = document.getElementById("actualizacion-progreso-aviso");
-      if (!aviso) return;
-      if (aviso.textContent !== REINICIO) aviso.textContent = REINICIO;
-      aviso.hidden = false;
-    }
-
-    document.addEventListener("htmx:after:swap", anunciar);
-    // Sin conexión (la app se está reiniciando): el panel se queda y el sondeo sigue.
-    document.addEventListener("htmx:error", (evento) => {
-      if (evento.target === panel()) avisarReinicio();
-    });
-    // htmx 4 pinta también los 4xx/5xx: nunca dentro del panel.
-    document.addEventListener("htmx:before:swap", (evento) => {
-      const ctx = evento.detail && evento.detail.ctx;
-      if (!ctx || ctx.sourceElement !== panel()) return;
-      if (ctx.response && ctx.response.status >= 400) {
-        evento.preventDefault();
-        avisarReinicio();
-      }
-    });
-    document.addEventListener("click", (evento) => {
-      const objetivo = evento.target;
-      if (objetivo && objetivo.closest && objetivo.closest("[data-recargar]")) window.location.reload();
-    });
-    anunciar();
-  })();
-</script>
-{% endif %}
-{% endblock %}
+{% block title %}Estado — ZascArr{% endblock %}
 {% block content %}
 <h1>Estado</h1>
 <p class="subtitle">Cómo están las piezas de las que depende ZascArr. Se actualiza sola cada 10 segundos.</p>
