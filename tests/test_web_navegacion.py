@@ -744,7 +744,8 @@ class TestAutenticacion:
         assert FRAGMENTO in RUTAS_FRAGMENTO_SILENCIOSO
         assert FRAGMENTO not in _RUTAS_DIAGNOSTICO
         assert FRAGMENTO not in servicio_auth._RUTAS_EXENTAS
-        assert frozenset({FRAGMENTO, "/ui/_tareas"}) == RUTAS_FRAGMENTO_SILENCIOSO
+        # La lista es cerrada: el panel de progreso de OPS4 entra por especificacion-ops4-progreso.md (PR-4).
+        assert frozenset({FRAGMENTO, "/ui/_tareas", "/ui/actualizar/progreso"}) == RUTAS_FRAGMENTO_SILENCIOSO
 
 
 class TestArranqueDegradado:

@@ -147,7 +147,11 @@ _RUTAS_DIAGNOSTICO = {"/api/health", "/estado", "/ui/version/estado", "/login", 
 # menú) o el 503 HTML del arranque degradado serían peores que no responder. Para estas rutas, en
 # lugar de redirigir o de servir el 503, el middleware responde `204 No Content` VACÍO: sin datos,
 # sin diagnóstico, sin página. NO son rutas de diagnóstico (esas se sirven sin comprobar la sesión).
-RUTAS_FRAGMENTO_SILENCIOSO = frozenset({"/ui/_nav/estado", "/ui/_tareas"})
+# El panel de progreso de la actualización (#443, PR-4) también: tras el reinicio de la app no debe
+# pintar /login ni el 503 dentro del panel; un 204 deja el último paso y el sondeo sigue.
+RUTAS_FRAGMENTO_SILENCIOSO = frozenset(
+    {"/ui/_nav/estado", "/ui/_tareas", "/ui/actualizar/progreso"}
+)
 
 
 # ── CSRF / Origen / Host (ficha benchmark-seguridad-auth-origen-host) ─────────
