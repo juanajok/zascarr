@@ -723,7 +723,9 @@ class AuthMiddleware(BaseHTTPMiddleware):
             return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
         query = f"?{request.url.query}" if request.url.query else ""
-        siguiente = f"{path}{query}"
+        # TR-3 (especificacion-BL-OPS2-tras-restaurar.md): tras entrar se vuelve con GET, así que
+        # la URL de un formulario enviado nunca es destino (acabaría en 405 o repetiría nada).
+        siguiente = f"{path}{query}" if request.method in ("GET", "HEAD") else "/"
         # `next` va como valor de query: sin codificar, un `&` de la query
         # original se parsea como parámetro aparte y trunca el destino.
         if request.headers.get("HX-Request") == "true":
