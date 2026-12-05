@@ -1,7 +1,7 @@
 # Especificación BL-IA01 — Medir cuántos pendientes deja ambiguos el emparejador (G0)
 
 - **Historia:** #1299 (épica #1297, fase 0). **Marco:** [ADR 0031](../adr/0031-asistente-ia-opcional.md), punto 12 (puerta G0).
-- **Estado:** borrador para aprobación del coordinador y del PO. **No se escribe código hasta aprobarla.**
+- **Estado:** **aprobada por el PO** el 2026-12-05, con las recomendaciones de §8 (ambiguo = empate + bajo umbral; lo devuelto a revisión, no evaluable dentro de P; umbral D-6 propuesto, parametrizable).
 - **Base verificada:** `origin/main` `affc82e2` (2026-12-05).
 - **Tipo:** medición de solo lectura. Sin interfaz, sin migraciones, sin dependencias nuevas, sin tráfico de red salvo la conexión a la base de datos.
 
@@ -154,6 +154,9 @@ Fichero `tests/test_medir_ambiguedad_cola.py`. Las «pura» no tocan base de dat
 | P13 | `test_medicion_corre_en_transaccion_read_only_repeatable_read` — `garantias` en la salida y una escritura inyectada en la misma transacción falla con `ReadOnlySqlTransaction` | pg | **CA2** |
 | P14 | `test_total_coincide_con_el_recuento_de_por_revisar` — `total` = `ReviewService.count_pending()` sobre los mismos datos (con ignorados, vinculados y no `unsorted` que no deben contar) | pg | §4.1 |
 | P15 | `test_error_de_conexion_no_muestra_credenciales` — URL inválida con usuario y contraseña marcadores; código 2 y ningún marcador en la salida | pura | §4.6 |
+| P16 | `test_umbral_invalido_sale_con_codigo_64` — `--umbral-porcentaje 101` y `--umbral-numero -1` | pura | §4.6 |
+
+**Interfaz que usan las pruebas** (funciones del script): `clasificar(meta, vigentes) -> str`, `veredicto_g0(*, ambiguos, no_evaluables, total, umbral_numero, umbral_porcentaje) -> str`, `porcentaje(a, total) -> str`, las constantes `PREFIJOS` (clave → prefijo) y `FRAGMENTOS`, `async medir(url, *, umbral_numero=100, umbral_porcentaje=15, _durante=None) -> dict` (`_durante` recibe la conexión dentro de la transacción; solo para pruebas), `_url_de_la_base()` (lee `get_settings().database_url`), `async main_async(argv) -> int` y `main(argv) -> int`.
 
 **Criterios que no son pruebas automáticas** (se acreditan en la PR como NOT RUN hasta hacerlos):
 - **CA3** — informe fusionado con las cifras reales de la Pi (§4.7), ejecutado por el operador.
@@ -162,7 +165,7 @@ Fichero `tests/test_medir_ambiguedad_cola.py`. Las «pura» no tocan base de dat
 ## 7. Plan de commits
 
 1. `spec:` esta especificación (aprobada antes de seguir).
-2. `test:` P1–P15 en rojo, con la evidencia del rojo en la PR.
+2. `test:` P1–P16 en rojo, con un esqueleto del script cuyas funciones lanzan `NotImplementedError` (para que el rojo sea por la razón esperada y no por un fallo de importación), con la evidencia del rojo en la PR.
 3. `feat:` el script mínimo hasta el verde.
 4. `refactor:` si hace falta, con todo en verde.
 5. `docs:` el informe con las cifras reales y la nota en `docs/BACKLOG.md`.
