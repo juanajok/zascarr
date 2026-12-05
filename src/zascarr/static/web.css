@@ -830,7 +830,7 @@ p.empty:has(+ #wishlist-list:not(:empty)) { display: none; }
 /* Cola/progreso de Deseados (benchmark 2026-11-16): una fila por descarga,
    con barra nativa y texto; refresco htmx desde la propia página. */
 .wishlist-progreso { margin-top: var(--space-3); }
-.wishlist-progreso-lista { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: 6px; }
+.wishlist-progreso-lista { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: var(--space-1); }
 .wishlist-progreso-fila { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 .wishlist-progreso-titulo { flex: 1 1 12rem; font-weight: 600; }
 .wishlist-progreso progress { width: 9rem; max-width: 100%; height: 10px; }
@@ -1437,6 +1437,34 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
 .estado-check-row:last-child { border-bottom: none; }
 .estado-check-name { flex: 1; font-weight: 700; }
 .estado-check-status { color: var(--ink-soft); font-size: var(--text-didascalia); }
+
+/* Versión y actualización (#443, especificacion-ops4-progreso.md P-1…P-4, PR-2…PR-9). */
+.bloque-version { margin-bottom: var(--space-5); }
+.bloque-version #actualizacion { margin-top: var(--space-3); }
+.form-actualizar {
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2);
+  margin: var(--space-2) 0;
+}
+.form-actualizar input[type="password"] { width: 100%; max-width: 24rem; }
+.form-actualizar-confirmar { display: flex; align-items: center; gap: var(--space-2); }
+.form-actualizar button { margin-top: var(--space-2); }
+.actualizar-de-todos-modos > summary { cursor: pointer; font-weight: 700; }
+.actualizacion-progreso { margin: var(--space-2) 0; }
+.pasos { list-style: none; margin: var(--space-2) 0; padding: 0; display: grid; gap: var(--space-1); }
+.paso {
+  display: flex; align-items: center; gap: var(--space-2);
+  padding: var(--space-1) var(--space-3); border-left: var(--border-control) solid transparent;
+}
+.paso-hecho { color: var(--ok-t); }
+.paso-actual {
+  font-weight: 700; color: var(--ink); border-left-color: var(--ink);
+  background: var(--paper-2); animation: paso-latido 1.8s ease-in-out infinite;
+}
+.paso-pendiente { color: var(--ink-soft); }
+.paso-marca { display: inline-flex; width: 1em; height: 1em; }
+.paso-marca svg { width: 100%; height: 100%; }
+@keyframes paso-latido { 50% { background: var(--paper); } }
+@media (prefers-reduced-motion: reduce) { .paso-actual { animation: none !important; } }
 
 /* §6.3: tabla de cortesía con las fuentes; «Apagada» en gris, nunca como fallo. */
 .cortesia-card { overflow-x: auto; }
@@ -2379,7 +2407,7 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
 /* BL-INF/#132-b: inventario de decisiones reutilizables. */
 .decisiones-filtros { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 14px 0 18px; }
 .decisiones-filtros label { display: grid; gap: var(--space-1); font-weight: 600; }
-.decisiones-check { display: flex; align-items: center; gap: 6px; }
+.decisiones-check { display: flex; align-items: center; gap: var(--space-1); }
 .decisiones-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
 .decision-card { border: var(--border-panel) solid var(--ink); border-radius: var(--radius-panel); background: var(--paper); padding: var(--space-3) 14px; }
 .decision-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin: 6px 0; }
@@ -2635,9 +2663,9 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
   .barra-panel-cerrar { width: 100%; }
 }
 @media (max-width: 480px) {
-  .barra-biblioteca { padding: var(--space-2); gap: 6px; }
+  .barra-biblioteca { padding: var(--space-2); gap: var(--space-1); }
   .contador-resumen { display: none; }
-  .barra-acciones { gap: 6px; }
+  .barra-acciones { gap: var(--space-1); }
   .barra-panel { order: 1; }
   .barra-orden { order: 2; }
   .barra-contador { display: inline-flex; order: 4; }

@@ -12,31 +12,23 @@ from datetime import datetime
 from pathlib import Path
 
 from fastapi import APIRouter, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 
 from zascarr.config import get_settings
 from zascarr.services.clave_autorizacion import leer_clave_autorizacion
 from zascarr.services.estado_actualizacion import (
     EstadoActualizacion,
-    leer_estado_actualizacion,
     leer_ultimo_intento,
 )
 from zascarr.services.solicitud_actualizacion_v4 import (
     ResultadoSolicitudV4,
     solicitar_actualizacion_v4,
 )
+from zascarr.web.progreso_actualizacion import vista_actualizacion
 from zascarr.web.routes import crear_templates
 
 router = APIRouter(tags=["ui"])
 templates = crear_templates()
-
-_ESTADOS = {
-    EstadoActualizacion.ACEPTADA: "El equipo donde corre ZascArr ha aceptado la solicitud.",
-    EstadoActualizacion.EN_CURSO: "La actualización está en curso.",
-    EstadoActualizacion.HECHA: "La actualización ha terminado.",
-    EstadoActualizacion.FALLIDA: "La actualización ha fallado.",
-    EstadoActualizacion.INCIERTA: "No se puede confirmar el estado de la actualización.",
-}
 
 _MENSAJES = {
     ResultadoSolicitudV4.NO_HABILITADA: "La actualización no está habilitada.",
@@ -140,31 +132,26 @@ async def actualizar(
             _mensaje_operacion_en_curso, getattr(settings, "ops4_estado_file", None),
         )
         return _respuesta(request, mensaje, "warn", 200)
+    if resultado.resultado is ResultadoSolicitudV4.ACEPTADA:
+        # PR-8: de vuelta a Estado, donde el panel enseña el progreso leído del estado durable.
+        return RedirectResponse("/estado#actualizacion", status_code=303)
     mensaje = _MENSAJES.get(
         resultado.resultado, "No se pudo completar la solicitud.",
     )
-    tipo = "ok" if resultado.resultado is ResultadoSolicitudV4.ACEPTADA else "warn"
-    estado_texto = None
-    ruta = getattr(settings, "ops4_estado_file", None)
-    if (
-        resultado.resultado is ResultadoSolicitudV4.ACEPTADA
-        and resultado.id and isinstance(ruta, str) and ruta
-    ):
-        estado = await asyncio.to_thread(
-            leer_estado_actualizacion, Path(ruta),
-            id_esperado=resultado.id, ahora_epoch=None,
-        )
-        estado_texto = _ESTADOS.get(estado)
-        if estado is EstadoActualizacion.FALLIDA:
-            tipo = "warn"
-            mensaje = (
-                "La actualización no terminó bien. Revisa el equipo donde corre ZascArr "
-                "antes de reintentar."
-            )
-        elif estado is EstadoActualizacion.INCIERTA:
-            tipo = "warn"
-            mensaje = (
-                "No se pudo confirmar el resultado. No vuelvas a intentarlo: "
-                "revisa el equipo donde corre ZascArr antes de actuar."
-            )
-    return _respuesta(request, mensaje, tipo, 200, estado_texto=estado_texto)
+    return _respuesta(request, mensaje, "warn", 200)
+
+
+@router.get("/ui/actualizar/progreso", response_class=HTMLResponse)
+async def progreso(request: Request) -> HTMLResponse:
+    """Fragmento del panel de progreso (PR-4): solo lectura, sin `id`, rutas ni códigos."""
+    settings = get_settings()
+    if not settings.ops4_actualizacion_habilitada:
+        raise HTTPException(status_code=404, detail="No disponible")
+    vista = await asyncio.to_thread(
+        vista_actualizacion, getattr(settings, "ops4_estado_file", None),
+    )
+    respuesta = templates.TemplateResponse(
+        request, "_actualizacion_progreso.html", {"vista": vista, "desde_sondeo": True},
+    )
+    respuesta.headers["Cache-Control"] = "no-store"
+    return respuesta

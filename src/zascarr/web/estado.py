@@ -16,8 +16,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-from datetime import datetime
-from pathlib import Path
 
 import structlog
 from fastapi import APIRouter, Depends, Request
@@ -29,13 +27,9 @@ from zascarr.database import get_db
 from zascarr.services import cobertura, disponibilidad
 from zascarr.services.aviso_version import aviso_version
 from zascarr.services.cortesia_estado import filas_cortesia, snapshot_publico
-from zascarr.services.estado_actualizacion import (
-    EstadoActualizacion,
-    IntentoActualizacion,
-    leer_ultimo_intento,
-)
 from zascarr.web.copias import contexto_bloque as contexto_copias
 from zascarr.web.disponibilidad import registrar_filtros
+from zascarr.web.progreso_actualizacion import texto_actualizacion, vista_actualizacion
 from zascarr.web.routes import crear_templates
 
 logger = structlog.get_logger()
@@ -44,81 +38,8 @@ registrar_filtros(templates)
 
 router = APIRouter(tags=["ui"])
 
-_FASES_LLANAS = {
-    "aceptada": "aceptada, esperando al equipo",
-    "reservada": "reservada, preparando la actualización",
-    "preparacion": "preparando la actualización",
-    "copia": "haciendo una copia de seguridad",
-    "git": "actualizando el código",
-    "build": "reconstruyendo la imagen",
-    "migracion": "migrando la base de datos",
-    "arranque": "arrancando el servicio",
-    "fin": "terminada",
-}
-
-
-def _fecha(epoch: int) -> str:
-    return datetime.fromtimestamp(epoch).strftime("%d/%m/%Y %H:%M")
-
-
-def _texto_actualizacion(intento: IntentoActualizacion) -> tuple[str, str]:
-    """Traduce el intento a texto cerrado; nunca pinta id, rutas ni comandos."""
-    if (intento.estado is EstadoActualizacion.HECHA
-            and intento.codigo == "success:exited:0"):
-        texto = f"Última actualización terminada el {_fecha(intento.actualizado_epoch)}"
-        if intento.head0 and intento.sha_actual:
-            texto += f": de {intento.head0[:7]} a {intento.sha_actual[:7]}"
-        return texto + ".", "ok"
-    if intento.estado is EstadoActualizacion.HECHA:
-        return (
-            "No se puede confirmar qué quedó instalado. No vuelvas a intentarlo: "
-            "revisa el equipo donde corre ZascArr antes de actuar."
-        ), "warn"
-    if intento.estado is EstadoActualizacion.FALLIDA:
-        causas = {
-            "exit-code:exited:75": "el equipo estaba ocupado con otra operación",
-            "reconciliada": "se cerró manualmente una reserva sin poder confirmar si hubo efectos",
-        }
-        causa = causas.get(intento.codigo or "", "no se pudo confirmar que llegara a ejecutarse")
-        return (
-            f"La última actualización figura como fallida: {causa}. "
-            "Revisa el equipo donde corre ZascArr antes de actuar."
-        ), "warn"
-    if intento.estado is EstadoActualizacion.INCIERTA:
-        if intento.sin_noticias:
-            return (
-                f"No hay noticias de la última actualización desde el "
-                f"{_fecha(intento.actualizado_epoch)}. No vuelvas a intentarlo: "
-                "revisa el estado del sistema antes de actuar."
-            ), "warn"
-        return (
-            "No se puede confirmar qué quedó instalado. No vuelvas a intentarlo: "
-            "revisa el equipo donde corre ZascArr antes de actuar."
-        ), "warn"
-    fase = _FASES_LLANAS.get(intento.fase, "en curso")
-    return (
-        f"Última noticia de la actualización, {_fecha(intento.actualizado_epoch)}: {fase}. "
-        "No confirma que el trabajo siga vivo; si tarda, revisa el equipo donde corre ZascArr."
-    ), "warn"
-
-
-_SIN_COMPROBAR = "No se puede comprobar el estado de la última actualización."
-
-
-def _contexto_actualizacion(ruta: object) -> tuple[str, str]:
-    """Texto y clase del último intento; síncrono, se ejecuta fuera del bucle."""
-    if not isinstance(ruta, str) or not ruta:
-        return _SIN_COMPROBAR, "warn"
-    if not Path(ruta).exists():
-        return "Todavía no hay ninguna actualización desde la interfaz.", "warn"
-    try:
-        intento = leer_ultimo_intento(Path(ruta))
-    except Exception as exc:  # noqa: BLE001 — Estado no se cae por esto
-        logger.warning("estado.actualizacion_no_leida", error=type(exc).__name__)
-        intento = None
-    if intento is None:
-        return _SIN_COMPROBAR, "warn"
-    return _texto_actualizacion(intento)
+# Textos y vista de la actualización: `web/progreso_actualizacion.py` (los comparte el fragmento de progreso).
+_texto_actualizacion = texto_actualizacion
 
 
 @router.get("/ui/version/estado")
@@ -140,9 +61,7 @@ async def estado(request: Request, db: AsyncSession = Depends(get_db)) -> HTMLRe
     contexto["aviso_version"] = aviso_version.estado()
     if contexto["actualizacion_habilitada"]:
         ruta = getattr(get_settings(), "ops4_estado_file", None)
-        texto, clase = await asyncio.to_thread(_contexto_actualizacion, ruta)
-        contexto["actualizacion_texto"] = texto
-        contexto["actualizacion_clase"] = clase
+        contexto["actualizacion"] = await asyncio.to_thread(vista_actualizacion, ruta)
     try:
         contexto["d"] = await disponibilidad.ultima_comprobacion(db)
         contexto["no_disponibles"] = await disponibilidad.contar_no_disponibles(db)
