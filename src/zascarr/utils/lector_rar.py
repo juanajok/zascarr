@@ -42,12 +42,7 @@ from pathlib import Path, PurePosixPath
 import structlog
 
 from zascarr.config import get_settings
-from zascarr.core.formato_contenedor import (
-    IMAGE_EXTS,
-    RUIDO,
-    es_basura_de_sistema,
-    natural_key,
-)
+from zascarr.core.formato_contenedor import IMAGE_EXTS, RUIDO, es_basura_de_sistema, natural_key
 from zascarr.models import MotivoRar
 
 logger = structlog.get_logger()
