@@ -318,6 +318,18 @@ como marco permanente.
   «Fusionado», **Fin**. El sprint se fija con la mediana y el p85 del tiempo
   de ciclo cuando haya 8 historias terminadas o el 2026-11-12, lo que llegue
   antes (umbrales provisionales).
+- **SDD + TDD** (decidido el 2026-11-26, desde la épica BL-IA #1297). Toda
+  historia con código sigue este orden, visible en los commits de su PR:
+  (1) `spec:` — `docs/design/especificacion-<ID>.md` con el contrato exacto
+  (entradas, salidas, errores, textos visibles, datos que toca) y la lista de
+  pruebas, una por criterio de aceptación, **aprobada antes de programar**;
+  (2) `test:` — las pruebas fallan por la razón esperada y el rojo se acredita
+  en la PR; (3) implementación mínima hasta el verde, sin comportamiento fuera
+  de la especificación; (4) `refactor:` con todo en verde. Si código y
+  especificación divergen, se cambia primero la especificación (con revisión).
+  Cada criterio se traza a una prueba con nombre. En historias sin código
+  (ADR, medición manual) la especificación es el entregable. Las tarjetas
+  nuevas llevan la sección «Cómo se trabaja: SDD + TDD».
 
 ### 9.1 Pipeline multiagente (piloto de desarrollo)
 
