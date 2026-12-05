@@ -3213,9 +3213,21 @@ body:has(.lector-escena) .skip { display: none; }
   align-items: center; justify-content: center; gap: 4px;
 }
 .lector-escena .lector-pagina { max-width: 100%; max-height: 100vh; max-height: 100dvh; width: auto; height: auto; }
-.lector-escena[data-modo="ancho"] .lector-pagina { max-width: 100%; max-height: 100vh; max-height: 100dvh; }
 .lector-escena[data-modo="pantalla"] .lector-pagina { max-width: 100%; max-height: 100vh; max-height: 100dvh; }
 .lector-escena[data-modo="doble"] .lector-pagina { max-width: 49%; max-height: 100vh; max-height: 100dvh; }
+.lector-escena .lector-pagina[hidden] { display: none; }
+/* BL-LECUX15: «Ajustar al ancho». Se desplaza la zona de páginas y no el lienzo, para que las
+   flechas no se vayan con la página. `margin-block: auto` centra una apaisada baja y deja pegada
+   arriba la que no cabe (centrar con `align-items` dejaría su principio inalcanzable). */
+.lector-escena[data-modo="ancho"] .lector-paginas {
+  align-items: flex-start; overflow-x: hidden; overflow-y: auto;
+  overscroll-behavior: contain; touch-action: pan-y pinch-zoom;
+}
+.lector-escena[data-modo="ancho"] .lector-pagina {
+  flex: 0 0 auto; width: 100%; max-width: 100%; height: auto; max-height: none; margin-block: auto;
+}
+/* Deja libre la barra de desplazamiento. */
+.lector-escena[data-modo="ancho"] .lector-flecha-siguiente { right: calc(var(--space-2) + 16px); }
 /* El lienzo declara `display: flex` y `position: absolute`: sin esta regla, el atributo `hidden`
    (que el JS pone al abrir la página de fin) no lo ocultaría ni lo sacaría del árbol de foco. */
 .lector-lienzo[hidden] { display: none; }
