@@ -37,7 +37,7 @@ from zascarr.services.auth import (
 from zascarr.services.review import ReviewService
 from zascarr.services.wishlist import WishlistService
 from zascarr.web.iconos import ICONOS, icono
-from zascarr.web.menu import ENTRADAS, GRUPOS, entrada_activa
+from zascarr.web.menu import ENTRADAS, GRUPOS, entrada_activa, entradas_para
 from zascarr.web.routes import crear_templates
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -340,7 +340,7 @@ class TestMenuHtml:
         actuales = [at["href"] for t, at, _ in a.elementos if at.get("aria-current") == "page"]
         # Las secundarias están dos veces (barra y panel «Más»); CSS muestra solo una por tamaño,
         # la oculta no existe para el lector de pantalla: en cada vista hay UNA.
-        assert actuales == [entrada.url] * (1 if entrada.movil_principal else 2)
+        assert actuales == [entrada.url] * (1 if next(e for e in entradas_para("b") if e.clave == entrada.clave).movil_principal else 2)
 
     def test_en_una_pagina_sin_entrada_no_hay_aria_current(self, env):
         assert "aria-current" not in menu(env, "/ui/legal")
@@ -353,7 +353,7 @@ class TestMenuHtml:
         a = arbol(menu(env, "/ui/"))
         en_panel = [at["href"] for t, at, padres in a.elementos
                     if t == "a" and any("nav-mas-panel" in clases(p[1]) for p in padres)]
-        assert en_panel == [e.url for e in ENTRADAS if not e.movil_principal]
+        assert en_panel == [e.url for e in entradas_para("b") if not e.movil_principal]
 
     def test_mas_es_un_details_nativo_sin_javascript(self, env):
         a = arbol(menu(env, "/ui/"))
@@ -396,7 +396,7 @@ class TestMenuHtml:
         a = arbol(menu(env, "/ui/"))
         marcadores = {at["id"]: at for t, at, _ in a.elementos
                       if str(at.get("id", "")).startswith("cnt-")}
-        assert set(marcadores) == {"cnt-pendientes", "cnt-deseados", "cnt-estado"}
+        assert set(marcadores) == {"cnt-pendientes", "cnt-deseados", "cnt-estado", "cnt-mas"}
         assert all("hidden" in at for at in marcadores.values())
 
     def test_ids_unicos(self, env):
@@ -440,7 +440,7 @@ class TestLosEnlacesNoDependenDelFragmento:
         raiz = [at for _, at, padres in a.elementos if not padres]
         assert not [1 for t, _, _ in a.elementos if t == "a"]
         assert all(at.get("hx-swap-oob") == "true" for at in raiz)
-        assert {at["id"] for at in raiz} == {"cnt-pendientes", "cnt-deseados", "cnt-estado"}
+        assert {at["id"] for at in raiz} == {"cnt-pendientes", "cnt-deseados", "cnt-estado", "cnt-mas"}
 
 
 # ── 3. páginas: título, h1, aria-current, salto de contenido ──────────────────────────────
@@ -558,7 +558,7 @@ class TestFragmento:
         assert r.headers["cache-control"] == "no-store"
         a = arbol(r.text)
         por_id = {at["id"]: at for _, at, padres in a.elementos if not padres}
-        assert set(por_id) == {"cnt-pendientes", "cnt-deseados", "cnt-estado"}
+        assert set(por_id) == {"cnt-pendientes", "cnt-deseados", "cnt-estado", "cnt-mas"}
         assert all("hidden" not in at for at in por_id.values())
         assert "14" in r.text and "6" in r.text
         assert "por revisar" in r.text and "deseados" in r.text and "necesita atención" in r.text
@@ -573,7 +573,7 @@ class TestFragmento:
 
         assert r.status_code == 200
         por_id = {at["id"]: at for _, at, padres in arbol(r.text).elementos if not padres}
-        assert len(por_id) == 3 and all("hidden" in at for at in por_id.values())
+        assert len(por_id) == 4 and all("hidden" in at for at in por_id.values())
         assert ">0<" not in r.text and "0" not in re.sub(r"<[^>]+>", "", r.text)
 
     def test_mas_de_mil_se_muestra_999_mas(self, con_fabrica):
