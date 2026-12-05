@@ -1,6 +1,6 @@
 # Especificación — BL-LEC10: la basura de macOS no es una página
 
-> **Estado: PROPUESTA, pendiente de que el PO apruebe D1–D4.** No hay código ni pruebas todavía.
+> **Estado: APROBADA por el PO el 2026-12-05** (D1–D4). Siguiente paso: pruebas de §6 en rojo.
 > **Base contrastada:** `origin/main` = `cd5661e0` (2026-12-05).
 > **Origen:** Batman Vol 1 #705 no muestra imágenes. Medido en la Pi (solo lectura, 2026-12-05): ZIP con extensión
 > `.cbr`, 42 entradas `.jpg`; las de `__MACOSX/…/._*.jpg` miden 223 bytes y son metadatos AppleDouble, no imágenes.
@@ -44,7 +44,7 @@ enlaces, topes de ficheros y bytes, y para la verificación del segundo lector; 
 - **`Issue.page_count`.** Si su origen es `lector` y el número tiene un solo archivo, el lector lo corrige al guardar
   progreso. Las cifras de ComicInfo o de una fuente no se tocan.
 
-## 4. Decisiones para el PO
+## 4. Decisiones del PO (aprobadas con la recomendación)
 
 - **D1 — Alcance.** Los siete sitios del §2. *Recomendado: todos*, para que lector, portada e importación cuenten igual.
 - **D2 — Progreso de lectura guardado con la numeración antigua.** No se reescribe: si supera el total nuevo, se
