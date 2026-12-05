@@ -51,6 +51,8 @@ class Casacion:
     estado: str
     nivel: int | None = None
     candidatos: tuple[Fila, ...] = ()
+    #: R3: casó por nombre, pero Comic Vine identifica ese número o esa serie como otros.
+    contradice: bool = False
 
 
 @dataclass(frozen=True)
@@ -75,6 +77,13 @@ def _mismo_volumen(fila: Fila, volumen: int) -> bool:
     if volumen in _ANIOS:
         return fila.start_year == volumen
     return volumen_explicito(fila.volume, fila.serie) == volumen
+
+
+def _contradice(e: EntradaCbl, fila: Fila) -> bool:
+    """Un identificador presente en los dos lados y distinto (R3). Si falta, no contradice."""
+    return any(del_fichero is not None and propio is not None and del_fichero != propio
+               for del_fichero, propio in ((e.cv_numero, fila.cv_numero),
+                                           (e.cv_serie, fila.cv_serie)))
 
 
 def casar(entradas: list[EntradaCbl], filas: list[Fila],
@@ -120,10 +129,13 @@ def casar(entradas: list[EntradaCbl], filas: list[Fila],
         unicos = sorted({f.issue_id: f for f in hallados}.values(),
                         key=lambda f: (f.start_year or 9999, f.serie.lower(), f.volume or 0,
                                        f.issue_id))
+        # Solo los niveles por nombre (N3–N5) pueden contradecir a un identificador (R3).
+        contradice = bool(unicos) and nivel >= 3 and all(_contradice(e, f) for f in unicos)
         if not unicos:
             resultado.append(Casacion(e, FALTA))
-        elif len(unicos) > 1:
-            resultado.append(Casacion(e, CONFIRMAR, nivel, tuple(unicos[:MAX_CANDIDATOS])))
+        elif len(unicos) > 1 or contradice:
+            resultado.append(Casacion(e, CONFIRMAR, nivel, tuple(unicos[:MAX_CANDIDATOS]),
+                                      contradice))
         else:
             estado = REPETIDO if unicos[0].issue_id in vistos else ENCONTRADO
             vistos.add(unicos[0].issue_id)

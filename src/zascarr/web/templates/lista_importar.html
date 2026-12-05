@@ -49,6 +49,7 @@
     {% for c in dudosos %}
     <fieldset class="cbl-dudoso">
       <legend>{{ del_fichero(c.entrada) }}</legend>
+      {% if c.contradice %}<p class="muted">Mismo nombre y número, pero en Comic Vine figura como otro.</p>{% endif %}
       {% for f in c.candidatos %}
       <label class="cbl-fila"><input type="radio" name="issue_{{ c.entrada.posicion }}" value="{{ f.issue_id }}"> {{ tuyo(f) }}</label>
       {% endfor %}
