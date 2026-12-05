@@ -151,9 +151,12 @@ def test_progreso_pinta_pasos_hechos_actual_y_pendientes(  # PR-2
     _preparar(monkeypatch, ruta)
     html = cliente.get("/ui/actualizar/progreso").text
     items = re.findall(r'<li class="paso paso-(hecho|actual|pendiente)"[^>]*>(.*?)</li>', html, re.S)
-    assert [re.sub(r"<[^>]+>", "", t).replace("✓", "").strip() for _, t in items] == _PASOS
+    sin_sr = [re.sub(r'<span class="sr">.*?</span>', "", t) for _, t in items]
+    assert [re.sub(r"<[^>]+>", "", t).strip() for t in sin_sr] == _PASOS
     esperado = ["hecho"] * indice + ["actual"] + ["pendiente"] * (len(_PASOS) - indice - 1)
     assert [e for e, _ in items] == esperado
+    # El estado no depende solo del color: los pasos hechos lo dicen al lector de pantalla.
+    assert all(('<span class="sr">Hecho: </span>' in t) == (e == "hecho") for e, t in items)
     assert 'aria-current="step"' in html
     assert "%" not in _visible(html) and "<progress" not in html
 
