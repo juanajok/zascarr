@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -1255,6 +1256,20 @@ for (const id of ["fin-titulo", "fin-quedarme"]) {
 const imagen = get("lector-pagina");
 const imagenB = get("lector-pagina-b");
 imagen.cargable = true; imagenB.cargable = true;
+// BL-LECUX15: la zona desplazable de «Ancho». `op.alto` es el alto de la página pintada; como en el
+// navegador, la posición se acota y cada cambio emite `scroll`.
+const zona = get("lector-paginas");
+let posicion = 0;
+zona.clientHeight = 800; zona.scrollHeight = op.alto || 800;
+Object.defineProperty(zona, "scrollTop", {
+  get: () => posicion,
+  set: (v) => {
+    const n = Math.max(0, Math.min(zona.scrollHeight - zona.clientHeight, v));
+    if (n === posicion) return;
+    posicion = n;
+    (zona.listeners.scroll || []).forEach((f) => f({ target: zona }));
+  },
+});
 // Como el servidor: la imagen A llega con la página guardada y el navegador la carga.
 imagen.src = "/p/" + pagina;
 function Image() { const e = new E("precarga"); e.cargable = true; e.precarga = true; return e; }
@@ -1315,10 +1330,10 @@ get("lector-ayuda").interactivo = true;
 for (const b of modos) b.parent = barra;
 const focos = { doble: modos[2] };
 let interceptada = false;
-const tecla = (key, target) => {
+const tecla = (key, target, shiftKey = false) => {
   interceptada = false;
   (doc.listeners.keydown || []).forEach((f) => f({
-    key, target: target || lienzo, preventDefault: () => { interceptada = true; }, shiftKey: false }));
+    key, target: target || lienzo, preventDefault: () => { interceptada = true; }, shiftKey }));
 };
 const rtl = (op.sentido || "ltr") === "rtl";
 const acciones = {
@@ -1355,7 +1370,27 @@ const ejecutar = (accion) => {
     reloj += accion.ms ?? 1000;
     (lienzo.listeners.wheel || []).forEach((f) => f({
       deltaY: accion.rueda, deltaX: 0, deltaMode: accion.lineas ? 1 : 0, ctrlKey: !!accion.ctrl,
-      metaKey: false, shiftKey: false, target: lienzo, preventDefault: () => { interceptada = true; } }));
+      metaKey: false, shiftKey: false, target: accion.sobre ? get(accion.sobre) : lienzo,
+      preventDefault: () => { interceptada = true; } }));
+    return;
+  }
+  // BL-LECUX15: `{desplaza: px}` es la persona (o la inercia) moviendo la zona; `{toque: [x, y, dx, dy]}`
+  // es un dedo sobre la página, y `durante` desplaza la zona mientras el dedo sigue apoyado.
+  if (accion.desplaza !== undefined) {
+    interceptada = false;
+    reloj += accion.ms ?? 1000;
+    zona.scrollTop += accion.desplaza;
+    return;
+  }
+  if (accion.toque !== undefined) {
+    interceptada = false;
+    reloj += accion.ms ?? 1000;
+    const [x, y, dx = 0, dy = 0] = accion.toque;
+    const emitir = (tipo, ev) => (lienzo.listeners[tipo] || []).forEach((f) => f({
+      target: imagen, preventDefault: () => { interceptada = true; }, ...ev }));
+    emitir("touchstart", { touches: [{ clientX: x, clientY: y }] });
+    if (accion.durante) zona.scrollTop += accion.durante;
+    emitir("touchend", { touches: [], changedTouches: [{ clientX: x + dx, clientY: y + dy }] });
     return;
   }
   if (accion.ir !== undefined) {
@@ -1366,7 +1401,7 @@ const ejecutar = (accion) => {
       target: get("lector-ir"), preventDefault: () => { interceptada = true; } }));
     return;
   }
-  tecla(accion.tecla, focos[accion.foco] || get(accion.foco));
+  tecla(accion.tecla, focos[accion.foco] || get(accion.foco), !!accion.shift);
 };
 const traza = [];
 (async () => {
@@ -1385,6 +1420,7 @@ for (const nombre of ["nada", ...(op.acciones || [])]) {
     anuncio: get("lector-resultado").textContent,
     ayudaIr: get("lector-ir-ayuda").textContent, campoInvalido: campoIr.attrs["aria-invalid"] ?? null,
     pagina: root.dataset.pagina, contador: get("lector-contador").textContent,
+    posicion: zona.scrollTop, chrome: root.dataset.chrome ?? "",
     fin: get("fin").hidden === false, posts: posts.slice(antesPosts) });
 }
 process.stdout.write(JSON.stringify(traza));
@@ -1912,3 +1948,184 @@ def test_imagen_de_serie_se_acota(tmp_path):
     """CA-6: un brillo guardado fuera de rango se acota a 40."""
     r = _imagen(tmp_path, store={_clave("A"): _ajustes(brillo=999)})
     assert r["brillo"] == "40"
+
+
+# --- BL-LECUX15: «Ajustar al ancho» (especificacion-BL-LECUX15-ajustar-al-ancho.md)
+
+CSS = RAIZ / "src" / "zascarr" / "static" / "web.css"
+PLANTILLA = RAIZ / "src" / "zascarr" / "web" / "templates" / "lector.html"
+
+
+def _reglas(selector):
+    """Declaraciones de todas las reglas de `web.css` cuyo selector es exactamente `selector`."""
+    css = re.sub(r"/\*.*?\*/", "", CSS.read_text(encoding="utf-8"), flags=re.S)
+    declaraciones = {}
+    for selectores, cuerpo in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+        if selector not in [" ".join(s.split()) for s in selectores.split(",")]:
+            continue
+        for trozo in cuerpo.split(";"):
+            propiedad, _, valor = trozo.partition(":")
+            if valor:
+                declaraciones[propiedad.strip()] = valor.strip()
+    return declaraciones
+
+
+def test_ancho_css_ocupa_el_ancho_y_desplaza():
+    """CA-1: en «Ancho» la página no tiene tope de alto y la zona de páginas se desplaza."""
+    pagina = _reglas('.lector-escena[data-modo="ancho"] .lector-pagina')
+    assert pagina.get("width") == "100%" and pagina.get("max-height") == "none"
+    assert pagina.get("height") == "auto" and pagina.get("margin-block") == "auto"
+    zona = _reglas('.lector-escena[data-modo="ancho"] .lector-paginas')
+    assert zona.get("overflow-y") == "auto" and zona.get("overflow-x") == "hidden"
+    assert zona.get("overscroll-behavior") == "contain"
+    assert zona.get("touch-action") == "pan-y pinch-zoom"
+    assert zona.get("align-items") == "flex-start"
+    # La segunda imagen, oculta fuera de «Doble», no puede ocupar sitio al medir el 100 %.
+    assert _reglas('.lector-escena .lector-pagina[hidden]').get("display") == "none"
+    assert "calc(" in _reglas('.lector-escena[data-modo="ancho"] .lector-flecha-siguiente').get("right", "")
+
+
+def test_ancho_css_no_toca_pantalla_ni_doble():
+    """CA-2: «Pantalla», «Doble» y el recorte del lienzo siguen como estaban."""
+    tope = {"max-height": "100dvh"}
+    assert _reglas('.lector-escena[data-modo="pantalla"] .lector-pagina') == {"max-width": "100%", **tope}
+    assert _reglas('.lector-escena[data-modo="doble"] .lector-pagina') == {"max-width": "49%", **tope}
+    assert _reglas(".lector-lienzo").get("overflow") == "hidden"
+
+
+def _ancho(tmp_path, *acciones, **op):
+    op.setdefault("modo", "ancho")
+    op.setdefault("alto", 2000)  # 800 visibles: 1200 px por debajo
+    return _rueda(tmp_path, *acciones, **op)
+
+
+def _tecla(tecla, foco="lector-lienzo", **extra):
+    return {"tecla": tecla, "foco": foco, **extra}
+
+
+@requiere_node
+@pytest.mark.parametrize("cambio", [
+    "avanzar", "retroceder", "inicio", "fin", {"ir": "7"},
+    {"toque": [900, 400]}, {"toque": [500, 400, -200, 0]},
+])
+def test_ancho_cada_pagina_empieza_arriba(tmp_path, cambio):
+    """CA-3: cualquier cambio de página deja la zona arriba."""
+    traza = _ancho(tmp_path, {"desplaza": 600}, cambio)
+    assert traza[1]["posicion"] == 600
+    assert traza[2]["pagina"] != "3" and traza[2]["posicion"] == 0
+
+
+@requiere_node
+def test_ancho_entrar_y_volver_del_fin_empieza_arriba(tmp_path):
+    """CA-4: entrar en «Ancho» y volver de la página de fin dejan la zona arriba."""
+    entrar = _ancho(tmp_path, {"desplaza": 600}, "pantalla", "ancho")
+    assert entrar[3]["posicion"] == 0
+    vuelta = _ancho(tmp_path, {"desplaza": 1200}, _tecla(" "), "quedarme", pagina=10)
+    assert vuelta[2]["fin"] and not vuelta[3]["fin"] and vuelta[3]["posicion"] == 0
+
+
+@requiere_node
+def test_ancho_repintar_conserva_la_posicion(tmp_path):
+    """CA-5: volver a cargar la imagen o abrir Opciones no mueve la posición."""
+    traza = _ancho(tmp_path, {"desplaza": 600}, "recargar", "abrirMenu")
+    assert [p["posicion"] for p in traza[1:]] == [600, 600, 600]
+
+
+@requiere_node
+def test_ancho_rueda_abajo_del_todo_no_pasa(tmp_path):
+    """CA-6: abajo del todo, la rueda sigue siendo nativa y no cambia de página."""
+    traza = _ancho(tmp_path, {"desplaza": 1200}, {"rueda": 500}, {"rueda": 500})
+    assert traza[3]["pagina"] == "3" and not traza[3]["interceptada"] and not traza[3]["fin"]
+
+
+@requiere_node
+@pytest.mark.parametrize("flecha", ["lector-anterior", "lector-siguiente"])
+def test_ancho_rueda_sobre_la_flecha_desplaza(tmp_path, flecha):
+    """CA-7: las flechas cuelgan del lienzo; la rueda sobre ellas también baja por la página."""
+    traza = _ancho(tmp_path, {"rueda": 100, "sobre": flecha})
+    assert traza[1]["posicion"] == 100 and traza[1]["pagina"] == "3" and traza[1]["interceptada"]
+
+
+@requiere_node
+@pytest.mark.parametrize("foco", ["lector-lienzo", "lector-paginas", "lector-siguiente"])
+def test_ancho_flechas_verticales_desplazan(tmp_path, foco):
+    """CA-8: ↓ y ↑ desplazan un 15 % del alto visible y nunca cambian de página."""
+    traza = _ancho(tmp_path, _tecla("ArrowDown", foco), _tecla("ArrowDown", foco),
+                   _tecla("ArrowUp", foco), _tecla("ArrowUp", foco), _tecla("ArrowUp", foco))
+    assert [p["posicion"] for p in traza[1:]] == [120, 240, 120, 0, 0]
+    assert all(p["pagina"] == "3" and p["interceptada"] for p in traza[1:])
+
+
+@requiere_node
+@pytest.mark.parametrize("tecla", [" ", "PageDown"])
+def test_ancho_espacio_y_avpag_desplazan_y_luego_avanzan(tmp_path, tecla):
+    """CA-9: bajan un 90 % y solo abajo del todo avanzan; en la última, abren la página de fin."""
+    traza = _ancho(tmp_path, _tecla(tecla), _tecla(tecla), _tecla(tecla))
+    assert [(p["pagina"], p["posicion"]) for p in traza[1:]] == [("3", 720), ("3", 1200), ("4", 0)]
+    ultima = _ancho(tmp_path, {"desplaza": 1199}, _tecla(tecla), pagina=10)  # 2 px de holgura
+    assert ultima[2]["fin"]
+    entera = _ancho(tmp_path, _tecla(tecla), alto=800)
+    assert entera[1]["pagina"] == "4"
+
+
+@requiere_node
+@pytest.mark.parametrize("accion", [_tecla(" ", shift=True), _tecla("PageUp")])
+def test_ancho_retroceso_desplaza_y_luego_retrocede(tmp_path, accion):
+    """CA-10: lo mismo hacia arriba; la página anterior empieza arriba."""
+    traza = _ancho(tmp_path, {"desplaza": 1000}, accion, accion, accion)
+    assert [(p["pagina"], p["posicion"]) for p in traza[2:]] == [("3", 280), ("3", 0), ("2", 0)]
+
+
+@requiere_node
+@pytest.mark.parametrize("sentido", ["ltr", "rtl"])
+def test_ancho_flechas_horizontales_cambian_de_pagina(tmp_path, sentido):
+    """CA-11: ← →, Inicio y Fin cambian de página aunque no se esté abajo."""
+    traza = _ancho(tmp_path, "avanzar", "retroceder", "fin", "inicio", sentido=sentido)
+    assert [p["pagina"] for p in traza[1:]] == ["4", "3", "10", "1"]
+
+
+@requiere_node
+def test_ancho_gestos_pasan_pagina(tmp_path):
+    """CA-12: deslizar en horizontal y tocar un lateral pasan página; arrastrar en vertical no."""
+    traza = _ancho(tmp_path, {"toque": [500, 600, 10, -300], "durante": 300},
+                   {"toque": [500, 400, -200, 20]}, {"toque": [100, 400]}, {"toque": [500, 400]})
+    assert [p["pagina"] for p in traza[1:]] == ["3", "4", "3", "3"]
+    assert traza[4]["chrome"] != traza[3]["chrome"]
+
+
+@requiere_node
+def test_ancho_toque_que_frena_no_pasa(tmp_path):
+    """CA-13: un toque justo después de desplazarse (inercia) o mientras se desplaza no hace nada."""
+    traza = _ancho(tmp_path, {"desplaza": 300}, {"toque": [900, 400], "ms": 100},
+                   {"toque": [500, 400], "durante": 5}, {"toque": [900, 400], "ms": 200})
+    assert [p["pagina"] for p in traza[2:]] == ["3", "3", "4"]
+    assert traza[3]["chrome"] == traza[1]["chrome"]
+    # El regreso arriba al pasar página lo hace el lector: no cuenta como inercia.
+    seguidos = _ancho(tmp_path, {"desplaza": 300}, {"toque": [900, 400]}, {"toque": [900, 400], "ms": 50})
+    assert seguidos[3]["pagina"] == "5"
+
+
+@requiere_node
+@pytest.mark.parametrize("modo", ["pantalla", "doble"])
+def test_pantalla_y_doble_teclado_sin_cambios(tmp_path, modo):
+    """CA-14: fuera de «Ancho», Espacio y AvPág avanzan al momento y ↑/↓ no se interceptan."""
+    traza = _ancho(tmp_path, _tecla("ArrowDown"), _tecla("ArrowUp"), _tecla(" "), _tecla("PageDown"),
+                   modo=modo, alto=800)
+    assert not traza[1]["interceptada"] and not traza[2]["interceptada"]
+    assert int(traza[1]["pagina"]) < int(traza[3]["pagina"]) < int(traza[4]["pagina"])
+
+
+@requiere_node
+def test_ancho_con_zoom_como_hoy(tmp_path):
+    """CA-15: ampliada, ↑/↓ no se interceptan, Espacio avanza y la rueda mueve la imagen."""
+    traza = _ancho(tmp_path, "ampliar", _tecla("ArrowDown"), {"rueda": 100}, _tecla(" "))
+    assert not traza[2]["interceptada"] and traza[2]["posicion"] == 0
+    assert traza[3]["interceptada"] and traza[3]["posicion"] == 0
+    assert traza[4]["pagina"] == "4"
+
+
+def test_ancho_ayuda_explica_el_desplazamiento():
+    """CA-16: «Cómo leer» dice cómo se baja por la página en «Ajustar al ancho»."""
+    texto = " ".join(PLANTILLA.read_text(encoding="utf-8").split())
+    assert ("En «Ajustar al ancho», recorre la página con la rueda, el dedo o las teclas <kbd>↑</kbd> y "
+            "<kbd>↓</kbd>; el espacio avanza por la página y, al llegar al final, pasa a la siguiente.") in texto
