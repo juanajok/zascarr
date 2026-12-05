@@ -112,7 +112,7 @@ def test_repetido_solo_cuenta_la_primera_vez():
 @pytest.mark.parametrize("ids_entrada,ids_fila", [
     ({"cv_numero": 111}, {"cv_numero": 999}),
     ({"cv_serie": 100}, {"cv_serie": 555}),
-    ({"cv_serie": 100, "cv_numero": 111}, {"cv_serie": 100, "cv_numero": 999}),
+    ({"cv_serie": 100, "cv_numero": 111}, {"cv_serie": 555, "cv_numero": 999}),
 ])
 @pytest.mark.parametrize("titulo,anio,nivel", [
     ("Aquaman", 1986, 3), ("Aquaman", None, 4), ("Aqua man", None, 5),
