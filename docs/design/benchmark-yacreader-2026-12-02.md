@@ -24,7 +24,8 @@
 Anexo B anterior están hechas (puntuación #1077, archivo preferido #1078, páginas reales
 #1079, listas de lectura #1080, última lectura #1081) y el lector tiene doble página, zoom
 propio con arrastre, filtros CSS, RTL por serie, precarga y página de fin con el siguiente
-número (LEC3 #826). Lo que queda son **piezas pequeñas** y **un riesgo en la doble página**.
+número (LEC3 #826). Lo que quedaba eran **piezas pequeñas** y **un riesgo en la doble página**;
+el estado de cada una, al final de esta sección.
 
 | # | Idea | Área | Resultado propuesto | Coste | Prioridad |
 |---|---|---|---|---|---|
@@ -38,11 +39,14 @@ número (LEC3 #826). Lo que queda son **piezas pequeñas** y **un riesgo en la d
 | V8 | Sombra de pliegue en doble página | Visor | **Adaptar**, opcional | XS | Baja |
 | B1 | Vistas guardadas de Biblioteca («listas inteligentes») | Biblioteca | **Adaptar** | S/M | Media |
 | B2 | Importar/exportar listas de lectura en CBL, con casación revisable | Biblioteca | **Adaptar** | M/L | Media (decisión PO) |
-| B3 | Patrón de nombre aprendido por carpeta (≥ 3 a favor, 0 en contra) | Por revisar | **Adaptar como señal, medir primero** | M | Media |
+| B3 | Patrón de nombre aprendido por carpeta (≥ 3 a favor, 0 en contra) | Por revisar | **Descartar** tras medir (§3.2; #1386) | M | — |
 | B4 | Carpetas para agrupar listas | Biblioteca | **Aplazar** | S | — |
 | — | Resto (identidad por seudo-hash, organizador con plantillas, traductor, scroll continuo, lupa, marcadores, API móvil…) | — | **Construir sobre lo propio** o **Descartar** (§3.3 y §4.3) | — | — |
 
 Notas para SecOps en §6. Lo no ejecutado, en §7.
+
+**Estado al 2026-12-05:** V1–V8 y B1 están en `main`; B2 espera el dictamen de SecOps en la
+PR #1417; B3 se midió y se descartó (#1386).
 
 ---
 
@@ -94,12 +98,12 @@ ZascArr (serie → número → archivos, con identidad editorial, ADR 0003).
 |---|---|---|---|
 | Identidad por seudo-hash (512 KB + tamaño) | SHA-256 completo (B16) y `file_mtime_ns` (BL-R9) | **Descartar** | Nuestro hash es más fuerte y ya está pagado; el seudo-hash ahorra lectura, pero B16 ya resolvió el coste en la Pi |
 | Conservar el estado al mover un archivo | BL-R9 **reenlaza** la fila desaparecida por contenido (`library_adopter.py`) | **Construir sobre lo propio** | Mismo resultado por otro camino |
-| Sustitución que conserva datos y listas, atómica | BL-R9 re-tría el archivo sustituido **sobre la misma fila** | **Construir sobre lo propio** + caso de prueba | Al ser la misma fila, listas y progreso no se pierden. Falta una prueba explícita: «sustituyo el archivo de un número que está en una lista y a medio leer → sigue en la lista y conserva la página» |
+| Sustitución que conserva datos y listas, atómica | BL-R9 re-tría el archivo sustituido **sobre la misma fila** | **Construir sobre lo propio** + caso de prueba | Al ser la misma fila, listas y progreso no se pierden. La prueba explícita (`test_la_sustitucion_conserva_la_lista_y_el_progreso`, PR #1424) sustituye el archivo de un número que está en una lista y a medio leer y comprueba que sigue en la lista y conserva la página |
 | Leído al llegar a la última página | Página de fin con control explícito «Leído» (LEC3) | **Descartar** | Decisión tomada en LEC3: no escribir de más. YACReader lo hace sin preguntar; aquí decide la persona |
 | Números faltantes como filas | `Issue` existe sin archivo; «Números que te faltan» y estado de la serie (#340) | **Construir sobre lo propio** | Nuestro modelo ya tiene el número sin archivo; el *placeholder* de YACReader suple la falta de un modelo editorial |
 | Alta de faltantes con texto «1-12, 15» | Los huecos salen de las fuentes y de la numeración | **Descartar por ahora** | Para el Coleccionista, teclear rangos es contrato, no tarea; sin demanda medida |
 | Casación «solo si hay exactamente un candidato» | Sugerencias en Por revisar con confirmación | **Construir sobre lo propio** | Coincide con nuestra regla (el sistema informa, la persona decide). Vale como prueba de límite: dos candidatos → ninguna sugerencia automática |
-| **B3 — Patrón de nombre aprendido por carpeta** | Parser global + señal de hermanos (unanimidad de todos los vínculos, ≥ 3, con guarda de anual) | **Adaptar como señal, medir primero** | Es la versión «por prefijo» de nuestra señal de hermanos: aprende **qué número del nombre** es el número en *esa* carpeta (p. ej. «Mortadelo 123 (1987)»: el 123, no el 1987). Coincide en el umbral (≥ 3, 0 en contra). Encaja como desempate del parser en una carpeta con vínculos previos; no como asignación. Ver §5 |
+| **B3 — Patrón de nombre aprendido por carpeta** | Parser global + señal de hermanos (unanimidad de todos los vínculos, ≥ 3, con guarda de anual) | **Descartar** tras medir (BL-MATCH2, #1386) | Se midió en la Pi el 2026-12-04: 192 de 349 carpetas con ≥ 3 vínculos y 184 con prefijo fiable; el parser actual acierta el 99,0 % (4.033 de 4.073) y el patrón arreglaría 11 y estropearía 4. El beneficio no compensa un mecanismo nuevo en el matcher. Detalle en #1386 |
 | Listas que sobreviven a la desaparición del archivo | `reading_list_items` apunta a `Issue`, no al archivo | **Construir sobre lo propio** | Inherente a nuestro modelo |
 | **B2 — Importar/exportar CBL** | No existe | **Adaptar** (decisión PO) | CBL es el formato comunitario de órdenes de lectura de eventos (sobre todo grapa americana). Se adapta: casar contra **números** (no archivos), vista previa con aceptados/candidatos/faltan, y **nunca** crear series ni descargar; lo que no case queda como «no está en tu biblioteca». Dudas: valor para tebeo español (escaso) y si exportar a CBL aporta a alguien |
 | **B1 — Listas inteligentes** | Los filtros de Biblioteca viven solo en la URL canónica (BL-IT01) | **Adaptar** | Guardar con nombre la URL de filtros ya canónica: sin lenguaje de consulta nuevo. Era el «Aplazar» n.º 6 del Anexo B; YACReader demuestra el patrón con un contrato mínimo (`name`, `query`) |
@@ -190,7 +194,7 @@ mitad.
 | **V8 — Sombra de pliegue** | Opción en doble página (10.4.0) | No existe | **Adaptar, opcional** | Un degradado CSS entre las dos páginas; respetar `prefers-contrast` como la trama |
 | Precarga | Escritorio ±4; WebUI ±1, aborta lo lejano y guarda blobs | Siguiente 1–2 con `Image()` | **Construir sobre lo propio** | En LAN la ganancia es pequeña (LECUX3) |
 | Reintento si la página no está lista | WebUI: 412 → reintenta cada 500 ms hasta 60 s | Espera con sondeo de estado para RAR (`data-estado-url`) | **Construir sobre lo propio** | Mismo problema ya resuelto |
-| Abrir un leído en la página 1 | WebUI 10.5.0 | Por verificar | **Adoptar si falta** | Ver NOT RUN |
+| Abrir un leído en la página 1 | WebUI 10.5.0 | Reanuda en la página guardada (D-4) | **Descartar** | Choca con la decisión D-4 de UATP-03 y con el texto «Continuar (pág. N)» de la ficha; cambiarlo es otra historia |
 | Lupa | Widget de lupa | Zoom propio 1–4× con arrastre y pellizco | **Descartar** | Cubierto por el zoom |
 | Marcadores (3 por tebeo) | `bookmark1..3` | No | **Descartar** | Ya descartado (ficha de mercado); el progreso basta |
 | Scroll continuo | Modo vertical continuo | No | **Descartar** | Decidido en la épica |
@@ -219,8 +223,9 @@ mitad.
 
 - YACReader 10.5.0 corrigió que **una petición de portada podía leer imágenes fuera de la
   carpeta de portadas** (*path traversal*). En ZascArr las portadas se sirven por id desde la
-  BD (`utils/cover.py`, `covers/v3/<id>.jpg`): merece una prueba explícita de que un id
-  manipulado no sale de `covers/`. **NOT RUN.**
+  BD (`utils/cover.py`, `covers/v3/<id>.jpg`): la guarda de `_ruta_de_cache_valida` y la prueba
+  `test_un_id_con_ruta_no_sale_de_covers` (PR #1424) cubren que un id manipulado no sale de
+  `covers/`.
 - **B2 (CBL)** introduce un **XML subido por la persona**: parser sin entidades externas
   (XXE), tope de tamaño y de entradas (YACReader limita los faltantes a 3.000), y nada de URLs
   del fichero que el servidor siga (§5.7).
@@ -230,14 +235,25 @@ mitad.
 ## 7. NOT RUN
 
 - **El bucle de doble página (§4.1) está reproducido** con el `lector.js` real en un arnés
-  estático, no con la app completa (sin Postgres, sin `/ui/leer/…`, sin un CBZ servido por la
-  app). Falta verlo en la app con un CBZ real, en Firefox/Safari y en móvil.
+  estático. **Verificado en la app el 2026-12-05** con el `lector.js` de `main` (BL-LECUX7,
+  PR #1365), Postgres limpio y un CBZ de 10 páginas con la 5 apaisada servido por
+  `/ui/leer/…`; Chrome por Playwright, escritorio 1400×900 y vista móvil 390×844. Recorrido:
+  1 sola → 2–3 → 4 sola → 5 sola → 6–7 → 8–9 → 10 sola. Quieto en la 6 durante 2,5 s:
+  **0 cambios de imagen y 0 peticiones** (el fallo hacía 3.000–4.500 por segundo); hacia atrás,
+  5 → 4 → 2–3 → 1, también sin cambios. Faltan Firefox/Safari y un teléfono físico.
 - Ninguna aplicación de YACReader compilada ni ejecutada; la WebUI no se abrió.
-- No se comprobó qué página abre ZascArr en un número «Leído», ni si `update.sh` hace copia
-  de la BD antes de migrar (YACReader la hace).
-- No se midió B3 contra la biblioteca de la Pi.
-- La prueba de «sustituir archivo que está en lista y a medio leer» (§3.2) no existe; se
-  infiere del diseño de BL-R9.
+- **ZascArr abre un número «Leído» en la página guardada**, no en la 1: `web/lector.py` lee
+  `current_page` y la ficha del número dice «Continuar (pág. N)» (decisión D-4 de UATP-03).
+- **`update.sh` sí hace copia antes de migrar**: `scripts/update.sh` §4 vuelca PostgreSQL con
+  `pg_dump` a un `.sql.gz` atómico, lo verifica (gzip, cabecera y tablas) y solo después hace
+  el *fast-forward* y `alembic upgrade head`; si el volcado falla, no toca nada. Crea además
+  una referencia de rescate emparejada con el dump. Lo cubren `test_update_manifest.py` y
+  `test_update_hook_restauracion.py`.
+- **B3 se midió** en la biblioteca real el 2026-12-04 (BL-MATCH2, #1386), solo lectura: 192 de
+  349 carpetas con ≥ 3 vínculos, 184 con prefijo fiable; el parser acierta el 99,0 % (4.033 de
+  4.073) y el patrón arreglaría 11 y estropearía 4. No compensa; no se programa.
+- La prueba de «sustituir archivo que está en lista y a medio leer» (§3.2) y la de la portada
+  por id (§6) están en la PR #1424 y pasan.
 
 ## 8. Barrera legal
 
