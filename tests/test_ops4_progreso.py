@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """Estado: bloque de versión y progreso visible de la actualización (#443).
 
 Especificación: docs/design/especificacion-ops4-progreso.md (P-*, PR-*).

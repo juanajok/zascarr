@@ -44,7 +44,9 @@ def test_estado_no_toca_el_disco_en_el_bucle(cliente, tmp_path, monkeypatch) -> 
                 llamadas_en_bucle.append(str(self))
             return super().exists(*a, **k)
 
-    monkeypatch.setattr(web_estado, "Path", RutaVigilada)
+    # La lectura vive en web/progreso_actualizacion.py desde especificacion-ops4-progreso.md.
+    from zascarr.web import progreso_actualizacion
+    monkeypatch.setattr(progreso_actualizacion, "Path", RutaVigilada)
     _parchear(monkeypatch, habilitada=True, ruta=str(tmp_path / "no-existe.json"))
     respuesta = cliente.get("/estado")
     assert respuesta.status_code == 200
