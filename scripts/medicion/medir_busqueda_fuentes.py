@@ -408,9 +408,17 @@ async def main_async(argv: list[str]) -> int:
     return 0
 
 
+def _registro_a_stderr() -> None:
+    """Los avisos de structlog (p. ej. de las fuentes) van a stderr: stdout es el JSON."""
+    import structlog
+
+    structlog.configure(logger_factory=structlog.PrintLoggerFactory(file=sys.stderr))
+
+
 def main(argv: list[str]) -> int:
     import asyncio
 
+    _registro_a_stderr()
     return asyncio.run(main_async(argv))
 
 
