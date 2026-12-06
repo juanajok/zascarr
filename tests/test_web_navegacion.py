@@ -435,7 +435,7 @@ class TestLosEnlacesNoDependenDelFragmento:
     def test_el_fragmento_no_lleva_ningun_enlace_ni_ningun_swap_que_no_sea_fuera_de_banda(
             self, env):
         html = env.get_template("_nav_contadores.html").render(
-            pendientes=3, deseados=2, atencion=True)
+            pendientes=3, deseados=2, atencion=True, mas_con_aviso=True)
         a = arbol(html)
         raiz = [at for _, at, padres in a.elementos if not padres]
         assert not [1 for t, _, _ in a.elementos if t == "a"]
