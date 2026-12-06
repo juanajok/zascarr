@@ -90,27 +90,27 @@ def test_clase_en_catalogo_con_una_sola_coincidencia_y_anio_mas_menos_uno(g):
 
 
 def test_clases_varios_claro_parecidos_y_nada_segun_las_fuentes(g):
-    R = g.ResultadoFuente
+    res = g.ResultadoFuente
     s = g.Senal(titulo="Thorgal", anio=None, origen="nombre")
-    assert g.clasificar_elemento(s, 0, {"tebeosfera": R("ok", [("Thorgal", 1980), ("Thorgal", 1993)])}) == "varios_plausibles"
-    assert g.clasificar_elemento(s, 0, {"comicvine": R("ok", [("Thorgal", 1980), ("Thorgal: Saga", 1990)]),
-                                        "gcd": R("ok", [("Thorgal", 1977)])}) == "claro"
-    assert g.clasificar_elemento(s, 0, {"comicvine": R("ok", [("Thorgal Saga", 1990)])}) == "solo_parecidos"
-    assert g.clasificar_elemento(s, 0, {"comicvine": R("sin_resultados", []), "gcd": R("sin_resultados", [])}) == "nada"
+    assert g.clasificar_elemento(s, 0, {"tebeosfera": res("ok", [("Thorgal", 1980), ("Thorgal", 1993)])}) == "varios_plausibles"
+    assert g.clasificar_elemento(s, 0, {"comicvine": res("ok", [("Thorgal", 1980), ("Thorgal: Saga", 1990)]),
+                                        "gcd": res("ok", [("Thorgal", 1977)])}) == "claro"
+    assert g.clasificar_elemento(s, 0, {"comicvine": res("ok", [("Thorgal Saga", 1990)])}) == "solo_parecidos"
+    assert g.clasificar_elemento(s, 0, {"comicvine": res("sin_resultados", []), "gcd": res("sin_resultados", [])}) == "nada"
     # Varias en el catálogo no cambian la clase: se anotan aparte.
-    assert g.clasificar_elemento(s, 2, {"gcd": R("ok", [("Thorgal", 1977)])}) == "claro"
+    assert g.clasificar_elemento(s, 2, {"gcd": res("ok", [("Thorgal", 1977)])}) == "claro"
     assert g.clasificar_elemento(None, 0, {}) == "sin_senal"
 
 
 def test_fuentes_apagadas_o_con_error_dan_no_evaluable(g):
-    R = g.ResultadoFuente
+    res = g.ResultadoFuente
     s = g.Senal(titulo="X", anio=None, origen="nombre")
     assert g.clasificar_elemento(s, 0, {}) == "no_evaluable"
-    assert g.clasificar_elemento(s, 0, {"comicvine": R("fallo_transitorio", []),
-                                        "tebeosfera": R("limite_de_cortesia", [])}) == "no_evaluable"
-    assert g.clasificar_elemento(s, 0, {"comicvine": R("configuracion_incompleta", []),
-                                        "gcd": R("sin_resultados", [])}) == "nada"
-    assert g.clasificar_elemento(s, 0, {"gcd": R("tope_de_tiempo", [])}) == "no_evaluable"
+    assert g.clasificar_elemento(s, 0, {"comicvine": res("fallo_transitorio", []),
+                                        "tebeosfera": res("limite_de_cortesia", [])}) == "no_evaluable"
+    assert g.clasificar_elemento(s, 0, {"comicvine": res("configuracion_incompleta", []),
+                                        "gcd": res("sin_resultados", [])}) == "nada"
+    assert g.clasificar_elemento(s, 0, {"gcd": res("tope_de_tiempo", [])}) == "no_evaluable"
 
 
 # ── Q7–Q8: estadística y veredicto ──────────────────────────────────────────────────────────────
