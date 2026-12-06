@@ -1,7 +1,7 @@
 # Especificación BL-IA01b — Medir qué resolvería un agente que busca en las fuentes (G0-b)
 
 - **Historia:** nueva, de la épica #1297 (fase 0, rediseño). **Sigue a:** BL-IA01 (#1299, PR #1434), cuyo resultado fue G0 `no_alcanzado`.
-- **Estado:** borrador para aprobación del PO. **No se escribe código hasta aprobarla.**
+- **Estado:** **aprobada por el PO** el 2026-12-06, con muestra de 100 y las recomendaciones de §7.
 - **Base:** rama `feat/bl-ia01-medicion` (`933495ee`), sobre `main` `affc82e2`. Reutiliza `scripts/medicion/medir_ambiguedad_cola.py`.
 - **Tipo:** medición. Lectura de la base en solo lectura y **búsquedas de solo consulta en las fuentes de metadatos que el coleccionista tenga encendidas**, con los clientes y la cortesía de siempre. Sin interfaz, sin migraciones, sin dependencias nuevas, **sin IA**.
 
@@ -28,7 +28,7 @@ El resultado es una estimación con intervalo de confianza y un veredicto de **G
 
 - **Población (Q):** los pendientes de BL-IA01 (mismas condiciones que `ReviewService._condiciones_pendientes()`) cuya clase, según `medir_ambiguedad_cola.clasificar`, es `no_ambiguo:sin_candidatos` o `no_ambiguo:sin_titulo`. El script **importa** ese clasificador; no lo copia.
 - **Muestra:** aleatoria simple sin reemplazo de tamaño `n` (por defecto 100; si `|Q| ≤ n`, toda Q), con **semilla fija** (por defecto 1299) sobre la lista de `files.id` ordenada. La misma semilla y la misma foto dan la misma muestra.
-- **Fase 1, base de datos** (una sola transacción `REPEATABLE READ, READ ONLY`, que se **cierra antes de cualquier petición de red**, CLAUDE.md §3.1.2): lee la cola, clasifica, toma la muestra y, solo para los elegidos, `file_name` y el nombre de la **carpeta inmediata** (último componente del directorio de `file_path`). Lee también el catálogo local (`series.id`, `title`, `start_year`) y aplica los ajustes guardados en memoria con `runtime_settings.load_overrides_at_startup`, para saber qué fuentes están encendidas. Nada de esto sale del proceso.
+- **Fase 1, base de datos** (una sola transacción `REPEATABLE READ, READ ONLY`, que se **cierra antes de cualquier petición de red**, CLAUDE.md §3.1.2): lee la cola, clasifica, toma la muestra y, solo para los elegidos, `file_name` y el nombre de la **carpeta inmediata** (último componente del directorio de `file_path`). Lee también el catálogo local (`series.title`, `start_year`) y la fila de ajustes guardados (`runtime_settings.values`), que aplica **en memoria** con `runtime_settings.apply_overrides` para saber qué fuentes están encendidas (y la clave de Comic Vine). No usa `load_overrides_at_startup`: si la fila faltara, intentaría crearla, y la transacción es de solo lectura; sin fila, todas las fuentes cuentan como apagadas. Nada de esto sale del proceso.
 - **Fase 2, red:** búsquedas en las fuentes (§3.3), sin ninguna sesión de base de datos abierta.
 
 ### 3.2 Señal de búsqueda (determinista, código actual)
@@ -85,7 +85,14 @@ Mismo umbral D-6 que BL-IA01, sobre la cola completa (`total` de BL-IA01): ≥ `
     | ssh pi@… docker exec -i zascarr-orquestador python - --muestra 100 --semilla 1299
   ```
 
-  El script detecta si se ejecuta así (el módulo de BL-IA01 ya está definido en el mismo espacio de nombres) o desde el repositorio (lo importa por ruta). La implementación elige el mecanismo concreto y lo prueba.
+  **Mecanismo** (concretado al aprobar): concatenar no sirve, porque `from __future__ import annotations` solo puede ir al principio de un fichero. Un empaquetador local, `scripts/medicion/empaquetar.py`, emite **un único programa** que registra los módulos indicados en `sys.modules` (a partir de su texto, con `compile` y `exec`) y llama al `main` del último:
+
+  ```bash
+  python3 scripts/medicion/empaquetar.py medir_ambiguedad_cola medir_busqueda_fuentes \
+    | ssh pi@… docker exec -i zascarr-orquestador python - --muestra 100 --semilla 1299
+  ```
+
+  Desde el repositorio, el script importa `medir_ambiguedad_cola` de su propio directorio. El empaquetador no lee nada fuera de `scripts/medicion/` y solo acepta nombres de módulo (`[a-z_]+`).
 - **Salida (stdout):** un único JSON `version_esquema: 1` con la fecha, el SHA desplegado, `alembic`, `garantias` de la fase 1, la semilla y `n`, `|Q|` y `total` de la cola, las fuentes encendidas, los recuentos de §3.5, las proporciones con intervalos, las estimaciones, el umbral y `veredicto_g0b`. **Solo agregados:** ni nombres, ni carpetas, ni títulos buscados, ni resultados de las fuentes, ni identificadores.
 - **Errores:** los de BL-IA01 (códigos 2, 3 y 64, sin credenciales ni texto de excepciones); `--muestra < 1` o `--tope-minutos < 1` → código 64. Que ninguna fuente esté encendida **no es un error**: todo sale `no_evaluable` y el veredicto lo refleja.
 - **Logs:** las fuentes registran lo de siempre (structlog, sin datos sensibles, §5.4); el script no añade logs con títulos.
@@ -119,8 +126,10 @@ Fichero `tests/test_medir_busqueda_fuentes.py`. Las búsquedas en fuentes usan u
 | Q10 | `test_ninguna_sesion_de_base_abierta_durante_la_red` — el doble de búsqueda comprueba que la conexión de la fase 1 ya está cerrada | pg | §3.1 (§3.1.2 de CLAUDE.md) |
 | Q11 | `test_fase_1_en_transaccion_read_only_repeatable_read` | pg | §3.1 |
 | Q12 | `test_salida_sin_nombres_carpetas_titulos_ni_ids` — marcadores en `file_name`, carpeta, títulos de series y resultados del doble; ninguno ni ningún UUID en stdout/stderr | pg | §3.7 |
-| Q13 | `test_ejecucion_concatenada_por_stdin_igual_que_desde_el_repo` | pura (subproceso) | §3.7 |
+| Q13 | `test_ejecucion_empaquetada_por_stdin_igual_que_desde_el_repo` — el programa de `empaquetar.py` por stdin y el script desde el repo dan el mismo error de parámetros y el mismo código; el empaquetador rechaza nombres que no sean de módulo | pura (subproceso) | §3.7 |
 | Q14 | `test_parametros_invalidos_salen_con_codigo_64` | pura | §3.7 |
+
+**Interfaz que usan las pruebas:** `poblacion(metas: dict[str, dict], vigentes) -> list[str]`, `muestra(ids, n, semilla) -> list[str]`, `senal(file_name, carpeta) -> Senal | None` (`titulo`, `anio`, `origen`), `coincide(titulo, anio, otro_titulo, otro_anio) -> bool`, `en_catalogo(senal, catalogo) -> int`, `clasificar_elemento(senal, n_catalogo, por_fuente: dict[str, ResultadoFuente]) -> str` (`ResultadoFuente(estado, resultados: list[tuple[titulo, anio]])`), `wilson(k, n) -> (inf, sup)`, `veredicto_g0b(*, tamano_q, total_cola, inf_min, sup_max, umbral_numero, umbral_porcentaje) -> str`, `async buscar(elementos, fuentes, buscar_en, *, tope_s, reloj) -> dict`, `async medir(url, *, muestra, semilla, tope_minutos, _buscar_en=None) -> dict`, `_url_de_la_base()`, `main_async(argv)`, `main(argv)`. La conexión de la fase 1 se identifica con `application_name = 'zascarr-medicion-g0b'` para que Q10 compruebe que no queda abierta.
 
 **Criterios que no son pruebas automáticas** (NOT RUN hasta hacerlos):
 
