@@ -1,86 +1,91 @@
-# Diseño: «Investigar este pendiente» (agente que busca en las fuentes)
+# Diseño: «Investigar pendiente» (agente de solo lectura en «Por revisar»)
 
-- **Estado:** propuesta revisada, 2026-12-06. Base de la **enmienda del ADR 0031** y de las historias de la épica #1297. No aprueba nada por sí misma.
-- **Origen:** rediseño pedido por el PO tras BL-IA01 (G0 `no_alcanzado`: 5 ambiguos de 614, #1434). La primera versión del diseño se revisó y esta incorpora seis ajustes (§3) y un método de evaluación nuevo (§5).
-- **Relacionado:** ADR 0031 (PR #1429), BL-IA01b (medición G0-b, PR #1437), BL-IA02 (#1300).
+- **Estado:** propuesta del PO, 2026-12-06 (segunda versión). Base de la **enmienda del ADR 0031** y de las historias de la épica #1297. No aprueba nada por sí misma.
+- **Origen:** rediseño pedido tras BL-IA01 (G0 `no_alcanzado`: 5 ambiguos de 614, #1434). La primera versión de este documento se revisó con seis ajustes; esta versión los integra y concreta los límites del piloto y la evaluación.
+- **Relacionado:** ADR 0031 (PR #1429); BL-IA01b, medición de dimensionado (PR #1437); BL-IA02 (#1300).
 
-## 1. Problema
+## 1. Qué es
 
-De los 614 pendientes de «Por revisar», 308 no tienen ninguna serie candidata y 219 no tienen un título reconocible (86 %). Lo que falta ahí es encontrar la serie (o la edición) y el número, no desempatar entre candidatos ya calculados.
+Un agente **de solo lectura** en «Por revisar» que busca en las fuentes activadas, compara ediciones y presenta una propuesta que el coleccionista puede comprobar. Su objetivo es **reducir el trabajo manual hasta llegar a la edición y el número correctos**. No vincula, no crea series y no toca la biblioteca: el acceso a las fuentes y cualquier acción quedan en manos de ZascArr y de la persona.
 
-## 2. Flujo
+Atiende a los dos grupos que dejó la medición de BL-IA01: **308 pendientes sin serie candidata** y **219 sin título reconocible**.
 
-1. **Señal (determinista).** El parser de siempre saca título, número y año del nombre. Si no puede, el modelo puede proponer una interpretación del nombre de archivo saneado (y del nombre de la carpeta inmediata, §3.2); nunca inventa datos que no estén en el texto.
-2. **Búsqueda (determinista, ejecutada por el código).** Catálogo local y fuentes encendidas con los clientes y la cortesía de siempre. El modelo puede **pedir** búsquedas (otra variante del título, otra fuente); el código **valida** cada petición, la ejecuta y le devuelve un número limitado de resultados. El modelo nunca tiene acceso directo a la red.
-3. **Comparación.** El modelo compara las señales con los resultados y devuelve una propuesta estructurada (§3.3) o se abstiene.
-4. **Validación (determinista).** El código comprueba que la propuesta solo cita identificadores que **él mismo obtuvo** en esa investigación y que el número propuesto existe en la edición propuesta (o lo marca «por confirmar»). Una propuesta que no valida se descarta.
-5. **Decisión humana** (§3.6).
+## 2. Qué hace
 
-## 3. Ajustes de la revisión
+### 2.1 Recoger pistas
 
-### 3.1 Serie y número se identifican por separado
+- ZascArr usa primero, en local, el **analizador de nombres** y el **contexto de carpeta** disponible.
+- Si falta un título reconocible, la IA puede extraer una **hipótesis** del **nombre saneado del archivo**, proponer variantes o **abstenerse**.
+- La **carpeta** puede servir para **compartir una búsqueda** entre varios pendientes, con una **comprobación individual** antes de sugerir cada vínculo: una carpeta puede mezclar series o ediciones, así que es una pista, no una identidad.
 
-Encontrar una edición compatible no demuestra que el número exista ni que sea el correcto, sobre todo cuando hay varias ediciones con el mismo título. La propuesta tiene dos partes independientes, cada una con su evidencia:
+### 2.2 Buscar y reformular
 
-- **Serie / edición:** «es esta serie del catálogo», «es esta edición de la fuente X (no la tienes)» o «no lo sé».
-- **Número:** «es el número N, que existe en esa edición», «número N, por confirmar» (no consta en la fuente o la fuente no da números) o «no lo sé».
+- El código consulta primero la **biblioteca** y después las **fuentes activadas**, con los clientes existentes.
+- Si la primera búsqueda devuelve resultados ambiguos, el agente puede **proponer una consulta más precisa** (por ejemplo, añadiendo la editorial que figura en el archivo).
+- **ZascArr valida la consulta, decide qué fuentes consultar y aplica sus límites de peticiones** y la cortesía compartida. El modelo no tiene acceso a la red.
 
-La interfaz puede ofrecer **«posible serie; número por confirmar»** sin forzar una vinculación completa: la persona puede aceptar solo la serie y poner el número después, como en el flujo «sin número en el nombre» de hoy.
+### 2.3 Comparar ediciones y comprobar el número
 
-### 3.2 La carpeta es una pista, no una identidad
+- El agente contrasta **título, editorial, idioma, año y numeración** cuando esos datos están disponibles.
+- **Solo propone un número concreto si la biblioteca o la fuente acredita que existe en esa edición y hay una pista que lo relaciona con el archivo.** Si no, el número queda «por confirmar».
+- El código **verifica que los identificadores y las pruebas citadas proceden de los resultados recuperados** en esa investigación. Una propuesta que cita algo que no se recuperó se descarta.
 
-- Una carpeta puede agrupar muchos pendientes y ahorrar búsquedas, pero también puede mezclar varias series o ediciones.
-- Se **investiga una vez por grupo** cuando todos los pendientes del grupo comparten la señal; después se **comprueba cada pendiente** (su nombre, su número y si encaja con la edición propuesta) antes de presentar su propuesta. Un pendiente que no encaja sale del grupo y se investiga solo.
-- Lo que sale al proveedor de IA es, como mucho, el **nombre de la carpeta inmediata** saneado (decisión del PO de 2026-12-06), nunca la ruta completa ni las carpetas superiores. Requiere enmendar el punto 4 del ADR 0031.
+### 2.4 Presentar la decisión
 
-### 3.3 Evidencia antes que confianza
+- La tarjeta muestra **qué coincide, qué sigue sin confirmar y de dónde sale cada dato**, con enlace a la ficha de la fuente (construido por ZascArr a partir del identificador). **Sin porcentaje de confianza del modelo.**
+- El coleccionista puede **abrir el flujo existente** para vincular, **revisar un alta desde la fuente** o **elegir el número a mano**. Cualquier alta o vínculo requiere confirmación, muestra qué se crea y a qué se vincula, y **vuelve a comprobar el estado** al aplicarse (por si cambió desde la investigación).
 
-- La propuesta muestra **coincidencias y discrepancias concretas**, campo a campo: título, edición, editorial, año y número, con la **fuente y el enlace a su ficha** (construido por ZascArr a partir del identificador, ADR 0031 C3).
-- **No se muestra un porcentaje de confianza** declarado por el modelo: no es una probabilidad fiable. Una confianza solo aparecería **después de calibrarla** con casos evaluados (§5), y entonces sería la del sistema, no la que dice el modelo.
+**Ejemplo.** Ante `El personaje - 07 - Panini.cbz`:
 
-### 3.4 También los campos estructurados son datos no fiables
+- «Posible edición de Panini. El número 7 sigue por confirmar», con enlace a la ficha de la fuente.
+- Si encuentra evidencia del número en esa edición: «Revisar vinculación con el nº 7».
+- Si dos ediciones siguen encajando: muestra la diferencia que permitiría elegir, como el año de inicio.
 
-- Un título o una editorial de una fuente pueden contener instrucciones maliciosas aunque no haya sinopsis. Todo lo que viene de las fuentes va **delimitado como dato** y con **longitud acotada**.
-- El modelo no tiene red (§2.2). El código **valida sus peticiones** (fuente permitida, consulta de texto acotada, sin URL), **limita** consultas y resultados por investigación y **comprueba** que la respuesta solo cite identificadores obtenidos (§2.4).
-- Pruebas de inyección en títulos y editoriales de resultados de fuentes, además de las de nombres de archivo y `ComicInfo.xml`.
+(Textos provisionales: pasan por el glosario §14 antes de la historia de interfaz. Para el coleccionista cada edición es una serie, ADR 0020.)
 
-### 3.5 Privacidad y coste por investigación
+## 3. Límites de la primera versión (piloto)
 
-- **Activación explícita:** antes de la primera investigación, Ajustes dice qué se envía y a quién, y la persona activa la función. Sin activación, el botón no aparece.
-- **Lo que sale:** el nombre de archivo saneado y, si el PO lo confirma en la enmienda, el nombre de la carpeta inmediata saneado. **Nunca la ruta completa**, por defecto ni en ningún modo.
-- **Topes por investigación y por lote:** llamadas al modelo, búsquedas en fuentes, tiempo y coste estimado. Al alcanzar uno, se para y se muestra lo que haya.
-- **Cancelación** en cualquier momento, con los **resultados parciales visibles** (lo investigado se conserva; lo pendiente se dice).
+| Límite | Valor del piloto |
+|---|---|
+| Disparo | **Manual, por pendiente**; se pueden **reutilizar búsquedas dentro de una carpeta** |
+| Llamadas al modelo por investigación | **≤ 2** |
+| Consultas a fuentes por investigación | **≤ 6**, contando **cada combinación de consulta y fuente** por separado |
+| Tiempo | Límite **total** por investigación, aplicado por el código, además de la cortesía compartida |
+| Agotar el presupuesto o fallar una fuente | La pantalla muestra **las pistas disponibles y cuáles quedaron sin comprobar** |
 
-### 3.6 La decisión es humana y se vuelve a comprobar
+### 3.1 Datos y privacidad
 
-- Aceptar una propuesta de **alta y vinculación** dice exactamente **qué se va a crear** (serie, edición, fuente) y **a qué publicación se vinculará** cada archivo, antes de confirmar.
-- Al aplicar, las acciones **vuelven a comprobar el estado** (que el archivo siga pendiente, que la serie no se haya creado ya, que el número siga libre) por si cambió desde la investigación. Si cambió, no se aplica y se explica.
-- Se aplica con los servicios de siempre (alta de serie, vincular, ADR 0006, 0008, 0014), con su forma de deshacer.
+- El modelo recibe **solo los campos bibliográficos necesarios**, **tratados como datos de terceros** (delimitados, con longitud acotada; un título o una editorial también pueden traer instrucciones), y el **nombre saneado del archivo** cuando haga falta interpretarlo.
+- **El nombre de la carpeta se usa en local durante el piloto**: no se envía al proveedor. (Esto restringe la autorización del PO del 2026-12-06, que permitía enviar la carpeta inmediata; ver §6.)
+- La integración con un proveedor externo requiere **activación expresa** e indica qué datos se envían. Nunca sale la ruta.
 
-## 4. Cambios que pide en el ADR 0031
+## 4. Cómo decidir si merece la pena: G0-b
+
+**G0-b es una evaluación con respuesta correcta conocida**, no un recuento:
+
+- **Población:** los dos grupos de BL-IA01, **sin serie candidata (308)** y **sin título reconocible (219)**.
+- **Muestra revisada a mano**, con **carpetas mixtas** y **casos cuya edición no figura en ninguna fuente** (la respuesta correcta es abstenerse).
+- **Tres versiones sobre los mismos casos:** flujo actual, búsqueda determinista mejorada y búsqueda con agente.
+- **Medidas por grupo:** aciertos de **edición**, aciertos de **edición y número juntos**, **propuestas erróneas**, **abstenciones** y **tiempo de revisión**.
+- **Umbrales de mejora y de error fijados antes de probar.**
+- **La decisión puede ser distinta para cada grupo.** Si buscar por título resuelve los casos con nombre reconocible y el agente solo aporta valor al interpretar nombres difíciles, la IA se activa **solo en ese punto del flujo**.
+
+La medición que está en marcha (BL-IA01b, #1437) **no es G0-b**: solo **dimensiona**, sin respuesta correcta, cuántos casos alcanza una búsqueda determinista y cuántos quedarían para el agente. Sirve para elegir el tamaño y la composición de la muestra de G0-b. Su informe usará el nombre «dimensionado previo».
+
+## 5. Cambios que pide en el ADR 0031
 
 | Punto | Hoy | Con este diseño |
 |---|---|---|
-| 4 (datos que salen) | Primera historia: solo el nombre de archivo saneado | Además, el nombre de la **carpeta inmediata** saneado (decisión del PO) |
-| 5 (propuesta) | Evidencias, fuentes y **confianza** | Evidencias campo a campo; **sin confianza del modelo**; serie y número por separado |
-| 6 (C4) | Primera historia sin herramientas | Herramienta de búsqueda **mediada por el código**, con validación, topes y comprobación de identificadores |
-| 11 (coste) | Presupuesto mensual | Además, topes **por investigación y por lote**, cancelación y parciales |
-| 12 (G0, G2) | G2: ≥ 90 % correctas y < 5 % errores con confianza alta | Evaluación de §5; umbrales por separado para serie y número, fijados antes de ejecutar (decisión pendiente, §6) |
+| 5 (propuesta) | Evidencias, fuentes y **confianza** | Evidencia campo a campo y procedencia; **sin confianza del modelo**; edición y número por separado |
+| 6 (C4) | Primera historia sin herramientas | Búsqueda **mediada por el código**: el modelo propone consultas; el código valida, elige fuentes, limita y comprueba identificadores |
+| 11 (coste) | Presupuesto mensual | Además, **≤ 2 llamadas al modelo y ≤ 6 consultas por investigación**, tiempo total, resultados parciales |
+| 12 (puertas) | G0 (volumen de ambiguos) y G2 (≥ 90 % / < 5 % con confianza alta) | **G0-b** como evaluación de §4, por grupo, con umbrales fijados antes de probar |
+| 4 (datos) | Nombre de archivo saneado | Sin cambios para el piloto: la carpeta se queda en local |
 
-Todos requieren dictamen de SecOps.
-
-## 5. Evaluación
-
-**BL-IA01b (G0-b, en curso)** solo dimensiona: cuántos pendientes alcanza una búsqueda determinista y cuántos quedan para un agente. **No mide si las respuestas son correctas.** La evaluación de calidad es otra (redefine BL-IA02, #1300):
-
-- **Muestra representativa y revisada a mano** de los dos grupos (sin serie candidata y sin título), **sin asumir** que se resuelven por carpeta. Cada caso con su respuesta correcta (serie/edición y número) o «no está en ninguna fuente», revisada antes de ejecutar nada.
-- **Tres variantes sobre los mismos casos:** la búsqueda actual, una búsqueda determinista mejorada (variantes de título, carpeta como pista) y la búsqueda asistida por IA.
-- **Medidas por separado:** ediciones bien identificadas, números bien identificados, propuestas erróneas, abstenciones, y tiempo y coste ahorrados frente a hacerlo a mano.
-- **Casos sin respuesta en las fuentes:** incluidos a propósito; la respuesta correcta es abstenerse.
-- **Umbrales fijados antes de ejecutar**, a partir de la tasa de error que el coleccionista considere aceptable (§6). Una confianza solo se muestra si esta evaluación la calibra.
+La enmienda la revisa **SecOps**, con la nueva puerta, los datos permitidos y el presupuesto por investigación.
 
 ## 6. Decisiones abiertas del PO
 
-1. **Umbral de G2.** El PO fijó el 2026-12-05 «≥ 90 % de propuestas correctas y < 5 % de errores con confianza alta». Esta revisión propone (a) no usar la confianza del modelo y (b) no fijar cifras hasta saber qué tasa de error acepta el coleccionista, separando serie y número. Hay que decidir si se mantiene el umbral del 2026-12-05, se adapta (p. ej. «< 5 % de errores entre las propuestas no abstenidas», por separado para serie y número) o se fija tras definir la tasa aceptable.
-2. **Carpeta inmediata en la enmienda.** El PO ya la autorizó el 2026-12-06; queda confirmarla por escrito en el ADR y someterla a SecOps.
-3. **Orden:** cerrar G0-b, después la enmienda del ADR (con SecOps) y la nueva BL-IA02, y solo después la historia del agente.
+1. **Umbrales de G0-b:** valores de mejora y de error por grupo, fijados antes de ejecutar. Sustituyen al umbral de G2 del 2026-12-05 (que dependía de la confianza del modelo).
+2. **Carpeta:** esta versión la deja **en local durante el piloto**, más restrictiva que la autorización del 2026-12-06. Queda así salvo que el PO diga lo contrario.
+3. **Orden:** cerrar el dimensionado (BL-IA01b) → enmienda del ADR 0031 con SecOps y especificación de G0-b (redefine BL-IA02, #1300) → historia del agente.
