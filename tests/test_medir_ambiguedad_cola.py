@@ -169,6 +169,13 @@ def test_error_de_conexion_no_muestra_credenciales(m, monkeypatch, capsys):
         assert marcador not in texto
 
 
+def test_url_de_la_base_es_la_que_usa_la_app(m, monkeypatch):
+    import zascarr.database
+
+    monkeypatch.setattr(zascarr.database, "database_url", "postgresql+asyncpg://marcador_url_de_la_app")
+    assert m._url_de_la_base() == "postgresql+asyncpg://marcador_url_de_la_app"
+
+
 def test_umbral_invalido_sale_con_codigo_64(m, capsys):
     assert m.main(["--umbral-porcentaje", "101"]) == 64
     assert m.main(["--umbral-numero", "-1"]) == 64
