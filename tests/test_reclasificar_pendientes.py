@@ -274,7 +274,7 @@ async def test_salida_y_registro_sin_rutas_nombres_ni_titulos(banco, monkeypatch
     await banco.archivo(f"{SERIE} 001.cbz", pendiente())
     monkeypatch.setattr(cli, "_fabrica", lambda: banco.fabrica)
     monkeypatch.setattr(cli, "_version", lambda: VERSION)
-    codigo = cli.main(["--aplicar"])
+    codigo = await cli.main_async(["--aplicar"])     # la prueba es asíncrona: no puede usar asyncio.run
     salida = capsys.readouterr()
     assert codigo == 0, salida.err
     texto = salida.out + salida.err
