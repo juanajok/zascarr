@@ -1,7 +1,7 @@
 # Especificación BL-IA01c — Reclasificar los pendientes con el emparejador actual
 
 - **Historia:** nueva, de la épica #1297 (preparación de G0-b). **Sin IA.**
-- **Estado:** borrador para aprobación del PO. **No se escribe código hasta aprobarla.**
+- **Estado:** **aprobada por el PO** el 2026-12-07, con las cuatro decisiones de §8 y la corrección del contrato de `--deshacer` (§3.3 y §3.5, R8a/R8b).
 - **Base verificada:** `origin/main` `9b937793` (2026-12-07).
 - **Origen:** el dimensionado de BL-IA01b (#1437) mostró que los 44 pendientes «sin título» de la muestra **ya producen un título** con el analizador actual y que 7 tienen coincidencia en la biblioteca: su decisión guardada es de una versión anterior. El diseño del agente (#1438, tercera versión) fija **reclasificar primero** como punto de partida común de G0-b, para atribuir al agente solo su mejora.
 
@@ -43,7 +43,12 @@ Solo `files.metadata`, en estas claves:
 | `candidates` | `serialize_candidates` de la decisión de hoy. **Si el emparejador de hoy habría vinculado** (`DIRECT`/`FUZZY` con serie), esa serie va **la primera**: así «Por revisar» la ofrece como sugerencia de un clic. |
 | `match_score` | El de la decisión de hoy. |
 | `review_motivo` / `review_motivo_guarda` | Con `anotar_motivo_de_guarda`, como el importador. |
-| `reclasificacion` | `{"fecha", "version": BUILD_SHA o "desconocida", "resultado", "previo": {"notes", "candidates", "match_score", "review_motivo"}}` |
+| `reclasificacion` | `{"fecha", "version": BUILD_SHA o "desconocida", "resultado", "previo": {…}, "aplicado": {…}}` (ver abajo) |
+
+**Claves que toca la reclasificación** (`CLAVES_RECLASIFICADAS`): `notes`, `candidates`, `match_score`, `review_motivo` y `review_motivo_guarda`. Para **cada una** se guarda en `reclasificacion`:
+
+- **`previo`** — el estado **antes** de aplicar: `{"valores": {clave: valor}, "ausentes": [clave, …]}`. Una clave **ausente** va en `ausentes`; una clave **presente con valor `null`** va en `valores` con `null`. No se confunden.
+- **`aplicado`** — el estado **que dejó** la reclasificación, con la misma forma. Sirve para saber, al deshacer, si alguien cambió esas claves después.
 
 `match_status` **sigue siendo `unsorted`**; `issue_id` sigue a `NULL`. **Nunca vincula, mueve, renombra, borra ni crea series o números.** La decisión es de la persona en «Por revisar», con el flujo de siempre (ADR 0008).
 
@@ -61,7 +66,15 @@ Solo `files.metadata`, en estas claves:
 
 ### 3.5 Deshacer
 
-`zascarr-reclasificar --deshacer` restaura `notes`, `candidates`, `match_score` y `review_motivo` desde `reclasificacion.previo` en los pendientes que **siguen pendientes y conservan esa marca**, y quita la marca. Los que ya se vincularon no se tocan.
+`zascarr-reclasificar --deshacer`, por lotes de 50 y en transacciones cortas, para cada archivo con la marca `reclasificacion`:
+
+1. Toma **el mismo cerrojo** (`bloquear_archivo`) y **relee la fila**.
+2. **Omite** el archivo, sin tocar nada, si:
+   - **dejó de ser pendiente** (vinculado o ignorado después) → `omitido:ya_no_pendiente`;
+   - **alguna de las `CLAVES_RECLASIFICADAS` no coincide con `reclasificacion.aplicado`** (valor distinto, o presente/ausente distinto) → `omitido:cambio_posterior`. Conservar la marca **no basta**: una decisión posterior (otra reclasificación, una asignación, el rescan) no se pisa.
+3. Si no se omite, **restaura exactamente `previo`** en todas las `CLAVES_RECLASIFICADAS`: las de `valores`, con su valor (también `null`); las de `ausentes`, **se quitan**. Después quita la marca `reclasificacion`.
+
+El resumen cuenta restaurados y omitidos por motivo. Deshacer vuelve **un solo nivel**: si se reclasificó dos veces (con versiones distintas), restaura el estado anterior a la **última** reclasificación, porque cada una sustituye la marca.
 
 ### 3.6 Cómo se lanza
 
@@ -106,7 +119,8 @@ Toca datos guardados de la cola, pero **no cambia ningún comportamiento de vinc
 | R5 | `test_es_idempotente_con_la_misma_version` | pg | §3.1 |
 | R6 | `test_omite_lo_que_dejo_de_ser_pendiente_tras_el_cerrojo` | pg | §3.4 |
 | R7 | `test_simular_no_escribe_nada` (transacción `READ ONLY` y filas iguales) | pg | §3.6 |
-| R8 | `test_deshacer_restaura_y_no_toca_lo_vinculado` | pg | §3.5 |
+| R8a | `test_deshacer_restaura_todas_las_claves_y_distingue_ausente_de_nulo` — incluye `review_motivo_guarda` puesto o quitado por `--aplicar`, y una clave que era `null` frente a otra que no existía | pg | §3.3, §3.5 |
+| R8b | `test_deshacer_omite_lo_vinculado_y_lo_cambiado_despues` — un pendiente vinculado tras aplicar y otro cuyo `candidates` o `review_motivo` cambió después (conservando la marca): ninguno se toca; se cuentan como `omitido:ya_no_pendiente` y `omitido:cambio_posterior` | pg | §3.5 |
 | R9 | `test_sin_opcion_no_escribe_y_muestra_la_ayuda` | pura | §3.6 |
 | R10 | `test_salida_y_registro_sin_rutas_nombres_ni_titulos` | pg | §3.6–3.7 |
 | R11 | `test_un_error_en_un_archivo_no_para_el_lote` | pg | §3.7 |
@@ -114,7 +128,7 @@ Toca datos guardados de la cola, pero **no cambia ningún comportamiento de vinc
 
 **No automáticos** (NOT RUN hasta hacerlos):
 
-- **CA1:** `--simular` en la Pi y, con autorización del PO, `--aplicar`, con el resumen en el informe de G0-b.
+- **CA1:** `--simular` en la Pi; el PO revisa su resultado y, con su autorización expresa, `--aplicar`. El resumen va al informe de G0-b.
 - **CA2:** repetir la medición de BL-IA01 después de aplicar (cola antes/después por clase), como punto de partida de G0-b.
 
 ## 7. Plan de commits
@@ -123,7 +137,9 @@ Toca datos guardados de la cola, pero **no cambia ningún comportamiento de vinc
 
 ## 8. Puntos que decide quien aprueba
 
-1. **No vincular aunque el emparejador de hoy diga `DIRECT`** (recomendado; ADR 0008). Alternativa: vincular los `DIRECT` con número existente, como haría el importador. Lo desaconsejo: serían cambios en la biblioteca sin que nadie los mire.
-2. **Omitir los que vinieron del ComicInfo** (recomendado). Alternativa: leer su ComicInfo (más caro: abre los archivos).
-3. **Operación de operador, sin interfaz** para el piloto (recomendado). Alternativa: botón en «Por revisar» ya en esta historia (más alcance: glosario, UX, tarea en segundo plano).
-4. **Ejecutar `--aplicar` en la Pi** requiere autorización expresa del PO, aunque se pueda deshacer.
+**Decididos por el PO el 2026-12-07:**
+
+1. **La reclasificación solo propone.** Incluso con `DIRECT`, la vinculación requiere confirmación en «Por revisar».
+2. **Los pendientes cuya decisión vino de ComicInfo se omiten** y se cuentan aparte.
+3. **El piloto se ejecuta con la orden de operador.** El botón en «Por revisar» queda para otra historia.
+4. **`--aplicar` en la Pi requiere autorización expresa del PO**, después de revisar el resultado de `--simular`.
