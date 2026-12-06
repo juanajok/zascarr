@@ -96,7 +96,7 @@ Mismo umbral D-6 que BL-IA01, sobre la cola completa (`total` de BL-IA01): ≥ `
   Desde el repositorio, el script importa `medir_ambiguedad_cola` de su propio directorio. El empaquetador no lee nada fuera de `scripts/medicion/` y solo acepta nombres de módulo (`[a-z_]+`).
 - **Salida (stdout):** un único JSON `version_esquema: 1` con la fecha, el SHA desplegado, `alembic`, `garantias` de la fase 1, la semilla y `n`, `|Q|` y `total` de la cola, las fuentes encendidas, los recuentos de §3.5, las proporciones con intervalos, las estimaciones, el umbral y `veredicto_g0b`. **Solo agregados:** ni nombres, ni carpetas, ni títulos buscados, ni resultados de las fuentes, ni identificadores.
 - **Errores:** los de BL-IA01 (códigos 2, 3 y 64, sin credenciales ni texto de excepciones); `--muestra < 1` o `--tope-minutos < 1` → código 64. Que ninguna fuente esté encendida **no es un error**: todo sale `no_evaluable` y el veredicto lo refleja.
-- **Logs:** las fuentes registran lo de siempre (structlog, sin datos sensibles, §5.4); el script no añade logs con títulos.
+- **Logs:** las fuentes registran lo de siempre (structlog, sin datos sensibles, §5.4); el script no añade logs con títulos. **Los avisos del registro van a stderr; stdout lleva solo el JSON** (añadido tras la ejecución en la Pi del 2026-12-06, en la que los avisos de Tebeosfera salieron mezclados con el resultado). `main` configura structlog para escribir en stderr antes de medir.
 
 ### 3.8 Qué sale del equipo
 
@@ -129,6 +129,7 @@ Fichero `tests/test_medir_busqueda_fuentes.py`. Las búsquedas en fuentes usan u
 | Q12 | `test_salida_sin_nombres_carpetas_titulos_ni_ids` — marcadores en `file_name`, carpeta, títulos de series y resultados del doble; ninguno ni ningún UUID en stdout/stderr | pg | §3.7 |
 | Q13 | `test_ejecucion_empaquetada_por_stdin_igual_que_desde_el_repo` — el programa de `empaquetar.py` por stdin y el script desde el repo dan el mismo error de parámetros y el mismo código; el empaquetador rechaza nombres que no sean de módulo | pura (subproceso) | §3.7 |
 | Q14 | `test_parametros_invalidos_salen_con_codigo_64` | pura | §3.7 |
+| Q15 | `test_avisos_del_registro_van_a_stderr_y_stdout_es_solo_json` — un aviso de structlog durante la medición sale por stderr y stdout se lee entero como JSON | pura | §3.7 |
 
 **Interfaz que usan las pruebas:** `poblacion(metas: dict[str, dict], vigentes) -> list[str]`, `muestra(ids, n, semilla) -> list[str]`, `senal(file_name, carpeta) -> Senal | None` (`titulo`, `anio`, `origen`), `coincide(titulo, anio, otro_titulo, otro_anio) -> bool`, `en_catalogo(senal, catalogo) -> int`, `clasificar_elemento(senal, n_catalogo, por_fuente: dict[str, ResultadoFuente]) -> str` (`ResultadoFuente(estado, resultados: list[tuple[titulo, anio]])`), `wilson(k, n) -> (inf, sup)`, `veredicto_g0b(*, tamano_q, total_cola, inf_min, sup_max, umbral_numero, umbral_porcentaje) -> str`, `async buscar(elementos, fuentes, buscar_en, *, tope_s, reloj) -> dict`, `async medir(url, *, muestra, semilla, tope_minutos, _buscar_en=None) -> dict`, `_url_de_la_base()`, `main_async(argv)`, `main(argv)`. La conexión de la fase 1 se identifica con `application_name = 'zascarr-medicion-g0b'` para que Q10 compruebe que no queda abierta.
 
