@@ -24,7 +24,7 @@ La sugerencia con IA (#1304) solo merece construirse si el emparejador deja **ba
 | Depende de #1298 | Sin dependencia | El ADR que pedía #1298 ya es el 0031 (#1429). |
 | «Ambiguo» por la diferencia `score₁ − score₂` | «Ambiguo» por el **motivo que registró el emparejador** (§4.3). La distribución de diferencias se publica como dato descriptivo, sin peso en G0 | La tarjeta advierte que dos candidatos o una diferencia pequeña no prueban ambigüedad; el motivo registrado sí es la decisión real. |
 | Pendientes con número detectado por `parse_comic_filename` | Se elimina | Ejecutar hoy el parser mide al parser actual, no la decisión guardada; además obliga a leer nombres. El motivo «sin número en el nombre» ya lo cuenta. |
-| Variable de entorno para la conexión | `zascarr.config.get_settings()` dentro del contenedor de la app | CLAUDE.md §3.2: variables solo en `config.py`. |
+| Variable de entorno para la conexión | La **misma URL que usa la app**: `zascarr.database.database_url`, dentro del contenedor | CLAUDE.md §3.2: el script no lee variables por su cuenta. En Compose la URL no está en `get_settings().database_url`: `database.py:18-23` la compone con `ZASCARR_DB_PASSWORD` (`utils/credenciales.url_bd_compose`). |
 | Umbral fijo | Umbral D-6 **parametrizable**, con el propuesto por defecto y registrado en la salida | D-6 sigue pendiente del PO. |
 | Veredicto sí/no | Tres valores: alcanzado, no alcanzado, **no evaluable**, con cotas (§4.5) | La tarjeta exige declarar «no evaluable» cuando no hay fiabilidad. |
 
@@ -96,7 +96,7 @@ Siempre enteros, sin identificadores ni textos de la biblioteca:
 ### 4.6 Ejecución, salida y errores
 
 - **Fichero:** `scripts/medicion/medir_ambiguedad_cola.py` (fuera del paquete; solo stdlib, `sqlalchemy` y `asyncpg`, ya presentes).
-- **Cómo se ejecuta en la Pi** (dentro del contenedor de la app, para usar su `config.py`, su versión del código y su `BUILD_SHA`; no se copia nada a la imagen):
+- **Cómo se ejecuta en la Pi** (dentro del contenedor de la app, para usar su conexión a la base (`zascarr.database.database_url`), su versión del código y su `BUILD_SHA`; no se copia nada a la imagen):
 
   ```bash
   docker exec -i zascarr-orquestador python - --umbral-numero 100 --umbral-porcentaje 15 < scripts/medicion/medir_ambiguedad_cola.py
@@ -156,8 +156,9 @@ Fichero `tests/test_medir_ambiguedad_cola.py`. Las «pura» no tocan base de dat
 | P15 | `test_error_de_conexion_no_muestra_credenciales` — URL inválida con usuario y contraseña marcadores; código 2 y ningún marcador en la salida | pura | §4.6 |
 | P16 | `test_umbral_invalido_sale_con_codigo_64` — `--umbral-porcentaje 101` y `--umbral-numero -1` | pura | §4.6 |
 | P17 | `test_base_sin_migrar_sale_con_codigo_3_por_el_sqlstate` — BD efímera vacía (`tests._pg.bd_efimera`): código 3 y el mensaje de estructura, nunca el de conexión. El motivo se reconoce por el SQLSTATE (`42P01`, `42703`, `3F000`), no por el nombre de la clase del error | pg | §4.6 |
+| P18 | `test_url_de_la_base_es_la_que_usa_la_app` — con `zascarr.database.database_url` sustituida por un marcador, `_url_de_la_base()` devuelve ese marcador | pura | §4.6 |
 
-**Interfaz que usan las pruebas** (funciones del script): `clasificar(meta, vigentes) -> str`, `veredicto_g0(*, ambiguos, no_evaluables, total, umbral_numero, umbral_porcentaje) -> str`, `porcentaje(a, total) -> str`, las constantes `PREFIJOS` (clave → prefijo) y `FRAGMENTOS`, `async medir(url, *, umbral_numero=100, umbral_porcentaje=15, _durante=None) -> dict` (`_durante` recibe la conexión dentro de la transacción; solo para pruebas), `_url_de_la_base()` (lee `get_settings().database_url`), `async main_async(argv) -> int` y `main(argv) -> int`.
+**Interfaz que usan las pruebas** (funciones del script): `clasificar(meta, vigentes) -> str`, `veredicto_g0(*, ambiguos, no_evaluables, total, umbral_numero, umbral_porcentaje) -> str`, `porcentaje(a, total) -> str`, las constantes `PREFIJOS` (clave → prefijo) y `FRAGMENTOS`, `async medir(url, *, umbral_numero=100, umbral_porcentaje=15, _durante=None) -> dict` (`_durante` recibe la conexión dentro de la transacción; solo para pruebas), `_url_de_la_base()` (devuelve `zascarr.database.database_url`, la URL de la app), `async main_async(argv) -> int` y `main(argv) -> int`.
 
 **Criterios que no son pruebas automáticas** (se acreditan en la PR como NOT RUN hasta hacerlos):
 - **CA3** — informe fusionado con las cifras reales de la Pi (§4.7), ejecutado por el operador.
@@ -166,7 +167,7 @@ Fichero `tests/test_medir_ambiguedad_cola.py`. Las «pura» no tocan base de dat
 ## 7. Plan de commits
 
 1. `spec:` esta especificación (aprobada antes de seguir).
-2. `test:` P1–P17 en rojo, con un esqueleto del script cuyas funciones lanzan `NotImplementedError` (para que el rojo sea por la razón esperada y no por un fallo de importación), con la evidencia del rojo en la PR.
+2. `test:` P1–P18 en rojo, con un esqueleto del script cuyas funciones lanzan `NotImplementedError` (para que el rojo sea por la razón esperada y no por un fallo de importación), con la evidencia del rojo en la PR.
 3. `feat:` el script mínimo hasta el verde.
 4. `refactor:` si hace falta, con todo en verde.
 5. `docs:` el informe con las cifras reales y la nota en `docs/BACKLOG.md`.
