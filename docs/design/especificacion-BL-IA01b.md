@@ -3,6 +3,7 @@
 - **Historia:** nueva, de la épica #1297 (fase 0, rediseño). **Sigue a:** BL-IA01 (#1299, PR #1434), cuyo resultado fue G0 `no_alcanzado`.
 - **Estado:** **aprobada por el PO** el 2026-12-06, con muestra de 100 y las recomendaciones de §7.
 - **Base:** rama `feat/bl-ia01-medicion` (`933495ee`), sobre `main` `affc82e2`. Reutiliza `scripts/medicion/medir_ambiguedad_cola.py`.
+- **Alcance revisado (2026-12-06):** según la segunda versión del diseño del PO (`diseno-agente-investigar-pendiente.md`, PR #1438), **G0-b es una evaluación con muestra revisada a mano y tres versiones**. Esta medición queda como **dimensionado previo**: no tiene respuesta correcta y su `veredicto_g0b` no es la decisión de G0-b. Informe: [`ia-dimensionado-fuentes-2026-12-06.md`](ia-dimensionado-fuentes-2026-12-06.md).
 - **Tipo:** medición. Lectura de la base en solo lectura y **búsquedas de solo consulta en las fuentes de metadatos que el coleccionista tenga encendidas**, con los clientes y la cortesía de siempre. Sin interfaz, sin migraciones, sin dependencias nuevas, **sin IA**.
 
 ## 1. Problema y resultado deseado
