@@ -14,7 +14,7 @@ siguen existiendo, o candidatos por debajo del umbral con al menos uno vigente. 
 seguridad, «sin título» y «sin número» no son dudas que una IA deba resolver con candidatos ya
 calculados.
 
-Uso en la Pi, dentro del contenedor de la app (usa su `config.py` y su `BUILD_SHA`):
+Uso en la Pi, dentro del contenedor de la app (usa su conexión a la base y su `BUILD_SHA`):
 
     docker exec -i zascarr-orquestador python - --umbral-numero 100 --umbral-porcentaje 15 \\
         < scripts/medicion/medir_ambiguedad_cola.py
@@ -206,9 +206,10 @@ def agregar(metas: Iterable[dict], vigentes: Mapping[str, str | None]) -> dict[s
 # ── Lectura de la base de datos ─────────────────────────────────────────────────────────────────
 
 def _url_de_la_base() -> str:
-    from zascarr.config import get_settings
+    """La misma URL que usa la app: en Compose, `database.py` la compone con la contraseña."""
+    import zascarr.database
 
-    return get_settings().database_url
+    return zascarr.database.database_url
 
 
 def _sha_desplegado() -> str:
