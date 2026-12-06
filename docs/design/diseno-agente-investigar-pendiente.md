@@ -1,7 +1,7 @@
 # Diseño: «Investigar pendiente» (agente de solo lectura en «Por revisar»)
 
-- **Estado:** propuesta del PO, 2026-12-06 (segunda versión). Base de la **enmienda del ADR 0031** y de las historias de la épica #1297. No aprueba nada por sí misma.
-- **Origen:** rediseño pedido tras BL-IA01 (G0 `no_alcanzado`: 5 ambiguos de 614, #1434). La primera versión de este documento se revisó con seis ajustes; esta versión los integra y concreta los límites del piloto y la evaluación.
+- **Estado:** propuesta del PO, 2026-12-07 (tercera versión, tras el dimensionado). Base de la **enmienda del ADR 0031** y de las historias de la épica #1297. No aprueba nada por sí misma.
+- **Origen:** rediseño pedido tras BL-IA01 (G0 `no_alcanzado`: 5 ambiguos de 614, #1434). La primera versión se revisó con seis ajustes; la segunda concretó el piloto y la evaluación; esta tercera incorpora lo aprendido en el dimensionado (`ia-dimensionado-fuentes-2026-12-06.md`, #1437): reclasificar primero, dos tareas distintas para el agente y una línea base determinista con variantes.
 - **Relacionado:** ADR 0031 (PR #1429); BL-IA01b, medición de dimensionado (PR #1437); BL-IA02 (#1300).
 
 ## 1. Qué es
@@ -9,6 +9,12 @@
 Un agente **de solo lectura** en «Por revisar» que busca en las fuentes activadas, compara ediciones y presenta una propuesta que el coleccionista puede comprobar. Su objetivo es **reducir el trabajo manual hasta llegar a la edición y el número correctos**. No vincula, no crea series y no toca la biblioteca: el acceso a las fuentes y cualquier acción quedan en manos de ZascArr y de la persona.
 
 Atiende a los dos grupos que dejó la medición de BL-IA01: **308 pendientes sin serie candidata** y **219 sin título reconocible**.
+
+**Lo que dice el dimensionado** (muestra de 100; sin respuesta correcta): **78 casos merecen investigación adicional**, 31 con **varias ediciones del mismo título** y 47 con **solo títulos parecidos**. Son los casos en que la IA podría ayudar. El intervalo de **363–448** estima **el tamaño de ese grupo en los 527, no cuántos resolvería el agente**.
+
+### 1.1 Primero, reclasificar con el emparejador actual
+
+Los 44 pendientes de la muestra etiquetados «sin título» **ya producen un título** con el analizador de hoy, y 7 tienen una coincidencia en la biblioteca: su decisión guardada es de una versión anterior. Antes de investigar nada, se **reclasifican los pendientes con el emparejador actual**, sin IA. Esa reevaluación es el **punto de partida común de G0-b**: así la mejora que se mida se puede **atribuir al agente** sobre el sistema de hoy, y no a decisiones antiguas.
 
 ## 2. Qué hace
 
@@ -24,13 +30,24 @@ Atiende a los dos grupos que dejó la medición de BL-IA01: **308 pendientes sin
 - Si la primera búsqueda devuelve resultados ambiguos, el agente puede **proponer una consulta más precisa** (por ejemplo, añadiendo la editorial que figura en el archivo).
 - **ZascArr valida la consulta, decide qué fuentes consultar y aplica sus límites de peticiones** y la cortesía compartida. El modelo no tiene acceso a la red.
 
-### 2.3 Comparar ediciones y comprobar el número
+### 2.3 Dos tareas distintas
+
+El agente hace una cosa distinta según lo que devolvió la búsqueda:
+
+| Situación tras la búsqueda | Tarea del agente |
+|---|---|
+| **Varias ediciones del mismo título** | Compara **editorial, idioma, año y numeración** para identificar **qué dato permite distinguirlas** y cuál encaja con el archivo. |
+| **Solo títulos parecidos** | **Propone variantes de búsqueda** (que ZascArr valida y ejecuta) y comprueba si devuelven **una edición respaldada por la fuente**. |
+
+En ambos casos puede devolver **«posible edición, número por confirmar»**.
+
+### 2.4 Comparar ediciones y comprobar el número
 
 - El agente contrasta **título, editorial, idioma, año y numeración** cuando esos datos están disponibles.
 - **Solo propone un número concreto si la biblioteca o la fuente acredita que existe en esa edición y hay una pista que lo relaciona con el archivo.** Si no, el número queda «por confirmar».
 - El código **verifica que los identificadores y las pruebas citadas proceden de los resultados recuperados** en esa investigación. Una propuesta que cita algo que no se recuperó se descarta.
 
-### 2.4 Presentar la decisión
+### 2.5 Presentar la decisión
 
 - La tarjeta muestra **qué coincide, qué sigue sin confirmar y de dónde sale cada dato**, con enlace a la ficha de la fuente (construido por ZascArr a partir del identificador). **Sin porcentaje de confianza del modelo.**
 - El coleccionista puede **abrir el flujo existente** para vincular, **revisar un alta desde la fuente** o **elegir el número a mano**. Cualquier alta o vínculo requiere confirmación, muestra qué se crea y a qué se vincula, y **vuelve a comprobar el estado** al aplicarse (por si cambió desde la investigación).
@@ -63,10 +80,16 @@ Atiende a los dos grupos que dejó la medición de BL-IA01: **308 pendientes sin
 
 **G0-b es una evaluación con respuesta correcta conocida**, no un recuento:
 
-- **Población:** los dos grupos de BL-IA01, **sin serie candidata (308)** y **sin título reconocible (219)**.
+- **Población y punto de partida:** los dos grupos de BL-IA01, **sin serie candidata (308)** y **sin título reconocible (219)**, **después de reclasificarlos con el emparejador actual** (§1.1). Lo que la reclasificación resuelva sale de la comparación y se informa aparte.
 - **Muestra revisada a mano**, con **carpetas mixtas** y **casos cuya edición no figura en ninguna fuente** (la respuesta correcta es abstenerse).
-- **Tres versiones sobre los mismos casos:** flujo actual, búsqueda determinista mejorada y búsqueda con agente.
-- **Medidas por grupo:** aciertos de **edición**, aciertos de **edición y número juntos**, **propuestas erróneas**, **abstenciones** y **tiempo de revisión**.
+- **Tres versiones sobre los mismos pendientes:**
+  1. **botón literal** (la búsqueda de hoy, una consulta por fuente);
+  2. **botón con normalización y variantes por reglas** (sin IA);
+  3. **agente**, con un **presupuesto de consultas equivalente** al de la versión 2, para que la comparación sea justa.
+- **Revisión a mano también de las coincidencias que parecen claras:** «claro» en el dimensionado no garantiza la edición correcta.
+- **Medidas por grupo:** aciertos de **edición**, **propuestas erróneas**, **abstenciones** y **trabajo de revisión ahorrado**; el acierto del **número se mide por separado** (edición y número juntos).
+- **La decisión depende de** cuántas **ediciones correctas adicionales** aporta la IA sobre la versión 2, cuántas **propuestas erróneas introduce** y cuánto **trabajo de revisión ahorra**.
+- **Registro auditable de cada consulta:** se distinguen **«fuente consultada, sin coincidencia»** y **«fuente no consultada con éxito»** (límite de cortesía, fallo, tope). En el dimensionado, 67 consultas a GCD acabaron en límite de cortesía: los 2 casos «sin resultados» solo dicen que **esa ejecución** no encontró coincidencia, no que no exista. La salida es un JSON limpio, con los avisos del registro por otro canal, para poder repetir la comparación.
 - **Umbrales de mejora y de error fijados antes de probar.**
 - **La decisión puede ser distinta para cada grupo.** Si buscar por título resuelve los casos con nombre reconocible y el agente solo aporta valor al interpretar nombres difíciles, la IA se activa **solo en ese punto del flujo**.
 
@@ -86,6 +109,6 @@ La enmienda la revisa **SecOps**, con la nueva puerta, los datos permitidos y el
 
 ## 6. Decisiones abiertas del PO
 
-1. **Umbrales de G0-b:** valores de mejora y de error por grupo, fijados antes de ejecutar. Sustituyen al umbral de G2 del 2026-12-05 (que dependía de la confianza del modelo).
+1. **Umbrales de G0-b:** valores de mejora (ediciones correctas adicionales sobre el botón con variantes) y de error por grupo, fijados antes de ejecutar. Sustituyen al umbral de G2 del 2026-12-05 (que dependía de la confianza del modelo).
 2. **Carpeta:** esta versión la deja **en local durante el piloto**, más restrictiva que la autorización del 2026-12-06. Queda así salvo que el PO diga lo contrario.
-3. **Orden:** cerrar el dimensionado (BL-IA01b) → enmienda del ADR 0031 con SecOps y especificación de G0-b (redefine BL-IA02, #1300) → historia del agente.
+3. **Orden:** cerrar el dimensionado (BL-IA01b) → **reclasificar con el emparejador actual** (historia propia, sin IA) → enmienda del ADR 0031 con SecOps y especificación de G0-b (redefine BL-IA02, #1300) → historia del agente.
