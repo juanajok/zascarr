@@ -283,3 +283,24 @@ async def test_salida_sin_nombres_carpetas_titulos_ni_ids(g, cola_sintetica, mon
     datos = json.loads(salida.out)
     assert datos["version_esquema"] == 1 and datos["veredicto_g0b"] in ("alcanzado", "no_alcanzado", "no_evaluable")
     assert sum(datos["por_clase"].values()) == datos["n_muestra"]
+
+
+def test_avisos_del_registro_van_a_stderr_y_stdout_es_solo_json(g, monkeypatch, capsys):
+    import structlog
+
+    configuracion = structlog.get_config()
+
+    async def medir_que_avisa(url, **_):
+        structlog.get_logger().warning("tebeosfera.request_failed", tabla="T3_series")
+        return {"version_esquema": 1, "veredicto_g0b": "no_evaluable"}
+
+    monkeypatch.setattr(g, "_url_de_la_base", lambda: "postgresql+asyncpg://sin-uso")
+    monkeypatch.setattr(g, "medir", medir_que_avisa)
+    try:
+        codigo = g.main([])
+    finally:
+        structlog.configure(**configuracion)
+    salida = capsys.readouterr()
+    assert codigo == 0
+    assert json.loads(salida.out)["version_esquema"] == 1
+    assert "tebeosfera.request_failed" in salida.err
