@@ -1,7 +1,7 @@
 # Especificación BL-IA03 — Agente «Investigar pendiente» (servicio, sin pantalla en «Por revisar»)
 
 - **Historia:** BL-IA03 (épica #1297; tarjeta por crear). Es la historia del agente prevista en BL-IA02 §4.2 y §6.
-- **Estado:** **borrador para el PO y SecOps**. No se programa nada hasta que el PO la apruebe (con las decisiones de §11) y SecOps dictamine **su SHA final** (ADR 0032, estado y §7).
+- **Estado:** **aprobada por el PO** el 2026-12-07 (D1, D2 y D4–D6 tal como se propusieron; D3 y D7 cambiadas por el PO, §11). **Pendiente del dictamen de SecOps sobre su SHA final** (ADR 0032, estado y §7): no se programa nada hasta tenerlo.
 - **Base:** `origin/main` `ca2e5a98` (ADR 0032 fusionado, dictamen de SecOps sobre `b82cfd9a`).
 - **Marco:** [ADR 0031](../adr/0031-asistente-ia-opcional.md) (en vigor salvo lo que enmienda el 0032) y [ADR 0032](../adr/0032-agente-investigar-pendiente.md). Diseño: `docs/design/diseno-agente-investigar-pendiente.md` (PR #1438). Evaluación: [BL-IA02](especificacion-BL-IA02.md).
 - **Observaciones de SecOps incorporadas:** O1 (§6.3), O2 (§6.1) y O3 (§4.2).
@@ -153,7 +153,14 @@ Reutiliza `httpx`, ya presente: **ninguna dependencia nueva**.
 1. **Cerrojo de instalación.** `pg_try_advisory_lock` con una clave fija. Si ya hay otra investigación, el resultado es `no_disponible` con el motivo `otra_investigacion_en_curso`, sin tráfico. Se usa Postgres y no `asyncio.Lock` porque la evaluación G0-b corre en **otro proceso** del mismo contenedor (§8).
 2. **Plazo.** Toda la investigación corre dentro de `asyncio.timeout(120)`. Al vencer, se cancela lo pendiente y el resultado es `parcial`.
 3. **Búsqueda inicial del código.** Usa las variantes del botón (`boton_variantes`) **en las fuentes activas** de las cuatro, sin pasar de `K` pares (decisión D1; propuesta `K = 4`, es decir, la primera ronda). Con los resultados, aplica la equivalencia con el catálogo por `ids_externos`.
-4. **¿Hace falta el modelo?** Si la búsqueda inicial ya deja **exactamente una** edición y la tarea no es `identificar_numero`, **no se llama** al modelo: el resultado es el del botón (`origen = codigo`). Así no se gasta en lo que ya resuelve el determinista (decisión D3).
+4. **¿Hace falta el modelo?** (decisión D3 del PO). **No se llama** al modelo solo si se cumplen **las tres** condiciones:
+   - **una sola edición:** tras la búsqueda inicial y la equivalencia con el catálogo queda **exactamente una**;
+   - **evidencia positiva de identidad:** esa edición la respalda al menos una **ficha** con **coincidencia exacta** (título igual tras `normalize_title` y año compatible ±1 si ambos lo tienen). Si la edición es una serie del catálogo, la ficha debe traducirse a ella por `ids_externos`. Un candidato local que solo **encaja** (por año, volumen o editorial) **no basta**, y tampoco que haya una sola ficha en los resultados;
+   - **ninguna fuente sin comprobar:** todas las fuentes activas de las cuatro **respondieron** en la búsqueda inicial (`ok` o `sin_resultados`). Ninguna quedó en límite de cortesía, fallo o tope.
+
+   Entonces el resultado es el del código (`origen = codigo`), sin coste. **En `identificar_numero` esta regla no se aplica**: el número tiene su propio tratamiento (§6.4), y el modelo se llama según el paso 5.
+
+   **No hay garantía de que el agente iguale al botón.** El botón puede usar sus seis pares con variantes, mientras que el agente decide si sigue tras un máximo de cuatro (D1). G0-b mide la diferencia, sea en el sentido que sea.
 5. **Primera llamada**, tras reservar su coste (§7). El modelo devuelve una `propuesta`, una `abstencion` o `consultas`, estas como mucho tantas como `consultas_restantes`.
 6. **Consultas del modelo.** Cada texto pasa la validación de §6.1.1.
    - Una consulta que **no valida** se descarta y **no consume** presupuesto (O2).
@@ -251,12 +258,13 @@ Una ficha recuperada pero **recortada** por el tope de 32 KiB no se envió, y ci
 - Por cada caso: `entrada_desde_foto(foto)` → `investigar(entrada, contexto=contexto_produccion)` → `Propuesta(edicion, numero, motivo)` → registro de consultas, como hace el botón.
   - **El evaluador no construye mensajes ni llama al proveedor**.
   - `entrada_desde_foto` solo copia los campos de `EntradaInvestigacion`. La foto completa (ruta, `notes`, `candidates`…) **no** llega al servicio.
-- **Coste en la evaluación.** La reserva usa el **mismo código** de §7. Escribir en `ia_gasto` de la Pi rompe la regla de acceso de solo lectura, así que hay dos opciones (decisión D7):
-  - (a) un libro **en memoria**, inicializado con un tope de gasto para la ejecución que autoriza el PO;
-  - (b) autorizar esa escritura.
-
-  La propuesta es la (a): el informe publica el gasto estimado total.
-- Registro local, como en BL-IA02 §4.3, con además: llamadas, coste reservado y el motivo del agente. Nunca guarda el texto enviado ni la respuesta.
+- **Coste en la evaluación** (decisión D7 del PO, opción b): la **misma reserva de producción** de §7.
+  - Cada llamada reserva su coste en `ia_gasto` de la instalación, sujeta al **presupuesto mensual**. Así, reiniciar la evaluación no borra el gasto acumulado y ninguna llamada real queda fuera de la contabilidad.
+  - Además, hay un **tope por ejecución** en euros que autoriza el PO (`--tope-eur`, obligatorio con `--estrategia agente`). Antes de cada reserva se comprueban **los dos** topes, el mensual y el de la ejecución. Si el siguiente no cabe, la ejecución se **detiene antes de llamar**, no registra el caso, sale con el código 75 y **no guarda** propuestas de la tarea, porque una tarea se evalúa entera.
+  - **Única escritura** de la evaluación en la base: la reserva y el ajuste en `ia_gasto`, cada uno en su transacción corta. La lectura de la foto y del catálogo sigue siendo `REPEATABLE READ READ ONLY`.
+  - Esta decisión aprueba **el diseño**, no la ejecución en la Pi: cada ejecución necesita autorización aparte.
+- **Recorrido secuencial.** Una ejecución evalúa **una tarea sellada**, caso tras caso y **nunca en paralelo**. Cada caso pasa por el mismo **cerrojo** de §6.1, la misma **activación** de Ajustes, el mismo **saneado** y constructor del mensaje, el mismo **cliente** y la misma **reserva**. Si el cerrojo está ocupado (otra investigación en la instalación), la ejecución **se detiene** con el código 75: el caso no se anota como abstención, porque eso falsearía la medida.
+- Registro local, como en BL-IA02 §4.3, con además: llamadas, coste reservado y el motivo del agente. Nunca guarda el texto enviado ni la respuesta. El informe publica el **gasto total reservado** de cada ejecución.
 - **Duración:** 272 casos × ≤ 120 s, es decir, **≤ 9 h** en el peor caso. Se ejecuta por tareas, ya selladas, y con autorización aparte para cada ejecución en la Pi.
 
 ## 9. Pruebas
@@ -281,7 +289,7 @@ Las 11 pruebas mínimas de 0032 §7 (I1–I11), con su número entre paréntesis
 | I14 | `test_salida_no_valida_se_descarta_sin_efectos` | §6.2 |
 | I15 | `test_numero_solo_con_existencia_y_pista_del_nombre` | §6.4 |
 | I16 | `test_equivalencia_la_traduce_el_codigo` | §6.4 |
-| I17 | `test_sin_llamada_si_el_codigo_ya_deja_una_edicion` | §6.1 paso 4 |
+| I17 | `test_sin_llamada_solo_con_una_edicion_identidad_positiva_y_todas_las_fuentes_respondiendo` — llama al modelo si: la única ficha viene de la única fuente que respondió; un candidato local encaja solo por año; una ficha no se traduce a la serie del catálogo; la tarea es `identificar_numero` | §6.1 paso 4 |
 | I18 | `test_alta_usa_el_external_id_recuperado_con_formato_de_su_fuente` | §6.4 |
 | I19 | `test_cliente_c2_https_sni_certificado_rebinding_loopback_http_publico_redireccion` | §5 |
 | I20 | `test_cambiar_origen_borra_la_clave` | §3 |
@@ -290,7 +298,8 @@ Las 11 pruebas mínimas de 0032 §7 (I1–I11), con su número entre paréntesis
 | I23 | `test_ajustes_no_activa_sin_el_aviso_y_no_devuelve_la_clave` | §3 |
 | I24 | `test_saneado_nombre_f1_f4` — directorios, `\`, control, bidi, IP, URL, valor de la instalación e inyección | §4.2 |
 | I25 | `test_g0b_agente_usa_investigar_y_sale_69_si_no_esta_activado` | §8 |
-| I26 | `test_g0b_libro_de_coste_en_memoria_no_escribe_en_la_base` (si D7 = a) | §8 |
+| I26 | `test_g0b_reserva_en_ia_gasto_con_tope_mensual_y_por_ejecucion_y_solo_escribe_el_libro` — Postgres real: tras evaluar, la única tabla con cambios es `ia_gasto`; superar cualquiera de los dos topes detiene antes de llamar, sale con 75 y no guarda propuestas; reiniciar conserva el gasto | §8 |
+| I29 | `test_g0b_secuencial_con_el_cerrojo_de_produccion_y_parada_si_esta_ocupado` | §8 |
 | I27 | `test_migracion_0054_sube_y_baja` (Postgres real) | §7 |
 | I28 | `test_explicacion_del_modelo_se_guarda_como_texto_plano_acotado` | §6.4 |
 
@@ -304,18 +313,18 @@ Cada PR toca el cliente, el saneado, la lista, la validación o los topes, así 
 2. **B + A**: cliente y Ajustes (I19–I23). Hasta aquí, nada llama al proveedor fuera de las pruebas.
 3. **E**: coste y migración (I8 e I27).
 4. **F**: la investigación (I2–I7, I10, I11 e I14–I18).
-5. **G**: G0-b (I25 e I26).
+5. **G**: G0-b (I25, I26 e I29).
 
 **Primer envío real al proveedor:** solo después de la PR 5 fusionada, con la IA activada por el PO en la Pi y con autorización expresa de la ejecución de G0-b.
 
 ## 11. Decisiones del PO
 
-| # | Decisión | Propuesta |
+| # | Decisión | Resolución del PO (2026-12-07) |
 |---|---|---|
-| D1 | Pares de la búsqueda inicial del código (`K`) | **4** (primera ronda en las fuentes activas). Deja ≥ 2 para el modelo, y el total sigue en 6, igual que el botón |
-| D2 | Protocolo del proveedor | **Solo `chat/completions` compatible con OpenAI**, con `response_format` JSON y `usage`: lo ofrecen la mayoría de los proveedores en la nube y Ollama. Otros protocolos, con especificación propia |
-| D3 | No llamar al modelo si el código ya deja una sola edición | **Sí**: ahorra coste, y en G0-b el agente no puede quedar por debajo del botón en esos casos |
-| D4 | Caducidad del mapa de referencias | **15 min** o al terminar la investigación |
-| D5 | Nombre visible de la tarjeta de Ajustes | Se fija en el glosario (§14) en la PR de la pieza A. Propuesta: «Investigar con IA» |
-| D6 | Libro de gasto | **Tabla `ia_gasto` con migración** (auditable y atómica), mejor que un JSON en `runtime_settings` |
-| D7 | Coste en la evaluación G0-b | **(a)**: libro en memoria con un tope por ejecución que autoriza el PO; no escribe en la Pi |
+| D1 | Pares de la búsqueda inicial del código (`K`) | **Aprobada:** **4** (primera ronda en las fuentes activas). Deja ≥ 2 para el modelo, y el total sigue en 6, igual que el botón |
+| D2 | Protocolo del proveedor | **Aprobada:** **Solo `chat/completions` compatible con OpenAI**, con `response_format` JSON y `usage`: lo ofrecen la mayoría de los proveedores en la nube y Ollama. Otros protocolos, con especificación propia |
+| D3 | Cuándo no se llama al modelo | **Cambiada por el PO:** solo con una sola edición, **evidencia positiva de identidad** y **todas las fuentes activas respondiendo**; nunca en `identificar_numero` (§6.1 paso 4). Sin afirmar que el agente no pueda quedar por debajo del botón |
+| D4 | Caducidad del mapa de referencias | **Aprobada:** **15 min** o al terminar la investigación |
+| D5 | Nombre visible de la tarjeta de Ajustes | **Aprobada:** Se fija en el glosario (§14) en la PR de la pieza A. Propuesta: «Investigar con IA» |
+| D6 | Libro de gasto | **Aprobada:** **Tabla `ia_gasto` con migración** (auditable y atómica), mejor que un JSON en `runtime_settings` |
+| D7 | Coste en la evaluación G0-b | **Cambiada por el PO, opción (b):** la reserva de producción en `ia_gasto`, sujeta al presupuesto mensual, más un tope por ejecución que autoriza el PO. Es la única escritura autorizable de la evaluación. Aprueba el diseño, no la ejecución (§8) |
