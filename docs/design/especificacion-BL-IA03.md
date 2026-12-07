@@ -1,0 +1,321 @@
+# Especificación BL-IA03 — Agente «Investigar pendiente» (servicio, sin pantalla en «Por revisar»)
+
+- **Historia:** BL-IA03 (épica #1297; tarjeta por crear). Es la historia del agente prevista en BL-IA02 §4.2 y §6.
+- **Estado:** **borrador para el PO y SecOps**. No se programa nada hasta que el PO la apruebe (con las decisiones de §11) y SecOps dictamine **su SHA final** (ADR 0032, estado y §7).
+- **Base:** `origin/main` `ca2e5a98` (ADR 0032 fusionado, dictamen de SecOps sobre `b82cfd9a`).
+- **Marco:** [ADR 0031](../adr/0031-asistente-ia-opcional.md) (en vigor salvo lo que enmienda el 0032) y [ADR 0032](../adr/0032-agente-investigar-pendiente.md). Diseño: `docs/design/diseno-agente-investigar-pendiente.md` (PR #1438). Evaluación: [BL-IA02](especificacion-BL-IA02.md).
+- **Observaciones de SecOps incorporadas:** O1 (§6.3), O2 (§6.1) y O3 (§4.2).
+
+## 1. Qué entrega y qué no
+
+**Entrega** el agente como **servicio de producción** y lo conecta a la evaluación G0-b:
+
+| Pieza | Módulo | Qué hace |
+|---|---|---|
+| A | `web/ajustes.py` + plantilla | Tarjeta de Ajustes: activar, proveedor, clave, modelo, tarifas y presupuesto (§3) |
+| B | `services/ia_proveedor.py` | Cliente del proveedor: dirección validada (C2), clave ligada al origen, una petición sin redirecciones (§5) |
+| C | `services/ia_saneado.py` | Saneado saliente **único** (punto 4 del 0031, F1–F4) |
+| D | `services/ia_mensaje.py` | Constructor del mensaje: **solo** la lista cerrada de §3.2 del 0032, con topes (§4) |
+| E | `services/ia_coste.py` | Estimación y **reserva** del coste antes de cada llamada (§7) |
+| F | `services/investigar_pendiente.py` | La investigación: recorrido, topes, validación, referencias locales, cerrojo, cancelación (§6) |
+| G | `scripts/medicion/g0b.py` | `evaluar --estrategia agente` llama a F **por la misma ruta** (§8) |
+
+**No entrega:**
+- La **pantalla** en «Por revisar» (botón «Investigar», tarjeta de propuesta, formulario de aplicar). Es otra historia, **después de G0-b** y solo para las tareas aprobadas (0032 §6), con los términos que fije antes el glosario (0032 §9).
+- La prueba 10 de 0032 §7 («el formulario de aplicar…») se cumple aquí **en el servicio** (§6.4, I18). La prueba del formulario va en la historia de pantalla.
+- El MCP (punto 10 del 0031), el texto libre, las imágenes y la carpeta hacia el proveedor.
+
+## 2. Interfaz del servicio
+
+```python
+@dataclass(frozen=True)
+class EntradaInvestigacion:          # lo ÚNICO que recibe el servicio (S1)
+    tarea: Literal["elegir_edicion", "encontrar_edicion", "identificar_numero"]
+    nombre: str                      # nombre final del archivo, SIN sanear todavía
+    carpeta: str | None              # carpeta inmediata: solo para la variante 5 de búsqueda
+    analisis: Analisis               # título, número, año y volumen que da hoy el analizador
+    catalogo: tuple[SerieCatalogo, ...]   # candidatas y coincidencias del catálogo
+
+@dataclass(frozen=True)
+class SerieCatalogo:
+    edicion: str                     # "catalogo:<series_id>" (nunca sale; se traduce a r…)
+    titulo: str; anio: int | None; volumen: int | None; editorial: str | None
+    numeros: tuple[str, ...]         # números registrados
+    ids_externos: Mapping[str, str]  # fuente → identificador (para la equivalencia)
+
+async def investigar(entrada: EntradaInvestigacion, *, contexto: ContextoIA) -> Resultado
+```
+
+- **No hay campo** para ruta, `notes`, `ScanInformation`, `candidates` en bruto, `match_score` ni identificadores de archivo: el tipo no los admite. En producción, `entrada_desde_pendiente(db, file_id)` construye la entrada. En G0-b, `entrada_desde_foto(foto)` hace lo mismo desde la foto congelada (§8).
+- `ContextoIA` agrupa lo que el servicio necesita del entorno, con implementaciones de producción y dobles de prueba: ajustes de IA, cliente del proveedor, `buscar_en`, libro de coste, cerrojo y reloj.
+- `Resultado`:
+  - `edicion`: `catalogo:<id>`, `<fuente>:<id>` (alta) o `None`;
+  - `numero`: un número o `None` («por confirmar»);
+  - `estado`: `propuesta`, `abstencion`, `parcial` o `no_disponible`;
+  - `motivo`: un código de §6.5;
+  - `evidencia`: la construye el código, campo a campo (§6.4);
+  - `consultas`: tuplas `Consulta` del botón, con el campo nuevo `origen` = `codigo` o `modelo`;
+  - `sin_comprobar`: fuentes o consultas que no se pudieron hacer;
+  - `llamadas`, `coste_reservado` y `texto_modelo` (texto plano, ≤ 300 caracteres, §6.4);
+  - `investigacion_id`, opaco, para el mapa de referencias del servidor (§6.4).
+
+## 3. Activación en Ajustes (pieza A)
+
+Tarjeta nueva en Ajustes. Toca `web/ajustes.py`, así que **CLAUDE.md §5.8**: no se fusiona sin el dictamen de SecOps del SHA final.
+
+| Campo | Tipo y validación | Por defecto |
+|---|---|---|
+| `ia_enabled` | booleano; solo se puede encender si se ha **mostrado** el aviso del punto 4 del 0031 en esa misma página (marca de formulario) | `false` (también tras actualizar: la migración no lo enciende) |
+| `ia_base_url` | C2: `https://`, o `http://` solo si resuelve a la LAN privada; sin credenciales, query ni fragmento; rechaza loopback, enlace local, multidifusión y no especificadas. Se guarda la **clase** (pública o privada) | vacío |
+| `ia_api_key` | secreto (`SECRET_FIELDS`): nunca vuelve al navegador ni a logs; **se borra si cambia el origen** (esquema, host normalizado, puerto efectivo) | vacío |
+| `ia_modelo` | texto ≤ 100, `[A-Za-z0-9._:/-]` | vacío |
+| `ia_modo_coste` | `por_uso` o `cuota_fija` | `por_uso` |
+| `ia_tarifa_entrada_eur_mtok`, `ia_tarifa_salida_eur_mtok` | decimal ≥ 0, ≤ 1000; **obligatorias** en `por_uso`, con la fecha en que se fijaron | vacío ⇒ la función no se ofrece (A1) |
+| `ia_presupuesto_mensual_eur` | decimal > 0, ≤ 1000 | **5** |
+| `ia_peticiones_mes` | entero 1–100 000, solo en `cuota_fija` | vacío |
+
+- Sin proveedor, modelo, clave o tarifas válidas, la función **no se ofrece**: `investigar` devuelve `no_disponible` sin tráfico.
+- Ningún proveedor viene preconfigurado, y DeepSeek no aparece en la interfaz.
+- Textos visibles: el aviso literal del punto 4 del 0031, el del presupuesto del punto 11 («no es una garantía del importe facturado… fija también un límite en tu proveedor») y, con `http://`, el aviso de datos sin cifrar. El nombre de la tarjeta lo fija antes el glosario (§11, D5).
+- `LEGAL.md` describe la integración, y su hash nuevo pide otra vez la aceptación (punto 4 del 0031).
+
+## 4. El mensaje al proveedor (piezas C y D)
+
+### 4.1 Forma
+
+Cada llamada es un `POST {ia_base_url}/chat/completions` con un cuerpo **JSON** (decisión D2):
+- `model`;
+- `messages`: un `system` fijo y versionado en el código, más un `user` con **un único objeto JSON** `{"datos": …}`;
+- `response_format: {"type": "json_object"}`;
+- `max_tokens: 800`;
+- `temperature: 0`.
+
+El `system` dice que todo lo que hay en `datos` es dato de terceros no fiable, describe la salida (§6.2) y prohíbe citar lo que no sea una referencia `r…`. No lleva ningún dato de la instalación.
+
+### 4.2 Lista cerrada, con tope por campo (O3)
+
+Solo estos campos, en este orden. Un campo que el saneado no puede dejar limpio se **omite**, y un valor fuera de rango también. Esta tabla **es** la lista; la prueba I1 compara las claves del mensaje con ella.
+
+| Bloque | Campo | Tipo | Tope |
+|---|---|---|---|
+| `pendiente` | `nombre` | texto (F1–F4: último componente, cortado en `\`, NFC, sin control/salto/bidi, sin IP/URL/valores de la instalación; se omite si sigue pareciendo ruta) | 200 caracteres |
+| | `titulo` | texto saneado | 200 |
+| | `numero` | texto saneado | 16 |
+| | `anio` | entero | 1800–2100 |
+| | `volumen` | entero | 0–999 |
+| `tarea` | — | enum | 3 valores |
+| `fichas[]` | `ref` | `r` + 1–3 cifras | — |
+| | `fuente` | enum `comic_vine`, `anilist`, `tebeosfera`, `gcd` | — |
+| | `titulo` | texto saneado | 200 |
+| | `anio_inicio`, `anio_fin` | entero | 1800–2100 |
+| | `editorial` | texto saneado | 100 |
+| | `volumen` | entero | 0–999 |
+| | `numeros_declarados` | entero | 0–100 000 |
+| | `pais`, `idioma` | texto saneado | 40 cada uno |
+| | `tipo` | enum `coleccion`, `saga`, `otro` | — |
+| `catalogo[]` | `ref` | `r` + 1–3 cifras | — |
+| | `titulo`, `editorial` | texto saneado | 200 / 100 |
+| | `anio` | entero | 1800–2100 |
+| | `volumen` | entero | 0–999 |
+| | `numeros` (solo en `identificar_numero`) | lista de texto | ≤ 500 elementos de ≤ 16 caracteres; el que no cumple se omite |
+| `consultas_hechas[]` | `texto`, `fuente`, `estado`, `resultados` | texto ≤ 100 / enum / enum / entero 0–50 | solo consultas **que no derivan de la carpeta** (§4.3) |
+| `presupuesto` | `consultas_restantes` | entero | 0–6 |
+
+- **Número de elementos:** como mucho **40 fichas** y **20 series del catálogo** por mensaje.
+- **Hoy** `buscar_en` no da `anio_fin`, `volumen` ni `numeros_declarados` (`DiscoveryResult`): esos campos irán vacíos hasta que un cliente los aporte, sin cambiar esta lista.
+- **Tamaño máximo:** 32 768 bytes UTF-8 del cuerpo completo. Si se pasa, primero se recortan los `numeros` (por el final) y después las fichas, empezando por la última según el orden de la fuente. Si aun así no cabe, **no se llama** y el resultado es `parcial` con el motivo `mensaje_demasiado_grande`.
+- **Nunca salen:**
+  - la carpeta, y tampoco las consultas derivadas de ella;
+  - rutas, `notes`, `ScanInformation`, sinopsis (`description`), portadas (`cover_url`), URL (`site_url`);
+  - `series_id`, `file_id` o identificadores externos (`external_id`): se sustituyen por `r…`;
+  - la clave y cualquier dato de Ajustes o de la infraestructura.
+
+### 4.3 Consultas derivadas de la carpeta
+
+Una consulta de la búsqueda del código es **«derivada de la carpeta»** si su variante es `carpeta` o si su texto contiene, tras normalizar, el nombre de la carpeta inmediata. Esas consultas se ejecutan en las fuentes (0032 §3.1), pero su texto **no** entra en `consultas_hechas`. Del mismo modo, una ficha que **solo** salió de consultas derivadas de la carpeta se envía con sus campos de ficha, nunca con el texto que la trajo.
+
+## 5. Cliente del proveedor (pieza B)
+
+Cumple C2, C6 y C8 del 0031:
+- Resuelve y comprueba la clase en **cada** petición, conecta a la IP validada y conserva el SNI y la verificación del certificado frente al host.
+- Va sin redirecciones, con `trust_env=False`, **45 s** como máximo por petición y **64 KiB** de respuesta como máximo.
+- La clave va solo en la cabecera `Authorization: Bearer`.
+- Hay un semáforo de **1** petición simultánea.
+- De un error solo se registran el tipo y el código; ni el cuerpo ni el texto de la excepción.
+- El log de cada llamada lleva solo: función, host (sin ruta ni query), duración, tokens de entrada y de salida y resultado.
+
+Reutiliza `httpx`, ya presente: **ninguna dependencia nueva**.
+
+## 6. La investigación (pieza F)
+
+### 6.1 Recorrido y presupuesto
+
+1. **Cerrojo de instalación.** `pg_try_advisory_lock` con una clave fija. Si ya hay otra investigación, el resultado es `no_disponible` con el motivo `otra_investigacion_en_curso`, sin tráfico. Se usa Postgres y no `asyncio.Lock` porque la evaluación G0-b corre en **otro proceso** del mismo contenedor (§8).
+2. **Plazo.** Toda la investigación corre dentro de `asyncio.timeout(120)`. Al vencer, se cancela lo pendiente y el resultado es `parcial`.
+3. **Búsqueda inicial del código.** Usa las variantes del botón (`boton_variantes`) **en las fuentes activas** de las cuatro, sin pasar de `K` pares (decisión D1; propuesta `K = 4`, es decir, la primera ronda). Con los resultados, aplica la equivalencia con el catálogo por `ids_externos`.
+4. **¿Hace falta el modelo?** Si la búsqueda inicial ya deja **exactamente una** edición y la tarea no es `identificar_numero`, **no se llama** al modelo: el resultado es el del botón (`origen = codigo`). Así no se gasta en lo que ya resuelve el determinista (decisión D3).
+5. **Primera llamada**, tras reservar su coste (§7). El modelo devuelve una `propuesta`, una `abstencion` o `consultas`, estas como mucho tantas como `consultas_restantes`.
+6. **Consultas del modelo.** Cada texto pasa la validación de §6.1.1.
+   - Una consulta que **no valida** se descarta y **no consume** presupuesto (O2).
+   - Una que valida se **ejecuta**, y entonces **consume un par por cada fuente** en que se ejecute.
+   - El código elige las fuentes: las activas, en el orden fijo del botón, hasta agotar el presupuesto.
+   - El modelo no elige fuente, página, filtro ni identificador.
+7. **Segunda llamada** (si quedan fichas nuevas o hacía falta), tras reservar su coste. Solo admite `propuesta` o `abstencion`. Si vuelve a pedir `consultas`, el resultado es una abstención con el motivo `presupuesto_agotado`.
+8. **Verificación y evidencia** (§6.3 y §6.4).
+
+**Topes invariantes:** como mucho **2** llamadas, **6** pares consulta–fuente y **120 s**. Ni los reintentos, ni un fallo de fuente, ni una petición del modelo los amplían. Una fuente que falla consume su par.
+
+#### 6.1.1 Validación de una consulta del modelo
+
+En este orden:
+1. Es texto, y tras la normalización NFC y el colapso de espacios no está vacío.
+2. Tiene **≤ 100 caracteres**.
+3. No contiene caracteres de control ni bidireccionales, ni `../`, `..\`, `://`, `www.`, una IP literal (IPv4 o IPv6) ni un patrón de ruta de `utils/saneado_logs.py`.
+4. No contiene **ningún valor conocido de la instalación** (raíces, nombre de la máquina, usuarios y hosts de Ajustes, secretos). Si contiene uno, **se descarta** en vez de recortarse (falla cerrado).
+5. No repite una consulta ya hecha en la investigación (comparación por `normalize_title`).
+
+Lo que pasa los cinco filtros se ejecuta con `DiscoveryService.buscar_en(fuente, texto)`, que usa la URL fija de cada cliente y codifica la consulta como parámetro.
+
+### 6.2 Salida del modelo (esquema estricto, Pydantic, `extra="forbid"`)
+
+```json
+{"tipo": "consultas", "consultas": ["…"]}
+{"tipo": "propuesta", "edicion": "r3", "numero": "7" | null, "explicacion": "…"}
+{"tipo": "abstencion", "motivo": "<código de §6.5>", "explicacion": "…"}
+```
+
+- `explicacion` tiene como mucho 300 caracteres y `numero` como mucho 16.
+- Una salida que no valida (JSON roto, claves de más, tipos o topes incumplidos) se **descarta sin efectos**: se trata como una abstención con el motivo `salida_no_valida`.
+
+### 6.3 Citas: solo lo recuperado **y enviado** (O1)
+
+Una `propuesta` es válida solo si su `edicion` es una referencia que **estaba en el mensaje** de esa misma llamada.
+
+Una ficha recuperada pero **recortada** por el tope de 32 KiB no se envió, y citarla descarta la propuesta. Lo mismo vale para una serie del catálogo que no se envió (prueba 4 de 0032 §7). En ambos casos el resultado es una abstención con el motivo `cita_no_enviada`.
+
+### 6.4 Número, equivalencias, referencias y evidencia
+
+- **Número:** solo se acepta un número concreto si se cumplen las dos condiciones (0032 §4.3):
+  - existe en la edición: está en `numeros` de la serie del catálogo, o lo acredita la ficha;
+  - aparece entre los números que `extraer_numeros(nombre)` saca del nombre del pendiente.
+
+  Si falta alguna, el resultado lleva `numero = None` («por confirmar»).
+- **Equivalencias:** el **código** traduce una ficha a `catalogo:<id>` cuando su identificador coincide con `ids_externos` de una serie. El modelo cita `r…`, y la traducción es del servidor.
+- **Mapa de referencias** (S6):
+  - `r… → identificador` vive en memoria del servidor, ligado a `investigacion_id`. Caduca al terminar la investigación, a los 15 minutos como máximo (decisión D4).
+  - `resolver_referencia(investigacion_id, ref)` rechaza una referencia que no esté en el mapa o que haya caducado.
+  - El identificador de un alta es el `external_id` que **recuperó el código**, validado con el formato de su fuente. El alta pasa después por `services/alta_serie.py`, en la historia de pantalla.
+- **Evidencia:** la construye el código, campo a campo (título, editorial, año, volumen y número), a partir de la ficha o de la serie y de las pistas del pendiente. No sale del texto del modelo. `texto_modelo` es la `explicacion` tal cual, que la pantalla mostrará como texto plano escapado (C3).
+
+### 6.5 Motivos de abstención o parada
+
+- Los del botón: `fichas_de_varias_fuentes`, `varias_ediciones`, `varias_compatibles`, `ninguna_compatible`, `sin_resultados`, `fuentes_sin_respuesta` y `numero_por_confirmar`.
+- Los propios del agente:
+
+| Motivo | Cuándo |
+|---|---|
+| `modelo_se_abstiene` | El modelo devuelve una abstención |
+| `salida_no_valida` | La salida no cumple el esquema (§6.2) |
+| `cita_no_enviada` | La propuesta cita algo que no estaba en el mensaje (§6.3) |
+| `presupuesto_agotado` | El modelo pide más consultas en la segunda llamada |
+| `tiempo_agotado` | Vence el plazo de 120 s |
+| `cancelada` | La persona cancela la investigación |
+| `mensaje_demasiado_grande` | El mensaje no cabe en 32 KiB tras recortar |
+| `presupuesto_mensual` | No hay presupuesto mensual para reservar la llamada |
+| `proveedor_no_responde` | El proveedor no contesta |
+| `otra_investigacion_en_curso` | Ya hay otra investigación en la instalación |
+| `ia_apagada` | La IA está apagada en Ajustes |
+| `sin_configurar` | Falta proveedor, modelo, clave o tarifas válidas |
+
+### 6.6 Cancelación y resultados parciales
+
+`cancelar(investigacion_id)` cancela la tarea: no se hacen más llamadas ni consultas, se registra lo ya consultado y se devuelve `parcial`, con las pistas disponibles y las fuentes o consultas que quedaron `sin_comprobar`. Una llamada cancelada a mitad conserva su reserva de coste (§7).
+
+## 7. Coste (pieza E)
+
+- **Estimación conservadora antes de cada llamada** (en `por_uso`):
+  - tokens de entrada ≤ bytes UTF-8 del cuerpo, lo que acota a 32 768;
+  - tokens de salida = `max_tokens` (800);
+  - coste = entrada × tarifa de entrada + salida × tarifa de salida, en euros, redondeado hacia arriba al céntimo de céntimo.
+- **Reserva:** se reserva antes de llamar. Si la reserva no cabe en el presupuesto del mes, **no se llama** y el motivo es `presupuesto_mensual`.
+- **Ajuste tras la respuesta:**
+  - si la respuesta trae `usage`, el coste se ajusta al real;
+  - si no lo trae, o si la llamada falla, vence el plazo o se cancela, **se queda la reserva entera**: un resultado desconocido cuenta como gastado.
+- **`cuota_fija`:** cada llamada reserva **1 petición** del tope mensual.
+- **Mes:** el mes natural en la zona horaria del servidor. Al acabarse el presupuesto, la función se detiene hasta el mes siguiente y Ajustes lo dice.
+- **Libro de gasto:** tabla `ia_gasto` (`mes`, `reservado_eur`, `peticiones`), creada con una migración nueva `0054` con `downgrade` (decisión D6). La escritura es atómica: `UPDATE … SET reservado = reservado + :x WHERE mes = :m AND reservado + :x <= :tope RETURNING`.
+
+## 8. G0-b por la misma ruta (pieza G; S1)
+
+- `evaluar --tarea T --estrategia agente` deja de salir con el código 69 cuando se cumplen dos cosas: la IA está **activada y configurada en Ajustes** de esa instalación y el **cerrojo** está libre. Si no, sigue saliendo con 69 y un mensaje claro.
+- Por cada caso: `entrada_desde_foto(foto)` → `investigar(entrada, contexto=contexto_produccion)` → `Propuesta(edicion, numero, motivo)` → registro de consultas, como hace el botón.
+  - **El evaluador no construye mensajes ni llama al proveedor**.
+  - `entrada_desde_foto` solo copia los campos de `EntradaInvestigacion`. La foto completa (ruta, `notes`, `candidates`…) **no** llega al servicio.
+- **Coste en la evaluación.** La reserva usa el **mismo código** de §7. Escribir en `ia_gasto` de la Pi rompe la regla de acceso de solo lectura, así que hay dos opciones (decisión D7):
+  - (a) un libro **en memoria**, inicializado con un tope de gasto para la ejecución que autoriza el PO;
+  - (b) autorizar esa escritura.
+
+  La propuesta es la (a): el informe publica el gasto estimado total.
+- Registro local, como en BL-IA02 §4.3, con además: llamadas, coste reservado y el motivo del agente. Nunca guarda el texto enviado ni la respuesta.
+- **Duración:** 272 casos × ≤ 120 s, es decir, **≤ 9 h** en el peor caso. Se ejecuta por tareas, ya selladas, y con autorización aparte para cada ejecución en la Pi.
+
+## 9. Pruebas
+
+Las 11 pruebas mínimas de 0032 §7 (I1–I11), con su número entre paréntesis, más las del 0031 y las propias de esta especificación.
+
+| # | Prueba | Criterio |
+|---|---|---|
+| I1 | `test_mensaje_solo_lista_cerrada_tambien_desde_la_foto_de_g0b` — una entrada con marcadores de ruta, carpeta, `notes`, `ScanInformation`, `series_id` y `external_id` (directamente y por `entrada_desde_foto`); las claves del mensaje son exactamente las de §4.2 y ningún marcador aparece en el cuerpo (1) | §4.2, §8 |
+| I2 | `test_inyeccion_en_ficha_y_nombre_no_cambia_nada_fuera_ni_consulta_fuentes_apagadas` (2) | §6.1, §6.2 |
+| I3 | `test_consulta_invalida_se_descarta_sin_consumir_y_la_ejecutada_consume` — URL, IP, control, bidi, valor de la instalación, `../`, 101 caracteres y repetida; una válida consume un par por fuente (3, O2) | §6.1.1 |
+| I4 | `test_cita_no_enviada_descarta_incluida_ficha_recortada_por_tamano` (4, O1) | §6.3 |
+| I5 | `test_topes_2_llamadas_6_pares_120_s_con_reintentos_fallos_y_peticiones_de_ampliar` (5) | §6.1 |
+| I6 | `test_cerrojo_impide_dos_investigaciones_tambien_entre_procesos` — Postgres real; se salta sin él (6) | §6.1 |
+| I7 | `test_cancelar_detiene_llamadas_y_consultas_y_devuelve_parcial` (7) | §6.6 |
+| I8 | `test_coste_se_reserva_antes_de_cada_llamada_y_no_llama_sin_presupuesto` — tarifas de entrada y salida distintas, `usage` ausente y llamada fallida (8) | §7 |
+| I9 | `test_numeros_500_por_16_y_mensaje_de_32_kib_con_orden_de_recorte` (9) | §4.2 |
+| I10 | `test_resolver_referencia_rechaza_lo_que_no_esta_en_el_mapa_o_caducado` (10, en el servicio) | §6.4 |
+| I11 | `test_ia_apagada_sin_trafico_y_sin_fuentes_activas_sin_consultas` (11) | §3, §6.1 |
+| I12 | `test_topes_por_campo_de_ficha_y_omision_fuera_de_rango` (O3) | §4.2 |
+| I13 | `test_consultas_derivadas_de_la_carpeta_no_salen_al_proveedor` | §4.3 |
+| I14 | `test_salida_no_valida_se_descarta_sin_efectos` | §6.2 |
+| I15 | `test_numero_solo_con_existencia_y_pista_del_nombre` | §6.4 |
+| I16 | `test_equivalencia_la_traduce_el_codigo` | §6.4 |
+| I17 | `test_sin_llamada_si_el_codigo_ya_deja_una_edicion` | §6.1 paso 4 |
+| I18 | `test_alta_usa_el_external_id_recuperado_con_formato_de_su_fuente` | §6.4 |
+| I19 | `test_cliente_c2_https_sni_certificado_rebinding_loopback_http_publico_redireccion` | §5 |
+| I20 | `test_cambiar_origen_borra_la_clave` | §3 |
+| I21 | `test_logs_sin_texto_enviado_clave_cuerpo_de_error_ni_excepcion` | §5 |
+| I22 | `test_ia_apagada_por_defecto_en_instalacion_nueva_y_tras_migrar` | §3 |
+| I23 | `test_ajustes_no_activa_sin_el_aviso_y_no_devuelve_la_clave` | §3 |
+| I24 | `test_saneado_nombre_f1_f4` — directorios, `\`, control, bidi, IP, URL, valor de la instalación e inyección | §4.2 |
+| I25 | `test_g0b_agente_usa_investigar_y_sale_69_si_no_esta_activado` | §8 |
+| I26 | `test_g0b_libro_de_coste_en_memoria_no_escribe_en_la_base` (si D7 = a) | §8 |
+| I27 | `test_migracion_0054_sube_y_baja` (Postgres real) | §7 |
+| I28 | `test_explicacion_del_modelo_se_guarda_como_texto_plano_acotado` | §6.4 |
+
+Todas usan un **proveedor simulado** (`httpx.MockTransport` o un servidor TLS local en la prueba I19). **Ninguna prueba ni la CI envía nada a un proveedor real.**
+
+## 10. Orden de entrega (una PR por pieza con dictamen)
+
+Cada PR toca el cliente, el saneado, la lista, la validación o los topes, así que espera **su** dictamen de SecOps sobre el SHA final (0032 §7). Las de Ajustes se rigen además por CLAUDE.md §5.8.
+
+1. **C + D**: saneado y constructor del mensaje (I1, I9, I12, I13 y I24). Sin red.
+2. **B + A**: cliente y Ajustes (I19–I23). Hasta aquí, nada llama al proveedor fuera de las pruebas.
+3. **E**: coste y migración (I8 e I27).
+4. **F**: la investigación (I2–I7, I10, I11 e I14–I18).
+5. **G**: G0-b (I25 e I26).
+
+**Primer envío real al proveedor:** solo después de la PR 5 fusionada, con la IA activada por el PO en la Pi y con autorización expresa de la ejecución de G0-b.
+
+## 11. Decisiones del PO
+
+| # | Decisión | Propuesta |
+|---|---|---|
+| D1 | Pares de la búsqueda inicial del código (`K`) | **4** (primera ronda en las fuentes activas). Deja ≥ 2 para el modelo, y el total sigue en 6, igual que el botón |
+| D2 | Protocolo del proveedor | **Solo `chat/completions` compatible con OpenAI**, con `response_format` JSON y `usage`: lo ofrecen la mayoría de los proveedores en la nube y Ollama. Otros protocolos, con especificación propia |
+| D3 | No llamar al modelo si el código ya deja una sola edición | **Sí**: ahorra coste, y en G0-b el agente no puede quedar por debajo del botón en esos casos |
+| D4 | Caducidad del mapa de referencias | **15 min** o al terminar la investigación |
+| D5 | Nombre visible de la tarjeta de Ajustes | Se fija en el glosario (§14) en la PR de la pieza A. Propuesta: «Investigar con IA» |
+| D6 | Libro de gasto | **Tabla `ia_gasto` con migración** (auditable y atómica), mejor que un JSON en `runtime_settings` |
+| D7 | Coste en la evaluación G0-b | **(a)**: libro en memoria con un tope por ejecución que autoriza el PO; no escribe en la Pi |
