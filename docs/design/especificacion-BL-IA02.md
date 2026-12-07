@@ -107,6 +107,12 @@ Se informa también, sin peso en la decisión: abstenciones de cada estrategia, 
 
 El **agente** (§4.2) no es de esta historia: es la del agente, que se ejecuta aquí como estrategia una vez aprobada la enmienda del ADR.
 
+### 6.1 Módulos e interfaz (concretado al empezar las pruebas, 2026-12-07)
+
+- **`scripts/medicion/g0b.py`** reúne las piezas 1, 2, 4 y 5 en un solo módulo con subórdenes (`congelar`, `exportar`, `sellar`, `evaluar`, `informe`), para no repetir lectura de fotos, sellos y formatos en cuatro ficheros. Interfaz que usan las pruebas: `elegir_muestras(poblacion, semilla)`, `huella(datos)`, `congelar_foto(casos, ruta)`, `cargar_foto(ruta, huella)`, `validar_anotacion(fila, tarea, fuentes_relevantes)`, `sellar(ruta)`, `comprobar_sellado(ruta, huella_registrada)`, `estado_consulta(estado, n_resultados)`, `es_acierto_edicion(edicion, anotacion)`, `es_acierto_par(edicion, numero, anotacion)`, `medidas(tarea, anotaciones, propuestas)`, `clopper_pearson_superior(errores, n)`, `veredicto(...)` e `informe(...)`; tipos `Anotacion` y `Propuesta`.
+- **`src/zascarr/services/boton_variantes.py`** contiene el **botón con variantes** (pieza 3), dentro del paquete para poder reutilizarlo como botón real si G0-b lo justifica: `elegir_edicion(candidatos, pistas)`, `encontrar_edicion(titulo, anio, carpeta, fuentes, buscar_en, presupuesto=6)`, `extraer_numeros(nombre)` e `identificar_numero(candidatos_numero, numeros_de_la_edicion)`. No toca la base de datos ni la red por sí mismo: recibe los datos y la función de búsqueda.
+- Identificador de edición: `catalogo:<series_id>` o `<fuente>:<identificador>`.
+
 ## 7. Requisitos previos y orden
 
 1. Aprobar esta especificación.
