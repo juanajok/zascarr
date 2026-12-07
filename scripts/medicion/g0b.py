@@ -600,6 +600,17 @@ def _acierta(tarea: str, p: Propuesta, a: Anotacion) -> bool:
     return es_acierto_edicion(p.edicion, a)
 
 
+def _cobertura(registro: list[Mapping[str, Any]]) -> dict[str, dict[str, int]]:
+    """Consultas por fuente y estado de una ejecución (solo recuentos, §5)."""
+    from collections import Counter
+
+    cuenta = Counter((c["fuente"], c["estado"]) for c in registro)
+    salida: dict[str, dict[str, int]] = {}
+    for (fuente, estado), n in sorted(cuenta.items()):
+        salida.setdefault(fuente, {})[estado] = n
+    return salida
+
+
 def informe_tarea(expediente: Mapping[str, Any], tarea: str, ruta: str | Path,
                   umbral_mejora_pp: float | None = None,
                   ruta_revision: str | Path | None = None) -> dict[str, Any]:
@@ -636,6 +647,7 @@ def informe_tarea(expediente: Mapping[str, Any], tarea: str, ruta: str | Path,
                    if _confirmada(tarea, propuestas.get(caso) or Propuesta(caso=caso), caso,
                                   confirmados, tarea == "identificar_numero"))
 
+    salida["cobertura"] = {e: _cobertura(t.get("registro", {}).get(e, [])) for e in ESTRATEGIAS}
     salida["revision_ciega"] = {
         "pares_revisados": len(pendientes) if pendientes else 0,
         "aciertos_recuperados_boton": recuperados(boton) if confirmados else 0,
