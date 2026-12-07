@@ -116,6 +116,35 @@ El **agente** (§4.2) no es de esta historia: es la del agente, que se ejecuta a
 - **`src/zascarr/services/boton_variantes.py`** contiene el **botón con variantes** (pieza 3), dentro del paquete para poder reutilizarlo como botón real si G0-b lo justifica: `elegir_edicion(candidatos, pistas)`, `encontrar_edicion(titulo, anio, carpeta, fuentes, buscar_en, presupuesto=6)`, `extraer_numeros(nombre)` e `identificar_numero(candidatos_numero, numeros_de_la_edicion)`. No toca la base de datos ni la red por sí mismo: recibe los datos y la función de búsqueda.
 - Identificador de edición: `catalogo:<series_id>` o `<fuente>:<identificador>`.
 
+### 6.2 Subórdenes de `g0b.py` (2026-12-07)
+
+Todo el estado de una evaluación vive en **un expediente local** (`expediente.json`, nunca en el repo) más **un CSV de anotación por tarea**. Cada suborden lee y escribe ficheros que indica el operador (`-` = stdin/stdout), así que en la Pi no hace falta escribir nada fuera de lo que el operador decida (p. ej. un directorio temporal del contenedor que se borra al terminar).
+
+| Suborden | Dónde | Entrada | Salida |
+|---|---|---|---|
+| `congelar` | Pi, en el contenedor (empaquetado con `medir_ambiguedad_cola`) | La base, en una transacción `REPEATABLE READ READ ONLY` | El expediente: semilla, fuentes encendidas, muestras, **fotos de entrada** y sus **huellas** |
+| `exportar --tarea T` | Equipo del PO | Expediente | `anotacion_T.csv` para rellenar. **No sobrescribe** un CSV que ya exista |
+| `sellar --tarea T` | Equipo del PO | Expediente + CSV | Expediente con la **huella de la anotación** de T. Rechaza el CSV si alguna fila no valida (§3, §3.1) o si sus casos no son exactamente los de la muestra; informa de cuántas filas y qué error, sin nombres |
+| `evaluar --tarea T --estrategia boton\|agente` | Pi (necesita las fuentes) | Expediente | Expediente con las **propuestas** y el **registro de consultas** de esa estrategia y su huella. Se niega si T no está sellada o si la foto no coincide con su huella. **No lee el CSV**: la evaluación es ciega |
+| `informe --tarea T` | Equipo del PO | Expediente + CSV | JSON **solo con agregados**. Se niega si el CSV no coincide con la huella sellada o si unas propuestas no coinciden con la suya |
+
+- **Foto de entrada** de cada caso: ruta, nombre, carpeta inmediata, `notes`, `candidates`, `match_score`, motivo de guarda, lo que da hoy el análisis del nombre (título, año, volumen, número) y los **números extraídos** con las reglas del botón; y, del catálogo, las series candidatas y las que coinciden con el título analizado, con año, volumen, editorial y **sus números**.
+- **Estrategia `agente`:** la suborden existe pero, mientras no haya agente aprobado (enmienda del ADR 0031), sale con un mensaje claro y código 69. Las pruebas usan un agente simulado a través de la función de evaluación.
+- **Motivo de abstención del botón:** cada propuesta del botón lleva `motivo` cuando se abstiene: `ninguna_compatible`, `varias_compatibles`, `varias_ediciones` (varias de la misma fuente), **`fichas_de_varias_fuentes`** (fichas compatibles de fuentes distintas cuya equivalencia el botón no puede verificar), `sin_resultados`, `fuentes_sin_respuesta` o `numero_por_confirmar`. `Consulta` registra además las ediciones con coincidencia exacta de cada consulta (`coincidencias`), de donde sale el motivo.
+- **Informe, recuento nuevo** (petición del PO): **abstenciones del botón por `fichas_de_varias_fuentes`**, y de ellas **cuántas acertó el agente**, para saber cuánto de la ventaja del agente viene de resolver ese caso. Además, las abstenciones del botón por cada motivo.
+
+| # | Prueba | Criterio |
+|---|---|---|
+| G18 | `test_congelar_escribe_muestras_fotos_y_huellas_desde_la_cola` (filas sintéticas) | §6.2 |
+| G19 | `test_exportar_no_sobrescribe_un_csv_existente` | §6.2 |
+| G20 | `test_sellar_rechaza_filas_invalidas_o_casos_que_no_son_la_muestra` | §6.2, §3 |
+| G21 | `test_evaluar_no_lee_el_csv_y_se_niega_sin_sello_o_con_foto_alterada` | §6.2, §2 |
+| G22 | `test_motivo_fichas_de_varias_fuentes` (y el resto de motivos del botón) | §6.2 |
+| G23 | `test_informe_cuenta_aparte_las_abstenciones_por_fichas_de_varias_fuentes` | §6.2 |
+| G24 | `test_principio_a_fin_congelar_exportar_sellar_evaluar_informe` — datos sintéticos, fuentes simuladas y agente simulado; además, **una foto alterada** y **una anotación alterada** impiden evaluar o informar, y el informe solo publica agregados | §6.2 |
+| G25 | `test_cli_agente_no_disponible_sale_con_69` | §6.2 |
+| G26 | `test_leer_cola_en_solo_lectura_y_por_tarea` (Postgres real; se salta sin él) | §6.2 |
+
 ## 7. Requisitos previos y orden
 
 1. Aprobar esta especificación.
