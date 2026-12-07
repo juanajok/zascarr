@@ -309,55 +309,470 @@ def informe(*, tarea: str, anotaciones: Mapping[str, Anotacion], boton: Mapping[
     }
 
 
-# ── Subórdenes (§6.2) — esqueleto para las pruebas en rojo ───────────────────────────────────────
+# ── Subórdenes (§6.2) ────────────────────────────────────────────────────────────────────────────
+#
+# Todo el estado vive en un expediente local (JSON) y un CSV de anotación por tarea. Nada de esto
+# va al repo: contiene nombres y rutas reales. Al repo solo va la salida de `informe`.
+
+#: Umbral de mejora de cada tarea (decisión del PO, 2026-12-07).
+UMBRALES_PP = {"elegir_edicion": 10.0, "encontrar_edicion": 15.0, "identificar_numero": 10.0}
+ESTRATEGIAS = ("boton", "agente")
+COLUMNAS_CSV = ("caso", "archivo", "carpeta", "titulo_analizado", "numero_en_nombre", "candidatos",
+                "edicion", "equivalentes", "numero", "pista_numero", "fuentes_consultadas", "nota")
+CODIGO_SIN_ACCION = 64
+CODIGO_DATOS = 65
+CODIGO_NO_DISPONIBLE = 69
+
 
 class AnotacionInvalidaError(Exception):
-    pass
+    """El CSV de anotación no valida o sus casos no son los de la muestra."""
 
 
 class PropuestasAlteradasError(Exception):
-    pass
+    """Unas propuestas no coinciden con su huella."""
 
 
-def huella_de(objeto):
-    raise NotImplementedError
+def huella_de(objeto: Any) -> str:
+    """Huella de un objeto JSON en forma canónica (claves ordenadas)."""
+    texto = json.dumps(objeto, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return huella(texto.encode("utf-8"))
 
 
-def congelar(filas, catalogo, *, semilla, fuentes):
-    raise NotImplementedError
+def _copia(objeto: Any) -> Any:
+    return json.loads(json.dumps(objeto))
 
 
-def guardar_expediente(expediente, ruta):
-    raise NotImplementedError
+def _entrada_de_catalogo(serie: Mapping[str, Any], origen: str) -> dict[str, Any]:
+    return {"edicion": f"catalogo:{serie['series_id']}", "titulo": serie.get("title"),
+            "anio": serie.get("start_year"), "volumen": serie.get("volume"),
+            "editorial": serie.get("publisher"), "numeros": list(serie.get("numeros") or []),
+            "origen": [origen]}
 
 
-def cargar_expediente(ruta):
-    raise NotImplementedError
+def _foto_de_caso(fila: Mapping[str, Any], por_id: Mapping[str, Mapping[str, Any]],
+                  por_titulo: Mapping[str, list[Mapping[str, Any]]]) -> dict[str, Any]:
+    from pathlib import PurePosixPath
+
+    from zascarr.core.matcher import normalize_title
+    from zascarr.services import boton_variantes as bv
+    from zascarr.services import importer
+
+    meta = fila.get("meta") or {}
+    analizado, _ = importer.parsear_nombre(Path(fila["ruta"]), None)
+    catalogo: dict[str, dict[str, Any]] = {}
+    for cand in meta.get("candidates") or []:
+        serie = por_id.get(str(cand.get("series_id")))
+        if serie is not None:
+            entrada = _entrada_de_catalogo(serie, "candidato")
+            catalogo[entrada["edicion"]] = entrada
+    for serie in por_titulo.get(normalize_title(analizado.series or ""), []):
+        entrada = catalogo.setdefault(f"catalogo:{serie['series_id']}",
+                                      _entrada_de_catalogo(serie, "titulo"))
+        if "titulo" not in entrada["origen"]:
+            entrada["origen"].append("titulo")
+    return {
+        "ruta": fila["ruta"], "nombre": fila["nombre"],
+        "carpeta": PurePosixPath(fila["ruta"]).parent.name,
+        "notes": meta.get("notes"), "candidates": meta.get("candidates"),
+        "match_score": meta.get("match_score"), "review_motivo": meta.get("review_motivo"),
+        "titulo": analizado.series or "", "anio": analizado.year, "volumen": analizado.volume,
+        "numero_nombre": analizado.issue_number or "",
+        "numeros_extraidos": bv.extraer_numeros(fila["nombre"]),
+        "catalogo": [catalogo[k] for k in sorted(catalogo)],
+    }
 
 
-def exportar(expediente, tarea, ruta):
-    raise NotImplementedError
+def congelar(filas: list[Mapping[str, Any]], catalogo: list[Mapping[str, Any]], *,
+             semilla: int, fuentes: list[str]) -> dict[str, Any]:
+    """Expediente con muestras, fotos de entrada y sus huellas (sin anotación ni propuestas)."""
+    from zascarr.core.matcher import normalize_title
+
+    poblacion = {t: [f["id"] for f in filas if f["tarea"] == t] for t in TAREAS}
+    muestras = elegir_muestras(poblacion, semilla)
+    por_fila = {f["id"]: f for f in filas}
+    por_id = {str(s["series_id"]): s for s in catalogo}
+    por_titulo: dict[str, list[Mapping[str, Any]]] = {}
+    for serie in catalogo:
+        por_titulo.setdefault(normalize_title(serie.get("title") or ""), []).append(serie)
+    tareas: dict[str, Any] = {}
+    for tarea in TAREAS:
+        foto = {caso: _foto_de_caso(por_fila[caso], por_id, por_titulo) for caso in muestras[tarea]}
+        tareas[tarea] = {"muestra": muestras[tarea], "foto": foto, "huella_foto": huella_de(foto),
+                         "huella_anotacion": None, "propuestas": {}, "huella_propuestas": {},
+                         "registro": {}}
+    return {"version": 1, "semilla": semilla, "fuentes": list(fuentes), "tareas": tareas}
 
 
-def sellar_tarea(expediente, tarea, ruta):
-    raise NotImplementedError
+def guardar_expediente(expediente: Mapping[str, Any], ruta: str | Path) -> None:
+    texto = json.dumps(expediente, ensure_ascii=False, sort_keys=True, indent=1)
+    Path(ruta).write_text(texto, encoding="utf-8")
 
 
-async def evaluar_tarea(expediente, tarea, estrategia, decidir):
-    raise NotImplementedError
+def cargar_expediente(ruta: str | Path) -> dict[str, Any]:
+    return json.loads(Path(ruta).read_text(encoding="utf-8"))
 
 
-async def decidir_boton(caso, foto, tarea, fuentes, buscar_en):
-    raise NotImplementedError
+def exportar(expediente: Mapping[str, Any], tarea: str, ruta: str | Path) -> None:
+    """CSV para anotar, en el orden de la muestra. No sobrescribe uno que ya exista."""
+    import csv
+
+    ruta = Path(ruta)
+    if ruta.exists():
+        raise FileExistsError("Ya hay un CSV de anotación para esta tarea; no se sobrescribe.")
+    t = expediente["tareas"][tarea]
+    with ruta.open("x", encoding="utf-8", newline="") as f:
+        escritor = csv.DictWriter(f, fieldnames=COLUMNAS_CSV)
+        escritor.writeheader()
+        for caso in t["muestra"]:
+            foto = t["foto"][caso]
+            candidatos = " | ".join(f"{c['titulo']} ({c['anio']}) [{c['edicion']}]"
+                                    for c in foto["catalogo"])
+            escritor.writerow({"caso": caso, "archivo": foto["nombre"], "carpeta": foto["carpeta"],
+                               "titulo_analizado": foto["titulo"],
+                               "numero_en_nombre": foto["numero_nombre"], "candidatos": candidatos})
 
 
-def informe_tarea(expediente, tarea, ruta, umbral_mejora_pp=None):
-    raise NotImplementedError
+def _leer_csv(ruta: str | Path) -> list[dict[str, str]]:
+    import csv
+
+    with Path(ruta).open(encoding="utf-8", newline="") as f:
+        return [dict(fila) for fila in csv.DictReader(f)]
 
 
-async def leer_cola(url):
-    raise NotImplementedError
+def sellar_tarea(expediente: Mapping[str, Any], tarea: str, ruta: str | Path) -> dict[str, Any]:
+    """Valida el CSV entero y, si todo está bien, registra su huella en el expediente."""
+    from collections import Counter
+
+    filas = _leer_csv(ruta)
+    errores: Counter[str] = Counter()
+    for fila in filas:
+        for error in validar_anotacion(fila, tarea, set(expediente["fuentes"])):
+            errores[error] += 1
+    casos = [f.get("caso", "").strip() for f in filas]
+    muestra = set(expediente["tareas"][tarea]["muestra"])
+    if len(casos) != len(set(casos)):
+        errores["casos repetidos"] += len(casos) - len(set(casos))
+    if muestra - set(casos):
+        errores["faltan casos de la muestra"] += len(muestra - set(casos))
+    if set(casos) - muestra:
+        errores["sobran casos que no son de la muestra"] += len(set(casos) - muestra)
+    if errores:
+        raise AnotacionInvalidaError("; ".join(f"{e}: {n}" for e, n in sorted(errores.items())))
+    nuevo = _copia(expediente)
+    nuevo["tareas"][tarea]["huella_anotacion"] = huella(ruta)
+    return nuevo
 
 
-def main(argv=None):
-    raise NotImplementedError
+async def evaluar_tarea(expediente: Mapping[str, Any], tarea: str, estrategia: str,
+                        decidir) -> dict[str, Any]:
+    """Ejecuta una estrategia sobre la foto congelada. Ciega: no lee el CSV de anotación."""
+    from zascarr.services.boton_variantes import Consulta
+
+    t = expediente["tareas"][tarea]
+    if not t.get("huella_anotacion"):
+        raise TareaSinSellarError("Esta tarea no está sellada: no se puede evaluar todavía.")
+    if huella_de(t["foto"]) != t["huella_foto"]:
+        raise FotoAlteradaError("La foto de entrada no coincide con su huella.")
+    propuestas: dict[str, Any] = {}
+    registro: list[dict[str, Any]] = []
+    for caso in t["muestra"]:
+        propuesta, consultas = await decidir(caso, _copia(t["foto"][caso]))
+        propuestas[caso] = {"edicion": propuesta.edicion, "numero": propuesta.numero,
+                            "motivo": propuesta.motivo}
+        for c in consultas:
+            if isinstance(c, Consulta):
+                registro.append({"caso": caso, "variante": c.variante, "fuente": c.fuente,
+                                 "estado": estado_consulta(c.estado, c.resultados),
+                                 "coincidencias": list(c.coincidencias)})
+    nuevo = _copia(expediente)
+    nt = nuevo["tareas"][tarea]
+    nt["propuestas"][estrategia] = propuestas
+    nt["huella_propuestas"][estrategia] = huella_de(propuestas)
+    nt["registro"][estrategia] = registro
+    return nuevo
+
+
+async def decidir_boton(caso: str, foto: Mapping[str, Any], tarea: str, fuentes: list[str],
+                        buscar_en) -> tuple[Propuesta, list]:
+    """El botón con variantes sobre la foto de un caso (§4.1), con su motivo si se abstiene."""
+    from zascarr.services import boton_variantes as bv
+
+    pistas = {"anio": foto.get("anio"), "volumen": foto.get("volumen")}
+    catalogo = foto.get("catalogo") or []
+
+    async def en_fuentes() -> tuple[str | None, list, str | None]:
+        edicion, consultas = await bv.encontrar_edicion(
+            foto.get("titulo") or "", foto.get("anio"), foto.get("carpeta"), fuentes, buscar_en)
+        return edicion, consultas, (None if edicion else bv.motivo_abstencion(consultas))
+
+    if tarea == "elegir_edicion":
+        candidatos = [c for c in catalogo if "candidato" in c["origen"]] or catalogo
+        if candidatos:
+            compatibles = bv.ediciones_compatibles(candidatos, pistas)
+            if len(compatibles) == 1:
+                return Propuesta(caso=caso, edicion=compatibles[0]), []
+            motivo = "varias_compatibles" if compatibles else "ninguna_compatible"
+            return Propuesta(caso=caso, motivo=motivo), []
+        edicion, consultas, motivo = await en_fuentes()
+        return Propuesta(caso=caso, edicion=edicion, motivo=motivo), consultas
+
+    if tarea == "encontrar_edicion":
+        edicion, consultas, motivo = await en_fuentes()
+        return Propuesta(caso=caso, edicion=edicion, motivo=motivo), consultas
+
+    # identificar_numero: edición del catálogo por título (con números) o, si no, de las fuentes.
+    por_titulo = [c for c in catalogo if "titulo" in c["origen"]]
+    compatibles = bv.ediciones_compatibles(por_titulo, pistas)
+    if len(compatibles) == 1:
+        entrada = next(c for c in por_titulo if c["edicion"] == compatibles[0])
+        numero = bv.identificar_numero(foto.get("numeros_extraidos") or [], set(entrada["numeros"]))
+        return Propuesta(caso=caso, edicion=compatibles[0], numero=numero,
+                         motivo=None if numero else "numero_por_confirmar"), []
+    if len(compatibles) > 1:
+        return Propuesta(caso=caso, motivo="varias_compatibles"), []
+    edicion, consultas, motivo = await en_fuentes()
+    # De una ficha externa no se conocen los números: el número queda por confirmar.
+    return Propuesta(caso=caso, edicion=edicion,
+                     motivo="numero_por_confirmar" if edicion else motivo), consultas
+
+
+def _propuestas(datos: Mapping[str, Mapping[str, Any]]) -> dict[str, Propuesta]:
+    return {caso: Propuesta(caso=caso, edicion=d.get("edicion"), numero=d.get("numero"),
+                            motivo=d.get("motivo")) for caso, d in datos.items()}
+
+
+def _concreta(tarea: str, p: Propuesta) -> bool:
+    return bool(p.edicion) and (tarea != "identificar_numero" or p.numero is not None)
+
+
+def _acierta(tarea: str, p: Propuesta, a: Anotacion) -> bool:
+    if tarea == "identificar_numero":
+        return es_acierto_par(p.edicion, p.numero, a)
+    return es_acierto_edicion(p.edicion, a)
+
+
+def informe_tarea(expediente: Mapping[str, Any], tarea: str, ruta: str | Path,
+                  umbral_mejora_pp: float | None = None) -> dict[str, Any]:
+    """Agregados de una tarea. Comprueba antes las huellas de la anotación y de las propuestas."""
+    from collections import Counter
+
+    t = expediente["tareas"][tarea]
+    comprobar_sellado(ruta, t.get("huella_anotacion"))
+    for estrategia in ESTRATEGIAS:
+        if estrategia not in t["propuestas"]:
+            raise PropuestasAlteradasError(f"Falta la evaluación de la estrategia «{estrategia}».")
+        if huella_de(t["propuestas"][estrategia]) != t["huella_propuestas"].get(estrategia):
+            raise PropuestasAlteradasError("Unas propuestas no coinciden con su huella.")
+    anotaciones = {f["caso"].strip(): anotacion_desde_fila(f) for f in _leer_csv(ruta)}
+    boton, agente = _propuestas(t["propuestas"]["boton"]), _propuestas(t["propuestas"]["agente"])
+    salida = informe(
+        tarea=tarea, anotaciones=anotaciones, boton=boton, agente=agente,
+        umbral_mejora_pp=umbral_mejora_pp if umbral_mejora_pp is not None else UMBRALES_PP[tarea],
+        huellas={"foto": t["huella_foto"], "anotacion": t["huella_anotacion"],
+                 "propuestas_boton": t["huella_propuestas"]["boton"],
+                 "propuestas_agente": t["huella_propuestas"]["agente"]},
+        extra={"semilla": expediente.get("semilla")})
+    motivos: Counter[str] = Counter()
+    fichas = aciertos_agente_en_fichas = 0
+    for caso, a in anotaciones.items():
+        pb = boton.get(caso) or Propuesta(caso=caso)
+        if _concreta(tarea, pb):
+            continue
+        motivos[pb.motivo or "sin_motivo"] += 1
+        if pb.motivo == "fichas_de_varias_fuentes":
+            fichas += 1
+            pa = agente.get(caso) or Propuesta(caso=caso)
+            aciertos_agente_en_fichas += _concreta(tarea, pa) and _acierta(tarea, pa, a)
+    salida["abstenciones_boton"] = dict(sorted(motivos.items()))
+    salida["fichas_de_varias_fuentes"] = {"abstenciones_boton": fichas,
+                                          "aciertos_agente": aciertos_agente_en_fichas}
+    return salida
+
+
+# ── Lectura de la cola (en la Pi, dentro del contenedor) ─────────────────────────────────────────
+
+async def leer_cola(url: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
+    """Filas de las tres tareas y el catálogo, en una transacción `REPEATABLE READ READ ONLY`."""
+    import medir_ambiguedad_cola as ia01
+    from sqlalchemy import select, text
+    from sqlalchemy.ext.asyncio import create_async_engine
+    from sqlalchemy.pool import NullPool
+
+    from zascarr.models import File, Issue, Publisher, Series
+    from zascarr.services.review import ReviewService
+
+    tarea_de_clase = {c: tarea for tarea, clases in ia01.TAREAS.items() for c in clases}
+    motor = create_async_engine(url, poolclass=NullPool, connect_args={"timeout": 10})
+    try:
+        async with motor.connect() as base:
+            conexion = await base.execution_options(
+                isolation_level="REPEATABLE READ", postgresql_readonly=True)
+            async with conexion.begin():
+                solo_lectura = (await conexion.execute(
+                    text("SELECT current_setting('transaction_read_only')"))).scalar_one()
+                aislamiento = (await conexion.execute(
+                    text("SELECT current_setting('transaction_isolation')"))).scalar_one()
+                pendientes = (await conexion.execute(
+                    select(File.id, File.file_path, File.file_name, File.metadata_)
+                    .where(*ReviewService._condiciones_pendientes()))).all()
+                series = (await conexion.execute(
+                    select(Series.id, Series.title, Series.start_year, Series.volume,
+                           Publisher.name)
+                    .outerjoin(Publisher, Series.publisher_id == Publisher.id))).all()
+                numeros: dict[str, list[str]] = {}
+                for sid, numero in (await conexion.execute(
+                        select(Issue.series_id, Issue.issue_number))).all():
+                    if numero:
+                        numeros.setdefault(str(sid), []).append(numero)
+    finally:
+        await motor.dispose()
+    vigentes = {str(i): None for i, *_ in series}
+    filas: list[dict[str, Any]] = []
+    for fid, ruta, nombre, meta in pendientes:
+        clase = ia01.clasificar(dict(meta or {}), vigentes)
+        if clase == ia01.SIN_TITULO_INTERMEDIA:
+            clase = ia01.clase_sin_titulo(ruta)
+        tarea = tarea_de_clase.get(clase)
+        if tarea is not None:
+            filas.append({"id": str(fid), "tarea": tarea, "ruta": ruta, "nombre": nombre,
+                          "meta": dict(meta or {})})
+    catalogo = [{"series_id": str(i), "title": titulo, "start_year": anio, "volume": vol,
+                 "publisher": editorial, "numeros": sorted(numeros.get(str(i), []))}
+                for i, titulo, anio, vol, editorial in series]
+    return filas, catalogo, {"solo_lectura": solo_lectura == "on", "aislamiento": aislamiento}
+
+
+async def _fuentes_y_busqueda(url: str):
+    """Ajustes guardados (en memoria, solo lectura) y la búsqueda de la app por fuente."""
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import create_async_engine
+    from sqlalchemy.pool import NullPool
+
+    from zascarr.config import get_settings
+    from zascarr.models import MetadataSource, RuntimeSetting
+    from zascarr.services import runtime_settings
+    from zascarr.services.discovery import DiscoveryService
+
+    motor = create_async_engine(url, poolclass=NullPool, connect_args={"timeout": 10})
+    try:
+        async with motor.connect() as base:
+            conexion = await base.execution_options(postgresql_readonly=True)
+            async with conexion.begin():
+                valores = (await conexion.execute(
+                    select(RuntimeSetting.values)
+                    .where(RuntimeSetting.id == runtime_settings._SETTINGS_ROW_ID))).scalar()
+    finally:
+        await motor.dispose()
+    if valores:
+        runtime_settings.apply_overrides(dict(valores))
+    ajustes = get_settings()
+    interruptor = {"comic_vine": "comicvine_enabled", "anilist": "anilist_enabled",
+                   "tebeosfera": "tebeosfera_enabled", "gcd": "gcd_enabled"}
+    fuentes = [f for f, clave in interruptor.items() if getattr(ajustes, clave, False)]
+    servicio = DiscoveryService(None)
+
+    async def buscar_en(fuente: str, texto: str):
+        busqueda = await servicio.buscar_en(MetadataSource(fuente), texto, limit=10)
+        return (busqueda.fuentes.get(fuente, "fallo_transitorio"),
+                [(f"{fuente}:{r.external_id}", r.title, r.start_year)
+                 for r in busqueda.resultados if r.source.value == fuente])
+
+    return fuentes, buscar_en
+
+
+# ── Línea de órdenes ────────────────────────────────────────────────────────────────────────────
+
+def _analizador():
+    import argparse
+
+    p = argparse.ArgumentParser(prog="g0b.py", description="Evaluación G0-b (BL-IA02).")
+    sub = p.add_subparsers(dest="orden")
+    c = sub.add_parser("congelar", help="lee la cola de la Pi y escribe el expediente")
+    c.add_argument("--salida", default="-")
+    c.add_argument("--semilla", type=int, default=1300)
+    for nombre in ("exportar", "sellar", "informe"):
+        o = sub.add_parser(nombre)
+        o.add_argument("--expediente", required=True)
+        o.add_argument("--tarea", required=True, choices=TAREAS)
+        o.add_argument("--csv", required=True)
+    e = sub.add_parser("evaluar")
+    e.add_argument("--expediente", required=True)
+    e.add_argument("--tarea", required=True, choices=TAREAS)
+    e.add_argument("--estrategia", required=True, choices=ESTRATEGIAS)
+    e.add_argument("--salida")
+    return p
+
+
+def _url_de_la_base() -> str:
+    import medir_ambiguedad_cola as ia01
+
+    return ia01._url_de_la_base()
+
+
+async def main_async(argv: list[str] | None = None) -> int:
+    import sys
+
+    analizador = _analizador()
+    try:
+        args = analizador.parse_args(argv)
+    except SystemExit:
+        return CODIGO_SIN_ACCION
+    if not args.orden:
+        analizador.print_help(sys.stderr)
+        return CODIGO_SIN_ACCION
+    try:
+        if args.orden == "congelar":
+            filas, catalogo, _garantias = await leer_cola(_url_de_la_base())
+            fuentes, _buscar = await _fuentes_y_busqueda(_url_de_la_base())
+            expediente = congelar(filas, catalogo, semilla=args.semilla, fuentes=fuentes)
+            texto = json.dumps(expediente, ensure_ascii=False, sort_keys=True, indent=1)
+            if args.salida == "-":
+                print(texto)
+            else:
+                Path(args.salida).write_text(texto, encoding="utf-8")
+        elif args.orden == "exportar":
+            exportar(cargar_expediente(args.expediente), args.tarea, args.csv)
+        elif args.orden == "sellar":
+            guardar_expediente(sellar_tarea(cargar_expediente(args.expediente), args.tarea,
+                                            args.csv), args.expediente)
+        elif args.orden == "evaluar":
+            if args.estrategia == "agente":
+                print("El agente todavía no está disponible: necesita la enmienda del ADR 0031 "
+                      "con el dictamen de SecOps.", file=sys.stderr)
+                return CODIGO_NO_DISPONIBLE
+            expediente = cargar_expediente(args.expediente)
+            fuentes, buscar_en = await _fuentes_y_busqueda(_url_de_la_base())
+
+            async def boton(caso, foto):
+                return await decidir_boton(caso, foto, args.tarea, fuentes, buscar_en)
+
+            nuevo = await evaluar_tarea(expediente, args.tarea, "boton", boton)
+            guardar_expediente(nuevo, args.salida or args.expediente)
+        elif args.orden == "informe":
+            print(json.dumps(informe_tarea(cargar_expediente(args.expediente), args.tarea,
+                                           args.csv), ensure_ascii=False, indent=2))
+    except (FotoAlteradaError, TareaSinSellarError, AnotacionInvalidaError,
+            PropuestasAlteradasError, FileExistsError) as exc:
+        print(str(exc), file=sys.stderr)
+        return CODIGO_DATOS
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    import asyncio
+    import sys
+
+    import structlog
+
+    anterior = structlog.get_config()
+    structlog.configure(logger_factory=structlog.PrintLoggerFactory(file=sys.stderr))
+    try:
+        return asyncio.run(main_async(argv))
+    finally:
+        structlog.configure(**anterior)
+
+
+if __name__ == "__main__":
+    import sys
+
+    sys.exit(main(sys.argv[1:]))

@@ -55,11 +55,17 @@ def _compatible(candidato: Mapping[str, Any], pistas: Mapping[str, Any]) -> bool
     return True
 
 
+def ediciones_compatibles(candidatos: Sequence[Mapping[str, Any]],
+                          pistas: Mapping[str, Any]) -> list[str]:
+    """Las ediciones (sin repetir) compatibles con las pistas del nombre y la carpeta."""
+    return sorted({c["edicion"] for c in candidatos if _compatible(c, pistas)})
+
+
 def elegir_edicion(candidatos: Sequence[Mapping[str, Any]],
                    pistas: Mapping[str, Any]) -> str | None:
     """La única edición compatible con las pistas del nombre y la carpeta; si no, `None`."""
-    compatibles = {c["edicion"] for c in candidatos if _compatible(c, pistas)}
-    return compatibles.pop() if len(compatibles) == 1 else None
+    compatibles = ediciones_compatibles(candidatos, pistas)
+    return compatibles[0] if len(compatibles) == 1 else None
 
 
 # ── Encontrar edición en las fuentes ────────────────────────────────────────────────────────────
@@ -107,8 +113,9 @@ async def encontrar_edicion(titulo: str, anio: int | None, carpeta: str | None,
                 estado, resultados = await buscar_en(fuente, texto)
             except Exception:  # noqa: BLE001 — una fuente rota cuenta como no consultada
                 estado, resultados = "fallo_transitorio", []
-            consultas.append(Consulta(variante, fuente, texto, estado, len(resultados)))
-            ediciones.update(ed for ed, t, a in resultados if _coincide(texto, anio, t, a))
+            exactas = tuple(sorted({ed for ed, t, a in resultados if _coincide(texto, anio, t, a)}))
+            consultas.append(Consulta(variante, fuente, texto, estado, len(resultados), exactas))
+            ediciones.update(exactas)
         if len(ediciones) == 1:
             return next(iter(ediciones)), consultas
         if len(ediciones) > 1 or len(consultas) >= presupuesto:
@@ -142,6 +149,20 @@ def identificar_numero(candidatos_numero: Sequence[str],
     return validos.pop() if len(validos) == 1 else None
 
 
+ESTADOS_CON_RESPUESTA = ("ok", "sin_resultados")
+
+
 def motivo_abstencion(consultas: Sequence[Consulta]) -> str | None:
-    """Esqueleto (§6.2)."""
-    raise NotImplementedError
+    """Por qué no hubo una única edición (§6.2); `None` si la hubo.
+
+    `fichas_de_varias_fuentes`: fichas compatibles de fuentes distintas, cuya equivalencia el botón
+    no puede verificar (podrían ser la misma edición)."""
+    ediciones = {e for c in consultas for e in c.coincidencias}
+    if len(ediciones) == 1:
+        return None
+    if len(ediciones) > 1:
+        fuentes = {c.fuente for c in consultas if c.coincidencias}
+        return "fichas_de_varias_fuentes" if len(fuentes) > 1 else "varias_ediciones"
+    if consultas and all(c.estado not in ESTADOS_CON_RESPUESTA for c in consultas):
+        return "fuentes_sin_respuesta"
+    return "sin_resultados"
