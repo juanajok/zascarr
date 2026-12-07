@@ -64,7 +64,10 @@ Las dos se ejecutan sobre **los mismos casos**, con **las mismas fuentes encendi
 ### 4.1 Botón con variantes (determinista)
 
 - **Elegir edición:** parte de los candidatos guardados; filtra con las pistas del nombre y de la carpeta (año, volumen, editorial si aparece) y, si hace falta, consulta las fuentes con el título normalizado. Propone solo si queda **exactamente una** edición compatible; si no, se abstiene.
-- **Encontrar edición:** consulta las fuentes con el título del nombre y con variantes por reglas, en este orden hasta agotar el presupuesto: (1) literal; (2) normalizado (`normalize_title`); (3) sin subtítulo (tras « - » o «:»); (4) sin año ni volumen; (5) con la carpeta inmediata como título si el nombre no lo aporta. Propone si hay **exactamente una** coincidencia exacta (criterio del enricher, año ±1).
+- **Encontrar edición:** consulta las fuentes con el título del nombre y con variantes por reglas, en este orden hasta agotar el presupuesto: (1) literal; (2) normalizado (`normalize_title`); (3) sin subtítulo (tras « - » o «:»); (4) sin año ni volumen; (5) con la carpeta inmediata como título si el nombre no lo aporta. Una variante idéntica a otra ya probada se salta.
+  - **Ronda completa antes de decidir.** Cada variante se consulta en **todas** las fuentes que quepan en el presupuesto **antes** de decidir: una sola ficha en la primera fuente no demuestra que haya una única edición compatible (corrección del PO, 2026-12-07).
+  - Al terminar una ronda, propone si entre **todas** las coincidencias exactas recogidas hasta entonces (criterio del enricher, año ±1) hay **exactamente una edición**; si hay dos o más, **se abstiene** (y no prueba más variantes). Si no hay ninguna, pasa a la siguiente variante.
+  - Dos fichas de fuentes distintas cuentan como **ediciones distintas** aunque sean la misma: el botón no sabe verificar equivalencias y, ante la duda, se abstiene. (Las equivalencias solo existen en la anotación, §3.1.)
 - **Identificar número:** sobre la serie de la sugerencia actual o la edición propuesta, extrae candidatos de número con reglas (prefijos «#», «nº», «Tomo», «Vol.», números sueltos, rangos) y propone solo si **uno** existe en esa edición (catálogo o fuente). Si no, «número por confirmar».
 
 ### 4.2 Agente
@@ -129,7 +132,8 @@ El **agente** (§4.2) no es de esta historia: es la del agente, que se ejecuta a
 | G2 | `test_anotacion_rechaza_valores_fuera_del_contrato` | §3 |
 | G3 | `test_hash_de_anotaciones_cambia_si_cambia_una_fila` | §3 |
 | G4 | `test_boton_propone_solo_con_una_edicion_compatible` | §4.1 |
-| G5 | `test_boton_aplica_las_variantes_en_orden_y_respeta_el_presupuesto` | §4.1, §4 |
+| G5 | `test_boton_aplica_las_variantes_en_orden_y_respeta_el_presupuesto` — incluye que con una coincidencia única la ronda de la variante se completa en todas las fuentes antes de proponer | §4.1, §4 |
+| G5b | `test_boton_se_abstiene_si_otra_fuente_trae_otra_edicion_compatible` — la primera fuente devuelve una ficha y la segunda, dentro del presupuesto, otra compatible | §4.1 |
 | G6 | `test_numero_solo_si_existe_en_la_edicion` | §4.1 |
 | G7 | `test_registro_distingue_sin_coincidencia_de_no_consultada` | §4.3 |
 | G8 | `test_mejora_cuenta_abstenciones_en_el_denominador` | §5 |
