@@ -1,6 +1,6 @@
 # ADR 0032: Agente «Investigar pendiente» (enmienda del ADR 0031)
 
-- Estado: **Propuesto** · 2026-12-07. SecOps dictaminó `307fc929` **apto con condiciones** (S1–S8), incorporadas en esta revisión. Pendiente del dictamen de SecOps sobre **el SHA final**, que debe preceder a la **especificación del agente**, al **prototipo** y a **cualquier envío al proveedor**.
+- Estado: **Aceptado por el PO** · 2026-12-07. SecOps dictaminó `307fc929` **apto con condiciones** (S1–S8, incorporadas) y `dc4f62a3` **apto**, con tres observaciones para la especificación del agente (O1: citas solo de fichas recuperadas **y enviadas**; O2: una consulta que no valida no consume presupuesto y una saneada y ejecutada sí; O3: tope numérico por campo de ficha). Sin implementar: la especificación, el prototipo y cada PR que toque el cliente, el saneado, la lista, la validación o los topes llevan su propio dictamen.
 - **Enmienda** el [ADR 0031](0031-asistente-ia-opcional.md) en los puntos 4, 5, 6, 7, 11 y 12 (detalle en la tabla de §2). El resto del 0031 sigue en vigor sin cambios: apagado por defecto (1), núcleo independiente (2), proveedor externo y validación de su dirección (3, C2, C8), sin navegación del modelo (8), barrera legal (9), MCP de solo lectura (10) y vocabulario (13).
 - Relacionado: diseño `docs/design/diseno-agente-investigar-pendiente.md` (PR #1438); mediciones BL-IA01 (#1299), BL-IA01b (dimensionado), BL-IA01c (reclasificación); evaluación G0-b, BL-IA02 (#1300, `docs/design/especificacion-BL-IA02.md`).
 
