@@ -577,7 +577,8 @@ def _acierta(tarea: str, p: Propuesta, a: Anotacion) -> bool:
 
 
 def informe_tarea(expediente: Mapping[str, Any], tarea: str, ruta: str | Path,
-                  umbral_mejora_pp: float | None = None) -> dict[str, Any]:
+                  umbral_mejora_pp: float | None = None,
+                  ruta_revision: str | Path | None = None) -> dict[str, Any]:
     """Agregados de una tarea. Comprueba antes las huellas de la anotación y de las propuestas."""
     from collections import Counter
 
@@ -612,6 +613,28 @@ def informe_tarea(expediente: Mapping[str, Any], tarea: str, ruta: str | Path,
     salida["fichas_de_varias_fuentes"] = {"abstenciones_boton": fichas,
                                           "aciertos_agente": aciertos_agente_en_fichas}
     return salida
+
+
+# ── Fichas antes del primer sello (§3.2) y revisión ciega (§3.3) — esqueleto ───────────────────
+
+class RevisionPendienteError(Exception):
+    pass
+
+
+def casos_indeterminables(ruta):
+    raise NotImplementedError
+
+
+async def listar_fichas(expediente, tarea, casos, fuentes, buscar_fichas):
+    raise NotImplementedError
+
+
+def revision_exportar(expediente, tarea, ruta_anotacion, ruta_salida, semilla=1300):
+    raise NotImplementedError
+
+
+def revision_sellar(expediente, tarea, ruta):
+    raise NotImplementedError
 
 
 # ── Lectura de la cola (en la Pi, dentro del contenedor) ─────────────────────────────────────────
