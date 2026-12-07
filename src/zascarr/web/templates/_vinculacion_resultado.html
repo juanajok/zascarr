@@ -1,8 +1,8 @@
 {% from "_asistente_macros.html" import cabecera_vinculacion %}{% if oob_cabecera %}<title>Resultado de la vinculación — ZascArr</title>{{ cabecera_vinculacion(true, true) }}{% endif %}
 {#- Lo que pasó al confirmar (#120). Serie y grupo salen del token firmado; la página, del formulario (solo presentación).
     Nunca se dice «completado» sin que el servicio lo haya confirmado, y un resultado parcial no se presenta como completo. -#}
-{% macro volver(clave, series_id, cursor_actual, inicio, texto) -%}
-<a class="btn ghost sm" href="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion?clave=' ~ (clave | urlencode) ~ '&series_id=' ~ series_id ~ ('&cursor=' ~ (cursor_actual | urlencode) if cursor_actual and cursor_actual != inicio else '') ~ ('&formato=' ~ formato if formato else '')) }}">{{ texto }}</a>
+{% macro volver(clave, series_id, cursor_actual, inicio, texto, archivo="") -%}
+<a class="btn ghost sm" href="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion?clave=' ~ (clave | urlencode) ~ '&series_id=' ~ series_id ~ ('&archivo=' ~ archivo if archivo else '') ~ ('&cursor=' ~ (cursor_actual | urlencode) if cursor_actual and cursor_actual != inicio else '') ~ ('&formato=' ~ formato if formato else '')) }}">{{ texto }}</a>
 {%- endmacro %}
 <div id="revision" class="vinculacion vinculacion-resultado" data-estado="{{ 'fallo' if fallo else informe.global_ }}">
   <section class="card" aria-labelledby="res-contexto">
@@ -32,7 +32,7 @@
         <button type="submit">{{ "Comprobar el resultado" if fallo.codigo == "resultado_incierto" else "Reintentar" }}</button>
       </form>
       {% endif %}
-      {% if clave and series_id %}{{ volver(clave, series_id, cursor_actual, inicio, "Revisar de nuevo esta página") }}{% endif %}
+      {% if clave and series_id %}{{ volver(clave, series_id, cursor_actual, inicio, "Revisar de nuevo esta página", archivo) }}{% endif %}
       <a class="btn ghost sm" href="{{ con_contexto('/ui/pendientes/carpetas') }}">Volver a las carpetas</a>
       {% if series_id %}
       <a class="btn ghost sm" href="/ui/series/{{ series_id }}">Volver a la ficha de la serie</a>
@@ -87,7 +87,7 @@
   {% endif %}
 
   <div class="vinc-acciones">
-    {% if clave and series_id %}{{ volver(clave, series_id, cursor_actual, inicio, "Revisar de nuevo" if grupos.omitido else "Seguir revisando esta carpeta") }}{% endif %}
+    {% if clave and series_id %}{{ volver(clave, series_id, cursor_actual, inicio, "Revisar de nuevo" if grupos.omitido else "Seguir revisando esta carpeta", archivo) }}{% endif %}
     <a class="btn ghost sm" href="{{ con_contexto('/ui/pendientes/carpetas') }}">Volver a las carpetas</a>
     {% if series_id %}
     <a class="btn ghost sm" href="/ui/series/{{ series_id }}">Volver a la ficha de la serie</a>

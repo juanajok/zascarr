@@ -1,16 +1,17 @@
 {#- Paso «elegir esta candidata»: la tradición la ELIGE la persona (sin valor por defecto). La que sugiere la fuente
     y la que suele guardar la carpeta se muestran como PISTAS, nunca marcadas. El token lo firmó el servidor al buscar
     y es lo único que vuelve del navegador, junto con la clave del grupo y la tradición. -#}
-{% macro eleccion_form(clave, token, etiqueta_sugerida, tradiciones, pista, error=none, consulta="", procedencia=none) -%}
+{% macro eleccion_form(clave, token, etiqueta_sugerida, tradiciones, pista, error=none, consulta="", procedencia=none, archivo="") -%}
 <div class="asistente-paso">
   {% if error %}{{ ui.aviso("warn", error) }}{% endif %}
   <form hx-post="{{ con_contexto('/ui/pendientes/carpetas/asistente/elegir') }}" hx-target="closest .asistente-paso" hx-swap="outerHTML">
     <input type="hidden" name="clave" value="{{ clave }}">
+    {% if archivo %}<input type="hidden" name="archivo" value="{{ archivo }}">{% endif %}
     {% for n, v in contexto_campos %}<input type="hidden" name="{{ n }}" value="{{ v }}">{% endfor %}
     <input type="hidden" name="candidata" value="{{ token }}">
     {% if consulta %}<input type="hidden" name="consulta" value="{{ consulta }}">{% endif %}
     <div class="discovery-card-actions">
-      <button type="submit" class="primary">Usar esta serie</button>
+      <button type="submit" class="primary">{{ "Añadir esta serie a tu biblioteca" if archivo else "Usar esta serie" }}</button>
     </div>
     <small>Después eliges la tradición y ves la vista previa; todavía no se crea nada.</small>
   </form>

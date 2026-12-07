@@ -5,7 +5,7 @@
     «Deshacer», y no afirma lo que no consta (quién creó la serie si no hay comprobante). -#}
 <h1>Estado del alta</h1>
 {% from "_asistente_macros.html" import indicador_de_pasos %}{{ indicador_de_pasos(2) }}
-<p><a class="back-link" href="{{ con_contexto('/ui/pendientes/carpetas') }}">← Volver a «Pendientes por carpeta»</a></p>
+<p>{% if archivo %}<a class="back-link" href="/ui/pendientes">← Volver a «Por revisar»</a>{% else %}<a class="back-link" href="{{ con_contexto('/ui/pendientes/carpetas') }}">← Volver a «Pendientes por carpeta»</a>{% endif %}</p>
 {% set serie = hechos.serie if hechos else None %}
 <section class="card" data-estado="{{ 'creada' if serie and hechos.estado == 'creada' else 'existe' if serie else 'deshecha' if hechos and hechos.estado == 'deshecha' else 'no_existe' }}" aria-labelledby="alta-estado">
   <h2 id="alta-estado" class="sr">Estado del alta</h2>
@@ -20,7 +20,19 @@
   {% endif %}
 
   {% if serie %}
-  {% if pendientes is none %}
+  {% if archivo %}
+  {#- BL-ALTA1 (R5): alcance «un archivo»; la misma regla de número que tras un alta. -#}
+  {% if acreditado is none %}
+  <p>Ese archivo ya no está pendiente.</p>
+  <p><a class="btn ghost sm" href="/ui/pendientes">Volver a «Por revisar»</a></p>
+  {% elif acreditado %}
+  <p>Revisar el vínculo de este archivo no vincula nada hasta que lo confirmes.</p>
+  <p><a class="btn primary" href="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion?clave=' ~ (clave | urlencode) ~ '&series_id=' ~ serie.series_id ~ '&archivo=' ~ archivo) }}">Revisar el vínculo de este archivo</a></p>
+  {% else %}
+  <p>La serie queda en tu biblioteca. El archivo sigue en «Por revisar»: falta confirmar su número.</p>
+  <p><a class="btn ghost sm" href="/ui/pendientes">Volver a «Por revisar»</a></p>
+  {% endif %}
+  {% elif pendientes is none %}
   <p>Esa carpeta ya no tiene pendientes de vincular.</p>
   {% else %}
   <p>{% if pendientes == 1 %}Queda 1 archivo{% else %}Quedan {{ pendientes }} archivos{% endif %} de la carpeta «{{ clave }}» sin vincular. Revisarlos no vincula nada hasta que lo confirmes.</p>
