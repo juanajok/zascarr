@@ -217,17 +217,39 @@ def es_acierto_par(edicion: str | None, numero: str | None, anotacion: Anotacion
     return _norma_numero(numero) == _norma_numero(anotacion.numero)
 
 
+Confirmados = Mapping[str, set[tuple[str, str | None]]]
+
+
+def _confirmada(tarea: str, p: Propuesta, caso: str, confirmados: Confirmados | None,
+                con_numero: bool) -> bool:
+    """¿El acta de revisión ciega (§3.3) confirma esta propuesta en un caso indeterminado?"""
+    if not confirmados or caso not in confirmados or not p.edicion:
+        return False
+    if not con_numero:
+        return any(ed == p.edicion for ed, _ in confirmados[caso])
+    if p.numero is None:
+        return False
+    return (p.edicion, _norma_numero(p.numero)) in {
+        (ed, _norma_numero(n)) for ed, n in confirmados[caso] if n is not None}
+
+
 def medidas(tarea: str, anotaciones: Mapping[str, Anotacion],
-            propuestas: Mapping[str, Propuesta]) -> Medidas:
-    """Las abstenciones cuentan en `n`; el error, sobre las propuestas concretas (§5)."""
+            propuestas: Mapping[str, Propuesta],
+            confirmados: Confirmados | None = None) -> Medidas:
+    """Las abstenciones cuentan en `n`; el error, sobre las propuestas concretas (§5).
+
+    En los casos anotados `indeterminable`, `confirmados` (el acta de §3.3) decide los aciertos."""
     aciertos = aciertos_edicion = concretas = errores = 0
     for caso, anotacion in anotaciones.items():
         p = propuestas.get(caso) or Propuesta(caso=caso)
-        acierta_edicion = es_acierto_edicion(p.edicion, anotacion)
+        revisado = anotacion.edicion in ESPECIALES and confirmados is not None
+        acierta_edicion = (_confirmada(tarea, p, caso, confirmados, False) if revisado
+                           else es_acierto_edicion(p.edicion, anotacion))
         aciertos_edicion += acierta_edicion
         if tarea == "identificar_numero":
             concreta = bool(p.edicion) and p.numero is not None
-            acierto = concreta and es_acierto_par(p.edicion, p.numero, anotacion)
+            acierto = concreta and (_confirmada(tarea, p, caso, confirmados, True) if revisado
+                                    else es_acierto_par(p.edicion, p.numero, anotacion))
         else:
             concreta = bool(p.edicion)
             acierto = acierta_edicion
@@ -286,9 +308,11 @@ def _resumen(m: Medidas) -> dict[str, Any]:
 
 def informe(*, tarea: str, anotaciones: Mapping[str, Anotacion], boton: Mapping[str, Propuesta],
             agente: Mapping[str, Propuesta], umbral_mejora_pp: float,
-            huellas: Mapping[str, str], extra: Mapping[str, Any] | None = None) -> dict[str, Any]:
+            huellas: Mapping[str, str], extra: Mapping[str, Any] | None = None,
+            confirmados: Confirmados | None = None) -> dict[str, Any]:
     """Agregados de una tarea: ni casos, ni ediciones, ni nombres, ni rutas."""
-    mb, ma = medidas(tarea, anotaciones, boton), medidas(tarea, anotaciones, agente)
+    mb = medidas(tarea, anotaciones, boton, confirmados)
+    ma = medidas(tarea, anotaciones, agente, confirmados)
     n = ma.n
     mejora_pp = (ma.aciertos - mb.aciertos) / n * 100 if n else 0.0
     return {
@@ -584,20 +608,39 @@ def informe_tarea(expediente: Mapping[str, Any], tarea: str, ruta: str | Path,
 
     t = expediente["tareas"][tarea]
     comprobar_sellado(ruta, t.get("huella_anotacion"))
-    for estrategia in ESTRATEGIAS:
-        if estrategia not in t["propuestas"]:
-            raise PropuestasAlteradasError(f"Falta la evaluación de la estrategia «{estrategia}».")
-        if huella_de(t["propuestas"][estrategia]) != t["huella_propuestas"].get(estrategia):
-            raise PropuestasAlteradasError("Unas propuestas no coinciden con su huella.")
+    _comprobar_propuestas(t)
     anotaciones = {f["caso"].strip(): anotacion_desde_fila(f) for f in _leer_csv(ruta)}
     boton, agente = _propuestas(t["propuestas"]["boton"]), _propuestas(t["propuestas"]["agente"])
+    indeterminados = {c for c, a in anotaciones.items() if a.edicion == "indeterminable"}
+    pendientes = _pares_sobre_indeterminados(t, tarea, indeterminados)
+    revision = t.get("revision") or {}
+    confirmados: dict[str, set[tuple[str, str | None]]] | None = None
+    sin_verificar = 0
+    if pendientes:
+        if not revision.get("huella") or ruta_revision is None:
+            raise RevisionPendienteError(
+                "Hay propuestas sobre casos indeterminados: falta el acta sellada de revisión.")
+        comprobar_sellado(ruta_revision, revision["huella"])
+        confirmados, sin_verificar = _confirmados_del_acta(revision, ruta_revision)
     salida = informe(
         tarea=tarea, anotaciones=anotaciones, boton=boton, agente=agente,
         umbral_mejora_pp=umbral_mejora_pp if umbral_mejora_pp is not None else UMBRALES_PP[tarea],
         huellas={"foto": t["huella_foto"], "anotacion": t["huella_anotacion"],
                  "propuestas_boton": t["huella_propuestas"]["boton"],
-                 "propuestas_agente": t["huella_propuestas"]["agente"]},
-        extra={"semilla": expediente.get("semilla")})
+                 "propuestas_agente": t["huella_propuestas"]["agente"],
+                 **({"revision": revision["huella"]} if pendientes else {})},
+        extra={"semilla": expediente.get("semilla")}, confirmados=confirmados)
+
+    def recuperados(propuestas: Mapping[str, Propuesta]) -> int:
+        return sum(1 for caso in indeterminados
+                   if _confirmada(tarea, propuestas.get(caso) or Propuesta(caso=caso), caso,
+                                  confirmados, tarea == "identificar_numero"))
+
+    salida["revision_ciega"] = {
+        "pares_revisados": len(pendientes) if pendientes else 0,
+        "aciertos_recuperados_boton": recuperados(boton) if confirmados else 0,
+        "aciertos_recuperados_agente": recuperados(agente) if confirmados else 0,
+        "propuestas_sin_verificar": sin_verificar}
     motivos: Counter[str] = Counter()
     fichas = aciertos_agente_en_fichas = 0
     for caso, a in anotaciones.items():
@@ -615,26 +658,159 @@ def informe_tarea(expediente: Mapping[str, Any], tarea: str, ruta: str | Path,
     return salida
 
 
-# ── Fichas antes del primer sello (§3.2) y revisión ciega (§3.3) — esqueleto ───────────────────
+# ── Fichas antes del primer sello (§3.2) y revisión ciega (§3.3) ────────────────────────────────
+
+VEREDICTOS = ("es_la_edicion", "no_lo_es", "no_se_puede_saber")
+COLUMNAS_REVISION = ("par", "archivo", "carpeta", "ficha", "numero", "titulo", "anio", "enlace",
+                     "veredicto", "equivalentes", "nota")
+_ENLACES = {
+    "comic_vine": "https://comicvine.gamespot.com/volume/4050-{}/",
+    "gcd": "https://www.comics.org/series/{}/",
+    "anilist": "https://anilist.co/manga/{}",
+    "tebeosfera": "https://www.tebeosfera.com/colecciones/{}.html",
+}
+
 
 class RevisionPendienteError(Exception):
-    pass
+    """Hay propuestas concretas sobre casos indeterminados y no hay acta de revisión sellada."""
 
 
-def casos_indeterminables(ruta):
-    raise NotImplementedError
+def casos_indeterminables(ruta: str | Path) -> list[str]:
+    return sorted(f["caso"].strip() for f in _leer_csv(ruta)
+                  if (f.get("edicion") or "").strip() == "indeterminable")
 
 
-async def listar_fichas(expediente, tarea, casos, fuentes, buscar_fichas):
-    raise NotImplementedError
+async def listar_fichas(expediente: Mapping[str, Any], tarea: str, casos: list[str],
+                        fuentes: list[str], buscar_fichas) -> dict[str, Any]:
+    """Todas las variantes en todas las fuentes activas; fichas sin recomendar (§3.2)."""
+    from zascarr.services import boton_variantes as bv
+
+    t = expediente["tareas"][tarea]
+    if huella_de(t["foto"]) != t["huella_foto"]:
+        raise FotoAlteradaError("La foto de entrada no coincide con su huella.")
+    salida: dict[str, Any] = {}
+    for caso in sorted(casos):
+        foto = t["foto"][caso]
+        consultas: list[dict[str, str]] = []
+        fichas: dict[str, dict[str, dict[str, Any]]] = {}
+        for variante, texto in bv.variantes(foto.get("titulo") or "", foto.get("carpeta")):
+            for fuente in fuentes:
+                try:
+                    estado, encontradas = await buscar_fichas(fuente, texto)
+                except Exception:  # noqa: BLE001 — una fuente rota cuenta como no consultada
+                    estado, encontradas = "fallo_transitorio", []
+                consultas.append({"variante": variante, "fuente": fuente,
+                                  "estado": estado_consulta(estado, len(encontradas))})
+                for f in encontradas:
+                    fichas.setdefault(fuente, {})[f["id"]] = {
+                        "id": f["id"], "titulo": f.get("titulo"), "anio": f.get("anio"),
+                        "editorial": f.get("editorial"), "enlace": f.get("enlace")}
+        salida[caso] = {"consultas": consultas,
+                        "fichas": {fu: [fichas[fu][k] for k in sorted(fichas[fu])]
+                                   for fu in sorted(fichas)}}
+    return salida
 
 
-def revision_exportar(expediente, tarea, ruta_anotacion, ruta_salida, semilla=1300):
-    raise NotImplementedError
+def _enlace(ficha: str) -> str:
+    fuente, _, ident = ficha.partition(":")
+    patron = _ENLACES.get(fuente)
+    return patron.format(ident) if patron else ""
 
 
-def revision_sellar(expediente, tarea, ruta):
-    raise NotImplementedError
+def _comprobar_propuestas(t: Mapping[str, Any]) -> None:
+    for estrategia in ESTRATEGIAS:
+        if estrategia not in t["propuestas"]:
+            raise PropuestasAlteradasError(f"Falta la evaluación de la estrategia «{estrategia}».")
+        if huella_de(t["propuestas"][estrategia]) != t["huella_propuestas"].get(estrategia):
+            raise PropuestasAlteradasError("Unas propuestas no coinciden con su huella.")
+
+
+def _pares_sobre_indeterminados(t: Mapping[str, Any], tarea: str,
+                                indeterminados: set[str]) -> list[tuple[str, str, str | None]]:
+    pares = set()
+    for estrategia in ESTRATEGIAS:
+        for caso, d in t["propuestas"][estrategia].items():
+            p = Propuesta(caso=caso, edicion=d.get("edicion"), numero=d.get("numero"))
+            if caso in indeterminados and _concreta(tarea, p):
+                numero = _norma_numero(p.numero) if tarea == "identificar_numero" else None
+                pares.add((caso, p.edicion, numero))
+    return sorted(pares, key=lambda x: (x[0], x[1], x[2] or ""))
+
+
+def revision_exportar(expediente: Mapping[str, Any], tarea: str, ruta_anotacion: str | Path,
+                      ruta_salida: str | Path, semilla: int = 1300) -> dict[str, Any]:
+    """Pares caso–ficha únicos sobre indeterminados, mezclados y sin estrategia (§3.3)."""
+    import csv
+
+    t = expediente["tareas"][tarea]
+    comprobar_sellado(ruta_anotacion, t.get("huella_anotacion"))
+    _comprobar_propuestas(t)
+    pares = _pares_sobre_indeterminados(t, tarea, set(casos_indeterminables(ruta_anotacion)))
+    random.Random(f"{semilla}:revision:{tarea}").shuffle(pares)  # noqa: S311 — orden reproducible
+    ruta_salida = Path(ruta_salida)
+    if ruta_salida.exists():
+        raise FileExistsError("Ya hay un CSV de revisión para esta tarea; no se sobrescribe.")
+    mapa: dict[str, dict[str, Any]] = {}
+    with ruta_salida.open("x", encoding="utf-8", newline="") as f:
+        escritor = csv.DictWriter(f, fieldnames=COLUMNAS_REVISION)
+        escritor.writeheader()
+        for i, (caso, ficha, numero) in enumerate(pares, start=1):
+            par = f"p{i:03d}"
+            mapa[par] = {"caso": caso, "ficha": ficha, "numero": numero}
+            foto = t["foto"][caso]
+            del_catalogo = next((c for c in foto.get("catalogo", []) if c["edicion"] == ficha), {})
+            escritor.writerow({"par": par, "archivo": foto["nombre"], "carpeta": foto["carpeta"],
+                               "ficha": ficha, "numero": numero or "",
+                               "titulo": del_catalogo.get("titulo") or "",
+                               "anio": del_catalogo.get("anio") or "", "enlace": _enlace(ficha)})
+    nuevo = _copia(expediente)
+    nuevo["tareas"][tarea]["revision"] = {"pares": mapa, "huella": None}
+    return nuevo
+
+
+def revision_sellar(expediente: Mapping[str, Any], tarea: str,
+                    ruta: str | Path) -> dict[str, Any]:
+    """Valida el acta de revisión y la sella aparte (§3.3)."""
+    from collections import Counter
+
+    revision = expediente["tareas"][tarea].get("revision") or {}
+    pares = revision.get("pares") or {}
+    filas = _leer_csv(ruta)
+    errores: Counter[str] = Counter()
+    for fila in filas:
+        veredicto = (fila.get("veredicto") or "").strip()
+        if veredicto not in VEREDICTOS:
+            errores["veredicto no válido"] += 1
+        equivalentes = _lista(fila.get("equivalentes", ""))
+        if equivalentes and veredicto != "es_la_edicion":
+            errores["solo una edición confirmada puede tener equivalentes"] += 1
+        if any(not _EDICION.match(e) for e in equivalentes):
+            errores["equivalente no válido"] += 1
+        par = (fila.get("par") or "").strip()
+        if par not in pares or pares[par]["ficha"] != (fila.get("ficha") or "").strip():
+            errores["par que no es de esta revisión"] += 1
+    if {(f.get("par") or "").strip() for f in filas} != set(pares):
+        errores["faltan o sobran pares"] += 1
+    if errores:
+        raise AnotacionInvalidaError("; ".join(f"{e}: {n}" for e, n in sorted(errores.items())))
+    nuevo = _copia(expediente)
+    nuevo["tareas"][tarea]["revision"]["huella"] = huella(ruta)
+    return nuevo
+
+
+def _confirmados_del_acta(revision: Mapping[str, Any], ruta: str | Path,
+                          ) -> tuple[dict[str, set[tuple[str, str | None]]], int]:
+    confirmados: dict[str, set[tuple[str, str | None]]] = {}
+    sin_verificar = 0
+    for fila in _leer_csv(ruta):
+        datos = revision["pares"][fila["par"].strip()]
+        veredicto = fila["veredicto"].strip()
+        if veredicto == "es_la_edicion":
+            for ed in (datos["ficha"], *_lista(fila.get("equivalentes", ""))):
+                confirmados.setdefault(datos["caso"], set()).add((ed, datos["numero"]))
+        elif veredicto == "no_se_puede_saber":
+            sin_verificar += 1
+    return confirmados, sin_verificar
 
 
 # ── Lectura de la cola (en la Pi, dentro del contenedor) ─────────────────────────────────────────
@@ -727,6 +903,14 @@ async def _fuentes_y_busqueda(url: str):
                 [(f"{fuente}:{r.external_id}", r.title, r.start_year)
                  for r in busqueda.resultados if r.source.value == fuente])
 
+    async def buscar_fichas(fuente: str, texto: str):
+        busqueda = await servicio.buscar_en(MetadataSource(fuente), texto, limit=10)
+        return (busqueda.fuentes.get(fuente, "fallo_transitorio"),
+                [{"id": f"{fuente}:{r.external_id}", "titulo": r.title, "anio": r.start_year,
+                  "editorial": getattr(r, "editorial", None), "enlace": r.site_url}
+                 for r in busqueda.resultados if r.source.value == fuente])
+
+    buscar_en.fichas = buscar_fichas  # type: ignore[attr-defined]
     return fuentes, buscar_en
 
 
@@ -745,6 +929,25 @@ def _analizador():
         o.add_argument("--expediente", required=True)
         o.add_argument("--tarea", required=True, choices=TAREAS)
         o.add_argument("--csv", required=True)
+        if nombre == "informe":
+            o.add_argument("--revision", help="acta de revisión ciega sellada (§3.3)")
+    fi = sub.add_parser("fichas", help="lista las fichas de los casos indeterminables (§3.2)")
+    fi.add_argument("--expediente", required=True)
+    fi.add_argument("--tarea", required=True, choices=TAREAS)
+    fi.add_argument("--casos", required=True, help="identificadores separados por comas")
+    fi.add_argument("--salida", default="-")
+    ca = sub.add_parser("casos", help="imprime los casos `indeterminable` de un CSV (local)")
+    ca.add_argument("--csv", required=True)
+    re_ = sub.add_parser("revision-exportar")
+    re_.add_argument("--expediente", required=True)
+    re_.add_argument("--tarea", required=True, choices=TAREAS)
+    re_.add_argument("--csv", required=True)
+    re_.add_argument("--revision", required=True)
+    re_.add_argument("--semilla", type=int, default=1300)
+    rs = sub.add_parser("revision-sellar")
+    rs.add_argument("--expediente", required=True)
+    rs.add_argument("--tarea", required=True, choices=TAREAS)
+    rs.add_argument("--revision", required=True)
     e = sub.add_parser("evaluar")
     e.add_argument("--expediente", required=True)
     e.add_argument("--tarea", required=True, choices=TAREAS)
@@ -800,9 +1003,29 @@ async def main_async(argv: list[str] | None = None) -> int:
             guardar_expediente(nuevo, args.salida or args.expediente)
         elif args.orden == "informe":
             print(json.dumps(informe_tarea(cargar_expediente(args.expediente), args.tarea,
-                                           args.csv), ensure_ascii=False, indent=2))
+                                           args.csv, ruta_revision=args.revision),
+                             ensure_ascii=False, indent=2))
+        elif args.orden == "casos":
+            print(",".join(casos_indeterminables(args.csv)))
+        elif args.orden == "fichas":
+            _fuentes, buscar_en = await _fuentes_y_busqueda(_url_de_la_base())
+            casos = [c.strip() for c in args.casos.split(",") if c.strip()]
+            lista = await listar_fichas(cargar_expediente(args.expediente), args.tarea, casos,
+                                        _fuentes, buscar_en.fichas)
+            texto = json.dumps(lista, ensure_ascii=False, indent=1)
+            if args.salida == "-":
+                print(texto)
+            else:
+                Path(args.salida).write_text(texto, encoding="utf-8")
+        elif args.orden == "revision-exportar":
+            guardar_expediente(revision_exportar(cargar_expediente(args.expediente), args.tarea,
+                                                 args.csv, args.revision, args.semilla),
+                               args.expediente)
+        elif args.orden == "revision-sellar":
+            guardar_expediente(revision_sellar(cargar_expediente(args.expediente), args.tarea,
+                                               args.revision), args.expediente)
     except (FotoAlteradaError, TareaSinSellarError, AnotacionInvalidaError,
-            PropuestasAlteradasError, FileExistsError) as exc:
+            PropuestasAlteradasError, RevisionPendienteError, FileExistsError) as exc:
         print(str(exc), file=sys.stderr)
         return CODIGO_DATOS
     return 0

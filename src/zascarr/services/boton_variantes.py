@@ -92,6 +92,11 @@ def _variantes(titulo: str, carpeta: str | None) -> list[tuple[str, str]]:
     return salida
 
 
+def variantes(titulo: str, carpeta: str | None) -> list[tuple[str, str]]:
+    """Las variantes de búsqueda del botón, en orden y sin repetir (también para listar fichas)."""
+    return _variantes(titulo, carpeta)
+
+
 def _coincide(titulo: str, anio: int | None, otro_titulo: str, otro_anio: int | None) -> bool:
     norma = normalize_title(titulo or "")
     if not norma or norma != normalize_title(otro_titulo or ""):
