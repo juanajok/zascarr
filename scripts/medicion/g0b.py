@@ -354,9 +354,9 @@ def _foto_de_caso(fila: Mapping[str, Any], por_id: Mapping[str, Mapping[str, Any
     from pathlib import PurePosixPath
 
     from zascarr.core.matcher import normalize_title
-    from zascarr.services import boton_variantes as bv
     from zascarr.services import importer
 
+    # Solo código ya desplegado en la Pi: el botón (aún sin desplegar) no se usa al congelar (§6.2).
     meta = fila.get("meta") or {}
     analizado, _ = importer.parsear_nombre(Path(fila["ruta"]), None)
     catalogo: dict[str, dict[str, Any]] = {}
@@ -377,7 +377,6 @@ def _foto_de_caso(fila: Mapping[str, Any], por_id: Mapping[str, Mapping[str, Any
         "match_score": meta.get("match_score"), "review_motivo": meta.get("review_motivo"),
         "titulo": analizado.series or "", "anio": analizado.year, "volumen": analizado.volume,
         "numero_nombre": analizado.issue_number or "",
-        "numeros_extraidos": bv.extraer_numeros(fila["nombre"]),
         "catalogo": [catalogo[k] for k in sorted(catalogo)],
     }
 
@@ -525,7 +524,9 @@ async def decidir_boton(caso: str, foto: Mapping[str, Any], tarea: str, fuentes:
     compatibles = bv.ediciones_compatibles(por_titulo, pistas)
     if len(compatibles) == 1:
         entrada = next(c for c in por_titulo if c["edicion"] == compatibles[0])
-        numero = bv.identificar_numero(foto.get("numeros_extraidos") or [], set(entrada["numeros"]))
+        # Los números se extraen al evaluar, del nombre congelado (§6.2).
+        numeros = bv.extraer_numeros(foto.get("nombre") or "")
+        numero = bv.identificar_numero(numeros, set(entrada["numeros"]))
         return Propuesta(caso=caso, edicion=compatibles[0], numero=numero,
                          motivo=None if numero else "numero_por_confirmar"), []
     if len(compatibles) > 1:
