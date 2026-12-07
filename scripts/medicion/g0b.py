@@ -346,6 +346,8 @@ def _entrada_de_catalogo(serie: Mapping[str, Any], origen: str) -> dict[str, Any
     return {"edicion": f"catalogo:{serie['series_id']}", "titulo": serie.get("title"),
             "anio": serie.get("start_year"), "volumen": serie.get("volume"),
             "editorial": serie.get("publisher"), "numeros": list(serie.get("numeros") or []),
+            "ids_externos": {f: str(v) for f, v in sorted((serie.get("ids_externos") or {}).items())
+                             if v not in (None, "")},
             "origen": [origen]}
 
 
@@ -498,25 +500,47 @@ async def decidir_boton(caso: str, foto: Mapping[str, Any], tarea: str, fuentes:
 
     pistas = {"anio": foto.get("anio"), "volumen": foto.get("volumen")}
     catalogo = foto.get("catalogo") or []
+    # Equivalencia determinista: una ficha cuyo identificador guarda ya una serie ES esa serie.
+    al_catalogo = {f"{fuente}:{ident}": c["edicion"]
+                   for c in catalogo for fuente, ident in (c.get("ids_externos") or {}).items()}
+    por_edicion = {c["edicion"]: c for c in catalogo}
 
-    async def en_fuentes() -> tuple[str | None, list, str | None]:
-        edicion, consultas = await bv.encontrar_edicion(
+    async def decidir(locales: set[str],
+                      hay_candidatos: bool) -> tuple[str | None, list, str | None]:
+        """Locales compatibles + fichas de las fuentes traducidas al catálogo: una sola o nada."""
+        _edicion, consultas = await bv.encontrar_edicion(
             foto.get("titulo") or "", foto.get("anio"), foto.get("carpeta"), fuentes, buscar_en)
-        return edicion, consultas, (None if edicion else bv.motivo_abstencion(consultas))
+        externas: set[str] = set()
+        sin_traducir: set[str] = set()
+        for ficha in {e for c in consultas for e in c.coincidencias}:
+            traducida = al_catalogo.get(ficha)
+            if traducida is None:
+                externas.add(ficha)
+                sin_traducir.add(ficha)
+            elif bv.ediciones_compatibles([por_edicion[traducida]], pistas):
+                externas.add(traducida)
+        opciones = locales | externas
+        if len(opciones) == 1:
+            return next(iter(opciones)), consultas, None
+        if len(opciones) > 1:
+            origenes = {o.split(":", 1)[0] for o in opciones}
+            motivo = ("fichas_de_varias_fuentes" if sin_traducir and len(origenes) > 1
+                      else "varias_compatibles")
+            return None, consultas, motivo
+        motivo = bv.motivo_abstencion(consultas) if consultas else None
+        if motivo in (None, "sin_resultados") and hay_candidatos:
+            motivo = "ninguna_compatible"
+        return None, consultas, motivo or "sin_resultados"
 
     if tarea == "elegir_edicion":
+        # Ajuste del PO: candidatos locales Y fuentes, siempre, con el mismo presupuesto.
         candidatos = [c for c in catalogo if "candidato" in c["origen"]] or catalogo
-        if candidatos:
-            compatibles = bv.ediciones_compatibles(candidatos, pistas)
-            if len(compatibles) == 1:
-                return Propuesta(caso=caso, edicion=compatibles[0]), []
-            motivo = "varias_compatibles" if compatibles else "ninguna_compatible"
-            return Propuesta(caso=caso, motivo=motivo), []
-        edicion, consultas, motivo = await en_fuentes()
+        edicion, consultas, motivo = await decidir(
+            set(bv.ediciones_compatibles(candidatos, pistas)), bool(candidatos))
         return Propuesta(caso=caso, edicion=edicion, motivo=motivo), consultas
 
     if tarea == "encontrar_edicion":
-        edicion, consultas, motivo = await en_fuentes()
+        edicion, consultas, motivo = await decidir(set(), False)
         return Propuesta(caso=caso, edicion=edicion, motivo=motivo), consultas
 
     # identificar_numero: edición del catálogo por título (con números) o, si no, de las fuentes.
@@ -531,7 +555,7 @@ async def decidir_boton(caso: str, foto: Mapping[str, Any], tarea: str, fuentes:
                          motivo=None if numero else "numero_por_confirmar"), []
     if len(compatibles) > 1:
         return Propuesta(caso=caso, motivo="varias_compatibles"), []
-    edicion, consultas, motivo = await en_fuentes()
+    edicion, consultas, motivo = await decidir(set(), False)
     # De una ficha externa no se conocen los números: el número queda por confirmar.
     return Propuesta(caso=caso, edicion=edicion,
                      motivo="numero_por_confirmar" if edicion else motivo), consultas
@@ -618,7 +642,8 @@ async def leer_cola(url: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]
                     .where(*ReviewService._condiciones_pendientes()))).all()
                 series = (await conexion.execute(
                     select(Series.id, Series.title, Series.start_year, Series.volume,
-                           Publisher.name)
+                           Publisher.name, Series.comic_vine_id, Series.anilist_id,
+                           Series.tebeosfera_slug, Series.gcd_id)
                     .outerjoin(Publisher, Series.publisher_id == Publisher.id))).all()
                 numeros: dict[str, list[str]] = {}
                 for sid, numero in (await conexion.execute(
@@ -638,8 +663,9 @@ async def leer_cola(url: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]
             filas.append({"id": str(fid), "tarea": tarea, "ruta": ruta, "nombre": nombre,
                           "meta": dict(meta or {})})
     catalogo = [{"series_id": str(i), "title": titulo, "start_year": anio, "volume": vol,
-                 "publisher": editorial, "numeros": sorted(numeros.get(str(i), []))}
-                for i, titulo, anio, vol, editorial in series]
+                 "publisher": editorial, "numeros": sorted(numeros.get(str(i), [])),
+                 "ids_externos": {"comic_vine": cv, "anilist": al, "tebeosfera": tb, "gcd": gcd}}
+                for i, titulo, anio, vol, editorial, cv, al, tb, gcd in series]
     return filas, catalogo, {"solo_lectura": solo_lectura == "on", "aislamiento": aislamiento}
 
 
