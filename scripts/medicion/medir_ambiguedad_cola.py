@@ -31,7 +31,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from uuid import UUID
 
-VERSION_ESQUEMA = 1
+VERSION_ESQUEMA = 2
 
 #: Prefijo de la nota que deja cada motivo (`core/matcher.py`, `services/importer.py`). El orden no
 #: importa: ningún prefijo es comienzo de otro.
@@ -52,7 +52,20 @@ _FRAGMENTOS_POR_MOTIVO: dict[str, tuple[str, ...]] = {
     "guarda_edicion": ("compartido entre ediciones",),
     "guarda_coleccion": ("mezcla varias", "ya tiene archivos con"),
 }
-FRAGMENTOS: tuple[str, ...] = tuple(f for fs in _FRAGMENTOS_POR_MOTIVO.values() for f in fs)
+#: Revisión 2 (§4.8 a): notas de una decisión que ELIGIÓ serie (`DIRECT`/`FUZZY`).
+#: Cada una con el fragmento que debe contener además, si hace falta.
+PREFIJOS_SERIE_ELEGIDA: tuple[tuple[str, str | None], ...] = (
+    ("alias local aprendido", None),
+    ("serie alternativa exacta:", None),
+    ("desempatado por la carpeta:", None),
+    ("desempatado por el número:", None),
+    ("issue '", "no registrado en serie"),
+)
+FRAGMENTOS: tuple[str, ...] = (
+    *(f for fs in _FRAGMENTOS_POR_MOTIVO.values() for f in fs),
+    *(p for p, _ in PREFIJOS_SERIE_ELEGIDA),
+    *(f for _, f in PREFIJOS_SERIE_ELEGIDA if f),
+)
 
 AMBIGUO_EMPATE = "ambiguo:empate"
 AMBIGUO_BAJO_UMBRAL = "ambiguo:bajo_umbral"
@@ -61,12 +74,29 @@ DEVUELTO = "no_evaluable:devuelto"
 MOTIVO_DESCONOCIDO = "no_evaluable:motivo_desconocido"
 OBSOLETO = "no_evaluable:obsoleto"
 SIN_CANDIDATOS = "no_ambiguo:sin_candidatos"
+SUGERENCIA_ACTUAL = "no_ambiguo:sugerencia_actual"
+DESFASADO = "no_evaluable:desfasado"
+#: Clase intermedia de `clasificar`: la resuelve `clase_sin_titulo` con la ruta (§4.8 b).
+SIN_TITULO_INTERMEDIA = "no_ambiguo:sin_titulo"
+FALTA_TITULO_Y_NUMERO = "no_ambiguo:falta_titulo_y_numero"
+FALTA_TITULO = "no_ambiguo:falta_titulo"
+FALTA_NUMERO = "no_ambiguo:falta_numero"
 
 CLASES: tuple[str, ...] = (
-    AMBIGUO_EMPATE, AMBIGUO_BAJO_UMBRAL, SIN_CANDIDATOS,
-    *(f"no_ambiguo:{clave}" for clave in PREFIJOS if clave not in ("empate", "bajo_umbral")),
-    SIN_DATOS, DEVUELTO, MOTIVO_DESCONOCIDO, OBSOLETO,
+    AMBIGUO_EMPATE, AMBIGUO_BAJO_UMBRAL, SIN_CANDIDATOS, SUGERENCIA_ACTUAL,
+    FALTA_TITULO_Y_NUMERO, FALTA_TITULO, FALTA_NUMERO,
+    *(f"no_ambiguo:{clave}" for clave in PREFIJOS
+      if clave not in ("empate", "bajo_umbral", "sin_titulo")),
+    SIN_DATOS, DEVUELTO, MOTIVO_DESCONOCIDO, OBSOLETO, DESFASADO,
 )
+
+#: Agregado por tarea de G0-b (§4.8 c); lo que no está aquí va a `fuera_de_g0b`.
+TAREAS: dict[str, tuple[str, ...]] = {
+    "elegir_edicion": (AMBIGUO_EMPATE, AMBIGUO_BAJO_UMBRAL, "no_ambiguo:guarda_volumen",
+                       "no_ambiguo:guarda_edicion"),
+    "encontrar_edicion": (SIN_CANDIDATOS, FALTA_TITULO, FALTA_TITULO_Y_NUMERO),
+    "identificar_numero": (FALTA_NUMERO,),
+}
 
 TRAMOS_DIFERENCIA: tuple[str, ...] = (
     "menos_de_0,05", "0,05_a_0,10", "0,10_a_0,15", "0,15_o_mas", "un_solo_candidato")
@@ -113,6 +143,16 @@ def _motivo(notas: Iterable[object]) -> str | None:
     return None
 
 
+def _serie_elegida(notas: Iterable[object]) -> bool:
+    for nota in notas:
+        if not isinstance(nota, str):
+            continue
+        for prefijo, fragmento in PREFIJOS_SERIE_ELEGIDA:
+            if nota.startswith(prefijo) and (fragmento is None or fragmento in nota):
+                return True
+    return False
+
+
 def clasificar(meta: object, vigentes: Mapping[str, object]) -> str:
     """Una sola clase por pendiente, en el orden de precedencia de la especificación (§4.3).
 
@@ -126,13 +166,18 @@ def clasificar(meta: object, vigentes: Mapping[str, object]) -> str:
         return SIN_DATOS
     if "match_status_previo" in meta:
         return DEVUELTO
-    motivo = _motivo(meta["notes"])
-    if motivo is None:
-        return MOTIVO_DESCONOCIDO
-
     ids = [_uuid_normalizado(c["series_id"]) for c in candidatos]
     n_vigentes = sum(1 for i in ids if i in vigentes)
     hay_obsoletos = n_vigentes < len(ids)
+    motivo = _motivo(meta["notes"])
+    if motivo is None:
+        # Revisión 2: sin motivo de «no decidir», ¿eligió serie? (los motivos de no decidir mandan)
+        if _serie_elegida(meta["notes"]) or (not meta["notes"] and ids):
+            if n_vigentes >= 1:
+                return SUGERENCIA_ACTUAL
+            if ids:
+                return OBSOLETO
+        return MOTIVO_DESCONOCIDO
     if motivo == "empate":
         if n_vigentes >= 2:
             return AMBIGUO_EMPATE
@@ -142,6 +187,34 @@ def clasificar(meta: object, vigentes: Mapping[str, object]) -> str:
             return AMBIGUO_BAJO_UMBRAL
         return OBSOLETO if ids else SIN_CANDIDATOS
     return f"no_ambiguo:{motivo}"
+
+
+def clase_sin_titulo(file_path: str) -> str:
+    """Qué falta de verdad en un «sin título» (§4.8 b): el mismo análisis que el importador.
+
+    `parsear_nombre` usa el nombre y las dos carpetas inmediatas; no abre el archivo."""
+    from pathlib import Path
+
+    from zascarr.services import importer
+
+    analizado, _aplicada = importer.parsear_nombre(Path(file_path), None)
+    titulo = (analizado.series or "").strip()
+    numero = (analizado.issue_number or "").strip()
+    if not titulo and not numero:
+        return FALTA_TITULO_Y_NUMERO
+    if not titulo:
+        return FALTA_TITULO
+    if not numero:
+        return FALTA_NUMERO
+    return DESFASADO
+
+
+def por_tarea(por_clase: Mapping[str, int]) -> dict[str, int]:
+    """Recuento por tarea de G0-b; el resto, en `fuera_de_g0b`. Suma lo mismo que `por_clase`."""
+    resultado = {tarea: sum(por_clase.get(c, 0) for c in clases)
+                 for tarea, clases in TAREAS.items()}
+    resultado["fuera_de_g0b"] = sum(por_clase.values()) - sum(resultado.values())
+    return resultado
 
 
 # ── Veredicto y porcentajes (funciones puras) ──────────────────────────────────────────────────
@@ -179,14 +252,16 @@ def _tramo(diferencia: float) -> str:
     return TRAMOS_DIFERENCIA[3]
 
 
-def agregar(metas: Iterable[dict], vigentes: Mapping[str, str | None]) -> dict[str, Any]:
+def agregar(metas: Iterable[dict], vigentes: Mapping[str, str | None],
+            clases: Iterable[str] | None = None) -> dict[str, Any]:
     """Recuentos por clase y descriptivo de los ambiguos. Solo enteros."""
     por_clase = dict.fromkeys(CLASES, 0)
     diferencia = dict.fromkeys(TRAMOS_DIFERENCIA, 0)
     tradicion: dict[str, int] = {}
-    for meta in metas:
-        clase = clasificar(meta, vigentes)
-        por_clase[clase] += 1
+    metas = list(metas)
+    clases = list(clases) if clases is not None else [clasificar(m, vigentes) for m in metas]
+    for meta, clase in zip(metas, clases, strict=True):
+        por_clase[clase] = por_clase.get(clase, 0) + 1
         if not clase.startswith("ambiguo:"):
             continue
         puntuaciones = sorted(
@@ -239,12 +314,29 @@ async def medir(url: str, *, umbral_numero: int = 100, umbral_porcentaje: int = 
                 aislamiento = (await conexion.execute(
                     text("SELECT current_setting('transaction_isolation')"))).scalar_one()
                 filas = (await conexion.execute(
-                    select(File.metadata_["notes"], File.metadata_["candidates"],
+                    select(File.id, File.metadata_["notes"], File.metadata_["candidates"],
                            File.metadata_.has_key("match_status_previo"))
                     .where(*ReviewService._condiciones_pendientes())
                 )).all()
                 vigentes = {str(i): t for i, t in (await conexion.execute(
                     text("SELECT id::text, tradition::text FROM series"))).all()}
+                metas: list[dict[str, Any]] = []
+                for _fid, notas, candidatos, devuelto in filas:
+                    meta: dict[str, Any] = {}
+                    if notas is not None:
+                        meta["notes"] = notas
+                    if candidatos is not None:
+                        meta["candidates"] = candidatos
+                    if devuelto:
+                        meta["match_status_previo"] = True
+                    metas.append(meta)
+                clases = [clasificar(m, vigentes) for m in metas]
+                # Revisión 2 (§4.8 b): solo de los «sin título», y solo `file_path`, en memoria.
+                sin_titulo = [str(f[0]) for f, c in zip(filas, clases, strict=True)
+                              if c == SIN_TITULO_INTERMEDIA]
+                rutas = {str(i): r for i, r in (await conexion.execute(
+                    select(File.id, File.file_path).where(File.id.in_(sin_titulo)))).all()
+                         } if sin_titulo else {}
                 alembic = (await conexion.execute(
                     text("SELECT version_num FROM alembic_version"))).scalar()
                 if _durante is not None:
@@ -252,18 +344,9 @@ async def medir(url: str, *, umbral_numero: int = 100, umbral_porcentaje: int = 
     finally:
         await motor.dispose()
 
-    metas = []
-    for notas, candidatos, devuelto in filas:
-        meta: dict[str, Any] = {}
-        if notas is not None:
-            meta["notes"] = notas
-        if candidatos is not None:
-            meta["candidates"] = candidatos
-        if devuelto:
-            meta["match_status_previo"] = True
-        metas.append(meta)
-
-    agregado = agregar(metas, vigentes)
+    clases = [clase_sin_titulo(rutas[str(f[0])]) if c == SIN_TITULO_INTERMEDIA else c
+              for f, c in zip(filas, clases, strict=True)]
+    agregado = agregar(metas, vigentes, clases)
     por_clase = agregado["por_clase"]
     total = len(metas)
     ambiguos = por_clase[AMBIGUO_EMPATE] + por_clase[AMBIGUO_BAJO_UMBRAL]
@@ -277,6 +360,7 @@ async def medir(url: str, *, umbral_numero: int = 100, umbral_porcentaje: int = 
         "umbral": {"numero": umbral_numero, "porcentaje": umbral_porcentaje},
         "total": total,
         "por_clase": por_clase,
+        "por_tarea": por_tarea(por_clase),
         "ambiguos": ambiguos,
         "no_evaluables": no_evaluables,
         "cotas": {"min": ambiguos, "max": ambiguos + no_evaluables,

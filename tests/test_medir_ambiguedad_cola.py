@@ -105,8 +105,9 @@ def test_metadatos_malformados_son_sin_datos(m, datos):
 
 
 def test_motivo_desconocido_y_nota_de_numero_no_creado_al_final(m):
-    assert m.clasificar(meta(["alias local aprendido"], [cand(S1)]), VIGENTES) == "no_evaluable:motivo_desconocido"
-    assert m.clasificar(meta([], [cand(S1)]), VIGENTES) == "no_evaluable:motivo_desconocido"
+    # Revisión 2 (§4.8): «alias local aprendido» y la lista vacía con candidato son ahora `sugerencia_actual` (P19).
+    assert m.clasificar(meta(["texto que ningún emparejador escribe"], [cand(S1)]), VIGENTES) == "no_evaluable:motivo_desconocido"
+    assert m.clasificar(meta([], []), VIGENTES) == "no_evaluable:motivo_desconocido"
     notas = ["desempatado por la carpeta: X", "issue '3' no registrado en serie 'X': posible hueco",
              "no se pudo crear el número al importar"]
     assert m.clasificar(meta(notas, [cand(S1)]), VIGENTES) == "no_ambiguo:numero_no_creado"
@@ -255,7 +256,7 @@ async def test_salida_sin_nombres_rutas_titulos_ni_ids(m, datos_sinteticos, monk
     assert not re.search(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", texto, re.I)
     assert "/media" not in texto
     datos = json.loads(salida.out)
-    assert datos["version_esquema"] == 1
+    assert datos["version_esquema"] == 2
     assert datos["por_clase"]["ambiguo:empate"] >= 1 and datos["por_clase"]["ambiguo:bajo_umbral"] >= 1
 
 
@@ -307,3 +308,94 @@ async def test_base_sin_migrar_sale_con_codigo_3_por_el_sqlstate(m, monkeypatch,
     assert codigo == 3
     assert "no tiene la estructura esperada" in salida.err
     assert "No se pudo conectar" not in salida.err
+
+
+# ── P19–P23: revisión 2 del clasificador (§4.8) ─────────────────────────────────────────────────
+
+@pytest.mark.parametrize("notas", [
+    ["alias local aprendido"],
+    ["serie alternativa exacta: X"],
+    ["desempatado por la carpeta: X"],
+    ["desempatado por el número: «X» es la única con el número «3»"],
+    ["issue '3' no registrado en serie 'X': posible hueco del enricher, encolar consulta a metadata.py"],
+    ["desempatado por la carpeta: X", "issue '3' no registrado en serie 'X': posible hueco"],
+    [],
+])
+def test_decision_que_elige_serie_es_sugerencia_actual(m, notas):
+    assert m.clasificar(meta(notas, [cand(S1)]), VIGENTES) == "no_ambiguo:sugerencia_actual"
+    assert m.clasificar(meta(notas, [cand(BORRADA)]), VIGENTES) == "no_evaluable:obsoleto"
+
+
+def test_motivo_de_no_decidir_manda_sobre_serie_elegida(m):
+    notas = ["desempatado por la carpeta: X", "no se pudo crear el número al importar"]
+    assert m.clasificar(meta(notas, [cand(S1)]), VIGENTES) == "no_ambiguo:numero_no_creado"
+    notas = ["desempatado por el número: «X»", "empate ambiguo: ['A', 'B']"]
+    assert m.clasificar(meta(notas, [cand(S1), cand(S2)]), VIGENTES) == "ambiguo:empate"
+
+
+@pytest.mark.parametrize(("ruta", "clase"), [
+    ("/media/library/Comics/_Unsorted/Mortadelo y Filemón.cbz", "no_ambiguo:falta_numero"),
+    ("/media/library/Comics/_Unsorted/Thorgal 05 (1985).cbz", "no_evaluable:desfasado"),
+])
+def test_sin_titulo_se_divide_segun_lo_que_falta(m, ruta, clase):
+    assert m.clase_sin_titulo(ruta) == clase
+
+
+@pytest.mark.parametrize(("series", "numero", "clase"), [
+    ("", "", "no_ambiguo:falta_titulo_y_numero"),
+    ("", "7", "no_ambiguo:falta_titulo"),
+])
+def test_sin_titulo_sin_serie_segun_el_analisis(m, monkeypatch, series, numero, clase):
+    """Con contexto de carpeta, el analizador casi siempre saca un título: se fija su resultado."""
+    from types import SimpleNamespace
+
+    import zascarr.services.importer as importer
+
+    monkeypatch.setattr(importer, "parsear_nombre",
+                        lambda ruta, pista=None: (SimpleNamespace(series=series, issue_number=numero), False))
+    assert m.clase_sin_titulo("/x/y/z.cbz") == clase
+
+
+def test_por_tarea_agrupa_las_clases_de_g0b_y_suma_el_total(m):
+    por_clase = dict.fromkeys(m.CLASES, 0)
+    por_clase.update({"ambiguo:empate": 3, "ambiguo:bajo_umbral": 71, "no_ambiguo:guarda_volumen": 18,
+                      "no_ambiguo:sin_candidatos": 246, "no_ambiguo:falta_titulo": 2,
+                      "no_ambiguo:falta_titulo_y_numero": 5, "no_ambiguo:falta_numero": 210,
+                      "no_ambiguo:sugerencia_actual": 40, "no_evaluable:devuelto": 9})
+    tareas = m.por_tarea(por_clase)
+    assert tareas == {"elegir_edicion": 92, "encontrar_edicion": 253, "identificar_numero": 210,
+                      "fuera_de_g0b": 49}
+    assert sum(tareas.values()) == sum(por_clase.values())
+    assert "no_ambiguo:sin_titulo" not in m.CLASES
+
+
+@pg
+async def test_salida_v2_sin_nombres_ni_rutas_aunque_lea_los_sin_titulo(m, monkeypatch, capsys):
+    from sqlalchemy import text
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    motor = create_async_engine(_url_asyncpg())
+    ids = [str(uuid4()) for _ in range(3)]
+    nombres = [f"{MARCA}_NOMBRE.cbz", f"{MARCA} Serie Rara.cbz", "0001.cbz"]
+    try:
+        async with motor.begin() as c:
+            for fid, nombre in zip(ids, nombres, strict=True):
+                await c.execute(text(
+                    "INSERT INTO files (id, file_path, file_name, file_format, metadata) "
+                    "VALUES (:i, :p, :n, 'cbz', CAST(:m AS jsonb))"),
+                    {"i": fid, "p": f"/media/{MARCA}_RAIZ/{MARCA}_CARPETA/{nombre}", "n": nombre,
+                     "m": json.dumps(meta(["sin título/número tras capas 0-1"]))})
+        monkeypatch.setattr(m, "_url_de_la_base", _url_asyncpg)
+        codigo = await m.main_async([])
+    finally:
+        async with motor.begin() as c:
+            await c.execute(text("DELETE FROM files WHERE id = ANY(CAST(:ids AS uuid[]))"), {"ids": ids})
+        await motor.dispose()
+    salida = capsys.readouterr()
+    assert codigo == 0, salida.err
+    for canal in (salida.out, salida.err):
+        assert MARCA not in canal and "/media" not in canal and ".cbz" not in canal
+    datos = json.loads(salida.out)
+    assert datos["version_esquema"] == 2 and "por_tarea" in datos
+    assert datos["por_clase"].get("no_ambiguo:sin_titulo", 0) == 0
+    assert sum(datos["por_tarea"].values()) == datos["total"]
