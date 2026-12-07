@@ -95,6 +95,32 @@ En ambos casos puede devolver **«posible edición, número por confirmar»**.
 
 La medición que está en marcha (BL-IA01b, #1437) **no es G0-b**: solo **dimensiona**, sin respuesta correcta, cuántos casos alcanza una búsqueda determinista y cuántos quedarían para el agente. Sirve para elegir el tamaño y la composición de la muestra de G0-b. Su informe usará el nombre «dimensionado previo».
 
+### 4.1 Umbrales de G0-b por tarea (decisión del PO, 2026-12-07)
+
+G0-b se fija **por tarea**, no por grupo: la IA puede aportar al encontrar una edición ausente y quedarse corta con el número. **Cada tarea se aprueba con sus propios resultados.**
+
+| Tarea | Mejora mínima sobre la búsqueda determinista | Error máximo entre propuestas concretas |
+|---|---:|---:|
+| **Elegir entre varias ediciones**, incluidos los conflictos de volumen | **+10 puntos** de ediciones correctas | **5 %** de ediciones incorrectas |
+| **Encontrar una edición** cuando no hay candidata | **+15 puntos** de ediciones correctas | **5 %** de ediciones incorrectas |
+| **Identificar el número** cuando hay título pero falta numeración fiable | **+10 puntos** de pares edición–número correctos | **5 %** de pares incorrectos |
+
+- **Mejora:** sobre **todos los pendientes evaluados** de la tarea, **incluidas las abstenciones**.
+- **Error:** sobre las **propuestas concretas**. Una propuesta concreta que la revisión manual **no pueda respaldar cuenta como error**.
+- **Edición sí, número no:** si el agente acierta la edición y devuelve «número por confirmar», suma un **acierto de edición** y cuenta como **abstención para el número**.
+- **Evidencia suficiente:** además de la mejora, el **límite superior unilateral del 95 %** (binomial exacto) de la tasa de error debe quedar **por debajo del 10 %**. Con cero errores hacen falta **29 propuestas concretas** (con 28 el límite es 10,1 %; con 29, 9,8 %). Con menos evidencia, la tarea queda **inconclusa**: ni aprobada ni rechazada.
+- **Comparación justa:** la búsqueda determinista y el agente se prueban sobre **los mismos pendientes**, con **las mismas fuentes disponibles** y **el mismo presupuesto de consultas**.
+- **Resultado parcial:** se puede aprobar la parte del agente que demuestre valor sin dar por probadas las demás.
+
+### 4.2 Antes de fijar la muestra: corregir el clasificador de BL-IA01
+
+La medición de después de reclasificar (`ia-reclasificacion-2026-12-07.md`) mostró dos fallos del clasificador:
+
+- Los **40** «motivo desconocido» son **sugerencias que el emparejador actual ya ofrece** (eligió serie): deben figurar como tales.
+- Los **225** «sin título» deben contarse **según el dato que falte de verdad**: título, número o ambos. Si quedan casos **sin título**, se miden aparte y se les aplica el umbral de **encontrar una edición**.
+
+La corrección va en la especificación de BL-IA01 (PR #1434) antes de elegir la muestra de G0-b.
+
 ## 5. Cambios que pide en el ADR 0031
 
 | Punto | Hoy | Con este diseño |
@@ -102,13 +128,13 @@ La medición que está en marcha (BL-IA01b, #1437) **no es G0-b**: solo **dimens
 | 5 (propuesta) | Evidencias, fuentes y **confianza** | Evidencia campo a campo y procedencia; **sin confianza del modelo**; edición y número por separado |
 | 6 (C4) | Primera historia sin herramientas | Búsqueda **mediada por el código**: el modelo propone consultas; el código valida, elige fuentes, limita y comprueba identificadores |
 | 11 (coste) | Presupuesto mensual | Además, **≤ 2 llamadas al modelo y ≤ 6 consultas por investigación**, tiempo total, resultados parciales |
-| 12 (puertas) | G0 (volumen de ambiguos) y G2 (≥ 90 % / < 5 % con confianza alta) | **G0-b** como evaluación de §4, por grupo, con umbrales fijados antes de probar |
+| 12 (puertas) | G0 (volumen de ambiguos) y G2 (≥ 90 % / < 5 % con confianza alta) | **G0-b** como evaluación de §4, **por tarea**, con los umbrales de §4.1 y el criterio de evidencia (límite superior del error < 10 %) |
 | 4 (datos) | Nombre de archivo saneado | Sin cambios para el piloto: la carpeta se queda en local |
 
 La enmienda la revisa **SecOps**, con la nueva puerta, los datos permitidos y el presupuesto por investigación.
 
 ## 6. Decisiones abiertas del PO
 
-1. **Umbrales de G0-b:** valores de mejora (ediciones correctas adicionales sobre el botón con variantes) y de error por grupo, fijados antes de ejecutar. Sustituyen al umbral de G2 del 2026-12-05 (que dependía de la confianza del modelo).
+1. **Umbrales de G0-b:** **decididos el 2026-12-07, por tarea** (§4.1). Sustituyen al umbral de G2 del 2026-12-05, que dependía de la confianza del modelo.
 2. **Carpeta:** esta versión la deja **en local durante el piloto**, más restrictiva que la autorización del 2026-12-06. Queda así salvo que el PO diga lo contrario.
 3. **Orden:** cerrar el dimensionado (BL-IA01b) → **reclasificar con el emparejador actual** (historia propia, sin IA) → enmienda del ADR 0031 con SecOps y especificación de G0-b (redefine BL-IA02, #1300) → historia del agente.
