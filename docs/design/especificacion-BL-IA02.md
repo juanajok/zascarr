@@ -1,7 +1,7 @@
 # Especificación BL-IA02 — G0-b: evaluar el agente frente a la búsqueda determinista, por tarea
 
 - **Historia:** #1300 (épica #1297), **redefinida**: sustituye al «corpus del AILab y baseline» de la tarjeta por la evaluación G0-b del diseño del agente.
-- **Estado:** borrador para aprobación del PO. **No se escribe código ni se anota nada hasta aprobarla.**
+- **Estado:** **aprobada por el PO** el 2026-12-07, con las decisiones de §9 y tres ajustes: entradas congeladas y sellado por tarea (§2–3), cómo se comprueba un acierto (§3.1) y precedencia del veredicto (§5).
 - **Base:** `origin/main` (2026-12-07). Depende de BL-IA01 v2 (PR #1434, clasificador por tarea) y del diseño del agente (PR #1438, §4.1–4.2).
 - **Marco:** ADR 0031 (PR #1429). **Esta evaluación envía datos a un proveedor de IA** (en la fase del agente): necesita antes la **enmienda del ADR 0031 con dictamen de SecOps** (§7).
 
@@ -30,7 +30,8 @@ La **foto** es la cola de la Pi clasificada con BL-IA01 v2 en una fecha fija (la
 **Por qué 90.** Las propuestas concretas son solo una parte de los casos: el resto son abstenciones. Para tener **≥ 29 propuestas concretas con probabilidad ≥ 90 %** hacen falta 116 casos si el agente propone en el 30 %, 99 si en el 35 %, **86 si en el 40 %** y 68 si en el 50 %. 90 cubre una tasa de propuesta de ~39 % o más. En «elegir edición», con los 92, la probabilidad de llegar a 29 es del 58 % si la tasa es del 32 % y del 96 % si es del 40 %.
 
 - La lista de casos de cada muestra se fija con la semilla y se **congela** antes de anotar: un fichero local con los identificadores (nunca en el repo) y su **SHA-256 registrado en el informe**.
-- Si un pendiente de la muestra deja de serlo antes de evaluarlo (alguien lo vincula), se evalúa igual con la foto congelada.
+- **Entradas congeladas.** La lista sola no permite reproducir un caso que después se vincule o cambie de candidatos. Al congelar la muestra se guarda también, **en local y con su propio SHA-256**, la **foto de entrada** de cada caso: exactamente lo que recibirán las dos estrategias (ruta, nombre, carpeta inmediata, `notes`, `candidates`, `match_score`, motivo de guarda, y la serie y números de los candidatos en el catálogo en ese momento). **Ambas estrategias leen solo de esta foto**, nunca de la base viva; las fuentes externas sí se consultan en vivo, con el registro de §4.3.
+- Si un pendiente de la muestra deja de serlo antes de evaluarlo (alguien lo vincula), se evalúa igual con su foto congelada.
 
 ## 3. Verdad de referencia (anotación del PO, antes de ejecutar nada)
 
@@ -38,14 +39,23 @@ Antes de ejecutar **ninguna** de las dos estrategias, el PO deja registrada para
 
 | Campo | Valores |
 |---|---|
-| `edicion` | La edición correcta (serie del catálogo, o fuente + identificador de la ficha) · `indeterminable` (la evidencia disponible no permite determinarla) · `no_esta_en_fuentes` |
+| `edicion` | La edición correcta (serie del catálogo, o fuente + identificador de la ficha) · `indeterminable` (la evidencia disponible no permite determinarla) · `no_esta_en_fuentes` (solo con todas las fuentes relevantes respondiendo, §3.1) |
+| `equivalentes` | Otras fichas verificadas de la **misma** edición (fuente + identificador), o vacío |
 | `numero` | El número correcto en esa edición · `indeterminable` · `no_aplica` (tareas de edición, si no se evalúa el número) |
+| `pista_numero` | La pista del pendiente que une el número al archivo (`nombre`, `carpeta`, `comicinfo`), si hay número |
+| `fuentes_consultadas` | Fuentes consultadas al anotar y su estado (`respondio`, `fallo`) |
 | `nota` | Libre, opcional, local |
 
 - **Herramienta:** un script exporta a un **CSV local** (en el equipo del PO o en la Pi, nunca en el repo) una fila por caso con lo que necesita quien anota: nombre del archivo, carpeta inmediata, candidatos guardados y enlaces a las fichas. El PO rellena las columnas y el script **valida** el formato.
-- **Congelación:** al terminar, se registra el **SHA-256 del CSV de anotaciones** en el informe. Un cambio posterior en las anotaciones invalida la evaluación de esa tarea.
-- **Ciega:** quien anota no ve el resultado de ninguna estrategia (todavía no existe).
+- **Sellado por tarea:** un CSV de anotaciones **por tarea**. Al terminar una tarea, se **sella**: se registra su SHA-256 en el informe y, desde ese momento, esa tarea ya se puede evaluar aunque las otras sigan en anotación. Un cambio posterior en un CSV sellado invalida la evaluación de esa tarea.
+- **Ciega:** quien anota no ve el resultado de ninguna estrategia sobre la tarea que anota. Ninguna estrategia se ejecuta sobre una tarea antes de que esté sellada.
 - **Coste:** 272 casos; a 2–3 min por caso, **9–14 horas** de anotación (§8).
+
+### 3.1 Cómo se comprueba un acierto
+
+- **Equivalencias de edición.** Dos fichas de fuentes distintas (o una ficha y una serie del catálogo) pueden ser **la misma edición**. Al anotar, el PO registra en el campo `equivalentes` las fichas **verificadas** como equivalentes a la edición correcta (fuente + identificador). Una propuesta que cite cualquiera de ellas **cuenta igual** que la principal. Una ficha no registrada como equivalente cuenta como **otra** edición.
+- **Número.** Un par edición–número es correcto solo si (a) la **ficha** de la edición (o el catálogo) **acredita que ese número existe** en ella, y (b) **una pista del pendiente** (nombre, carpeta inmediata, ComicInfo guardado) **lo relaciona con el archivo**. La anotación registra esa pista (`pista_numero`). Un número que existe pero sin pista que lo una al archivo no es un acierto.
+- **«No está en ninguna fuente».** Solo se puede anotar si **todas las fuentes relevantes** para la tradición del caso **respondieron** a la búsqueda (no hubo límite de cortesía, fallo ni tope). Si una fuente relevante falló, la falta de resultados **no basta**: el caso se anota `indeterminable` hasta poder consultarla. La anotación registra qué fuentes se consultaron y su estado.
 
 ## 4. Las dos estrategias
 
@@ -75,18 +85,21 @@ Por tarea, con `n` = casos evaluados:
 - **«Número por confirmar»** con la edición correcta: acierto de edición y abstención de número.
 - **Evidencia:** límite superior unilateral del 95 % (Clopper–Pearson) del error del agente < 10 %.
 
-**Veredicto por tarea:**
+**Veredicto por tarea, en este orden de precedencia:**
 
-- **aprobada** — mejora ≥ umbral, error ≤ 5 % **y** evidencia suficiente;
-- **rechazada** — mejora < umbral **o** error > 5 % con evidencia suficiente para afirmarlo;
-- **inconclusa** — no hay evidencia suficiente (p. ej. < 29 propuestas concretas sin errores).
+1. **Evidencia primero.** Si el límite superior unilateral del 95 % del error del agente **no** queda por debajo del 10 %, la tarea es **inconclusa**, cualquiera que sea la mejora. (Con pocas propuestas no se puede afirmar nada, tampoco que el agente no aporte.)
+2. Si la evidencia es suficiente:
+   - **aprobada** — mejora ≥ umbral **y** error ≤ 5 %;
+   - **rechazada** — incumple **alguno** de los dos.
+
+Nota: con el límite superior < 10 %, el error observado ya es bajo; el umbral del 5 % sigue aplicándose al error observado.
 
 Se informa también, sin peso en la decisión: abstenciones de cada estrategia, aciertos en los casos `no_esta_en_fuentes` (abstenerse es acertar), consultas usadas, estados de las fuentes, tiempo y coste por investigación.
 
 ## 6. Qué entrega esta historia
 
-1. `scripts/medicion/g0b_muestra.py` — congela las muestras (semilla, foto, SHA-256).
-2. `scripts/medicion/g0b_anotar.py` — exporta el CSV de anotación y lo valida.
+1. `scripts/medicion/g0b_muestra.py` — congela las muestras (semilla, lista y **foto de entrada** de cada caso, cada una con su SHA-256).
+2. `scripts/medicion/g0b_anotar.py` — exporta un CSV de anotación **por tarea**, lo valida (incluidas las reglas de §3.1) y lo **sella**.
 3. `services/` o `scripts/medicion/` — el **botón con variantes** (§4.1), determinista y sin IA, reutilizable después como botón real si G0-b lo justifica.
 4. `scripts/medicion/g0b_evaluar.py` — ejecuta una estrategia sobre una muestra congelada y escribe el registro local (§4.3).
 5. `scripts/medicion/g0b_informe.py` — calcula las medidas y el veredicto (§5) y emite el JSON de agregados.
@@ -116,12 +129,17 @@ El **agente** (§4.2) no es de esta historia: es la del agente, que se ejecuta a
 | G8 | `test_mejora_cuenta_abstenciones_en_el_denominador` | §5 |
 | G9 | `test_propuesta_sobre_indeterminable_cuenta_como_error` | §5 |
 | G10 | `test_clopper_pearson_29_sin_errores_queda_bajo_el_10` | §5 |
-| G11 | `test_veredicto_aprobada_rechazada_e_inconclusa` | §5 |
+| G11 | `test_veredicto_aprobada_rechazada_e_inconclusa` — incluye **pocas propuestas con mejora por debajo del umbral → inconclusa** (precedencia de la evidencia) | §5 |
 | G12 | `test_informe_solo_agregados` (marcadores en nombres, rutas y títulos; ninguno en la salida) | §4.3, §6 |
+| G13 | `test_estrategias_leen_solo_la_foto_congelada` — vincular un caso en la base tras congelar no cambia lo que reciben; el SHA-256 de la foto se comprueba antes de evaluar | §2 |
+| G14 | `test_tarea_sin_sellar_no_se_evalua_y_sellado_por_tarea` | §3 |
+| G15 | `test_equivalencias_verificadas_cuentan_igual` | §3.1 |
+| G16 | `test_numero_sin_pista_del_pendiente_no_es_acierto` | §3.1 |
+| G17 | `test_no_esta_en_fuentes_exige_todas_las_relevantes_respondiendo` | §3.1 |
 
-## 9. Puntos que decide el PO
+## 9. Decisiones del PO (2026-12-07)
 
-1. **Tamaño de las muestras de 90** para «encontrar edición» e «identificar número» (supone una tasa de propuesta de ~39 % o más; con 120 se cubriría el 30 %, a costa de más anotación).
-2. **Esfuerzo de anotación:** 272 casos, 9–14 horas. Alternativa: anotar por tandas, empezando por «elegir edición» (92), y fijar la semilla de las otras dos desde ya.
-3. **Dónde vive el CSV de anotaciones:** en tu equipo (recomendado) o en la Pi; nunca en el repo.
-4. **Incluir o no el botón literal** (v1) como referencia informativa. Recomiendo no incluirlo: la decisión compara con el botón con variantes y el literal ya se midió en el dimensionado.
+1. **92 + 90 + 90.** El PO comprobó el cálculo: con 90 casos y una tasa de propuesta del 39 %, la probabilidad de llegar a 29 propuestas es del **92,5 %** (binomial).
+2. **Las tres muestras se congelan antes de anotar**, y la anotación **empieza por los 92 de «elegir edición»** (por tandas, con sellado por tarea, §3).
+3. **El CSV de anotaciones se queda en el equipo del PO.** Nunca en el repo.
+4. **La referencia principal es el botón con variantes.** El botón literal no se incluye.
