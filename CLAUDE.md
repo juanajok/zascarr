@@ -91,6 +91,12 @@ Sigue las guías oficiales con estas precisiones locales:
   almacenamiento o infraestructura (saneado que falla cerrado, sin prometer detección perfecta);
   MCP de solo lectura, con contraseña y clave propia, solo para la LAN (el operador impide su
   publicación). Cualquier historia de IA o MCP cumple el ADR y espera el dictamen de SecOps.
+- **Agente «Investigar pendiente»** (decisión del PO de 2026-12-07, ADR 0032, que enmienda el 0031):
+  el modelo propone búsquedas que el **código** valida y ejecuta en las fuentes activas; **≤ 2 llamadas
+  al modelo, ≤ 6 consultas, ≤ 120 s, una investigación activa** y mensaje **≤ 32 KiB**; el proveedor
+  recibe solo su lista cerrada (la carpeta nunca; puede ir a una fuente como consulta); edición y número
+  por separado, sin confianza del modelo. Se activa solo en las tareas que apruebe **G0-b** (BL-IA02),
+  que se evalúa por la misma ruta de producción. G0 no se reinterpreta.
 - Healthcheck es **observacional, no bloqueante**: una VPN caída es
   WARNING, no ERROR; no congela ni el arranque ni el ciclo de descargas.
 - El aviso de versión de `/estado` (#443 A, ADR 0025) es solo lectura:
@@ -360,7 +366,7 @@ Decisión: [ADR 0027](docs/adr/0027-pipeline-ingenieria-local.md).
 | Doc | Rol |
 |---|---|
 | `docs/BACKLOG.md` | Prioridades P0-P2, historias, estimaciones y decisión de hecho/cierre con nota mecánica de cómo se logró cada historia |
-| `docs/adr/` | Decisiones de arquitectura y de postura del producto (0001 UI, 0002 alcance del enricher, 0003 identidad editorial, 0004 exposición de red, 0005 migración de la UI, 0011 retirar Redis, 0012 credenciales del `.env`, 0015 lector de RAR con `unar` y riesgo aceptado, 0021 JavaScript propio solo en el lector, 0031 IA opcional que solo propone y MCP de solo lectura; 0006–0010 y 0013–0020 en el propio directorio) |
+| `docs/adr/` | Decisiones de arquitectura y de postura del producto (0001 UI, 0002 alcance del enricher, 0003 identidad editorial, 0004 exposición de red, 0005 migración de la UI, 0011 retirar Redis, 0012 credenciales del `.env`, 0015 lector de RAR con `unar` y riesgo aceptado, 0021 JavaScript propio solo en el lector, 0031 IA opcional que solo propone y MCP de solo lectura, 0032 agente «Investigar pendiente»; 0006–0010 y 0013–0020 en el propio directorio) |
 | `docs/design/ui-migracion.md` | Inventario de la UI (plantillas, rutas, contratos HTMX), maqueta frente a la realidad y estimaciones de la Épica V. **Consultar antes de tocar una plantilla o un contrato `hx-*`** |
 | `docs/design/sistema-de-diseno-zascarr.md` (+ `.pdf`) | **Sistema de diseño publicado** (2026-11-13): libro de marca, principios, color y tokens de los dos temas, tipografía, forma, trama, iconografía, maquetación, interacción/accesibilidad, cómo se usa y la revisión de UI/UX con su deuda abierta. El `.md` es la referencia diffeable; el `.pdf`, las muestras visuales. **Consultar antes de tocar plantillas o CSS.** |
 | `src/zascarr/LEGAL.md` | Marco legal activo; si se actualiza, hay que el mismo día versionar/rehacer `legal_version` en services/legal.py (hash del fichero) |
