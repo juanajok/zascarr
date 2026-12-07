@@ -126,7 +126,7 @@ Siempre enteros, sin identificadores ni textos de la biblioteca:
 
 `docs/design/ia-medicion-cola-AAAA-MM-DD.md`: el JSON tal cual, la fecha, el SHA desplegado, el umbral usado y el veredicto, más una frase por cifra. **Prohibido** añadir nombres, rutas, títulos, identificadores o ejemplos reales. El PO anota su decisión de G0 en la épica #1297.
 
-### 4.8 Revisión 2 del clasificador (2026-12-07, pendiente de aprobación)
+### 4.8 Revisión 2 del clasificador (aprobada por el PO el 2026-12-07)
 
 **Motivo.** Tras reclasificar la cola con el emparejador actual (BL-IA01c, informe `ia-reclasificacion-2026-12-07.md`) la medición dejó **40** pendientes como `motivo_desconocido` que en realidad son **decisiones en las que el emparejador de hoy elige serie**, y **225** como `sin_titulo` que en su mayoría **tienen título y les falta el número**: la nota `sin título/número tras capas 0-1` sale cuando el nombre no da título **y** número a la vez (`decidir_por_nombre` solo pasa el título si también hay número). El PO pide corregir el clasificador **antes de fijar la muestra de G0-b** (diseño #1438, §4.2).
 
@@ -142,7 +142,7 @@ Siempre enteros, sin identificadores ni textos de la biblioteca:
 
 También cuenta como serie elegida **una lista de notas vacía con al menos un candidato** (una decisión `DIRECT`/`FUZZY` sin notas). Con al menos un candidato **vigente**, la clase es **`no_ambiguo:sugerencia_actual`**; si todos los candidatos están borrados, `no_evaluable:obsoleto`. Precedencia: los motivos de «no decidir» siguen mandando (p. ej. `no se pudo crear el número al importar`, que se añade al final de las notas de una decisión que eligió serie).
 
-**b) Qué falta en los «sin título».** Para los pendientes cuyo motivo es `sin_titulo`, el script **lee en memoria** `file_name` y `file_path` (solo de esos) y aplica `parsear_nombre(Path(file_path), None)`, el mismo análisis que el importador (sin pista de cohorte). Según el resultado:
+**b) Qué falta en los «sin título».** Para los pendientes cuyo motivo es `sin_titulo`, el script **lee en memoria solo `file_path`** (de él sale el nombre; no hace falta `file_name`) y aplica `parsear_nombre(Path(file_path), None)`, el mismo análisis que el importador, sin pista de cohorte. `parsear_nombre` usa el nombre del archivo y las dos carpetas inmediatas como contexto y **no abre el archivo** (comprobado por el PO). Según el resultado:
 
 | `series` | `issue_number` | Clase |
 |---|---|---|
@@ -151,7 +151,9 @@ También cuenta como serie elegida **una lista de notas vacía con al menos un c
 | con valor | vacío | `no_ambiguo:falta_numero` |
 | con valor | con valor | `no_evaluable:desfasado` (la nota ya no describe lo que da el nombre hoy) |
 
-La clase `no_ambiguo:sin_titulo` desaparece. Esto **modifica §4.1** (antes «nunca lee `file_path` ni `file_name`»): se leen **solo** para esta subclasificación, **solo en memoria**, y nunca salen en la salida.
+La clase `no_ambiguo:sin_titulo` desaparece **de la salida**. `clasificar(meta, vigentes)` sigue devolviéndola como **clase intermedia** (no conoce la ruta); `clase_sin_titulo(file_path) -> str` la resuelve y `medir` solo consulta `file_path` de esos pendientes, en la misma transacción de solo lectura. Esto **modifica §4.1** (antes «nunca lee `file_path` ni `file_name`»): se lee **solo** `file_path`, **solo** para esta subclasificación, **solo en memoria**, y nunca sale en la salida.
+
+**Cambios en pruebas existentes por el contrato nuevo:** P7 esperaba `motivo_desconocido` para `alias local aprendido` y para una lista de notas vacía con candidato; ahora son `sugerencia_actual` (P19). P12 comprueba `version_esquema` **2**.
 
 **c) Agregado por tarea de G0-b** (diseño #1438, §4.1), nuevo en la salida, `por_tarea`:
 
@@ -197,9 +199,9 @@ Fichero `tests/test_medir_ambiguedad_cola.py`. Las «pura» no tocan base de dat
 | P18 | `test_url_de_la_base_es_la_que_usa_la_app` — con `zascarr.database.database_url` sustituida por un marcador, `_url_de_la_base()` devuelve ese marcador | pura | §4.6 |
 | P19 | `test_decision_que_elige_serie_es_sugerencia_actual` (parametrizada con cada prefijo de §4.8 a, la lista vacía con candidato y el candidato borrado → obsoleto) | pura | §4.8 a |
 | P20 | `test_motivo_de_no_decidir_manda_sobre_serie_elegida` (`desempatado…` + `no se pudo crear el número al importar` → `numero_no_creado`) | pura | §4.8 a |
-| P21 | `test_sin_titulo_se_divide_segun_lo_que_falta` (los cuatro casos de la tabla, con nombres sintéticos) | pura | §4.8 b |
-| P22 | `test_por_tarea_agrupa_las_clases_de_g0b_y_suma_el_total` | pura | §4.8 c |
-| P23 | `test_salida_v2_sin_nombres_ni_rutas_aunque_lea_los_sin_titulo` — marcadores en `file_name` y `file_path` de pendientes «sin título»; ninguno en la salida | pg | §4.8 b, CA1 |
+| P21 | `test_sin_titulo_se_divide_segun_lo_que_falta` — `clase_sin_titulo` con rutas sintéticas para los cuatro casos de la tabla | pura | §4.8 b |
+| P22 | `test_por_tarea_agrupa_las_clases_de_g0b_y_suma_el_total` — `por_tarea(por_clase) -> dict` | pura | §4.8 c |
+| P23 | `test_salida_v2_sin_nombres_ni_rutas_aunque_lea_los_sin_titulo` — marcadores en el nombre y en las carpetas de `file_path` de pendientes «sin título»; ninguno ni en **stdout** ni en **stderr** | pg | §4.8 b, CA1 |
 
 **Interfaz que usan las pruebas** (funciones del script): `clasificar(meta, vigentes) -> str`, `veredicto_g0(*, ambiguos, no_evaluables, total, umbral_numero, umbral_porcentaje) -> str`, `porcentaje(a, total) -> str`, las constantes `PREFIJOS` (clave → prefijo) y `FRAGMENTOS`, `async medir(url, *, umbral_numero=100, umbral_porcentaje=15, _durante=None) -> dict` (`_durante` recibe la conexión dentro de la transacción; solo para pruebas), `_url_de_la_base()` (devuelve `zascarr.database.database_url`, la URL de la app), `async main_async(argv) -> int` y `main(argv) -> int`.
 
