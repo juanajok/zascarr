@@ -44,6 +44,7 @@ from zascarr.services.revision_carpetas import (
     RespuestaCarpetas,
     RevisionCarpetas,
     Suelto,
+    clave_de_grupo,
 )
 from zascarr.services.runtime_settings import RuntimeSettingsService
 from zascarr.services.sugerencia_carpeta import SugerenciaCarpeta, sugerencias_por_carpeta
@@ -133,6 +134,8 @@ def _card(f: File, por_carpeta: SugerenciaCarpeta | None = None) -> dict:
                      Path(f.file_name).suffix.lstrip(".").upper()) or "?"),
         "suggestion": _suggestion(f, por_carpeta),
         "puede_vincular": _puede_vincular(f),
+        # BL-ALTA1: la carpeta (grupo) del archivo, para «Buscar edición en las fuentes».
+        "clave_carpeta": clave_de_grupo(f.file_path),
         # U12: ausencia CONOCIDA (por la extensión, sin I/O): ni `<img>` ni petición ni bloque.
         "con_portada": puede_tener_portada(f.file_path,
                                            (f.metadata_ or {}).get("formato_contenido")),

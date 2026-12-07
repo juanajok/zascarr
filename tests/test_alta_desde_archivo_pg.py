@@ -176,9 +176,9 @@ class TestR3Candidatas:
     async def test_se_busca_con_el_titulo_del_archivo_y_las_candidatas_se_firman_para_ese_archivo(self, entorno):
         id_, r = await self._buscar_flash(entorno, res(MetadataSource.COMIC_VINE, "1", "Flash", 1987), "Beta 02 (1987).cbz")
         assert r.status_code == 200 and entorno.fuentes.llamadas == ["Beta"]
-        tokens = tokens_de(r.text)
-        assert tokens and f'name="archivo" value="{id_}"' in r.text
-        for token in tokens:
+        firmadas = tokens_de(r.text)
+        assert firmadas and f'name="archivo" value="{id_}"' in r.text
+        for token in firmadas:
             assert verificar_token_candidata(token, tokens.contexto_de_alcance(CARPETA, id_), SECRETO) is not None
             assert verificar_token_candidata(token, CARPETA, SECRETO) is None
 

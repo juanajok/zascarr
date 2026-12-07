@@ -129,6 +129,9 @@
     </details>
 
     <div class="pending-pie">
+      {#- BL-ALTA1: siempre, tenga o no sugerencia local. Abre el asistente con alcance «un archivo»; no consulta nada. -#}
+      <a class="btn ghost sm buscar-edicion" href="/ui/pendientes/carpetas/asistente?clave={{ c.clave_carpeta | urlencode }}&amp;archivo={{ c.file.id }}"
+         title="Busca la serie en las fuentes. No se crea ni se vincula nada hasta que lo confirmes.">Buscar edición en las fuentes<span class="sr">: «{{ c.file.file_name }}»</span></a>
       <details class="elegir-otra-serie">
         <summary>Elegir otra serie<span class="sr">: «{{ c.file.file_name }}»</span></summary>
         <label class="sr" for="q-{{ c.file.id }}">Serie de «{{ c.file.file_name }}»</label>
