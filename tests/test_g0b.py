@@ -177,7 +177,23 @@ async def test_boton_aplica_las_variantes_en_orden_y_respeta_el_presupuesto(g):
 
     propuesta, consultas = await bv.encontrar_edicion(
         "The Galaxy - Saga", 1990, None, ["gcd", "comic_vine"], a_la_primera, presupuesto=6)
-    assert propuesta == "gcd:100" and len(llamadas) == 1               # para en cuanto hay una coincidencia única
+    # Completa la ronda de la variante en las dos fuentes antes de proponer, y no sigue después.
+    assert propuesta == "gcd:100" and [f for f, _ in llamadas] == ["gcd", "comic_vine"]
+
+
+async def test_boton_se_abstiene_si_otra_fuente_trae_otra_edicion_compatible(g):
+    llamadas: list[str] = []
+
+    async def dos_ediciones(fuente, texto):
+        llamadas.append(fuente)
+        if fuente == "gcd":
+            return "ok", [("gcd:100", "The Galaxy - Saga", 1990)]
+        return "ok", [("comic_vine:555", "The Galaxy - Saga", 1991)]
+
+    propuesta, consultas = await bv.encontrar_edicion(
+        "The Galaxy - Saga", 1990, None, ["gcd", "comic_vine"], dos_ediciones, presupuesto=6)
+    assert propuesta is None
+    assert llamadas == ["gcd", "comic_vine"]                           # consultó la segunda dentro del presupuesto
 
 
 async def test_boton_no_repite_una_variante_igual_a_la_anterior(g):
