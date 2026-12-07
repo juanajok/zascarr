@@ -212,3 +212,31 @@ async def test_informe_publica_aciertos_recuperados_y_propuestas_sin_verificar(g
     salida.write_text(salida.read_text(encoding="utf-8").replace("no_lo_es", "es_la_edicion"), encoding="utf-8")
     with pytest.raises(g.TareaSinSellarError):
         g.informe_tarea(exp, "elegir_edicion", ruta, ruta_revision=salida)
+
+
+# ── G38: cobertura por fuente de cada estrategia junto al veredicto ────────────────────────────
+
+async def test_informe_muestra_la_cobertura_por_fuente_de_cada_estrategia(g, tmp_path):
+    from zascarr.services import boton_variantes as bv
+
+    exp, ruta = _expediente_con_indeterminados(g, tmp_path)
+    exp = g.sellar_tarea(exp, "elegir_edicion", ruta)
+
+    def estrategia(edicion, estados_gcd):
+        async def decidir(caso, foto):
+            consultas = [bv.Consulta("literal", "comic_vine", f"{MARCA} x", "ok", 2),
+                         bv.Consulta("literal", "gcd", f"{MARCA} x", estados_gcd, 0)]
+            return g.Propuesta(caso=caso, edicion=edicion if caso in ("e000", "e001") else None), consultas
+        return decidir
+
+    exp = await g.evaluar_tarea(exp, "elegir_edicion", "boton", estrategia(f"catalogo:{S_B}", "limite_de_cortesia"))
+    exp = await g.evaluar_tarea(exp, "elegir_edicion", "agente", estrategia(f"catalogo:{S_B}", "sin_resultados"))
+    informe = g.informe_tarea(exp, "elegir_edicion", ruta)
+    assert informe["cobertura"]["boton"] == {
+        "comic_vine": {"consultada_con_resultados": 6},
+        "gcd": {"no_consultada_con_exito": 6}}
+    assert informe["cobertura"]["agente"] == {
+        "comic_vine": {"consultada_con_resultados": 6},
+        "gcd": {"consultada_sin_coincidencia": 6}}
+    texto = json.dumps(informe, ensure_ascii=False)
+    assert MARCA not in texto and "e000" not in texto
