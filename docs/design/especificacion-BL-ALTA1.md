@@ -1,6 +1,6 @@
 # Especificación BL-ALTA1 — Buscar la edición en las fuentes desde «Por revisar»
 
-> **Estado:** **propuesta, pendiente de aprobación del PO** (2026-12-07). Las decisiones D1–D5 están en §7.
+> **Estado:** **aprobada por el PO el 2026-12-07**, con las propuestas de D1–D5 (§7).
 > **Origen:** petición del PO tras la prueba del alta por carpeta y la medición de avisos del 2026-12-06
 > ([BACKLOG](../BACKLOG.md), notas de cobertura y de BL-ASIS1).
 > **Código de referencia:** `main` en `3d79f9b3`.
@@ -176,7 +176,7 @@ como hoy**. «Elegir otra serie», «Vincular en su sitio» y «Organizar» de l
 | R8 archivo de otra carpeta o id no válido | `test_archivo_de_otra_carpeta_o_id_no_valido_avisa_sin_consultar` |
 | R8 un fallo de fuente no es «sin coincidencias» | `test_un_fallo_de_fuente_no_se_presenta_como_sin_coincidencias` |
 
-## 7. Decisiones del PO
+## 7. Decisiones del PO (aprobadas el 2026-12-07: las cinco propuestas)
 
 - **D1. Dónde se abre.** Propuesta: ampliar el asistente de carpetas con `archivo`, para no tener dos
   asistentes (R1–R7). Alternativa: una pantalla propia por archivo; duplica pasos y pruebas.
