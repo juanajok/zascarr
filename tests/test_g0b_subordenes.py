@@ -38,8 +38,10 @@ def g():
 S_A, S_B, S_C = (str(uuid4()) for _ in range(3))
 
 CATALOGO = [
-    {"series_id": S_A, "title": f"{MARCA} Galaxia", "start_year": 1987, "volume": 1, "publisher": "Zinco", "numeros": ["1", "2", "3"]},
-    {"series_id": S_B, "title": f"{MARCA} Galaxia", "start_year": 2011, "volume": 2, "publisher": "ECC", "numeros": ["1", "2", "7"]},
+    {"series_id": S_A, "title": f"{MARCA} Galaxia", "start_year": 1987, "volume": 1, "publisher": "Zinco", "numeros": ["1", "2", "3"],
+     "ids_externos": {"gcd": "111"}},
+    {"series_id": S_B, "title": f"{MARCA} Galaxia", "start_year": 2011, "volume": 2, "publisher": "ECC", "numeros": ["1", "2", "7"],
+     "ids_externos": {"gcd": "222", "comic_vine": "9222"}},
     {"series_id": S_C, "title": f"{MARCA} Otra Cosa", "start_year": 1990, "volume": None, "publisher": None, "numeros": ["1"]},
 ]
 
@@ -321,3 +323,59 @@ def test_congelar_no_necesita_el_boton_desplegado(g, monkeypatch):
         from zascarr.services import boton_variantes  # noqa: F401 — comprueba que la ausencia es real
     exp = g.congelar(_filas(n_elegir=2, n_encontrar=0, n_numero=0), CATALOGO, semilla=1300, fuentes=FUENTES)
     assert len(exp["tareas"]["elegir_edicion"]["muestra"]) == 2
+
+
+# ── G28–G31: «elegir edición» consulta siempre las fuentes (§4.1, ajuste del PO) ────────────────
+
+def _foto_elegir(g, anio=2011, candidatos=(S_A, S_B)):
+    filas = _filas(n_elegir=1, n_encontrar=0, n_numero=0)
+    filas[0]["meta"]["candidates"] = [_cand(s) for s in candidatos]
+    exp = g.congelar(filas, CATALOGO, semilla=1300, fuentes=FUENTES)
+    foto = dict(exp["tareas"]["elegir_edicion"]["foto"]["e000"])
+    foto["anio"] = anio
+    return foto
+
+
+def _fuentes_que_devuelven(respuestas):
+    llamadas = []
+
+    async def buscar_en(fuente, texto):
+        llamadas.append(fuente)
+        return ("ok", [(f"{fuente}:{i}", texto, a) for i, a in respuestas.get(fuente, [])]) if fuente in respuestas \
+            else ("sin_resultados", [])
+    return buscar_en, llamadas
+
+
+async def test_elegir_busca_fuera_si_ningun_candidato_encaja_y_propone_el_alta(g):
+    foto = _foto_elegir(g, anio=1999)                                 # ni 1987 ni 2011 encajan
+    buscar_en, llamadas = _fuentes_que_devuelven({"gcd": [("777", 1999)]})
+    p, consultas = await g.decidir_boton("e000", foto, "elegir_edicion", FUENTES, buscar_en)
+    assert llamadas, "con candidatos que no encajan, el botón debe buscar fuera"
+    assert p.edicion == "gcd:777" and p.motivo is None                # alta de una serie que no está en ZascArr
+    assert consultas
+
+
+async def test_elegir_con_un_candidato_se_abstiene_si_una_fuente_trae_otra_edicion(g):
+    foto = _foto_elegir(g, anio=2011)                                 # solo S_B encaja en local
+    buscar_en, llamadas = _fuentes_que_devuelven({"comic_vine": [("5555", 2011)]})  # otra edición, no enlazada
+    p, _ = await g.decidir_boton("e000", foto, "elegir_edicion", FUENTES, buscar_en)
+    assert llamadas
+    assert p.edicion is None and p.motivo == "fichas_de_varias_fuentes"
+    # Sin nada fuera, el único candidato local sí se propone.
+    buscar_en, _ = _fuentes_que_devuelven({})
+    p, _ = await g.decidir_boton("e000", foto, "elegir_edicion", FUENTES, buscar_en)
+    assert p.edicion == f"catalogo:{S_B}"
+
+
+async def test_elegir_traduce_la_ficha_al_catalogo_por_su_identificador(g):
+    foto = _foto_elegir(g, anio=2011)
+    buscar_en, _ = _fuentes_que_devuelven({"gcd": [("222", 2011)], "comic_vine": [("9222", 2011)]})  # ambas son S_B
+    p, _ = await g.decidir_boton("e000", foto, "elegir_edicion", FUENTES, buscar_en)
+    assert p.edicion == f"catalogo:{S_B}" and p.motivo is None
+
+
+def test_congelar_guarda_los_identificadores_externos_del_catalogo(g):
+    foto = _foto_elegir(g)
+    por_edicion = {c["edicion"]: c for c in foto["catalogo"]}
+    assert por_edicion[f"catalogo:{S_B}"]["ids_externos"] == {"comic_vine": "9222", "gcd": "222"}
+    assert por_edicion[f"catalogo:{S_A}"]["ids_externos"] == {"gcd": "111"}
