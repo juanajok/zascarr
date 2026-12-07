@@ -144,6 +144,16 @@ def clasificar(meta: object, vigentes: Mapping[str, object]) -> str:
     return f"no_ambiguo:{motivo}"
 
 
+def clase_sin_titulo(file_path: str) -> str:
+    """Esqueleto (revisión 2, §4.8 b)."""
+    raise NotImplementedError
+
+
+def por_tarea(por_clase: Mapping[str, int]) -> dict[str, int]:
+    """Esqueleto (revisión 2, §4.8 c)."""
+    raise NotImplementedError
+
+
 # ── Veredicto y porcentajes (funciones puras) ──────────────────────────────────────────────────
 
 def _cumple(a: int, total: int, umbral_numero: int, umbral_porcentaje: int) -> bool:
