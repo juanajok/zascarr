@@ -57,6 +57,32 @@ Antes de ejecutar **ninguna** de las dos estrategias, el PO deja registrada para
 - **Número.** Un par edición–número es correcto solo si (a) la **ficha** de la edición (o el catálogo) **acredita que ese número existe** en ella, y (b) **una pista del pendiente** (nombre, carpeta inmediata, ComicInfo guardado) **lo relaciona con el archivo**. La anotación registra esa pista (`pista_numero`). Un número que existe pero sin pista que lo una al archivo no es un acierto.
 - **«No está en ninguna fuente».** Solo se puede anotar si **todas las fuentes relevantes** para la tradición del caso **respondieron** a la búsqueda (no hubo límite de cortesía, fallo ni tope). Si una fuente relevante falló, la falta de resultados **no basta**: el caso se anota `indeterminable` hasta poder consultarla. La anotación registra qué fuentes se consultaron y su estado.
 
+### 3.2 Búsqueda de fichas antes del primer sello (A, decisión del PO del 2026-12-07)
+
+Antes de **sellar** una tarea, para los casos anotados `indeterminable`, la suborden `fichas` lista las fichas de **todas las fuentes activas**, con las mismas variantes de búsqueda que el botón (todas, sin el tope de presupuesto de la evaluación). Por cada caso:
+
+- **cada consulta** (variante, fuente) con su **estado** (`consultada_con_resultados`, `consultada_sin_coincidencia`, `no_consultada_con_exito`);
+- **cada ficha** encontrada: fuente e **identificador**, título, **año**, **editorial** y **enlace** a su ficha.
+
+**No recomienda ni ordena por parecido**: las fichas salen agrupadas por fuente y ordenadas por identificador, sin marcar ninguna. La lista es un fichero local (permisos 600), nunca en el repo. Con ella el PO decide:
+
+- anotar la edición (y sus equivalencias) **solo si hay evidencia**;
+- mantener `indeterminable` si una búsqueda incompleta o una ficha ambigua deja dudas;
+- `no_esta_en_fuentes` **solo** si respondieron todas las fuentes relevantes; una búsqueda sin coincidencias **por sí sola no acredita** esa conclusión.
+
+### 3.3 Revisión ciega de las propuestas sobre casos indeterminados (B, decisión del PO del 2026-12-07)
+
+Después de ejecutar **ambas** estrategias y **antes del informe**:
+
+1. Se reúnen las **propuestas concretas** de las dos estrategias sobre los casos que **siguen** anotados `indeterminable`.
+2. Cada par **caso–ficha** (con el número, en «identificar número») se presenta **una sola vez**, en **orden mezclado** (semilla fija) y **sin indicar quién lo propuso**. La suborden `revision-exportar` genera un CSV local con: par (identificador opaco), archivo, carpeta, ficha, título y año si se conocen, y enlace.
+3. El PO marca cada par: `es_la_edicion`, `no_lo_es` o `no_se_puede_saber`, y, si confirma, las **equivalencias verificadas**.
+4. `revision-sellar` valida el CSV y lo sella **aparte** (su propia huella): es el **acta de revisión**.
+5. **La anotación original no se toca.** El informe aplica el acta a **las dos estrategias por igual**: en esos casos, una propuesta es acierto **solo** si su ficha está confirmada (o es una equivalencia verificada); si es incorrecta o sigue sin poder verificarse, **cuenta como error** (criterio conservador).
+6. Si hay propuestas concretas sobre casos indeterminados y **no hay acta sellada**, el informe **no se emite**.
+
+La muestra, los denominadores y los umbrales de G0-b **no cambian**. El informe publica **cuántos aciertos se recuperaron** con la revisión ciega (por estrategia) y **cuántas propuestas quedaron sin verificar**.
+
 ## 4. Las dos estrategias
 
 Las dos se ejecutan sobre **los mismos casos**, con **las mismas fuentes encendidas**, **el mismo presupuesto de consultas** (≤ 6 por caso, contando cada combinación de consulta y fuente) y la cortesía compartida.
@@ -93,6 +119,8 @@ Por tarea, con `n` = casos evaluados:
 - **«Número por confirmar»** con la edición correcta: acierto de edición y abstención de número.
 - **Evidencia:** límite superior unilateral del 95 % (Clopper–Pearson) del error del agente < 10 %.
 
+**Casos indeterminados:** se puntúan con el acta de revisión ciega de §3.3; sin acta, el informe no se emite si alguna estrategia hizo propuestas concretas sobre ellos.
+
 **Veredicto por tarea, en este orden de precedencia:**
 
 1. **Evidencia primero.** Si el límite superior unilateral del 95 % del error del agente **no** queda por debajo del 10 %, la tarea es **inconclusa**, cualquiera que sea la mejora. (Con pocas propuestas no se puede afirmar nada, tampoco que el agente no aporte.)
@@ -122,6 +150,8 @@ El **agente** (§4.2) no es de esta historia: es la del agente, que se ejecuta a
 - Identificador de edición: `catalogo:<series_id>` o `<fuente>:<identificador>`.
 
 ### 6.2 Subórdenes de `g0b.py` (2026-12-07)
+
+Subórdenes añadidas por §3.2–3.3: **`fichas`** (Pi: consulta las fuentes; necesita el botón desplegado), **`revision-exportar`** y **`revision-sellar`** (equipo del PO).
 
 Todo el estado de una evaluación vive en **un expediente local** (`expediente.json`, nunca en el repo) más **un CSV de anotación por tarea**. Cada suborden lee y escribe ficheros que indica el operador (`-` = stdin/stdout), así que en la Pi no hace falta escribir nada fuera de lo que el operador decida (p. ej. un directorio temporal del contenedor que se borra al terminar).
 
@@ -154,6 +184,12 @@ Todo el estado de una evaluación vive en **un expediente local** (`expediente.j
 | G29 | `test_elegir_con_un_candidato_se_abstiene_si_una_fuente_trae_otra_edicion` | §4.1 |
 | G30 | `test_elegir_traduce_la_ficha_al_catalogo_por_su_identificador` | §4.1 |
 | G31 | `test_congelar_guarda_los_identificadores_externos_del_catalogo` | §6.2 |
+| G32 | `test_fichas_lista_todas_las_fuentes_con_estado_y_sin_recomendar` — solo casos `indeterminable`, todas las variantes y fuentes, estado por consulta, fichas agrupadas por fuente y ordenadas por identificador, sin campo de preferencia | §3.2 |
+| G33 | `test_revision_exportar_pares_unicos_mezclados_y_sin_estrategia` | §3.3 |
+| G34 | `test_revision_sellar_valida_veredictos_y_tiene_su_propia_huella` | §3.3 |
+| G35 | `test_informe_aplica_el_acta_a_las_dos_estrategias_y_no_toca_la_anotacion` — acierto recuperado con `es_la_edicion` o equivalencia verificada; `no_lo_es` y `no_se_puede_saber` son error; denominadores iguales | §3.3, §5 |
+| G36 | `test_informe_no_se_emite_sin_acta_si_hay_propuestas_sobre_indeterminados` | §3.3 |
+| G37 | `test_informe_publica_aciertos_recuperados_y_propuestas_sin_verificar` | §3.3 |
 
 **Efecto en la muestra ya congelada:** la foto del 2026-12-07 no lleva `ids_externos`, así que hay que **volver a congelar** (lectura en la Pi, autorización aparte). Con la misma semilla y la misma cola, las muestras salen iguales y el CSV de anotación sigue valiendo; si la cola hubiera cambiado, se informa con recuentos antes de seguir.
 
