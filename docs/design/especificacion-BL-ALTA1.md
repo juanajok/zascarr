@@ -55,7 +55,7 @@ sobre el umbral. En la prueba con dos carpetas, la serie hubo que darla de alta 
   la carpeta. Si el título leído no tiene ninguna letra, no se propone ninguna y la persona escribe.
 - Abrir **no consulta ninguna fuente**. Buscar es a petición, con el mismo ritmo de cortesía y los mismos
   estados por fuente que hoy.
-- Si el archivo ya no existe, está vinculado o ignorado, el asistente lo dice y ofrece volver a «Por revisar».
+- Si el archivo ya no existe, está vinculado o ignorado, o no es de esa carpeta, el asistente dice «Ese archivo ya no está pendiente.» y ofrece volver a «Por revisar»: la página de abrir responde 404 y los pasos con htmx pintan el aviso, sin consultar nada.
 - La búsqueda en las series propias («¿Ya la tienes en tu biblioteca?») y el alta a mano siguen disponibles.
 
 ### R3. Qué se enseña de cada candidata
@@ -76,11 +76,11 @@ Según el estado de la candidata en tu biblioteca:
 
 | Estado | Qué se ofrece |
 |---|---|
-| Mismo identificador externo en una serie tuya | «Ya tienes esta serie» con enlace a ella y **«Usar esta serie»** (R5); no se ofrece crear |
+| Mismo identificador externo en una serie tuya | «Ya tienes una serie con este identificador» (el texto de hoy) con enlace a ella y **«Usar esta serie»** (R5); no se ofrece crear |
 | Serie tuya parecida, sin ese identificador | Se listan; cada una con «Usar esta serie» (R5); y **«Añadir esta serie a tu biblioteca»**, con la decisión de duplicado de hoy |
 | Ninguna | **«Añadir esta serie a tu biblioteca»** |
 
-«Añadir esta serie a tu biblioteca» sigue el flujo de hoy: la tradición se **elige** (sin valor por defecto),
+**«Usar esta serie»** lleva a la misma pantalla de resultado que sigue a un alta (R5): no vincula nada. «Añadir esta serie a tu biblioteca» sigue el flujo de hoy: la tradición se **elige** (sin valor por defecto),
 vista previa del alta, confirmación. Confirmar **crea una fila de `series`** con su procedencia y nada más.
 
 ### R4. Tokens ligados al archivo
@@ -135,6 +135,7 @@ como hoy**. «Elegir otra serie», «Vincular en su sitio» y «Organizar» de l
 | Editorial y volumen de la candidata | `Editorial: {x}` y `Volumen {n}`, solo si constan |
 | Tras crear o elegir, número acreditado | `Revisar el vínculo de este archivo` |
 | Tras crear o elegir, número por confirmar | `La serie queda en tu biblioteca. El archivo sigue en «Por revisar»: falta confirmar su número.` |
+| Archivo que ya no está pendiente | `Ese archivo ya no está pendiente.` con enlace a «Por revisar» |
 | Garantía junto a la confirmación del alta | `Crear la serie no vincula ningún archivo.` (la de hoy) |
 
 ## 5. Datos que toca
