@@ -418,8 +418,14 @@ def _registro_a_stderr() -> None:
 def main(argv: list[str]) -> int:
     import asyncio
 
+    import structlog
+
+    anterior = structlog.get_config()
     _registro_a_stderr()
-    return asyncio.run(main_async(argv))
+    try:
+        return asyncio.run(main_async(argv))
+    finally:
+        structlog.configure(**anterior)
 
 
 if __name__ == "__main__":

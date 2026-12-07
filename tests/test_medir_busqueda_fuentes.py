@@ -311,6 +311,7 @@ def test_avisos_del_registro_van_a_stderr_y_stdout_es_solo_json(g, monkeypatch, 
     monkeypatch.setattr(g, "medir", medir_que_avisa)
     try:
         codigo = g.main([])
+        assert structlog.get_config() == configuracion
     finally:
         structlog.configure(**configuracion)
     salida = capsys.readouterr()
