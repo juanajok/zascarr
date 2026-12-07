@@ -1,0 +1,127 @@
+# Especificación BL-IA02 — G0-b: evaluar el agente frente a la búsqueda determinista, por tarea
+
+- **Historia:** #1300 (épica #1297), **redefinida**: sustituye al «corpus del AILab y baseline» de la tarjeta por la evaluación G0-b del diseño del agente.
+- **Estado:** borrador para aprobación del PO. **No se escribe código ni se anota nada hasta aprobarla.**
+- **Base:** `origin/main` (2026-12-07). Depende de BL-IA01 v2 (PR #1434, clasificador por tarea) y del diseño del agente (PR #1438, §4.1–4.2).
+- **Marco:** ADR 0031 (PR #1429). **Esta evaluación envía datos a un proveedor de IA** (en la fase del agente): necesita antes la **enmienda del ADR 0031 con dictamen de SecOps** (§7).
+
+## 1. Qué decide
+
+Si el agente «Investigar pendiente» merece activarse, **tarea por tarea**, con los umbrales que fijó el PO el 2026-12-07 (diseño #1438, §4.1):
+
+| Tarea | Mejora mínima del agente sobre el botón con variantes | Error máximo entre propuestas concretas |
+|---|---:|---:|
+| **Elegir edición** | +10 puntos de ediciones correctas | 5 % |
+| **Encontrar edición** | +15 puntos de ediciones correctas | 5 % |
+| **Identificar número** | +10 puntos de pares edición–número correctos | 5 % |
+
+Además, **evidencia suficiente**: el límite superior unilateral del 95 % (binomial exacto) del error del agente < 10 %, lo que exige **≥ 29 propuestas concretas** si no hay errores. Con menos, la tarea queda **inconclusa**.
+
+## 2. Población y muestras (fijadas antes de anotar y de ejecutar)
+
+La **foto** es la cola de la Pi clasificada con BL-IA01 v2 en una fecha fija (la de la aprobación). La medición del 2026-12-07 (`3d79f9b3`) dio:
+
+| Tarea | Población | Muestra |
+|---|---:|---|
+| Elegir edición (empate, bajo umbral, freno de volumen) | 92 | **Toda la población (92)** (decisión del PO, 2026-12-07) |
+| Encontrar edición (sin candidata) | 246 | **90**, aleatoria con semilla fija |
+| Identificar número (falta el número) | 225 | **90**, aleatoria con semilla fija |
+
+**Por qué 90.** Las propuestas concretas son solo una parte de los casos: el resto son abstenciones. Para tener **≥ 29 propuestas concretas con probabilidad ≥ 90 %** hacen falta 116 casos si el agente propone en el 30 %, 99 si en el 35 %, **86 si en el 40 %** y 68 si en el 50 %. 90 cubre una tasa de propuesta de ~39 % o más. En «elegir edición», con los 92, la probabilidad de llegar a 29 es del 58 % si la tasa es del 32 % y del 96 % si es del 40 %.
+
+- La lista de casos de cada muestra se fija con la semilla y se **congela** antes de anotar: un fichero local con los identificadores (nunca en el repo) y su **SHA-256 registrado en el informe**.
+- Si un pendiente de la muestra deja de serlo antes de evaluarlo (alguien lo vincula), se evalúa igual con la foto congelada.
+
+## 3. Verdad de referencia (anotación del PO, antes de ejecutar nada)
+
+Antes de ejecutar **ninguna** de las dos estrategias, el PO deja registrada para cada caso:
+
+| Campo | Valores |
+|---|---|
+| `edicion` | La edición correcta (serie del catálogo, o fuente + identificador de la ficha) · `indeterminable` (la evidencia disponible no permite determinarla) · `no_esta_en_fuentes` |
+| `numero` | El número correcto en esa edición · `indeterminable` · `no_aplica` (tareas de edición, si no se evalúa el número) |
+| `nota` | Libre, opcional, local |
+
+- **Herramienta:** un script exporta a un **CSV local** (en el equipo del PO o en la Pi, nunca en el repo) una fila por caso con lo que necesita quien anota: nombre del archivo, carpeta inmediata, candidatos guardados y enlaces a las fichas. El PO rellena las columnas y el script **valida** el formato.
+- **Congelación:** al terminar, se registra el **SHA-256 del CSV de anotaciones** en el informe. Un cambio posterior en las anotaciones invalida la evaluación de esa tarea.
+- **Ciega:** quien anota no ve el resultado de ninguna estrategia (todavía no existe).
+- **Coste:** 272 casos; a 2–3 min por caso, **9–14 horas** de anotación (§8).
+
+## 4. Las dos estrategias
+
+Las dos se ejecutan sobre **los mismos casos**, con **las mismas fuentes encendidas**, **el mismo presupuesto de consultas** (≤ 6 por caso, contando cada combinación de consulta y fuente) y la cortesía compartida.
+
+### 4.1 Botón con variantes (determinista)
+
+- **Elegir edición:** parte de los candidatos guardados; filtra con las pistas del nombre y de la carpeta (año, volumen, editorial si aparece) y, si hace falta, consulta las fuentes con el título normalizado. Propone solo si queda **exactamente una** edición compatible; si no, se abstiene.
+- **Encontrar edición:** consulta las fuentes con el título del nombre y con variantes por reglas, en este orden hasta agotar el presupuesto: (1) literal; (2) normalizado (`normalize_title`); (3) sin subtítulo (tras « - » o «:»); (4) sin año ni volumen; (5) con la carpeta inmediata como título si el nombre no lo aporta. Propone si hay **exactamente una** coincidencia exacta (criterio del enricher, año ±1).
+- **Identificar número:** sobre la serie de la sugerencia actual o la edición propuesta, extrae candidatos de número con reglas (prefijos «#», «nº», «Tomo», «Vol.», números sueltos, rangos) y propone solo si **uno** existe en esa edición (catálogo o fuente). Si no, «número por confirmar».
+
+### 4.2 Agente
+
+El diseño #1438 (§2–3), con su piloto: **≤ 2 llamadas al modelo** y **≤ 6 consultas** por investigación, búsqueda **mediada por el código**, número concreto **solo** con evidencia de que existe en esa edición, y validación de que solo cita identificadores recuperados. **La carpeta se queda en local.** Se ejecuta con el proveedor y la configuración que fije la enmienda del ADR 0031 (§7).
+
+### 4.3 Registro auditable
+
+Por cada caso y estrategia, un registro local (JSON por líneas, nunca en el repo) con: la propuesta (edición, número, o abstención y motivo), las consultas hechas con su fuente y **su estado**, distinguiendo **«consultada, sin coincidencia»** de **«no consultada con éxito»** (cortesía, fallo, tope), y el coste estimado del agente. Al repo solo van los **agregados**.
+
+## 5. Medidas y decisión
+
+Por tarea, con `n` = casos evaluados:
+
+- **Acierto** = propuestas concretas que coinciden con la anotación. Para «identificar número», el acierto es el **par** edición–número.
+- **Mejora** = (aciertos del agente − aciertos del botón) / `n`, en puntos. **Las abstenciones cuentan en `n`.**
+- **Error** = propuestas concretas incorrectas / propuestas concretas. **Una propuesta concreta sobre un caso anotado `indeterminable` o `no_esta_en_fuentes` cuenta como error** («propuesta sin respaldo»).
+- **«Número por confirmar»** con la edición correcta: acierto de edición y abstención de número.
+- **Evidencia:** límite superior unilateral del 95 % (Clopper–Pearson) del error del agente < 10 %.
+
+**Veredicto por tarea:**
+
+- **aprobada** — mejora ≥ umbral, error ≤ 5 % **y** evidencia suficiente;
+- **rechazada** — mejora < umbral **o** error > 5 % con evidencia suficiente para afirmarlo;
+- **inconclusa** — no hay evidencia suficiente (p. ej. < 29 propuestas concretas sin errores).
+
+Se informa también, sin peso en la decisión: abstenciones de cada estrategia, aciertos en los casos `no_esta_en_fuentes` (abstenerse es acertar), consultas usadas, estados de las fuentes, tiempo y coste por investigación.
+
+## 6. Qué entrega esta historia
+
+1. `scripts/medicion/g0b_muestra.py` — congela las muestras (semilla, foto, SHA-256).
+2. `scripts/medicion/g0b_anotar.py` — exporta el CSV de anotación y lo valida.
+3. `services/` o `scripts/medicion/` — el **botón con variantes** (§4.1), determinista y sin IA, reutilizable después como botón real si G0-b lo justifica.
+4. `scripts/medicion/g0b_evaluar.py` — ejecuta una estrategia sobre una muestra congelada y escribe el registro local (§4.3).
+5. `scripts/medicion/g0b_informe.py` — calcula las medidas y el veredicto (§5) y emite el JSON de agregados.
+6. El informe `docs/design/ia-g0b-AAAA-MM-DD.md`, solo con agregados.
+
+El **agente** (§4.2) no es de esta historia: es la del agente, que se ejecuta aquí como estrategia una vez aprobada la enmienda del ADR.
+
+## 7. Requisitos previos y orden
+
+1. Aprobar esta especificación.
+2. Congelar las muestras y **anotar** (PO).
+3. Implementar y ejecutar el **botón con variantes** (sin IA): ya da resultados útiles por sí solo.
+4. **Enmienda del ADR 0031** con dictamen de SecOps (búsqueda mediada, presupuesto por investigación, datos que salen, G0-b) y **prototipo del agente**.
+5. Ejecutar el agente sobre las mismas muestras, calcular y publicar el veredicto por tarea.
+
+## 8. Pruebas (de la herramienta de evaluación)
+
+| # | Prueba | Criterio |
+|---|---|---|
+| G1 | `test_muestra_reproducible_con_semilla_y_toda_la_poblacion_en_elegir_edicion` | §2 |
+| G2 | `test_anotacion_rechaza_valores_fuera_del_contrato` | §3 |
+| G3 | `test_hash_de_anotaciones_cambia_si_cambia_una_fila` | §3 |
+| G4 | `test_boton_propone_solo_con_una_edicion_compatible` | §4.1 |
+| G5 | `test_boton_aplica_las_variantes_en_orden_y_respeta_el_presupuesto` | §4.1, §4 |
+| G6 | `test_numero_solo_si_existe_en_la_edicion` | §4.1 |
+| G7 | `test_registro_distingue_sin_coincidencia_de_no_consultada` | §4.3 |
+| G8 | `test_mejora_cuenta_abstenciones_en_el_denominador` | §5 |
+| G9 | `test_propuesta_sobre_indeterminable_cuenta_como_error` | §5 |
+| G10 | `test_clopper_pearson_29_sin_errores_queda_bajo_el_10` | §5 |
+| G11 | `test_veredicto_aprobada_rechazada_e_inconclusa` | §5 |
+| G12 | `test_informe_solo_agregados` (marcadores en nombres, rutas y títulos; ninguno en la salida) | §4.3, §6 |
+
+## 9. Puntos que decide el PO
+
+1. **Tamaño de las muestras de 90** para «encontrar edición» e «identificar número» (supone una tasa de propuesta de ~39 % o más; con 120 se cubriría el 30 %, a costa de más anotación).
+2. **Esfuerzo de anotación:** 272 casos, 9–14 horas. Alternativa: anotar por tandas, empezando por «elegir edición» (92), y fijar la semilla de las otras dos desde ya.
+3. **Dónde vive el CSV de anotaciones:** en tu equipo (recomendado) o en la Pi; nunca en el repo.
+4. **Incluir o no el botón literal** (v1) como referencia informativa. Recomiendo no incluirlo: la decisión compara con el botón con variantes y el literal ya se midió en el dimensionado.
