@@ -1,10 +1,10 @@
 # Especificación BL-IA03 — Agente «Investigar pendiente» (servicio, sin pantalla en «Por revisar»)
 
 - **Historia:** BL-IA03 (épica #1297; tarjeta por crear). Es la historia del agente prevista en BL-IA02 §4.2 y §6.
-- **Estado:** **aprobada por el PO** el 2026-12-07 (D1, D2 y D4–D6 tal como se propusieron; D3 y D7 cambiadas por el PO, §11). **Pendiente del dictamen de SecOps sobre su SHA final** (ADR 0032, estado y §7): no se programa nada hasta tenerlo.
+- **Estado:** **aprobada por el PO** el 2026-12-07 (D1, D2 y D4–D6 tal como se propusieron; D3 y D7 cambiadas por el PO, §11). SecOps dictaminó `e3d2fbf9` **apto con condiciones** (R1–R7, incorporadas; R3 y R7 decididas por el PO). **Pendiente del dictamen sobre el SHA final**: no se programa nada hasta tenerlo.
 - **Base:** `origin/main` `ca2e5a98` (ADR 0032 fusionado, dictamen de SecOps sobre `b82cfd9a`).
 - **Marco:** [ADR 0031](../adr/0031-asistente-ia-opcional.md) (en vigor salvo lo que enmienda el 0032) y [ADR 0032](../adr/0032-agente-investigar-pendiente.md). Diseño: `docs/design/diseno-agente-investigar-pendiente.md` (PR #1438). Evaluación: [BL-IA02](especificacion-BL-IA02.md).
-- **Observaciones de SecOps incorporadas:** O1 (§6.3), O2 (§6.1) y O3 (§4.2).
+- **Observaciones de SecOps incorporadas:** O1 (§6.3), O2 (§6.1) y O3 (§4.2) del ADR 0032; R1 (§6.1), R2 y R3 (§3), R4 (§4.2), R5 (§5), R6 (§7) y R7 (§8) del dictamen sobre `e3d2fbf9`.
 
 ## 1. Qué entrega y qué no
 
@@ -70,10 +70,11 @@ Tarjeta nueva en Ajustes. Toca `web/ajustes.py`, así que **CLAUDE.md §5.8**: n
 | `ia_api_key` | secreto (`SECRET_FIELDS`): nunca vuelve al navegador ni a logs; **se borra si cambia el origen** (esquema, host normalizado, puerto efectivo) | vacío |
 | `ia_modelo` | texto ≤ 100, `[A-Za-z0-9._:/-]` | vacío |
 | `ia_modo_coste` | `por_uso` o `cuota_fija` | `por_uso` |
-| `ia_tarifa_entrada_eur_mtok`, `ia_tarifa_salida_eur_mtok` | decimal ≥ 0, ≤ 1000; **obligatorias** en `por_uso`, con la fecha en que se fijaron | vacío ⇒ la función no se ofrece (A1) |
+| `ia_tarifa_entrada_eur_mtok`, `ia_tarifa_salida_eur_mtok` | decimal **> 0**, ≤ 1000; **obligatorias** en `por_uso`, con la fecha en que se fijaron. Una tarifa 0 se rechaza: el presupuesto dejaría de limitar (A1, C7). Un proveedor gratuito o local se configura en `cuota_fija` (R2) | vacío ⇒ la función no se ofrece (A1) |
 | `ia_presupuesto_mensual_eur` | decimal > 0, ≤ 1000 | **5** |
 | `ia_peticiones_mes` | entero 1–100 000, solo en `cuota_fija` | vacío |
 
+- **Contraseña actual** (R3, decisión del PO): con `auth_mode` distinto de `none`, **activar** la IA, **cambiar `ia_base_url`** y **guardar `ia_api_key`** exigen la contraseña actual (`services/reautenticacion.py`). Apagarla no la exige. Sin contraseña configurada no se puede pedir, y Ajustes lo dice junto a la tarjeta.
 - Sin proveedor, modelo, clave o tarifas válidas, la función **no se ofrece**: `investigar` devuelve `no_disponible` sin tráfico.
 - Ningún proveedor viene preconfigurado, y DeepSeek no aparece en la interfaz.
 - Textos visibles: el aviso literal del punto 4 del 0031, el del presupuesto del punto 11 («no es una garantía del importe facturado… fija también un límite en tu proveedor») y, con `http://`, el aviso de datos sin cifrar. El nombre de la tarjeta lo fija antes el glosario (§11, D5).
@@ -118,9 +119,10 @@ Solo estos campos, en este orden. Un campo que el saneado no puede dejar limpio 
 | | `anio` | entero | 1800–2100 |
 | | `volumen` | entero | 0–999 |
 | | `numeros` (solo en `identificar_numero`) | lista de texto | ≤ 500 elementos de ≤ 16 caracteres; el que no cumple se omite |
-| `consultas_hechas[]` | `texto`, `fuente`, `estado`, `resultados` | texto ≤ 100 / enum / enum / entero 0–50 | solo consultas **que no derivan de la carpeta** (§4.3) |
+| `consultas_hechas[]` | `texto`, `fuente`, `estado`, `resultados` | texto **saneado** ≤ 100 / enum / enum / entero 0–50 | solo consultas **que no derivan de la carpeta** (§4.3) |
 | `presupuesto` | `consultas_restantes` | entero | 0–6 |
 
+- **Campos de control** (R4): `tarea`, `presupuesto.consultas_restantes` y `consultas_hechas` no son datos del pendiente ni de las fichas, sino del propio recorrido. 0032 §3.2 no los enumera; esta especificación los declara aquí como **campos de control permitidos**, con tipo y tope, y no salen otros. El texto de `consultas_hechas` deriva del nombre del archivo (variantes 1–4) o del modelo, nunca de la carpeta (§4.3), y pasa por el mismo saneado que el nombre.
 - **Número de elementos:** como mucho **40 fichas** y **20 series del catálogo** por mensaje.
 - **Hoy** `buscar_en` no da `anio_fin`, `volumen` ni `numeros_declarados` (`DiscoveryResult`): esos campos irán vacíos hasta que un cliente los aporte, sin cambiar esta lista.
 - **Tamaño máximo:** 32 768 bytes UTF-8 del cuerpo completo. Si se pasa, primero se recortan los `numeros` (por el final) y después las fichas, empezando por la última según el orden de la fuente. Si aun así no cabe, **no se llama** y el resultado es `parcial` con el motivo `mensaje_demasiado_grande`.
@@ -141,6 +143,7 @@ Cumple C2, C6 y C8 del 0031:
 - Va sin redirecciones, con `trust_env=False`, **45 s** como máximo por petición y **64 KiB** de respuesta como máximo.
 - La clave va solo en la cabecera `Authorization: Bearer`.
 - Hay un semáforo de **1** petición simultánea.
+- **Sin reintentos automáticos** (R5): ni el cliente ni `httpx` reintentan. Cada petición HTTP al proveedor es **una llamada** de las 2, con su propia reserva (§7).
 - De un error solo se registran el tipo y el código; ni el cuerpo ni el texto de la excepción.
 - El log de cada llamada lleva solo: función, host (sin ruta ni query), duración, tokens de entrada y de salida y resultado.
 
@@ -151,6 +154,8 @@ Reutiliza `httpx`, ya presente: **ninguna dependencia nueva**.
 ### 6.1 Recorrido y presupuesto
 
 1. **Cerrojo de instalación.** `pg_try_advisory_lock` con una clave fija. Si ya hay otra investigación, el resultado es `no_disponible` con el motivo `otra_investigacion_en_curso`, sin tráfico. Se usa Postgres y no `asyncio.Lock` porque la evaluación G0-b corre en **otro proceso** del mismo contenedor (§8).
+   - **Liberación garantizada** (R1): el cerrojo vive en una **conexión dedicada** (no la de la sesión de la petición ni la del pool compartido), se toma **fuera** del `asyncio.timeout` del paso 2 y se libera con `pg_advisory_unlock` en un `finally`, también tras cancelación, plazo vencido o excepción.
+   - Si el `unlock` falla, la conexión se **invalida y se cierra** en vez de volver al pool: al cerrarse la sesión, Postgres suelta el cerrojo.
 2. **Plazo.** Toda la investigación corre dentro de `asyncio.timeout(120)`. Al vencer, se cancela lo pendiente y el resultado es `parcial`.
 3. **Búsqueda inicial del código.** Usa las variantes del botón (`boton_variantes`) **en las fuentes activas** de las cuatro, sin pasar de `K` pares (decisión D1; propuesta `K = 4`, es decir, la primera ronda). Con los resultados, aplica la equivalencia con el catálogo por `ids_externos`.
 4. **¿Hace falta el modelo?** (decisión D3 del PO). **No se llama** al modelo solo si se cumplen **las tres** condiciones:
@@ -246,7 +251,7 @@ Una ficha recuperada pero **recortada** por el tope de 32 KiB no se envió, y ci
   - coste = entrada × tarifa de entrada + salida × tarifa de salida, en euros, redondeado hacia arriba al céntimo de céntimo.
 - **Reserva:** se reserva antes de llamar. Si la reserva no cabe en el presupuesto del mes, **no se llama** y el motivo es `presupuesto_mensual`.
 - **Ajuste tras la respuesta:**
-  - si la respuesta trae `usage`, el coste se ajusta al real;
+  - si la respuesta trae `usage`, el coste se ajusta al real. Si el real **supera la reserva**, se apunta el real aunque pase del tope mensual o del de la ejecución, y la función se **detiene** hasta el mes siguiente; en G0-b, la ejecución para con el código 75 (R6);
   - si no lo trae, o si la llamada falla, vence el plazo o se cancela, **se queda la reserva entera**: un resultado desconocido cuenta como gastado.
 - **`cuota_fija`:** cada llamada reserva **1 petición** del tope mensual.
 - **Mes:** el mes natural en la zona horaria del servidor. Al acabarse el presupuesto, la función se detiene hasta el mes siguiente y Ajustes lo dice.
@@ -265,6 +270,7 @@ Una ficha recuperada pero **recortada** por el tope de 32 KiB no se envió, y ci
   - Esta decisión aprueba **el diseño**, no la ejecución en la Pi: cada ejecución necesita autorización aparte.
 - **Recorrido secuencial.** Una ejecución evalúa **una tarea sellada**, caso tras caso y **nunca en paralelo**. Cada caso pasa por el mismo **cerrojo** de §6.1, la misma **activación** de Ajustes, el mismo **saneado** y constructor del mensaje, el mismo **cliente** y la misma **reserva**. Si el cerrojo está ocupado (otra investigación en la instalación), la ejecución **se detiene** con el código 75: el caso no se anota como abstención, porque eso falsearía la medida.
 - Registro local, como en BL-IA02 §4.3, con además: llamadas, coste reservado y el motivo del agente. Nunca guarda el texto enviado ni la respuesta. El informe publica el **gasto total reservado** de cada ejecución.
+- **Cortesía entre procesos** (R7, riesgo declarado por decisión del PO): la cortesía compartida es **por proceso** (CLAUDE.md §4). La evaluación lleva la suya por fuente, en su propio proceso, y no se coordina con la de la app. En el peor caso, si la app consulta la misma fuente a la vez, el espaciado efectivo hacia esa fuente baja a la mitad. Se acepta porque la evaluación es secuencial, acotada a ≤ 6 pares por caso y autorizada ejecución a ejecución. No se pausa la app.
 - **Duración:** 272 casos × ≤ 120 s, es decir, **≤ 9 h** en el peor caso. Se ejecuta por tareas, ya selladas, y con autorización aparte para cada ejecución en la Pi.
 
 ## 9. Pruebas
@@ -300,6 +306,12 @@ Las 11 pruebas mínimas de 0032 §7 (I1–I11), con su número entre paréntesis
 | I25 | `test_g0b_agente_usa_investigar_y_sale_69_si_no_esta_activado` | §8 |
 | I26 | `test_g0b_reserva_en_ia_gasto_con_tope_mensual_y_por_ejecucion_y_solo_escribe_el_libro` — Postgres real: tras evaluar, la única tabla con cambios es `ia_gasto`; superar cualquiera de los dos topes detiene antes de llamar, sale con 75 y no guarda propuestas; reiniciar conserva el gasto | §8 |
 | I29 | `test_g0b_secuencial_con_el_cerrojo_de_produccion_y_parada_si_esta_ocupado` | §8 |
+| I30 | `test_cerrojo_se_libera_tras_cancelacion_plazo_y_excepcion_y_se_invalida_la_conexion_si_falla_el_unlock` — Postgres real (R1) | §6.1 |
+| I31 | `test_tarifa_cero_se_rechaza_en_por_uso` (R2) | §3 |
+| I32 | `test_sin_reintentos_cada_peticion_es_una_llamada_con_su_reserva` (R5) | §5, §7 |
+| I33 | `test_usage_mayor_que_la_reserva_se_apunta_y_detiene_la_funcion` (R6) | §7 |
+| I35 | `test_activar_cambiar_direccion_o_guardar_clave_exigen_la_contrasena_actual_con_auth_mode` (R3) | §3 |
+| I34 | `test_consultas_hechas_se_sanean_y_los_campos_de_control_son_los_declarados` (R4) | §4.2 |
 | I27 | `test_migracion_0054_sube_y_baja` (Postgres real) | §7 |
 | I28 | `test_explicacion_del_modelo_se_guarda_como_texto_plano_acotado` | §6.4 |
 
@@ -309,10 +321,10 @@ Todas usan un **proveedor simulado** (`httpx.MockTransport` o un servidor TLS lo
 
 Cada PR toca el cliente, el saneado, la lista, la validación o los topes, así que espera **su** dictamen de SecOps sobre el SHA final (0032 §7). Las de Ajustes se rigen además por CLAUDE.md §5.8.
 
-1. **C + D**: saneado y constructor del mensaje (I1, I9, I12, I13 y I24). Sin red.
-2. **B + A**: cliente y Ajustes (I19–I23). Hasta aquí, nada llama al proveedor fuera de las pruebas.
-3. **E**: coste y migración (I8 e I27).
-4. **F**: la investigación (I2–I7, I10, I11 e I14–I18).
+1. **C + D**: saneado y constructor del mensaje (I1, I9, I12, I13, I24 e I34). Sin red.
+2. **B + A**: cliente y Ajustes (I19–I23, I31, I32 e I35). Hasta aquí, nada llama al proveedor fuera de las pruebas.
+3. **E**: coste y migración (I8, I27 e I33).
+4. **F**: la investigación (I2–I7, I10, I11, I14–I18 e I30).
 5. **G**: G0-b (I25, I26 e I29).
 
 **Primer envío real al proveedor:** solo después de la PR 5 fusionada, con la IA activada por el PO en la Pi y con autorización expresa de la ejecución de G0-b.
