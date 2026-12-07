@@ -5,6 +5,7 @@ Falla cerrado: ante cualquier duda o error, el campo se omite (`None`), nunca sa
 """
 from __future__ import annotations
 
+import contextlib
 import ipaddress
 import re
 import socket
@@ -21,7 +22,7 @@ _CAMPOS_RUTA = ("library_path", "library_roots", "host_library_roots", "host_lib
                 "downloads_path", "host_downloads_dir", "transmission_download_dir",
                 "amule_incoming_dir", "host_amule_incoming_dir", "export_path", "host_export_dir",
                 "covers_cache_path", "lector_cache_path", "log_dir", "disk_paths")
-#: Campos con URL cuyo host es de la instalación (las fuentes integradas tienen URL fijas y no entran).
+#: Campos con URL cuyo host es de la instalación (las fuentes integradas, de URL fija, no entran).
 _CAMPOS_URL = ("transmission_url", "amule_url", "prowlarr_url", "forum_url", "base_url",
                "webhook_url", "blog_feed_url", "ia_base_url")
 _CAMPOS_USUARIO = ("transmission_username", "forum_username", "auth_username", "amule_username")
@@ -80,10 +81,8 @@ def valores_de_la_instalacion(settings: Any = None) -> frozenset[str]:
         valor = getattr(settings, campo, None)
         if valor:
             valores.add(str(valor))
-    try:
+    with contextlib.suppress(OSError):
         valores.add(socket.gethostname())
-    except OSError:
-        pass
     return frozenset(v.strip() for v in valores if len(v.strip()) >= _MIN_VALOR)
 
 
@@ -92,7 +91,7 @@ def _patron_valor(valor: str) -> re.Pattern[str]:
 
 
 def contiene_valor_de_la_instalacion(texto: str, valores: frozenset[str]) -> bool:
-    """¿Contiene el texto (por palabra completa, sin distinguir mayúsculas) un valor de la instalación?"""
+    """¿Contiene el texto un valor de la instalación (palabra completa, sin mayúsculas)?"""
     return any(_patron_valor(v).search(texto) for v in valores)
 
 
