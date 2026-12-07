@@ -109,6 +109,8 @@ Con `archivo`, **todo se calcula con ese archivo solo**: la consulta (R2), las s
 candidata (título, año, volumen, calificadores) y la revisión de vinculación (lista, página, resumen). La
 carpeta aporta su contexto (su título y su año), no el resto de sus archivos.
 
+Con alcance «un archivo» **no hay borradores** (no se ofrecen «Guardar borrador» ni «Guardar y salir»): lo que se revisa es un solo archivo. Los enlaces de vuelta apuntan a «Por revisar». La respuesta de la API (`POST /api/revision/descubrir`) **no cambia**: la editorial, el volumen y el nombre del archivo son solo para la pantalla.
+
 La revisión incluye el selector «Formato de los números» de BL-ASIS1. Vincular conserva nombre y carpeta; no
 se mueve ni se renombra nada.
 
