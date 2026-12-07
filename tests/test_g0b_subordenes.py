@@ -76,8 +76,9 @@ def test_congelar_escribe_muestras_fotos_y_huellas_desde_la_cola(g):
     assert [len(tareas[t]["muestra"]) for t in g.TAREAS] == [3, 90, 90]
     assert exp["semilla"] == 1300 and exp["fuentes"] == FUENTES
     foto = tareas["elegir_edicion"]["foto"]["e000"]
-    for clave in ("ruta", "nombre", "carpeta", "notes", "candidates", "titulo", "anio", "numeros_extraidos", "catalogo"):
+    for clave in ("ruta", "nombre", "carpeta", "notes", "candidates", "titulo", "anio", "catalogo"):
         assert clave in foto
+    assert "numeros_extraidos" not in foto                              # se calculan al evaluar (§6.2)
     assert {c["edicion"] for c in foto["catalogo"]} >= {f"catalogo:{S_A}", f"catalogo:{S_B}"}
     assert all(len(tareas[t]["huella_foto"]) == 64 for t in g.TAREAS)
     assert tareas["elegir_edicion"]["huella_anotacion"] is None
@@ -308,3 +309,15 @@ async def test_leer_cola_en_solo_lectura_y_por_tarea(g):
             await c.execute(text("DELETE FROM files WHERE id = ANY(CAST(:ids AS uuid[]))"), {"ids": [fid_a, fid_b]})
             await c.execute(text("DELETE FROM series WHERE id = :i"), {"i": sid})
         await motor.dispose()
+
+
+def test_congelar_no_necesita_el_boton_desplegado(g, monkeypatch):
+    """En la Pi aún no está desplegado `services/boton_variantes.py`: congelar no debe importarlo."""
+    import zascarr.services
+
+    monkeypatch.setitem(sys.modules, "zascarr.services.boton_variantes", None)   # import → ImportError
+    monkeypatch.delattr(zascarr.services, "boton_variantes", raising=False)
+    with pytest.raises(ImportError):
+        from zascarr.services import boton_variantes  # noqa: F401 — comprueba que la ausencia es real
+    exp = g.congelar(_filas(n_elegir=2, n_encontrar=0, n_numero=0), CATALOGO, semilla=1300, fuentes=FUENTES)
+    assert len(exp["tareas"]["elegir_edicion"]["muestra"]) == 2
