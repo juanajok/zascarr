@@ -59,6 +59,7 @@ class Propuesta:
     caso: str
     edicion: str | None = None      # None = abstención
     numero: str | None = None       # None = «número por confirmar»
+    motivo: str | None = None       # por qué se abstiene el botón (§6.2)
 
 
 @dataclass(frozen=True)
@@ -306,3 +307,57 @@ def informe(*, tarea: str, anotaciones: Mapping[str, Anotacion], boton: Mapping[
         "huellas": {k: v for k, v in huellas.items() if isinstance(v, str) and _HUELLA.match(v)},
         **{k: v for k, v in (extra or {}).items() if k in _EXTRA_PERMITIDO},
     }
+
+
+# ── Subórdenes (§6.2) — esqueleto para las pruebas en rojo ───────────────────────────────────────
+
+class AnotacionInvalidaError(Exception):
+    pass
+
+
+class PropuestasAlteradasError(Exception):
+    pass
+
+
+def huella_de(objeto):
+    raise NotImplementedError
+
+
+def congelar(filas, catalogo, *, semilla, fuentes):
+    raise NotImplementedError
+
+
+def guardar_expediente(expediente, ruta):
+    raise NotImplementedError
+
+
+def cargar_expediente(ruta):
+    raise NotImplementedError
+
+
+def exportar(expediente, tarea, ruta):
+    raise NotImplementedError
+
+
+def sellar_tarea(expediente, tarea, ruta):
+    raise NotImplementedError
+
+
+async def evaluar_tarea(expediente, tarea, estrategia, decidir):
+    raise NotImplementedError
+
+
+async def decidir_boton(caso, foto, tarea, fuentes, buscar_en):
+    raise NotImplementedError
+
+
+def informe_tarea(expediente, tarea, ruta, umbral_mejora_pp=None):
+    raise NotImplementedError
+
+
+async def leer_cola(url):
+    raise NotImplementedError
+
+
+def main(argv=None):
+    raise NotImplementedError

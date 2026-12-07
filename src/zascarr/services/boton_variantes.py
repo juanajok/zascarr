@@ -35,6 +35,7 @@ class Consulta:
     texto: str
     estado: str
     resultados: int
+    coincidencias: tuple[str, ...] = ()
 
 
 # ── Elegir edición entre candidatos ─────────────────────────────────────────────────────────────
@@ -139,3 +140,8 @@ def identificar_numero(candidatos_numero: Sequence[str],
     existentes = {_norma_numero(n) for n in numeros_de_la_edicion}
     validos = {_norma_numero(n) for n in candidatos_numero} & existentes
     return validos.pop() if len(validos) == 1 else None
+
+
+def motivo_abstencion(consultas: Sequence[Consulta]) -> str | None:
+    """Esqueleto (§6.2)."""
+    raise NotImplementedError
