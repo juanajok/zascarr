@@ -185,8 +185,21 @@ def test_ejecucion_empaquetada_por_stdin_igual_que_desde_el_repo(g):
     for salida in (por_stdin, desde_repo):
         assert "u_marcador" not in salida.stdout + salida.stderr and "c_marcador" not in salida.stdout + salida.stderr
     # El empaquetador solo acepta nombres de módulo de scripts/medicion.
-    for malo in ("../src/zascarr/config", "medir-ambiguedad", "no_existe_xyz"):
+    for malo in ("../src/zascarr/config", "medir-ambiguedad", "no_existe_xyz", "0abc"):
         assert _correr([str(MEDICION / "empaquetar.py"), malo]).returncode != 0
+
+
+def test_empaquetar_acepta_nombres_con_digitos(tmp_path):
+    """Un módulo como `g0b` (BL-IA02) es un nombre válido aunque lleve un dígito."""
+    import shutil
+
+    copia = tmp_path / "medicion"
+    copia.mkdir()
+    shutil.copy(MEDICION / "empaquetar.py", copia / "empaquetar.py")
+    (copia / "mod2b.py").write_text("def main(argv):\n    return 0\n", encoding="utf-8")
+    resultado = _correr([str(copia / "empaquetar.py"), "mod2b"])
+    assert resultado.returncode == 0, resultado.stderr
+    assert "mod2b" in resultado.stdout
 
 
 def test_parametros_invalidos_salen_con_codigo_64(g, capsys):

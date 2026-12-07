@@ -93,7 +93,7 @@ Mismo umbral D-6 que BL-IA01, sobre la cola completa (`total` de BL-IA01): ≥ `
     | ssh pi@… docker exec -i zascarr-orquestador python - --muestra 100 --semilla 1299
   ```
 
-  Desde el repositorio, el script importa `medir_ambiguedad_cola` de su propio directorio. El empaquetador no lee nada fuera de `scripts/medicion/` y solo acepta nombres de módulo (`[a-z_]+`).
+  Desde el repositorio, el script importa `medir_ambiguedad_cola` de su propio directorio. El empaquetador no lee nada fuera de `scripts/medicion/` y solo acepta nombres de módulo (`[a-z_][a-z0-9_]*`: minúsculas, dígitos y guion bajo, sin empezar por dígito; corregido el 2026-12-07 porque `g0b` de BL-IA02 lleva un dígito).
 - **Salida (stdout):** un único JSON `version_esquema: 1` con la fecha, el SHA desplegado, `alembic`, `garantias` de la fase 1, la semilla y `n`, `|Q|` y `total` de la cola, las fuentes encendidas, los recuentos de §3.5, las proporciones con intervalos, las estimaciones, el umbral y `veredicto_g0b`. **Solo agregados:** ni nombres, ni carpetas, ni títulos buscados, ni resultados de las fuentes, ni identificadores.
 - **Errores:** los de BL-IA01 (códigos 2, 3 y 64, sin credenciales ni texto de excepciones); `--muestra < 1` o `--tope-minutos < 1` → código 64. Que ninguna fuente esté encendida **no es un error**: todo sale `no_evaluable` y el veredicto lo refleja.
 - **Logs:** las fuentes registran lo de siempre (structlog, sin datos sensibles, §5.4); el script no añade logs con títulos. **Los avisos del registro van a stderr; stdout lleva solo el JSON** (añadido tras la ejecución en la Pi del 2026-12-06, en la que los avisos de Tebeosfera salieron mezclados con el resultado). `main` configura structlog para escribir en stderr antes de medir.

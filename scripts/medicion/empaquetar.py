@@ -8,7 +8,7 @@ partir de su texto (`compile` + `exec`) y llama al `main` del último, con los a
     python3 scripts/medicion/empaquetar.py medir_ambiguedad_cola medir_busqueda_fuentes \\
         | ssh pi@… docker exec -i zascarr-orquestador python - --muestra 100
 
-Solo acepta nombres de módulo (`[a-z_]+`) de ficheros que estén en `scripts/medicion/`.
+Solo acepta nombres de módulo (`[a-z_][a-z0-9_]*`) de ficheros que estén en `scripts/medicion/`.
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 DIRECTORIO = Path(__file__).resolve().parent
-_NOMBRE = re.compile(r"^[a-z_]+$")
+_NOMBRE = re.compile(r"^[a-z_][a-z0-9_]*$")
 
 _CARGADOR = '''import sys as _sys
 import types as _types
