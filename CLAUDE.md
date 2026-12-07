@@ -93,7 +93,8 @@ Sigue las guías oficiales con estas precisiones locales:
   publicación). Cualquier historia de IA o MCP cumple el ADR y espera el dictamen de SecOps.
 - **Agente «Investigar pendiente»** (decisión del PO de 2026-12-07, ADR 0032, que enmienda el 0031):
   el modelo propone búsquedas que el **código** valida y ejecuta en las fuentes activas; **≤ 2 llamadas
-  al modelo, ≤ 6 consultas, ≤ 120 s, una investigación activa** y mensaje **≤ 32 KiB**; el proveedor
+  al modelo, ≤ 6 pares consulta–fuente, ≤ 120 s, una investigación activa**, lanzada solo por una
+  acción explícita sobre un pendiente (sin lotes ni segundo plano), y mensaje **≤ 32 KiB**; el proveedor
   recibe solo su lista cerrada (la carpeta nunca; puede ir a una fuente como consulta); edición y número
   por separado, sin confianza del modelo. Se activa solo en las tareas que apruebe **G0-b** (BL-IA02),
   que se evalúa por la misma ruta de producción. G0 no se reinterpreta.
