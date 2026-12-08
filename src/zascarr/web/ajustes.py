@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from zascarr.config import get_settings
 from zascarr.database import get_db
 from zascarr.models import ComicTradition
+from zascarr.services import ia_coste
 from zascarr.services import raices as servicio_raices
 from zascarr.services.amule import AMuleClient
 from zascarr.services.auth import (
@@ -294,10 +295,26 @@ async def _contexto_raices(db: AsyncSession) -> dict:
                 "tradiciones_admin": []}
 
 
+async def _contexto_gasto_ia(db: AsyncSession) -> dict:
+    """BL-IA03, pieza E (E2): gasto del mes de «Investigar con IA», solo lectura.
+
+    Un fallo al leer el libro no rompe Ajustes: la línea no se pinta.
+    """
+    try:
+        mes = ia_coste.mes_actual()
+        resumen = ia_coste.resumen_ajustes(get_settings(), await ia_coste.leer_estado(db, mes), mes)
+    except Exception:  # noqa: BLE001 — la tarjeta no puede tumbar Ajustes si la BD no responde
+        logger.warning("ajustes.gasto_ia_no_disponible", exc_info=False)
+        resumen = ia_coste.ResumenGasto(None, None)
+    return {"ia_gasto_consumo": resumen.consumo, "ia_gasto_aviso": resumen.aviso,
+            "ia_gasto_aviso_tipo": resumen.aviso_tipo}
+
+
 @router.get("", response_class=HTMLResponse)
 async def index(request: Request, db: AsyncSession = Depends(get_db)) -> HTMLResponse:
     contexto = _contexto()
     contexto.update(await _contexto_raices(db))
+    contexto.update(await _contexto_gasto_ia(db))
     return _sin_cache(templates.TemplateResponse(request, "ajustes.html", contexto))
 
 
