@@ -102,7 +102,7 @@ Tarjeta nueva en Ajustes. Toca `web/ajustes.py`, así que **CLAUDE.md §5.8**: n
 | Texto | Cuándo |
 |---|---|
 | Aviso del punto 4 del 0031, con `<proveedor>` = el host de la dirección (o «tu proveedor» si no hay) | Siempre, antes de la casilla de activar; lleva la marca `aviso_mostrado` |
-| «El presupuesto es una estimación de ZascArr, no una garantía del importe facturado: fija también un límite en tu proveedor.» | Siempre, junto al presupuesto |
+| «El presupuesto es una estimación de ZascArr y no es una garantía del importe facturado: fija también un límite en tu proveedor.» | Siempre, junto al presupuesto |
 | «Con http:// los datos viajan sin cifrar por tu red.» | Dirección `http://` guardada |
 | «Para pedir tu contraseña al activar o cambiar la dirección o la clave, primero ponle una contraseña a ZascArr (Seguridad).» | Sin contraseña configurada |
 
