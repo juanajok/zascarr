@@ -1,0 +1,11 @@
+{#- BL-IA03: resultado de guardar «Investigar con IA». Nunca repite lo escrito; vacía la clave y la
+    contraseña del navegador fuera de banda. -#}
+{% if error %}
+<p class="ajustes-error" role="alert">{{ error }}</p>
+{% else %}
+<p class="caption" role="status">Investigar con IA: guardado y aplicado — ya activo, sin reiniciar.</p>
+{% if aviso %}<p class="ajustes-hint">{{ aviso }}</p>{% endif %}
+{% endif %}
+<input id="ia-api-key" type="password" name="api_key" autocomplete="off" hx-swap-oob="true"
+       placeholder="{{ 'ya guardada — deja en blanco para no cambiarla' if ia_clave_configurada else 'sin configurar' }}">
+{% if hay_contrasena %}<input id="ia-contrasena-actual" type="password" name="contrasena_actual" autocomplete="current-password" hx-swap-oob="true">{% endif %}
