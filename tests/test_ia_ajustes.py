@@ -29,7 +29,7 @@ HOY = date(2026, 12, 8)
 
 def _s(**kw):
     base = dict(
-        auth_mode="none", auth_password_hash="", auth_username="",
+        auth_mode="none", auth_password_hash="", auth_username="", secret_key="clave-de-firma-de-prueba",
         ia_enabled=False, ia_base_url="", ia_base_url_clase="", ia_api_key="", ia_modelo="",
         ia_modo_coste="por_uso", ia_tarifa_entrada_eur_mtok="", ia_tarifa_salida_eur_mtok="",
         ia_tarifas_fecha="", ia_presupuesto_mensual_eur="5", ia_peticiones_mes=0,
@@ -48,13 +48,19 @@ def _configurada(**kw):
 def _form(**kw):
     base = dict(enabled="", base_url="", api_key="", modelo="", modo_coste="por_uso",
                 tarifa_entrada="", tarifa_salida="", presupuesto="5", peticiones_mes="",
-                aviso_mostrado="1", contrasena_actual="")
+                aviso_mostrado="", contrasena_actual="")
     return ia_ajustes.FormularioIA(**(base | kw))
 
 
+def _marca(s, url):
+    """La marca que pinta la tarjeta junto al aviso de `url`."""
+    return ia_ajustes.marca_aviso(s, ia_ajustes._direccion(url))
+
+
 def _form_desde(s, **kw):
-    """El formulario tal como lo repinta la tarjeta para unos ajustes guardados (la clave, vacía)."""
-    return _form(**({
+    """El formulario tal como lo repinta la tarjeta para unos ajustes guardados (la clave, vacía;
+    la marca, la del aviso que nombra el origen guardado)."""
+    return _form(**({"aviso_mostrado": _marca(s, s.ia_base_url),
         "enabled": "true" if s.ia_enabled else "", "base_url": s.ia_base_url, "modelo": s.ia_modelo,
         "modo_coste": s.ia_modo_coste, "tarifa_entrada": s.ia_tarifa_entrada_eur_mtok,
         "tarifa_salida": s.ia_tarifa_salida_eur_mtok, "presupuesto": s.ia_presupuesto_mensual_eur,
@@ -214,7 +220,8 @@ async def test_activar_en_cuota_fija_exige_peticiones_y_no_tarifas(espia):
                  modo_coste="cuota_fija")
     r = await _guardar(_s(), _form(**datos))
     assert r.error and r.campo == "peticiones_mes"
-    r = await _guardar(_s(), _form(**datos, peticiones_mes="300"))
+    r = await _guardar(_s(), _form(**datos, peticiones_mes="300",
+                                   aviso_mostrado=_marca(_s(), "https://api.a.example/v1")))
     assert r.error is None
     [g] = espia.guardados
     assert g["ia_enabled"] is True and g["ia_peticiones_mes"] == 300 and g["ia_modo_coste"] == "cuota_fija"
@@ -305,12 +312,68 @@ async def test_activar_con_origen_nuevo_sin_clave_nueva_se_rechaza(espia):
 # ── I23: sin el aviso no se activa ───────────────────────────────────────────────────────────
 
 @pytest.mark.asyncio
-async def test_ajustes_no_activa_sin_el_aviso_y_no_devuelve_la_clave(espia):
+@pytest.mark.parametrize("marca", ["", "1", "a" * 64])
+async def test_ajustes_no_activa_sin_el_aviso_y_no_devuelve_la_clave(espia, marca):
     s = _configurada(ia_enabled=False)
-    r = await _guardar(s, _form_desde(s, enabled="true", aviso_mostrado="", api_key=CLAVE_NUEVA))
-    assert r.error and r.campo == "enabled"
-    assert CLAVE_NUEVA not in r.error
-    assert espia.guardados == []
+    r = await _guardar(s, _form_desde(s, enabled="true", aviso_mostrado=marca, api_key=CLAVE_NUEVA))
+    assert r.error is None
+    assert espia.guardados[0]["ia_enabled"] is False
+    assert r.destino_por_confirmar == "api.a.example"
+    assert r.marca == _marca(s, "https://api.a.example/v1")
+    assert CLAVE_NUEVA not in (r.aviso or "")
+
+
+# ── Marca del aviso ligada al origen (decisión del PO, 2026-12-08) ────────────────────────────
+
+@pytest.mark.asyncio
+async def test_otro_origen_queda_desactivada_y_muestra_el_aviso_del_nuevo_destino(espia):
+    s = _configurada()                                            # activa en api.a.example
+    form = _form_desde(s, base_url="https://api.b.example/v1", api_key=CLAVE_NUEVA)
+    r = await _guardar(s, form)                                   # la marca es la de api.a.example
+    assert r.error is None
+    assert espia.guardados[0]["ia_enabled"] is False
+    assert espia.guardados[0]["ia_base_url"] == "https://api.b.example/v1"
+    assert r.destino_por_confirmar == "api.b.example"
+    assert "api.b.example" in r.aviso and "Guardar" in r.aviso
+    # Segundo envío, con la marca del aviso nuevo: se activa.
+    s2 = _configurada(ia_enabled=False, ia_base_url="https://api.b.example/v1", ia_api_key=CLAVE_NUEVA)
+    r2 = await _guardar(s2, _form_desde(s2, enabled="true", aviso_mostrado=r.marca))
+    assert r2.error is None and r2.destino_por_confirmar is None
+    assert espia.guardados[1]["ia_enabled"] is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("otro", [
+    "https://api.b.example/v1", "https://api.a.example:8443/v1", "http://api.a.example/v1",
+])
+async def test_activar_con_la_marca_de_otro_origen_no_activa(espia, otro):
+    s = _configurada(ia_enabled=False)
+    ips = ("192.168.1.9",) if otro.startswith("http:") else ()
+    r = await _guardar(s, _form_desde(s, enabled="true", base_url=otro, api_key=CLAVE_NUEVA), ips=ips)
+    assert r.error is None and espia.guardados[0]["ia_enabled"] is False
+    assert r.marca == _marca(s, otro) != _marca(s, s.ia_base_url)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("misma", [
+    "https://API.A.example/v1", "https://api.a.example./v1", "https://api.a.example:443/v1",
+    "https://api.a.example/v2",
+])
+async def test_mismo_origen_escrito_de_otra_forma_no_pide_confirmar(espia, misma):
+    s = _configurada(ia_enabled=False)
+    r = await _guardar(s, _form_desde(s, enabled="true", base_url=misma))
+    assert r.error is None and r.destino_por_confirmar is None
+    assert espia.guardados[0]["ia_enabled"] is True
+
+
+def test_la_marca_se_firma_con_la_secret_key_y_sin_ella_no_vale():
+    d = ia_ajustes._direccion("https://api.a.example/v1")
+    marca = ia_ajustes.marca_aviso(_s(), d)
+    assert ia_ajustes.marca_valida(_s(), marca, d)
+    assert not ia_ajustes.marca_valida(_s(secret_key="otra"), marca, d)
+    assert not ia_ajustes.marca_valida(_s(), marca, ia_ajustes._direccion("https://api.b.example/v1"))
+    assert ia_ajustes.marca_aviso(_s(secret_key=""), d) == ""
+    assert not ia_ajustes.marca_valida(_s(secret_key=""), "", d)
 
 
 # ── I35 (R3): contraseña actual con `auth_mode` ──────────────────────────────────────────────
@@ -394,6 +457,7 @@ def cliente(monkeypatch):
     originales = {campo: getattr(s, campo) for campo in _ALL_FIELDS if hasattr(s, campo)}
     originales |= {c: getattr(s, c) for c in ("auth_mode", "auth_password_hash")}
     monkeypatch.setattr(ia_ajustes, "_resolutor_por_defecto", _resolutor())
+    s.secret_key = "clave-de-firma-de-prueba"
     sesion = _FakeSession()
 
     async def _get_db():
@@ -448,15 +512,31 @@ def test_tarjeta_avisa_de_http_y_de_falta_de_contrasena(cliente):
 
 
 def test_router_guarda_y_la_respuesta_no_lleva_la_clave(cliente):
-    r = cliente.post("/ui/ajustes/guardar/ia", data={
-        "base_url": "https://api.a.example/v1", "api_key": CLAVE_NUEVA, "modelo": "m-1",
-        "modo_coste": "por_uso", "tarifa_entrada": "0.27", "tarifa_salida": "1.1",
-        "presupuesto": "5", "aviso_mostrado": "1", "enabled": "true"})
-    assert r.status_code == 200
-    assert CLAVE_NUEVA not in r.text
+    datos = {"base_url": "https://api.a.example/v1", "api_key": CLAVE_NUEVA, "modelo": "m-1",
+             "modo_coste": "por_uso", "tarifa_entrada": "0.27", "tarifa_salida": "1.1",
+             "presupuesto": "5", "enabled": "true"}
+    # Primer envío, sin aviso de ese destino: se guarda apagada y se pinta el aviso nuevo.
+    r = cliente.post("/ui/ajustes/guardar/ia", data=datos | {"aviso_mostrado": ""})
+    assert r.status_code == 200 and CLAVE_NUEVA not in r.text
+    assert get_settings().ia_enabled is False
+    assert "Se enviarán a api.a.example los datos indicados" in r.text
+    m = re.search(r'<div id="ia-aviso"[^>]*hx-swap-oob="true"', r.text)
+    assert m, "el aviso del nuevo destino va fuera de banda"
+    marca = re.search(r'name="aviso_mostrado" value="([0-9a-f]{64})"', r.text).group(1)
+    # Segundo envío, con esa marca: se activa.
+    r = cliente.post("/ui/ajustes/guardar/ia", data=datos | {"aviso_mostrado": marca, "api_key": ""})
+    assert r.status_code == 200 and CLAVE_NUEVA not in r.text
     s = get_settings()
     assert s.ia_enabled is True and s.ia_api_key == CLAVE_NUEVA and s.ia_base_url_clase == "publica"
     assert r.headers.get("cache-control") == "no-store"
+
+
+def test_tarjeta_pinta_la_marca_del_origen_guardado(cliente):
+    s = get_settings()
+    s.ia_base_url, s.ia_base_url_clase = "https://api.a.example/v1", "publica"
+    tarjeta = _tarjeta(cliente.get("/ui/ajustes").text)
+    esperada = ia_ajustes.marca_aviso(s, ia_ajustes._direccion(s.ia_base_url))
+    assert f'name="aviso_mostrado" value="{esperada}"' in tarjeta
 
 
 def test_router_error_no_devuelve_lo_escrito(cliente):
