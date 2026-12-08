@@ -350,7 +350,7 @@ Una ficha recuperada pero **recortada** por el tope de 32 KiB no se envió, y ci
 - **Mes:** el mes natural en la zona horaria del servidor. Al acabarse el presupuesto, la función se detiene hasta el mes siguiente y Ajustes lo dice.
 - **Libro de gasto:** tabla `ia_gasto` (`mes`, `reservado_eur`, `peticiones`), creada con una migración nueva `0054` con `downgrade` (decisión D6). La escritura es atómica: `UPDATE … SET reservado = reservado + :x WHERE mes = :m AND reservado + :x <= :tope RETURNING`.
 
-### 7.1 Interfaz de la pieza E (concretada al empezar las pruebas, 2026-12-08)
+### 7.1 Interfaz de la pieza E (concretada al empezar las pruebas; aprobada por el PO sobre `669ff9da` el 2026-12-08)
 
 **Tabla `ia_gasto`** (migración `0054`, aditiva, con `downgrade` que la borra; modelo `IaGasto` en `models/__init__.py`):
 
@@ -501,5 +501,5 @@ Cada PR toca el cliente, el saneado, la lista, la validación o los topes, así 
 | D5 | Nombre visible de la tarjeta de Ajustes | **Aprobada:** Se fija en el glosario (§14) en la PR de la pieza A. Propuesta: «Investigar con IA» |
 | D6 | Libro de gasto | **Aprobada:** **Tabla `ia_gasto` con migración** (auditable y atómica), mejor que un JSON en `runtime_settings` |
 | D7 | Coste en la evaluación G0-b | **Cambiada por el PO, opción (b):** la reserva de producción en `ia_gasto`, sujeta al presupuesto mensual, más un tope por ejecución que autoriza el PO. Es la única escritura autorizable de la evaluación. Aprueba el diseño, no la ejecución (§8) |
-| E1 | Cómo se recuerda «detenida hasta el mes siguiente» (§7.1) | **Propuesta, pendiente del PO:** una columna `detenida` en `ia_gasto`. Sin ella, subir el presupuesto a mitad de mes reanudaría la función, y un real mayor que la reserva que aún cupiera en el tope no pararía nada |
-| E2 | El aviso de Ajustes sobre el gasto del mes va en E (§7.1) | **Propuesta, pendiente del PO:** sí, en solo lectura. Toca `web/ajustes.py` (§5.8) |
+| E1 | Cómo se recuerda «detenida hasta el mes siguiente» (§7.1) | **Aprobada por el PO (2026-12-08):** una columna `detenida` en `ia_gasto`. Sin ella, subir el presupuesto a mitad de mes reanudaría la función, y un real mayor que la reserva que aún cupiera en el tope no pararía nada |
+| E2 | El aviso de Ajustes sobre el gasto del mes va en E (§7.1) | **Aprobada por el PO (2026-12-08):** sí, en solo lectura, distinguiendo presupuesto agotado y parada por coste mayor que la reserva. Toca `web/ajustes.py` (§5.8) |
