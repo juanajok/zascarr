@@ -419,6 +419,29 @@ class Settings(BaseSettings):
     # está descargando. Incluirlos es una decisión explícita.
     webhook_incluir_nombres: bool = Field(default=False)
 
+    # ── Investigar con IA (BL-IA03, ADR 0031 y 0032) ──────────────────
+    # APAGADA por defecto y NO se gobierna desde el `.env` (como las fuentes, ADR 0013): el
+    # validador `_ia_solo_desde_ajustes` devuelve todos los `ia_*` a su valor por defecto al
+    # construir; solo Ajustes (override de `runtime_settings`) los cambia, con el aviso del punto 4
+    # del 0031, la contraseña actual (R3) y la clave ligada al origen. Contrato: especificación
+    # BL-IA03 §3 y §3.1. Ningún proveedor viene preconfigurado.
+    ia_enabled: bool = Field(default=False)
+    ia_base_url: str = Field(default="")
+    #: `publica` o `privada`, fijada al guardar la dirección (C2); interna, no editable.
+    ia_base_url_clase: str = Field(default="")
+    ia_api_key: str = Field(default="")
+    ia_modelo: str = Field(default="")
+    #: `por_uso` o `cuota_fija`.
+    ia_modo_coste: str = Field(default="por_uso")
+    #: Tarifas en € por millón, como texto decimal («0.27»); vacías = la función no se ofrece (A1).
+    ia_tarifa_entrada_eur_mtok: str = Field(default="")
+    ia_tarifa_salida_eur_mtok: str = Field(default="")
+    #: Fecha ISO del último cambio de tarifas.
+    ia_tarifas_fecha: str = Field(default="")
+    ia_presupuesto_mensual_eur: str = Field(default="5")
+    #: Tope de peticiones al mes en `cuota_fija`; 0 = sin fijar.
+    ia_peticiones_mes: int = Field(default=0)
+
     # ── App ────────────────────────────────────────────────────────
     app_name: str = "ZascArr"
     app_version: str = "1.15.1"
@@ -434,6 +457,14 @@ class Settings(BaseSettings):
     log_backups: int = Field(default=3, ge=0, le=50)
     log_retention_days: int = Field(default=30, ge=1, le=3650)
     debug: bool = False
+
+    @model_validator(mode="after")
+    def _ia_solo_desde_ajustes(self) -> "Settings":
+        """El `.env` no gobierna la IA (BL-IA03 §3.1): cada `ia_*` vuelve a su valor por defecto."""
+        for nombre, campo in type(self).model_fields.items():
+            if nombre.startswith("ia_"):
+                setattr(self, nombre, campo.default)
+        return self
 
     @model_validator(mode="after")
     def _umbrales_de_disco_coherentes(self) -> "Settings":

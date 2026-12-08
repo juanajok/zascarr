@@ -77,13 +77,22 @@ OVERRIDABLE_FIELDS: dict[str, tuple[str, ...]] = {
         "webhook_enabled", "webhook_type", "webhook_url",
         "webhook_token", "webhook_chat_id", "webhook_incluir_nombres",
     ),
+    # BL-IA03 (pieza A): «Investigar con IA». La regla vive en services/ia_ajustes.py.
+    "ia": (
+        "ia_enabled", "ia_base_url", "ia_base_url_clase", "ia_api_key", "ia_modelo",
+        "ia_modo_coste", "ia_tarifa_entrada_eur_mtok", "ia_tarifa_salida_eur_mtok",
+        "ia_tarifas_fecha", "ia_presupuesto_mensual_eur", "ia_peticiones_mes",
+    ),
 }
 # Nunca se devuelven en claro tras guardarse (D11): la UI los muestra
 # como "configurado"/"no configurado", nunca con el valor real.
 SECRET_FIELDS = {
     "comicvine_api_key", "metron_token", "prowlarr_api_key", "transmission_password",
-    "amule_password", "forum_password", "auth_password_hash", "webhook_token",
+    "amule_password", "forum_password", "auth_password_hash", "webhook_token", "ia_api_key",
 }
+#: Secretos que el código puede BORRAR (`save()` trata un secreto vacío como «no cambiar»). Solo la
+#: clave del proveedor de IA, que se borra al cambiar el origen (BL-IA03 §3.1, C2).
+_SECRETOS_BORRABLES = {"ia_api_key"}
 # Campos donde un valor vacío guardado en la BD significa "vuelve al valor del
 # `.env`" en vez de "pisa con vacío". `base_url` es el caso que importa — es la
 # vía de recuperación si el middleware de seguridad da 403 y Ajustes es
@@ -157,6 +166,17 @@ class RuntimeSettingsService:
         apply_overrides(values)
         from zascarr.utils.saneado_logs import refrescar_raices
         refrescar_raices()
+
+    async def borrar_secreto(self, campo: str) -> None:
+        """Vacía un secreto de `_SECRETOS_BORRABLES` y lo aplica al instante."""
+        if campo not in _SECRETOS_BORRABLES:
+            raise ValueError(f"Secreto no borrable: {campo}")
+        row = await self._row()
+        values = dict(row.values or {})
+        values[campo] = ""
+        row.values = values
+        await self.db.flush()
+        apply_overrides({campo: ""})
 
     # ── Marcadores internos (B11 y similares) ───────────────────────────
     # Misma fila JSONB, pero NUNCA pasan por `save()` ni su lista blanca:

@@ -98,6 +98,9 @@ Sigue las guías oficiales con estas precisiones locales:
   recibe solo su lista cerrada (la carpeta nunca; puede ir a una fuente como consulta); edición y número
   por separado, sin confianza del modelo. Se activa solo en las tareas que apruebe **G0-b** (BL-IA02),
   que se evalúa por la misma ruta de producción. G0 no se reinterpreta.
+  **El `.env` no gobierna la IA** (BL-IA03 §3.1): un validador de `Settings` devuelve los `ia_*` a su
+  valor por defecto; solo la tarjeta «Investigar con IA» de Ajustes los cambia (aviso, contraseña actual
+  con `auth_mode` y clave ligada al origen).
 - Healthcheck es **observacional, no bloqueante**: una VPN caída es
   WARNING, no ERROR; no congela ni el arranque ni el ciclo de descargas.
 - El aviso de versión de `/estado` (#443 A, ADR 0025) es solo lectura:
@@ -461,6 +464,7 @@ comodidad, y un mismo concepto no cambia de nombre según la pantalla. La UI hab
 | **edición** | Línea editorial con su propia numeración; para el coleccionista, cada edición es una **serie** distinta (ADR 0020). El **formato** de publicación (grapa, tomo, ómnibus) es `IssueFormat`; una **copia** u origen distinto (escaneo, digital, CBZ/CBR) es un archivo (`File`) del mismo número. | «Edición» / «Ediciones»; «Otros volúmenes de este número» en la ficha; «Formato» para la grapa/tomo; «Copia» para la calidad u origen; «Mejores copias» en Mejoras. | «Número» o «publicación» para una edición; «edición» para un archivo o una copia; «formato» como sinónimo de edición. | `issue_detail.html`, `mejoras.html`, `_auditoria_informe.html` |
 | **mejora** | Copia u origen mejor que el que ya tienes para un número; la propone ZascArr y el PO decide. | «Mejora» / «Mejoras»; «Mejoras» (pantalla), «Buscar mejoras ahora», «N pendientes» de mejoras; «Mejores copias» en la propuesta. | «Mejoras de edición» como nombre de pantalla; «sugerencia» para la propuesta; «edición» para la copia. | `mejoras.html`, `menu.py`, `web/mejoras.py` |
 | **publicación** | En declaraciones de carpeta y correspondencias, la unidad de destino: un número o un tomo de la biblioteca. En la ficha de número, la fecha de publicación es un dato de la edición. No es sinónimo general de número. | «Publicación» / «Publicaciones» solo en el flujo de correspondencias; «Una publicación es un número o tomo de tu biblioteca»; en la ficha, «Fecha de publicación». | Fuera de esos dos contextos; «Otras publicaciones con este número» cuando se habla de ediciones; «publicación» como sinónimo de número en la cola. | `crear_correspondencia.html`, `contexto_declarado.html`, `issue_detail.html` |
+| **investigar con IA** | Función opcional que pide a un proveedor de IA elegido por el coleccionista una propuesta para un pendiente difícil (BL-IA03, ADR 0031 y 0032). Solo propone; no aplica nada. | «Investigar con IA» (tarjeta de Ajustes, D5); «Activar «Investigar con IA»». Las tarifas se piden en «€ por millón, como las publica tu proveedor». | «Agente», «LLM», «tokens», «Intelligence» (punto 13 del 0031); el nombre de un proveedor concreto. | `_ajustes_ia.html`, `services/ia_ajustes.py` |
 | **catálogo** | Nombre interno del catálogo de la base de datos. No es un término de superficie. | — (usar «biblioteca»). | «Catálogo» en la superficie; se sustituye por «biblioteca» cuando se toque la pantalla (deuda de V11 en Auditoría). | `auditoria.html`, `_auditoria_registro.html` |
 
 ### 14.2 Reglas de contexto
