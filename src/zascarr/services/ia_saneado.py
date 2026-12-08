@@ -41,7 +41,9 @@ _URL = re.compile(r"(?i)\b[a-z][a-z0-9+.-]*://\S*|\bwww\.\S+")
 _IPV4 = re.compile(r"(?<!\d)(?<!\d\.)(?:\d{1,3}\.){3}\d{1,3}(?!\d)(?!\.\d)")
 _IPV6 = re.compile(r"(?i)(?<![\w:])(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}(?:%\w+)?(?![\w:])")
 _ESPACIOS = re.compile(r"\s+")
-_SALTOS = re.compile(r"[\t\n\r\v\f\x85  ]")
+_SALTOS = re.compile(r"[\t\n\r\v\f\x85\u2028\u2029]")
+#: Direcciones de correo (observación (b)): salen siempre del texto enviado.
+_CORREO = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _UNIDAD = re.compile(r"^[A-Za-z]:[\\/]")
 
 
@@ -124,6 +126,7 @@ def _limpiar(texto: str, valores: frozenset[str]) -> str:
     texto = _BIDI_Y_FORMATO.sub("", texto)
     texto = "".join(c for c in texto if unicodedata.category(c) not in {"Cc", "Cf"})
     texto = _URL.sub(" ", texto)
+    texto = _CORREO.sub(" ", texto)
     texto = _IPV4.sub(" ", texto)
     texto = _IPV6.sub(lambda m: m.group(0) if _no_es_ipv6(m.group(0)) else " ", texto)
     for valor in sorted(valores, key=len, reverse=True):
@@ -131,7 +134,17 @@ def _limpiar(texto: str, valores: frozenset[str]) -> str:
     return _ESPACIOS.sub(" ", texto).strip()
 
 
+def _tiene_ip(texto: str) -> bool:
+    """¿Queda una IP? Se mira en NFKC: «１９２．１６８．１．１０» también cuenta."""
+    if _IPV4.search(texto):
+        return True
+    return any(not _no_es_ipv6(m.group(0)) for m in _IPV6.finditer(texto))
+
+
 def _no_es_ipv6(candidato: str) -> bool:
+    # «::» a secas es una IPv6 válida, pero en un título es puntuación («Batman :: Year One»).
+    if not any(c in "0123456789abcdefABCDEF" for c in candidato.split("%", 1)[0]):
+        return True
     try:
         ipaddress.IPv6Address(candidato.split("%", 1)[0])
     except ValueError:
@@ -148,7 +161,7 @@ def sanear_campo(texto: Any, tope: int, valores: frozenset[str]) -> str | None:
         if not limpio or parece_ruta(limpio):
             return None
         # Lo que la limpieza no vio (p. ej. en ancho completo) omite el campo entero.
-        if contiene_valor_de_la_instalacion(limpio, valores):
+        if contiene_valor_de_la_instalacion(limpio, valores) or _tiene_ip(_plegar(limpio)):
             return None
         limpio = limpio[:tope].strip()
         return limpio or None
