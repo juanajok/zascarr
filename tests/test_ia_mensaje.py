@@ -240,6 +240,10 @@ def test_consultas_derivadas_de_la_carpeta_no_salen_al_proveedor(me):
     ("Spirou [fe80::1] 01.cbz", "fe80"),
     ("Spirou www.tracker.example 01.cbz", "tracker.example"),
     ("Spirou wdelements 01.cbz", "wdelements"),
+    ("Spirou 192.168.1.10.cbz", "192.168"),                 # H1: IPv4 seguida de la extensión
+    ("Spirou 01 192.168.1.10.", "192.168"),                  # H1: IPv4 a final de frase
+    ("Spirou_WDElements_01.cbz", "wdelements"),              # H2: «_» separa palabras
+    ("Spirou WDE\x00lements 01.cbz", "wdelements"),         # H5: el control se quita sin espacio
 ])
 def test_saneado_nombre_f1_f4(sa, nombre, prohibido):
     resultado = sa.nombre_final(nombre, frozenset({"WDElements"}))
@@ -261,6 +265,22 @@ def test_saneado_nombre_largo_nfc_e_inyeccion(sa, me):
     cuerpo, datos = _datos(mensaje)
     assert datos["pendiente"]["nombre"] == carga            # va como dato, delimitado
     assert cuerpo["messages"][0]["content"] == me.PROMPT_SISTEMA and carga not in me.PROMPT_SISTEMA
+
+
+def test_saneado_tabulador_y_ancho_completo(sa):
+    # H5: el tabulador separa palabras, como un salto de línea.
+    assert sa.sanear_campo("Spirou\tSuperman", 200, frozenset()) == "Spirou Superman"
+    # Observación (a): un valor de la instalación en ancho completo omite el campo; el texto no se toca.
+    assert sa.sanear_campo("Spirou ＷＤＥｌｅｍｅｎｔｓ", 200, frozenset({"WDElements"})) is None
+    assert sa.sanear_campo("Ｓｐｉｒｏｕ", 200, frozenset({"WDElements"})) == "Ｓｐｉｒｏｕ"
+    assert sa.contiene_valor_de_la_instalacion("ＷＤＥｌｅｍｅｎｔｓ", frozenset({"WDElements"}))
+    assert sa.contiene_valor_de_la_instalacion("buscar_WDElements", frozenset({"WDElements"}))
+
+
+def test_tarea_no_valida_no_construye_nada(me):
+    entrada = dataclasses.replace(_entrada(me), tarea="CUALQUIER COSA /media/WDElements")
+    with pytest.raises(me.TareaNoValidaError):
+        _construir(me, entrada)
 
 
 def test_parece_ruta(sa):
@@ -323,3 +343,9 @@ def test_consultas_hechas_se_sanean_y_los_campos_de_control_son_los_declarados(m
     assert "resultados" not in hechas[2]                     # 80 está fuera de 0–50
     _, datos = _datos(_construir(me, _entrada(me), restantes=7))
     assert datos["presupuesto"] == {}
+    assert datos["tarea"] in {"elegir_edicion", "encontrar_edicion", "identificar_numero"}
+    # H4: como mucho 6 consultas hechas.
+    muchas = [me.ConsultaHecha(variante="literal", texto=f"Spirou {i}", fuente="gcd", estado="ok", resultados=1)
+              for i in range(30)]
+    _, datos = _datos(_construir(me, _entrada(me, carpeta=None), consultas=muchas))
+    assert [q["texto"] for q in datos["consultas_hechas"]] == [f"Spirou {i}" for i in range(6)]
