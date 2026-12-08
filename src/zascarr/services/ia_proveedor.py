@@ -223,18 +223,22 @@ async def llamar(cuerpo: bytes, *, settings: Any, resolutor: Resolutor | None = 
             raise ErrorProveedor("cuerpo_no_valido")
         async with _SEMAFORO:
             try:
-                # K2: lo que se mira es el estado de AHORA, dentro del semáforo.
-                if not ia_configurada(settings):
+                # K2 y K6: instantánea de los ajustes, de una vez y ANTES de cualquier `await`;
+                # la petición usa solo estos valores aunque Ajustes cambie mientras se resuelve.
+                configurada = ia_configurada(settings)
+                url = getattr(settings, "ia_base_url", "") or ""
+                clase_guardada = getattr(settings, "ia_base_url_clase", "") or ""
+                clave = getattr(settings, "ia_api_key", "") or ""
+                if not configurada:
                     raise ErrorProveedor("no_configurada")
-                direccion = analizar_direccion(getattr(settings, "ia_base_url", "") or "")
+                direccion = analizar_direccion(url)
                 host = direccion.host
+                if not clave:
+                    raise ErrorProveedor("sin_clave")
                 async with asyncio.timeout(TIEMPO_TOTAL_S):
                     clase, ip = await _resolver_validadas(direccion, resolutor)
-                    if clase != getattr(settings, "ia_base_url_clase", ""):
+                    if clase != clase_guardada:
                         raise ErrorProveedor("clase_cambiada")
-                    clave = getattr(settings, "ia_api_key", "") or ""
-                    if not clave:
-                        raise ErrorProveedor("sin_clave")
                     async with crear_cliente() as cliente:
                         respuesta = await _pedir(cliente, direccion, ip, clave, cuerpo)
             except DireccionNoPermitidaError as e:
