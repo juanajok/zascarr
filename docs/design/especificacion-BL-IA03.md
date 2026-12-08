@@ -92,7 +92,11 @@ Tarjeta nueva en Ajustes. Toca `web/ajustes.py`, así que **CLAUDE.md §5.8**: n
   - `ia_configurada(settings) -> bool`: activada, dirección con clase, clave, modelo y, en `por_uso`, las dos tarifas; en `cuota_fija`, `ia_peticiones_mes ≥ 1`. Es la condición de «la función se ofrece» (§3); la usará F.
 - **Reglas de forma** (texto fijo por error, nunca el valor escrito):
   - Decimales: admiten coma o punto; tarifas `0 < x ≤ 1000`; presupuesto `0 < x ≤ 1000`. Una tarifa `0` se rechaza siempre (R2).
-  - Activar en `por_uso` exige las dos tarifas; en `cuota_fija`, `ia_peticiones_mes`. Activar exige también dirección, modelo y una clave (escrita ahora o ya guardada para ese mismo origen), y la marca `aviso_mostrado`.
+  - Activar en `por_uso` exige las dos tarifas; en `cuota_fija`, `ia_peticiones_mes`. Activar exige también dirección, modelo y una clave (escrita ahora o ya guardada para ese mismo origen).
+- **Marca del aviso ligada al destino** (decisión del PO de 2026-12-08, observación (a) de SecOps sobre `9bb05cc3`): antes de activar, la persona ve a qué destino irán los datos.
+  - `aviso_mostrado` = `marca_aviso(settings, origen)`: HMAC-SHA256, con `secret_key`, de `ia-aviso|<esquema>|<host>|<puerto efectivo>` del origen que nombra el aviso pintado. Sin `secret_key` no hay marca válida (falla cerrado).
+  - Si tras guardar la IA quedaría **activada** (al activarla o con ella ya activa) y la marca no es la del origen **normalizado** enviado (falta, no es válida o es de otro origen), **no se rechaza ni se activa**: se guarda todo lo demás con `ia_enabled = false` y la respuesta pinta, fuera de banda, el aviso del **nuevo destino** con su marca, y el texto «Revisa a quién se enviarán los datos: <host>. Si estás de acuerdo, pulsa «Guardar» otra vez.». El segundo envío, con esa marca, la activa.
+  - Escribir el mismo origen de otra forma (mayúsculas, punto final, puerto por defecto explícito, otra ruta) no pide repetir la confirmación.
   - Cambiar las tarifas fija `ia_tarifas_fecha` a la fecha del servidor.
   - Con la IA apagada se puede guardar una configuración incompleta: lo escrito se valida igual.
 - **Origen** = (esquema, host en minúsculas sin punto final, puerto efectivo). Si cambia y no llega clave nueva, la clave guardada se borra y se avisa: «Has cambiado la dirección: vuelve a escribir la clave».
@@ -101,7 +105,7 @@ Tarjeta nueva en Ajustes. Toca `web/ajustes.py`, así que **CLAUDE.md §5.8**: n
 
 | Texto | Cuándo |
 |---|---|
-| Aviso del punto 4 del 0031, con `<proveedor>` = el host de la dirección (o «tu proveedor» si no hay) | Siempre, antes de la casilla de activar; lleva la marca `aviso_mostrado` |
+| Aviso del punto 4 del 0031, con `<proveedor>` = el host de la dirección (o «tu proveedor» si no hay) | Siempre, antes de la casilla de activar; lleva la marca `aviso_mostrado` de ese origen. Tras un cambio de destino, se repinta con el nuevo |
 | «El presupuesto es una estimación de ZascArr y no es una garantía del importe facturado: fija también un límite en tu proveedor.» | Siempre, junto al presupuesto |
 | «Con http:// los datos viajan sin cifrar por tu red.» | Dirección `http://` guardada |
 | «Para pedir tu contraseña al activar o cambiar la dirección o la clave, primero ponle una contraseña a ZascArr (Seguridad).» | Sin contraseña configurada |
