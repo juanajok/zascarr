@@ -4,10 +4,7 @@
     El `fieldset` con su `id` estable vive en ajustes.html (prueba de anclas). -#}
       <p class="ajustes-desc">Opcional: un servicio de IA que tú eliges te ayuda a identificar un pendiente difícil. Viene apagado.</p>
       <form hx-post="/ui/ajustes/guardar/ia" hx-target="#resultado-ia" hx-swap="innerHTML">
-        <div class="aviso" role="note">
-          <p>Se enviarán a {{ ia_proveedor_host or "tu proveedor" }} los datos indicados de tus tebeos. Se intentará quitar información sobre dónde y cómo los guardas, pero no se puede garantizar que el contenido no la incluya. El nombre de un archivo puede decir quién lo escaneó o de dónde salió.</p>
-          <input type="hidden" name="aviso_mostrado" value="1">
-        </div>
+        {% call ui.aviso("info", viva=false) %}Se enviarán a {{ ia_proveedor_host or "tu proveedor" }} los datos indicados de tus tebeos. Se intentará quitar información sobre dónde y cómo los guardas, pero no se puede garantizar que el contenido no la incluya. El nombre de un archivo puede decir quién lo escaneó o de dónde salió.<input type="hidden" name="aviso_mostrado" value="1">{% endcall %}
         <div class="ajustes-campos">
           <label class="legal-checkbox">
             <input type="checkbox" name="enabled" value="true" {% if ia_enabled %}checked{% endif %}>

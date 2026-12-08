@@ -6,6 +6,6 @@
 <p class="caption" role="status">Investigar con IA: guardado y aplicado — ya activo, sin reiniciar.</p>
 {% if aviso %}<p class="ajustes-hint">{{ aviso }}</p>{% endif %}
 {% endif %}
-<input id="ia-api-key" type="password" name="api_key" autocomplete="off" hx-swap-oob="true"
+<input id="ia-api-key" type="password" name="api_key" autocomplete="off" aria-label="Clave del proveedor" hx-swap-oob="true"
        placeholder="{{ 'ya guardada — deja en blanco para no cambiarla' if ia_clave_configurada else 'sin configurar' }}">
-{% if hay_contrasena %}<input id="ia-contrasena-actual" type="password" name="contrasena_actual" autocomplete="current-password" hx-swap-oob="true">{% endif %}
+{% if hay_contrasena %}<input id="ia-contrasena-actual" type="password" name="contrasena_actual" autocomplete="current-password" aria-label="Tu contraseña actual" hx-swap-oob="true">{% endif %}
