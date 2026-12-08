@@ -63,6 +63,8 @@ from zascarr.core.formato_contenedor import (  # noqa: F401
     aviso_de_clase,
     aviso_de_formato,
     clasificar_infos,
+    es_basura_de_sistema,
+    es_metadato_de_mac,
     firma_de,
     formato_contenido,
     leer_acotado,
@@ -371,7 +373,8 @@ def triage(path: Path) -> TriageResult:
         por_nombre = {i.filename: i for i in infos}
 
         # ComicInfo.xml: convención: en la raíz del zip.
-        entry = next((n for n in names if n.lower().endswith("comicinfo.xml")), None)
+        entry = next((n for n in names if n.lower().endswith("comicinfo.xml")
+                      and not es_metadato_de_mac(n)), None)
         if entry:
             info = por_nombre[entry]
             if info.file_size > MAX_COMICINFO_BYTES:
@@ -386,7 +389,8 @@ def triage(path: Path) -> TriageResult:
                     result.warnings.append(f"ComicInfo.xml malformado: {exc}")
 
         # width_px: primera página en orden natural.
-        pages = sorted((n for n in names if Path(n).suffix.lower() in IMAGE_EXTS), key=natural_key)
+        pages = sorted((n for n in names if Path(n).suffix.lower() in IMAGE_EXTS
+                        and not es_basura_de_sistema(n)), key=natural_key)
         if pages:
             try:
                 with Image.open(io.BytesIO(leer_acotado(zf, por_nombre[pages[0]]))) as img:

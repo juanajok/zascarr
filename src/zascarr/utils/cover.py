@@ -29,6 +29,7 @@ from zascarr.core.formato_contenedor import (
     MAX_PIXELES_PORTADA,
     EntradaNoLegible,
     clasificar_infos,
+    es_basura_de_sistema,
     firma_de,
     leer_acotado,
     natural_key,
@@ -254,8 +255,8 @@ def extract_cover_thumbnail(path: Path,
                     and clasificar_infos(infos).clase is not ClaseZip.TEBEO):
                 return None
             por_nombre = {i.filename: i for i in infos if not i.is_dir()}
-            pages = sorted((n for n in por_nombre if Path(n).suffix.lower() in IMAGE_EXTS),
-                           key=natural_key)
+            pages = sorted((n for n in por_nombre if Path(n).suffix.lower() in IMAGE_EXTS
+                            and not es_basura_de_sistema(n)), key=natural_key)
             if not pages:
                 return None
             data = leer_acotado(zf, por_nombre[pages[0]])
