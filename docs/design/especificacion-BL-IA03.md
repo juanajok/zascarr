@@ -80,6 +80,32 @@ Tarjeta nueva en Ajustes. Toca `web/ajustes.py`, así que **CLAUDE.md §5.8**: n
 - Textos visibles: el aviso literal del punto 4 del 0031, el del presupuesto del punto 11 («no es una garantía del importe facturado… fija también un límite en tu proveedor») y, con `http://`, el aviso de datos sin cifrar. El nombre de la tarjeta lo fija antes el glosario (§11, D5).
 - `LEGAL.md` describe la integración, y su hash nuevo pide otra vez la aceptación (punto 4 del 0031).
 
+### 3.1 Interfaz de la pieza A (concretada al empezar las pruebas, 2026-12-08)
+
+- **Campos en `config.py`**, todos con el valor por defecto de la tabla. Se añaden también `ia_base_url_clase` (`""`, `publica` o `privada`, interno, no editable) e `ia_tarifas_fecha` (fecha ISO del último cambio de tarifas). Las tarifas y el presupuesto se guardan como texto decimal (`"0.27"`), no como coma flotante.
+- **El `.env` no gobierna la IA** (como las fuentes, ADR 0013): un validador de `Settings` devuelve todos los `ia_*` a su valor por defecto al construirse. Solo Ajustes (override en caliente de `runtime_settings`) los cambia. Así, ni `IA_ENABLED=true` ni una clave en el `.env` se saltan el aviso, la contraseña o el vínculo de la clave con el origen.
+- `ia_api_key` entra en `SECRET_FIELDS`. Para borrarla al cambiar el origen, `RuntimeSettingsService.borrar_secreto(campo)` (solo admite `ia_api_key`): `save()` trata un secreto vacío como «no cambiar».
+- **Servicio** `services/ia_ajustes.py` (la regla vive aquí; el router solo la llama):
+  - `FormularioIA`: los campos del formulario como texto, más `aviso_mostrado` y `contrasena_actual`.
+  - `async guardar_ia(db, form, *, settings, resolutor) -> ResultadoIA(error, campo, cambios, clave_borrada)`. Orden: (1) forma de cada campo (sin red ni secretos); (2) dirección: sintaxis y clase resolviendo el nombre (`ia_proveedor.clasificar`); (3) contraseña actual si toca; (4) un único `save` con un diccionario literal. Un rechazo no guarda nada.
+  - `exige_contrasena(settings, form, url_normalizada) -> bool`: `hay_contrasena(settings)` y además activar (`False → True`), cambiar la dirección normalizada o escribir una clave. Apagar o cambiar solo modelo, tarifas o presupuesto no la pide.
+  - `ia_configurada(settings) -> bool`: activada, dirección con clase, clave, modelo y, en `por_uso`, las dos tarifas; en `cuota_fija`, `ia_peticiones_mes ≥ 1`. Es la condición de «la función se ofrece» (§3); la usará F.
+- **Reglas de forma** (texto fijo por error, nunca el valor escrito):
+  - Decimales: admiten coma o punto; tarifas `0 < x ≤ 1000`; presupuesto `0 < x ≤ 1000`. Una tarifa `0` se rechaza siempre (R2).
+  - Activar en `por_uso` exige las dos tarifas; en `cuota_fija`, `ia_peticiones_mes`. Activar exige también dirección, modelo y una clave (escrita ahora o ya guardada para ese mismo origen), y la marca `aviso_mostrado`.
+  - Cambiar las tarifas fija `ia_tarifas_fecha` a la fecha del servidor.
+  - Con la IA apagada se puede guardar una configuración incompleta: lo escrito se valida igual.
+- **Origen** = (esquema, host en minúsculas sin punto final, puerto efectivo). Si cambia y no llega clave nueva, la clave guardada se borra y se avisa: «Has cambiado la dirección: vuelve a escribir la clave».
+- **Router** `POST /ui/ajustes/guardar/ia`: todos los parámetros `str = Form(default="")`, sin restricciones (un 422 devolvería la clave, como en Seguridad). La respuesta nunca lleva la clave ni la contraseña; el campo de la clave siempre se pinta vacío («ya guardada — deja en blanco para no cambiarla»).
+- **Tarjeta** `id="ajustes-ia"` en «Tu ZascArr», con el nombre del glosario (D5): **«Investigar con IA»**. Sin «tokens», «agente» ni «LLM» en superficie (punto 13 del 0031): las tarifas se piden como «€ por millón, como las publica tu proveedor» de lo que se envía y de lo que responde. Ningún proveedor sugerido y ningún `placeholder` con un dominio real.
+
+| Texto | Cuándo |
+|---|---|
+| Aviso del punto 4 del 0031, con `<proveedor>` = el host de la dirección (o «tu proveedor» si no hay) | Siempre, antes de la casilla de activar; lleva la marca `aviso_mostrado` |
+| «El presupuesto es una estimación de ZascArr, no una garantía del importe facturado: fija también un límite en tu proveedor.» | Siempre, junto al presupuesto |
+| «Con http:// los datos viajan sin cifrar por tu red.» | Dirección `http://` guardada |
+| «Para pedir tu contraseña al activar o cambiar la dirección o la clave, primero ponle una contraseña a ZascArr (Seguridad).» | Sin contraseña configurada |
+
 ## 4. El mensaje al proveedor (piezas C y D)
 
 ### 4.1 Forma
@@ -195,6 +221,19 @@ Cumple C2, C6 y C8 del 0031:
 - El log de cada llamada lleva solo: función, host (sin ruta ni query), duración, tokens de entrada y de salida y resultado.
 
 Reutiliza `httpx`, ya presente: **ninguna dependencia nueva**.
+
+### 5.1 Interfaz de la pieza B (concretada al empezar las pruebas, 2026-12-08)
+
+- `analizar_direccion(url) -> Direccion(esquema, host, puerto, ruta)`: sintaxis (C2). `http`/`https`; sin usuario ni contraseña, query ni fragmento (tampoco `?` o `#` vacíos); host ASCII; ≤ 500 caracteres; sin caracteres de control ni espacios; puerto explícito 1–65535 o el del esquema. Se admite una IP escrita (un servidor de la LAN suele tenerla). La ruta se conserva sin `/` final (`https://h/v1` → `…/v1/chat/completions`). Error: `DireccionNoPermitidaError` con un código corto, sin la URL.
+- `clase_de(ip) -> "publica" | "privada" | None`: `publica` según `url_portada.es_publica`; `privada` solo `10/8`, `172.16/12`, `192.168/16` y `fc00::/7`; cualquier otra (loopback, enlace local, multidifusión, no especificada, CGNAT, documentación…) → `None`.
+- `async clasificar(direccion, resolutor) -> clase`: resuelve; **todas** las direcciones de la misma clase y ninguna `None`. `http` con clase `publica` → `http_publico`. Códigos: `no_resuelve`, `direccion_no_permitida`, `clase_mixta`, `http_publico`.
+- `async llamar(cuerpo: dict, *, settings, resolutor=None, crear_cliente=None) -> RespuestaModelo(texto, tokens_entrada, tokens_salida)`:
+  - Antes de nada: `analizar_direccion`, `clasificar` y la clase **igual** a `ia_base_url_clase` (si no, `clase_cambiada`: *rebinding*); sin clave → `sin_clave`.
+  - **Una** petición `POST <ruta>/chat/completions` a la IP validada, `Host` y SNI con el nombre, `Authorization: Bearer <clave>`, `Content-Type: application/json`, sin redirecciones, `trust_env=False`, **45 s** en total y **64 KiB** de respuesta (por `Content-Length` y leyendo). Semáforo de 1 en el proceso. Sin reintentos.
+  - Respuesta: 3xx → `redireccion`; otro no 2xx → `http` con el código; cuerpo que no es JSON o sin `choices[0].message.content` de texto → `respuesta_no_valida`; demasiado grande → `demasiado_grande`; plazo → `plazo`; error de red → `red`. `usage.prompt_tokens` y `usage.completion_tokens` se devuelven si son enteros ≥ 0; si no, `None`.
+  - Todo fallo es `ErrorProveedor(codigo, estado)`; nunca lleva el cuerpo ni el texto de la excepción original (`from None`).
+  - Log `ia.llamada` con `funcion`, `host`, `duracion_ms`, `tokens_entrada`, `tokens_salida` y `resultado` (`ok` o el código); nada más.
+- `cuerpo` lo construye D (`ia_mensaje`); B no lo mira ni lo registra.
 
 ## 6. La investigación (pieza F)
 
