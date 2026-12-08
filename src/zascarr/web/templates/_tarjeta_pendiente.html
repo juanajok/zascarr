@@ -108,9 +108,9 @@
         </label>
         <label>Tradición
           <select name="tradicion">
-            <option value="american">Cómic americano</option>
-            <option value="franco_belgian">Cómic europeo / BD</option>
-            <option value="manga">Manga / manhwa / manhua</option>
+            {% for valor, etiqueta in tradiciones %}
+            <option value="{{ valor }}"{% if valor == "american" %} selected{% endif %}>{{ etiqueta }}</option>
+            {% endfor %}
           </select>
         </label>
         <label>Formato de la publicación

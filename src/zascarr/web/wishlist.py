@@ -21,7 +21,7 @@ from sqlalchemy.orm import selectinload
 from zascarr.config import get_settings
 from zascarr.database import get_db
 from zascarr.models import Issue, Wishlist, WishlistStatus
-from zascarr.services.causa_deseo import causa_de_motivo, cliente_de_descarga
+from zascarr.services.causa_deseo import causa_de_motivo, cliente_de_descarga, motivo_visible
 from zascarr.services.estado_deseo import aspecto_de_deseo
 from zascarr.services.legal import is_acknowledged, require_legal_acknowledgment
 from zascarr.services.orchestrator import (
@@ -89,7 +89,7 @@ def _row(item: Wishlist) -> dict:
         # y ya no aplica) — escrito por el orquestador, nunca inventado
         # aquí. "Sin resultados" en el badge de estado ya no es lo único
         # que ve el coleccionista cuando algo se estanca.
-        "motivo": item.last_error,
+        "motivo": motivo_visible(item.last_error),
         # UXA-13a (#1130): la causa clasificada y qué hacer; `None` si el motivo no se reconoce.
         "causa": causa_de_motivo(item.last_error),
     }
@@ -327,7 +327,7 @@ async def buscar_ahora(
         "candidatos": filas,
         "no_se_pudo_buscar": no_se_pudo_buscar,
         "sin_candidatos": sin_candidatos,
-        "motivo": item.last_error if sin_candidatos else None,
+        "motivo": motivo_visible(item.last_error) if sin_candidatos else None,
     })
 
 
@@ -390,7 +390,8 @@ async def buscar_lote(
             candidatos=filas,
             no_se_pudo_buscar=resultado is None,
             sin_candidatos=resultado is not None and not resultado,
-            motivo=item.last_error if resultado is not None and not resultado else None,
+            motivo=(motivo_visible(item.last_error)
+                    if resultado is not None and not resultado else None),
         )
         # El root del parcial ya tiene el id vivo: se le añade el swap OOB para que htmx
         # sustituya ESE panel y no todo el contenedor del lote.

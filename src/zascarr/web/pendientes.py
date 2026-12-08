@@ -52,6 +52,7 @@ from zascarr.services.vinculacion_en_sitio import vincular_en_sitio
 from zascarr.utils.cover import cached_image_response, extract_cover_thumbnail, puede_tener_portada
 from zascarr.utils.naming import parse_comic_filename
 from zascarr.web.contexto_carpetas import ContextoCarpetas
+from zascarr.web.library import _TRADICION_LABEL
 from zascarr.web.routes import crear_templates
 
 
@@ -62,6 +63,8 @@ def _miles(n: int) -> str:
 
 templates = crear_templates()
 templates.env.filters["miles"] = _miles
+#: BL-UX1: «Es un tomo único» ofrece todas las tradiciones, con las etiquetas de la Biblioteca.
+templates.env.globals["tradiciones"] = [(t.value, n) for t, n in _TRADICION_LABEL.items()]
 logger = structlog.get_logger()
 
 router = APIRouter(prefix="/ui/pendientes", tags=["ui"])

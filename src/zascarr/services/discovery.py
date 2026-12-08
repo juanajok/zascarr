@@ -756,7 +756,7 @@ class DiscoveryService:
 
     async def _search_anilist(self, query: str, limit: int) -> list[DiscoveryResult]:
         async with AniListClient() as client:
-            hits = await client.search_manga(query, limit=limit)
+            hits = await client.search_manga(query, limit=limit, sin_adultos=True)
         return [
             DiscoveryResult(
                 source=MetadataSource.ANILIST, external_id=str(h.anilist_id),

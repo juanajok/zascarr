@@ -151,6 +151,10 @@ MOTIVO_CANDIDATO_RECHAZADO = (
 #: decir "ninguno era el número" cuando el descarte fue por título sería
 #: engañoso, y D9 existe justo para no dar motivos que no son ciertos.
 MOTIVO_NUMERO_DISTINTO = (
+    "Se encontraron resultados, pero ninguno coincide con este número de esta serie."
+)
+#: Texto anterior a BL-UX1, aún guardado en deseos antiguos: se muestra y clasifica como el nuevo.
+TEXTO_ANTERIOR_NUMERO_DISTINTO = (
     "Se encontraron resultados, pero ninguno coincide con este número de esta serie. "
     "Si el release usa otro nombre para la serie, importa un fichero y asígnalo una vez "
     "en Pendientes: ZascArr aprenderá ese nombre para la próxima búsqueda"

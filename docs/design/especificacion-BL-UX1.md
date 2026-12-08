@@ -54,9 +54,12 @@ borra, no mueve y no renombra nada.**»
 | R4 | `test_duplicados_no_habla_del_catalogo` |
 | R5 | `test_el_motivo_antiguo_se_muestra_con_el_texto_nuevo` · `test_sin_resultados_dice_que_es_la_ultima_busqueda` |
 
-Cambia una prueba ya fijada: `test_carpetas_tarjeta_y_procedencia_conserva_registros` (#205) exige «3
-pendientes visibles». Pasa a exigir «3 pendientes sin serie»: sigue protegiendo que se diga
-«pendientes» y no «registros».
+Cambian pruebas ya fijadas sobre el resumen de carpetas, todas por el texto de R3:
+
+- `test_carpetas_tarjeta_y_procedencia_conserva_registros` (#205) pasa de «3 pendientes visibles» a «3
+  pendientes sin serie»: sigue protegiendo que se diga «pendientes» y no «registros».
+- En `test_web_carpetas_pg.py`, cuatro comprobaciones de «N por revisar: … + …» pasan a la frase nueva,
+  y la del presupuesto de texto cuenta 11 palabras en vez de 18 (el límite sigue siendo 20).
 
 ## Fuera de alcance
 
