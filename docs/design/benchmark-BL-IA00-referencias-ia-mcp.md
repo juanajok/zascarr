@@ -87,8 +87,8 @@ No se encontró IA ni MCP **oficial** en ninguno de los cuatro. Las búsquedas d
 issues con `MCP`, `OpenAI`, `LLM` y `AI assistant` no devolvieron una función propia que
 leyera el código o un issue abierto con implementación. En Komga, el único acierto de `MCP` fue
 la opción `mcp: false` de UniDevTools en `next-ui/vite.config.mts`, que no tiene relación con
-Model Context Protocol. En Kavita, los aciertos de `LLM` fueron fragmentos de palabras en el
-parser, no una función de IA.
+Model Context Protocol. En Kavita, la búsqueda de issues con `LLM` devolvió un caso del parser
+([#5035](https://github.com/Kareadita/Kavita/issues/5035)), sin relación con IA.
 
 ### Ecosistema: puentes MCP de terceros
 
