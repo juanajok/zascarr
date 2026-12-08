@@ -102,3 +102,20 @@ async def test_vincular_un_archivo_no_mueve_ni_renombra(entorno):
     assert vinculados["Flash 01 (1987).cbz"] is None and vinculados["Flash 03 (1987).cbz"] is None
     assert huella_disco(entorno.lib) == antes
     assert all(ruta.endswith(f"/{n}") for n, ruta in rutas.items())
+
+
+async def test_el_resultado_de_un_archivo_no_vuelve_a_las_carpetas(entorno):
+    serie = await serie_de_prueba(entorno)
+    ids = await archivos(entorno, "Flash 01 (1987).cbz", "Flash 02 (1987).cbz")
+    p = await abrir_archivo(serie, ids["Flash 02 (1987).cbz"])
+    p = await p.reenviar(marcar=["Flash 02 (1987).cbz"])
+    async with cliente() as c:
+        r = await c.post(f"{RUTA}/confirmar", data={"token": p.token}, headers={"HX-Request": "true"})
+        guardado = re.search(r'href="([^"]*/resultado\?ref=[^"]+)"', r.text)
+        assert guardado, r.text
+        g = await c.get(guardado.group(1).replace("&amp;", "&"))
+    assert g.status_code == 200, g.text
+    for pagina in (r.text, g.text):
+        visto = Pagina(pagina).visible
+        assert "Volver a las carpetas" not in visto and "Seguir revisando esta carpeta" not in visto
+        assert "Volver a «Por revisar»" in visto

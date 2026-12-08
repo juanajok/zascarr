@@ -64,7 +64,8 @@ Cada candidata muestra, cuando la fuente lo informa:
 
 - **ficha de origen**: nombre de la fuente y enlace a su ficha (como hoy);
 - **título y año**;
-- **editorial** (la fuente ya la devuelve; hoy solo se usa para ordenar);
+- **editorial**, si la fuente la devuelve al buscar. Comic Vine solo la devuelve si se le pide: la
+  búsqueda la incluye en su `field_list`, sin peticiones de más (ajuste del 2026-12-08, tras la aceptación);
 - **volumen**: solo el que declara el propio título de la candidata («Vol. N»), con la misma función que ya
   usa el matcher (D2);
 - descripción corta y portada, como hoy.
@@ -109,7 +110,9 @@ Con `archivo`, **todo se calcula con ese archivo solo**: la consulta (R2), las s
 candidata (título, año, volumen, calificadores) y la revisión de vinculación (lista, página, resumen). La
 carpeta aporta su contexto (su título y su año), no el resto de sus archivos.
 
-Con alcance «un archivo» **no hay borradores** (no se ofrecen «Guardar borrador» ni «Guardar y salir»): lo que se revisa es un solo archivo. Los enlaces de vuelta apuntan a «Por revisar». La respuesta de la API (`POST /api/revision/descubrir`) **no cambia**: la editorial, el volumen y el nombre del archivo son solo para la pantalla.
+Con alcance «un archivo» **no hay borradores** (no se ofrecen «Guardar borrador» ni «Guardar y salir»): lo que se revisa es un solo archivo. Los enlaces de vuelta apuntan a «Por revisar», también los de la vista previa del alta, el resultado de la
+vinculación y su resultado guardado: no se ofrece «Volver a las carpetas», ni «Seguir revisando esta carpeta»
+cuando no ha quedado nada sin vincular (ajuste del 2026-12-08). La respuesta de la API (`POST /api/revision/descubrir`) **no cambia**: la editorial, el volumen y el nombre del archivo son solo para la pantalla.
 
 La revisión incluye el selector «Formato de los números» de BL-ASIS1. Vincular conserva nombre y carpeta; no
 se mueve ni se renombra nada.
@@ -161,6 +164,7 @@ como hoy**. «Elegir otra serie», «Vincular en su sitio» y «Organizar» de l
 | R2 archivo inexistente, vinculado o ignorado | `test_archivo_ya_vinculado_ignorado_o_inexistente_avisa` |
 | R3 ficha, editorial, año y volumen si constan | `test_la_candidata_muestra_ficha_editorial_anio_y_volumen_si_constan` |
 | R3 lo que falta no se inventa | `test_sin_editorial_ni_volumen_no_se_muestra_nada` |
+| R3 Comic Vine pide y entrega la editorial al buscar | `test_comic_vine_pide_y_entrega_la_editorial_al_buscar` |
 | R3 serie ya tuya: se ofrece usarla, no crearla | `test_candidata_con_el_mismo_id_ofrece_usar_y_no_crear` |
 | R3 serie parecida: usar o añadir | `test_candidata_parecida_ofrece_usar_o_anadir` |
 | R3 candidata nueva | `test_candidata_nueva_ofrece_anadir_a_la_biblioteca` |
@@ -175,6 +179,8 @@ como hoy**. «Elegir otra serie», «Vincular en su sitio» y «Organizar» de l
 | R6 las señales se calculan con ese archivo solo | `test_las_senales_de_carpeta_se_calculan_con_ese_archivo` (Postgres) |
 | R6 el selector de formato está | `test_la_revision_de_un_archivo_ofrece_el_selector_de_formato` |
 | R6 vincular no mueve ni renombra | `test_vincular_un_archivo_no_mueve_ni_renombra` (Postgres) |
+| R6 la vista previa del alta vuelve a «Por revisar» | `test_la_vista_previa_de_un_archivo_no_vuelve_a_las_carpetas` (Postgres) |
+| R6 el resultado de la vinculación vuelve a «Por revisar» | `test_el_resultado_de_un_archivo_no_vuelve_a_las_carpetas` (Postgres) |
 | R7 sin `archivo`, el asistente de carpeta no cambia | `test_sin_archivo_el_asistente_de_carpeta_no_cambia` |
 | R8 archivo de otra carpeta o id no válido | `test_archivo_de_otra_carpeta_o_id_no_valido_avisa_sin_consultar` |
 | R8 un fallo de fuente no es «sin coincidencias» | `test_un_fallo_de_fuente_no_se_presenta_como_sin_coincidencias` |
