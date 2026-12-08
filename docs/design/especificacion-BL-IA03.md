@@ -350,6 +350,74 @@ Una ficha recuperada pero **recortada** por el tope de 32 KiB no se envió, y ci
 - **Mes:** el mes natural en la zona horaria del servidor. Al acabarse el presupuesto, la función se detiene hasta el mes siguiente y Ajustes lo dice.
 - **Libro de gasto:** tabla `ia_gasto` (`mes`, `reservado_eur`, `peticiones`), creada con una migración nueva `0054` con `downgrade` (decisión D6). La escritura es atómica: `UPDATE … SET reservado = reservado + :x WHERE mes = :m AND reservado + :x <= :tope RETURNING`.
 
+### 7.1 Interfaz de la pieza E (concretada al empezar las pruebas, 2026-12-08)
+
+**Tabla `ia_gasto`** (migración `0054`, aditiva, con `downgrade` que la borra; modelo `IaGasto` en `models/__init__.py`):
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| `mes` | `date`, clave primaria | Día 1 del mes natural, en la zona horaria del servidor |
+| `reservado_eur` | `numeric(12,4)`, `NOT NULL`, por defecto 0, `CHECK (reservado_eur >= 0)` | Euros reservados o gastados; 4 decimales = céntimo de céntimo |
+| `peticiones` | `integer`, `NOT NULL`, por defecto 0, `CHECK (peticiones >= 0)` | Llamadas reservadas en el mes, en los dos modos |
+| `detenida` | `boolean`, `NOT NULL`, por defecto `false` | **Columna nueva respecto a §7** (decisión E1): el real superó la reserva y la función queda parada hasta el mes siguiente, aunque se suba el presupuesto |
+
+Ni texto enviado, ni respuesta, ni modelo, ni host: solo cifras por mes.
+
+**Módulo `services/ia_coste.py`:**
+
+- `estimar(cuerpo: bytes, *, settings) -> Estimacion(eur: Decimal, peticiones: int, tarifa_entrada: Decimal | None, tarifa_salida: Decimal | None)`. Es una función pura, sin red ni BD.
+  - En `por_uso`: `eur = ceil₄(len(cuerpo) × entrada / 10⁶ + MAX_TOKENS_SALIDA × salida / 10⁶)`, con las tarifas como `Decimal` y `ceil₄` el redondeo **hacia arriba** a 4 decimales. Los bytes del cuerpo acotan los tokens de entrada. `peticiones = 1`.
+  - En `cuota_fija`: `eur = 0`, `peticiones = 1`.
+  - Las tarifas quedan en la estimación como **instantánea**: el ajuste usa las mismas, aunque Ajustes las cambie entre la reserva y la respuesta.
+  - Un cuerpo que no son `bytes`, o un modo o unas tarifas que no valen, dan `CosteNoCalculableError`. La llamada no se hace.
+- `coste_real(estimacion, tokens_entrada, tokens_salida) -> Decimal`: `ceil₄(entrada × tarifa / 10⁶ + salida × tarifa / 10⁶)` con las tarifas de la estimación.
+- **Libro** `LibroGasto` (protocolo; la implementación de producción, `LibroGastoPostgres(session_factory)`, abre **su propia sesión corta y hace `commit`** en cada operación: la reserva consta en la BD **antes** de que salga la petición, aunque la sesión de quien llama haga *rollback* o el proceso muera):
+  - `async reservar(estimacion, *, mes, tope_eur, tope_peticiones) -> Reserva | None`. Primero `INSERT … ON CONFLICT (mes) DO NOTHING`. Después, **una** sentencia:
+    `UPDATE ia_gasto SET reservado_eur = reservado_eur + :eur, peticiones = peticiones + 1 WHERE mes = :mes AND NOT detenida AND reservado_eur + :eur <= :tope_eur AND (:tope_peticiones IS NULL OR peticiones + 1 <= :tope_peticiones) RETURNING …`.
+    - En `por_uso`, `tope_eur` es el presupuesto y `tope_peticiones` es `NULL`.
+    - En `cuota_fija`, `tope_eur` es el presupuesto (con `eur = 0` nunca limita) y `tope_peticiones` es `ia_peticiones_mes`.
+    - Sin fila devuelta → `None`: no cabe o la función está detenida. Es atómico entre procesos (G0-b corre en otro, §8).
+  - `async ajustar(reserva, real_eur: Decimal) -> None`, solo en `por_uso`:
+    - `real ≤ reservado` → `reservado_eur -= (reservado − real)`;
+    - `real > reservado` → `reservado_eur += (real − reservado)` **sin tope** y `detenida = true` (R6).
+  - `async estado(mes) -> EstadoMes(reservado_eur, peticiones, detenida)`, con ceros si no hay fila.
+- `mes_actual(reloj) -> date`: día 1 del mes de `reloj()` en la hora local del servidor. El reloj se inyecta.
+- **`async llamar_con_reserva(cuerpo, *, settings, libro, reloj, llamar=ia_proveedor.llamar) -> RespuestaModelo`**: la única ruta por la que F (y G) llaman al proveedor. Su orden:
+  1. Hace una **instantánea** de modo, tarifas, presupuesto y tope antes de cualquier `await` (como K6).
+  2. `estimar`.
+  3. `reservar`. Con `None` lanza `PresupuestoAgotadoError(motivo)`, con `motivo` = `presupuesto_mensual` o `detenida`, y **no llama**.
+  4. Hace **una** `llamar(cuerpo, settings=…)`, sin reintentos (R5): cada invocación es una llamada con su propia reserva.
+  5. Si la respuesta trae `tokens_entrada` **y** `tokens_salida` (los dos enteros), en `por_uso`, `ajustar(reserva, coste_real(...))`. El ajuste va protegido con `asyncio.shield`, para que una cancelación no deje sin apuntar un real mayor que la reserva.
+  6. Si falta alguno de los dos, o la llamada lanza `ErrorProveedor`, vence el plazo o se cancela (`CancelledError`), **se queda la reserva entera** y la excepción sigue su curso.
+- `PresupuestoAgotadoError` no lleva importes ni el texto de la excepción; el log `ia.reserva` lleva solo `mes`, `eur`, `peticiones` y `resultado` (`reservada`, `sin_presupuesto`, `detenida`, `ajustada`, `excedida`).
+
+**Ajustes** (decisión E2: el texto lo exige §7, «Ajustes lo dice»): solo lectura, en la tarjeta «Investigar con IA», bajo el presupuesto. Toca `web/ajustes.py`, así que aplica CLAUDE.md §5.8.
+
+| Texto | Cuándo |
+|---|---|
+| «Este mes: 0,42 € de 5,00 €.» | `por_uso`, con fila del mes |
+| «Este mes: 12 de 300 peticiones.» | `cuota_fija`, con fila del mes |
+| «Se ha acabado el presupuesto de este mes: no se investigará nada hasta el 1 de enero.» | No cabe la próxima reserva mínima (`reservado ≥ presupuesto` o `peticiones ≥ tope`) |
+| «Tu proveedor cobró más de lo que ZascArr había calculado. Se ha parado hasta el 1 de enero; revisa los precios.» | `detenida` |
+
+La fecha es la del mes siguiente, con el nombre del mes en español. Un fallo al leer el libro no rompe Ajustes: la línea no se pinta.
+
+**Pruebas de esta pieza** (I8, I27 e I33, más las de interfaz):
+
+| Prueba | Criterio |
+|---|---|
+| I8 `test_coste_se_reserva_antes_de_cada_llamada_y_no_llama_sin_presupuesto`: tarifas de entrada y salida distintas; `usage` ausente o a medias; llamada fallida, plazo y cancelación (se queda la reserva) | §7, §7.1 |
+| `test_estimacion_redondea_hacia_arriba_al_cent_de_cent_y_usa_bytes_y_max_tokens` | §7.1 |
+| `test_cuota_fija_reserva_una_peticion_y_para_en_el_tope` | §7 |
+| `test_ajuste_usa_las_tarifas_de_la_reserva_aunque_cambien_en_ajustes` | §7.1 |
+| `test_reserva_atomica_no_supera_el_tope_con_reservas_concurrentes`: Postgres real, se salta sin él | §7 |
+| `test_la_reserva_consta_aunque_la_sesion_de_quien_llama_haga_rollback`: Postgres real | §7.1 |
+| `test_mes_natural_en_hora_local_y_el_mes_siguiente_empieza_de_cero` | §7 |
+| I33 `test_usage_mayor_que_la_reserva_se_apunta_y_detiene_la_funcion`: también tras subir el presupuesto, y protegido frente a la cancelación. La parte de G0-b (código 75) va con la pieza G | §7 |
+| `test_logs_de_reserva_solo_cifras` | §7.1 |
+| `test_ajustes_dice_el_gasto_del_mes_y_cuando_se_ha_parado` | §7.1 |
+| I27 `test_migracion_0054_sube_y_baja`: Postgres real | §7 |
+
 ## 8. G0-b por la misma ruta (pieza G; S1)
 
 - `evaluar --tarea T --estrategia agente` deja de salir con el código 69 cuando se cumplen dos cosas: la IA está **activada y configurada en Ajustes** de esa instalación y el **cerrojo** está libre. Si no, sigue saliendo con 69 y un mensaje claro.
@@ -404,7 +472,7 @@ Las 11 pruebas mínimas de 0032 §7 (I1–I11), con su número entre paréntesis
 | I30 | `test_cerrojo_se_libera_tras_cancelacion_plazo_y_excepcion_y_se_invalida_la_conexion_si_falla_el_unlock` — Postgres real (R1) | §6.1 |
 | I31 | `test_tarifa_cero_se_rechaza_en_por_uso` (R2) | §3 |
 | I32 | `test_sin_reintentos_cada_peticion_es_una_llamada_con_su_reserva` (R5) | §5, §7 |
-| I33 | `test_usage_mayor_que_la_reserva_se_apunta_y_detiene_la_funcion` — y, en G0-b, la ejecución sale con 75 y no guarda propuestas (R6; observación (a) de SecOps sobre `aaa3d449`) | §7, §8 |
+| I33 | `test_usage_mayor_que_la_reserva_se_apunta_y_detiene_la_funcion` — la parte del servicio va con E (§7.1); en G0-b, la ejecución sale con 75 y no guarda propuestas (R6; observación (a) de SecOps sobre `aaa3d449`) | §7, §8 |
 | I34 | `test_consultas_hechas_se_sanean_y_los_campos_de_control_son_los_declarados` (R4) | §4.2 |
 | I35 | `test_activar_cambiar_direccion_o_guardar_clave_exigen_la_contrasena_actual_con_auth_mode` (R3) | §3 |
 
@@ -433,3 +501,5 @@ Cada PR toca el cliente, el saneado, la lista, la validación o los topes, así 
 | D5 | Nombre visible de la tarjeta de Ajustes | **Aprobada:** Se fija en el glosario (§14) en la PR de la pieza A. Propuesta: «Investigar con IA» |
 | D6 | Libro de gasto | **Aprobada:** **Tabla `ia_gasto` con migración** (auditable y atómica), mejor que un JSON en `runtime_settings` |
 | D7 | Coste en la evaluación G0-b | **Cambiada por el PO, opción (b):** la reserva de producción en `ia_gasto`, sujeta al presupuesto mensual, más un tope por ejecución que autoriza el PO. Es la única escritura autorizable de la evaluación. Aprueba el diseño, no la ejecución (§8) |
+| E1 | Cómo se recuerda «detenida hasta el mes siguiente» (§7.1) | **Propuesta, pendiente del PO:** una columna `detenida` en `ia_gasto`. Sin ella, subir el presupuesto a mitad de mes reanudaría la función, y un real mayor que la reserva que aún cupiera en el tope no pararía nada |
+| E2 | El aviso de Ajustes sobre el gasto del mes va en E (§7.1) | **Propuesta, pendiente del PO:** sí, en solo lectura. Toca `web/ajustes.py` (§5.8) |
