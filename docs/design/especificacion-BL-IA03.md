@@ -152,6 +152,13 @@ Una consulta de la búsqueda del código es **«derivada de la carpeta»** si su
   - Quita URL e IP literales, también cuando a la IPv4 le siguen un punto o una extensión, como en «192.168.1.10.cbz» (H1).
   - Quita los valores de la instalación sin distinguir mayúsculas y **por palabra completa**. El guion bajo `_` **separa palabras**, como el espacio (H2).
   - Si, comparando en **NFKC sin mayúsculas**, el resultado todavía contiene un valor de la instalación (por ejemplo, escrito con caracteres de ancho completo), el campo se **omite**. El texto que se envía no se convierte a NFKC (observación (a)).
+  - Lo mismo con las **IP**: si en NFKC queda una IPv4 o IPv6, como «１９２．１６８．１．１０», el campo se **omite** (matiz 2 de SecOps sobre `9c7a5415`).
+  - **Correos y dominios** (observación (b), decisión del PO del 2026-12-08):
+    - toda **dirección de correo** (`usuario@dominio.tld`) se quita;
+    - un **dominio suelto** que coincide con un **host conocido de la instalación** se quita: sus hosts de Ajustes y el nombre de la máquina, también como subdominio, con puerto o seguido de una ruta, como «tracker.nas-casa.lan:9091/announce»;
+    - los **demás dominios** que formen parte de un título se **conservan**, como «Comics.com Presents» o «Batman.net»;
+    - las **URL completas**, con esquema o que empiezan por `www.`, se quitan como hasta ahora.
+- **Sin caracteres invisibles literales en el código** del saneado y del mensaje: los rangos de control, bidireccionales y separadores de línea se escriben como secuencias `\u…` (matiz 1 de SecOps sobre `9c7a5415`).
   - Colapsa espacios y corta en `tope`.
   - Devuelve `None` si el resultado queda vacío, si `parece_ruta` o si algo falla (falla cerrado).
 - `parece_ruta(texto) -> bool`: empieza por `/`, `~`, `\` o una unidad (`C:`); o tiene dos o más separadores (`/` o `\`); o coincide con los patrones de ruta de `utils/saneado_logs.py`. «Batman/Superman» (un solo separador, sin raíz) **no** es una ruta.
