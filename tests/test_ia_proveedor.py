@@ -142,16 +142,25 @@ async def test_cliente_c2_ipv6_y_puerto_explicito_en_la_autoridad():
     assert "sni_hostname" not in p.extensions
 
 
-def test_cliente_c2_el_cliente_por_defecto_verifica_el_certificado_y_no_usa_el_entorno():
-    cliente = ip._cliente_por_defecto()
-    try:
+@pytest.mark.asyncio
+async def test_cliente_c2_ip_v6_escrita_va_entre_corchetes_en_host_y_sin_sni():
+    registro = _Registro(lambda r: _respuesta_ok())
+    await _llamar(registro, _ajustes(url="https://[fd00::5]:8443/v1", clase="privada"),
+                  ips=("fd00::5",))
+    [p] = registro.peticiones
+    assert str(p.url) == "https://[fd00::5]:8443/v1/chat/completions"
+    assert p.headers["host"] == "[fd00::5]:8443"
+    assert "sni_hostname" not in p.extensions
+
+
+@pytest.mark.asyncio
+async def test_cliente_c2_el_cliente_por_defecto_verifica_el_certificado_y_no_usa_el_entorno():
+    async with ip._cliente_por_defecto() as cliente:
         assert cliente._trust_env is False
         assert cliente.follow_redirects is False
         contexto = cliente._transport._pool._ssl_context
         assert contexto.verify_mode == ssl.CERT_REQUIRED
         assert contexto.check_hostname is True
-    finally:
-        asyncio.run(cliente.aclose())
 
 
 @pytest.mark.asyncio
@@ -316,7 +325,7 @@ async def test_logs_sin_texto_enviado_clave_cuerpo_de_error_ni_excepcion(respond
                             crear_cliente=registro.crear)
         except ip.ErrorProveedor as e:
             assert SECRETO_ERROR not in str(e) and SECRETO_ERROR not in repr(e)
-            assert e.__cause__ is None and e.__suppress_context__
+            assert e.__cause__ is None and (e.__context__ is None or e.__suppress_context__)
     volcado = repr(logs)
     for secreto in (SECRETO_CUERPO, SECRETO_ERROR, CLAVE, "/v1", "93.184.216.34"):
         assert secreto not in volcado

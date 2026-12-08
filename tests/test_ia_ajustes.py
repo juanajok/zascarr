@@ -270,7 +270,7 @@ async def test_cambiar_origen_borra_la_clave(espia, nueva):
     assert r.error is None
     assert espia.borrados == ["ia_api_key"] and r.clave_borrada
     assert "vuelve a escribir la clave" in (r.aviso or "")
-    assert "ia_api_key" not in espia.guardados[0]
+    assert espia.guardados[0].get("ia_api_key", "") == ""  # vacío = save() no lo toca
 
 
 @pytest.mark.asyncio
