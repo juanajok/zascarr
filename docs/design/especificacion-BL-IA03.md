@@ -87,7 +87,7 @@ Tarjeta nueva en Ajustes. Toca `web/ajustes.py`, así que **CLAUDE.md §5.8**: n
 - `ia_api_key` entra en `SECRET_FIELDS`. Para borrarla al cambiar el origen, `RuntimeSettingsService.borrar_secreto(campo)` (solo admite `ia_api_key`): `save()` trata un secreto vacío como «no cambiar».
 - **Servicio** `services/ia_ajustes.py` (la regla vive aquí; el router solo la llama):
   - `FormularioIA`: los campos del formulario como texto, más `aviso_mostrado` y `contrasena_actual`.
-  - `async guardar_ia(db, form, *, settings, resolutor) -> ResultadoIA(error, campo, cambios, clave_borrada)`. Orden: (1) forma de cada campo (sin red ni secretos); (2) dirección: sintaxis y clase resolviendo el nombre (`ia_proveedor.clasificar`); (3) contraseña actual si toca; (4) un único `save` con un diccionario literal. Un rechazo no guarda nada.
+  - `async guardar_ia(db, form, *, settings, resolutor) -> ResultadoIA(error, campo, cambios, clave_borrada)`. Orden (K4 de SecOps sobre `9bb05cc3`): (1) forma de cada campo (sin red ni secretos), también la de la clave (K5: ASCII visible, sin espacios, ≤ 500, mensaje fijo); (2) contraseña actual si se activa, cambia la URL o llega una clave, **antes de resolver** el nombre (así no se puede sondear la red interna sin la contraseña); (3) dirección: sintaxis y clase (`ia_proveedor.clasificar`); si la URL es la misma y solo cambia la clase, la contraseña se pide aquí; (4) si cambia el origen sin clave nueva, **se borra la clave antes** de guardar la dirección (K2: nunca conviven en memoria el origen nuevo y la clave vieja); (5) un único `save` con un diccionario literal. Un rechazo no guarda nada.
   - `exige_contrasena(settings, form, url_normalizada) -> bool`: `hay_contrasena(settings)` y además activar (`False → True`), cambiar la dirección normalizada o escribir una clave. Apagar o cambiar solo modelo, tarifas o presupuesto no la pide.
   - `ia_configurada(settings) -> bool`: activada, dirección con clase, clave, modelo y, en `por_uso`, las dos tarifas; en `cuota_fija`, `ia_peticiones_mes ≥ 1`. Es la condición de «la función se ofrece» (§3); la usará F.
 - **Reglas de forma** (texto fijo por error, nunca el valor escrito):
@@ -227,13 +227,15 @@ Reutiliza `httpx`, ya presente: **ninguna dependencia nueva**.
 - `analizar_direccion(url) -> Direccion(esquema, host, puerto, ruta)`: sintaxis (C2). `http`/`https`; sin usuario ni contraseña, query ni fragmento (tampoco `?` o `#` vacíos); host ASCII; ≤ 500 caracteres; sin caracteres de control ni espacios; puerto explícito 1–65535 o el del esquema. Se admite una IP escrita (un servidor de la LAN suele tenerla). La ruta se conserva sin `/` final (`https://h/v1` → `…/v1/chat/completions`). Error: `DireccionNoPermitidaError` con un código corto, sin la URL.
 - `clase_de(ip) -> "publica" | "privada" | None`: `publica` según `url_portada.es_publica`; `privada` solo `10/8`, `172.16/12`, `192.168/16` y `fc00::/7`; cualquier otra (loopback, enlace local, multidifusión, no especificada, CGNAT, documentación…) → `None`.
 - `async clasificar(direccion, resolutor) -> clase`: resuelve; **todas** las direcciones de la misma clase y ninguna `None`. `http` con clase `publica` → `http_publico`. Códigos: `no_resuelve`, `direccion_no_permitida`, `clase_mixta`, `http_publico`.
-- `async llamar(cuerpo: dict, *, settings, resolutor=None, crear_cliente=None) -> RespuestaModelo(texto, tokens_entrada, tokens_salida)`:
+- `async llamar(cuerpo: bytes, *, settings, resolutor=None, crear_cliente=None) -> RespuestaModelo(texto, tokens_entrada, tokens_salida)`:
+  - `cuerpo` son los bytes de `Mensaje.cuerpo` (pieza D) y **se envían tal cual**, sin volver a serializar (K1): si no son `bytes` o pasan de `ia_mensaje.TOPE_BYTES` → `cuerpo_no_valido`, sin resolver ni conectar.
+  - Dentro del semáforo, `ia_ajustes.ia_configurada(settings)` debe ser cierta (K2); si no → `no_configurada`, sin tráfico.
   - Antes de nada: `analizar_direccion`, `clasificar` y la clase **igual** a `ia_base_url_clase` (si no, `clase_cambiada`: *rebinding*); sin clave → `sin_clave`.
   - **Una** petición `POST <ruta>/chat/completions` a la IP validada, `Host` y SNI con el nombre, `Authorization: Bearer <clave>`, `Content-Type: application/json`, sin redirecciones, `trust_env=False`, **45 s** en total y **64 KiB** de respuesta (por `Content-Length` y leyendo). Semáforo de 1 en el proceso. Sin reintentos.
   - Respuesta: 3xx → `redireccion`; otro no 2xx → `http` con el código; cuerpo que no es JSON o sin `choices[0].message.content` de texto → `respuesta_no_valida`; demasiado grande → `demasiado_grande`; plazo → `plazo`; error de red → `red`. `usage.prompt_tokens` y `usage.completion_tokens` se devuelven si son enteros ≥ 0; si no, `None`.
-  - Todo fallo es `ErrorProveedor(codigo, estado)`; nunca lleva el cuerpo ni el texto de la excepción original (`from None`).
+  - Todo fallo es `ErrorProveedor(codigo, estado)`; nunca lleva el cuerpo ni el texto de la excepción original (`from None`). Cualquier otra excepción (no de `httpx`) también sale como `red` (K3), y el log apunta ese código, nunca `ok`.
   - Log `ia.llamada` con `funcion`, `host`, `duracion_ms`, `tokens_entrada`, `tokens_salida` y `resultado` (`ok` o el código); nada más.
-- `cuerpo` lo construye D (`ia_mensaje`); B no lo mira ni lo registra.
+- `cuerpo` lo construye D (`ia_mensaje`); B solo mide su tamaño, no lo mira ni lo registra.
 
 ## 6. La investigación (pieza F)
 
