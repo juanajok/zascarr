@@ -1,6 +1,6 @@
 # Especificación BL-UX1: arreglos de la revisión UX (lote 1)
 
-**Estado:** propuesta, pendiente de aprobación. Origen:
+**Estado:** aprobada el 2026-12-08. Origen:
 [revisión UX del 2026-12-08](revision-ux-coleccionista-2026-12-08.md), hallazgos A2, A3, C1, C2 y C5.
 
 Sin cambios de modelo de datos, de archivos ni de rutas.
