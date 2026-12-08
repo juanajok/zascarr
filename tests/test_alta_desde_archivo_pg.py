@@ -276,6 +276,15 @@ class TestR4R5Alta:
         destino = [q for p, q in enlaces(r.text) if p == f"{RUTA}/vinculacion"]
         assert {"clave": [CARPETA], "series_id": [str(sid)], "archivo": [id_]} in destino
 
+    async def test_la_vista_previa_de_un_archivo_no_vuelve_a_las_carpetas(self, entorno):
+        ids = await sembrar(entorno.banco, "Flash 01 (1987).cbz")
+        entorno.fuentes.resultados = [res(MetadataSource.COMIC_VINE, "9", "Flash", 1987)]
+        id_ = ids["Flash 01 (1987).cbz"]
+        cand = tokens_de((await buscar(id_)).text)[0]
+        r = await elegir(id_, cand, tradition="american")
+        t = visible(r.text)
+        assert "Volver a las carpetas" not in t and "Volver a «Por revisar»" in t
+
     @pytest.mark.parametrize("nombre", ["Flash (1987).cbz", "Flash 01-12 (1987).cbz", "Flash Especial (1987).cbz"],
                              ids=["sin_numero", "paquete", "especial"])
     async def test_sin_numero_acreditado_la_serie_queda_y_el_archivo_sigue_pendiente(self, entorno, nombre):
