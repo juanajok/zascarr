@@ -372,7 +372,7 @@ def test_saneado_quita_correos_y_hosts_sueltos_de_la_instalacion(sa, texto, proh
 
 @pytest.mark.parametrize("titulo", [
     "Comics.com Presents", "Batman.net", "Spirou en tebeosfera.com 01", "Marvel.com Exclusive 2003",
-    "E-Man", "Mr. & Mrs. X",
+    "E-Man", "Mr. & Mrs. X", "Batman :: Year One", "Spirou 12:30",
 ])
 def test_saneado_conserva_dominios_ajenos_en_titulos(sa, titulo):
     assert sa.sanear_campo(titulo, 200, HOSTS) == titulo
