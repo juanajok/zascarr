@@ -492,7 +492,7 @@ async def test_k2_la_clave_se_borra_antes_de_guardar_el_origen_nuevo(espia):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("cambio", [
     {"base_url": "https://interno.example/v1"},
-    {"enabled": "true", "base_url": "https://interno.example/v1"},
+    {"enabled": "true"},                                  # activar, misma dirección
     {"api_key": CLAVE_NUEVA, "base_url": "https://interno.example/v1"},
 ])
 async def test_k4_sin_la_contrasena_no_se_resuelve_ningun_nombre(espia, cambio):
