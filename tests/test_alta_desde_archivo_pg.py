@@ -285,8 +285,7 @@ class TestR4R5Alta:
         t = visible(r.text)
         assert "Volver a las carpetas" not in t and "Volver a «Por revisar»" in t
 
-    @pytest.mark.parametrize("nombre", ["Flash (1987).cbz", "Flash 01-12 (1987).cbz", "Flash Especial (1987).cbz"],
-                             ids=["sin_numero", "paquete", "especial"])
+    @pytest.mark.parametrize("nombre", ["Flash 01-12 (1987).cbz"], ids=["paquete"])        # sin número: BL-UX2
     async def test_sin_numero_acreditado_la_serie_queda_y_el_archivo_sigue_pendiente(self, entorno, nombre):
         id_, token = await _vista_previa(entorno, nombre)
         r = await _crear(token)
@@ -300,8 +299,7 @@ class TestR4R5Alta:
         assert vinculado is None and n_series == 1
 
     @pytest.mark.parametrize("nombre,esperado", [
-        ("Flash 01 (1987).cbz", True), ("Flash (1987).cbz", False), ("Flash 01-12 (1987).cbz", False)],
-        ids=["acreditado", "sin_numero", "paquete"])
+        ("Flash 01 (1987).cbz", True), ("Flash 01-12 (1987).cbz", False)], ids=["acreditado", "paquete"])
     async def test_usar_una_serie_existente_sigue_la_misma_regla_de_numero(self, entorno, nombre, esperado):
         sid = await _serie(entorno.banco, "Flash", 1987)
         ids = await sembrar(entorno.banco, nombre, "Otro 09 (1987).cbz")
@@ -348,3 +346,15 @@ class TestR8Errores:
         t = visible(r.text)
         assert entorno.fuentes.llamadas == ["Beta"]
         assert "No se ha podido consultar ninguna fuente" in t and "ha encontrado coincidencias" not in t
+
+
+# ── BL-UX2 ──────────────────────────────────────────────────────────────────────────────────────
+
+class TestSinNumeroTrasElAlta:
+
+    async def test_sin_numero_se_ofrece_elegir_que_es(self, entorno):
+        _, token = await _vista_previa(entorno, "Flash - La obra completa.cbz")
+        r = await _crear(token)
+        t = visible(r.text)
+        assert "El nombre de este archivo no trae número. ¿Qué es?" in t
+        assert "falta confirmar su número" not in t and REVISAR_VINCULO not in t
