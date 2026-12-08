@@ -123,7 +123,7 @@ Solo estos campos, en este orden. Un campo que el saneado no puede dejar limpio 
 | `presupuesto` | `consultas_restantes` | entero | 0–6 |
 
 - **Campos de control** (R4): `tarea`, `presupuesto.consultas_restantes` y `consultas_hechas` no son datos del pendiente ni de las fichas, sino del propio recorrido. 0032 §3.2 no los enumera; esta especificación los declara aquí como **campos de control permitidos**, con tipo y tope, y no salen otros. El texto de `consultas_hechas` deriva del nombre del archivo (variantes 1–4) o del modelo, nunca de la carpeta (§4.3), y pasa por el mismo saneado que el nombre.
-- **Número de elementos:** como mucho **40 fichas** y **20 series del catálogo** por mensaje.
+- **Número de elementos:** como mucho **40 fichas**, **20 series del catálogo** y **6 consultas hechas** (los pares de 0032 §4.2) por mensaje (H4).
 - **Hoy** `buscar_en` no da `anio_fin`, `volumen` ni `numeros_declarados` (`DiscoveryResult`): esos campos irán vacíos hasta que un cliente los aporte, sin cambiar esta lista.
 - **Tamaño máximo:** 32 768 bytes UTF-8 del cuerpo completo. Si se pasa, primero se recortan los `numeros` (por el final) y después las fichas, empezando por la última según el orden de la fuente. Si aun así no cabe, **no se llama** y el resultado es `parcial` con el motivo `mensaje_demasiado_grande`.
 - **Nunca salen:**
@@ -135,6 +135,46 @@ Solo estos campos, en este orden. Un campo que el saneado no puede dejar limpio 
 ### 4.3 Consultas derivadas de la carpeta
 
 Una consulta de la búsqueda del código es **«derivada de la carpeta»** si su variante es `carpeta` o si su texto contiene, tras normalizar, el nombre de la carpeta inmediata. Esas consultas se ejecutan en las fuentes (0032 §3.1), pero su texto **no** entra en `consultas_hechas`. Del mismo modo, una ficha que **solo** salió de consultas derivadas de la carpeta se envía con sus campos de ficha, nunca con el texto que la trajo.
+
+### 4.4 Interfaz de las piezas C y D (concretada al empezar las pruebas, 2026-12-08)
+
+**`services/ia_saneado.py`** (pieza C, el saneado saliente único):
+
+- `valores_de_la_instalacion(settings=None) -> frozenset[str]` reúne los valores conocidos de la instalación:
+  - las raíces y rutas de `config.py`, completas y por componentes de 4 o más caracteres, salvo los genéricos (`media`, `mnt`, `home`, `config`…);
+  - el nombre de la máquina;
+  - los hosts de las URL de Ajustes;
+  - los usuarios;
+  - los valores de `SECRET_FIELDS`.
+- `sanear_campo(texto, tope, valores) -> str | None`:
+  - Normaliza a NFC.
+  - Cambia por un espacio los **tabuladores y los saltos de línea**. **Quita sin espacio** el resto de caracteres de control y los bidireccionales; así «WDE\x00lements» se convierte en «WDElements» y se detecta (H5).
+  - Quita URL e IP literales, también cuando a la IPv4 le siguen un punto o una extensión, como en «192.168.1.10.cbz» (H1).
+  - Quita los valores de la instalación sin distinguir mayúsculas y **por palabra completa**. El guion bajo `_` **separa palabras**, como el espacio (H2).
+  - Si, comparando en **NFKC sin mayúsculas**, el resultado todavía contiene un valor de la instalación (por ejemplo, escrito con caracteres de ancho completo), el campo se **omite**. El texto que se envía no se convierte a NFKC (observación (a)).
+  - Colapsa espacios y corta en `tope`.
+  - Devuelve `None` si el resultado queda vacío, si `parece_ruta` o si algo falla (falla cerrado).
+- `parece_ruta(texto) -> bool`: empieza por `/`, `~`, `\` o una unidad (`C:`); o tiene dos o más separadores (`/` o `\`); o coincide con los patrones de ruta de `utils/saneado_logs.py`. «Batman/Superman» (un solo separador, sin raíz) **no** es una ruta.
+- `nombre_final(nombre, valores) -> str | None` (F1–F4): toma el último componente tras `/` y tras `\`, y después aplica `sanear_campo(…, 200, …)`.
+- `contiene_valor_de_la_instalacion(texto, valores) -> bool`: compara en NFKC sin mayúsculas, por palabra completa y con `_` como separador. Lo usará la validación de consultas (§6.1.1, pieza F).
+
+**`services/ia_mensaje.py`** (pieza D):
+
+- Tipos de §2: `EntradaInvestigacion`, `Analisis` y `SerieCatalogo`. Además:
+  - `Ficha` (`fuente`, `external_id`, `titulo`, `anio_inicio`, `anio_fin`, `editorial`, `volumen`, `numeros_declarados`, `pais`, `idioma`, `tipo`), con `Ficha.desde_resultado(DiscoveryResult)`;
+  - `ConsultaHecha` (`variante`, `texto`, `fuente`, `estado`, `resultados`).
+- `entrada_desde_foto(foto, tarea) -> EntradaInvestigacion`: copia **solo** los campos de la interfaz desde la foto congelada de G0-b (§8).
+- `construir_mensaje(entrada, fichas, consultas, consultas_restantes, *, modelo, valores) -> Mensaje`:
+  - `Mensaje.cuerpo` es el cuerpo JSON completo de `chat/completions`, en bytes y con como mucho 32 768;
+  - `Mensaje.referencias` es el mapa `r… → catalogo:<id>` o `<fuente>:<external_id>`;
+  - `Mensaje.enviadas` son las referencias que **sí** van en el cuerpo (O1);
+  - `Mensaje.recortado` indica si hubo recorte.
+  - Las series del catálogo llevan `r1…rk` y las fichas siguen a partir de `rk+1`, en el orden recibido.
+  - Un campo fuera de rango o que no se pueda sanear **no aparece**: no se envía como `null`.
+  - Si el mensaje no cabe en 32 KiB tras recortar, lanza `MensajeDemasiadoGrandeError`.
+  - Si `entrada.tarea` no es una de las tres tareas, lanza `TareaNoValidaError` y no construye nada; el tipo `Literal` no basta en ejecución (H3).
+  - De `consultas_hechas` envía como mucho las **6 primeras** que se puedan enviar (H4).
+- `PROMPT_SISTEMA` y `VERSION_PROMPT`: el mensaje de sistema fijo de §4.1.
 
 ## 5. Cliente del proveedor (pieza B)
 
@@ -305,15 +345,15 @@ Las 11 pruebas mínimas de 0032 §7 (I1–I11), con su número entre paréntesis
 | I24 | `test_saneado_nombre_f1_f4` — directorios, `\`, control, bidi, IP, URL, valor de la instalación e inyección | §4.2 |
 | I25 | `test_g0b_agente_usa_investigar_y_sale_69_si_no_esta_activado` | §8 |
 | I26 | `test_g0b_reserva_en_ia_gasto_con_tope_mensual_y_por_ejecucion_y_solo_escribe_el_libro` — Postgres real: tras evaluar, la única tabla con cambios es `ia_gasto`; superar cualquiera de los dos topes detiene antes de llamar, sale con 75 y no guarda propuestas; reiniciar conserva el gasto | §8 |
+| I27 | `test_migracion_0054_sube_y_baja` (Postgres real) | §7 |
+| I28 | `test_explicacion_del_modelo_se_guarda_como_texto_plano_acotado` | §6.4 |
 | I29 | `test_g0b_secuencial_con_el_cerrojo_de_produccion_y_parada_si_esta_ocupado` | §8 |
 | I30 | `test_cerrojo_se_libera_tras_cancelacion_plazo_y_excepcion_y_se_invalida_la_conexion_si_falla_el_unlock` — Postgres real (R1) | §6.1 |
 | I31 | `test_tarifa_cero_se_rechaza_en_por_uso` (R2) | §3 |
 | I32 | `test_sin_reintentos_cada_peticion_es_una_llamada_con_su_reserva` (R5) | §5, §7 |
-| I33 | `test_usage_mayor_que_la_reserva_se_apunta_y_detiene_la_funcion` (R6) | §7 |
-| I35 | `test_activar_cambiar_direccion_o_guardar_clave_exigen_la_contrasena_actual_con_auth_mode` (R3) | §3 |
+| I33 | `test_usage_mayor_que_la_reserva_se_apunta_y_detiene_la_funcion` — y, en G0-b, la ejecución sale con 75 y no guarda propuestas (R6; observación (a) de SecOps sobre `aaa3d449`) | §7, §8 |
 | I34 | `test_consultas_hechas_se_sanean_y_los_campos_de_control_son_los_declarados` (R4) | §4.2 |
-| I27 | `test_migracion_0054_sube_y_baja` (Postgres real) | §7 |
-| I28 | `test_explicacion_del_modelo_se_guarda_como_texto_plano_acotado` | §6.4 |
+| I35 | `test_activar_cambiar_direccion_o_guardar_clave_exigen_la_contrasena_actual_con_auth_mode` (R3) | §3 |
 
 Todas usan un **proveedor simulado** (`httpx.MockTransport` o un servidor TLS local en la prueba I19). **Ninguna prueba ni la CI envía nada a un proveedor real.**
 
