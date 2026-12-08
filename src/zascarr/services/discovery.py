@@ -746,6 +746,7 @@ class DiscoveryService:
                 source=MetadataSource.COMIC_VINE, external_id=str(h.cv_id),
                 title=h.name, start_year=h.start_year, description=h.description,
                 cover_url=h.image_url, site_url=h.site_url,
+                editorial=_editorial_desde_raw(getattr(h, "raw", None) or {}),
                 tradition_guess=ComicTradition.AMERICAN,
                 # Comic Vine no devuelve una tradición: es el valor de partida del producto.
                 tradition_provenance=ProcedenciaTradicion.POR_DEFECTO,
