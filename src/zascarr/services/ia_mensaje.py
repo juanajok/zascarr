@@ -23,6 +23,7 @@ FUENTES: tuple[str, ...] = ("comic_vine", "anilist", "tebeosfera", "gcd")
 TOPE_BYTES = 32 * 1024
 MAX_FICHAS = 40
 MAX_CATALOGO = 20
+MAX_CONSULTAS_HECHAS = 6
 MAX_NUMEROS = 500
 TOPE_NUMERO = 16
 MAX_TOKENS_SALIDA = 800
@@ -118,6 +119,10 @@ class Mensaje:
     referencias: dict[str, str]           # r… → "catalogo:<id>" o "<fuente>:<external_id>"
     enviadas: frozenset[str]              # las r… que van de verdad en el cuerpo (O1)
     recortado: bool
+
+
+class TareaNoValidaError(ValueError):
+    """La tarea no es una de las tres de la interfaz (H3): no se construye nada."""
 
 
 class MensajeDemasiadoGrandeError(Exception):
@@ -260,6 +265,8 @@ def construir_mensaje(entrada: EntradaInvestigacion, fichas: Sequence[Ficha],
                       consultas: Sequence[ConsultaHecha], consultas_restantes: int, *,
                       modelo: str, valores: frozenset[str]) -> Mensaje:
     """El cuerpo de `chat/completions` con solo la lista cerrada (§4.2), ≤ `TOPE_BYTES` bytes."""
+    if entrada.tarea not in TAREAS:
+        raise TareaNoValidaError("Tarea no válida.")
     referencias: dict[str, str] = {}
     catalogo: list[dict[str, Any]] = []
     con_numeros = entrada.tarea == "identificar_numero"
@@ -276,6 +283,7 @@ def construir_mensaje(entrada: EntradaInvestigacion, fichas: Sequence[Ficha],
         lista_fichas.append(_ficha(ref, f, valores))
     hechas = [d for d in (_consulta(c, valores) for c in consultas
                           if not deriva_de_la_carpeta(c, entrada.carpeta)) if d is not None]
+    hechas = hechas[:MAX_CONSULTAS_HECHAS]
     presupuesto: dict[str, Any] = {}
     _poner(presupuesto, "consultas_restantes", _entero(consultas_restantes, _RESTANTES))
     pendiente = _pendiente(entrada, valores)

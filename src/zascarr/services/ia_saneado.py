@@ -35,12 +35,13 @@ _GENERICOS = frozenset({
 _MIN_COMPONENTE = 4
 _MIN_VALOR = 3
 
-_BIDI_Y_FORMATO = re.compile(r"[؜​-‏‪-‮⁠-⁩﻿]")
+_BIDI_Y_FORMATO = re.compile(r"[\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]")
 _URL = re.compile(r"(?i)\b[a-z][a-z0-9+.-]*://\S*|\bwww\.\S+")
-_IPV4 = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
+#: También seguida de «.» o de una extensión («192.168.1.10.cbz»); no dentro de un número (H1).
+_IPV4 = re.compile(r"(?<!\d)(?<!\d\.)(?:\d{1,3}\.){3}\d{1,3}(?!\d)(?!\.\d)")
 _IPV6 = re.compile(r"(?i)(?<![\w:])(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}(?:%\w+)?(?![\w:])")
 _ESPACIOS = re.compile(r"\s+")
-_SALTOS = re.compile(r"[\n\r\v\f\x85  ]")
+_SALTOS = re.compile(r"[\t\n\r\v\f\x85  ]")
 _UNIDAD = re.compile(r"^[A-Za-z]:[\\/]")
 
 
@@ -87,12 +88,18 @@ def valores_de_la_instalacion(settings: Any = None) -> frozenset[str]:
 
 
 def _patron_valor(valor: str) -> re.Pattern[str]:
-    return re.compile(rf"(?<![\w]){re.escape(valor)}(?![\w])", re.IGNORECASE)
+    """Por palabra completa; «_» separa palabras como el espacio (H2)."""
+    return re.compile(rf"(?<![^\W_]){re.escape(valor)}(?![^\W_])", re.IGNORECASE)
+
+
+def _plegar(texto: str) -> str:
+    return unicodedata.normalize("NFKC", texto).casefold()
 
 
 def contiene_valor_de_la_instalacion(texto: str, valores: frozenset[str]) -> bool:
-    """¿Contiene el texto un valor de la instalación (palabra completa, sin mayúsculas)?"""
-    return any(_patron_valor(v).search(texto) for v in valores)
+    """¿Contiene un valor de la instalación? En NFKC sin mayúsculas y por palabra completa."""
+    plegado = _plegar(texto)
+    return any(_patron_valor(_plegar(v)).search(plegado) for v in valores)
 
 
 def parece_ruta(texto: str) -> bool:
@@ -139,6 +146,9 @@ def sanear_campo(texto: Any, tope: int, valores: frozenset[str]) -> str | None:
             return None
         limpio = _limpiar(texto, valores)
         if not limpio or parece_ruta(limpio):
+            return None
+        # Lo que la limpieza no vio (p. ej. en ancho completo) omite el campo entero.
+        if contiene_valor_de_la_instalacion(limpio, valores):
             return None
         limpio = limpio[:tope].strip()
         return limpio or None
