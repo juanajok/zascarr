@@ -123,7 +123,7 @@ Solo estos campos, en este orden. Un campo que el saneado no puede dejar limpio 
 | `presupuesto` | `consultas_restantes` | entero | 0–6 |
 
 - **Campos de control** (R4): `tarea`, `presupuesto.consultas_restantes` y `consultas_hechas` no son datos del pendiente ni de las fichas, sino del propio recorrido. 0032 §3.2 no los enumera; esta especificación los declara aquí como **campos de control permitidos**, con tipo y tope, y no salen otros. El texto de `consultas_hechas` deriva del nombre del archivo (variantes 1–4) o del modelo, nunca de la carpeta (§4.3), y pasa por el mismo saneado que el nombre.
-- **Número de elementos:** como mucho **40 fichas** y **20 series del catálogo** por mensaje.
+- **Número de elementos:** como mucho **40 fichas**, **20 series del catálogo** y **6 consultas hechas** (los pares de 0032 §4.2) por mensaje (H4).
 - **Hoy** `buscar_en` no da `anio_fin`, `volumen` ni `numeros_declarados` (`DiscoveryResult`): esos campos irán vacíos hasta que un cliente los aporte, sin cambiar esta lista.
 - **Tamaño máximo:** 32 768 bytes UTF-8 del cuerpo completo. Si se pasa, primero se recortan los `numeros` (por el final) y después las fichas, empezando por la última según el orden de la fuente. Si aun así no cabe, **no se llama** y el resultado es `parcial` con el motivo `mensaje_demasiado_grande`.
 - **Nunca salen:**
@@ -146,10 +146,17 @@ Una consulta de la búsqueda del código es **«derivada de la carpeta»** si su
   - los hosts de las URL de Ajustes;
   - los usuarios;
   - los valores de `SECRET_FIELDS`.
-- `sanear_campo(texto, tope, valores) -> str | None`. Normaliza a NFC; cambia por un espacio los caracteres de control, los saltos de línea y los bidireccionales; quita URL, IP literales y valores de la instalación (sin distinguir mayúsculas, por palabra completa); colapsa espacios y corta en `tope`. Devuelve `None` si el resultado queda vacío, si `parece_ruta` o si algo falla (falla cerrado).
+- `sanear_campo(texto, tope, valores) -> str | None`:
+  - Normaliza a NFC.
+  - Cambia por un espacio los **tabuladores y los saltos de línea**. **Quita sin espacio** el resto de caracteres de control y los bidireccionales; así «WDE\x00lements» se convierte en «WDElements» y se detecta (H5).
+  - Quita URL e IP literales, también cuando a la IPv4 le siguen un punto o una extensión, como en «192.168.1.10.cbz» (H1).
+  - Quita los valores de la instalación sin distinguir mayúsculas y **por palabra completa**. El guion bajo `_` **separa palabras**, como el espacio (H2).
+  - Si, comparando en **NFKC sin mayúsculas**, el resultado todavía contiene un valor de la instalación (por ejemplo, escrito con caracteres de ancho completo), el campo se **omite**. El texto que se envía no se convierte a NFKC (observación (a)).
+  - Colapsa espacios y corta en `tope`.
+  - Devuelve `None` si el resultado queda vacío, si `parece_ruta` o si algo falla (falla cerrado).
 - `parece_ruta(texto) -> bool`: empieza por `/`, `~`, `\` o una unidad (`C:`); o tiene dos o más separadores (`/` o `\`); o coincide con los patrones de ruta de `utils/saneado_logs.py`. «Batman/Superman» (un solo separador, sin raíz) **no** es una ruta.
 - `nombre_final(nombre, valores) -> str | None` (F1–F4): toma el último componente tras `/` y tras `\`, y después aplica `sanear_campo(…, 200, …)`.
-- `contiene_valor_de_la_instalacion(texto, valores) -> bool`: lo usará la validación de consultas (§6.1.1, pieza F).
+- `contiene_valor_de_la_instalacion(texto, valores) -> bool`: compara en NFKC sin mayúsculas, por palabra completa y con `_` como separador. Lo usará la validación de consultas (§6.1.1, pieza F).
 
 **`services/ia_mensaje.py`** (pieza D):
 
@@ -165,6 +172,8 @@ Una consulta de la búsqueda del código es **«derivada de la carpeta»** si su
   - Las series del catálogo llevan `r1…rk` y las fichas siguen a partir de `rk+1`, en el orden recibido.
   - Un campo fuera de rango o que no se pueda sanear **no aparece**: no se envía como `null`.
   - Si el mensaje no cabe en 32 KiB tras recortar, lanza `MensajeDemasiadoGrandeError`.
+  - Si `entrada.tarea` no es una de las tres tareas, lanza `TareaNoValidaError` y no construye nada; el tipo `Literal` no basta en ejecución (H3).
+  - De `consultas_hechas` envía como mucho las **6 primeras** que se puedan enviar (H4).
 - `PROMPT_SISTEMA` y `VERSION_PROMPT`: el mensaje de sistema fijo de §4.1.
 
 ## 5. Cliente del proveedor (pieza B)
