@@ -54,6 +54,7 @@ Nunca se inventa un `#1`. Si no sale ninguna opción, se dice «Esta serie ya ti
   en vez de duplicarla.
 - El archivo guarda cómo se vinculó, para que «Desvincular» (ficha de la serie) funcione. Desvincular no
   quita la marca de tomo único: se quita en la ficha, como hoy.
+- El resultado sustituye al paso del alta (así no queda a la vista el «Deshacer» del alta).
 - Resultado: «Vinculado. No se ha movido ni renombrado nada.», con «Desvincular» (solo quita el
   vínculo), «Ver la ficha de la serie» y «Volver a «Por revisar»».
 
@@ -75,6 +76,10 @@ primera opción. Sin migración y sin tocar el disco.
 | R2 | `test_las_dos_opciones_llegan_plegadas` · `test_las_opciones_dependen_de_la_serie` |
 | R3 (Postgres) | `test_la_obra_entera_vincula_sin_mover_y_marca_tomo_unico` · `test_el_especial_vincula_sin_mover_y_no_cambia_la_serie` · `test_si_algo_cambio_no_se_escribe_nada` · `test_desvincular_y_repetir_no_duplica_la_publicacion` · `test_el_resultado_ofrece_desvincular` |
 | R4 | `test_elegir_otra_serie_avisa_de_que_el_especial_se_mueve` |
+
+Cambian dos pruebas ya fijadas de BL-ALTA1, por D1: `test_sin_numero_acreditado_…` y
+`test_usar_una_serie_existente_…` dejan de exigir «falta confirmar su número» para los nombres sin número
+(también el especial sin número); lo siguen exigiendo para el paquete.
 
 ## Fuera de alcance
 
