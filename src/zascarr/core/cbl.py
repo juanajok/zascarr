@@ -25,6 +25,10 @@ _CIFRAS = re.compile(r"[0-9]+")
 _NO_XML = re.compile("[^\t\n -퟿-�\U00010000-\U0010ffff]")
 
 
+#: Controles bidireccionales que pueden falsear el orden visual de un texto.
+_SIN_BIDI = re.compile("[\u202a-\u202e\u2066-\u2069]")
+
+
 class CblError(ValueError):
     """Rechazo con texto para el coleccionista; nunca lleva contenido del fichero."""
     mensaje = "No se puede leer el fichero: no parece una lista CBL."
@@ -44,6 +48,10 @@ class CblNoAdmitidoError(CblError):
 
 class CblDemasiadosNumerosError(CblError):
     mensaje = "La lista tiene más de 2.000 números. Divídela en partes más pequeñas."
+
+
+class CblDemasiadoGrandeError(CblError):
+    mensaje = "El fichero pasa de 240 KB. Divide la lista en partes más pequeñas."
 
 
 class CblVacioError(CblError):
@@ -82,7 +90,8 @@ class LibroCbl:
 def _limpio(texto: str) -> str:
     """Espacios plegados y sin caracteres de control."""
     plegado = " ".join(texto.split())
-    return "".join(c for c in plegado if unicodedata.category(c) != "Cc")
+    sin_control = "".join(c for c in plegado if unicodedata.category(c) != "Cc")
+    return _SIN_BIDI.sub("", sin_control)
 
 
 def _entero(texto: str | None, cifras: int) -> int | None:
@@ -144,6 +153,8 @@ def _entrada(posicion: int, libro: dict) -> EntradaCbl:
 
 def leer_cbl(datos: bytes) -> ListaCbl:
     """Lee un CBL XML. Lanza `CblError` (con su texto visible) si no se admite."""
+    if len(datos) > MAX_BYTES:
+        raise CblDemasiadoGrandeError
     lector = _Lector()
     parser = expat.ParserCreate()
     parser.SetParamEntityParsing(expat.XML_PARAM_ENTITY_PARSING_NEVER)
@@ -166,7 +177,7 @@ def leer_cbl(datos: bytes) -> ListaCbl:
 
 
 def _para_xml(texto: str) -> str:
-    return _NO_XML.sub("", texto)
+    return _SIN_BIDI.sub("", _NO_XML.sub("", texto))
 
 
 def escribir_cbl(nombre: str, libros: list[LibroCbl]) -> bytes:

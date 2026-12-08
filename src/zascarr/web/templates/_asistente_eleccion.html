@@ -11,6 +11,6 @@
     {% if eleccion_sugerida %}<dt>La fuente sugería</dt><dd>{{ eleccion_sugerida }} (era solo una sugerencia)</dd>{% endif %}
   </dl>
   {% include plantilla %}
-  <p><a class="btn ghost sm" href="{{ con_contexto('/ui/pendientes/carpetas/asistente?clave=' ~ (clave | urlencode) ~ ('&consulta=' ~ (consulta | urlencode) if consulta else '')) }}">Elegir otra</a>
-     <a class="btn ghost sm" href="{{ con_contexto('/ui/pendientes/carpetas') }}">Volver a las carpetas</a></p>
+  <p><a class="btn ghost sm" href="{{ con_contexto('/ui/pendientes/carpetas/asistente?clave=' ~ (clave | urlencode) ~ ('&archivo=' ~ archivo if archivo else '') ~ ('&consulta=' ~ (consulta | urlencode) if consulta else '')) }}">Elegir otra</a>
+     {% if archivo %}<a class="btn ghost sm" href="/ui/pendientes">Volver a «Por revisar»</a>{% else %}<a class="btn ghost sm" href="{{ con_contexto('/ui/pendientes/carpetas') }}">Volver a las carpetas</a>{% endif %}</p>
 </div>

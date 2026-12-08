@@ -17,6 +17,11 @@
 > entrada y el número tienen identificador de Comic Vine (de número o de serie) y **no coinciden**,
 > un candidato único deja de ser «encontrado» y pasa a **«por confirmar»**, con «Ninguno» elegido y
 > la nota «Mismo nombre y número, pero en Comic Vine figura como otro.» No se descarta (R-12, CA-22).
+> **R4, aprobada por el PO el 2026-12-05** (dictamen SecOps del SHA `c788d7f0`, PR #1417): (a) el
+> tope de 240 KiB se comprueba también dentro de `leer_cbl`, no solo al leer el `UploadFile`; (b)
+> además de los caracteres de control `Cc`, se quitan los controles bidireccionales U+202A–U+202E y
+> U+2066–U+2069 de los textos importados y exportados; (c) si la confirmación trae más de 2.100
+> campos, se pinta «Importar una lista» con un aviso en español, no el 400 JSON de Starlette.
 > **Base contrastada:** `origin/main` `99e550d5` (2026-12-03), rama `feat/bib6-cbl`.
 > **Tarjeta:** [#1385](https://github.com/juanajok/zascarr/issues/1385). **Origen:** idea B2 de
 > [`benchmark-yacreader-2026-12-02.md`](benchmark-yacreader-2026-12-02.md) §3.1, §3.2 y §6.
@@ -116,10 +121,10 @@ pruebas usan CBL sintéticos escritos a mano (§5).
   **primer `UploadFile` de la UI** (hoy no hay ninguno; `python-multipart` ya es dependencia,
   `pyproject.toml:17`). Esquema explícito: `fichero: UploadFile = File(...)`, `destino: str =
   Form("")` (CLAUDE.md §3.1.3).
-- **Tope de tamaño: 240 KiB** (245.760 bytes) del fichero, comprobado al leer `UploadFile` por
-  trozos (nunca `read()` sin tope). Por debajo del límite global del cuerpo, 256 KiB
-  (`config.py:56-57`, `middleware_cuerpo.py`), que deja ~16 KiB para el multipart. Cubre el 99,6 %
-  del repositorio comunitario (D-5).
+- **Tope de tamaño: 240 KiB** (245.760 bytes) del fichero, comprobado en dos capas: al leer
+  `UploadFile` por trozos (nunca `read()` sin tope) y dentro de `leer_cbl` (R4). Por debajo del
+  límite global del cuerpo, 256 KiB (`config.py:56-57`, `middleware_cuerpo.py`), que deja ~16 KiB
+  para el multipart. Cubre el 99,6 % del repositorio comunitario (D-5).
 - **Tipo:** se decide por el contenido (§2.2), no por la extensión ni por el `Content-Type` del
   navegador, que no son de fiar. La extensión solo filtra el diálogo del navegador.
 - La subida **no escribe nada**: ni BD ni disco (el fichero se lee en memoria y se descarta).
@@ -146,8 +151,8 @@ pruebas usan CBL sintéticos escritos a mano (§5).
 - **Nada de URLs:** ningún valor del fichero se usa como URL, ruta o consulta a terceros.
 - **Salida:** `ListaCbl(nombre: str, entradas: list[EntradaCbl])`, con
   `EntradaCbl(posicion, serie, numero, volumen, anio, cv_serie, cv_numero, valida)`; los IDs de
-  Comic Vine solo si son enteros positivos de ≤ 18 cifras; textos con espacios plegados y sin
-  caracteres de control.
+  Comic Vine solo si son enteros positivos de ≤ 18 cifras; textos con espacios plegados, sin
+  caracteres de control `Cc` ni controles bidireccionales (U+202A–U+202E y U+2066–U+2069).
 - Se llama con `asyncio.to_thread` (CPU acotada por los topes; CLAUDE.md §4).
 
 ### 2.3 Casación (`services/listas_cbl.py`)
@@ -269,6 +274,7 @@ Textos exactos (español llano; «número», «serie», «lista de lectura», nu
 |---|---|
 | Sin fichero o vacío | «Elige un fichero CBL.» |
 | Pasa de 240 KiB | «El fichero pasa de 240 KB. Divide la lista en partes más pequeñas.» |
+| Confirmar con más de 2.100 campos | «La lista trae demasiados campos de una vez. Divídela en partes más pequeñas.» (vista previa con 400) |
 | Cuerpo > 256 KiB (lo corta el middleware antes de la ruta) | 413 de texto plano «La petición es demasiado grande.» (limitación aceptada, D-5) |
 | No es XML, o la raíz no es `ReadingList` | «No se puede leer el fichero: no parece una lista CBL.» |
 | Trae `DOCTYPE` o entidades | «Este fichero trae declaraciones internas que no se aceptan por seguridad. Prueba con otra copia de la lista.» |
@@ -331,6 +337,9 @@ Ningún error muestra la excepción del parser, la línea ni el contenido del fi
 | CA-20 | Las plantillas | Se pintan | Textos de §2.4, un solo `.primary`, `label` en el fichero, `fieldset`/`legend` en cada «por confirmar», texto ≥ 14 px |
 | CA-21 | Regresión | Suite de listas (#1080) | Verde |
 | CA-22 | Entrada con ID de número 111 (o de serie 100) y tu único «Aquaman» #1 tiene 999 (o 555) | Se sube | Por confirmar, «Ninguno» elegido y la nota de R3; con el ID ausente en un lado o igual, como antes |
+| CA-23 | Un CBL de 240 KiB + 1 byte | Se pasa a `leer_cbl` sin pasar por la ruta | `CblDemasiadoGrandeError` con el texto de CA-10; no se parsea |
+| CA-24 | `Name` de 10.000 caracteres; `Name`/`Series` con U+202E; un control `\x01` en un atributo | Se importa y se exporta | El nombre queda en 255; sin U+202E en la salida; el XML con `\x01` se rechaza |
+| CA-25 | Confirmación con 2.101 campos | Se envía | 400 con la página «Importar una lista» y su aviso; ninguna escritura |
 
 ## 5. Pruebas
 
@@ -359,6 +368,9 @@ CBL **sintéticos** escritos en las propias pruebas (sin ficheros de terceros, �
 | `test_repetido_solo_cuenta_la_primera_vez` | `tests/test_listas_cbl_casacion.py` | CA-12 |
 | `test_identificador_distinto_deja_por_confirmar` | `tests/test_listas_cbl_casacion.py` | CA-22 |
 | `test_identificador_ausente_o_igual_no_contradice` | `tests/test_listas_cbl_casacion.py` | CA-22 |
+| `test_leer_cbl_rechaza_mas_de_max_bytes` | `tests/test_cbl_lectura.py` | CA-23 |
+| `test_el_nombre_se_recorta_y_los_controles_bidi_no_pasan` | `tests/test_cbl_lectura.py` | CA-24 |
+| `test_confirmar_con_demasiados_campos_pinta_la_pagina` | `tests/test_web_listas_cbl.py` | CA-25 |
 | `test_vista_previa_explica_el_identificador_que_contradice` | `tests/test_web_listas_cbl.py` | CA-22 |
 | `test_casacion_hace_consultas_acotadas` (Postgres real) | `tests/test_listas_lectura_pg.py` | §2.3 |
 | `test_subir_cbl_muestra_vista_previa_sin_escribir` | `tests/test_web_listas_cbl.py` | CA-1, R-1 |

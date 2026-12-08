@@ -11,7 +11,8 @@
       hx-target="#revision" hx-swap="outerHTML" hx-sync="this:replace"
       hx-on::before-request="this.closest('.vinculacion').classList.add('pendiente')"
       hx-on::send-error="this.closest('.vinculacion').classList.add('pendiente')">
-  <input type="hidden" name="clave" value="{{ r.clave }}">
+  <input type="hidden" name="clave" value="{{ clave }}">
+  {% if archivo %}<input type="hidden" name="archivo" value="{{ archivo }}">{% endif %}
   <input type="hidden" name="series_id" value="{{ s.series_id }}">
   {% for n, v in contexto_campos %}<input type="hidden" name="{{ n }}" value="{{ v }}">{% endfor %}
   <input type="hidden" name="cursor_actual" value="{{ cursor_actual }}">
@@ -19,6 +20,8 @@
   <input type="hidden" name="pagina_hasta" value="{{ r.pagina.hasta }}">
   <input type="hidden" name="borradores" value="{{ borradores_json }}">
 
+  {#- BL-ALTA1: con alcance «un archivo» no hay borradores (lo que se revisa es un solo archivo). -#}
+  {% if not archivo %}
   <div class="vinc-borrador-acciones" role="group" aria-label="Guardar la revisión">
     <button type="button" class="btn ghost sm"
             hx-post="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion/guardar') }}"
@@ -29,23 +32,24 @@
             hx-vals='{"salir": "1"}'
             hx-include="closest form">Guardar y salir</button>
   </div>
+  {% endif %}
 
   {% if borrador_guardado %}
   <div class="vinc-borrador-guardado" role="status">
     <p><strong>Hay una revisión guardada.</strong> {{ borrador_guardado.total_marcados }} archivo{{ "s" if borrador_guardado.total_marcados != 1 }} marcado{{ "s" if borrador_guardado.total_marcados != 1 }}. No se ha aplicado nada.</p>
     <button type="button" class="btn ghost sm"
-            hx-get="/ui/pendientes/carpetas/asistente/vinculacion/reabrir?clave={{ r.clave | urlencode }}&amp;series_id={{ s.series_id }}"
+            hx-get="/ui/pendientes/carpetas/asistente/vinculacion/reabrir?clave={{ clave | urlencode }}&amp;series_id={{ s.series_id }}"
             hx-target="#revision" hx-swap="outerHTML">Reanudar revisión</button>
     <button type="button" class="btn ghost sm"
             hx-post="/ui/pendientes/carpetas/asistente/vinculacion/descartar"
-            hx-vals='{"clave": {{ r.clave | tojson }}, "series_id": {{ s.series_id | tojson }}}'
+            hx-vals='{"clave": {{ clave | tojson }}, "series_id": {{ s.series_id | tojson }}}'
             hx-target="#revision" hx-swap="outerHTML"
             hx-confirm="¿Descartar el borrador guardado? No se vincula nada.">Descartar borrador</button>
   </div>
   {% endif %}
 
   <section class="card" aria-labelledby="vinc-contexto">
-    <h2 id="vinc-contexto" class="titulo-frase">{{ r.clave }}</h2>
+    <h2 id="vinc-contexto" class="titulo-frase">{{ clave }}</h2>
     <dl class="carpeta-datos">
       <dt>Serie elegida</dt><dd>{{ s.titulo }}{% if s.anio %} ({{ s.anio }}){% endif %}</dd>
       <dt>Archivos en la carpeta</dt><dd>{{ r.pagina.en_el_grupo }}</dd>
@@ -59,7 +63,7 @@
   </section>
 
   <div class="vinc-barra" role="status" aria-live="polite" aria-atomic="true" aria-label="Progreso de la revisión">
-    <span class="vinc-barra-contexto">{{ r.clave }}</span>
+    <span class="vinc-barra-contexto">{{ clave }}</span>
     <span>Página {{ r.pagina.desde }}–{{ r.pagina.hasta }} de {{ r.pagina.en_el_grupo }}</span>
     <span><strong>{{ n_marcados }}</strong> marcado{{ "s" if n_marcados != 1 }} · <strong>{{ n_incluidos }}</strong> listo{{ "s" if n_incluidos != 1 }}{% if n_bloqueados %} · {{ n_bloqueados }} bloqueado{{ "s" if n_bloqueados != 1 }}{% endif %}</span>
     {% if n_incluidos %}<a class="btn primary sm" href="#vinc-lote">Revisar y vincular</a>{% endif %}
@@ -155,7 +159,7 @@
           <strong>dejarlo en Pendientes</strong>, sin marcarlo, y no cambia nada; o abrir ese número y comparar los dos archivos antes de decidir.
           {% if a.estado == "colision_de_edicion" %}
           Si es <strong>otra edición</strong> (otra línea editorial), su serie es otra:
-          {% if clave %}<a href="{{ con_contexto('/ui/pendientes/carpetas/asistente?clave=' ~ (clave | urlencode)) }}">elige o crea la serie de esa edición</a>{% else %}elige o crea la serie de esa edición{% endif %}.
+          {% if clave %}<a href="{{ con_contexto('/ui/pendientes/carpetas/asistente?clave=' ~ (clave | urlencode) ~ ('&archivo=' ~ archivo if archivo else '')) }}">elige o crea la serie de esa edición</a>{% else %}elige o crea la serie de esa edición{% endif %}.
           Este archivo se queda pendiente y no se mueve.
           {% elif a.estado == "numero_ya_existe" %}
           Si es <strong>otra copia o una calidad distinta</strong> del mismo número y formato, no es una edición nueva:

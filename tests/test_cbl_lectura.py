@@ -5,6 +5,8 @@ import pytest
 
 from tests._cbl import cbl, libro
 from zascarr.core.cbl import (
+    MAX_BYTES,
+    CblDemasiadoGrandeError,
     CblDemasiadosNumerosError,
     CblIlegibleError,
     CblNoAdmitidoError,
@@ -103,3 +105,23 @@ def test_leer_cbl_ignora_ids_no_numericos_y_bases_que_no_son_cv():
                          libro(volumen="tres", anio="²")))
     assert all(e.cv_serie is None and e.cv_numero is None for e in lista.entradas)
     assert (lista.entradas[3].volumen, lista.entradas[3].anio) == (None, None)
+
+
+def test_leer_cbl_rechaza_mas_de_max_bytes():
+    """CA-23, R4: el tope también vive en la función pura, no solo en el router."""
+    with pytest.raises(CblDemasiadoGrandeError):
+        leer_cbl(b" " * (MAX_BYTES + 1))
+
+
+def test_el_nombre_se_recorta_y_los_controles_bidi_no_pasan():
+    """CA-24, R4: 255 caracteres y sin U+202E en el nombre ni en la serie."""
+    lista = leer_cbl(cbl(libro("Aqua\u202eman", "1"), nombre="a" * 10_001))
+    assert len(lista.nombre) == 255
+    assert "\u202e" not in lista.nombre
+    assert lista.entradas[0].serie == "Aquaman"
+
+
+def test_un_control_que_no_admite_xml_no_llega_a_la_salida():
+    """CA-24: \x01 no es XML válido; se rechaza antes de construir la entrada."""
+    with pytest.raises(CblIlegibleError):
+        leer_cbl(cbl(libro("Aqua\x01man", "1")))

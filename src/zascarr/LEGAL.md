@@ -64,6 +64,7 @@ Implicaciones para ZascArr:
 | **Enricher de metadatos (Comic Vine, AniList, Tebeosfera, GCD, Metron, Open Library)** | ⚠️ Opcional, desactivado por defecto; uso bajo responsabilidad del usuario | **Opcional, desactivado por defecto.** Ninguna fuente de metadatos consulta servicios externos hasta que el usuario la activa en Ajustes. Las instalaciones anteriores conservan las fuentes que tuvieran activadas y muestran un aviso en Ajustes hasta que el usuario revise y guarde esa configuración. Los metadatos se cachean localmente; no se redistribuyen. Respeta `robots.txt` y rate limits conservadores |
 | **Scraper de foros (IPB genérico)** | ⚠️ Plugin opcional, deshabilitado por defecto; **si la URL es `http://`, las credenciales viajan sin cifrar** | El usuario aporta la URL del foro; el proyecto no incluye ni recomienda foros concretos. El foro puede no ofrecer HTTPS: si usas `http://`, tu usuario y contraseña no van protegidos; no reutilices una contraseña que uses en otro sitio y, si puedes, usa un foro con HTTPS. Ajustes muestra este aviso junto a la tarjeta del foro ([aviso legal](/legal)). |
 | **Comic Book Herald (feed RSS)** | ⚠️ Opcional, desactivado por defecto; solo el feed público | Se lee el RSS 2.0 público de WordPress (título, enlace, fecha y categorías); nunca se pide el HTML del artículo, imágenes ni se evade el WAF. Los datos no se redistribuyen: en «Sagas en orden» se muestra el título, la fecha y un enlace de atribución al artículo original (https://www.comicbookherald.com/). |
+| **Investigar con IA (proveedor que elige el usuario)** | ⚠️ Opcional, desactivada por defecto; uso bajo responsabilidad del usuario | Ningún proveedor viene preconfigurado: el usuario elige el servicio, pone su clave y acepta sus condiciones. Al pedir una investigación, ZascArr envía a ese proveedor datos de un tebeo pendiente (el nombre final del archivo, saneado, y datos de catálogo y de las fuentes de metadatos activas); intenta quitar rutas, direcciones y datos de la instalación, pero no puede garantizar que el contenido no los incluya. El nombre de un archivo puede decir quién lo escaneó o de dónde salió. No se envían imágenes ni notas, nada se envía en segundo plano y el proveedor no busca ni propone fuentes de descarga. El presupuesto mensual es una estimación, no el importe facturado: fija también un límite en tu proveedor. Ajustes muestra este aviso antes de activarla. |
 | **Integración con clientes (Transmission, aMule, Prowlarr)** | ✅ Herramienta neutra | Los clientes son software legítimo; su configuración es responsabilidad del usuario |
 | **Caché de portadas (CDN externos)** | ⚠️ Uso local, no redistribución | Las portadas se descargan una vez y se sirven desde disco; no se hotlinkean ni redistribuyen |
 | **Documentación y ejemplos** | ✅ Sin referencias a fuentes infractoras | No hay capturas, URLs ni flujos que muestren descarga de contenido con copyright |
@@ -164,7 +165,7 @@ Cualquier controversia se someterá a los juzgados y tribunales de **[tu ciudad,
 
 Este aviso legal puede actualizarse para reflejar cambios en la legislación o en el ámbito del proyecto. La versión vigente es la publicada en el repositorio oficial en el momento de cada descarga o uso del software.
 
-**Última actualización:** 22 de septiembre de 2026
+**Última actualización:** 8 de diciembre de 2026
 
 ---
 

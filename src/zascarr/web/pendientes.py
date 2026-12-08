@@ -44,6 +44,7 @@ from zascarr.services.revision_carpetas import (
     RespuestaCarpetas,
     RevisionCarpetas,
     Suelto,
+    clave_de_grupo,
 )
 from zascarr.services.runtime_settings import RuntimeSettingsService
 from zascarr.services.sugerencia_carpeta import SugerenciaCarpeta, sugerencias_por_carpeta
@@ -51,6 +52,7 @@ from zascarr.services.vinculacion_en_sitio import vincular_en_sitio
 from zascarr.utils.cover import cached_image_response, extract_cover_thumbnail, puede_tener_portada
 from zascarr.utils.naming import parse_comic_filename
 from zascarr.web.contexto_carpetas import ContextoCarpetas
+from zascarr.web.library import _TRADICION_LABEL
 from zascarr.web.routes import crear_templates
 
 
@@ -61,6 +63,8 @@ def _miles(n: int) -> str:
 
 templates = crear_templates()
 templates.env.filters["miles"] = _miles
+#: BL-UX1: «Es un tomo único» ofrece todas las tradiciones, con las etiquetas de la Biblioteca.
+templates.env.globals["tradiciones"] = [(t.value, n) for t, n in _TRADICION_LABEL.items()]
 logger = structlog.get_logger()
 
 router = APIRouter(prefix="/ui/pendientes", tags=["ui"])
@@ -133,6 +137,8 @@ def _card(f: File, por_carpeta: SugerenciaCarpeta | None = None) -> dict:
                      Path(f.file_name).suffix.lstrip(".").upper()) or "?"),
         "suggestion": _suggestion(f, por_carpeta),
         "puede_vincular": _puede_vincular(f),
+        # BL-ALTA1: la carpeta (grupo) del archivo, para «Buscar edición en las fuentes».
+        "clave_carpeta": clave_de_grupo(f.file_path),
         # U12: ausencia CONOCIDA (por la extensión, sin I/O): ni `<img>` ni petición ni bloque.
         "con_portada": puede_tener_portada(f.file_path,
                                            (f.metadata_ or {}).get("formato_contenido")),

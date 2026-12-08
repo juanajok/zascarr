@@ -267,6 +267,16 @@ def test_confirmar_admite_dos_mil_campos():
     assert r.status_code == 303 and len(_posiciones(db)) == 2000
 
 
+def test_confirmar_con_demasiados_campos_pinta_la_pagina():
+    """CA-25, R4: el tope de campos no devuelve el JSON en inglés de Starlette."""
+    campos = {f"issue_{n}": "" for n in range(1, 2102)}
+    r = pedir(FakeSession(), "POST", CONFIRMAR,
+              data={"destino": "nueva", "name": "E", **campos})
+    assert r.status_code == 400
+    assert "La lista trae demasiados campos de una vez. Divídela en partes más pequeñas." in r.text
+    assert "Too many fields" not in r.text
+
+
 def test_importar_no_crea_series_ni_hace_peticiones(biblioteca, monkeypatch):
     """CA-16, R-9."""
     import httpx

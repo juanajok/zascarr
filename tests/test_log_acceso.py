@@ -427,6 +427,9 @@ PARAMETROS_DE_QUERY = frozenset({
     # BL-LEC9 (#1383): id (UUID) de la lista de lectura desde la que se abrió el lector; es
     # contexto de navegación, validado y sin texto ni datos de la persona.
     "lista",
+    # BL-ALTA1: id (UUID) del archivo al que se acota el asistente («Buscar edición en las fuentes»); no es su nombre ni
+    # su ruta, se valida como UUID y, como toda la query, no llega al registro.
+    "archivo",
 })
 
 

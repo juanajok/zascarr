@@ -48,7 +48,7 @@ def _fallo(accion: str, destino: str | None = None, enlace: str | None = None) -
 
 
 def _sin_resultados(accion: str, destino: str | None = None, enlace: str | None = None) -> CausaDeDeseo:
-    return CausaDeDeseo("sin_resultados", "Sin resultados", "neutro", accion, destino, enlace)
+    return CausaDeDeseo("sin_resultados", "Última búsqueda: sin resultados", "neutro", accion, destino, enlace)
 
 
 _POR_MOTIVO: dict[str, CausaDeDeseo] = {
@@ -74,16 +74,24 @@ _POR_MOTIVO: dict[str, CausaDeDeseo] = {
     o.MOTIVO_SIN_RESULTADOS: _sin_resultados(
         "Prueba «Buscar ahora» para ver las opciones, o enciende otra fuente.", DESCARGAS, "Ver las fuentes"),
     o.MOTIVO_NUMERO_DISTINTO: _sin_resultados(
-        "Si el release usa otro nombre para la serie, importa un fichero y asígnalo una vez.",
+        "Si en las descargas la serie se llama de otra forma, asigna un archivo suyo una vez "
+        "en «Por revisar» y ZascArr aprenderá el nombre.",
         PENDIENTES, "Ir a Por revisar"),
 }
+
+
+def motivo_visible(motivo: str | None) -> str | None:
+    """El motivo tal como se enseña: los guardados con un texto antiguo salen con el vigente."""
+    if motivo == o.TEXTO_ANTERIOR_NUMERO_DISTINTO:
+        return o.MOTIVO_NUMERO_DISTINTO
+    return motivo
 
 
 def causa_de_motivo(motivo: str | None) -> CausaDeDeseo | None:
     """La causa de un motivo guardado, o `None` si no hay motivo o no se reconoce."""
     if not motivo:
         return None
-    return _POR_MOTIVO.get(motivo)
+    return _POR_MOTIVO.get(motivo_visible(motivo))
 
 
 def cliente_de_descarga(url: str) -> str:

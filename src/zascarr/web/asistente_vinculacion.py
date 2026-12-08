@@ -58,7 +58,9 @@ from zascarr.services.tokens_revision import (
     MAX_CLAVE_GRUPO,
     MAX_TOKEN_VINCULACION,
     TTL_SEGUNDOS,
+    contexto_de_alcance,
     crear_referencia_de_resultado,
+    separar_alcance,
     verificar_referencia_de_resultado,
     verificar_token_eleccion,
     verificar_token_vinculacion,
@@ -100,6 +102,19 @@ MENSAJE_SERIE_NO_VALIDA = ("Hace falta una serie de tu biblioteca para preparar 
                            "primero: una candidata de búsqueda no basta.")
 MENSAJE_SERIE_NO_EXISTE = "La serie elegida ya no existe en tu biblioteca. Vuelve a elegirla."
 MENSAJE_GRUPO_NO_EXISTE = "Esa carpeta ya no tiene pendientes: puede que se hayan vinculado o descartado."
+#: BL-ALTA1: con alcance «un archivo».
+MENSAJE_ARCHIVO_NO_PENDIENTE = "Ese archivo ya no está pendiente."
+
+
+def _archivo_valido(archivo: str | None) -> str | None:
+    """El id canónico del archivo, `""` si no hay alcance de archivo o `None` si lo que llegó no es un id."""
+    texto = (archivo or "").strip()
+    if not texto:
+        return ""
+    try:
+        return str(UUID(texto))
+    except ValueError:
+        return None
 MENSAJE_BORRADOR_NO_VALE = ("No se ha podido reconstruir lo que habías marcado y escrito en esa página, así que se muestra "
                             "sin ello. Ese borrador no cuenta como una revisión válida.")
 
@@ -356,16 +371,25 @@ def _contexto_de_la_revision(r: RespuestaVinculacion, cursor_actual: str, otros:
 
 async def _revisar(request: Request, db: AsyncSession, clave: str, series_id: str, *, estado: Borrador,
                    cursor: str, otros: dict[str, Borrador], avisos: list[str], pagina_completa: bool,
-                   accion: str = "", borrador_guardado=None) -> HTMLResponse:
-    """Pide la vista previa al servicio y la pinta. Un fallo recuperable se explica; nunca deja un token a la vista."""
+                   accion: str = "", borrador_guardado=None, archivo: str = "") -> HTMLResponse:
+    """Pide la vista previa al servicio y la pinta. Un fallo recuperable se explica; nunca deja un token a la vista.
+    `archivo` (BL-ALTA1) acota la revisión a UN archivo de la carpeta: el contexto que se firma lleva el archivo."""
     secreto = get_settings().secret_key
     plantilla = "asistente_vinculacion.html" if pagina_completa else "_vinculacion_revision.html"
-    base = {"clave": clave, "series_id": series_id}
+    id_ = _archivo_valido(archivo)
+    base = {"clave": clave, "archivo": id_ or "", "series_id": series_id}
     if not secreto:
         return _sin_cache(templates.TemplateResponse(request, plantilla, {**base, "r": None, "error": MENSAJE_SIN_CLAVE}))
     if not clave or not _es_uuid(series_id):
         return _sin_cache(templates.TemplateResponse(
             request, plantilla, {**base, "r": None, "error": MENSAJE_SERIE_NO_VALIDA}))
+    contexto = contexto_de_alcance(clave, id_ or None)
+    if id_ is None or len(contexto) > MAX_CLAVE_GRUPO:
+        return _sin_cache(templates.TemplateResponse(
+            request, plantilla, {**base, "archivo": "x", "r": None, "error": MENSAJE_ARCHIVO_NO_PENDIENTE}))
+    # Sin borradores en el alcance de un archivo: no hay otras páginas ni nada guardado que mezclar.
+    if id_:
+        otros, borrador_guardado = {}, None
     servicio = VistaPreviaDeVinculacion(db, secret=secreto)
     numeros, malos = separar_numeros_no_validos(estado.numeros)
     avisos = list(avisos)
@@ -387,12 +411,12 @@ async def _revisar(request: Request, db: AsyncSession, clave: str, series_id: st
             # Se evalúa la página como está y se marca solo lo que el servicio da por marcable (ni bloqueados ni otras
             # páginas); después se vuelve a evaluar con esas marcas, que es lo que se pinta.
             antes = await servicio.previsualizar(
-                clave, UUID(series_id), numeros=numeros, marcados=set(estado.marcados), cursor=cursor or None,
+                contexto, UUID(series_id), numeros=numeros, marcados=set(estado.marcados), cursor=cursor or None,
                 formato=formato)
             elegidos, repetidos = elegir_para_marcar_todos(antes)
             estado.marcados = sorted(set(estado.marcados) | set(elegidos))
         r = await servicio.previsualizar(
-            clave, UUID(series_id), numeros=numeros, marcados=set(estado.marcados), cursor=cursor or None,
+            contexto, UUID(series_id), numeros=numeros, marcados=set(estado.marcados), cursor=cursor or None,
             formato=formato)
         if accion == "marcar_todos":
             # El recuento sale de la evaluación FINAL del servicio, no de lo que se pretendía marcar: una marca que
@@ -411,7 +435,8 @@ async def _revisar(request: Request, db: AsyncSession, clave: str, series_id: st
                                 "texto": " ".join(partes)}
     except GrupoNoEncontradoError:
         return _sin_cache(templates.TemplateResponse(
-            request, plantilla, {**base, "r": None, "error": MENSAJE_GRUPO_NO_EXISTE}))
+            request, plantilla, {**base, "r": None,
+                                 "error": MENSAJE_ARCHIVO_NO_PENDIENTE if id_ else MENSAJE_GRUPO_NO_EXISTE}))
     except SerieElegidaNoExisteError:
         return _sin_cache(templates.TemplateResponse(
             request, plantilla, {**base, "r": None, "error": MENSAJE_SERIE_NO_EXISTE}))
@@ -419,10 +444,11 @@ async def _revisar(request: Request, db: AsyncSession, clave: str, series_id: st
         # Lo que había en esa página ya no encaja con el grupo (se vinculó, se movió…): se muestra la página limpia y
         # se dice. El borrador no se presenta como una revisión válida.
         try:
-            r = await servicio.previsualizar(clave, UUID(series_id), formato=formato)
+            r = await servicio.previsualizar(contexto, UUID(series_id), formato=formato)
         except (GrupoNoEncontradoError, SerieElegidaNoExisteError):
             return _sin_cache(templates.TemplateResponse(
-                request, plantilla, {**base, "r": None, "error": MENSAJE_GRUPO_NO_EXISTE}))
+                request, plantilla, {**base, "r": None,
+                                     "error": MENSAJE_ARCHIVO_NO_PENDIENTE if id_ else MENSAJE_GRUPO_NO_EXISTE}))
         avisos.append(MENSAJE_BORRADOR_NO_VALE)
         cursor = ""
         resultado_accion = None            # la página que se pidió ya no vale: no se cuenta una acción sobre otra
@@ -451,13 +477,15 @@ async def abrir(
     series_id: str = Query(default="", max_length=64),
     cursor: str = Query(default="", max_length=LIMITE_CURSOR),
     formato: str = Query(default="", max_length=40),
+    archivo: str = Query(default="", max_length=64),
     db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     """Abre la preparación para un grupo y una serie LOCAL. Todo empieza sin marcar; no escribe nada. `cursor` (opcional)
-    es la posición de la página a la que se vuelve tras una confirmación: un cursor que no vale da la primera página."""
-    guardado = await _leer_borrador(db, clave, series_id)
+    es la posición de la página a la que se vuelve tras una confirmación: un cursor que no vale da la primera página.
+    Con `archivo` (BL-ALTA1) la revisión es solo de ese archivo y no hay borradores."""
+    guardado = None if archivo.strip() else await _leer_borrador(db, clave, series_id)
     return await _revisar(request, db, clave, series_id, estado=Borrador(formato=formato), cursor=cursor, otros={},
-                          avisos=[], pagina_completa=True, borrador_guardado=guardado)
+                          avisos=[], pagina_completa=True, borrador_guardado=guardado, archivo=archivo)
 
 
 @router.get("/reabrir", response_class=HTMLResponse)
@@ -543,6 +571,7 @@ async def revisar(request: Request, db: AsyncSession = Depends(get_db)) -> HTMLR
     """Renueva la vista previa tras un cambio (marcar, escribir un número, cambiar de página). No confirma nada."""
     f = await request.form()
     clave = str(f.get("clave", ""))
+    archivo = str(f.get("archivo", ""))
     series_id = str(f.get("series_id", ""))
     cursor_actual = str(f.get("cursor_actual", INICIO))
     cursor_actual = "" if cursor_actual == INICIO else cursor_actual
@@ -571,7 +600,7 @@ async def revisar(request: Request, db: AsyncSession = Depends(get_db)) -> HTMLR
         otros.pop(cursor_actual, None)
     # Sin htmx (un envío normal del formulario) se devuelve la página entera, no un fragmento suelto.
     return await _revisar(request, db, clave, series_id, estado=estado, cursor=destino, otros=otros, avisos=[],
-                          pagina_completa="hx-request" not in request.headers, accion=accion)
+                          pagina_completa="hx-request" not in request.headers, accion=accion, archivo=archivo)
 
 
 @router.post("/elegir", response_class=HTMLResponse)
@@ -582,6 +611,7 @@ async def elegir_publicacion(request: Request, db: AsyncSession = Depends(get_db
     """
     f = await request.form()
     clave = str(f.get("clave", ""))
+    archivo = str(f.get("archivo", ""))
     series_id = str(f.get("series_id", ""))
     cursor_actual = str(f.get("cursor_actual", INICIO))
     cursor_actual = "" if cursor_actual == INICIO else cursor_actual
@@ -629,10 +659,11 @@ async def elegir_publicacion(request: Request, db: AsyncSession = Depends(get_db
             }
             error = motivos.get(str(exc), "No se pudo guardar la elección. No se ha cambiado nada; vuelve a intentarlo.")
     if contexto is not None:
-        return await _revisar(request, db, clave or contexto.clave, series_id or contexto.series_id,
+        de_la_carpeta, del_archivo = separar_alcance(contexto.clave)
+        return await _revisar(request, db, clave or de_la_carpeta, series_id or contexto.series_id,
                               estado=estado, cursor=cursor_actual, otros=otros,
                               avisos=[x for x in (aviso, error) if x],
-                              pagina_completa="hx-request" not in request.headers)
+                              pagina_completa="hx-request" not in request.headers, archivo=archivo or del_archivo or "")
     consulta = {"clave": clave, "series_id": series_id}
     if cursor_actual:
         consulta["cursor"] = cursor_actual
@@ -708,8 +739,9 @@ def _contexto_de_la_confirmacion(token: str) -> dict:
     secreto = get_settings().secret_key
     firmado = verificar_token_vinculacion(token, secreto, ignorar_caducidad=True) if secreto else None
     if firmado is None:
-        return {"clave": "", "series_id": ""}
-    return {"clave": firmado.clave, "series_id": firmado.series_id}
+        return {"clave": "", "archivo": "", "series_id": ""}
+    clave, archivo = separar_alcance(firmado.clave)      # con alcance «un archivo» (BL-ALTA1) el token lleva los dos
+    return {"clave": clave, "archivo": archivo or "", "series_id": firmado.series_id}
 
 
 async def _titulo_de_la_serie(db: AsyncSession, series_id: str) -> str | None:
@@ -816,7 +848,8 @@ async def resultado_guardado(
     if referencia is None:
         return _sin_cache(templates.TemplateResponse(request, plantilla, {
             "estado": "no_valida", "mensaje": MENSAJE_REFERENCIA_NO_VALE, "clave": None, "series_id": None}))
-    contexto = {"clave": referencia.clave, "series_id": referencia.series_id}
+    clave_de_la_referencia, archivo_de_la_referencia = separar_alcance(referencia.clave)   # BL-ALTA1: carpeta y, si lo hay, archivo
+    contexto = {"clave": clave_de_la_referencia, "archivo": archivo_de_la_referencia or "", "series_id": referencia.series_id}
     if reloj() >= referencia.vence:
         return _sin_cache(templates.TemplateResponse(request, plantilla, {
             "estado": "vencido", "mensaje": MENSAJE_RESULTADO_VENCIDO, **contexto}))

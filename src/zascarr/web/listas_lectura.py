@@ -9,6 +9,7 @@ import structlog
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from zascarr.core import cbl
 from zascarr.database import get_db
@@ -22,7 +23,9 @@ router = APIRouter(prefix="/ui/listas", tags=["ui"])
 templates = crear_templates()
 
 SIN_FICHERO = "Elige un fichero CBL."
-FICHERO_GRANDE = "El fichero pasa de 240 KB. Divide la lista en partes más pequeñas."
+FICHERO_GRANDE = cbl.CblDemasiadoGrandeError.mensaje
+DEMASIADOS_CAMPOS = ("La lista trae demasiados campos de una vez. "
+                     "Divídela en partes más pequeñas.")
 LISTA_BORRADA = "La lista ya no existe."
 #: Un campo por entrada del fichero más los del destino; Starlette corta en 1.000 por defecto.
 MAX_CAMPOS = cbl.MAX_ENTRADAS + 100
@@ -150,7 +153,13 @@ async def importar(request: Request, fichero: UploadFile | None = File(None),
 @router.post("/importar/confirmar", response_class=HTMLResponse)
 async def confirmar_importacion(request: Request, db: AsyncSession = Depends(get_db)):
     """Campos leídos por su nombre (R1); cualquier otro se ignora."""
-    form = await request.form(max_fields=MAX_CAMPOS)
+    try:
+        form = await request.form(max_fields=MAX_CAMPOS)
+    except StarletteHTTPException as exc:
+        if exc.status_code != 400 or "Too many fields" not in str(exc.detail):
+            raise
+        return _respuesta(request, "lista_importar.html",
+                          {"solo_error": DEMASIADOS_CAMPOS}, status=400)
 
     def _campo(nombre: str) -> str:
         valor = form.get(nombre, "")
