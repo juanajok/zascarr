@@ -54,7 +54,7 @@ def _form(**kw):
 
 def _marca(s, url):
     """La marca que pinta la tarjeta junto al aviso de `url`."""
-    return ia_ajustes.marca_aviso(s, ia_ajustes._direccion(url))
+    return ia_ajustes.marca_aviso(s, ia_ajustes.direccion_de(url))
 
 
 def _form_desde(s, **kw):
@@ -367,11 +367,11 @@ async def test_mismo_origen_escrito_de_otra_forma_no_pide_confirmar(espia, misma
 
 
 def test_la_marca_se_firma_con_la_secret_key_y_sin_ella_no_vale():
-    d = ia_ajustes._direccion("https://api.a.example/v1")
+    d = ia_ajustes.direccion_de("https://api.a.example/v1")
     marca = ia_ajustes.marca_aviso(_s(), d)
     assert ia_ajustes.marca_valida(_s(), marca, d)
     assert not ia_ajustes.marca_valida(_s(secret_key="otra"), marca, d)
-    assert not ia_ajustes.marca_valida(_s(), marca, ia_ajustes._direccion("https://api.b.example/v1"))
+    assert not ia_ajustes.marca_valida(_s(), marca, ia_ajustes.direccion_de("https://api.b.example/v1"))
     assert ia_ajustes.marca_aviso(_s(secret_key=""), d) == ""
     assert not ia_ajustes.marca_valida(_s(secret_key=""), "", d)
 
@@ -520,6 +520,7 @@ def test_router_guarda_y_la_respuesta_no_lleva_la_clave(cliente):
     assert r.status_code == 200 and CLAVE_NUEVA not in r.text
     assert get_settings().ia_enabled is False
     assert "Se enviarán a api.a.example los datos indicados" in r.text
+    assert "todavía sin activar" in r.text and "ya activo" not in r.text
     m = re.search(r'<div id="ia-aviso"[^>]*hx-swap-oob="true"', r.text)
     assert m, "el aviso del nuevo destino va fuera de banda"
     marca = re.search(r'name="aviso_mostrado" value="([0-9a-f]{64})"', r.text).group(1)
@@ -535,7 +536,7 @@ def test_tarjeta_pinta_la_marca_del_origen_guardado(cliente):
     s = get_settings()
     s.ia_base_url, s.ia_base_url_clase = "https://api.a.example/v1", "publica"
     tarjeta = _tarjeta(cliente.get("/ui/ajustes").text)
-    esperada = ia_ajustes.marca_aviso(s, ia_ajustes._direccion(s.ia_base_url))
+    esperada = ia_ajustes.marca_aviso(s, ia_ajustes.direccion_de(s.ia_base_url))
     assert f'name="aviso_mostrado" value="{esperada}"' in tarjeta
 
 
