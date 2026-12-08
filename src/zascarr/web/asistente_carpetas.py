@@ -53,10 +53,16 @@ from zascarr.services.tokens_revision import (
     contexto_de_alcance,
     verificar_token_candidata,
 )
+from zascarr.services.tomo_sin_numero import (
+    SinNumeroError,
+    opciones_sin_numero,
+    vincular_sin_numero,
+)
 from zascarr.services.vinculacion_previa import numero_acreditado_de_un_archivo
 from zascarr.web.descubrir_texto import detalles_visibles
 from zascarr.web.discovery import preparar_vista_previa
 from zascarr.web.library import _TRADICION_LABEL
+from zascarr.web.pendientes import RECONTAR_MENU
 from zascarr.web.routes import crear_templates
 
 templates = crear_templates()
@@ -400,9 +406,42 @@ async def alta_resultado(
     # BL-ALTA1 (R5): con alcance «un archivo», lo que sigue depende de si su número está acreditado. «Usar esta serie»
     # (una serie que ya tienes) llega aquí sin alta: `hechos` solo dice que la serie existe.
     acreditado = await numero_acreditado_de_un_archivo(db, id_) if id_ else None
+    # BL-UX2: si el nombre no trae número, se ofrece decir qué es (obra entera o tomo suelto).
+    opciones = (await opciones_sin_numero(db, id_, sid)
+                if acreditado is False and sid is not None else None)
     return _sin_cache(templates.TemplateResponse(request, "asistente_alta_resultado.html", {
-        "clave": clave, "archivo": id_ or "", "acreditado": acreditado,
+        "clave": clave, "archivo": id_ or "", "acreditado": acreditado, "opciones": opciones,
         "series_id": series_id, "hechos": hechos, "pendientes": pendientes}))
+
+
+@router.post("/sin-numero", response_class=HTMLResponse)
+async def vincular_tomo_sin_numero(
+    request: Request,
+    clave: str = Form(..., min_length=1, max_length=MAX_CLAVE_GRUPO),
+    archivo: UUID = Form(...),
+    series_id: UUID = Form(...),
+    que: str = Form(..., max_length=10),
+    titulo: str = Form(default="", max_length=1000),
+    formato: str = Form(..., max_length=32),
+    db: AsyncSession = Depends(get_db),
+) -> HTMLResponse:
+    """BL-UX2: vincula sin mover un archivo cuyo nombre no trae número. El archivo ha de ser de `clave`."""
+    contexto, _ = _alcance(clave, str(archivo))
+    if contexto is None or await RevisionCarpetas(db).archivos_del_grupo(contexto) is None:
+        texto = "Ese archivo ya no está pendiente. No se ha vinculado nada."
+    else:
+        try:
+            await vincular_sin_numero(db, file_id=archivo, series_id=series_id, que=que,
+                                      titulo=titulo, formato=formato)
+            # Antes de responder: el menú pide su contador en cuanto llega la respuesta.
+            await db.commit()
+            return _sin_cache(templates.TemplateResponse(request, "_tomo_vinculado.html", {
+                "series_id": series_id, "archivo": archivo, "recontar_menu": RECONTAR_MENU}))
+        except SinNumeroError as exc:
+            await db.rollback()
+            texto = str(exc)
+    return _sin_cache(templates.TemplateResponse(
+        request, "_tomo_vinculado.html", {"error": texto}, status_code=409))
 
 
 @router.get("/locales", response_class=HTMLResponse)

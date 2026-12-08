@@ -24,7 +24,7 @@ from tests.test_vinculacion_previa_pg import (  # noqa: F401  (fixtures y ayudas
     url_bd,
 )
 from zascarr.models import File, Issue, IssueFormat, Series, SeriesKind
-from zascarr.web import asistente_carpetas
+from zascarr.web import asistente_carpetas, desvinculacion
 
 URL = os.environ.get("TEST_DATABASE_URL")
 pytestmark = [
@@ -45,7 +45,9 @@ TOMO = "Flash - La obra completa.cbz"
 
 @pytest.fixture(autouse=True)
 def _secreto(monkeypatch):
-    monkeypatch.setattr(asistente_carpetas, "get_settings", lambda: SimpleNamespace(secret_key=SECRETO))
+    ajustes = lambda: SimpleNamespace(secret_key=SECRETO)  # noqa: E731
+    monkeypatch.setattr(asistente_carpetas, "get_settings", ajustes)
+    monkeypatch.setattr(desvinculacion, "get_settings", ajustes)
 
 
 async def pantalla(serie: UUID, archivo: UUID) -> str:
@@ -99,7 +101,7 @@ async def test_las_dos_opciones_llegan_plegadas(entorno):
                         ["graphic_novel", "trade_paperback", "hardcover", "omnibus"]]
 
 
-@pytest.mark.parametrize("nombre", ["Flash 01 (1987).cbz", "Flash 01-12 (1987).cbz", "Flash 123456789012345678901 (1987).cbz"])
+@pytest.mark.parametrize("nombre", ["Flash 01 (1987).cbz", "Flash 01-12 (1987).cbz", "Flash #123456789012345678901 (1987).cbz"])
 async def test_con_numero_paquete_o_numero_no_valido_no_se_ofrece(entorno, nombre):
     sid, fid = await preparar(entorno, nombre)
     t = visible(await pantalla(sid, fid))
