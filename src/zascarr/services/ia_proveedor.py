@@ -204,10 +204,14 @@ async def _pedir(cliente: httpx.AsyncClient, direccion: Direccion, ip: str, clav
     return _leer_respuesta(bytes(cuerpo))
 
 
-async def llamar(cuerpo: dict, *, settings: Any, resolutor: Resolutor | None = None,
+async def llamar(cuerpo: bytes, *, settings: Any, resolutor: Resolutor | None = None,
                  crear_cliente: CreadorDeCliente | None = None,
                  funcion: str = "investigar_pendiente") -> RespuestaModelo:
-    """Una llamada al proveedor configurado en Ajustes. Todo fallo es `ErrorProveedor`."""
+    """Una llamada al proveedor configurado en Ajustes. Todo fallo es `ErrorProveedor`.
+
+    `cuerpo` son los bytes de `ia_mensaje.Mensaje.cuerpo` y se envían tal cual (K1)."""
+    from zascarr.services.ia_ajustes import ia_configurada
+    from zascarr.services.ia_mensaje import TOPE_BYTES
     resolutor = resolutor or resolver_dns
     crear_cliente = crear_cliente or _cliente_por_defecto
     host = "?"
@@ -215,8 +219,13 @@ async def llamar(cuerpo: dict, *, settings: Any, resolutor: Resolutor | None = N
     resultado = "ok"
     respuesta: RespuestaModelo | None = None
     try:
+        if not isinstance(cuerpo, bytes) or len(cuerpo) > TOPE_BYTES:
+            raise ErrorProveedor("cuerpo_no_valido")
         async with _SEMAFORO:
             try:
+                # K2: lo que se mira es el estado de AHORA, dentro del semáforo.
+                if not ia_configurada(settings):
+                    raise ErrorProveedor("no_configurada")
                 direccion = analizar_direccion(getattr(settings, "ia_base_url", "") or "")
                 host = direccion.host
                 async with asyncio.timeout(TIEMPO_TOTAL_S):
@@ -226,9 +235,8 @@ async def llamar(cuerpo: dict, *, settings: Any, resolutor: Resolutor | None = N
                     clave = getattr(settings, "ia_api_key", "") or ""
                     if not clave:
                         raise ErrorProveedor("sin_clave")
-                    contenido = json.dumps(cuerpo, ensure_ascii=False).encode("utf-8")
                     async with crear_cliente() as cliente:
-                        respuesta = await _pedir(cliente, direccion, ip, clave, contenido)
+                        respuesta = await _pedir(cliente, direccion, ip, clave, cuerpo)
             except DireccionNoPermitidaError as e:
                 raise ErrorProveedor(str(e)) from None
             except TimeoutError:
@@ -236,6 +244,10 @@ async def llamar(cuerpo: dict, *, settings: Any, resolutor: Resolutor | None = N
             except httpx.TimeoutException:
                 raise ErrorProveedor("plazo") from None
             except httpx.HTTPError:
+                raise ErrorProveedor("red") from None
+            except ErrorProveedor:
+                raise
+            except Exception:  # noqa: BLE001 — K3: nada sale con su texto
                 raise ErrorProveedor("red") from None
         return respuesta
     except ErrorProveedor as e:

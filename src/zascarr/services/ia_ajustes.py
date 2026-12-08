@@ -34,6 +34,8 @@ MAX_PETICIONES_MES = 100_000
 _DECIMAL = re.compile(r"^\d{1,4}(?:\.\d{1,6})?$")
 _ENTERO = re.compile(r"^\d{1,6}$")
 _MODELO = re.compile(r"^[A-Za-z0-9._:/-]{1,100}$")
+#: K5: ASCII visible, sin espacios, ≤ 500.
+_CLAVE = re.compile(r"^[\x21-\x7e]{1,500}$")
 _VERDADERO = {"true", "on", "1"}
 
 #: Resolución del nombre al guardar (las pruebas la sustituyen).
@@ -47,6 +49,7 @@ MENSAJES = {
     "peticiones_mes": "El tope de peticiones tiene que ser un número entero entre 1 y 100 000.",
     "modelo": "El nombre del modelo solo admite letras, números y . _ : / - (hasta 100 caracteres).",
     "modo_coste": "Elige cómo pagas: por uso o con una cuota fija.",
+    "api_key": "La clave solo admite letras, números y signos, sin espacios ni acentos (hasta 500 caracteres).",
     "base_url": "La dirección tiene que empezar por https:// (o http:// si es un equipo de tu red) y no llevar usuario, contraseña, «?» ni «#».",
     "http_publico": "Con http:// solo se admite un equipo de tu red. Para un proveedor de Internet, usa https://.",
     "direccion_no_permitida": "Esa dirección es la de esta misma máquina o una dirección especial. Usa la del proveedor o la de otro equipo de tu red.",
@@ -180,6 +183,8 @@ async def _guardar(db: AsyncSession, form: FormularioIA, s: Any, resolutor, hoy:
     if modelo and not _MODELO.match(modelo):
         raise _RechazoError("modelo")
     clave_nueva = (form.api_key or "").strip()
+    if clave_nueva and not _CLAVE.match(clave_nueva):
+        raise _RechazoError("api_key")
     url = (form.base_url or "").strip().rstrip("/")
     nueva = None
     if url:
@@ -211,9 +216,18 @@ async def _guardar(db: AsyncSession, form: FormularioIA, s: Any, resolutor, hoy:
         if not getattr(s, "ia_enabled", False) and not form.aviso_mostrado:
             raise _RechazoError("enabled", "falta_aviso")
 
-    # (2) Dirección: la clase, resolviendo el nombre. Con la misma dirección y sin red, se
-    # conserva la clase guardada; un cambio de clase cuenta como cambio de dirección (R3).
+    # (2) Contraseña actual (R3) ANTES de resolver ningún nombre (K4): activar, cambiar la URL o
+    # escribir una clave. Sin ella no se puede usar el formulario para sondear la red.
     misma_url = (previa == nueva) if (previa and nueva) else (url == url_previa)
+    activa_ahora = activar and not getattr(s, "ia_enabled", False)
+    pedir = hay_contrasena(s)
+    comprobada = False
+    if pedir and (activa_ahora or not misma_url or clave_nueva):
+        await _comprobar_contrasena(form.contrasena_actual, s)
+        comprobada = True
+
+    # (3) Dirección: la clase, resolviendo el nombre. Con la misma dirección y sin red, se
+    # conserva la clase guardada; un cambio de clase cuenta como cambio de dirección (R3).
     clase = ""
     if nueva is not None:
         try:
@@ -223,14 +237,16 @@ async def _guardar(db: AsyncSession, form: FormularioIA, s: Any, resolutor, hoy:
                 codigo = str(e)
                 raise _RechazoError("base_url", codigo if codigo in MENSAJES else "base_url") from None
             clase = clase_previa
-    cambia_direccion = not misma_url or (bool(url) and clase != clase_previa)
-
-    # (3) Contraseña actual (R3): activar, cambiar la dirección o escribir una clave.
-    activa_ahora = activar and not getattr(s, "ia_enabled", False)
-    if hay_contrasena(s) and (activa_ahora or cambia_direccion or clave_nueva):
+    if pedir and not comprobada and bool(url) and clase != clase_previa:
         await _comprobar_contrasena(form.contrasena_actual, s)
 
-    # (4) Un único guardado; la clave solo se borra si cambia el origen y no llega otra.
+    # (4) Si cambia el origen y no llega clave nueva, la vieja se borra ANTES de guardar la
+    # dirección nueva (K2): nunca conviven en memoria el origen nuevo y la clave vieja.
+    borrar = origen_cambia and clave_guardada and not clave_nueva
+    if borrar:
+        await RuntimeSettingsService(db).borrar_secreto("ia_api_key")
+
+    # (5) Un único guardado.
     tarifas_previas = (getattr(s, "ia_tarifa_entrada_eur_mtok", "") or "",
                        getattr(s, "ia_tarifa_salida_eur_mtok", "") or "")
     fecha = getattr(s, "ia_tarifas_fecha", "") or ""
@@ -249,7 +265,4 @@ async def _guardar(db: AsyncSession, form: FormularioIA, s: Any, resolutor, hoy:
         "ia_presupuesto_mensual_eur": presupuesto,
         "ia_peticiones_mes": peticiones,
     })
-    borrar = origen_cambia and clave_guardada and not clave_nueva
-    if borrar:
-        await RuntimeSettingsService(db).borrar_secreto("ia_api_key")
     return ResultadoIA(aviso=AVISO_CLAVE_BORRADA if borrar else None, clave_borrada=borrar)
