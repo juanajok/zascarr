@@ -403,3 +403,21 @@ async def test_k3_excepcion_ajena_a_httpx_sale_como_red_sin_su_texto():
     assert SECRETO_EXC not in str(e.value) and SECRETO_EXC not in repr(logs)
     [evento] = [x for x in logs if x["event"] == "ia.llamada"]
     assert evento["resultado"] == "red"
+
+
+@pytest.mark.asyncio
+async def test_k6_ajustes_cambiados_durante_la_resolucion_no_cambian_la_clave_enviada():
+    """K6: la dirección, la clase y la clave se leen de una vez antes de resolver."""
+    ajustes = _ajustes(url="https://viejo.example/v1")
+
+    async def resolver_y_cambiar(host, puerto):
+        ajustes.ia_base_url = "https://nuevo.example/v1"
+        ajustes.ia_api_key = "CLAVE-NUEVA"
+        ajustes.ia_base_url_clase = "privada"
+        return ["93.184.216.34"]
+    registro = _Registro(lambda r: _respuesta_ok())
+    await ip.llamar(CUERPO, settings=ajustes, resolutor=resolver_y_cambiar,
+                    crear_cliente=registro.crear)
+    [p] = registro.peticiones
+    assert p.headers["authorization"] == f"Bearer {CLAVE}"
+    assert p.headers["host"] == "viejo.example"
