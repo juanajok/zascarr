@@ -3,9 +3,11 @@
 {% if error %}
 <p class="ajustes-error" role="alert">{{ error }}</p>
 {% else %}
-<p class="caption" role="status">Investigar con IA: guardado y aplicado — ya activo, sin reiniciar.</p>
+{% if destino_por_confirmar %}<p class="caption" role="status">Investigar con IA: guardado, todavía sin activar.</p>
+{% else %}<p class="caption" role="status">Investigar con IA: guardado y aplicado — ya activo, sin reiniciar.</p>{% endif %}
 {% if aviso %}<p class="ajustes-hint">{{ aviso }}</p>{% endif %}
 {% endif %}
 <input id="ia-api-key" type="password" name="api_key" autocomplete="off" aria-label="Clave del proveedor" hx-swap-oob="true"
        placeholder="{{ 'ya guardada — deja en blanco para no cambiarla' if ia_clave_configurada else 'sin configurar' }}">
 {% if hay_contrasena %}<input id="ia-contrasena-actual" type="password" name="contrasena_actual" autocomplete="current-password" aria-label="Tu contraseña actual" hx-swap-oob="true">{% endif %}
+{% if destino_por_confirmar %}{% with host=destino_por_confirmar, oob=true %}{% include "_ajustes_ia_aviso.html" %}{% endwith %}{% endif %}

@@ -40,7 +40,7 @@ from zascarr.services.forum_scraper import (
     OrigenNoPermitidoError,
     url_de_foro_visible,
 )
-from zascarr.services.ia_ajustes import FormularioIA
+from zascarr.services.ia_ajustes import FormularioIA, direccion_de, marca_aviso
 from zascarr.services.ia_ajustes import guardar_ia as guardar_ia_servicio
 from zascarr.services.notifier import TIPOS_CONOCIDOS, Notifier, url_valida
 from zascarr.services.prowlarr import ProwlarrClient
@@ -227,6 +227,8 @@ def _contexto_ia(s) -> dict:
         "ia_enabled": bool(getattr(s, "ia_enabled", False)),
         "ia_base_url": url,
         "ia_proveedor_host": host,
+        # Marca del aviso, ligada al origen que nombra (vacía si no hay dirección válida).
+        "ia_marca_aviso": marca_aviso(s, direccion_de(url)),
         "ia_http": url.lower().startswith("http://"),
         "ia_clave_configurada": bool(getattr(s, "ia_api_key", "")),
         "ia_modelo": getattr(s, "ia_modelo", ""),
@@ -1091,6 +1093,7 @@ async def guardar_ia(
     s = get_settings()
     return _sin_cache(templates.TemplateResponse(request, "_ajustes_ia_resultado.html", {
         "error": resultado.error, "aviso": resultado.aviso,
+        "destino_por_confirmar": resultado.destino_por_confirmar, "marca": resultado.marca or "",
         "ia_clave_configurada": bool(getattr(s, "ia_api_key", "")),
         "hay_contrasena": hay_contrasena(s),
     }))

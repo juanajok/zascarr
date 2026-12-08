@@ -7,6 +7,8 @@ escribió: ni la clave, ni la contraseña, ni la dirección.
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import re
 from dataclasses import dataclass
 from datetime import date
@@ -42,6 +44,7 @@ _VERDADERO = {"true", "on", "1"}
 _resolutor_por_defecto = resolver_dns
 
 AVISO_CLAVE_BORRADA = "Has cambiado la dirección: vuelve a escribir la clave."
+AVISO_CONFIRMAR_DESTINO = "Revisa a quién se enviarán los datos: {host}. Si estás de acuerdo, pulsa «Guardar» otra vez."
 MENSAJES = {
     "tarifa_entrada": "El precio de lo que se envía tiene que ser un número mayor que 0 y de 1000 como mucho (por ejemplo, 0,27).",
     "tarifa_salida": "El precio de lo que responde tiene que ser un número mayor que 0 y de 1000 como mucho (por ejemplo, 1,10).",
@@ -60,7 +63,6 @@ MENSAJES = {
     "falta_clave": "Para activarla, escribe la clave del proveedor.",
     "falta_tarifas": "Para activarla con pago por uso, escribe los dos precios.",
     "falta_peticiones": "Para activarla con una cuota fija, escribe cuántas peticiones al mes.",
-    "falta_aviso": "Para activarla, recarga Ajustes y lee antes el aviso de qué se envía.",
 }
 
 
@@ -85,6 +87,9 @@ class ResultadoIA:
     campo: str | None = None
     aviso: str | None = None
     clave_borrada: bool = False
+    #: Host del destino nuevo cuyo aviso hay que confirmar, y la marca de ese aviso.
+    destino_por_confirmar: str | None = None
+    marca: str | None = None
 
 
 class _RechazoError(Exception):
@@ -114,11 +119,29 @@ def _peticiones(valor: str) -> int:
     return int(texto)
 
 
-def _direccion(url: str) -> ia_proveedor.Direccion | None:
+def direccion_de(url: str) -> ia_proveedor.Direccion | None:
     try:
         return ia_proveedor.analizar_direccion(url) if url else None
     except ia_proveedor.DireccionNoPermitidaError:
         return None
+
+
+def marca_aviso(settings: Any, direccion: ia_proveedor.Direccion | None) -> str:
+    """La marca del aviso que nombra `direccion`: HMAC del origen normalizado con `secret_key`.
+
+    Sin `secret_key` o sin dirección no hay marca (falla cerrado: no se puede activar)."""
+    clave = getattr(settings, "secret_key", "") or ""
+    if not clave or direccion is None:
+        return ""
+    esquema, host, puerto = direccion.origen
+    return hmac.new(clave.encode(), f"ia-aviso|{esquema}|{host}|{puerto}".encode(),
+                    hashlib.sha256).hexdigest()
+
+
+def marca_valida(settings: Any, marca: str, direccion: ia_proveedor.Direccion | None) -> bool:
+    """¿La persona vio el aviso de ESTE origen (esquema, host y puerto efectivo)?"""
+    esperada = marca_aviso(settings, direccion)
+    return bool(esperada) and hmac.compare_digest(esperada, (marca or "").strip())
 
 
 def ia_configurada(settings: Any) -> bool:
@@ -127,7 +150,7 @@ def ia_configurada(settings: Any) -> bool:
         return False
     if getattr(settings, "ia_base_url_clase", "") not in ia_proveedor.CLASES:
         return False
-    if _direccion(getattr(settings, "ia_base_url", "") or "") is None:
+    if direccion_de(getattr(settings, "ia_base_url", "") or "") is None:
         return False
     if not getattr(settings, "ia_api_key", "") or not getattr(settings, "ia_modelo", ""):
         return False
@@ -194,7 +217,7 @@ async def _guardar(db: AsyncSession, form: FormularioIA, s: Any, resolutor, hoy:
             raise _RechazoError("base_url") from None
 
     url_previa = (getattr(s, "ia_base_url", "") or "").strip().rstrip("/")
-    previa = _direccion(url_previa)
+    previa = direccion_de(url_previa)
     clase_previa = getattr(s, "ia_base_url_clase", "") or ""
     origen_cambia = (previa.origen if previa else None) != (nueva.origen if nueva else None)
     clave_guardada = bool(getattr(s, "ia_api_key", ""))
@@ -213,8 +236,6 @@ async def _guardar(db: AsyncSession, form: FormularioIA, s: Any, resolutor, hoy:
             raise _RechazoError("tarifa_salida", "falta_tarifas")
         if modo == "cuota_fija" and not peticiones:
             raise _RechazoError("peticiones_mes", "falta_peticiones")
-        if not getattr(s, "ia_enabled", False) and not form.aviso_mostrado:
-            raise _RechazoError("enabled", "falta_aviso")
 
     # (2) Contraseña actual (R3) ANTES de resolver ningún nombre (K4): activar, cambiar la URL o
     # escribir una clave. Sin ella no se puede usar el formulario para sondear la red.
@@ -246,14 +267,18 @@ async def _guardar(db: AsyncSession, form: FormularioIA, s: Any, resolutor, hoy:
     if borrar:
         await RuntimeSettingsService(db).borrar_secreto("ia_api_key")
 
-    # (5) Un único guardado.
     tarifas_previas = (getattr(s, "ia_tarifa_entrada_eur_mtok", "") or "",
                        getattr(s, "ia_tarifa_salida_eur_mtok", "") or "")
     fecha = getattr(s, "ia_tarifas_fecha", "") or ""
     if (entrada, salida) != tarifas_previas:
         fecha = hoy.isoformat() if (entrada or salida) else ""
+    # (5) El aviso que vio la persona debe nombrar el origen enviado. Si no, se guarda todo con la
+    # IA apagada y se devuelve el aviso del destino nuevo para confirmarlo en un segundo envío.
+    por_confirmar = activar and not marca_valida(s, form.aviso_mostrado, nueva)
+
+    # (6) Un único guardado.
     await RuntimeSettingsService(db).save({
-        "ia_enabled": activar,
+        "ia_enabled": activar and not por_confirmar,
         "ia_base_url": url,
         "ia_base_url_clase": clase,
         "ia_api_key": clave_nueva,
@@ -265,4 +290,11 @@ async def _guardar(db: AsyncSession, form: FormularioIA, s: Any, resolutor, hoy:
         "ia_presupuesto_mensual_eur": presupuesto,
         "ia_peticiones_mes": peticiones,
     })
-    return ResultadoIA(aviso=AVISO_CLAVE_BORRADA if borrar else None, clave_borrada=borrar)
+    avisos = [AVISO_CLAVE_BORRADA] if borrar else []
+    if por_confirmar:
+        avisos.append(AVISO_CONFIRMAR_DESTINO.format(host=nueva.host))
+    return ResultadoIA(
+        aviso=" ".join(avisos) or None, clave_borrada=borrar,
+        destino_por_confirmar=nueva.host if por_confirmar else None,
+        marca=marca_aviso(s, nueva) if por_confirmar else None,
+    )
