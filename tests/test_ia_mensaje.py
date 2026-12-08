@@ -349,3 +349,53 @@ def test_consultas_hechas_se_sanean_y_los_campos_de_control_son_los_declarados(m
               for i in range(30)]
     _, datos = _datos(_construir(me, _entrada(me, carpeta=None), consultas=muchas))
     assert [q["texto"] for q in datos["consultas_hechas"]] == [f"Spirou {i}" for i in range(6)]
+
+
+# ── Observación (b), IP en NFKC y escapes (matices de SecOps sobre 9c7a5415) ────────────────────
+
+HOSTS = frozenset({"nas-casa.lan", "pi-del-salon"})
+
+
+@pytest.mark.parametrize(("texto", "prohibido"), [
+    ("Spirou yo.mismo+x@correo.example 01", "@"),
+    ("Spirou contacto: YO@CORREO.EXAMPLE", "correo.example"),
+    ("Spirou nas-casa.lan 01", "nas-casa"),
+    ("Spirou tracker.nas-casa.lan:9091/announce 01", "nas-casa"),
+    ("Spirou NAS-CASA.LAN 01", "nas-casa"),
+    ("Spirou pi-del-salon.local 01", "pi-del-salon"),
+])
+def test_saneado_quita_correos_y_hosts_sueltos_de_la_instalacion(sa, texto, prohibido):
+    resultado = sa.sanear_campo(texto, 200, HOSTS)
+    assert resultado is not None and resultado.startswith("Spirou")
+    assert prohibido.casefold() not in resultado.casefold()
+
+
+@pytest.mark.parametrize("titulo", [
+    "Comics.com Presents", "Batman.net", "Spirou en tebeosfera.com 01", "Marvel.com Exclusive 2003",
+    "E-Man", "Mr. & Mrs. X",
+])
+def test_saneado_conserva_dominios_ajenos_en_titulos(sa, titulo):
+    assert sa.sanear_campo(titulo, 200, HOSTS) == titulo
+
+
+def test_saneado_url_completa_sigue_las_reglas(sa):
+    assert sa.sanear_campo("Spirou https://tracker.example/x?y=1 01", 200, HOSTS) == "Spirou 01"
+    assert sa.sanear_campo("Spirou www.tracker.example 01", 200, HOSTS) == "Spirou 01"
+
+
+def test_ip_en_ancho_completo_omite_el_campo(sa):
+    assert sa.sanear_campo("Spirou １９２．１６８．１．１０ 01", 200, frozenset()) is None
+    assert sa.sanear_campo("Spirou ｆｅ８０：：１ 01", 200, frozenset()) is None
+    assert sa.sanear_campo("Spirou １２ 01", 200, frozenset()) == "Spirou １２ 01"
+
+
+def test_codigo_del_saneado_sin_caracteres_invisibles_literales():
+    from pathlib import Path
+
+    raiz = Path(__file__).resolve().parents[1] / "src" / "zascarr" / "services"
+    for nombre in ("ia_saneado.py", "ia_mensaje.py"):
+        texto = (raiz / nombre).read_text(encoding="utf-8")
+        invisibles = sorted({f"U+{ord(c):04X}" for c in texto
+                             if unicodedata.category(c) in {"Cf", "Zl", "Zp"}
+                             or (unicodedata.category(c) == "Cc" and c not in "\n")})
+        assert not invisibles, (nombre, invisibles)
