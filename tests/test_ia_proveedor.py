@@ -19,8 +19,16 @@ from zascarr.services import ia_proveedor as ip
 CLAVE = "sk-clave-secreta-de-prueba"
 
 
-def _ajustes(url="https://api.proveedor.example/v1", clase="publica", clave=CLAVE, modelo="m-1"):
-    return SimpleNamespace(ia_base_url=url, ia_base_url_clase=clase, ia_api_key=clave, ia_modelo=modelo)
+def _ajustes(url="https://api.proveedor.example/v1", clase="publica", clave=CLAVE, modelo="m-1",
+             activada=True):
+    """Ajustes completos: `llamar` exige `ia_configurada` (K2)."""
+    return SimpleNamespace(
+        ia_enabled=activada, ia_base_url=url, ia_base_url_clase=clase, ia_api_key=clave,
+        ia_modelo=modelo, ia_modo_coste="por_uso", ia_tarifa_entrada_eur_mtok="0.27",
+        ia_tarifa_salida_eur_mtok="1.1", ia_peticiones_mes=0)
+
+
+CUERPO = b'{"model":"m-1","messages":[]}'
 
 
 def _resolutor(*ips):
@@ -52,7 +60,7 @@ class _Registro:
 
 
 async def _llamar(registro, ajustes=None, ips=("93.184.216.34",)):
-    return await ip.llamar({"model": "m-1", "messages": []}, settings=ajustes or _ajustes(),
+    return await ip.llamar(CUERPO, settings=ajustes or _ajustes(),
                            resolutor=_resolutor(*ips), crear_cliente=registro.crear)
 
 
@@ -129,7 +137,7 @@ async def test_cliente_c2_https_conecta_a_la_ip_validada_con_sni_host_y_clave_en
     assert p.extensions.get("sni_hostname") == "api.proveedor.example"
     assert p.headers["authorization"] == f"Bearer {CLAVE}"
     assert CLAVE not in str(p.url)
-    assert json.loads(p.content) == {"model": "m-1", "messages": []}
+    assert p.content == CUERPO  # K1: tal cual, sin volver a serializar
 
 
 @pytest.mark.asyncio
@@ -199,7 +207,7 @@ async def test_cliente_sin_clave_no_envia():
     registro = _Registro(lambda r: _respuesta_ok())
     with pytest.raises(ip.ErrorProveedor) as e:
         await _llamar(registro, _ajustes(clave=""))
-    assert e.value.codigo == "sin_clave"
+    assert e.value.codigo == "no_configurada"
     assert registro.peticiones == []
 
 
@@ -239,7 +247,7 @@ async def test_cliente_plazo_de_45_s(monkeypatch):
     def crear():
         return httpx.AsyncClient(transport=httpx.MockTransport(lento), trust_env=False)
     with pytest.raises(ip.ErrorProveedor) as e:
-        await ip.llamar({}, settings=_ajustes(), resolutor=_resolutor("93.184.216.34"),
+        await ip.llamar(CUERPO, settings=_ajustes(), resolutor=_resolutor("93.184.216.34"),
                         crear_cliente=crear)
     assert e.value.codigo == "plazo"
 
@@ -264,7 +272,7 @@ async def test_cliente_semaforo_de_una_peticion_simultanea():
 
     def crear():
         return httpx.AsyncClient(transport=httpx.MockTransport(manejar), trust_env=False)
-    await asyncio.gather(*(ip.llamar({}, settings=_ajustes(), resolutor=_resolutor("93.184.216.34"),
+    await asyncio.gather(*(ip.llamar(CUERPO, settings=_ajustes(), resolutor=_resolutor("93.184.216.34"),
                                      crear_cliente=crear) for _ in range(4)))
     assert maximo == 1
 
@@ -297,7 +305,7 @@ async def test_sin_reintentos_ante_error_de_red():
     def crear():
         return httpx.AsyncClient(transport=httpx.MockTransport(falla), trust_env=False)
     with pytest.raises(ip.ErrorProveedor) as e:
-        await ip.llamar({}, settings=_ajustes(), resolutor=_resolutor("93.184.216.34"),
+        await ip.llamar(CUERPO, settings=_ajustes(), resolutor=_resolutor("93.184.216.34"),
                         crear_cliente=crear)
     assert e.value.codigo == "red"
     assert llamadas == 1
@@ -320,7 +328,7 @@ async def test_logs_sin_texto_enviado_clave_cuerpo_de_error_ni_excepcion(respond
     registro = _Registro(responder)
     with structlog.testing.capture_logs() as logs:
         try:
-            await ip.llamar({"messages": [{"role": "user", "content": SECRETO_CUERPO}]},
+            await ip.llamar(json.dumps({"messages": [{"role": "user", "content": SECRETO_CUERPO}]}).encode(),
                             settings=_ajustes(), resolutor=_resolutor("93.184.216.34"),
                             crear_cliente=registro.crear)
         except ip.ErrorProveedor as e:
@@ -343,8 +351,55 @@ async def test_logs_de_una_excepcion_de_red_solo_el_tipo():
     def crear():
         return httpx.AsyncClient(transport=httpx.MockTransport(falla), trust_env=False)
     with structlog.testing.capture_logs() as logs, pytest.raises(ip.ErrorProveedor) as e:
-        await ip.llamar({}, settings=_ajustes(), resolutor=_resolutor("93.184.216.34"),
+        await ip.llamar(CUERPO, settings=_ajustes(), resolutor=_resolutor("93.184.216.34"),
                         crear_cliente=crear)
     assert SECRETO_EXC not in repr(logs)
     assert SECRETO_EXC not in str(e.value)
     assert e.value.__cause__ is None
+
+
+# ── Condiciones de SecOps sobre 9bb05cc3 ─────────────────────────────────────────────────────
+
+@pytest.mark.asyncio
+async def test_k1_cuerpo_de_32_kib_se_envia_tal_cual_y_uno_mayor_no_sale():
+    from zascarr.services.ia_mensaje import TOPE_BYTES
+    justo = b'{"x":"' + b"a" * (TOPE_BYTES - 8) + b'"}'
+    assert len(justo) == TOPE_BYTES
+    registro = _Registro(lambda r: _respuesta_ok())
+    await ip.llamar(justo, settings=_ajustes(), resolutor=_resolutor("93.184.216.34"),
+                    crear_cliente=registro.crear)
+    assert registro.peticiones[0].content == justo
+    resoluciones = 0
+
+    async def contar(host, puerto):
+        nonlocal resoluciones
+        resoluciones += 1
+        return ["93.184.216.34"]
+    for malo in (justo + b" ", {"model": "m-1"}, "texto"):
+        with pytest.raises(ip.ErrorProveedor) as e:
+            await ip.llamar(malo, settings=_ajustes(), resolutor=contar, crear_cliente=registro.crear)
+        assert e.value.codigo == "cuerpo_no_valido"
+    assert resoluciones == 0 and len(registro.peticiones) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("cambio", [{"activada": False}, {"modelo": ""}, {"clase": ""}])
+async def test_k2_sin_ia_configurada_no_hay_trafico(cambio):
+    registro = _Registro(lambda r: _respuesta_ok())
+    with pytest.raises(ip.ErrorProveedor) as e:
+        await _llamar(registro, _ajustes(**cambio))
+    assert e.value.codigo == "no_configurada"
+    assert registro.peticiones == []
+
+
+@pytest.mark.asyncio
+async def test_k3_excepcion_ajena_a_httpx_sale_como_red_sin_su_texto():
+    def crear():
+        raise RuntimeError(SECRETO_EXC)
+    with structlog.testing.capture_logs() as logs, pytest.raises(ip.ErrorProveedor) as e:
+        await ip.llamar(CUERPO, settings=_ajustes(), resolutor=_resolutor("93.184.216.34"),
+                        crear_cliente=crear)
+    assert e.value.codigo == "red" and e.value.__cause__ is None
+    assert SECRETO_EXC not in str(e.value) and SECRETO_EXC not in repr(logs)
+    [evento] = [x for x in logs if x["event"] == "ia.llamada"]
+    assert evento["resultado"] == "red"

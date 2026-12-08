@@ -71,7 +71,7 @@ def _resolutor(*ips):
 @pytest.fixture
 def espia(monkeypatch):
     """Guardados, borrados de secreto y comprobaciones de la contraseña actual."""
-    estado = SimpleNamespace(guardados=[], borrados=[], reauth=ResultadoReauth(Reauth.OK), comprobaciones=0)
+    estado = SimpleNamespace(guardados=[], borrados=[], orden=[], reauth=ResultadoReauth(Reauth.OK), comprobaciones=0)
 
     class _Svc:
         def __init__(self, _db):
@@ -79,9 +79,11 @@ def espia(monkeypatch):
 
         async def save(self, cambios):
             estado.guardados.append(cambios)
+            estado.orden.append("save")
 
         async def borrar_secreto(self, campo):
             estado.borrados.append(campo)
+            estado.orden.append("borrar")
 
     async def _comprobar(_password, _settings):
         estado.comprobaciones += 1
@@ -476,3 +478,46 @@ def test_router_parametros_todos_str_form_vacio_sin_restricciones():
         assert p.annotation in (str, "str"), nombre
         assert getattr(p.default, "default", None) == "", nombre
         assert not getattr(p.default, "metadata", None), nombre
+
+
+# ── Condiciones de SecOps sobre 9bb05cc3 ─────────────────────────────────────────────────────
+
+@pytest.mark.asyncio
+async def test_k2_la_clave_se_borra_antes_de_guardar_el_origen_nuevo(espia):
+    s = _configurada(ia_enabled=False)
+    r = await _guardar(s, _form_desde(s, base_url="https://api.b.example/v1"))
+    assert r.error is None and espia.orden == ["borrar", "save"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("cambio", [
+    {"base_url": "https://interno.example/v1"},
+    {"enabled": "true", "base_url": "https://interno.example/v1"},
+    {"api_key": CLAVE_NUEVA, "base_url": "https://interno.example/v1"},
+])
+async def test_k4_sin_la_contrasena_no_se_resuelve_ningun_nombre(espia, cambio):
+    s = _configurada(ia_enabled=False, **CON_CONTRASENA)
+    resoluciones = []
+
+    async def resolver(host, puerto):
+        resoluciones.append(host)
+        return ["10.0.0.1", "93.184.216.34"]
+    r = await ia_ajustes.guardar_ia(MagicMock(), _form_desde(s, **cambio), settings=s,
+                                    resolutor=resolver, hoy=HOY)
+    assert r.campo == "contrasena_actual"
+    assert resoluciones == [] and espia.guardados == []
+
+
+@pytest.mark.asyncio
+async def test_k4_misma_direccion_con_clase_cambiada_pide_la_contrasena(espia):
+    s = _configurada(**CON_CONTRASENA)
+    r = await _guardar(s, _form_desde(s), ips=("192.168.1.9",))
+    assert r.campo == "contrasena_actual" and espia.guardados == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("clave", ["sk con espacio", "sk-ñandú", "sk-" + "x" * 498, "sk\x00a"])
+async def test_k5_forma_de_la_clave(espia, clave):
+    r = await _guardar(_s(), _form(api_key=clave))
+    assert r.campo == "api_key" and clave not in r.error
+    assert espia.guardados == []
