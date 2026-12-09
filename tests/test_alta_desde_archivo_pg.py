@@ -110,8 +110,9 @@ class TestR1Boton:
         async with cliente() as c:
             r = await c.get("/ui/pendientes")
         destinos = [(p, q) for p, q in enlaces(r.text) if p == RUTA]
-        assert ({"clave": [CARPETA], "archivo": [str(con.id)]}) in [q for _, q in destinos]
-        assert ({"clave": ["Comics/Otra Cosa"], "archivo": [str(sin.id)]}) in [q for _, q in destinos]
+        # BL-UX3 R1: el botón lleva además `buscar=1` (la búsqueda empieza al abrir).
+        assert ({"clave": [CARPETA], "archivo": [str(con.id)], "buscar": ["1"]}) in [q for _, q in destinos]
+        assert ({"clave": ["Comics/Otra Cosa"], "archivo": [str(sin.id)], "buscar": ["1"]}) in [q for _, q in destinos]
 
 
 # ── R2. Abrir con alcance «un archivo» ──────────────────────────────────────────────────────────

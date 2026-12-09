@@ -146,7 +146,7 @@ def _pista_de_carpeta(clave: str, tradiciones: list[str]) -> dict | None:
 
 
 async def _pagina(request: Request, db: AsyncSession, clave: str, *, manual_abierto: bool = False,
-                  consulta: str = "", archivo: str = "") -> HTMLResponse:
+                  consulta: str = "", archivo: str = "", buscar: bool = False) -> HTMLResponse:
     contexto, id_ = _alcance(clave, archivo)
     apertura = None
     if contexto is not None:
@@ -171,6 +171,9 @@ async def _pagina(request: Request, db: AsyncSession, clave: str, *, manual_abie
         "manual_abierto": manual_abierto, "tradiciones": _tradiciones(),
         "titulo": apertura.consulta_propuesta, "anio": "", "error": None, "tradicion_elegida": "",
         "consulta_escrita": consulta,
+        # BL-UX3 R1: solo con alcance «un archivo», alguna fuente encendida y un título que proponer. La búsqueda la pide la
+        # propia página al cargarse; abrir no consulta nada en el servidor.
+        "buscar_al_abrir": bool(buscar and id_ and n_fuentes > 0 and apertura.consulta_propuesta and not consulta),
     }))
 
 
@@ -178,11 +181,11 @@ async def _pagina(request: Request, db: AsyncSession, clave: str, *, manual_abie
 async def abrir(
     request: Request, clave: str = Query(..., min_length=1, max_length=MAX_CLAVE_GRUPO),
     consulta: str = Query(default="", max_length=200), archivo: str = Query(default="", max_length=64),
-    db: AsyncSession = Depends(get_db),
+    buscar: str = Query(default="", max_length=1), db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     """Abre el asistente sobre un grupo (o, con `archivo`, sobre UN archivo de él: BL-ALTA1). **No consulta ninguna fuente** (ni usa la red). `consulta` (U19, al volver) solo
     rellena el campo de búsqueda: nunca la ejecuta."""
-    return await _pagina(request, db, clave, consulta=consulta, archivo=archivo)
+    return await _pagina(request, db, clave, consulta=consulta, archivo=archivo, buscar=buscar == "1")
 
 
 def _detalles_de(r) -> dict[str, EstadoFuente]:
