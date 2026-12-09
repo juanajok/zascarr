@@ -7,6 +7,10 @@
 > Esta es la copia **diffeable** del sistema. Las láminas de color, las muestras de componentes y
 > los dibujos de la marca viven en el PDF; aquí quedan las reglas, los tokens y el texto.
 > Si se publica una versión nueva, se actualizan los dos ficheros en la misma PR.
+>
+> **Revisión puesta al día el 2026-12-09** sobre `main@51dba003`: cambian el apartado «Revisión» y el
+> estado de las propuestas; las reglas, los tokens y los componentes no. **El PDF conserva la revisión
+> del 13 de noviembre**: en lo que se contradigan, manda este fichero hasta que se publique otro PDF.
 
 ## Libro de marca
 
@@ -614,10 +618,11 @@ de pasos numerados, solo con CSS.
 
 ## Propuestas desde la portada
 
-> **Solo la propuesta 1 está adoptada** (en #390, `main@e2edc44`; su forma final está en
-> PortadaSerie). El resto **no está adoptado ni existe en `web.css`**: son ideas para discutir, con su
-> maqueta en el grupo de componentes «Propuestas». Para construir una pantalla de hoy, sigue este
-> documento.
+> **Estado al 2026-12-09.** La propuesta 1 está **adoptada** (en #390, `main@e2edc44`; su forma final
+> está en PortadaSerie). La 2 está **prototipada en el Inicio** (#1238, `3ce1bd5e`) como plantilla P1
+> «Losa y satélites» de [`plantillas-de-pagina.md`](plantillas-de-pagina.md), que la generaliza a
+> cuatro plantillas; ese catálogo sigue **pendiente de decisión del PO**. La 3 y la 4 **no están
+> adoptadas ni existen en `web.css`**. Para construir una pantalla de hoy, sigue este documento.
 
 ### Qué hace bien la portada que la app aún no hace
 
@@ -676,7 +681,9 @@ medianil de 12 px.
 
 ### PropuestaInicio
 
-**Propuesta, no adoptada.** El Inicio maquetado como una página de tebeo. La viñeta grande, a la
+**Prototipada en el Inicio** (#1238), como plantilla P1 de [`plantillas-de-pagina.md`](plantillas-de-pagina.md),
+donde están el reparto final (losa 8 × 2 filas y cuatro cifras de 2) y lo que cambió al construirla.
+Adoptarla para el resto de pantallas es una decisión pendiente. El Inicio maquetado como una página de tebeo. La viñeta grande, a la
 izquierda, es lo que toca ahora; a la derecha, las cifras se reparten en viñetas de distintos tamaños
 con el mismo medianil de 12 px. Hoy son una rejilla de tarjetas iguales y una lista de pasos debajo.
 
@@ -729,9 +736,10 @@ descargar, deja de ser una pared gris y pasa a parecerse a la portada.
 
 ## Revisión
 
-Estado de `web.css` y de las plantillas en `main@76e7812` (13 de noviembre de 2026), comparado con la
-revisión anterior (`f8fc17b`). Primero lo que funciona y lo que se ha cerrado, para no romperlo;
-después la deuda abierta, de más a menos grave.
+Estado de `web.css` y de las plantillas en `main@51dba003` (9 de diciembre de 2026). La revisión del
+13 de noviembre (`main@76e7812`) se conserva tal cual en «Cerrado desde la revisión anterior»; lo que
+se ha cerrado después, y la deuda que queda, está medido de nuevo sobre `main`. Primero lo que funciona
+y lo que se ha cerrado, para no romperlo; después la deuda abierta, de más a menos grave.
 
 > **Si vas a hacer una pantalla nueva, no copies ninguno de los problemas abiertos.**
 
@@ -799,28 +807,47 @@ después la deuda abierta, de más a menos grave.
   deshabilitados no se levantan y los títulos de dos líneas tienen 1.15 de interlineado para que las
   tildes no se toquen.
 
+### Cerrado después de la revisión del 13 de noviembre
+
+Cinco de las siete deudas de aquella lista ya están cerradas; las tres primeras, en #689 y #750, el
+mismo día de la instantánea:
+
+- **Tokens de tipografía, bordes y espaciado** (#689, `20896f87`): las 145 declaraciones de
+  `font-size` usan una de 22 variables `--text-*`, sin ningún literal; existen `--border-panel` (3 px),
+  `--border-control` (2,5 px), `--border-chip` (2 px) y `--border-line` (1 px), y la escala
+  `--space-1` a `--space-6` (4, 8, 12, 16, 24 y 32 px). `.vinc-fila` ya usa `--border-chip` en tinta.
+- **`btn-secondary`** (#689, `b4e89675`): retirado de `_auditoria_registro.html`.
+- **«Tu biblioteca está limpia»** (#750): es un `ui.aviso("ok", …)`, con ✓ y `role="status"`; `.audit-ok`
+  ya no existe.
+- **La portada de Por revisar**: la tarjeta usa `ui.portada`, con el marcador de imprenta
+  debajo; ya no mide 0 px al fallar.
+- **«En tu disco había 22 tebeos el…»**: el Inicio dice qué había.
+- **CSS heredado**: `.hero-state`, `.toast` y `.legal-notice-warn` ya no tienen reglas.
+
 ### Deuda abierta, de más a menos grave
 
-1. **La escala de texto sigue sin nombre.** Hay 90 declaraciones de `font-size` y 19 valores distintos,
-   con los mismos casi duplicados (`.875`, `.88`, `.9`, `.92` y `.95rem`). Propuesta: fijar los estilos
-   de este sistema como variables y redondear los demás a ellos.
-2. **Espaciado y grosores sin tokens.** Los huecos siguen en literales, y los grosores de borde siguen
-   una regla que solo vive en este README. `.vinc-fila` sigue con `1px solid currentColor`, y la nueva
-   `.archivo-fila` separa con 1 px de `paper-2`, que dentro de una viñeta `paper-2` no se ve.
-   Propuesta: `--border-panel`, `--border-control` y `--border-chip`, y una escala corta de huecos.
-3. **CSS heredado pendiente de la V14.** Ninguna plantilla usa `.topnav`, que acaba de recibir reglas
-   nuevas (el favicon a 18 px). `.btn-primary`, `.issue-chip`, `.legal-notice-warn` y `.estado-dot`
-   conviven con sus sustitutos (`.wishlist-badge` ya se retiró en #391). `/estado` sigue montando sus
-   filas con JS en línea (V9). `.hero-state` y `.toast` siguen sin uso.
-4. **Clases de plantilla sin regla CSS: 41, antes unas 25.** Casi todas son ganchos de pruebas o de
-   HTMX. Hay que revisar `btn-secondary`, en `_auditoria_registro.html`: un nombre de variante que no
-   existe en la hoja (las variantes son `.ghost` y `.sm`).
-5. **«Tu biblioteca está limpia» va solo con color y palabra.** `.audit-ok` (3 usos en
-   `_auditoria_informe` y `_auditoria_registro`) es un mensaje de estado ok sin icono ni `role`, al
-   contrario que `ui.aviso`. Propuesta: pasarlo a `ui.aviso("ok", …)`, que le da ✓, `role="status"` y
-   el borde de tinta de los demás avisos (opción B de #396, aplazada).
-6. **En Por revisar, la portada que falta o tarda mide 0 px** (decisión de U12), así que las tarjetas
-   cambian de alto al cargar y una fila no se alinea. Propuesta: usar `ui.portada`, como en la
-   Biblioteca. Revierte U12, así que la decide el PO.
-7. **«En tu disco había 22 el 12 de noviembre»** (Inicio) no dice qué había. Propuesta: «22 tebeos». El
-   texto lo fija `test_web_dashboard`.
+Medida el 2026-12-09 sobre `main@51dba003`.
+
+1. **La escala de texto tiene nombres, pero no escala.** Las variables son por función (`--text-boton`,
+   `--text-chip`, `--text-etiqueta`…), y sus valores repiten los casi duplicados de antes: `.875rem`
+   (tres variables), `.88`, `.9`, `.95` y `1.05rem` (dos). Propuesta: una escala corta de 5 o 6 pasos y
+   que las variables de función apunten a ella.
+2. **Espaciado a medias.** Hay 438 declaraciones de `margin`, `padding` o `gap` con `--space-*` y 320
+   con literales (`10px`, `6px`…). Quedan anchos de borde sueltos (`4px` en `.declaracion-aviso` y
+   `.declaracion-efectos`) y radios sin token (`6px` en tres reglas, `2px` y `3px`), aunque existen
+   `--radius-panel` y `--radius-pill`.
+3. **CSS heredado pendiente de la V14.** `.btn-primary`, `.issue-chip` y `.topnav` conservan una regla
+   cada una sin ninguna plantilla que las use; `.estado-dot` sigue en uso en `estado.html`, que además
+   sigue montando sus filas con JS en línea (V9).
+4. **Clases de plantilla sin regla CSS: unas 105, antes 41.** Recuento aproximado (las clases de las
+   plantillas que no aparecen en `web.css`, sin contar fragmentos de Jinja). Casi todas son ganchos de
+   pruebas o de HTMX, pero algunas parecen esperar un aspecto que no tienen: `tarjeta` y `formulario`
+   (el alta de Colecciones), `tabla-datos` y `tabla-simple`. Hay que revisarlas una a una.
+5. **JavaScript fuera de la excepción.** CLAUDE.md §10 y la ADR 0021 solo permiten `lector.js`; en
+   `static/` hay además `biblioteca-atajo.js`, `biblioteca-filtros.js`, `biblioteca-escaparate.js` y
+   `visor-portada.js`. O una ADR amplía la excepción a mejoras progresivas sin dependencias ni build, o
+   se retiran. Lo decide el PO.
+6. **El amarillo marca un estado en Biblioteca.** El selector Gestión/Escaparate pinta el modo actual
+   con `.primary` (`biblioteca.html`), junto al control Tarjetas/Lista, que resuelve lo mismo con un
+   grupo de enlaces y `aria-current`. Rompe «un botón principal por pantalla». Detalle en la
+   [revisión UX del 2026-12-09](revision-ux-coleccionista-2026-12-09.md) (V2).
