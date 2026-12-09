@@ -1,6 +1,6 @@
 # Especificación BL-INST1 — Instalar y reinstalar ZascArr sin terminal
 
-> **Estado:** borrador, **pendiente de aprobación del PO** (D1–D9). No se programa nada hasta aprobarla.
+> **Estado:** **aprobada por el PO el 2026-12-09** con las propuestas D1–D9 tal como están (§11).
 > **Base:** `main` en `d99647f6`. **Origen:** integración con Confiraspa (el aprovisionador de la Pi),
 > revisada el 2026-12-09; sus ocho requisitos están en §9 con su respuesta.
 > **Principio:** sin terminal no se adivina nada y nada se cambia en silencio. Lo que no se sabe o choca
