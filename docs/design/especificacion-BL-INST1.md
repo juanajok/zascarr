@@ -112,8 +112,9 @@ a `config.py`. `ZASCARR_ROOT` y `ZASCARR_DATA_DIR` siguen como hoy.
   texto guardado es el que se monta en Compose. Lo que escribe una persona en la terminal es un cambio
   normal, como hoy.
   - Un valor guardado **vacío** (como deja `.env.example`) o ausente **no choca**: el entorno lo rellena.
-  - `ZASCARR_DOWNLOADS_DIR` se compara con **las dos** claves que alimenta, `HOST_DOWNLOADS_DIR` y
-    `HOST_AMULE_INCOMING_DIR`, cada una si no está vacía. El aviso de 32, y el de
+  - `ZASCARR_DOWNLOADS_DIR` alimenta **dos** claves, `HOST_DOWNLOADS_DIR` y `HOST_AMULE_INCOMING_DIR`: para
+    cada una que no esté vacía, choca si el valor que **recibiría** (según la regla de aMule de abajo) es
+    distinto del guardado. El aviso de 32, y el de
     `--cambiar-configuracion`, nombra cada clave que cambia.
   - Si en el `.env` las dos claves se separaron a mano (son distintas y ninguna está vacía) y la ruta de
     descargas que se resuelve es la de `HOST_DOWNLOADS_DIR`, la de aMule **se conserva**. En cualquier
