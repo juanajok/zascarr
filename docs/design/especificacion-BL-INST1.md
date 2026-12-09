@@ -168,6 +168,9 @@ especificación. `die` sigue saliendo con 1; los nuevos usan una función con el
 
 ## 6. Textos visibles
 
+Una línea por cada clave del `.env` que cambiaría ({CLAVE}: `HOST_LIBRARY_DIR`, `HOST_DOWNLOADS_DIR`,
+`HOST_AMULE_INCOMING_DIR`, `APP_LOCALE`, `ZASCARR_USER`, `ZASCARR_GROUP`).
+
 | Caso | Texto |
 |---|---|
 | 30, biblioteca | «No sé dónde están tus tebeos y no hay terminal para preguntártelo. No he tocado nada. Vuelve a ejecutarlo con terminal o indica la carpeta con ZASCARR_LIBRARY_DIR=/ruta/a/tus/tebeos.» |
@@ -176,8 +179,8 @@ especificación. `die` sigue saliendo con 1; los nuevos usan una función con el
 | 31, idioma | «El idioma de ZASCARR_LOCALE tiene que ser es o en. No he tocado nada.» |
 | 31, usuario o grupo | «El valor de {VARIABLE} no es válido. Usa minúsculas, números, «_» o «-». No he tocado nada.» |
 | 31, `ZASCARR_REF` | «ZASCARR_REF tiene que ser un commit completo (40 caracteres). Un tag o una rama pueden moverse. No he tocado nada.» |
-| 32 | «{VARIABLE} dice {nuevo}, pero tu instalación usa {guardado}. No lo cambio sin que me lo pidas: vuelve a ejecutarlo con --cambiar-configuracion si quieres cambiarlo, o quita la variable para conservar lo que hay.» |
-| 32, con `--cambiar-configuracion` (aviso) | «Cambio {VARIABLE}: {guardado} → {nuevo}, porque lo has pedido.» |
+| 32 | «{VARIABLE} dice {nuevo}, pero tu instalación usa {guardado} en {CLAVE}. No lo cambio sin que me lo pidas: vuelve a ejecutarlo con --cambiar-configuracion si quieres cambiarlo, o quita la variable para conservar lo que hay.» |
+| 32, con `--cambiar-configuracion` (aviso) | «Cambio {CLAVE}: {guardado} → {nuevo}, porque lo has pedido.» |
 | 33 (se añade a la parada de hoy) | «Sin terminal no te puedo preguntar: revisa ZASCARR_LIBRARY_DIR y ZASCARR_DOWNLOADS_DIR.» |
 | 35 | «Tu instalación está en {sha7} y ZASCARR_REF pide {sha7}. No cambio de versión al instalar: para eso está update.sh. No he tocado nada.» |
 | R5, información | «No actualizo el código: instalo {sha7}, como pide ZASCARR_REF.» |
