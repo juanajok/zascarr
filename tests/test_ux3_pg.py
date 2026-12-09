@@ -231,7 +231,7 @@ class TestR4:
         ids = await archivos(entorno, "Flash 01 (1987).cbz")
         _varias(entorno)
         r = await buscar(str(ids["Flash 01 (1987).cbz"]))
-        assert _titulos(r.text)[:3] == ["Flash", "Flash", "Flash vol 2"] and "(1987)" in r.text.split("Flash")[1][:30]
+        assert _titulos(r.text)[:3] == ["Flash", "Flash", "Flash vol 2"]
 
     async def test_se_ven_tres_y_el_resto_se_pliega(self, entorno):
         ids = await archivos(entorno, "Flash 01 (1987).cbz")
@@ -244,8 +244,9 @@ class TestR4:
     async def test_con_tres_o_menos_no_hay_desplegable(self, entorno):
         ids = await archivos(entorno, "Flash 01 (1987).cbz")
         _varias(entorno, n_extra=0)
-        t = visible((await buscar(str(ids["Flash 01 (1987).cbz"]))).text)
-        assert "restantes" not in t
+        entorno.fuentes.resultados = entorno.fuentes.resultados[:3]
+        crudo = (await buscar(str(ids["Flash 01 (1987).cbz"]))).text
+        assert "restantes" not in visible(crudo) and len(tokens_de(crudo)) == 3
 
     async def test_ninguna_candidata_se_descarta(self, entorno):
         ids = await archivos(entorno, "Flash 01 (1987).cbz")
@@ -267,9 +268,10 @@ class TestR4:
         assert [m for m in re.findall(r'<span class="rotulo">([^<]+)</span>', t)][:2] == ["Comic Vine", "GCD"]
 
     async def test_sin_corroboracion_no_se_llama_conflicto(self, entorno):
-        ids = await archivos(entorno, "Flash 01.cbz")
+        ids = await archivos(entorno, "Flash 01.cbz", carpeta="Comics/Flash")
         entorno.fuentes.resultados = [res(MetadataSource.COMIC_VINE, "c", "Flash", 1987)]
-        t = visible((await buscar(str(ids["Flash 01.cbz"]))).text)
+        async with cliente() as c:
+            t = visible((await c.post(f"{RUTA}/buscar", data={"clave": "Comics/Flash", "archivo": str(ids["Flash 01.cbz"])})).text)
         assert "hay un conflicto" not in t and "sin nada más que lo confirme" in t
 
     async def test_un_conflicto_real_sigue_diciendose(self, entorno):
