@@ -203,3 +203,11 @@ async def test_ajuste_a_la_baja_que_falla_lanza_error_propio_sin_parar(fabrica):
                                           llamar=_responde(1, 1))
     estado = await ia_coste.LibroGastoPostgres(fabrica).estado(MES)
     assert estado.detenida is False
+
+
+@pytest.mark.asyncio
+async def test_estimacion_que_no_cabe_en_la_columna_no_reserva_ni_toca_la_bd(fabrica):
+    libro = ia_coste.LibroGastoPostgres(fabrica)
+    enorme = _estimacion(str(ia_coste.TOPE_APUNTE_EUR + 1))
+    assert await libro.reservar(enorme, mes=MES, tope_eur=Decimal("1e12"), tope_peticiones=None) is None
+    assert (await libro.estado(MES)).existe is False

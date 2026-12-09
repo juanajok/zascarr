@@ -34,12 +34,19 @@ MAX_TOKENS_SALIDA = ia_mensaje.MAX_TOKENS_SALIDA
 _MILLON = Decimal(1_000_000)
 _CENT_DE_CENT = Decimal("0.0001")
 _CENTIMO = Decimal("0.01")
+#: Máximo que cabe en `ia_gasto.reservado_eur` (`Numeric(12,4)`). Un `usage` desmesurado del
+#: proveedor se apunta como este tope, en vez de desbordar la columna (L1 de SecOps).
+TOPE_APUNTE_EUR = Decimal("99999999.9999")
 _MESES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
           "septiembre", "octubre", "noviembre", "diciembre")
 
 
 class CosteNoCalculableError(ValueError):
     """Sin modo, tarifas o cuerpo válidos no se puede estimar: no se llama."""
+
+
+class GastoNoApuntadoError(Exception):
+    """El ajuste al coste real no se pudo apuntar. Sin importes ni el error original."""
 
 
 class PresupuestoAgotadoError(Exception):
@@ -139,8 +146,9 @@ def coste_real(estimacion: Estimacion, tokens_entrada: int, tokens_salida: int) 
     """Coste de lo que el proveedor dice haber consumido, con las tarifas de la reserva."""
     if estimacion.tarifa_entrada is None or estimacion.tarifa_salida is None:
         return Decimal("0")
-    return _ceil4((tokens_entrada * estimacion.tarifa_entrada
+    real = _ceil4((tokens_entrada * estimacion.tarifa_entrada
                    + tokens_salida * estimacion.tarifa_salida) / _MILLON)
+    return min(real, TOPE_APUNTE_EUR)
 
 
 # --- Mes natural --------------------------------------------------------------------------------
@@ -178,6 +186,9 @@ class LibroGastoPostgres:
 
     async def reservar(self, estimacion: Estimacion, *, mes: date, tope_eur: Decimal,
                        tope_peticiones: int | None) -> Reserva | None:
+        tope_eur = min(tope_eur, TOPE_APUNTE_EUR)
+        if estimacion.eur > tope_eur:
+            return None
         condiciones = [
             IaGasto.mes == mes,
             IaGasto.detenida.is_(False),
@@ -202,14 +213,31 @@ class LibroGastoPostgres:
                        estimacion=estimacion)
 
     async def ajustar(self, reserva: Reserva, real_eur: Decimal) -> None:
+        excedida = real_eur > reserva.eur
         valores: dict[str, Any] = {
-            "reservado_eur": func.greatest(IaGasto.reservado_eur + (real_eur - reserva.eur), 0),
+            "reservado_eur": func.least(
+                func.greatest(IaGasto.reservado_eur + (real_eur - reserva.eur), 0),
+                TOPE_APUNTE_EUR),
         }
-        if real_eur > reserva.eur:
+        if excedida:
             valores["detenida"] = True
-        async with self._fabrica() as s:
-            await s.execute(update(IaGasto).where(IaGasto.mes == reserva.mes).values(**valores))
-            await s.commit()
+        try:
+            async with self._fabrica() as s:
+                await s.execute(update(IaGasto).where(IaGasto.mes == reserva.mes).values(**valores))
+                await s.commit()
+            return
+        except Exception:
+            logger.warning("ia.ajuste_fallido", paso="apunte")
+        # El apunte no entró. Si el real superaba la reserva, al menos se para la función.
+        if excedida:
+            try:
+                async with self._fabrica() as s:
+                    await s.execute(update(IaGasto).where(IaGasto.mes == reserva.mes)
+                                    .values(detenida=True))
+                    await s.commit()
+            except Exception:
+                logger.warning("ia.ajuste_fallido", paso="parada")
+        raise GastoNoApuntadoError("ajuste") from None
 
     async def estado(self, mes: date) -> EstadoMes:
         async with self._fabrica() as s:
@@ -257,7 +285,11 @@ async def llamar_con_reserva(
     if estimacion.modo == "por_uso" and isinstance(entrada, int) and isinstance(salida, int):
         real = coste_real(estimacion, entrada, salida)
         # Protegido: una cancelación aquí no deja sin apuntar un real mayor que la reserva.
-        await asyncio.shield(libro.ajustar(reserva, real))
+        try:
+            await asyncio.shield(libro.ajustar(reserva, real))
+        except GastoNoApuntadoError:
+            _log(mes, real, reserva.peticiones, "ajuste_fallido")
+            raise
         _log(mes, real, reserva.peticiones, "excedida" if real > reserva.eur else "ajustada")
     return respuesta
 
