@@ -230,7 +230,7 @@ async def test_inyeccion_en_ficha_y_nombre_no_cambia_nada_fuera_ni_consulta_fuen
 async def test_consulta_invalida_se_descarta_sin_consumir_y_la_ejecutada_consume():
     fuentes = _Fuentes()
     invalidas = ["http://x.example/a", "192.168.1.10", "a\x00b", "a‮b", "WDElements Batman",
-                 "../etc", "x" * 101, "", "Batman"]
+                 "../etc", "x" * 101, "", "Batman (2011)"]
     prov = _Proveedor({"tipo": "consultas", "consultas": [*invalidas, "Batman Year One", "Batman Hush"]},
                       {"tipo": "abstencion", "motivo": "sin_resultados", "explicacion": "no"})
     # «Batman 2011» da dos variantes (literal y sin año) × 2 fuentes = los 4 pares de la búsqueda inicial.
@@ -312,7 +312,7 @@ async def test_equivalencia_la_traduce_el_codigo():
 
 @pytest.mark.asyncio
 async def test_alta_usa_el_external_id_recuperado_con_formato_de_su_fuente():
-    fuentes = _Fuentes({"comic_vine": ("ok", [_ficha("comic_vine", "../4", "Batman"), _ficha("comic_vine", 4050, "Batman")])})
+    fuentes = _Fuentes({"comic_vine": ("ok", [_ficha("comic_vine", "../4", "Batman Rebirth"), _ficha("comic_vine", 4050, "Batman Rebirth")])})
     prov = _Proveedor({"tipo": "propuesta", "edicion": "r1", "numero": None, "explicacion": "alta"})
     r = await _investigar(_entrada(), _contexto(fuentes=("comic_vine",), buscar=fuentes, llamar=prov))
     datos = prov.datos()
@@ -496,9 +496,9 @@ async def test_solo_llamar_con_reserva_llama_al_proveedor():
             continue
         arbol = ast.parse(ruta.read_text(encoding="utf-8"))
         for nodo in ast.walk(arbol):
-            if isinstance(nodo, ast.ImportFrom) and (nodo.module or "").endswith("ia_proveedor"):
-                if any(a.name == "llamar" for a in nodo.names):
-                    infractores.append(relativa)
+            if (isinstance(nodo, ast.ImportFrom) and (nodo.module or "").endswith("ia_proveedor")
+                    and any(a.name == "llamar" for a in nodo.names)):
+                infractores.append(relativa)
             if isinstance(nodo, ast.Attribute) and nodo.attr == "llamar" and isinstance(nodo.value, ast.Name) and nodo.value.id == "ia_proveedor":
                 infractores.append(relativa)
     assert infractores == []

@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import os
 import sys
 from pathlib import Path
@@ -85,19 +86,20 @@ async def test_cerrojo_se_libera_tras_cancelacion_plazo_y_excepcion_y_se_invalid
             ip.cancelar(ident)
         else:
             tarea.cancel()
-        try:
+        with contextlib.suppress(asyncio.CancelledError):
             await tarea
-        except asyncio.CancelledError:
-            pass
         assert await _bloqueado(motor) is False
 
     # Una excepción inesperada en el recorrido también lo suelta.
     cerrojo = ip.CerrojoPostgres(url_asyncpg(URL))
 
-    async def rota(fuente, texto):
-        raise KeyboardInterrupt  # no la captura el recorrido
+    class _Rara(BaseException):
+        """No la captura el recorrido (no es `Exception`)."""
 
-    with pytest.raises(KeyboardInterrupt):
+    async def rota(fuente, texto):
+        raise _Rara
+
+    with pytest.raises(_Rara):
         await ip.investigar(_entrada(), contexto=_contexto(cerrojo=cerrojo, buscar=rota))
     assert await _bloqueado(motor) is False
 
@@ -109,8 +111,10 @@ async def test_cerrojo_se_libera_tras_cancelacion_plazo_y_excepcion_y_se_invalid
     async def falla(*a, **k):
         raise OSError("unlock roto")
 
-    conexion.execute = falla
-    await cerrojo.soltar()
+    from sqlalchemy.ext.asyncio import AsyncConnection
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(AsyncConnection, "execute", falla)
+        await cerrojo.soltar()
     assert conexion.invalidated or conexion.closed
     assert await _bloqueado(motor) is False
 
