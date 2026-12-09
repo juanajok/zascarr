@@ -141,6 +141,11 @@ def _tiene_ip(texto: str) -> bool:
     return any(not _no_es_ipv6(m.group(0)) for m in _IPV6.finditer(texto))
 
 
+def contiene_ip(texto: str) -> bool:
+    """¿Contiene una IP literal (IPv4 o IPv6), también en ancho completo? Para §6.1.1."""
+    return _tiene_ip(_plegar(texto))
+
+
 def _no_es_ipv6(candidato: str) -> bool:
     # «::» a secas es una IPv6 válida, pero en un título es puntuación («Batman :: Year One»).
     if not any(c in "0123456789abcdefABCDEF" for c in candidato.split("%", 1)[0]):
