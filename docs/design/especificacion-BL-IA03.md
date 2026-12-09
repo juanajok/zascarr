@@ -325,6 +325,7 @@ Una ficha recuperada pero **recortada** por el tope de 32 KiB no se envió, y ci
 | `presupuesto_agotado` | El modelo pide más consultas en la segunda llamada |
 | `tiempo_agotado` | Vence el plazo de 120 s |
 | `cancelada` | La persona cancela la investigación |
+| `gasto_no_apuntado` | El proveedor respondió, pero el ajuste del coste no se pudo apuntar (§7.1) |
 | `mensaje_demasiado_grande` | El mensaje no cabe en 32 KiB tras recortar |
 | `presupuesto_mensual` | No hay presupuesto mensual para reservar la llamada |
 | `proveedor_no_responde` | El proveedor no contesta |
@@ -336,7 +337,7 @@ Una ficha recuperada pero **recortada** por el tope de 32 KiB no se envió, y ci
 
 `cancelar(investigacion_id)` cancela la tarea: no se hacen más llamadas ni consultas, se registra lo ya consultado y se devuelve `parcial`, con las pistas disponibles y las fuentes o consultas que quedaron `sin_comprobar`. Una llamada cancelada a mitad conserva su reserva de coste (§7).
 
-### 6.7 Interfaz de la pieza F (borrador del 2026-12-09, pendiente de aprobación del PO)
+### 6.7 Interfaz de la pieza F (aprobada por el PO sobre `bf02c983` el 2026-12-09)
 
 Concreta §2 y §6.1–§6.6 para escribir las pruebas. No cambia lo ya aprobado: los topes, el recorrido, la lista cerrada y la salida del modelo siguen como están arriba.
 
@@ -383,6 +384,28 @@ El filtro lo aplica `investigar`, no `entrada_desde_pendiente`. Así la vía de 
 - `investigar` toma **una instantánea de los ajustes de IA al empezar** (`ContextoIA.ajustes`, inmutable): modo, tarifas, presupuesto, modelo y dirección. Usa esa misma instantánea en las dos llamadas de la investigación (decisión F3).
 - Cada llamada pasa por `ia_coste.llamar_con_reserva`. **La liquidación usa las tarifas fijadas al reservar** (`Estimacion.tarifa_entrada` y `Estimacion.tarifa_salida`), aunque Ajustes cambie entre la reserva y la respuesta, o entre la primera y la segunda llamada.
 - Un cambio de tarifas en Ajustes solo afecta a las investigaciones **que empiecen después**.
+- **El cliente comprueba los ajustes vigentes justo antes de cada envío** (condición del PO al aprobar F3). `llamar_con_reserva(…, vigentes=…)` pasa a `ia_proveedor.llamar` los ajustes **vigentes** (`get_settings()` en producción), además de la instantánea. Dentro de su semáforo, antes de resolver el nombre, el cliente exige dos cosas:
+  - `ia_configurada(vigentes)`; si no, lanza `ErrorProveedor("no_configurada")`;
+  - que la dirección, su clase, la clave y el modelo vigentes sean **los mismos** que los de la instantánea; si no, lanza `ErrorProveedor("ajustes_cambiados")` y no envía nada.
+- La reserva de esa llamada **se queda entera**: falla cerrado, como cualquier llamada que no llega a término (§7.1, paso 6). Para no reservar en balde, `investigar` también hace esa misma comprobación **antes** de reservar.
+
+#### 6.7.4 bis Concreciones del recorrido
+
+- **Cancelar:** `investigar(entrada, *, contexto, investigacion_id=None)`. Quien llama puede fijar el identificador, con `nuevo_investigacion_id()`, para cancelar después con `cancelar(investigacion_id) -> bool`.
+- **Mapa de referencias:** se guarda al terminar la investigación con las referencias **enviadas** de sus mensajes y caduca **15 minutos después de crearse** (D4). `resolver_referencia(investigacion_id, ref)` lanza `ReferenciaNoValidaError` si la referencia no está o ya ha caducado.
+- **Errores y su resultado:**
+
+| Lo que pasa | `estado` | `motivo` |
+|---|---|---|
+| La IA está apagada (instantánea o vigentes) | `no_disponible` antes de buscar, `parcial` después | `ia_apagada` |
+| Falta configuración, o esta cambia a mitad (`no_configurada`, `ajustes_cambiados`, `CosteNoCalculableError`) | ídem | `sin_configurar` |
+| `PresupuestoAgotadoError`, también si la función está detenida | `no_disponible` en la primera llamada, `parcial` en la segunda | `presupuesto_mensual` |
+| Cualquier otro `ErrorProveedor` | `parcial` | `proveedor_no_responde` |
+| `GastoNoApuntadoError` (§7.1) | `parcial` | `gasto_no_apuntado` (nuevo en §6.5) |
+| `MensajeDemasiadoGrandeError` | `parcial` | `mensaje_demasiado_grande` |
+
+- **Búsqueda inicial:** reutiliza `boton_variantes.encontrar_edicion(titulo, anio, carpeta_utilizable, fuentes, …, presupuesto=K)`, la misma regla de parada que el botón. Las fichas se recogen al paso.
+- **Logs:** un único `ia.investigacion` por investigación, con `estado`, `motivo`, `llamadas`, `pares` y `coste_reservado`. Nunca lleva textos.
 
 #### 6.7.4 Única ruta hacia el proveedor (observación (b) de SecOps sobre `9aae3108`)
 
@@ -576,6 +599,6 @@ Cada PR toca el cliente, el saneado, la lista, la validación o los topes, así 
 | D7 | Coste en la evaluación G0-b | **Cambiada por el PO, opción (b):** la reserva de producción en `ia_gasto`, sujeta al presupuesto mensual, más un tope por ejecución que autoriza el PO. Es la única escritura autorizable de la evaluación. Aprueba el diseño, no la ejecución (§8) |
 | E1 | Cómo se recuerda «detenida hasta el mes siguiente» (§7.1) | **Aprobada por el PO (2026-12-08):** una columna `detenida` en `ia_gasto`. Sin ella, subir el presupuesto a mitad de mes reanudaría la función, y un real mayor que la reserva que aún cupiera en el tope no pararía nada |
 | E2 | El aviso de Ajustes sobre el gasto del mes va en E (§7.1) | **Aprobada por el PO (2026-12-08):** sí, en solo lectura, distinguiendo presupuesto agotado y parada por coste mayor que la reserva. Toca `web/ajustes.py` (§5.8) |
-| F1 | Quién elige la tarea en producción (§6.7.1) | **Propuesta, pendiente del PO:** la recibe `entrada_desde_pendiente` de quien llama (la pantalla, en su historia). La clasificación de G0-b vive en `scripts/` y no entra en el paquete |
-| F2 | Carpeta que contiene un valor de la instalación (§6.7.2) | **Propuesta, pendiente del PO:** no se usa en ninguna búsqueda; se omite la variante `carpeta`. Es una diferencia declarada frente al botón |
-| F3 | Instantánea de los ajustes (§6.7.3) | **Propuesta, pendiente del PO:** una por investigación. Las dos llamadas usan las mismas tarifas, el mismo modelo y la misma dirección, y la liquidación usa las de la reserva |
+| F1 | Quién elige la tarea en producción (§6.7.1) | **Aprobada por el PO (2026-12-09):** la recibe `entrada_desde_pendiente` de quien llama (la pantalla, en su historia). La clasificación de G0-b vive en `scripts/` y no entra en el paquete |
+| F2 | Carpeta que contiene un valor de la instalación (§6.7.2) | **Aprobada por el PO (2026-12-09):** no se usa en ninguna búsqueda; se omite la variante `carpeta`. Es una diferencia declarada frente al botón |
+| F3 | Instantánea de los ajustes (§6.7.3) | **Aprobada por el PO (2026-12-09):** una por investigación. Las dos llamadas usan las mismas tarifas, el mismo modelo y la misma dirección, y la liquidación usa las de la reserva. **Condición:** el cliente sigue comprobando, justo antes de cada envío, que la IA continúa activada y que la configuración del proveedor sigue siendo válida (§6.7.3) |
