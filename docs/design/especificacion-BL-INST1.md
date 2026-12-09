@@ -109,6 +109,9 @@ a `config.py`. `ZASCARR_ROOT` y `ZASCARR_DATA_DIR` siguen como hoy.
   porque no haya terminal. En los dos casos se aplica lo mismo: no se lee la entrada y nunca se usa un
   valor por defecto para una ruta. La opción existe para que quien llama lo declare y no dependa de cómo
   se lance el proceso.
+  Consecuencia: **las respuestas ya no se pueden pasar por una tubería** (`printf … | bootstrap.sh`). Hoy
+  funciona a medias (una confirmación de solapamiento se traga la línea siguiente). A partir de ahora van
+  por entorno; los escenarios de `tests/escenarios/` que lo hacían pasan a variables.
 - **R3. Choque con lo instalado.** Si ya hay `.env` y una variable de entorno trae un valor **distinto**
   del guardado en él, el instalador sale con **32** antes de escribir nada y nombra la variable y los dos
   valores. Con `--cambiar-configuracion`, el entorno manda y se avisa del cambio. Si coinciden, no se hace
