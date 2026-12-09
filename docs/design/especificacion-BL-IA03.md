@@ -379,7 +379,9 @@ Ni texto enviado, ni respuesta, ni modelo, ni host: solo cifras por mes.
     - Sin fila devuelta → `None`: no cabe o la función está detenida. Es atómico entre procesos (G0-b corre en otro, §8).
   - `async ajustar(reserva, real_eur: Decimal) -> None`, solo en `por_uso`:
     - `real ≤ reservado` → `reservado_eur -= (reservado − real)`;
-    - `real > reservado` → `reservado_eur += (real − reservado)` **sin tope** y `detenida = true` (R6).
+    - `real > reservado` → `reservado_eur += (real − reservado)` y `detenida = true` (R6).
+    - **Acotado (L1, SecOps sobre `9aae3108`):** `coste_real` no pasa de `TOPE_APUNTE_EUR` = 99 999 999,9999 €, el máximo de `Numeric(12,4)`, y el `UPDATE` deja `reservado_eur` en `least(greatest(…, 0), TOPE_APUNTE_EUR)`. Un `usage` desmesurado del proveedor no desborda la columna: se apunta el tope y la función queda detenida.
+    - **Si el `UPDATE` falla** (BD caída, cualquier error), y `real > reservado`, se intenta en otra sesión corta un `UPDATE` mínimo que solo pone `detenida = true`. En todo caso se lanza `GastoNoApuntadoError`, sin importes ni el texto del error original. La reserva sigue apuntada entera.
   - `async estado(mes) -> EstadoMes(reservado_eur, peticiones, detenida)`, con ceros si no hay fila.
 - `mes_actual(reloj) -> date`: día 1 del mes de `reloj()` en la hora local del servidor. El reloj se inyecta.
 - **`async llamar_con_reserva(cuerpo, *, settings, libro, reloj, llamar=ia_proveedor.llamar) -> RespuestaModelo`**: la única ruta por la que F (y G) llaman al proveedor. Su orden:
@@ -389,7 +391,8 @@ Ni texto enviado, ni respuesta, ni modelo, ni host: solo cifras por mes.
   4. Hace **una** `llamar(cuerpo, settings=…)`, sin reintentos (R5): cada invocación es una llamada con su propia reserva.
   5. Si la respuesta trae `tokens_entrada` **y** `tokens_salida` (los dos enteros), en `por_uso`, `ajustar(reserva, coste_real(...))`. El ajuste va protegido con `asyncio.shield`, para que una cancelación no deje sin apuntar un real mayor que la reserva.
   6. Si falta alguno de los dos, o la llamada lanza `ErrorProveedor`, vence el plazo o se cancela (`CancelledError`), **se queda la reserva entera** y la excepción sigue su curso.
-- `PresupuestoAgotadoError` no lleva importes ni el texto de la excepción; el log `ia.reserva` lleva solo `mes`, `eur`, `peticiones` y `resultado` (`reservada`, `sin_presupuesto`, `detenida`, `ajustada`, `excedida`).
+- `PresupuestoAgotadoError` no lleva importes ni el texto de la excepción; el log `ia.reserva` lleva solo `mes`, `eur`, `peticiones` y `resultado` (`reservada`, `sin_presupuesto`, `detenida`, `ajustada`, `excedida`, `ajuste_fallido`).
+  7. Si `ajustar` lanza `GastoNoApuntadoError`, `llamar_con_reserva` registra `ajuste_fallido` y lo deja salir: F trata la investigación como fallida aunque el proveedor respondiera.
 
 **Ajustes** (decisión E2: el texto lo exige §7, «Ajustes lo dice»): solo lectura, en la tarjeta «Investigar con IA», bajo el presupuesto. Toca `web/ajustes.py`, así que aplica CLAUDE.md §5.8.
 
@@ -414,6 +417,8 @@ La fecha es la del mes siguiente, con el nombre del mes en español. Un fallo al
 | `test_la_reserva_consta_aunque_la_sesion_de_quien_llama_haga_rollback`: Postgres real | §7.1 |
 | `test_mes_natural_en_hora_local_y_el_mes_siguiente_empieza_de_cero` | §7 |
 | I33 `test_usage_mayor_que_la_reserva_se_apunta_y_detiene_la_funcion`: también tras subir el presupuesto, y protegido frente a la cancelación. La parte de G0-b (código 75) va con la pieza G | §7 |
+| L1 `test_usage_desmesurado_se_acota_al_tope_y_detiene_sin_desbordar`: Postgres real, `usage` de 10¹² tokens y tarifas de 1000 | §7.1 |
+| L1 `test_ajuste_que_falla_con_real_mayor_deja_detenida_y_lanza_error_propio`: Postgres real con el `UPDATE` principal forzado a fallar; y con real ≤ reserva, error propio sin parada | §7.1 |
 | `test_logs_de_reserva_solo_cifras` | §7.1 |
 | `test_ajustes_dice_el_gasto_del_mes_y_cuando_se_ha_parado` | §7.1 |
 | I27 `test_migracion_0054_sube_y_baja`: Postgres real | §7 |
