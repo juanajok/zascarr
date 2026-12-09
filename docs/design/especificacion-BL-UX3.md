@@ -1,6 +1,6 @@
 # Especificación BL-UX3: «Continuar leyendo» abre el lector donde lo dejaste
 
-**Estado:** propuesta, **pendiente de aprobación** (D1 y D2). Origen: hallazgo F1 y lote 6 de la
+**Estado:** aprobada el 2026-12-09 por el PO, con D1 y D2 tal como se proponen. Origen: hallazgo F1 y lote 6 de la
 [revisión UX del 2026-12-09](revision-ux-coleccionista-2026-12-09.md). Código de referencia: `main` en
 `51dba003`.
 
@@ -98,7 +98,7 @@ Cambian pruebas ya fijadas, por R1 y R2:
 - La ficha de serie y la ficha del número: ya hacen lo que pide R1.
 - El fin del lector y la lista de lectura (BL-LEC9).
 
-## Decisiones del PO
+## Decisiones del PO (aprobadas el 2026-12-09)
 
 - **D1. La tarjeta del Escaparate lleva al lector.** Hoy lleva a la ficha de la serie; quien la usaba
   para ir a la serie tendrá que entrar por la Biblioteca o por el lector. Alternativa: dejar la tarjeta
