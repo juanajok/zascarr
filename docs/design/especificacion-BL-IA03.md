@@ -46,7 +46,7 @@ class SerieCatalogo:
 async def investigar(entrada: EntradaInvestigacion, *, contexto: ContextoIA) -> Resultado
 ```
 
-- **No hay campo** para ruta, `notes`, `ScanInformation`, `candidates` en bruto, `match_score` ni identificadores de archivo: el tipo no los admite. En producción, `entrada_desde_pendiente(db, file_id)` construye la entrada. En G0-b, `entrada_desde_foto(foto)` hace lo mismo desde la foto congelada (§8).
+- **No hay campo** para ruta, `notes`, `ScanInformation`, `candidates` en bruto, `match_score` ni identificadores de archivo: el tipo no los admite. En producción, `entrada_desde_pendiente(db, file_id, tarea)` construye la entrada (§6.7). En G0-b, `entrada_desde_foto(foto)` hace lo mismo desde la foto congelada (§8).
 - `ContextoIA` agrupa lo que el servicio necesita del entorno, con implementaciones de producción y dobles de prueba: ajustes de IA, cliente del proveedor, `buscar_en`, libro de coste, cerrojo y reloj.
 - `Resultado`:
   - `edicion`: `catalogo:<id>`, `<fuente>:<id>` (alta) o `None`;
@@ -336,6 +336,74 @@ Una ficha recuperada pero **recortada** por el tope de 32 KiB no se envió, y ci
 
 `cancelar(investigacion_id)` cancela la tarea: no se hacen más llamadas ni consultas, se registra lo ya consultado y se devuelve `parcial`, con las pistas disponibles y las fuentes o consultas que quedaron `sin_comprobar`. Una llamada cancelada a mitad conserva su reserva de coste (§7).
 
+### 6.7 Interfaz de la pieza F (borrador del 2026-12-09, pendiente de aprobación del PO)
+
+Concreta §2 y §6.1–§6.6 para escribir las pruebas. No cambia lo ya aprobado: los topes, el recorrido, la lista cerrada y la salida del modelo siguen como están arriba.
+
+#### 6.7.1 `entrada_desde_pendiente(db, file_id, tarea) -> EntradaInvestigacion`
+
+Vive en `services/investigar_pendiente.py`. Es solo lectura y no hace red.
+
+- **Pendiente.** Lee el `File` con `ReviewService._condiciones_pendientes()`, el mismo filtro de «Por revisar». Si no existe o ya no es pendiente (asignado o ignorado), lanza `PendienteNoDisponibleError`, sin ruta ni nombre en el mensaje.
+- **Tarea.** La recibe de quien llama (decisión F1). Si no es una de las tres de §2, lanza `TareaNoValidaError`, la de la pieza D. En producción la elegirá la pantalla, en su propia historia. La clasificación de G0-b (`medir_ambiguedad_cola.clasificar`) vive en `scripts/` y no entra en el paquete.
+- **`nombre`**: `File.file_name`, como la foto de G0-b. El saneado lo hace el constructor del mensaje (`nombre_final`).
+- **`carpeta`** (observación (c) de SecOps sobre `9c7a5415`): `PurePosixPath(File.file_path).parent.name`.
+  - Es **solo el nombre del directorio que contiene el archivo**, exactamente como la foto de G0-b (`scripts/medicion/g0b.py:401`).
+  - Nunca es la ruta, ni absoluta ni relativa a una raíz, ni un componente superior.
+  - Un nombre vacío se convierte en `None`.
+- **`analisis`**: `importer.parsear_nombre(Path(File.file_path), None)`, la misma llamada que la foto: título, número, año y volumen.
+- **`catalogo`**, con la misma construcción que `_foto_de_caso` de G0-b:
+  - entran las series de `metadata["candidates"]` que siguen existiendo, más las series cuyo `normalize_title(title)` coincide con el del título analizado;
+  - cada serie lleva sus `numeros` (los `issue_number` registrados) y sus `ids_externos` (`comic_vine_id`, `anilist_id`, `tebeosfera_slug` y `gcd_id`, sin los vacíos);
+  - van ordenadas por `edicion`.
+- **Lo que no lee:** la ruta completa (salvo para obtener la carpeta y el análisis), `notes`, `ScanInformation`, `match_score` ni `review_motivo`. El tipo tampoco los admite (§2).
+- **Equivalencia con G0-b:** la prueba I36 construye un mismo pendiente por las dos vías: `entrada_desde_pendiente` y `entrada_desde_foto(_foto_de_caso(...))`. Las dos entradas tienen que ser iguales campo a campo, carpeta incluida.
+
+#### 6.7.2 Dónde se usa la carpeta inmediata
+
+La carpeta **solo** sirve para buscar en las fuentes durante la búsqueda inicial del código. Fuera de ahí no se usa.
+
+| Uso | ¿Se permite? |
+|---|---|
+| Variante `carpeta` de `boton_variantes.variantes(titulo, carpeta)` en la **búsqueda inicial del código** (paso 3 de §6.1), dentro de los `K = 4` pares y solo en las fuentes activas, a través de `buscar_en` | **Sí.** Es la única salida de la carpeta fuera del proceso (0032 §3.1) |
+| `deriva_de_la_carpeta`, para quitar del mensaje esas consultas y su texto (§4.3) | **Sí**, como filtro |
+| El mensaje al proveedor, en cualquier campo (§4.2) | No |
+| Las consultas del modelo (paso 6): el código no le añade la carpeta ni la usa para completarlas | No |
+| Cualquier búsqueda después de la inicial: tras el paso 3, ninguna consulta del código vuelve a usar la carpeta | No |
+| Las pistas de compatibilidad (`anio`, `volumen`) y la regla de no llamar al modelo (paso 4): salen solo del nombre analizado, como en G0-b | No |
+| Los logs, que no llevan textos de consulta, ni de la carpeta ni de ninguna otra | No |
+| `Resultado.consultas`: la consulta de la carpeta aparece con `origen = codigo`, solo para la pantalla local | Sí, en local |
+
+**Carpeta no utilizable** (decisión F2). Si la carpeta contiene un valor de la instalación (`ia_saneado.contiene_valor_de_la_instalacion`) o `parece_ruta`, **no se usa en ninguna búsqueda**: se omite la variante `carpeta`. Pasa, por ejemplo, con un archivo suelto directamente en la raíz «Tebeos».
+
+El filtro lo aplica `investigar`, no `entrada_desde_pendiente`. Así la vía de producción y la de G0-b se comportan igual. Es una diferencia declarada frente al botón de BL-IA02, que no filtra; G0-b la mide como el resto.
+
+#### 6.7.3 Liquidación con las tarifas de la reserva (observación (a) de SecOps sobre `9aae3108`)
+
+- `investigar` toma **una instantánea de los ajustes de IA al empezar** (`ContextoIA.ajustes`, inmutable): modo, tarifas, presupuesto, modelo y dirección. Usa esa misma instantánea en las dos llamadas de la investigación (decisión F3).
+- Cada llamada pasa por `ia_coste.llamar_con_reserva`. **La liquidación usa las tarifas fijadas al reservar** (`Estimacion.tarifa_entrada` y `Estimacion.tarifa_salida`), aunque Ajustes cambie entre la reserva y la respuesta, o entre la primera y la segunda llamada.
+- Un cambio de tarifas en Ajustes solo afecta a las investigaciones **que empiecen después**.
+
+#### 6.7.4 Única ruta hacia el proveedor (observación (b) de SecOps sobre `9aae3108`)
+
+- `investigar_pendiente.py` llama al proveedor **solo** a través de `ia_coste.llamar_con_reserva(cuerpo, settings=…, libro=contexto.libro, llamar=contexto.llamar)`. `contexto.llamar` es el cliente de la pieza B (`ia_proveedor.llamar`) o su doble de prueba, y no se invoca en ningún otro sitio.
+- **Prueba estática** (I39, parte estática): recorre con `ast` todos los módulos de `src/zascarr/`. Falla si alguno que no sea `services/ia_proveedor.py` o `services/ia_coste.py` cumple una de estas condiciones:
+  - importa `llamar` de `ia_proveedor` o hace referencia a `ia_proveedor.llamar`;
+  - en `investigar_pendiente.py`, usa `contexto.llamar` (o cualquier atributo `.llamar`) de otra forma que como argumento `llamar=` de `llamar_con_reserva`.
+- **Prueba dinámica** (I39, parte dinámica): con un proveedor y un libro espía, cada llamada al proveedor va precedida de **su** `reservar`, en todos los recorridos (una llamada, dos llamadas, cancelación y plazo vencido).
+- La cobertura de `scripts/medicion/g0b.py` se añade a esta misma prueba **en la pieza G**, cuando G llame a `investigar`.
+
+#### 6.7.5 Pruebas nuevas de la pieza F
+
+Se suman a I2–I7, I10, I11, I14–I18 e I30 (§9):
+
+| # | Prueba | Criterio |
+|---|---|---|
+| I36 | `test_entrada_desde_pendiente_da_la_carpeta_inmediata_igual_que_la_foto_de_g0b`: archivo en `raiz/A/B/x.cbz` → `carpeta == "B"`; misma entrada por las dos vías; pendiente asignado o ignorado → `PendienteNoDisponibleError` | §6.7.1 |
+| I37 | `test_carpeta_solo_en_la_busqueda_inicial_del_codigo`: la carpeta no aparece en el mensaje, en las consultas del modelo, en una búsqueda posterior, en las pistas ni en los logs; con un valor de la instalación se omite la variante | §6.7.2 |
+| I38 | `test_liquidacion_usa_las_tarifas_de_la_reserva_aunque_cambien_en_ajustes`: Ajustes cambia las tarifas a mitad de la llamada y entre la primera y la segunda; el ajuste en `ia_gasto` sale con las de la reserva | §6.7.3 |
+| I39 | `test_solo_llamar_con_reserva_llama_al_proveedor`: parte estática (`ast` sobre `src/zascarr/`) y parte dinámica (cada llamada precedida de su reserva) | §6.7.4 |
+
 ## 7. Coste (pieza E)
 
 - **Estimación conservadora antes de cada llamada** (en `por_uso`):
@@ -490,7 +558,7 @@ Cada PR toca el cliente, el saneado, la lista, la validación o los topes, así 
 1. **C + D**: saneado y constructor del mensaje (I1, I9, I12, I13, I24 e I34). Sin red.
 2. **B + A**: cliente y Ajustes (I19–I23, I31, I32 e I35). Hasta aquí, nada llama al proveedor fuera de las pruebas.
 3. **E**: coste y migración (I8, I27 e I33).
-4. **F**: la investigación (I2–I7, I10, I11, I14–I18 e I30).
+4. **F**: la investigación (I2–I7, I10, I11, I14–I18, I30 e I36–I39).
 5. **G**: G0-b (I25, I26 e I29).
 
 **Primer envío real al proveedor:** solo después de la PR 5 fusionada, con la IA activada por el PO en la Pi y con autorización expresa de la ejecución de G0-b.
@@ -508,3 +576,6 @@ Cada PR toca el cliente, el saneado, la lista, la validación o los topes, así 
 | D7 | Coste en la evaluación G0-b | **Cambiada por el PO, opción (b):** la reserva de producción en `ia_gasto`, sujeta al presupuesto mensual, más un tope por ejecución que autoriza el PO. Es la única escritura autorizable de la evaluación. Aprueba el diseño, no la ejecución (§8) |
 | E1 | Cómo se recuerda «detenida hasta el mes siguiente» (§7.1) | **Aprobada por el PO (2026-12-08):** una columna `detenida` en `ia_gasto`. Sin ella, subir el presupuesto a mitad de mes reanudaría la función, y un real mayor que la reserva que aún cupiera en el tope no pararía nada |
 | E2 | El aviso de Ajustes sobre el gasto del mes va en E (§7.1) | **Aprobada por el PO (2026-12-08):** sí, en solo lectura, distinguiendo presupuesto agotado y parada por coste mayor que la reserva. Toca `web/ajustes.py` (§5.8) |
+| F1 | Quién elige la tarea en producción (§6.7.1) | **Propuesta, pendiente del PO:** la recibe `entrada_desde_pendiente` de quien llama (la pantalla, en su historia). La clasificación de G0-b vive en `scripts/` y no entra en el paquete |
+| F2 | Carpeta que contiene un valor de la instalación (§6.7.2) | **Propuesta, pendiente del PO:** no se usa en ninguna búsqueda; se omite la variante `carpeta`. Es una diferencia declarada frente al botón |
+| F3 | Instantánea de los ajustes (§6.7.3) | **Propuesta, pendiente del PO:** una por investigación. Las dos llamadas usan las mismas tarifas, el mismo modelo y la misma dirección, y la liquidación usa las de la reserva |
