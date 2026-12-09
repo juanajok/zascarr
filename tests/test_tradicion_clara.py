@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """BL-UX3 R2: cuándo una tradición está «clara» y puede llegar preseleccionada. Contrato: `docs/design/especificacion-BL-UX3.md`."""
 from __future__ import annotations
 

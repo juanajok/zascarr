@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """BL-UX3 R2: cuándo una tradición está «clara» y puede llegar preseleccionada (visible y cambiable).
 
 Función pura. Contrato: `docs/design/especificacion-BL-UX3.md`. Una tradición clara nunca se oculta: la vista previa dice de

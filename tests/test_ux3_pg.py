@@ -280,7 +280,7 @@ class TestR4:
         assert "hay un conflicto" not in t and "sin nada más que lo confirme" in t
 
     async def test_un_conflicto_real_sigue_diciendose(self, entorno):
-        ids = await archivos(entorno, "Flash 01 (1987).cbz", "Flash 02 (1987).cbz", "Flash 03 (2011).cbz")
+        await archivos(entorno, "Flash 01 (1987).cbz", "Flash 02 (1987).cbz", "Flash 03 (2011).cbz")
         entorno.fuentes.resultados = [res(MetadataSource.COMIC_VINE, "c", "Flash", 1987)]
         async with cliente() as c:
             t = visible((await c.post(f"{RUTA}/buscar", data={"clave": CARPETA, "consulta": ""})).text)
