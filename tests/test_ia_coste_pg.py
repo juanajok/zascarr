@@ -118,3 +118,88 @@ async def test_estado_sin_fila_es_cero(fabrica):
     assert await ia_coste.LibroGastoPostgres(fabrica).estado(MES) == ia_coste.EstadoMes(Decimal("0"), 0, False, False)
     async with fabrica() as s:
         assert await ia_coste.leer_estado(s, MES) == ia_coste.EstadoMes(Decimal("0"), 0, False, False)
+
+
+# --- L1 (SecOps sobre 9aae3108): un apunte que no cabe o un ajuste que falla ----------------------
+
+
+def _ajustes(**kw):
+    from types import SimpleNamespace
+    base = dict(ia_modo_coste="por_uso", ia_tarifa_entrada_eur_mtok="1000",
+                ia_tarifa_salida_eur_mtok="1000", ia_presupuesto_mensual_eur="5",
+                ia_peticiones_mes=0)
+    return SimpleNamespace(**(base | kw))
+
+
+def _reloj():
+    from datetime import datetime
+    return datetime(2091, 3, 15, 12, 0).astimezone()
+
+
+def _responde(entrada, salida):
+    from zascarr.services.ia_proveedor import RespuestaModelo
+
+    async def llamar(cuerpo, *, settings):
+        return RespuestaModelo("{}", entrada, salida)
+    return llamar
+
+
+def _fabrica_que_falla(fabrica, saltar: int, fallar: int):
+    """Deja pasar `saltar` sesiones y rompe el `execute` de las `fallar` siguientes."""
+    cuenta = [0]
+
+    def nueva():
+        s = fabrica()
+        cuenta[0] += 1
+        if saltar < cuenta[0] <= saltar + fallar:
+            async def roto(*a, **k):
+                raise OSError("bd caida")
+            s.execute = roto
+        return s
+    return nueva
+
+
+@pytest.mark.asyncio
+async def test_usage_desmesurado_se_acota_al_tope_y_detiene_sin_desbordar(fabrica):
+    libro = ia_coste.LibroGastoPostgres(fabrica)
+    await ia_coste.llamar_con_reserva(b"x" * 100, settings=_ajustes(), libro=libro, reloj=_reloj,
+                                      llamar=_responde(10**12, 10**12))
+    estado = await libro.estado(MES)
+    assert estado.detenida is True
+    assert estado.reservado_eur == ia_coste.TOPE_APUNTE_EUR
+    # Ni subiendo el presupuesto se vuelve a llamar este mes.
+    with pytest.raises(ia_coste.PresupuestoAgotadoError) as e:
+        await ia_coste.llamar_con_reserva(b"x", settings=_ajustes(ia_presupuesto_mensual_eur="1000000000"),
+                                          libro=libro, reloj=_reloj, llamar=_responde(1, 1))
+    assert e.value.motivo == "detenida"
+
+
+@pytest.mark.asyncio
+async def test_ajuste_que_falla_con_real_mayor_deja_detenida_y_lanza_error_propio(fabrica):
+    # Sesión 1: reservar. Sesión 2: el UPDATE del ajuste falla. Sesión 3: la parada mínima funciona.
+    libro = ia_coste.LibroGastoPostgres(_fabrica_que_falla(fabrica, saltar=1, fallar=1))
+    with pytest.raises(ia_coste.GastoNoApuntadoError) as e:
+        await ia_coste.llamar_con_reserva(b"x" * 10, settings=_ajustes(), libro=libro, reloj=_reloj,
+                                          llamar=_responde(10_000, 10_000))
+    assert "bd caida" not in str(e.value)
+    estado = await ia_coste.LibroGastoPostgres(fabrica).estado(MES)
+    assert estado.detenida is True
+    assert estado.peticiones == 1  # la reserva sigue entera
+
+
+@pytest.mark.asyncio
+async def test_ajuste_y_parada_que_fallan_salen_como_error_propio(fabrica):
+    libro = ia_coste.LibroGastoPostgres(_fabrica_que_falla(fabrica, saltar=1, fallar=2))
+    with pytest.raises(ia_coste.GastoNoApuntadoError):
+        await ia_coste.llamar_con_reserva(b"x" * 10, settings=_ajustes(), libro=libro, reloj=_reloj,
+                                          llamar=_responde(10_000, 10_000))
+
+
+@pytest.mark.asyncio
+async def test_ajuste_a_la_baja_que_falla_lanza_error_propio_sin_parar(fabrica):
+    libro = ia_coste.LibroGastoPostgres(_fabrica_que_falla(fabrica, saltar=1, fallar=1))
+    with pytest.raises(ia_coste.GastoNoApuntadoError):
+        await ia_coste.llamar_con_reserva(b"x" * 10, settings=_ajustes(), libro=libro, reloj=_reloj,
+                                          llamar=_responde(1, 1))
+    estado = await ia_coste.LibroGastoPostgres(fabrica).estado(MES)
+    assert estado.detenida is False
