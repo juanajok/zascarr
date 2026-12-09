@@ -36,6 +36,27 @@ warn()    { echo -e "${Y}⚠${N}  $*"; }
 # die() = error en español llano (A2): causa + qué hacer, nunca "exit code 1".
 die()     { echo -e "${R}✗${N} $*" >&2; exit 1; }
 
+# ── BL-INST1: opciones (§3.1 de docs/design/especificacion-BL-INST1.md). Se leen ANTES de nada, también en el
+# ── camino sin clon, y no se consumen: "$@" llega entero al relanzarse. Los códigos de salida son contrato (§5);
+# ── aquí van en número porque, sin clon, scripts/_respuestas.sh todavía no existe.
+COMPROBAR=0
+for _opcion in "$@"; do
+    case "${_opcion}" in
+        --no-interactivo) ZASCARR_NO_INTERACTIVO=1 ;;
+        --cambiar-configuracion) ZASCARR_CAMBIAR_CONFIGURACION=1 ;;
+        --comprobar) COMPROBAR=1 ;;
+        *)
+            echo -e "${R}✗${N} No conozco la opción «${_opcion}». Las que entiendo: --no-interactivo, --cambiar-configuracion y --comprobar." >&2
+            exit 2 ;;
+    esac
+done
+CAMBIAR_CONFIGURACION=0
+[[ "${ZASCARR_CAMBIAR_CONFIGURACION:-}" == "1" ]] && CAMBIAR_CONFIGURACION=1
+if [[ -n "${ZASCARR_REF:-}" && ! "${ZASCARR_REF}" =~ ^[0-9a-fA-F]{40}$ ]]; then
+    echo -e "${R}✗${N} ZASCARR_REF tiene que ser un commit completo (40 caracteres). Un tag o una rama pueden moverse. No he tocado nada." >&2
+    exit 31
+fi
+
 instalar_git_si_falta() {
     command -v git >/dev/null 2>&1 && return 0
     info "Instalando git (hace falta para poder actualizar ZascArr más adelante)..."
@@ -109,6 +130,11 @@ asegurar_usuario_servicio() {
 # sistema y nos relanzamos desde dentro del clon real para seguir tal cual.
 _SD="$(cd "$(dirname "${BASH_SOURCE[0]:-.}")" 2>/dev/null && pwd || pwd)"
 
+if [[ ! -f "${_SD}/docker-compose.yml" && "${COMPROBAR}" == "1" ]]; then
+    echo -e "${R}✗${N} --comprobar necesita una instalación ya clonada: ejecútalo desde ella (sudo bash /opt/zascarr/zascarr/bootstrap.sh --comprobar). No he tocado nada." >&2
+    exit 2
+fi
+
 if [[ ! -f "${_SD}/docker-compose.yml" ]]; then
     echo -e "\n${B}====================================${N}"
     echo -e "${B}  ZascArr — Instalador${N}"
@@ -137,10 +163,13 @@ if [[ ! -f "${_SD}/docker-compose.yml" ]]; then
         # arreglo aplicado. Se actualiza con fetch + ff-only (mismo patrón
         # seguro que update.sh); si el árbol está sucio o ha divergido, se
         # avisa y se sigue con lo que haya en vez de abortar la instalación.
-        info "Ya existe un clon en ${ZASCARR_ROOT}/zascarr, lo actualizo..."
         autorizar_git_en "${ZASCARR_ROOT}/zascarr"
-        if git -C "${ZASCARR_ROOT}/zascarr" diff --quiet 2>/dev/null && \
+        if [[ -n "${ZASCARR_REF:-}" ]]; then
+            # BL-INST1 R5: con ZASCARR_REF no se sigue main; la fase de comprobación verifica el commit.
+            info "Ya existe un clon en ${ZASCARR_ROOT}/zascarr; no lo actualizo (ZASCARR_REF)."
+        elif git -C "${ZASCARR_ROOT}/zascarr" diff --quiet 2>/dev/null && \
            git -C "${ZASCARR_ROOT}/zascarr" diff --cached --quiet 2>/dev/null; then
+            info "Ya existe un clon en ${ZASCARR_ROOT}/zascarr, lo actualizo..."
             if git -C "${ZASCARR_ROOT}/zascarr" fetch -q origin main 2>/dev/null && \
                git -C "${ZASCARR_ROOT}/zascarr" merge -q --ff-only origin/main 2>/dev/null; then
                 success "Clon actualizado a la última versión."
@@ -154,6 +183,13 @@ if [[ ! -f "${_SD}/docker-compose.yml" ]]; then
         info "Descargando ZascArr..."
         git clone -q https://github.com/juanajok/zascarr.git "${ZASCARR_ROOT}/zascarr" || die \
             "No pude clonar el repositorio. ¿Hay conexión a internet?"
+        if [[ -n "${ZASCARR_REF:-}" ]]; then
+            git -C "${ZASCARR_ROOT}/zascarr" checkout -q --detach "${ZASCARR_REF}" 2>/dev/null || {
+                echo -e "${R}✗${N} ZASCARR_REF pide ${ZASCARR_REF:0:7}, pero ese commit no está en ZascArr. He descargado el código en ${ZASCARR_ROOT}/zascarr y no he instalado nada más." >&2
+                exit 35
+            }
+            info "Instalo ${ZASCARR_REF:0:7}, como pide ZASCARR_REF."
+        fi
     fi
     # El código (docker-compose.yml, Dockerfile, scripts) y el enlace .env lo ejecuta/sigue root: si fueran del
     # usuario de servicio —que comparte identidad con Sonarr, Prowlarr, Transmission…— cualquiera de ellos podría
@@ -184,7 +220,7 @@ if [[ ! -f "${_SD}/docker-compose.yml" ]]; then
     if (exec < /dev/tty) 2>/dev/null; then
         exec bash "${ZASCARR_ROOT}/zascarr/bootstrap.sh" "$@" < /dev/tty
     else
-        warn "Sin terminal para las preguntas interactivas: usaré los valores por defecto."
+        warn "Sin terminal: uso lo que me indiques al instalar y lo que ya tenías; si falta algo importante, me paro."
         exec bash "${ZASCARR_ROOT}/zascarr/bootstrap.sh" "$@" < /dev/null
     fi
 fi
@@ -227,6 +263,19 @@ fi
 # shellcheck source=scripts/_credenciales.sh
 source "${CREDENCIALES_SH}"
 
+# BL-INST1: de dónde salen las respuestas y la fase de comprobación (nada se toca antes de ella).
+RESPUESTAS_SH="${SCRIPT_DIR}/scripts/_respuestas.sh"
+if [[ ! -f "${RESPUESTAS_SH}" ]]; then
+    die "No encuentro ${RESPUESTAS_SH}. ¿Está el repo completo clonado?"
+fi
+# shellcheck source=scripts/_respuestas.sh
+source "${RESPUESTAS_SH}"
+if modo_interactivo; then
+    INTERACTIVO=1
+else
+    INTERACTIVO=0
+fi
+
 [[ "${EUID}" -eq 0 ]] || die \
     "Este instalador necesita permisos de administrador. Ejecútalo así:
   sudo bash ${SCRIPT_DIR}/bootstrap.sh"
@@ -240,22 +289,31 @@ source "${CREDENCIALES_SH}"
 # hecho justo antes (viniendo de esa rama, para no tocar el propio fichero
 # mientras se está ejecutando: en su lugar se relanza limpio después).
 if [[ -z "${_ZASCARR_YA_ACTUALIZADO:-}" ]]; then
-    autorizar_git_en "${SCRIPT_DIR}"
-    if git -C "${SCRIPT_DIR}" diff --quiet 2>/dev/null && \
-       git -C "${SCRIPT_DIR}" diff --cached --quiet 2>/dev/null; then
-        if git -C "${SCRIPT_DIR}" fetch -q origin main 2>/dev/null; then
-            ANTES="$(git -C "${SCRIPT_DIR}" rev-parse HEAD 2>/dev/null || true)"
-            if git -C "${SCRIPT_DIR}" merge -q --ff-only origin/main 2>/dev/null; then
-                DESPUES="$(git -C "${SCRIPT_DIR}" rev-parse HEAD 2>/dev/null || true)"
-                if [[ -n "${DESPUES}" && "${ANTES}" != "${DESPUES}" ]]; then
-                    success "Código actualizado (${ANTES:0:7} → ${DESPUES:0:7}). Reiniciando con la nueva versión..."
-                    export _ZASCARR_YA_ACTUALIZADO=1
-                    exec bash "${SCRIPT_DIR}/bootstrap.sh" "$@"
-                fi
-            fi
-        fi
+    # Con ZASCARR_REF o --comprobar no se mueve el código (BL-INST1 R5 y R6).
+    if [[ -z "${ZASCARR_REF:-}" && "${COMPROBAR}" != "1" ]]; then
+        autorizar_git_en "${SCRIPT_DIR}"
+    fi
+    RC_ACTUALIZAR=0
+    autoactualizar_codigo "${SCRIPT_DIR}" || RC_ACTUALIZAR=$?
+    if [[ "${RC_ACTUALIZAR}" -eq 10 ]]; then
+        export _ZASCARR_YA_ACTUALIZADO=1
+        exec bash "${SCRIPT_DIR}/bootstrap.sh" "$@"
     fi
     export _ZASCARR_YA_ACTUALIZADO=1
+fi
+
+# ── BL-INST1 R0: fase de comprobación. Resuelve las respuestas (entorno, terminal o .env previo), comprueba
+# ── lo que choca con lo instalado y si las rutas se solapan, y NO escribe nada. Va antes de instalar requisitos
+# ── o Docker, crear ZASCARR_ROOT, copiar .env.example y generar credenciales: un fallo aquí deja todo como estaba.
+ENV_FILE="${ZASCARR_ROOT}/.env"
+RC_FASE=0
+fase_de_comprobacion || RC_FASE=$?
+if [[ "${RC_FASE}" -ne 0 ]]; then
+    exit "${RC_FASE}"
+fi
+if [[ "${COMPROBAR}" == "1" ]]; then
+    imprimir_plan
+    exit 0
 fi
 
 # Actualiza (o añade si no existe) una variable en .env. Idempotente: volver a ejecutar el bootstrap no duplica
@@ -314,7 +372,7 @@ asegurar_credenciales "${ENV_FILE}" "${ZASCARR_DATA_DIR}" || CREDENCIALES_RC=$?
 case "${CREDENCIALES_RC}" in
     0)  ;;
     10) success "He generado una contraseña propia para la base de datos y la he guardado en ${ENV_FILE} (no se muestra)." ;;
-    20) die "Ya existe una base de datos de ZascArr en ${ZASCARR_DATA_DIR}/postgres, pero no encuentro su contraseña
+    20) salir "${SALIDA_CREDENCIALES}" "Ya existe una base de datos de ZascArr en ${ZASCARR_DATA_DIR}/postgres, pero no encuentro su contraseña
   en ${ENV_FILE} (falta, está vacía o conserva el valor de ejemplo).
   No he cambiado ninguna contraseña ni he tocado la base: inventar otra la dejaría inaccesible.
   Qué hacer (detalle en docs/adr/0012-credenciales-del-env.md):
@@ -327,104 +385,13 @@ esac
 proteger_configuracion "${ENV_FILE}" "${ZASCARR_ROOT}" "${SCRIPT_DIR}" || die \
     "No pude dejar protegido el .env (root, modo 600) ni su carpeta. Revisa los permisos de ${ZASCARR_ROOT} y vuelve a ejecutar."
 
-# ── A1: 3 preguntas, nada más. El resto se deduce o tiene un valor
-# ── razonable por defecto (Intro acepta lo que hay entre corchetes). ──
-echo -e "${B}Configuración inicial${N} (pulsa Intro para aceptar el valor por defecto)\n"
-
-read -rp "¿Dónde están tus tebeos ya organizados? [/media/library]: " ANS_LIBRARY || true
-LIBRARY="${ANS_LIBRARY:-/media/library}"
-
-read -rp "¿Dónde caen tus descargas ya completadas (la carpeta exacta, no una raíz)? [/media/data]: " ANS_DOWNLOADS || true
-DOWNLOADS_ROOT="${ANS_DOWNLOADS:-/media/data}"
-
-read -rp "¿Idioma de la interfaz? [es/en, por defecto es]: " ANS_LOCALE || true
-APP_LOCALE="${ANS_LOCALE:-es}"
-if [[ "${APP_LOCALE}" != "es" && "${APP_LOCALE}" != "en" ]]; then
-    warn "Idioma '${APP_LOCALE}' no reconocido, uso 'es'."
-    APP_LOCALE="es"
-fi
-
-# A7: usuario/grupo de SERVICIO. Mismo patrón que ARR_USER de la suite *arr:
-# por defecto "media" para convivir con Sonarr/Radarr/Prowlarr/Transmission.
-# Si se indicó por entorno o en una ejecución anterior, ese es el valor por
-# defecto; Intro lo acepta. El grupo se deduce del usuario si ya existe.
-USUARIO_ANTERIOR="$(leer_env_var ZASCARR_USER)"
-GRUPO_ANTERIOR="$(leer_env_var ZASCARR_GROUP)"
-USUARIO_POR_DEFECTO="${ZASCARR_USER:-${USUARIO_ANTERIOR}}"
-USUARIO_POR_DEFECTO="${USUARIO_POR_DEFECTO:-media}"
-read -rp "¿Usuario de servicio del sistema? [${USUARIO_POR_DEFECTO}]: " ANS_USER || true
-ZASCARR_USER="${ANS_USER:-${USUARIO_POR_DEFECTO}}"
-
-if [[ ! "${ZASCARR_USER}" =~ ^[a-z_][a-z0-9_-]*$ ]]; then
-    die "El usuario '${ZASCARR_USER}' no es válido. Usa minúsculas, números, '_' o '-' y empieza por letra o '_'."
-fi
-
-# Grupo: el explícito por entorno manda. Si no, se conserva el grupo de una
-# instalación anterior SOLO si el usuario no ha cambiado; si se cambia de
-# usuario, un grupo viejo (p. ej. media) no debe arrastrarse al nuevo.
-if [[ -n "${ZASCARR_GROUP:-}" ]]; then
-    GRUPO_POR_DEFECTO="${ZASCARR_GROUP}"
-elif [[ "${ZASCARR_USER}" == "${USUARIO_ANTERIOR}" && -n "${GRUPO_ANTERIOR}" ]]; then
-    GRUPO_POR_DEFECTO="${GRUPO_ANTERIOR}"
-elif getent passwd "${ZASCARR_USER}" >/dev/null 2>&1; then
-    GRUPO_POR_DEFECTO="$(id -gn "${ZASCARR_USER}")"
-else
-    GRUPO_POR_DEFECTO="${ZASCARR_USER}"
-fi
-ZASCARR_GROUP="${GRUPO_POR_DEFECTO}"
-if [[ ! "${ZASCARR_GROUP}" =~ ^[a-z_][a-z0-9_-]*$ ]]; then
-    die "El grupo '${ZASCARR_GROUP}' no es válido. Usa minúsculas, números, '_' o '-'."
-fi
+# ── A1/A7: las respuestas ya están resueltas y comprobadas en la fase de comprobación (BL-INST1 R0). ──
 asegurar_usuario_servicio
 
 HOST_LIBRARY_DIR="${LIBRARY}"
-# Bug real (reportado): antes se añadía "/downloads" y "/aMule/Incoming" a
-# lo que el usuario tecleaba, asumiendo que siempre daría una raíz genérica
-# para organizar debajo. Un usuario con Transmission/aMule ya apuntando sus
-# descargas reales a esa carpeta (el caso normal, no la excepción) se
-# encontraba con una subcarpeta nueva y vacía en vez de sus archivos —
-# bootstrap.sh "veía" la ruta correcta pero miraba un nivel más abajo de
-# donde estaban de verdad. Ahora se usa la ruta EXACTA que da el usuario,
-# tal cual, para las dos.
+# Ruta EXACTA que da el usuario, sin subcarpetas añadidas (bug real: antes se añadía "/downloads"). La de
+# aMule es la misma salvo que se separara a mano en el .env (BL-INST1 R3); la fase ya la resolvió.
 HOST_DOWNLOADS_DIR="${DOWNLOADS_ROOT}"
-HOST_AMULE_INCOMING_DIR="${DOWNLOADS_ROOT}"
-
-# ── A9: ¿la biblioteca y la cola de entrada son la misma carpeta (o una
-# ── dentro de la otra)? Se compara la ruta EFECTIVA —symlinks resueltos—,
-# ── no el texto que se escribió, y NO se cambia nada: si hay solapamiento,
-# ── decide el coleccionista.
-info "Comprobando las rutas efectivas (siguiendo symlinks)..."
-ESTADO_RUTAS=0
-comprobar_solapamiento "${HOST_LIBRARY_DIR}" "${HOST_DOWNLOADS_DIR}" \
-    "${HOST_AMULE_INCOMING_DIR}" || ESTADO_RUTAS=$?
-if [[ "${ESTADO_RUTAS}" -eq 2 ]]; then
-    die "No he podido comprobar las rutas de arriba (el motivo está justo antes).
-  Suele ser un symlink roto o una carpeta sin permiso de lectura para root.
-  Arréglalo y vuelve a ejecutar el instalador — no he tocado ninguna de tus
-  carpetas."
-elif [[ "${ESTADO_RUTAS}" -eq 1 ]]; then
-    echo ""
-    warn "Se solapan. En .env se guarda lo que escribiste, y las dos carpetas
-  se montan tal cual en el contenedor, así que el importador mirará como
-  «cola de entrada» algo que ya es tu tebeoteca organizada. El dedupe por
-  SHA256 evita volver a importar el mismo fichero, pero la distinción entre
-  «ya organizado» y «por importar» deja de existir — y una importación
-  futura puede reorganizar lo que ya tenías ordenado."
-    echo ""
-    echo "  Lo normal es una de estas dos cosas:"
-    echo "    · la biblioteca está DENTRO de la carpeta de descargas"
-    echo "      (p.ej. biblioteca=/media/data/tebeos, descargas=/media/data);"
-    echo "    · o las dos apuntan a la misma carpeta por caminos distintos."
-    echo ""
-    echo "  No cambio ninguna ruta por ti: vuelve a ejecutarlo con otras si te has"
-    echo "  equivocado, o confirma aquí si de verdad quieres que compartan carpeta."
-    if ! pedir_confirmacion_solapamiento; then
-        die "Instalación detenida sin tocar tus carpetas (ni rutas, ni permisos,
-  ni montajes). Vuelve a ejecutar el instalador dando una biblioteca y unas
-  descargas que no se solapen."
-    fi
-    warn "Sigues adelante con las rutas solapadas, a propósito."
-fi
 
 # ── A11: ¿abrir ZascArr a otros dispositivos? Por defecto NO (ADR 0004): Intro =
 # ── solo esta máquina. Las dos opciones que abren exigen contraseña, que se fija
@@ -437,7 +404,7 @@ EXPOSICION_OPCION="${EXPOSICION_DEFECTO}"
 ZASCARR_BIND_ADDRESS="$(exposicion_a_bind "${EXPOSICION_OPCION}")"
 BASE_URL_PUBLICA=""
 [[ "${EXPOSICION_OPCION}" == "3" ]] && BASE_URL_PUBLICA="${EXPOSICION_ACTUAL_URL}"
-if [[ -t 0 ]]; then
+if [[ "${INTERACTIVO}" == "1" ]]; then
     EXPOSICION_INTERACTIVA=1
     preguntar_exposicion "${EXPOSICION_DEFECTO}"
 else
@@ -469,9 +436,10 @@ RESOLVED_GID="${RESOLVED_GID:-1000}"
 set_env_var "PUID" "${RESOLVED_UID}"
 set_env_var "PGID" "${RESOLVED_GID}"
 
-success "Biblioteca: ${LIBRARY}"
-success "Descargas:  ${DOWNLOADS_ROOT}"
-success "Idioma:     ${APP_LOCALE}"
+success "$(linea_resumen "Biblioteca:" "${LIBRARY}" "${ORIGEN_LIBRARY}")"
+success "$(linea_resumen "Descargas:" "${DOWNLOADS_ROOT}" "${ORIGEN_DOWNLOADS}")"
+success "$(linea_resumen "Idioma:" "${APP_LOCALE}" "${ORIGEN_LOCALE}")"
+success "$(linea_resumen "Usuario:" "${ZASCARR_USER}:${ZASCARR_GROUP}" "${ORIGEN_USER}")"
 
 info "Creando estructura de directorios..."
 

@@ -56,6 +56,8 @@ def _git(*args: str, cwd: Path) -> str:
 def _repo(tmp_path: Path) -> Path:
     """Un clon mínimo con un commit (hace de SCRIPT_DIR)."""
     repo = tmp_path / "zascarr"
+    if (repo / ".git").exists():
+        return repo
     repo.mkdir()
     _git("init", "-q", cwd=repo)
     (repo / "LEEME").write_text("uno\n", encoding="utf-8")
