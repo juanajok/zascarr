@@ -256,8 +256,9 @@ def test_fase_sin_env_no_lo_crea(tmp_path):
 def test_fase_de_comprobacion_va_antes_de_tocar_nada():
     texto = _tras_el_clon(_texto_bootstrap())
     llamada = texto.index("fase_de_comprobacion ||")
+    assert texto.index("autoactualizar_codigo") < llamada, "la autoactualización relanza: va antes (R0)"
     for paso in ("instalar_requisitos_si_faltan\n", "instalar_docker_si_falta\n",
-                 "autoactualizar_codigo", 'mkdir -p "${ZASCARR_ROOT}"',
+                 'mkdir -p "${ZASCARR_ROOT}"',
                  'proteger_configuracion "${ENV_FILE}"', '.env.example" "${ENV_FILE}"',
                  'asegurar_credenciales "${ENV_FILE}"', "set_env_var \"HOST_LIBRARY_DIR\""):
         assert paso in texto, paso
@@ -522,7 +523,7 @@ def test_comprobar_mismos_codigos(tmp_path, caso, esperado):
 def test_comprobar_termina_antes_de_tocar_nada():
     texto = _tras_el_clon(_texto_bootstrap())
     plan = texto.index("imprimir_plan")
-    for paso in ("instalar_requisitos_si_faltan\n", "autoactualizar_codigo",
+    for paso in ("instalar_requisitos_si_faltan\n", "instalar_docker_si_falta\n",
                  'proteger_configuracion "${ENV_FILE}"', 'asegurar_credenciales "${ENV_FILE}"'):
         assert plan < texto.index(paso), paso
 
