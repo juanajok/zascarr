@@ -604,13 +604,11 @@ def elegir_destino_de_serie(candidatos: list[CandidatoDeLectura]) -> DestinoDeSe
         sin_terminar = [c for c in ordenados
                         if c.estado not in (ReadingStatus.COMPLETED, ReadingStatus.DROPPED)]
         elegido, tipo = (sin_terminar[0], LEER) if sin_terminar else (ordenados[0], RELEER)
-    archivo = _por_defecto(elegido.archivos, elegido.file_id_progreso, elegido.preferido)
-    signals = {str(x) for x in (elegido.preferido, elegido.file_id_progreso) if x}
-    sin_desempate = len(elegido.archivos) > 1 and not any(
-        str(a.id) in signals for a in elegido.archivos)
-    if archivo is None or sin_desempate:
+    # BL-UX3: la misma regla de archivo que «Continuar leyendo» del Inicio y del Escaparate.
+    destino = destino_de_numero(elegido.archivos, elegido.file_id_progreso, elegido.preferido)
+    if destino.tipo != LEER:
         return DestinoDeSerie(ELEGIR, elegido.issue_id, elegido.numero, None)
-    return DestinoDeSerie(tipo, elegido.issue_id, elegido.numero, str(archivo.id),
+    return DestinoDeSerie(tipo, elegido.issue_id, elegido.numero, destino.archivo_id,
                           elegido.pagina if tipo == CONTINUAR else 0)
 
 
