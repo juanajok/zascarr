@@ -58,6 +58,11 @@ async def entorno(url_bd, monkeypatch, tmp_path):
     await b.cerrar()
 
 
+def _busca_sola(t: str) -> bool:
+    """¿El formulario de buscar en las fuentes se envía solo al cargar la página?"""
+    return re.search(r'asistente/buscar"[^>]*hx-trigger="load', t) is not None
+
+
 async def abrir(archivo_id: str | None, **extra) -> httpx.Response:
     params = {"clave": CARPETA, **({"archivo": archivo_id} if archivo_id else {}), **extra}
     async with cliente() as c:
@@ -104,7 +109,7 @@ class TestR1:
         destinos = [q for p, q in enlaces(lista.text) if p == RUTA and q.get("archivo") == [id_]]
         assert destinos and destinos[0].get("buscar") == ["1"]
         r = await abrir(id_, buscar="1")
-        assert re.search(r'<form[^>]*hx-trigger="load', r.text) and "Buscando «Flash» en las fuentes" in visible(r.text)
+        assert _busca_sola(r.text) and "Buscando «Flash» en las fuentes" in visible(r.text)
 
     async def test_abrir_sigue_sin_consultar_en_el_servidor(self, entorno):
         ids = await archivos(entorno, "Flash 01 (1987).cbz")
@@ -114,18 +119,18 @@ class TestR1:
     async def test_sin_buscar_no_hay_busqueda_automatica(self, entorno):
         ids = await archivos(entorno, "Flash 01 (1987).cbz")
         r = await abrir(str(ids["Flash 01 (1987).cbz"]))
-        assert 'hx-trigger="load' not in r.text
+        assert not _busca_sola(r.text)
 
     async def test_sin_fuentes_o_sin_titulo_no_busca_solo(self, entorno):
         ids = await archivos(entorno, "Flash 01 (1987).cbz", "01.cbz")
         entorno.ajustes.anilist_enabled = False
-        assert 'hx-trigger="load' not in (await abrir(str(ids["Flash 01 (1987).cbz"]), buscar="1")).text
+        assert not _busca_sola((await abrir(str(ids["Flash 01 (1987).cbz"]), buscar="1")).text)
         entorno.ajustes.anilist_enabled = True
-        assert 'hx-trigger="load' not in (await abrir(str(ids["01.cbz"]), buscar="1")).text
+        assert not _busca_sola((await abrir(str(ids["01.cbz"]), buscar="1")).text)
 
     async def test_el_asistente_de_carpeta_no_busca_solo(self, entorno):
         await archivos(entorno, "Flash 01 (1987).cbz")
-        assert 'hx-trigger="load' not in (await abrir(None, buscar="1")).text
+        assert not _busca_sola((await abrir(None, buscar="1")).text)
 
 
 # ── R2. Tradición clara ─────────────────────────────────────────────────────────────────────────
