@@ -3,14 +3,15 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from zascarr.services import actividad
+from zascarr.services import actividad, lector
 
 LIMITE = 6
 
 
 async def contexto(db: AsyncSession, *, offset: int = 0) -> dict:
-    return {
-        "continuar": await actividad.continuar_leyendo(db, LIMITE),
+    continuar = await actividad.continuar_leyendo(db, LIMITE)
+    datos = {
+        "continuar": continuar,
         "vistos": await actividad.vistos_recientemente(db, LIMITE),
         "recien": await actividad.recien_incorporados(db, LIMITE),
         "redescubre": await actividad.redescubre_completo(db, 4, offset),
@@ -19,6 +20,9 @@ async def contexto(db: AsyncSession, *, offset: int = 0) -> dict:
         "huecos": [],
         "offset_sugerencias": offset,
     }
+    # BL-UX3: al final, para que un fallo no deje la sesión a medias para los demás bloques.
+    datos["continuar"] = await lector.anotar_destinos(db, continuar)
+    return datos
 
 
 async def sugerencias(db: AsyncSession, *, offset: int = 0) -> list[actividad.Sugerencia]:

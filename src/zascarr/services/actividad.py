@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 import sqlalchemy as sa
 from sqlalchemy import func, select
@@ -30,6 +31,10 @@ from zascarr.models import (
 _NUMERO_SECUENCIAL = re.compile(r"^\d+(?:[.,]\d+)?$")
 
 
+if TYPE_CHECKING:
+    from zascarr.services.lector import DestinoDeNumero
+
+
 @dataclass(frozen=True)
 class ContinuarLeyendo:
     series_id: str
@@ -39,6 +44,9 @@ class ContinuarLeyendo:
     titulo: str | None
     pagina: int
     total_paginas: int | None
+    #: BL-UX3: adónde lleva «Continuar leyendo» (`services.lector.anotar_destinos`); `None` si no
+    #: se pudo calcular, y entonces la plantilla enlaza como antes.
+    destino: DestinoDeNumero | None = None
 
 
 @dataclass(frozen=True)

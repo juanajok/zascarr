@@ -2,7 +2,7 @@
 
 Especificación: `docs/design/especificacion-BL-UX3.md`. Cada prueba lleva el nombre de su criterio.
 La regla del archivo vive una sola vez en `services/lector.py`; el Inicio y el Escaparate solo la
-pintan. Los módulos se importan enteros para que cada prueba falle por su cuenta mientras falte algo.
+pintan. Los módulos se importan enteros para que cada prueba falle por su cuenta si falta algo.
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ import pytest
 from tests.test_web_dashboard import pagina, vista
 from zascarr.services import actividad, inicio, lector
 from zascarr.services.lector import ArchivoDeLectura
-from zascarr.web.routes import crear_templates
+from zascarr.web.library import templates as plantillas_biblioteca
 
 SERIE = str(uuid4())
 NUMERO = str(uuid4())
@@ -44,7 +44,7 @@ def _tarjeta(html: str) -> str:
 
 
 def _escaparate(continuar) -> str:
-    plantilla = crear_templates().env.get_template("_escaparate.html")
+    plantilla = plantillas_biblioteca.env.get_template("_escaparate.html")
     return plantilla.render(continuar=continuar, vistos=[], recien=[], redescubre=[],
                             autores=[], tradiciones=[], huecos=[], offset_sugerencias=0)
 

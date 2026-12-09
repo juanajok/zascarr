@@ -9,11 +9,12 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import zipfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID
 
+import structlog
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -645,6 +646,85 @@ async def destino_de_lectura_de_serie(db: AsyncSession, series_id: UUID) -> Dest
             file_id_progreso=str(p.file_id) if p is not None and p.file_id else None,
             ultima_lectura=p.last_read_at if p is not None else None))
     return elegir_destino_de_serie(candidatos)
+
+
+# ── Destino de «Continuar leyendo» (BL-UX3) ──────────────────────────────────────────────
+#: El número no tiene ningún archivo que el lector abra: se va a su ficha.
+SIN_ARCHIVO = "sin_archivo"
+
+logger = structlog.get_logger()
+
+
+@dataclass(frozen=True)
+class DestinoDeNumero:
+    """Adónde lleva «Continuar leyendo» para un número.
+
+    `LEER` con `archivo_id` abre el lector (que reanuda solo en la página guardada); `ELEGIR` y
+    `SIN_ARCHIVO` llevan a la ficha del número.
+    """
+    tipo: str
+    archivo_id: str | None = None
+
+
+def destino_de_numero(archivos: list, file_id_progreso: object,
+                      preferido: object) -> DestinoDeNumero:
+    """Regla del archivo de un número, la misma que la ficha de serie. Función pura.
+
+    `archivos` ya viene ordenado por nombre y solo con los legibles. Con varios y sin preferido
+    ni archivo del progreso entre ellos, ZascArr no elige la edición por la persona.
+    """
+    if not archivos:
+        return DestinoDeNumero(SIN_ARCHIVO)
+    signals = {str(x) for x in (preferido, file_id_progreso) if x}
+    if len(archivos) > 1 and not any(str(a.id) in signals for a in archivos):
+        return DestinoDeNumero(ELEGIR)
+    return DestinoDeNumero(LEER, str(_por_defecto(archivos, file_id_progreso, preferido).id))
+
+
+async def destinos_de_numeros(db: AsyncSession, issue_ids: list) -> dict[str, DestinoDeNumero]:
+    """`destino_de_numero` de varios números en dos consultas; sin números, ninguna."""
+    if not issue_ids:
+        return {}
+    filas = (await db.execute(
+        select(Issue, File).join(File, File.issue_id == Issue.id)
+        .where(Issue.id.in_(list(issue_ids)), File.is_missing.is_(False))
+        .order_by(File.file_name)
+    )).all()
+    numeros: dict[str, Issue] = {}
+    legibles: dict[str, list[ArchivoDeLectura]] = {}
+    for issue, f in filas:
+        numeros[str(issue.id)] = issue
+        if _es_legible(f):
+            legibles.setdefault(str(issue.id), []).append(ArchivoDeLectura(
+                str(f.id), f.file_name, f.file_format.value.upper() if f.file_format else "?"))
+    progresos = {str(p.issue_id): p for p in (await db.execute(
+        select(ReadingProgress).where(ReadingProgress.issue_id.in_(list(issue_ids)))
+    )).scalars().all()}
+    destinos = {}
+    for issue_id in (str(i) for i in issue_ids):
+        p = progresos.get(issue_id)
+        destinos[issue_id] = destino_de_numero(
+            legibles.get(issue_id, []),
+            p.file_id if p is not None else None,
+            preferido_guardado(numeros.get(issue_id)))
+    return destinos
+
+
+async def anotar_destinos(db: AsyncSession, items: list) -> list:
+    """Añade `destino` a cada elemento de «Continuar leyendo» (Inicio o Escaparate).
+
+    Si el cálculo falla, devuelve los elementos sin destino: la pantalla pinta el enlace de antes
+    y nunca se queda en blanco. El aviso no lleva rutas ni títulos.
+    """
+    if not items:
+        return items
+    try:
+        destinos = await destinos_de_numeros(db, [UUID(str(i.issue_id)) for i in items])
+    except Exception as exc:  # noqa: BLE001 — un fallo aquí no puede romper el Inicio
+        logger.warning("lector.destino_continuar_fallo", error=type(exc).__name__)
+        return items
+    return [replace(i, destino=destinos.get(str(i.issue_id), DestinoDeNumero(SIN_ARCHIVO)))
+            for i in items]
 
 
 # ── OPDS-PSE (BL-LEC5, #828) ─────────────────────────────────────────────────────────────
