@@ -46,6 +46,10 @@ Una tradición está **clara** en estos casos:
 | Más de una tradición posible en la carpeta («Comics», «Manga») y sin fuente explícita | | **No** clara |
 | Solo valor por defecto, transformado o desconocido | Sin pista | **No** clara |
 
+- Función pura `tradicion_clara(sugerida, procedencia, de_la_carpeta) -> (valor, motivo) | None`, con
+  motivo `fuente`, `carpeta` o `ambas`. Explícita y la carpeta no la contradice (sin pista, o la incluye):
+  clara (`ambas` si la carpeta tiene solo esa; si no, `fuente`). No explícita y la carpeta tiene una sola:
+  clara por `carpeta`. Todo lo demás, no clara.
 - Si es clara, al elegir una edición se salta el paso de elegir la tradición y se llega a la vista previa
   con ella aplicada. La vista previa dice por qué («La fuente la clasifica como X.», «La carpeta «C» solo
   guarda X.» o «La fuente y la carpeta coinciden en X.») y ya tiene «Cambiar y revisar».
@@ -128,13 +132,17 @@ lista de candidatas.
 - Cada candidata dice por qué sale ahí con una línea: «Coincide el título», «Coincide el título y el año»,
   «Se parece al título», o nada si no hay coincidencia. No se marca ninguna como «mejor» ni se preselecciona.
 - **Nunca se descarta** una candidata: las plegadas siguen siendo elegibles.
-- Se corrige el aviso repetido (B2): «— hay un conflicto» solo sale si de verdad hay una señal en conflicto,
-  y la nota de la tradición de la carpeta se dice una vez por lista, no por tarjeta.
+- Se corrige el aviso repetido (B2). El «— hay un conflicto» salía en todas porque la señal
+  `titulo_exacto_sin_corroboracion` cuenta como conflicto cuando no hay nada más que la respalde (con un solo
+  archivo, siempre). Esa señal **no** se llama ya «conflicto» en el resumen: sale como «sin nada más que lo
+  confirme». «Hay un conflicto» queda para las demás señales en conflicto (p. ej. el año no coincide). El
+  contrato de señales de la rebanada 1 no cambia. La nota «La carpeta «C» suele guardar…» sale una vez por
+  lista, no por tarjeta.
 - Aplica a los dos asistentes (archivo y carpeta).
 
 Pruebas: `test_las_candidatas_salen_por_parecido` · `test_se_ven_tres_y_el_resto_se_pliega` ·
 `test_con_tres_o_menos_no_hay_desplegable` · `test_ninguna_candidata_se_descarta` ·
 `test_cada_candidata_dice_por_que_sale_arriba` · `test_el_empate_conserva_el_orden_fijo` ·
-`test_el_aviso_de_conflicto_solo_sale_si_hay_conflicto` · `test_la_nota_de_tradicion_sale_una_vez`.
+`test_sin_corroboracion_no_se_llama_conflicto` · `test_un_conflicto_real_sigue_diciendose` · `test_la_nota_de_tradicion_sale_una_vez`.
 Cambia la prueba de orden fijo de `tests/test_descubrimiento_grupo_pg.py` (#276), que pasa a comprobar el
 orden por parecido.
