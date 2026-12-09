@@ -1360,6 +1360,10 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
 /* Lo técnico (qué dirección poner y por qué, el proxy inverso…) va plegado: la tarjeta dice en llano qué
    hace cada cosa y quien lo necesita lo abre (presupuesto de texto, CLAUDE.md §6). */
 .ajustes-mas { margin: 0; }
+/* BL-UX2: «¿Qué es?» de un archivo sin número; zonas táctiles de 44 px y un campo por línea. */
+.sin-numero-opcion summary { cursor: pointer; font-weight: 700; min-height: 44px; padding: var(--space-2) 0; box-sizing: border-box; }
+.sin-numero-opcion label { display: block; margin-bottom: var(--space-2); }
+.sin-numero-opcion :is(input[type="text"], select) { display: block; width: 100%; max-width: 28rem; }
 .ajustes-mas summary { cursor: pointer; color: var(--ink-soft); font-size: var(--text-secundario); font-weight: 600; }
 /* #1121: en escritorio medían 22 px (WCAG 2.5.8 pide 24 y el contrato local 40; en táctil ya llegan a 44). */
 .ajustes-mas summary { min-height: 40px; padding: var(--space-2) 0; box-sizing: border-box; }

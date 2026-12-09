@@ -27,7 +27,7 @@ las colecciones, las novedades ni la primera instalación.
 
 | # | Hallazgo | Evidencia |
 |---|---|---|
-| A1 | **Un tomo único sin número no se puede terminar desde «Buscar edición en las fuentes»** (BL-ALTA1). La serie se crea y la revisión responde «No se puede marcar: falta el número». Un tomo único no tiene número, y la tarjeta del pendiente sí permite guardarlo sin él. | Observado; en 375 px el campo «Número» está a dos pantallas de scroll |
+| A1 | **Un tomo único sin número no se puede terminar desde «Buscar edición en las fuentes»** (BL-ALTA1). La serie se crea y el archivo se queda en «Por revisar» con «falta confirmar su número». Corregido el mismo día: la versión anterior decía que se llegaba a la revisión de vinculación, pero esa pantalla se había abierto escribiendo su dirección; el recorrido normal no la ofrece. | Aceptación de BL-ALTA1 y código; ver [BL-UX2](especificacion-BL-UX2.md) |
 | A2 | **La búsqueda en las fuentes devuelve contenido para adultos** junto a un título corriente. La consulta de AniList no filtra `isAdult`. | `services/anilist.py:45` y descripciones explícitas en los resultados |
 | A3 | **El formulario «Es un tomo único» no ofrece «Tebeo español»** y nombra las tradiciones distinto que el resto de la app. | `_tarjeta_pendiente.html:110-114` |
 

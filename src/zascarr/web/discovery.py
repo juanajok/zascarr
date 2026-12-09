@@ -46,6 +46,7 @@ from zascarr.services.tokens_revision import (
     contexto_de_alcance,
     grupo_de_un_token,
 )
+from zascarr.services.tomo_sin_numero import opciones_sin_numero
 from zascarr.services.vinculacion_previa import numero_acreditado_de_un_archivo
 from zascarr.utils.cover import cached_image_response, fetch_and_cache_cover
 from zascarr.web.componentes import tipo_aviso
@@ -425,8 +426,12 @@ async def crear(
     # si el número de ese archivo está acreditado.
     archivo_firmado = archivo_de_un_token(token, secreto)
     acreditado = await numero_acreditado_de_un_archivo(db, archivo_firmado) if archivo_firmado else None
+    # BL-UX2: si el nombre no trae número, se ofrece decir qué es (obra entera o tomo suelto).
+    opciones = (await opciones_sin_numero(db, archivo_firmado, UUID(str(resultado.serie.series_id)))
+                if acreditado is False else None)
     return templates.TemplateResponse(request, "_alta_resultado.html", {
-        "r": resultado, "grupo": grupo, "archivo": archivo_firmado or "", "acreditado": acreditado})
+        "r": resultado, "grupo": grupo, "archivo": archivo_firmado or "", "acreditado": acreditado,
+        "opciones": opciones})
 
 
 _MOTIVOS_DE_NO_DESHACER = {
