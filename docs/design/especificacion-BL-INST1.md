@@ -3,7 +3,8 @@
 > **Estado:** **aprobada por el PO el 2026-12-09** con las propuestas D1–D9 tal como están (§11).
 > **Enmienda del 2026-12-09** (revisión de Confiraspa, antes de la primera prueba): R0 (orden de la fase
 > de comprobación), R3 (valor guardado vacío y la clave de aMule) y R6 (nunca `fetch` ni `merge`). No
-> cambia ninguna decisión: precisa cómo se cumplen R3, R6 y R8.
+> cambia ninguna decisión: precisa cómo se cumplen R3, R6 y R8. La autoactualización va antes de la fase
+> (R0), para no preguntar dos veces.
 > **Base:** `main` en `d99647f6`. **Origen:** integración con Confiraspa (el aprovisionador de la Pi),
 > revisada el 2026-12-09; sus ocho requisitos están en §9 con su respuesta.
 > **Principio:** sin terminal no se adivina nada y nada se cambia en silencio. Lo que no se sabe o choca
@@ -78,8 +79,11 @@ a `config.py`. `ZASCARR_ROOT` y `ZASCARR_DATA_DIR` siguen como hoy.
   instalar requisitos y Docker (`:281-282`), crear `ZASCARR_ROOT` (`:289`), `proteger_configuracion`
   (`:295`), copiar `.env.example` (`:303`) y `asegurar_credenciales` (`:313`). Con ese orden, una salida 30
   dejaría un `.env` nuevo con contraseña. Por eso se crea una **fase de comprobación** que va justo
-  después de cargar los `scripts/_*.sh` y comprobar que se es root, y **antes** de la autoactualización
-  (`:242`) y de todo lo anterior. Esa fase:
+  después de cargar los `scripts/_*.sh`, comprobar que se es root y la autoactualización (`:242`), y
+  **antes** de todo lo anterior. La autoactualización va delante porque relanza el instalador con el
+  código nuevo: si fuera detrás, la persona respondería dos veces y la comprobación la haría el código
+  viejo. Solo mueve el checkout (no toca el `.env`, la colección ni Docker), y con `ZASCARR_REF` o
+  `--comprobar` no se ejecuta (R5, R6). Esa fase:
   - lee el `.env` (`${ZASCARR_ROOT}/.env`) **solo para leer**; si no existe, cuenta como vacío;
   - resuelve R1 (incluidas las preguntas con terminal, que salen igual y en el mismo orden, pero ahora
     antes de instalar Docker), R3, R4, R5 y el solapamiento (33/34);
@@ -145,7 +149,7 @@ a `config.py`. `ZASCARR_ROOT` y `ZASCARR_DATA_DIR` siguen como hoy.
   instalar)». Nunca se muestra una credencial.
 - **R8. Garantía A3 intacta.** Ningún camino nuevo borra, mueve ni cambia el propietario de lo que ya
   había. En un clon, las salidas 30–35 (y la 2) se producen en la fase de R0: **antes** de
-  `instalar_requisitos_si_faltan`, `instalar_docker_si_falta`, la autoactualización, `mkdir`,
+  `instalar_requisitos_si_faltan`, `instalar_docker_si_falta`, `mkdir`,
   `proteger_configuracion`, la copia de `.env.example`, `asegurar_credenciales`, `env_escribir` y `docker`.
 
 ## 5. Códigos de salida
@@ -245,7 +249,7 @@ también con `--basetemp` en el disco raíz (§8 de `CLAUDE.md`).
 | CA2 | Con terminal, el valor ofrecido es el del `.env` previo. | `test_con_terminal_ofrece_el_valor_del_env_previo` |
 | CA3 | Sin terminal, una reejecución conserva las rutas, el idioma y el usuario del `.env` (regresión de P2). | `test_reejecucion_sin_terminal_no_pisa_las_rutas_del_env` |
 | CA4 | `--no-interactivo` no lee la entrada aunque haya terminal. | `test_no_interactivo_no_lee_la_entrada` |
-| CA5 | Sin ruta y sin terminal: 30. La fase de R0 va antes de `instalar_requisitos_si_faltan`, `instalar_docker_si_falta`, la autoactualización, `proteger_configuracion`, la copia de `.env.example` y `asegurar_credenciales`; sin `.env` previo, la fase no lo crea. | `test_sin_ruta_sale_30`, `test_fase_de_comprobacion_va_antes_de_tocar_nada` y `test_fase_sin_env_no_lo_crea` |
+| CA5 | Sin ruta y sin terminal: 30. La fase de R0 va antes de `instalar_requisitos_si_faltan`, `instalar_docker_si_falta`, `proteger_configuracion`, la copia de `.env.example` y `asegurar_credenciales`; sin `.env` previo, la fase no lo crea. | `test_sin_ruta_sale_30`, `test_fase_de_comprobacion_va_antes_de_tocar_nada` y `test_fase_sin_env_no_lo_crea` |
 | CA6 | Sin terminal y sin idioma, `es`. | `test_sin_terminal_idioma_por_defecto_es` |
 | CA7 | Valor de entorno no válido: 31 (parametrizada por variable). | `test_entorno_invalido_sale_31` |
 | CA8 | Entorno distinto del `.env`: 32 y nombra la variable; igual: sigue; con `--cambiar-configuracion`: cambia y avisa. Guardado vacío: no choca. Descargas contra las dos claves; aMule separada a mano se conserva. | `test_choque_con_env_sale_32`, `test_valor_igual_al_env_no_choca`, `test_cambiar_configuracion_permite_el_cambio`, `test_valor_guardado_vacio_no_choca`, `test_descargas_choca_tambien_con_amule`, `test_amule_separada_a_mano_se_conserva` |
