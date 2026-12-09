@@ -7,7 +7,7 @@ añade lo que se calcula EN LOCAL: si ya existe la serie (mismo id externo), qu�
 si la carpeta corrobora o contradice el resultado (las MISMAS señales de la rebanada 1).
 
 Lo que NO hace: no escribe nada, no crea series, no vincula, no elige ni recomienda. Ningún campo ni orden
-indica «la mejor»; el orden es el fijo de las fuentes y luego el título. La red solo se usa dentro de
+indica «la mejor»; el orden es por parecido a la consulta (BL-UX3, que cambia #276) y, en los empates, el fijo de las fuentes y luego el título. La red solo se usa dentro de
 `descubrir()`, que solo se invoca a petición (botón), nunca al abrir el grupo.
 """
 from __future__ import annotations

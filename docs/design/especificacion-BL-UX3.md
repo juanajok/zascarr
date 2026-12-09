@@ -63,12 +63,13 @@ series parecidas, y el nombre del archivo trae un **número válido** (no es un 
 vista previa dice:
 
 > Se creará la serie «{título}» ({año}) en «{tradición}» y se vinculará el archivo «{nombre}» como número
-> {n} ({formato}). El archivo se queda en su sitio y conserva su nombre.
+> {n}. El archivo se queda en su sitio y conserva su nombre.
 
 - Botón principal: **«Crear la serie y vincular el archivo»**. Botón neutro: **«Solo crear la serie»**
   (el recorrido de hoy).
-- El formato sale del nombre del archivo, como en la revisión de vinculación, y se puede cambiar en un
-  desplegable «Cambiar el formato» con las mismas opciones de BL-ASIS1.
+- **Ajuste en la implementación (2026-12-09):** la frase no dice el formato ni hay selector de formato aquí. El
+  formato lo decide el nombre del archivo, como en la revisión de vinculación; quien quiera elegirlo usa
+  «Solo crear la serie» y la revisión de siempre (BL-ASIS1). Así la frase no promete un dato que aún no se ha calculado.
 - El número no se edita aquí. Si es otro, «Solo crear la serie» y el recorrido de siempre.
 - En cualquier otro caso (sin número, paquete, especial, parecidas que decidir, serie ya existente o
   carpeta entera) la pantalla es la de hoy.
