@@ -1,6 +1,9 @@
 # Especificación BL-INST1 — Instalar y reinstalar ZascArr sin terminal
 
 > **Estado:** **aprobada por el PO el 2026-12-09** con las propuestas D1–D9 tal como están (§11).
+> **Enmienda del 2026-12-09** (revisión de Confiraspa, antes de la primera prueba): R0 (orden de la fase
+> de comprobación), R3 (valor guardado vacío y la clave de aMule) y R6 (nunca `fetch` ni `merge`). No
+> cambia ninguna decisión: precisa cómo se cumplen R3, R6 y R8.
 > **Base:** `main` en `d99647f6`. **Origen:** integración con Confiraspa (el aprovisionador de la Pi),
 > revisada el 2026-12-09; sus ocho requisitos están en §9 con su respuesta.
 > **Principio:** sin terminal no se adivina nada y nada se cambia en silencio. Lo que no se sabe o choca
@@ -71,6 +74,23 @@ a `config.py`. `ZASCARR_ROOT` y `ZASCARR_DATA_DIR` siguen como hoy.
 
 ## 4. Reglas
 
+- **R0. Orden: primero se comprueba, después se toca.** Hoy las preguntas (`:334`) llegan **después** de
+  instalar requisitos y Docker (`:281-282`), crear `ZASCARR_ROOT` (`:289`), `proteger_configuracion`
+  (`:295`), copiar `.env.example` (`:303`) y `asegurar_credenciales` (`:313`). Con ese orden, una salida 30
+  dejaría un `.env` nuevo con contraseña. Por eso se crea una **fase de comprobación** que va justo
+  después de cargar los `scripts/_*.sh` y comprobar que se es root, y **antes** de la autoactualización
+  (`:242`) y de todo lo anterior. Esa fase:
+  - lee el `.env` (`${ZASCARR_ROOT}/.env`) **solo para leer**; si no existe, cuenta como vacío;
+  - resuelve R1 (incluidas las preguntas con terminal, que salen igual y en el mismo orden, pero ahora
+    antes de instalar Docker), R3, R4, R5 y el solapamiento (33/34);
+  - no escribe nada: ni `.env`, ni carpetas, ni usuarios, ni Git, ni Docker.
+
+  Lo que tiene efecto se queda donde está y usa lo ya resuelto: `asegurar_usuario_servicio`, los
+  `set_env_var`, la pregunta de la red (A11) y lo demás. **Excepción, el camino sin clon**
+  (`curl | sudo bash`): el código de la fase vive en el repositorio, así que antes de clonar solo se
+  comprueban las opciones (2) y el formato de `ZASCARR_REF` (31). Después se instalan Git, los requisitos
+  y Docker, se clona y se relanza: la fase corre entonces como en un clon. Quien clona por su cuenta
+  (Confiraspa) no pasa por ese camino.
 - **R1. De dónde sale cada respuesta.** Para cada variable de §3.2 menos `ZASCARR_REF`, gana la primera
   que exista y no esté vacía:
   1. la variable de entorno (sujeta a R3 si ya hay `.env`);
@@ -91,6 +111,13 @@ a `config.py`. `ZASCARR_ROOT` y `ZASCARR_DATA_DIR` siguen como hoy.
   nada distinto de hoy. Antes de comparar se quita la `/` final de las rutas. No se resuelven enlaces: el
   texto guardado es el que se monta en Compose. Lo que escribe una persona en la terminal es un cambio
   normal, como hoy.
+  - Un valor guardado **vacío** (como deja `.env.example`) o ausente **no choca**: el entorno lo rellena.
+  - `ZASCARR_DOWNLOADS_DIR` se compara con **las dos** claves que alimenta, `HOST_DOWNLOADS_DIR` y
+    `HOST_AMULE_INCOMING_DIR`, cada una si no está vacía. El aviso de 32, y el de
+    `--cambiar-configuracion`, nombra cada clave que cambia.
+  - Si en el `.env` las dos claves se separaron a mano (son distintas y ninguna está vacía) y la ruta de
+    descargas que se resuelve es la de `HOST_DOWNLOADS_DIR`, la de aMule **se conserva**. En cualquier
+    otro caso, aMule recibe la misma ruta que las descargas, como hoy.
 - **R4. Validación.** Un valor de entorno no válido (§3.2) sale con **31** antes de escribir nada. El
   idioma escrito a mano en la terminal sigue como hoy (aviso y `es`).
 - **R5. Versión fijada.** Con `ZASCARR_REF=<sha>`:
@@ -103,8 +130,10 @@ a `config.py`. `ZASCARR_ROOT` y `ZASCARR_DATA_DIR` siguen como hoy.
     (ADR 0025). El instalador no exige que sea ancestro de `main`.
 
   Sin `ZASCARR_REF`, el instalador sigue `main` como hoy.
-- **R6. Solo comprobar (`--comprobar`).** Hace las mismas comprobaciones y con los mismos códigos: root,
-  clon, R5 (sin `fetch`), R1, R3, R4, solapamiento y si las rutas existen. Después enseña el plan y sale
+- **R6. Solo comprobar (`--comprobar`).** Es la fase de R0 y nada más. Da los mismos códigos: root,
+  clon, R5, R1, R3, R4, solapamiento y si las rutas existen. **Nunca hace `fetch` ni `merge`**, con
+  `ZASCARR_REF` o sin ella: mover el código ya es escribir en el disco, y el `HEAD` tiene que ser el mismo
+  antes y después. Después enseña el plan y sale
   con **0** si una instalación real seguiría adelante. **No** instala paquetes ni Docker (dice si faltan),
   no escribe el `.env`, no crea carpetas, no genera credenciales, no levanta contenedores ni construye
   la imagen. Por eso no puede asegurar que el build, la migración o el arranque vayan a salir bien.
@@ -114,7 +143,9 @@ a `config.py`. `ZASCARR_ROOT` y `ZASCARR_DATA_DIR` siguen como hoy.
   entre paréntesis cuando no lo escribió la persona: «(de la instalación anterior)» o «(indicada al
   instalar)». Nunca se muestra una credencial.
 - **R8. Garantía A3 intacta.** Ningún camino nuevo borra, mueve ni cambia el propietario de lo que ya
-  había. Las salidas 30–35 se producen **antes** de `mkdir`, `chown`, `env_escribir` y `docker`.
+  había. En un clon, las salidas 30–35 (y la 2) se producen en la fase de R0: **antes** de
+  `instalar_requisitos_si_faltan`, `instalar_docker_si_falta`, la autoactualización, `mkdir`,
+  `proteger_configuracion`, la copia de `.env.example`, `asegurar_credenciales`, `env_escribir` y `docker`.
 
 ## 5. Códigos de salida
 
@@ -198,8 +229,9 @@ que nadie crea que se aplicó.
 ## 10. Criterios de aceptación y pruebas
 
 Las pruebas van en `tests/test_bootstrap_desatendido.py`. La lógica se aísla en un fichero nuevo,
-`scripts/_respuestas.sh` (cargado como `_rutas.sh` y `_exposicion.sh`), que se prueba en un `bash` de
-verdad, como `tests/test_exposicion_bash.py`. El orden respecto a `mkdir`/`env_escribir`/`docker` se
+`scripts/_respuestas.sh` (cargado como `_rutas.sh` y `_exposicion.sh`); la fase de R0 es una función de
+ese fichero, `fase_de_comprobacion`, que se prueba en un `bash` de
+verdad, sin root ni Docker, con un `.env` y un repositorio Git temporales, como `tests/test_exposicion_bash.py`. El orden respecto a `mkdir`/`env_escribir`/`docker` se
 comprueba sobre el texto de `bootstrap.sh`, como `tests/test_bootstrap_usuario.py`. La suite se pasa
 también con `--basetemp` en el disco raíz (§8 de `CLAUDE.md`).
 
@@ -209,14 +241,14 @@ también con `--basetemp` en el disco raíz (§8 de `CLAUDE.md`).
 | CA2 | Con terminal, el valor ofrecido es el del `.env` previo. | `test_con_terminal_ofrece_el_valor_del_env_previo` |
 | CA3 | Sin terminal, una reejecución conserva las rutas, el idioma y el usuario del `.env` (regresión de P2). | `test_reejecucion_sin_terminal_no_pisa_las_rutas_del_env` |
 | CA4 | `--no-interactivo` no lee la entrada aunque haya terminal. | `test_no_interactivo_no_lee_la_entrada` |
-| CA5 | Sin ruta y sin terminal: 30, antes de crear carpetas o escribir el `.env`. | `test_sin_ruta_sale_30` y `test_salidas_30_a_35_antes_de_tocar_el_disco` |
+| CA5 | Sin ruta y sin terminal: 30. La fase de R0 va antes de `instalar_requisitos_si_faltan`, `instalar_docker_si_falta`, la autoactualización, `proteger_configuracion`, la copia de `.env.example` y `asegurar_credenciales`; sin `.env` previo, la fase no lo crea. | `test_sin_ruta_sale_30`, `test_fase_de_comprobacion_va_antes_de_tocar_nada` y `test_fase_sin_env_no_lo_crea` |
 | CA6 | Sin terminal y sin idioma, `es`. | `test_sin_terminal_idioma_por_defecto_es` |
 | CA7 | Valor de entorno no válido: 31 (parametrizada por variable). | `test_entorno_invalido_sale_31` |
-| CA8 | Entorno distinto del `.env`: 32 y nombra la variable; igual: sigue; con `--cambiar-configuracion`: cambia y avisa. | `test_choque_con_env_sale_32`, `test_valor_igual_al_env_no_choca`, `test_cambiar_configuracion_permite_el_cambio` |
+| CA8 | Entorno distinto del `.env`: 32 y nombra la variable; igual: sigue; con `--cambiar-configuracion`: cambia y avisa. Guardado vacío: no choca. Descargas contra las dos claves; aMule separada a mano se conserva. | `test_choque_con_env_sale_32`, `test_valor_igual_al_env_no_choca`, `test_cambiar_configuracion_permite_el_cambio`, `test_valor_guardado_vacio_no_choca`, `test_descargas_choca_tambien_con_amule`, `test_amule_separada_a_mano_se_conserva` |
 | CA9 | Solapamiento sin terminal: 33 y nombra las variables. Ruta no comprobable: 34. | `test_solapamiento_sin_terminal_sale_33`, `test_ruta_no_comprobable_sale_34` |
 | CA10 | `ZASCARR_REF`: sin `fetch` ni `merge`; checkout distinto: 35; sin clon, `checkout --detach`. | `test_ref_no_toca_git_remoto`, `test_ref_distinto_del_head_sale_35`, `test_ref_en_clon_nuevo_fija_el_commit` (repo Git temporal) |
 | CA11 | BD sin contraseña en el `.env`: sale con 20. | `test_credenciales_perdidas_sale_20` |
-| CA12 | `--comprobar` no escribe nada (ni `.env`, ni carpetas, ni Docker) y da los mismos códigos. | `test_comprobar_no_escribe` y `test_comprobar_mismos_codigos` |
+| CA12 | `--comprobar` no escribe nada (ni `.env`, ni carpetas, ni Docker), no mueve el `HEAD` ni hace `fetch` (con o sin `ZASCARR_REF`) y da los mismos códigos. | `test_comprobar_no_escribe`, `test_comprobar_no_toca_git_sin_ref` y `test_comprobar_mismos_codigos` |
 | CA13 | `ZASCARR_EXPOSICION` presente: 31. | `test_exposicion_por_entorno_aun_no_se_acepta` |
 | CA14 | El resumen dice el origen y no muestra credenciales. | `test_resumen_dice_el_origen_sin_credenciales` |
 | CA15 | Con terminal y sin variables ni opciones, mismas preguntas en el mismo orden que hoy. | `test_con_terminal_sin_variables_pregunta_como_hoy` |
