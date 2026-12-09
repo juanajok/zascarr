@@ -58,6 +58,7 @@ from zascarr.services.tomo_sin_numero import (
     opciones_sin_numero,
     vincular_sin_numero,
 )
+from zascarr.services.tradicion_clara import tradicion_clara
 from zascarr.services.vinculacion_previa import numero_acreditado_de_un_archivo
 from zascarr.web.descubrir_texto import detalles_visibles
 from zascarr.web.discovery import preparar_vista_previa
@@ -296,6 +297,12 @@ async def elegir(
     firmada = verificar_token_candidata(candidata, contexto, secreto)
     if firmada is None:
         return _fragmento_error(request, MENSAJE_BUSQUEDA_CADUCADA)
+    clara = None
+    if tradicion is None:
+        # BL-UX3 R2 (D2): si la fuente y la carpeta dejan clara la tradición, se aplica (visible y cambiable en la vista previa).
+        clara = tradicion_clara(firmada.tradicion, firmada.procedencia, tradiciones_de_la_carpeta(clave))
+        if clara is not None:
+            tradicion = ComicTradition(clara.valor)
     if tradicion is None:
         # La tradición se pide en el paso de confirmación, no en la tarjeta de resultados.
         return _sin_cache(templates.TemplateResponse(request, "_asistente_tradicion.html", {
@@ -316,7 +323,8 @@ async def elegir(
         "tradition": tradicion.value, "consulta": consulta,
         "eleccion_fuente": _NOMBRE_FUENTE.get(firmada.fuente, firmada.fuente), "eleccion_titulo": firmada.titulo,
         "eleccion_anio": firmada.anio, "eleccion_tradicion": _TRADICION_LABEL[tradicion],
-        "eleccion_sugerida": _etiqueta_de_tradicion(firmada.tradicion) if firmada.tradicion else None}))
+        "eleccion_sugerida": None if clara else (_etiqueta_de_tradicion(firmada.tradicion) if firmada.tradicion else None),
+        "tradicion_clara": None if clara is None else {"motivo": clara.motivo, "carpeta": clave.split("/", 1)[0]}}))
 
 
 # ── U19: volver sin perder la elección (ficha §6.4) ──────────────────────────────────────────────
