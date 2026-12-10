@@ -567,6 +567,11 @@ Concreta §8. No cambia lo aprobado en §8 ni en D7: la ruta, el coste, el cerro
 - **El evaluador no construye mensajes ni llama al proveedor.** La prueba I39 se amplía a `scripts/`: ningún módulo de `scripts/` importa ni toca `ia_proveedor.llamar`, `ia_coste.llamar_con_reserva` ni `ia_mensaje.construir_mensaje`, tampoco con un alias.
 - **Única escritura** en la base: `ia_gasto`. La prueba I26 lo comprueba con Postgres real, anotando cada `INSERT`, `UPDATE` o `DELETE` que se ejecuta durante la evaluación.
 
+**Casos cuya carpeta no usa el agente** (§8, «Diferencia declarada»; concretado el 2026-12-10, porque la pieza G se fusionó sin ello).
+- Al evaluar, el expediente guarda en `casos_sin_carpeta` los casos de la muestra con carpeta que `carpeta_utilizable` rechaza con los valores de esa instalación en ese momento. Son identificadores de caso, nunca nombres.
+- El informe publica `carpeta_no_usada`: `casos` (cuántos) y, para `afectados` y `resto` por separado, `n`, `boton`, `agente` y `mejora_pp` (las mismas cifras que el total). Un grupo sin casos va como `null`. Si el expediente no tiene la lista, `carpeta_no_usada` es `null`.
+- **El veredicto no cambia:** sigue calculado sobre toda la muestra, como fija BL-IA02. El desglose es para leer la comparación.
+
 **Pruebas de esta pieza:** I25, I26 e I29 de §9; la ampliación de I39 a `scripts/` y a los alias; y `test_g0b_agente_para_con_75_y_no_guarda_si_el_tope_de_la_ejecucion_no_deja_reservar` e I33 en G (`test_g0b_agente_para_con_75_si_un_real_supera_la_reserva`).
 
 ## 9. Pruebas
