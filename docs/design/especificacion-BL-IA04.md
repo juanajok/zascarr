@@ -1,7 +1,8 @@
 # BL-IA04: usar la cuota del plan de ChatGPT en «Investigar con IA»
 
 - Estado: **propuesta** · 2026-12-10. SecOps: **apta con condiciones** (sobre `e2f7fe0e`); S1–S9 incorporadas
-  (§5), pendiente de que revise esta versión. Pendiente de las decisiones del PO (§2).
+  (§5) y **apta** sobre `2a21f803`. El PO **aprobó D1–D4** (a, enmienda, fichero aparte, stdlib) el
+  2026-12-10. Pendiente la puerta V0 (§3).
 - Marco: [ADR 0031](../adr/0031-asistente-ia-opcional.md) (puntos 3, 4 y 11), [BL-IA03](especificacion-BL-IA03.md). Epic #1297.
 - No cambia nada para quien usa un proveedor con clave: es una segunda forma de conectar.
 
@@ -27,7 +28,7 @@ La puerta V0 (§3) resuelve lo que afecta a si funciona.
 
 No se usan las direcciones internas de `chatgpt.com` ni la sesión de Codex o del navegador (ADR 0031, punto 3).
 
-## 2. Decisiones del PO
+## 2. Decisiones del PO (aprobadas el 2026-12-10, las propuestas)
 
 - **D1. Inicio de sesión desde la Pi.** OpenAI devuelve la respuesta a `http://127.0.0.1:<puerto>`, es
   decir, a la máquina del navegador, no a la Pi.
@@ -49,7 +50,8 @@ No se usan las direcciones internas de `chatgpt.com` ni la sesión de Codex o de
 
 ## 3. Puerta V0: prueba manual antes de programar
 
-Un script de la stdlib, `scripts/medicion/probar_siwc.py`, que se ejecuta en el portátil del PO:
+Un script de la stdlib, `scripts/medicion/probar_siwc.py` (pruebas en `tests/test_probar_siwc.py`), que
+el PO ejecuta en una máquina distinta de la del navegador (p. ej. la Pi):
 
 1. Genera el enlace de alta (`client_id=dynamic_agent_client`, PKCE) y pide la dirección pegada.
 2. Canjea el código, lista los modelos y hace **una** petición a `/v1/responses` con un texto inventado.
