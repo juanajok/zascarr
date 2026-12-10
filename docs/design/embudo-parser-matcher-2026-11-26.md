@@ -89,7 +89,7 @@ sigue teniendo que salir del nombre.
 
 ### F3. La cohorte borra el número real (83 archivos)
 
-`NN Catwoman.cbr`, `NN Dreadstar (Epic Comics)(…)`. En carpetas donde el prefijo varía,
+`NN Catwoman.cbr`, `NN Brumalia (Epic Comics)(…)`. En carpetas donde el prefijo varía,
 `detectar_ordenes_de_lectura` lo trata como orden de lectura y lo quita; como no queda otro número, el
 parser se queda **sin número**. En los 83 casos en que el nombre empieza por el número del vínculo,
 la cohorte estaba aplicada en los 83. Regla candidata: no quitar el prefijo si es el único número
@@ -137,7 +137,7 @@ F3 y F4 se precisaron con un prototipo sobre esta misma foto y se especificaron 
 
 - Sobre los 278 archivos con cohorte aplicada, en **ninguno** la cohorte acierta donde el parser solo
   falla. Quitarla cuando el prefijo es el único número, y dejar de contar el volumen como «otro
-  número», da **+74 coincidencias con el vínculo y 0 pérdidas**. Dreadstar no cambia.
+  número», da **+74 coincidencias con el vínculo y 0 pérdidas**. Brumalia no cambia.
 - La regla del año de 4 cifras (`The Spirit of 2000`) se descarta: rompe `AIDP 1946/1947/1948`.
 - Los 8 `Superman Vol2 Especial N` son un **falso positivo latente**: solo los frena el empate de F1.
   Con el catálogo arreglado, el matcher buscaría la grapa #N, y el catálogo los guarda como `E1…E8`.

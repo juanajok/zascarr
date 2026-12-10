@@ -224,12 +224,12 @@ class TestVistaPrevia:
         assert "con 1 archivo más, que no cambian" in con_otro and "sin archivo" not in con_otro and "números que te faltan" not in con_otro
 
     async def test_la_ruta_que_se_ve_es_la_real_del_host_y_no_la_del_contenedor(self, ent, monkeypatch):
-        # Caso real (Pi, 2026-10-21): la vista previa decía /media/library/…, la del contenedor; la persona tiene /media/WDElements/Tebeos.
+        # Caso real (Pi, 2026-10-21): la vista previa decía /media/library/…, la del contenedor; la persona tiene /media/disco/Tebeos.
         from zascarr.utils import ruta_visible as modulo
-        monkeypatch.setattr(modulo, "get_settings", lambda: SimpleNamespace(library_path=ent.lib, host_library_dir="/media/WDElements/Tebeos"))
+        monkeypatch.setattr(modulo, "get_settings", lambda: SimpleNamespace(library_path=ent.lib, host_library_dir="/media/disco/Tebeos"))
         serie, ids = await vinculado(ent, F1)
         v = visible((await get(ruta(serie, ids[F1]), headers=HX)).text)
-        assert "/media/WDElements/Tebeos/Comics/Flash (1987)/" + F1 in v and str(ent.lib) not in v
+        assert "/media/disco/Tebeos/Comics/Flash (1987)/" + F1 in v and str(ent.lib) not in v
 
     async def test_sin_host_la_ruta_se_ve_como_esta_guardada(self, ent, monkeypatch):
         from zascarr.utils import ruta_visible as modulo
@@ -497,3 +497,70 @@ class TestLenguajeLlano:
         serie, ids = await vinculado(ent, F1)
         t = (await post(ruta(serie, ids[F1]), {"token": await token_desv(ids[F1])}, headers=HX)).text
         assert t.count('href="/ui/pendientes"') == 1 and "/ui/pendientes/carpetas" not in t
+
+
+# ── BL-DESV1: publicación sin número (ADR 0016), como la deja BL-UX2 ────────────────────────────
+
+async def sin_numero(ent, *, numero=None, titulo="Alfa"):
+    """Un archivo vinculado a una publicación sin número (`issue_number` NULL o vacío) con título opcional."""
+    from tests.test_desvinculacion_pg import vinculado_sin_procedencia
+
+    serie, iid, ids = await vinculado_sin_procedencia(ent, F1, numero=numero)
+    async with ent.banco.fabrica() as s:
+        await s.execute(text("UPDATE issues SET title = :t WHERE id = :i"), {"t": titulo, "i": iid})
+        await s.commit()
+    return serie, iid, ids[F1]
+
+
+class TestSinNumero:
+
+    async def test_desvincular_sin_numero_no_pinta_none(self, ent):
+        serie, _, fid = await sin_numero(ent)
+        v = visible((await get(ruta(serie, fid), headers=HX)).text)
+        assert "None" not in v and "#None" not in v and "# " not in v
+        assert "La publicación sin número «Alfa» se queda en la serie, pero sin archivo." in v
+
+    async def test_desvincular_sin_numero_no_promete_aparecer_entre_los_que_faltan(self, ent):
+        serie, _, fid = await sin_numero(ent)
+        v = visible((await get(ruta(serie, fid), headers=HX)).text)
+        assert "números que te faltan" not in v
+
+    async def test_desvincular_sin_numero_y_sin_titulo_no_deja_comillas_vacias(self, ent):
+        serie, _, fid = await sin_numero(ent, titulo=None)
+        v = visible((await get(ruta(serie, fid), headers=HX)).text)
+        assert "La publicación sin número se queda en la serie, pero sin archivo." in v
+        assert "«»" not in v and "None" not in v
+
+    async def test_desvincular_sin_numero_con_otro_archivo_dice_cuantos_quedan(self, ent):
+        serie, iid, fid = await sin_numero(ent)
+        async with ent.banco.fabrica() as s:
+            await s.execute(text("INSERT INTO files (id, issue_id, file_path, file_name, file_format) VALUES (:i, :n, '/otro.cbz', 'otro.cbz', 'cbz')"),
+                            {"i": uuid4(), "n": iid})
+            await s.commit()
+        v = visible((await get(ruta(serie, fid), headers=HX)).text)
+        assert "La publicación sin número «Alfa» se queda en la serie con 1 archivo más, que no cambian." in v
+        assert "None" not in v
+
+    async def test_desvincular_numero_vacio_se_trata_como_sin_numero(self, ent):
+        serie, _, fid = await sin_numero(ent, numero="  ")
+        v = visible((await get(ruta(serie, fid), headers=HX)).text)
+        assert "La publicación sin número «Alfa» se queda en la serie, pero sin archivo." in v
+        assert "# " not in v and "números que te faltan" not in v
+
+    async def test_desvincular_sin_numero_vinculado_a_dice_sin_numero(self, ent):
+        serie, _, fid = await sin_numero(ent)
+        v = visible((await get(ruta(serie, fid), headers=HX)).text)
+        assert re.search(r"Vinculado a .+ · Sin número · «Alfa»", v), v
+
+    async def test_desvincular_sin_numero_lecturas_y_deseos_hablan_de_la_publicacion(self, ent):
+        serie, iid, fid = await sin_numero(ent)
+        async with ent.banco.fabrica() as s:
+            await s.execute(text("INSERT INTO reading_progress (id, issue_id, status, current_page) VALUES (:i, :n, 'reading', 3)"),
+                            {"i": uuid4(), "n": iid})
+            await s.execute(text("INSERT INTO wishlist (id, issue_id, status, priority) VALUES (:i, :n, 'wanted', 5)"),
+                            {"i": uuid4(), "n": iid})
+            await s.commit()
+        v = visible((await get(ruta(serie, fid), headers=HX)).text)
+        assert "Tu progreso de lectura de esta publicación se conserva." in v
+        assert "de esta publicación; 1 sigue abierto: si la publicación se queda sin archivo" in v
+        assert "de este número" not in v and "si el número se queda" not in v

@@ -46,7 +46,7 @@ class SerieCatalogo:
 async def investigar(entrada: EntradaInvestigacion, *, contexto: ContextoIA) -> Resultado
 ```
 
-- **No hay campo** para ruta, `notes`, `ScanInformation`, `candidates` en bruto, `match_score` ni identificadores de archivo: el tipo no los admite. En producción, `entrada_desde_pendiente(db, file_id)` construye la entrada. En G0-b, `entrada_desde_foto(foto)` hace lo mismo desde la foto congelada (§8).
+- **No hay campo** para ruta, `notes`, `ScanInformation`, `candidates` en bruto, `match_score` ni identificadores de archivo: el tipo no los admite. En producción, `entrada_desde_pendiente(db, file_id, tarea)` construye la entrada (§6.7). En G0-b, `entrada_desde_foto(foto)` hace lo mismo desde la foto congelada (§8).
 - `ContextoIA` agrupa lo que el servicio necesita del entorno, con implementaciones de producción y dobles de prueba: ajustes de IA, cliente del proveedor, `buscar_en`, libro de coste, cerrojo y reloj.
 - `Resultado`:
   - `edicion`: `catalogo:<id>`, `<fuente>:<id>` (alta) o `None`;
@@ -178,7 +178,7 @@ Una consulta de la búsqueda del código es **«derivada de la carpeta»** si su
   - los valores de `SECRET_FIELDS`.
 - `sanear_campo(texto, tope, valores) -> str | None`:
   - Normaliza a NFC.
-  - Cambia por un espacio los **tabuladores y los saltos de línea**. **Quita sin espacio** el resto de caracteres de control y los bidireccionales; así «WDE\x00lements» se convierte en «WDElements» y se detecta (H5).
+  - Cambia por un espacio los **tabuladores y los saltos de línea**. **Quita sin espacio** el resto de caracteres de control y los bidireccionales; así «WDE\x00lements» se convierte en «disco» y se detecta (H5).
   - Quita URL e IP literales, también cuando a la IPv4 le siguen un punto o una extensión, como en «192.168.1.10.cbz» (H1).
   - Quita los valores de la instalación sin distinguir mayúsculas y **por palabra completa**. El guion bajo `_` **separa palabras**, como el espacio (H2).
   - Si, comparando en **NFKC sin mayúsculas**, el resultado todavía contiene un valor de la instalación (por ejemplo, escrito con caracteres de ancho completo), el campo se **omite**. El texto que se envía no se convierte a NFKC (observación (a)).
@@ -325,6 +325,7 @@ Una ficha recuperada pero **recortada** por el tope de 32 KiB no se envió, y ci
 | `presupuesto_agotado` | El modelo pide más consultas en la segunda llamada |
 | `tiempo_agotado` | Vence el plazo de 120 s |
 | `cancelada` | La persona cancela la investigación |
+| `gasto_no_apuntado` | El proveedor respondió, pero el ajuste del coste no se pudo apuntar (§7.1) |
 | `mensaje_demasiado_grande` | El mensaje no cabe en 32 KiB tras recortar |
 | `presupuesto_mensual` | No hay presupuesto mensual para reservar la llamada |
 | `proveedor_no_responde` | El proveedor no contesta |
@@ -335,6 +336,96 @@ Una ficha recuperada pero **recortada** por el tope de 32 KiB no se envió, y ci
 ### 6.6 Cancelación y resultados parciales
 
 `cancelar(investigacion_id)` cancela la tarea: no se hacen más llamadas ni consultas, se registra lo ya consultado y se devuelve `parcial`, con las pistas disponibles y las fuentes o consultas que quedaron `sin_comprobar`. Una llamada cancelada a mitad conserva su reserva de coste (§7).
+
+### 6.7 Interfaz de la pieza F (aprobada por el PO sobre `bf02c983` el 2026-12-09)
+
+Concreta §2 y §6.1–§6.6 para escribir las pruebas. No cambia lo ya aprobado: los topes, el recorrido, la lista cerrada y la salida del modelo siguen como están arriba.
+
+#### 6.7.1 `entrada_desde_pendiente(db, file_id, tarea) -> EntradaInvestigacion`
+
+Vive en `services/investigar_pendiente.py`. Es solo lectura y no hace red.
+
+- **Pendiente.** Lee el `File` con `ReviewService._condiciones_pendientes()`, el mismo filtro de «Por revisar». Si no existe o ya no es pendiente (asignado o ignorado), lanza `PendienteNoDisponibleError`, sin ruta ni nombre en el mensaje.
+- **Tarea.** La recibe de quien llama (decisión F1). Si no es una de las tres de §2, lanza `TareaNoValidaError`, la de la pieza D. En producción la elegirá la pantalla, en su propia historia. La clasificación de G0-b (`medir_ambiguedad_cola.clasificar`) vive en `scripts/` y no entra en el paquete.
+- **`nombre`**: `File.file_name`, como la foto de G0-b. El saneado lo hace el constructor del mensaje (`nombre_final`).
+- **`carpeta`** (observación (c) de SecOps sobre `9c7a5415`): `PurePosixPath(File.file_path).parent.name`.
+  - Es **solo el nombre del directorio que contiene el archivo**, exactamente como la foto de G0-b (`scripts/medicion/g0b.py:401`).
+  - Nunca es la ruta, ni absoluta ni relativa a una raíz, ni un componente superior.
+  - Un nombre vacío se convierte en `None`.
+- **`analisis`**: `importer.parsear_nombre(Path(File.file_path), None)`, la misma llamada que la foto: título, número, año y volumen.
+- **`catalogo`**, con la misma construcción que `_foto_de_caso` de G0-b:
+  - entran las series de `metadata["candidates"]` que siguen existiendo, más las series cuyo `normalize_title(title)` coincide con el del título analizado;
+  - cada serie lleva sus `numeros` (los `issue_number` registrados) y sus `ids_externos` (`comic_vine_id`, `anilist_id`, `tebeosfera_slug` y `gcd_id`, sin los vacíos);
+  - van ordenadas por `edicion`.
+- **Lo que no lee:** la ruta completa (salvo para obtener la carpeta y el análisis), `notes`, `ScanInformation`, `match_score` ni `review_motivo`. El tipo tampoco los admite (§2).
+- **Equivalencia con G0-b:** la prueba I36 construye un mismo pendiente por las dos vías: `entrada_desde_pendiente` y `entrada_desde_foto(_foto_de_caso(...))`. Las dos entradas tienen que ser iguales campo a campo, carpeta incluida.
+
+#### 6.7.2 Dónde se usa la carpeta inmediata
+
+La carpeta **solo** sirve para buscar en las fuentes durante la búsqueda inicial del código. Fuera de ahí no se usa.
+
+| Uso | ¿Se permite? |
+|---|---|
+| Variante `carpeta` de `boton_variantes.variantes(titulo, carpeta)` en la **búsqueda inicial del código** (paso 3 de §6.1), dentro de los `K = 4` pares y solo en las fuentes activas, a través de `buscar_en` | **Sí.** Es la única salida de la carpeta fuera del proceso (0032 §3.1) |
+| `deriva_de_la_carpeta`, para quitar del mensaje esas consultas y su texto (§4.3) | **Sí**, como filtro |
+| El mensaje al proveedor, en cualquier campo (§4.2) | No |
+| Las consultas del modelo (paso 6): el código no le añade la carpeta ni la usa para completarlas | No |
+| Cualquier búsqueda después de la inicial: tras el paso 3, ninguna consulta del código vuelve a usar la carpeta | No |
+| Las pistas de compatibilidad (`anio`, `volumen`) y la regla de no llamar al modelo (paso 4): salen solo del nombre analizado, como en G0-b | No |
+| Los logs, que no llevan textos de consulta, ni de la carpeta ni de ninguna otra | No |
+| `Resultado.consultas`: la consulta de la carpeta aparece con `origen = codigo`, solo para la pantalla local | Sí, en local |
+
+**Carpeta no utilizable** (decisión F2). Si la carpeta contiene un valor de la instalación (`ia_saneado.contiene_valor_de_la_instalacion`) o `parece_ruta`, **no se usa en ninguna búsqueda**: se omite la variante `carpeta`. Pasa, por ejemplo, con un archivo suelto directamente en la raíz «Tebeos».
+
+El filtro lo aplica `investigar`, no `entrada_desde_pendiente`. Así la vía de producción y la de G0-b se comportan igual. Es una diferencia declarada frente al botón de BL-IA02, que no filtra; G0-b la mide como el resto.
+
+#### 6.7.3 Liquidación con las tarifas de la reserva (observación (a) de SecOps sobre `9aae3108`)
+
+- `investigar` toma **una instantánea de los ajustes de IA al empezar** (`ContextoIA.ajustes`, inmutable): modo, tarifas, presupuesto, modelo y dirección. Usa esa misma instantánea en las dos llamadas de la investigación (decisión F3).
+- Cada llamada pasa por `ia_coste.llamar_con_reserva`. **La liquidación usa las tarifas fijadas al reservar** (`Estimacion.tarifa_entrada` y `Estimacion.tarifa_salida`), aunque Ajustes cambie entre la reserva y la respuesta, o entre la primera y la segunda llamada.
+- Un cambio de tarifas en Ajustes solo afecta a las investigaciones **que empiecen después**.
+- **El cliente comprueba los ajustes vigentes justo antes de cada envío** (condición del PO al aprobar F3). `llamar_con_reserva(…, vigentes=…)` pasa a `ia_proveedor.llamar` los ajustes **vigentes** (`get_settings()` en producción), además de la instantánea. Dentro de su semáforo, antes de resolver el nombre, el cliente exige dos cosas:
+  - `ia_configurada(vigentes)`; si no, lanza `ErrorProveedor("no_configurada")`;
+  - que la dirección, su clase, la clave y el modelo vigentes sean **los mismos** que los de la instantánea; si no, lanza `ErrorProveedor("ajustes_cambiados")` y no envía nada.
+- La reserva de esa llamada **se queda entera**: falla cerrado, como cualquier llamada que no llega a término (§7.1, paso 6). Para no reservar en balde, `investigar` también hace esa misma comprobación **antes** de reservar.
+
+#### 6.7.4 bis Concreciones del recorrido
+
+- **Cancelar:** `investigar(entrada, *, contexto, investigacion_id=None)`. Quien llama puede fijar el identificador, con `nuevo_investigacion_id()`, para cancelar después con `cancelar(investigacion_id) -> bool`.
+- **Mapa de referencias:** se guarda al terminar la investigación con las referencias **enviadas** de sus mensajes y caduca **15 minutos después de crearse** (D4). `resolver_referencia(investigacion_id, ref)` lanza `ReferenciaNoValidaError` si la referencia no está o ya ha caducado.
+- **Errores y su resultado:**
+
+| Lo que pasa | `estado` | `motivo` |
+|---|---|---|
+| La IA está apagada (instantánea o vigentes) | `no_disponible` antes de buscar, `parcial` después | `ia_apagada` |
+| Falta configuración, o esta cambia a mitad (`no_configurada`, `ajustes_cambiados`, `CosteNoCalculableError`) | ídem | `sin_configurar` |
+| `PresupuestoAgotadoError`, también si la función está detenida | `no_disponible` en la primera llamada, `parcial` en la segunda | `presupuesto_mensual` |
+| Cualquier otro `ErrorProveedor` | `parcial` | `proveedor_no_responde` |
+| `GastoNoApuntadoError` (§7.1) | `parcial` | `gasto_no_apuntado` (nuevo en §6.5) |
+| `MensajeDemasiadoGrandeError` | `parcial` | `mensaje_demasiado_grande` |
+
+- **Búsqueda inicial:** reutiliza `boton_variantes.encontrar_edicion(titulo, anio, carpeta_utilizable, fuentes, …, presupuesto=K)`, la misma regla de parada que el botón. Las fichas se recogen al paso.
+- **Logs:** un único `ia.investigacion` por investigación, con `estado`, `motivo`, `llamadas`, `pares` y `coste_reservado`. Nunca lleva textos.
+
+#### 6.7.4 Única ruta hacia el proveedor (observación (b) de SecOps sobre `9aae3108`)
+
+- `investigar_pendiente.py` llama al proveedor **solo** a través de `ia_coste.llamar_con_reserva(cuerpo, settings=…, libro=contexto.libro, llamar=contexto.llamar)`. `contexto.llamar` es el cliente de la pieza B (`ia_proveedor.llamar`) o su doble de prueba, y no se invoca en ningún otro sitio.
+- **Prueba estática** (I39, parte estática): recorre con `ast` todos los módulos de `src/zascarr/`. Falla si alguno que no sea `services/ia_proveedor.py` o `services/ia_coste.py` cumple una de estas condiciones:
+  - importa `llamar` de `ia_proveedor` o hace referencia a `ia_proveedor.llamar`;
+  - en `investigar_pendiente.py`, usa `contexto.llamar` (o cualquier atributo `.llamar`) de otra forma que como argumento `llamar=` de `llamar_con_reserva`.
+- **Prueba dinámica** (I39, parte dinámica): con un proveedor y un libro espía, cada llamada al proveedor va precedida de **su** `reservar`, en todos los recorridos (una llamada, dos llamadas, cancelación y plazo vencido).
+- La cobertura de `scripts/medicion/g0b.py` se añade a esta misma prueba **en la pieza G**, cuando G llame a `investigar`.
+
+#### 6.7.5 Pruebas nuevas de la pieza F
+
+Se suman a I2–I7, I10, I11, I14–I18 e I30 (§9):
+
+| # | Prueba | Criterio |
+|---|---|---|
+| I36 | `test_entrada_desde_pendiente_da_la_carpeta_inmediata_igual_que_la_foto_de_g0b`: archivo en `raiz/A/B/x.cbz` → `carpeta == "B"`; misma entrada por las dos vías; pendiente asignado o ignorado → `PendienteNoDisponibleError` | §6.7.1 |
+| I37 | `test_carpeta_solo_en_la_busqueda_inicial_del_codigo`: la carpeta no aparece en el mensaje, en las consultas del modelo, en una búsqueda posterior, en las pistas ni en los logs; con un valor de la instalación se omite la variante | §6.7.2 |
+| I38 | `test_liquidacion_usa_las_tarifas_de_la_reserva_aunque_cambien_en_ajustes`: Ajustes cambia las tarifas a mitad de la llamada y entre la primera y la segunda; el ajuste en `ia_gasto` sale con las de la reserva | §6.7.3 |
+| I39 | `test_solo_llamar_con_reserva_llama_al_proveedor`: parte estática (`ast` sobre `src/zascarr/`) y parte dinámica (cada llamada precedida de su reserva) | §6.7.4 |
 
 ## 7. Coste (pieza E)
 
@@ -425,7 +516,7 @@ La fecha es la del mes siguiente, con el nombre del mes en español. Un fallo al
 
 ## 8. G0-b por la misma ruta (pieza G; S1)
 
-- `evaluar --tarea T --estrategia agente` deja de salir con el código 69 cuando se cumplen dos cosas: la IA está **activada y configurada en Ajustes** de esa instalación y el **cerrojo** está libre. Si no, sigue saliendo con 69 y un mensaje claro.
+- `evaluar --tarea T --estrategia agente` exige que la IA esté **activada y configurada en Ajustes** de esa instalación; si no, sale con **69** y un mensaje claro, antes del primer caso. Si el **cerrojo** está ocupado o la evaluación se interrumpe por presupuesto, sale con **75** (§8.1).
 - Por cada caso: `entrada_desde_foto(foto)` → `investigar(entrada, contexto=contexto_produccion)` → `Propuesta(edicion, numero, motivo)` → registro de consultas, como hace el botón.
   - **El evaluador no construye mensajes ni llama al proveedor**.
   - `entrada_desde_foto` solo copia los campos de `EntradaInvestigacion`. La foto completa (ruta, `notes`, `candidates`…) **no** llega al servicio.
@@ -437,7 +528,46 @@ La fecha es la del mes siguiente, con el nombre del mes en español. Un fallo al
 - **Recorrido secuencial.** Una ejecución evalúa **una tarea sellada**, caso tras caso y **nunca en paralelo**. Cada caso pasa por el mismo **cerrojo** de §6.1, la misma **activación** de Ajustes, el mismo **saneado** y constructor del mensaje, el mismo **cliente** y la misma **reserva**. Si el cerrojo está ocupado (otra investigación en la instalación), la ejecución **se detiene** con el código 75: el caso no se anota como abstención, porque eso falsearía la medida.
 - Registro local, como en BL-IA02 §4.3, con además: llamadas, coste reservado y el motivo del agente. Nunca guarda el texto enviado ni la respuesta. El informe publica el **gasto total reservado** de cada ejecución.
 - **Cortesía entre procesos** (R7, riesgo declarado por decisión del PO): la cortesía compartida es **por proceso** (CLAUDE.md §4). La evaluación lleva la suya por fuente, en su propio proceso, y no se coordina con la de la app. En el peor caso, si la app consulta la misma fuente a la vez, el espaciado efectivo hacia esa fuente baja a la mitad. Se acepta porque la evaluación es secuencial, acotada a ≤ 6 pares por caso y autorizada ejecución a ejecución. No se pausa la app.
+- **Diferencia declarada al interpretar G0-b** (F2): el agente no busca con una carpeta que contenga un valor de la instalación, como un archivo suelto en la raíz; el botón sí. El informe de G0-b cuenta cuántos casos de cada tarea están afectados y los lee aparte al comparar.
 - **Duración:** 272 casos × ≤ 120 s, es decir, **≤ 9 h** en el peor caso. Se ejecuta por tareas, ya selladas, y con autorización aparte para cada ejecución en la Pi.
+
+### 8.1 Interfaz de la pieza G (2026-12-10; **aprobada por el PO** para el piloto de G0-b)
+
+Concreta §8. No cambia lo aprobado en §8 ni en D7: la ruta, el coste, el cerrojo y los códigos de salida siguen como están arriba.
+
+**Orden.** `g0b.py evaluar --expediente E --tarea T --estrategia agente --tope-eur X [--salida S]`.
+- `--tope-eur` es **obligatorio** con `agente`: un decimal mayor que 0 y como mucho `ia_ajustes.TOPE_EUR`. Si falta o no es válido, el código de salida es 64 y no se lee nada.
+- **Antes del primer caso**, se cargan los ajustes de la instalación (`RuntimeSetting`, en solo lectura). Si `ia_configurada` no se cumple, la salida es **69** con el mensaje «La IA no está activada o le falta configuración en Ajustes».
+
+**Recorrido** (`evaluar_agente(expediente, tarea, *, tope_eur, crear_contexto, recargar_ajustes)`), caso tras caso, en el orden de la muestra y nunca en paralelo:
+1. `await recargar_ajustes()`: vuelve a leer los ajustes de la base antes de **cada** caso. Así un cambio hecho en Ajustes de la app se nota en la evaluación, como pide la condición de F3.
+2. `entrada_desde_foto(foto, tarea)`.
+3. Se crea un **`ContextoIA` nuevo por investigación** (`crear_contexto()`, observación de SecOps sobre `dce2c686`). Su libro es un `LibroConTope`, que envuelve `LibroGastoPostgres` con el tope de la ejecución y lleva la cuenta acumulada de toda la ejecución.
+4. `investigar(entrada, contexto=…)`.
+5. Según el resultado:
+
+| Resultado de `investigar` o del libro | Efecto |
+|---|---|
+| `otra_investigacion_en_curso` | Para con **75**, sin anotar el caso |
+| `presupuesto_mensual` (incluida la función detenida) | Para con **75** |
+| El tope de la ejecución no deja reservar | Para con **75** |
+| Un ajuste con real mayor que la reserva (I33) | Para con **75** al terminar ese caso |
+| `gasto_no_apuntado`, `ia_apagada` o `sin_configurar` a mitad | Para con **75** |
+| Cualquier otro resultado | `Propuesta(edicion, numero, motivo)` y se sigue |
+
+- Al parar con 75 **no se guarda** ninguna propuesta de la tarea, porque una tarea se evalúa entera, y el expediente no cambia. El consumo ya apuntado **se conserva** en `ia_gasto`.
+- **`--tope-eur` solo limita el gasto en pago por uso** (`ia_modo_coste = por_uso`). En **cuota fija** cada reserva es de 0 € y el único límite efectivo es el **mensual de peticiones** de Ajustes.
+- **Piloto** (decisión del PO): la primera ejecución es la tarea **`elegir_edicion`**, que ya tiene la anotación sellada y el resultado del botón. Sigue necesitando autorización aparte.
+- **`LibroConTope.reservar`** comprueba primero el tope de la ejecución: `acumulado + estimacion.eur ≤ tope`. Si no cabe, devuelve `None` sin tocar la base y marca `tope_superado`. Si cabe, delega en el libro mensual. **`ajustar`** suma al acumulado la diferencia (real − reservado) y marca `excedida` si el real supera lo reservado.
+- **Registro**, con lo mismo que BL-IA02 §4.3 y además:
+  - por consulta, `origen`;
+  - por caso, `llamadas`, `coste_reservado` y `motivo`.
+  - Nunca guarda textos de consulta, del mensaje ni de la respuesta.
+  - El expediente guarda `gasto[agente]` = gasto total reservado de la ejecución, como texto decimal, y el informe lo publica.
+- **El evaluador no construye mensajes ni llama al proveedor.** La prueba I39 se amplía a `scripts/`: ningún módulo de `scripts/` importa ni toca `ia_proveedor.llamar`, `ia_coste.llamar_con_reserva` ni `ia_mensaje.construir_mensaje`, tampoco con un alias.
+- **Única escritura** en la base: `ia_gasto`. La prueba I26 lo comprueba con Postgres real, anotando cada `INSERT`, `UPDATE` o `DELETE` que se ejecuta durante la evaluación.
+
+**Pruebas de esta pieza:** I25, I26 e I29 de §9; la ampliación de I39 a `scripts/` y a los alias; y `test_g0b_agente_para_con_75_y_no_guarda_si_el_tope_de_la_ejecucion_no_deja_reservar` e I33 en G (`test_g0b_agente_para_con_75_si_un_real_supera_la_reserva`).
 
 ## 9. Pruebas
 
@@ -483,6 +613,26 @@ Las 11 pruebas mínimas de 0032 §7 (I1–I11), con su número entre paréntesis
 
 Todas usan un **proveedor simulado** (`httpx.MockTransport` o un servidor TLS local en la prueba I19). **Ninguna prueba ni la CI envía nada a un proveedor real.**
 
+### 9.1 Prueba con un servidor TLS local (antes de G0-b en la Pi; pedida por SecOps)
+
+I19 simula el transporte: no hay saludo TLS. Esta prueba (`tests/test_ia_proveedor_tls.py`) levanta un
+servidor TLS real en `127.0.0.1`, con una autoridad de certificación creada para la prueba, y usa el
+cliente de producción (`_cliente_por_defecto`) sin cambiar su código. Solo se sustituyen tres cosas:
+el resolutor (devuelve una dirección privada), el destino TCP (se desvía a `127.0.0.1`, porque el
+cliente rechaza el loopback) y la autoridad de confianza (se **añade** la de la prueba). Nada sale de
+la máquina.
+
+| # | Caso | Se exige |
+|---|---|---|
+| T1 | Certificado válido para el nombre configurado | Respuesta leída; SNI = nombre; `Host` = nombre:puerto; el TCP iba a la IP validada |
+| T2 | Certificado válido de **otro** nombre | `ErrorProveedor("red")`; el servidor no recibe ninguna petición ni la clave |
+| T3 | Certificado de una autoridad desconocida | Igual que T2 |
+| T4 | Certificado caducado | Igual que T2 |
+| T5 | Redirección sobre TLS | `redireccion`; una sola petición |
+| T6 | Ensayo de G0-b: `evaluar_agente` con el cliente real contra el servidor | Propuesta guardada por caso; el servidor recibe una petición por caso, con la clave y sin rutas de disco |
+
+No sustituye a la ejecución real: no prueba el DNS, el certificado ni el protocolo del proveedor concreto.
+
 ## 10. Orden de entrega (una PR por pieza con dictamen)
 
 Cada PR toca el cliente, el saneado, la lista, la validación o los topes, así que espera **su** dictamen de SecOps sobre el SHA final (0032 §7). Las de Ajustes se rigen además por CLAUDE.md §5.8.
@@ -490,7 +640,7 @@ Cada PR toca el cliente, el saneado, la lista, la validación o los topes, así 
 1. **C + D**: saneado y constructor del mensaje (I1, I9, I12, I13, I24 e I34). Sin red.
 2. **B + A**: cliente y Ajustes (I19–I23, I31, I32 e I35). Hasta aquí, nada llama al proveedor fuera de las pruebas.
 3. **E**: coste y migración (I8, I27 e I33).
-4. **F**: la investigación (I2–I7, I10, I11, I14–I18 e I30).
+4. **F**: la investigación (I2–I7, I10, I11, I14–I18, I30 e I36–I39).
 5. **G**: G0-b (I25, I26 e I29).
 
 **Primer envío real al proveedor:** solo después de la PR 5 fusionada, con la IA activada por el PO en la Pi y con autorización expresa de la ejecución de G0-b.
@@ -508,3 +658,6 @@ Cada PR toca el cliente, el saneado, la lista, la validación o los topes, así 
 | D7 | Coste en la evaluación G0-b | **Cambiada por el PO, opción (b):** la reserva de producción en `ia_gasto`, sujeta al presupuesto mensual, más un tope por ejecución que autoriza el PO. Es la única escritura autorizable de la evaluación. Aprueba el diseño, no la ejecución (§8) |
 | E1 | Cómo se recuerda «detenida hasta el mes siguiente» (§7.1) | **Aprobada por el PO (2026-12-08):** una columna `detenida` en `ia_gasto`. Sin ella, subir el presupuesto a mitad de mes reanudaría la función, y un real mayor que la reserva que aún cupiera en el tope no pararía nada |
 | E2 | El aviso de Ajustes sobre el gasto del mes va en E (§7.1) | **Aprobada por el PO (2026-12-08):** sí, en solo lectura, distinguiendo presupuesto agotado y parada por coste mayor que la reserva. Toca `web/ajustes.py` (§5.8) |
+| F1 | Quién elige la tarea en producción (§6.7.1) | **Aprobada por el PO (2026-12-09):** la recibe `entrada_desde_pendiente` de quien llama (la pantalla, en su historia). La clasificación de G0-b vive en `scripts/` y no entra en el paquete |
+| F2 | Carpeta que contiene un valor de la instalación (§6.7.2) | **Aprobada por el PO (2026-12-09):** no se usa en ninguna búsqueda; se omite la variante `carpeta`. Es una diferencia declarada frente al botón |
+| F3 | Instantánea de los ajustes (§6.7.3) | **Aprobada por el PO (2026-12-09):** una por investigación. Las dos llamadas usan las mismas tarifas, el mismo modelo y la misma dirección, y la liquidación usa las de la reserva. **Condición:** el cliente sigue comprobando, justo antes de cada envío, que la IA continúa activada y que la configuración del proveedor sigue siendo válida (§6.7.3) |

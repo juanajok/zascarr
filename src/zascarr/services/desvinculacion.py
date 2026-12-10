@@ -104,7 +104,10 @@ class ArchivoConservado(BaseModel):
 class NumeroAfectado(BaseModel):
     serie_id: str
     serie_titulo: str
+    #: `None` si es una publicación sin número (ADR 0016): `issue_number` nulo, vacío o solo espacios (BL-DESV1).
     numero: str | None
+    #: Título de la publicación (`Issue.title`); `None` si no tiene. Lo usa el texto de la publicación sin número.
+    titulo: str | None = None
     formato: str
     creado_por_la_vinculacion: bool
     se_queda_sin_archivos: bool
@@ -257,7 +260,7 @@ class DesvinculacionDeArchivo:
         issue = None
         vinculo = None
         if f.issue_id is not None:
-            issue = (await db.execute(select(Issue.id, Issue.series_id, Issue.issue_number, Issue.format)
+            issue = (await db.execute(select(Issue.id, Issue.series_id, Issue.issue_number, Issue.title, Issue.format)
                                       .where(Issue.id == f.issue_id))).first()
             serie = None if issue is None else (await db.execute(
                 select(Series.title).where(Series.id == issue.series_id))).scalar_one_or_none()
@@ -302,7 +305,9 @@ class DesvinculacionDeArchivo:
             Wishlist.issue_id == issue.id,
             Wishlist.status.notin_([WishlistStatus.IMPORTED, WishlistStatus.DOWNLOADED, WishlistStatus.RETIRADO])))).scalar_one()
         return NumeroAfectado(
-            serie_id=str(issue.series_id), serie_titulo=serie_titulo, numero=issue.issue_number, formato=issue.format.value,
+            serie_id=str(issue.series_id), serie_titulo=serie_titulo,
+            numero=(issue.issue_number or "").strip() or None, titulo=(issue.title or "").strip() or None,
+            formato=issue.format.value,
             creado_por_la_vinculacion=bool(vinculo and vinculo.get("issue_creado") is True),
             se_queda_sin_archivos=otros == 0, otros_archivos=otros, lecturas=lecturas, deseados=deseados,
             deseados_abiertos=abiertos)

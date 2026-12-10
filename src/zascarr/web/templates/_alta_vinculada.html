@@ -1,0 +1,29 @@
+{#- BL-UX3 R3: resultado de «Crear la serie y vincular el archivo». `estado`: hecho | ya | parcial. -#}
+<div class="alta-paso" role="status">
+  {% if estado == "parcial" %}
+  {{ ui.aviso("warn", "Se creó la serie «" ~ titulo ~ "», pero el archivo no se ha vinculado: " ~ motivo ~ ". Sigue en «Por revisar».") }}
+  <p>
+    <a class="btn primary" href="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion?clave=' ~ (grupo | urlencode) ~ '&series_id=' ~ series_id ~ '&archivo=' ~ archivo) }}">Revisar el vínculo de este archivo</a>
+    <a class="btn ghost sm" href="/ui/series/{{ series_id }}">Ver la ficha de la serie</a>
+  </p>
+  {% if deshacer %}
+  <form hx-post="{{ con_contexto('/ui/descubrir/deshacer') }}" hx-target="closest .alta-paso" hx-swap="outerHTML">
+    <input type="hidden" name="series_id" value="{{ deshacer.series_id }}">
+    <input type="hidden" name="operacion_id" value="{{ deshacer.operacion_id }}">
+    <div class="discovery-card-actions"><button type="submit">Deshacer la creación de la serie</button></div>
+  </form>
+  {% endif %}
+  {% elif estado == "ya" %}
+  <p><strong>Ya estaba vinculado.</strong> «{{ nombre }}» está en la serie «{{ titulo }}». No se ha movido ni renombrado nada.</p>
+  {% else %}
+  <p><strong>Hecho. Se creó la serie «{{ titulo }}» y se vinculó «{{ nombre }}»{% if numero %} como número {{ numero }}{% endif %}.</strong> No se ha movido ni renombrado nada.</p>
+  {% endif %}
+  {% if estado != "parcial" %}
+  <p>
+    <a class="btn ghost sm" href="/ui/series/{{ series_id }}">Ver la ficha de la serie</a>
+    <a class="btn ghost sm" href="/ui/series/{{ series_id }}/archivos/{{ archivo }}/deshacer">Desvincular</a>
+    <a class="btn ghost sm" href="/ui/pendientes">Volver a «Por revisar»</a>
+  </p>
+  {% endif %}
+</div>
+{%- if recontar_menu %}{{ recontar_menu | safe }}{% endif %}

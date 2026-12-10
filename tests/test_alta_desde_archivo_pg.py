@@ -30,7 +30,7 @@ from tests.test_descubrimiento_grupo_pg import (  # noqa: F401  (fixtures y ayud
 from tests.test_revision_carpetas_pg import archivo, candidatas
 from zascarr.models import ComicTradition, Issue, IssueFormat, MetadataSource
 from zascarr.services import tokens_revision as tokens
-from zascarr.services.discovery import FUENTE_FALLO_TRANSITORIO
+from zascarr.services.discovery import FUENTE_FALLO_TRANSITORIO, ProcedenciaTradicion
 from zascarr.services.tokens_revision import verificar_token_alta, verificar_token_candidata
 from zascarr.web import asistente_carpetas, discovery
 
@@ -110,8 +110,9 @@ class TestR1Boton:
         async with cliente() as c:
             r = await c.get("/ui/pendientes")
         destinos = [(p, q) for p, q in enlaces(r.text) if p == RUTA]
-        assert ({"clave": [CARPETA], "archivo": [str(con.id)]}) in [q for _, q in destinos]
-        assert ({"clave": ["Comics/Otra Cosa"], "archivo": [str(sin.id)]}) in [q for _, q in destinos]
+        # BL-UX3 R1: el botón lleva además `buscar=1` (la búsqueda empieza al abrir).
+        assert ({"clave": [CARPETA], "archivo": [str(con.id)], "buscar": ["1"]}) in [q for _, q in destinos]
+        assert ({"clave": ["Comics/Otra Cosa"], "archivo": [str(sin.id)], "buscar": ["1"]}) in [q for _, q in destinos]
 
 
 # ── R2. Abrir con alcance «un archivo» ──────────────────────────────────────────────────────────
@@ -220,7 +221,8 @@ class TestR3Candidatas:
         assert AÑADIR in t and "Ya tienes una serie" not in t and "Series que ya tienes y se parecen" not in t
 
     async def test_el_alta_desde_un_archivo_exige_elegir_la_tradicion(self, entorno):
-        id_, r = await self._buscar_flash(entorno, res(MetadataSource.COMIC_VINE, "9", "Flash", 1987))
+        # BL-UX3 R2: solo se pregunta cuando la tradición no está clara (fuente sin tradición explícita)
+        id_, r = await self._buscar_flash(entorno, res(MetadataSource.COMIC_VINE, "9", "Flash", 1987, procedencia=ProcedenciaTradicion.POR_DEFECTO))
         antes = await estado_de_la_base(entorno.banco)
         r2 = await elegir(id_, tokens_de(r.text)[0])                 # sin tradición
         assert r2.status_code == 200 and "<select" in r2.text and 'name="token"' not in r2.text     # se pide; no hay vista previa

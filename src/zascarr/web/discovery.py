@@ -13,6 +13,7 @@ reenvía el token que el servidor firmó al buscar y la tradición que elige la 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 from typing import Literal
 from urllib.parse import urlsplit
@@ -23,9 +24,10 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from zascarr.api.revision import ejecutar_vinculacion
 from zascarr.config import get_settings
 from zascarr.database import get_db
-from zascarr.models import ComicTradition, MetadataSource
+from zascarr.models import ComicTradition, File, MetadataSource
 from zascarr.services.alta_serie import (
     AltaDeSerie,
     AltaError,
@@ -47,8 +49,12 @@ from zascarr.services.tokens_revision import (
     grupo_de_un_token,
 )
 from zascarr.services.tomo_sin_numero import opciones_sin_numero
-from zascarr.services.vinculacion_previa import numero_acreditado_de_un_archivo
+from zascarr.services.vinculacion_previa import (
+    VistaPreviaDeVinculacion,
+    numero_acreditado_de_un_archivo,
+)
 from zascarr.utils.cover import cached_image_response, fetch_and_cache_cover
+from zascarr.utils.naming import parse_comic_filename
 from zascarr.web.componentes import tipo_aviso
 from zascarr.web.descubrir_texto import (
     detalles_visibles,
@@ -59,6 +65,7 @@ from zascarr.web.descubrir_texto import (
     texto_plano,
 )
 from zascarr.web.library import _TRADICION_LABEL
+from zascarr.web.pendientes import RECONTAR_MENU
 from zascarr.web.routes import crear_templates
 
 logger = structlog.get_logger()
@@ -344,7 +351,18 @@ async def preparar_vista_previa(
         "vista": vista, "campos_origen": campos,
         "tradicion": elegida.value, "tradicion_etiqueta": _TRADICION_LABEL[elegida], "tradiciones": _tradiciones(),
         "clave": clave, "archivo": archivo or "",
+        "directo": await _vincular_directo(db, vista, archivo),
     }
+
+
+async def _vincular_directo(db: AsyncSession, vista, archivo: str | None) -> dict | None:
+    """BL-UX3 R3: con UN archivo, serie nueva y número acreditado en el nombre, la vista previa ofrece crear y vincular de una vez.
+    `None` en cualquier otro caso (la pantalla es la de siempre). Solo lee."""
+    if not archivo or vista.accion != "crear" or await numero_acreditado_de_un_archivo(db, archivo) is not True:
+        return None
+    fichero = await db.get(File, UUID(archivo))
+    numero, _ = VistaPreviaDeVinculacion._numero_del_nombre(parse_comic_filename(fichero.file_name).issue_number)
+    return {"nombre": fichero.file_name, "numero": numero}
 
 
 @router.post("/revisar", response_class=HTMLResponse)
@@ -432,6 +450,56 @@ async def crear(
     return templates.TemplateResponse(request, "_alta_resultado.html", {
         "r": resultado, "grupo": grupo, "archivo": archivo_firmado or "", "acreditado": acreditado,
         "opciones": opciones})
+
+
+@router.post("/crear-y-vincular", response_class=HTMLResponse)
+async def crear_y_vincular(
+    request: Request, token: str = Form(..., min_length=1, max_length=MAX_TOKEN_ALTA),
+    db: AsyncSession = Depends(get_db),
+) -> HTMLResponse:
+    """BL-UX3 R3: crea la serie (con el token de la vista previa) y vincula SU archivo, sin moverlo ni renombrarlo.
+    Son dos operaciones seguidas, no una transacción: si falla la segunda, la serie queda creada y se dice.
+    El archivo sale del token firmado, nunca del formulario."""
+    servicio = _servicio(db)
+    if servicio is None:
+        return _fragmento_sin_clave(request)
+    secreto = get_settings().secret_key
+    grupo, archivo = grupo_de_un_token(token, secreto), archivo_de_un_token(token, secreto)
+    if not grupo or not archivo:
+        return _error(request, "Esta acción solo vale para un archivo de «Por revisar»: repite la vista previa.")
+    try:
+        resultado = await servicio.confirmar(token)
+    except ParecidasNuevasError:
+        return _error(request, "Han aparecido series parecidas desde la vista previa: revísalas y decide de nuevo.")
+    except AltaError as exc:
+        return _error(request, _texto_de(exc))
+    except Exception as exc:  # noqa: BLE001 — ver `crear`: el mismo token es idempotente
+        logger.error("descubrir.crear_y_vincular_fallo", error=type(exc).__name__)
+        return templates.TemplateResponse(request, "_alta_error.html", {"texto": MENSAJE_RESULTADO_DESCONOCIDO, "reintentar_token": token})
+    serie = resultado.serie
+    base = {"titulo": serie.titulo, "series_id": serie.series_id, "archivo": archivo, "grupo": grupo, "recontar_menu": RECONTAR_MENU,
+            "deshacer": resultado.deshacer}
+    fichero = await db.get(File, UUID(archivo))
+    if fichero is not None and fichero.issue_id is not None:
+        return templates.TemplateResponse(request, "_alta_vinculada.html", {**base, "estado": "ya", "nombre": fichero.file_name})
+    try:
+        contexto = contexto_de_alcance(grupo, archivo)
+        previa = await VistaPreviaDeVinculacion(db, secret=secreto).previsualizar(
+            contexto, UUID(str(serie.series_id)), marcados={archivo})
+        if not previa.token:
+            raise ValueError(previa.motivo_sin_token or "sin token")
+        informe = await ejecutar_vinculacion(db, previa.token)
+        nombre = fichero.file_name if fichero is not None else ""
+        numero = next((a.numero for a in previa.archivos if a.id == archivo), None)
+        return templates.TemplateResponse(request, "_alta_vinculada.html", {
+            **base, "estado": "hecho", "nombre": nombre, "numero": numero, "informe": informe})
+    except Exception as exc:  # noqa: BLE001 — la serie ya existe: se dice, con salidas
+        logger.warning("descubrir.crear_y_vincular_sin_vinculo", error=type(exc).__name__)
+        with contextlib.suppress(Exception):
+            await db.rollback()
+        motivo = exc.detail.get("mensaje") if isinstance(exc, HTTPException) and isinstance(exc.detail, dict) else None
+        return templates.TemplateResponse(request, "_alta_vinculada.html", {
+            **base, "estado": "parcial", "motivo": motivo or "no se pudo completar la revisión"})
 
 
 _MOTIVOS_DE_NO_DESHACER = {

@@ -20,7 +20,7 @@ Se prueban **copias** hechas con `cp` (solo lectura sobre el original) en un dir
 | S1 `Graphic Novels/Hard Boiled` | RAR v2.0 | 35 MB | formato antiguo |
 | S2 `Graphic Novels/Batman DK2` | RAR v4 | 20 MB | caso normal pequeño |
 | S3 `Graphic Novels/Carlos Gimenez/Paracuellos` | **RAR v5** | 67 MB | único RAR5 conocido (es una **copia** de un archivo ya registrado) |
-| S4 `Graphic Novels/Tillie Walden` | RAR v4 | 173 MB | el mayor RAR v4: prueba de memoria |
+| S4 `Graphic Novels/Ana Ruiz` | RAR v4 | 173 MB | el mayor RAR v4: prueba de memoria |
 | S5 un volumen de `Manga/One Piece/…` | por determinar (`file` + modo sólido) | por determinar | los 21 `.rar` sin inspeccionar |
 | S6 un `.cbr` ya registrado y presente en la base | por determinar | por determinar | el caso típico (1234 en el disco) |
 

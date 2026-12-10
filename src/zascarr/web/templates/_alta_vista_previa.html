@@ -7,9 +7,9 @@
   <p>Se guardará como <strong>«{{ vista.titulo }}»{% if vista.anio %} ({{ vista.anio }}){% endif %}</strong>. Tradición elegida: <strong>{{ tradicion_etiqueta }}</strong>.</p>
   {% endif %}
   {% if vista.origen == "manual" %}<p class="caption">Datos escritos por ti (origen «manual»): no viene de ninguna fuente y no se completa con nada.</p>{% endif %}
-  {% if vista.tradicion_sugerida %}<p class="caption">Procedencia de la sugerencia: {{ vista.procedencia_sugerida | etiqueta_procedencia }}. La tradición aplicada es la que elegiste.</p>{% endif %}
-  {% if clave %}<p class="caption">Parte de la carpeta «{{ clave }}». Crear la serie no vincula ningún archivo.</p>{% endif %}
-  {{ ui.aviso("info", vista.resumen) }}
+  {% if vista.tradicion_sugerida %}<p class="caption">Procedencia de la sugerencia: {{ vista.procedencia_sugerida | etiqueta_procedencia }}.{% if not tradicion_clara %} La tradición aplicada es la que elegiste.{% endif %}</p>{% endif %}
+  {% if clave %}<p class="caption">Parte de la carpeta «{{ clave }}».{% if not directo %} Crear la serie no vincula ningún archivo.{% endif %}</p>{% endif %}
+  {% if not directo %}{{ ui.aviso("info", vista.resumen) }}{% endif %}
 
   {% if vista.existente %}
   <p>En tu biblioteca: <a href="/ui/series/{{ vista.existente.series_id }}">{{ vista.existente.titulo }}{% if vista.existente.anio %} ({{ vista.existente.anio }}){% endif %}</a></p>
@@ -40,13 +40,22 @@
     <div class="discovery-card-actions"><button type="submit">Es distinta: crear otra</button></div>
   </form>
   {% else %}
+  {% if directo %}
+  {#- BL-UX3 R3: un archivo con número en el nombre y serie nueva: una sola confirmación que crea la serie y vincula el archivo. -#}
+  <p>Se creará la serie «{{ vista.titulo }}»{% if vista.anio %} ({{ vista.anio }}){% endif %} en «{{ tradicion_etiqueta }}» y se vinculará el archivo «{{ directo.nombre }}» como número {{ directo.numero }}. El archivo se queda en su sitio y conserva su nombre.</p>
+  <form hx-post="{{ con_contexto('/ui/descubrir/crear-y-vincular') }}" hx-target="closest .alta-paso" hx-swap="outerHTML" hx-disable-elt="find button">
+    <input type="hidden" name="token" value="{{ vista.token }}">
+    <div class="discovery-card-actions"><button type="submit" class="primary">Crear la serie y vincular el archivo</button></div>
+  </form>
+  <p class="caption">«Solo crear la serie» no vincula ningún archivo.</p>
+  {% endif %}
   <form hx-post="{{ con_contexto('/ui/descubrir/crear') }}" hx-target="closest .alta-paso" hx-swap="outerHTML">
     <input type="hidden" name="token" value="{{ vista.token }}">
     {% for n, v in campos_origen %}<input type="hidden" name="{{ n }}" value="{{ v }}">{% endfor %}
     {% for n, v in contexto_campos %}<input type="hidden" name="{{ n }}" value="{{ v }}">{% endfor %}
     <input type="hidden" name="tradition" value="{{ tradicion }}">
     <div class="discovery-card-actions">
-      <button type="submit" class="primary">{% if vista.accion == "crear" %}Crear serie vacía{% else %}Usar esta serie{% endif %}</button>
+      <button type="submit"{% if not directo %} class="primary"{% endif %}>{% if directo %}Solo crear la serie{% elif vista.accion == "crear" %}Crear serie vacía{% else %}Usar esta serie{% endif %}</button>
     </div>
   </form>
   {% endif %}
