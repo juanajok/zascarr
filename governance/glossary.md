@@ -34,6 +34,7 @@ Nombres y ubicación canónica únicamente: **no** se copian definiciones mientr
 | **estado de la serie** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **tebeoteca** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **biblioteca** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
+| **modos de la Biblioteca** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **Por revisar** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **revisión de la biblioteca (Duplicados)** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **actualizar la biblioteca** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |

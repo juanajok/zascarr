@@ -10,10 +10,7 @@
   <p class="subtitle">Busca por título y acota el resto desde «Filtros». <a class="enlace-resultados" href="#rejilla">Ir a los resultados</a></p>
 </header>
 
-<div class="modo-biblioteca">
-  <a class="btn sm selector-modo{% if modo != 'escaparate' %} primary{% endif %}" href="/ui/biblioteca?modo=gestion"{% if modo != 'escaparate' %} aria-current="page"{% endif %}>Gestión</a>
-  <a class="btn sm selector-modo{% if modo == 'escaparate' %} primary{% endif %}" href="/ui/biblioteca?modo=escaparate"{% if modo == 'escaparate' %} aria-current="page"{% endif %}>Escaparate</a>
-</div>
+{% include "_selector_modo.html" %}
 {% if modo == "escaparate" %}
 {% include "_biblioteca_auxiliar.html" %}
 {% include "_escaparate.html" %}

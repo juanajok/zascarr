@@ -1731,14 +1731,19 @@ progress.progress::-moz-progress-bar { background: var(--yellow); }
 .vinc-texto { margin: var(--space-1) 0; }
 .vinculacion-paginas { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: 0 0 var(--gutter); }
 .vinculacion-pendiente { display: none; font-weight: 700; }
-.vinculacion.pendiente .vinculacion-pendiente { display: block; }
-.vinculacion.pendiente .lote-listo { opacity: .35; pointer-events: none; }
+.vinculacion.pendiente .vinculacion-pendiente,
+.vinculacion:has(#vinculacion-form.htmx-request) .vinculacion-pendiente { display: block; }
+.vinculacion.pendiente .lote-listo,
+.vinculacion:has(#vinculacion-form.htmx-request) .lote-listo { visibility: hidden; }
+.vinc-interrumpida { display: none; }
+.vinculacion.pendiente .vinc-actualizando { display: none; }
+.vinculacion.pendiente .vinc-interrumpida { display: inline; }
 .vinc-acciones { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 var(--gutter); }
 .vinculacion-confirmar { margin-top: 10px; }
 .vinc-grupo ul { margin: 6px 0 0; padding-left: 20px; }
 
 /* U20: marcar/desmarcar todos y detalle plegado de las explicaciones de página */
-.vinc-borrador-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 var(--gutter); }
+.vinc-borrador-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin: var(--gutter) 0 0; }
 .vinc-borrador-guardado {
   margin: 0 0 var(--gutter);
   padding: 10px 12px;
@@ -2744,6 +2749,8 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
   .barra-orden select { max-width: 9rem; }
   .barra-vista-texto { display: none; }
   .barra-vista-opcion { width: 44px; padding: 0; }
+  /* BL-UX5: el selector de modo no tiene icono; conserva el texto y su ancho. */
+  .barra-modo .barra-vista-opcion { width: auto; padding: 0 var(--space-3); }
 }
 @media (max-width: 360px) {
   .barra-acciones { gap: var(--space-1); }
@@ -2805,6 +2812,8 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
 
 /* BL-C4 (#151): sagas en orden de lectura. */
 .arcos-lista, .arco-orden { list-style: none; margin: var(--space-3) 0; padding: 0; display: grid; gap: var(--space-2); }
+/* BL-UX5 (V5): Colecciones con su propia lista; hoy igual que la de las sagas. */
+.colecciones-lista { list-style: none; margin: var(--space-3) 0; padding: 0; display: grid; gap: var(--space-2); }
 .portada.arco-miniatura { width: 64px; flex: none; align-self: center; border: var(--border-panel) solid var(--ink); border-radius: var(--radius-panel); }
 .portada.arco-portada { width: 150px; flex: none; border: var(--border-panel) solid var(--ink); border-radius: var(--radius-panel); }
 .arco-cabecera { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: flex-start; margin-bottom: var(--space-2); }
@@ -3389,9 +3398,7 @@ body:has(.lector-escena) .skip { display: none; }
 
 
 /* #1101: modo Escaparate */
-.modo-biblioteca { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-2) 0; }
-.selector-modo { min-height: 44px; text-decoration: none; }
-.selector-modo[aria-current="page"] { text-decoration: none; }
+.barra-modo { margin: var(--space-2) 0; }
 .escaparate { display: grid; gap: var(--space-4); min-width: 0; width: 100%; max-width: 100%; }
 .escaparate-bloque { border-top: var(--border-panel) solid var(--ink); padding-top: var(--space-2); min-width: 0; width: 100%; max-width: 100%; }
 .escaparate-bloque h2 { margin: 0 0 var(--space-2); }

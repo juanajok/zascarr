@@ -229,7 +229,7 @@ async def test_g0b_reserva_en_ia_gasto_con_tope_mensual_y_por_ejecucion_y_solo_e
             escrituras.append(sentencia)
 
     reloj = lambda: datetime(2092, 5, 10, 12).astimezone()  # noqa: E731
-    ajustes = _ajustes(ia_presupuesto_mensual_eur="0.02")
+    ajustes = _ajustes(ia_presupuesto_mensual_eur="0.2")
 
     def crear():
         ctx = ip.ContextoIA(vigentes=lambda: ajustes, fuentes=("gcd",), buscar=_Fuentes(),

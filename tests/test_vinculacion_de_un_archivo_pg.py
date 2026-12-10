@@ -14,6 +14,7 @@ from tests.test_asistente_vinculacion_pg import (  # noqa: F401  (fixtures y ayu
     RUTA,
     Pagina,
     _secreto_en_el_asistente,
+    abrir_editor,
     enviar,
 )
 from tests.test_vinculacion_previa_pg import (  # noqa: F401
@@ -71,9 +72,7 @@ async def test_las_senales_de_carpeta_se_calculan_con_ese_archivo(entorno):
     assert CORROBORA in solo_flash.visible and NO_TIENE_EL_TITULO not in solo_flash.visible
     solo_otro = await abrir_archivo(serie, ids["Otro 02 (1987).cbz"])
     assert NO_TIENE_EL_TITULO in solo_otro.visible and CORROBORA not in solo_otro.visible
-    async with cliente() as c:                                    # la carpeta entera, como siempre: mezcla las dos cosas
-        r = await c.get(RUTA, params={"clave": CLAVE, "series_id": str(serie)})
-    entera = Pagina(r.text)
+    entera = await abrir_editor(serie)
     assert NO_TIENE_EL_TITULO in entera.visible and CORROBORA not in entera.visible and len(entera.filas) == 2
 
 
@@ -91,6 +90,15 @@ async def test_vincular_un_archivo_no_mueve_ni_renombra(entorno):
     antes = huella_disco(entorno.lib)
     p = await abrir_archivo(serie, ids["Flash 02 (1987).cbz"])
     p = await p.reenviar(marcar=["Flash 02 (1987).cbz"])
+    assert p.token, p.visible
+    assert "Guardar borrador" not in p.visible and "Guardar y salir" not in p.visible
+    assert p.oculto("archivo") == str(ids["Flash 02 (1987).cbz"])
+    respuesta = await enviar(p.formulario() + [("vista", "editor")])
+    editor = PaginaDeArchivo(respuesta.text, p.clave)
+    assert [f.nombre for f in editor.filas] == ["Flash 02 (1987).cbz"]
+    assert editor.filas[0].marcado
+    assert "Guardar borrador" not in editor.visible and "Guardar y salir" not in editor.visible
+    p = await editor.reenviar()
     assert p.token, p.visible
     async with cliente() as c:
         r = await c.post(f"{RUTA}/confirmar", data={"token": p.token}, headers={"HX-Request": "true"})
