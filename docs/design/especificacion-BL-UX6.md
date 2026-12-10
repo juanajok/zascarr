@@ -41,6 +41,8 @@ En las dos pantallas, de arriba abajo:
   esta búsqueda». Sin JS.
 - Los campos, los nombres, los destinos (`POST /ui/colecciones/nueva`, `POST /ui/listas/nueva` y
   `POST /ui/listas/importar`) y los textos de los formularios no cambian.
+- El `h2` que hoy encabeza cada formulario («Nueva colección», «Nueva lista», «Importar una lista»)
+  desaparece: el `<summary>` ya lo nombra y repetirlo debajo sobra.
 - Identificadores que se conservan o se fijan:
   - `id="nueva-coleccion"` y `id="nueva-lista"` en los `<details>` de alta.
   - `id="importar"` en el de importar. Se conserva porque hoy lo enlazan `lista_detalle.html:60` y
@@ -72,6 +74,8 @@ En las dos pantallas, de arriba abajo:
 
 - Si el formulario de alta ya está abierto, el estado vacío sale **sin acción**: así nunca hay dos
   principales a la vez.
+- Si se abre a mano (sin recargar), el CSS oculta la acción del estado vacío mientras el alta está
+  abierta.
 - La cabecera (R1) sigue presente con la lista vacía, con sus acciones neutras y sin recuento. En
   Listas, «Importar una lista» sigue estando a mano aunque no haya listas.
 
@@ -88,7 +92,7 @@ migración y sin JS.
 |---|---|
 | R1 | `test_colecciones_lista_antes_que_formulario` · `test_listas_lista_antes_que_formularios` · `test_recuento_singular_y_plural` · `test_sin_elementos_no_hay_recuento` |
 | R2 | `test_acciones_de_cabecera_son_details_neutros` · `test_formulario_cerrado_por_defecto` · `test_abrir_nueva_abre_el_alta` · `test_abrir_valor_desconocido_se_ignora` · `test_error_al_crear_coleccion_reabre_el_formulario` · `test_error_al_crear_lista_reabre_el_formulario` · `test_error_al_importar_reabre_importar` · `test_destino_abre_importar` · `test_volver_a_subir_enlaza_importar_abierto` · `test_crear_es_principal_y_revisar_neutro` |
-| R3 | `test_colecciones_vacio_con_accion_principal_misma_etiqueta` · `test_listas_vacio_con_accion_principal_misma_etiqueta` · `test_vacio_sin_accion_si_el_alta_esta_abierta` · `test_un_solo_principal_en_cada_estado` (vacía, con elementos, y con el alta abierta) |
+| R3 | `test_colecciones_vacio_con_accion_principal_misma_etiqueta` · `test_listas_vacio_con_accion_principal_misma_etiqueta` · `test_vacio_sin_accion_si_el_alta_esta_abierta` · `test_css_oculta_la_accion_del_vacio_al_abrir_el_alta` · `test_un_solo_principal_en_cada_estado` (vacía, con elementos, y con el alta abierta) |
 
 Comprobación en el navegador, a 1280 y a 375 px, con y sin elementos y con cada formulario abierto. A
 375 px, las dos acciones de Listas caben sin desbordar la pantalla, y el foco del teclado entra en el
