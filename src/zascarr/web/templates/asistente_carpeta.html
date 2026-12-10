@@ -22,7 +22,11 @@
   {% else %}
   <p class="carpeta-resumen">{{ g.n_archivos }} pendientes en esta carpeta{% if g.carpeta_contextual %} · {{ g.carpeta_contextual }}{% endif %}</p>
   {% endif %}
+  {% if buscar_al_abrir %}
+  <p class="caption" role="status">Buscando «{{ apertura.consulta_propuesta }}» en las fuentes. Puedes cambiar el título y buscar otra vez.</p>
+  {% else %}
   <p class="caption">Abrir este asistente no consulta ninguna fuente: solo se busca cuando tú lo pides.</p>
+  {% endif %}
 </section>
 
 {#- UXA-11 (#1128): una sola acción principal. Sin fuentes encendidas, o sin título que proponer, es «Buscar en mi
@@ -38,7 +42,7 @@
     <a href="/ui/ajustes#ajustes-metadatos">Cambiarlas en Ajustes</a>.</p>
   <form class="asistente-form" hx-post="{{ con_contexto('/ui/pendientes/carpetas/asistente/buscar') }}"
         hx-target="#asistente-resultados" hx-swap="innerHTML"
-        hx-indicator="#buscando-fuentes" hx-disable="find button">
+        hx-indicator="#buscando-fuentes" hx-disable="find button"{% if buscar_al_abrir %} hx-trigger="load, submit"{% endif %}>
     <input type="hidden" name="clave" value="{{ clave }}">
     {% if archivo %}<input type="hidden" name="archivo" value="{{ archivo }}">{% endif %}
     {% for n, v in contexto_campos %}<input type="hidden" name="{{ n }}" value="{{ v }}">{% endfor %}
