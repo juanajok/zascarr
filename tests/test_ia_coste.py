@@ -86,8 +86,8 @@ CUERPO = b"x" * 1000
 
 def test_estimacion_redondea_hacia_arriba_al_cent_de_cent_y_usa_bytes_y_max_tokens():
     e = ia_coste.estimar(CUERPO, settings=_s())
-    # 1000 × 0,27 / 10⁶ + 800 × 1,1 / 10⁶ = 0,00027 + 0,00088 = 0,00115 → 0,0012 (hacia arriba).
-    assert ia_coste.MAX_TOKENS_SALIDA == ia_mensaje.MAX_TOKENS_SALIDA == 800
+    # 1000 × 0,27 / 10⁶ + 4000 × 1,1 / 10⁶ = 0,00027 + 0,0044 = 0,00467 → 0,0047 (hacia arriba).
+    assert ia_coste.MAX_TOKENS_SALIDA == ia_mensaje.MAX_TOKENS_SALIDA == 4000
     assert e.eur == Decimal("0.0012")
     assert e.peticiones == 1
     assert e.tarifa_entrada == Decimal("0.27") and e.tarifa_salida == Decimal("1.1")

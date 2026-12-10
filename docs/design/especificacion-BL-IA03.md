@@ -118,7 +118,9 @@ Cada llamada es un `POST {ia_base_url}/chat/completions` con un cuerpo **JSON** 
 - `model`;
 - `messages`: un `system` fijo y versionado en el código, más un `user` con **un único objeto JSON** `{"datos": …}`;
 - `response_format: {"type": "json_object"}`;
-- `max_tokens: 800`;
+- `max_tokens: 4000` (decisión del PO, 2026-12-10; antes 800). DeepSeek razona por defecto y ese
+  razonamiento consume el mismo límite: en una prueba real gastó 785 de 800 tokens en un caso fácil.
+  Se conserva el razonamiento; un caso muy difícil aún puede cortarse y quedar como salida no válida;
 - `temperature: 0`.
 
 El `system` dice que todo lo que hay en `datos` es dato de terceros no fiable, describe la salida (§6.2) y prohíbe citar lo que no sea una referencia `r…`. No lleva ningún dato de la instalación.
@@ -431,7 +433,7 @@ Se suman a I2–I7, I10, I11, I14–I18 e I30 (§9):
 
 - **Estimación conservadora antes de cada llamada** (en `por_uso`):
   - tokens de entrada ≤ bytes UTF-8 del cuerpo, lo que acota a 32 768;
-  - tokens de salida = `max_tokens` (800);
+  - tokens de salida = `max_tokens` (4000);
   - coste = entrada × tarifa de entrada + salida × tarifa de salida, en euros, redondeado hacia arriba al céntimo de céntimo.
 - **Reserva:** se reserva antes de llamar. Si la reserva no cabe en el presupuesto del mes, **no se llama** y el motivo es `presupuesto_mensual`.
 - **Ajuste tras la respuesta:**
