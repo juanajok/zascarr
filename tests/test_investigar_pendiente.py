@@ -515,3 +515,15 @@ async def test_solo_llamar_con_reserva_llama_al_proveedor():
                if isinstance(n, ast.Attribute) and n.attr == "llamar" and id(n) not in permitidos_nodos]
     assert sueltos == []
     assert not any(isinstance(n, (ast.Import, ast.ImportFrom)) and "httpx" in ast.dump(n) for n in ast.walk(arbol))
+
+
+# --- M2 (SecOps sobre dce2c686): la lista de prohibidos también en ancho completo -----------------
+
+
+@pytest.mark.parametrize("texto", [
+    "\uff48\uff54\uff54\uff50\uff53\uff1a\uff0f\uff0fevil.example",   # «ｈｔｔｐｓ：／／evil.example»
+    "\uff57\uff57\uff57\uff0eevil.example",                         # «ｗｗｗ．evil.example»
+    "..\uff0f..\uff0fetc",                                            # «..／..／etc»
+])
+def test_consulta_con_prohibidos_en_ancho_completo_se_descarta(texto):
+    assert ip.validar_consulta(texto, [], VALORES) is None

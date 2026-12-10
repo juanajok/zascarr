@@ -393,7 +393,8 @@ def test_codigo_del_saneado_sin_caracteres_invisibles_literales():
     from pathlib import Path
 
     raiz = Path(__file__).resolve().parents[1] / "src" / "zascarr" / "services"
-    for nombre in ("ia_saneado.py", "ia_mensaje.py"):
+    for nombre in ("ia_saneado.py", "ia_mensaje.py", "investigar_pendiente.py", "ia_proveedor.py",
+                   "ia_coste.py"):
         texto = (raiz / nombre).read_text(encoding="utf-8")
         invisibles = sorted({f"U+{ord(c):04X}" for c in texto
                              if unicodedata.category(c) in {"Cf", "Zl", "Zp"}
