@@ -15,6 +15,7 @@ import random
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
@@ -333,6 +334,24 @@ def informe(*, tarea: str, anotaciones: Mapping[str, Anotacion], boton: Mapping[
     }
 
 
+def desglose_por_carpeta(tarea: str, anotaciones: Mapping[str, Anotacion],
+                         boton: Mapping[str, Propuesta], agente: Mapping[str, Propuesta],
+                         afectados: list[str], confirmados: Confirmados | None) -> dict[str, Any]:
+    """Los casos cuya carpeta no usa el agente, leídos aparte (§8.1). Sin identificadores."""
+    def grupo(casos: set[str]) -> dict[str, Any] | None:
+        if not casos:
+            return None
+        sus = {c: a for c, a in anotaciones.items() if c in casos}
+        mb = medidas(tarea, sus, boton, confirmados)
+        ma = medidas(tarea, sus, agente, confirmados)
+        return {"n": ma.n, "boton": _resumen(mb), "agente": _resumen(ma),
+                "mejora_pp": round((ma.aciertos - mb.aciertos) / ma.n * 100, 1)}
+
+    dentro = set(afectados) & set(anotaciones)
+    return {"casos": len(dentro), "afectados": grupo(dentro),
+            "resto": grupo(set(anotaciones) - dentro)}
+
+
 # ── Subórdenes (§6.2) ────────────────────────────────────────────────────────────────────────────
 #
 # Todo el estado vive en un expediente local (JSON) y un CSV de anotación por tarea. Nada de esto
@@ -346,6 +365,18 @@ COLUMNAS_CSV = ("caso", "archivo", "carpeta", "titulo_analizado", "numero_en_nom
 CODIGO_SIN_ACCION = 64
 CODIGO_DATOS = 65
 CODIGO_NO_DISPONIBLE = 69
+CODIGO_PARADA = 75
+#: Resultados de `investigar` que paran la evaluación del agente (BL-IA03 §8 y §8.1).
+_MOTIVOS_DE_PARADA = frozenset({"otra_investigacion_en_curso", "presupuesto_mensual",
+                                "gasto_no_apuntado", "ia_apagada", "sin_configurar"})
+
+
+class ParadaEvaluacionError(Exception):
+    """La evaluación del agente para con `codigo` (75) y `motivo`; no se guarda nada de la tarea."""
+
+    def __init__(self, motivo: str, codigo: int = CODIGO_PARADA) -> None:
+        super().__init__(f"La evaluación se ha parado: {motivo}.")
+        self.motivo, self.codigo = motivo, codigo
 
 
 class AnotacionInvalidaError(Exception):
@@ -517,6 +548,88 @@ async def evaluar_tarea(expediente: Mapping[str, Any], tarea: str, estrategia: s
     return nuevo
 
 
+class LibroConTope:
+    """Envuelve el libro mensual con el tope de UNA ejecución de G0-b (§8.1).
+
+    `libro` es el libro mensual del contexto de cada investigación; el acumulado es de toda la
+    ejecución. Si la reserva no cabe en el tope de la ejecución, no toca la base."""
+
+    def __init__(self, tope_eur: Decimal) -> None:
+        self.tope_eur = tope_eur
+        self.libro: Any = None
+        self.acumulado = Decimal("0")
+        self.tope_superado = False
+        self.excedida = False
+
+    async def reservar(self, estimacion, *, mes, tope_eur, tope_peticiones):
+        if self.acumulado + estimacion.eur > self.tope_eur:
+            self.tope_superado = True
+            return None
+        reserva = await self.libro.reservar(estimacion, mes=mes, tope_eur=tope_eur,
+                                            tope_peticiones=tope_peticiones)
+        if reserva is not None:
+            self.acumulado += reserva.eur
+        return reserva
+
+    async def ajustar(self, reserva, real_eur):
+        await self.libro.ajustar(reserva, real_eur)
+        self.acumulado += real_eur - reserva.eur
+        if real_eur > reserva.eur:
+            self.excedida = True
+
+    async def estado(self, mes):
+        return await self.libro.estado(mes)
+
+
+async def evaluar_agente(expediente: Mapping[str, Any], tarea: str, *, tope_eur: Decimal,
+                         crear_contexto, recargar_ajustes) -> dict[str, Any]:
+    """G0-b con el agente por `investigar`, caso tras caso (§8.1); para con `ParadaEvaluacionError`.
+    """
+    from dataclasses import replace
+
+    from zascarr.services import investigar_pendiente as ip
+    from zascarr.services.ia_mensaje import entrada_desde_foto
+
+    tope = LibroConTope(tope_eur)
+    registro: list[dict[str, Any]] = []
+    casos: list[dict[str, Any]] = []
+    sin_carpeta: list[str] = []
+    gasto = Decimal("0")
+
+    async def decidir(caso: str, foto: Mapping[str, Any]):
+        nonlocal gasto
+        await recargar_ajustes()
+        contexto = crear_contexto()
+        tope.libro = contexto.libro
+        # F2: la búsqueda inicial del agente omite esta carpeta; el botón sí la usó.
+        if foto.get("carpeta") and not ip.carpeta_utilizable(foto["carpeta"], contexto.valores):
+            sin_carpeta.append(caso)
+        resultado = await ip.investigar(entrada_desde_foto(foto, tarea),
+                                        contexto=replace(contexto, libro=tope))
+        if tope.tope_superado:
+            raise ParadaEvaluacionError("tope_ejecucion")
+        if resultado.motivo in _MOTIVOS_DE_PARADA:
+            raise ParadaEvaluacionError(resultado.motivo)
+        if tope.excedida:
+            raise ParadaEvaluacionError("excedida")
+        gasto += resultado.coste_reservado
+        for c in resultado.consultas:
+            registro.append({"caso": caso, "variante": c.variante, "fuente": c.fuente,
+                             "estado": estado_consulta(c.estado, c.resultados), "origen": c.origen})
+        casos.append({"caso": caso, "llamadas": resultado.llamadas,
+                      "coste_reservado": str(resultado.coste_reservado),
+                      "motivo": resultado.motivo})
+        return Propuesta(caso, resultado.edicion, resultado.numero, resultado.motivo), ()
+
+    nuevo = await evaluar_tarea(expediente, tarea, "agente", decidir)
+    nt = nuevo["tareas"][tarea]
+    nt["registro"]["agente"] = registro
+    nt["casos_agente"] = casos
+    nt["casos_sin_carpeta"] = sin_carpeta
+    nt.setdefault("gasto", {})["agente"] = str(gasto)
+    return nuevo
+
+
 async def decidir_boton(caso: str, foto: Mapping[str, Any], tarea: str, fuentes: list[str],
                         buscar_en) -> tuple[Propuesta, list]:
     """El botón con variantes sobre la foto de un caso (§4.1), con su motivo si se abstiene."""
@@ -600,6 +713,17 @@ def _acierta(tarea: str, p: Propuesta, a: Anotacion) -> bool:
     return es_acierto_edicion(p.edicion, a)
 
 
+def _cobertura(registro: list[Mapping[str, Any]]) -> dict[str, dict[str, int]]:
+    """Consultas por fuente y estado de una ejecución (solo recuentos, §5)."""
+    from collections import Counter
+
+    cuenta = Counter((c["fuente"], c["estado"]) for c in registro)
+    salida: dict[str, dict[str, int]] = {}
+    for (fuente, estado), n in sorted(cuenta.items()):
+        salida.setdefault(fuente, {})[estado] = n
+    return salida
+
+
 def informe_tarea(expediente: Mapping[str, Any], tarea: str, ruta: str | Path,
                   umbral_mejora_pp: float | None = None,
                   ruta_revision: str | Path | None = None) -> dict[str, Any]:
@@ -636,6 +760,7 @@ def informe_tarea(expediente: Mapping[str, Any], tarea: str, ruta: str | Path,
                    if _confirmada(tarea, propuestas.get(caso) or Propuesta(caso=caso), caso,
                                   confirmados, tarea == "identificar_numero"))
 
+    salida["cobertura"] = {e: _cobertura(t.get("registro", {}).get(e, [])) for e in ESTRATEGIAS}
     salida["revision_ciega"] = {
         "pares_revisados": len(pendientes) if pendientes else 0,
         "aciertos_recuperados_boton": recuperados(boton) if confirmados else 0,
@@ -655,6 +780,10 @@ def informe_tarea(expediente: Mapping[str, Any], tarea: str, ruta: str | Path,
     salida["abstenciones_boton"] = dict(sorted(motivos.items()))
     salida["fichas_de_varias_fuentes"] = {"abstenciones_boton": fichas,
                                           "aciertos_agente": aciertos_agente_en_fichas}
+    salida["gasto_agente_eur"] = (t.get("gasto") or {}).get("agente")
+    afectados = t.get("casos_sin_carpeta")
+    salida["carpeta_no_usada"] = None if afectados is None else desglose_por_carpeta(
+        tarea, anotaciones, boton, agente, afectados, confirmados)
     return salida
 
 
@@ -868,16 +997,14 @@ async def leer_cola(url: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]
     return filas, catalogo, {"solo_lectura": solo_lectura == "on", "aislamiento": aislamiento}
 
 
-async def _fuentes_y_busqueda(url: str):
-    """Ajustes guardados (en memoria, solo lectura) y la búsqueda de la app por fuente."""
+async def _recargar_ajustes(url: str) -> None:
+    """Lee los ajustes guardados en Ajustes (solo lectura) y los aplica en memoria."""
     from sqlalchemy import select
     from sqlalchemy.ext.asyncio import create_async_engine
     from sqlalchemy.pool import NullPool
 
-    from zascarr.config import get_settings
-    from zascarr.models import MetadataSource, RuntimeSetting
+    from zascarr.models import RuntimeSetting
     from zascarr.services import runtime_settings
-    from zascarr.services.discovery import DiscoveryService
 
     motor = create_async_engine(url, poolclass=NullPool, connect_args={"timeout": 10})
     try:
@@ -891,7 +1018,21 @@ async def _fuentes_y_busqueda(url: str):
         await motor.dispose()
     if valores:
         runtime_settings.apply_overrides(dict(valores))
-    ajustes = get_settings()
+
+
+def _ajustes_de_la_instalacion():
+    from zascarr.config import get_settings
+
+    return get_settings()
+
+
+async def _fuentes_y_busqueda(url: str):
+    """Ajustes guardados (en memoria, solo lectura) y la búsqueda de la app por fuente."""
+    from zascarr.models import MetadataSource
+    from zascarr.services.discovery import DiscoveryService
+
+    await _recargar_ajustes(url)
+    ajustes = _ajustes_de_la_instalacion()
     interruptor = {"comic_vine": "comicvine_enabled", "anilist": "anilist_enabled",
                    "tebeosfera": "tebeosfera_enabled", "gcd": "gcd_enabled"}
     fuentes = [f for f, clave in interruptor.items() if getattr(ajustes, clave, False)]
@@ -953,7 +1094,20 @@ def _analizador():
     e.add_argument("--tarea", required=True, choices=TAREAS)
     e.add_argument("--estrategia", required=True, choices=ESTRATEGIAS)
     e.add_argument("--salida")
+    e.add_argument("--tope-eur", help="gasto máximo de esta ejecución (obligatorio con el agente)")
     return p
+
+
+def _tope_de_la_ejecucion(valor: str | None) -> Decimal | None:
+    from zascarr.services.ia_ajustes import TOPE_EUR
+
+    try:
+        tope = Decimal(valor) if valor else None
+    except InvalidOperation:
+        return None
+    if tope is None or not tope.is_finite() or tope <= 0 or tope > TOPE_EUR:
+        return None
+    return tope
 
 
 def _url_de_la_base() -> str:
@@ -990,9 +1144,7 @@ async def main_async(argv: list[str] | None = None) -> int:
                                             args.csv), args.expediente)
         elif args.orden == "evaluar":
             if args.estrategia == "agente":
-                print("El agente todavía no está disponible: necesita la enmienda del ADR 0031 "
-                      "con el dictamen de SecOps.", file=sys.stderr)
-                return CODIGO_NO_DISPONIBLE
+                return await _evaluar_agente_cli(args)
             expediente = cargar_expediente(args.expediente)
             fuentes, buscar_en = await _fuentes_y_busqueda(_url_de_la_base())
 
@@ -1028,6 +1180,43 @@ async def main_async(argv: list[str] | None = None) -> int:
             PropuestasAlteradasError, RevisionPendienteError, FileExistsError) as exc:
         print(str(exc), file=sys.stderr)
         return CODIGO_DATOS
+    return 0
+
+
+async def _evaluar_agente_cli(args) -> int:
+    import sys
+
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from sqlalchemy.pool import NullPool
+
+    from zascarr.services import investigar_pendiente as ip
+    from zascarr.services.ia_ajustes import ia_configurada
+
+    tope = _tope_de_la_ejecucion(args.tope_eur)
+    if tope is None:
+        print("Con el agente hace falta --tope-eur: un importe mayor que 0 y dentro del máximo "
+              "de Ajustes.", file=sys.stderr)
+        return CODIGO_SIN_ACCION
+    expediente = cargar_expediente(args.expediente)
+    url = _url_de_la_base()
+    await _recargar_ajustes(url)
+    ajustes = _ajustes_de_la_instalacion()
+    if not getattr(ajustes, "ia_enabled", False) or not ia_configurada(ajustes):
+        print("La IA no está activada o le falta configuración en Ajustes.", file=sys.stderr)
+        return CODIGO_NO_DISPONIBLE
+    motor = create_async_engine(url, poolclass=NullPool, connect_args={"timeout": 10})
+    fabrica = async_sessionmaker(motor, expire_on_commit=False)
+    try:
+        nuevo = await evaluar_agente(
+            expediente, args.tarea, tope_eur=tope,
+            crear_contexto=lambda: ip.contexto_produccion(fabrica, url),
+            recargar_ajustes=lambda: _recargar_ajustes(url))
+    except ParadaEvaluacionError as parada:
+        print(str(parada), file=sys.stderr)
+        return parada.codigo
+    finally:
+        await motor.dispose()
+    guardar_expediente(nuevo, args.salida or args.expediente)
     return 0
 
 

@@ -176,9 +176,16 @@ def _esperar_lineas(lineas: list[str], n: int, plazo: float = 5.0) -> None:
         time.sleep(0.1)
 
 
-def _pedir(puerto: int, ruta: str, cabeceras: dict[str, str] | None = None, datos: dict | None = None) -> tuple[int, str]:
+def _editor_a_resumen(html_: str) -> list[tuple[str, str]]:
+    """Serializa el editor como lo haría el navegador: campos ocultos, marcas activas y `vista=resumen`."""
+    campos = _campos_ocultos(html_)
+    marcas = re.findall(r'<input[^>]*name="marcar"[^>]*value="([^"]+)"[^>]*checked', html_)
+    return list(campos.items()) + [("marcar", m) for m in marcas] + [("vista", "resumen")]
+
+
+def _pedir(puerto: int, ruta: str, cabeceras: dict[str, str] | None = None, datos: dict | list[tuple[str, str]] | None = None) -> tuple[int, str]:
     """GET (o POST de formulario si hay `datos`); devuelve (estado, cuerpo) también ante 4xx/5xx."""
-    cuerpo = urllib.parse.urlencode(datos).encode() if datos is not None else None
+    cuerpo = urllib.parse.urlencode(datos, doseq=True).encode() if datos is not None else None
     peticion = urllib.request.Request(f"http://127.0.0.1:{puerto}{ruta}", data=cuerpo, method="POST" if cuerpo is not None else "GET",
                                       headers={"Origin": f"http://127.0.0.1:{puerto}", **(cabeceras or {})})
     try:
@@ -359,6 +366,8 @@ PARAMETROS_DE_QUERY = frozenset({
     # BL-IT03 (#286) y UATP-01 (#1124): contexto de vuelta (Biblioteca → ficha o
     # aviso legal → página); solo ruta local validada.
     "volver",
+    # BL-UX3: «buscar=1» al abrir el asistente desde la tarjeta lanza la búsqueda; es una marca de la vista, sin datos.
+    "buscar",
     # UATP-01 (#1124): el wizard legal marca «falta=1» cuando no se han marcado las tres
     # casillas; es estado de la vista, no un dato de la persona.
     "falta",
@@ -421,6 +430,9 @@ PARAMETROS_DE_QUERY = frozenset({
     # UATP-05 (#1143): «cerrar=1» pide el hueco vacío de la previa; es una orden sin datos de
     # la persona (no lleva id, texto ni estado de la vista).
     "cerrar",
+    # BL-RD1: «preparar=1» pide la propuesta inicial al abrir la vinculación; es una orden de
+    # la vista, no un dato de la persona.
+    "preparar",
     # BL-BIB6 (#1385): id (UUID) de la lista a la que añadir un CBL, y los dos recuentos del aviso
     # de importación; sin texto ni datos de la persona.
     "destino", "n", "f",
@@ -565,7 +577,9 @@ class TestRecorridoCompletoConElFiltro:
                 siguiente = _primero(r'name="ir_a" value="([^"]+)"[^>]*>\s*Página siguiente', pagina)
                 sensibles += [siguiente]
                 # 3. marcar todos los vinculables (acción del servidor)
-                estado, revisada = post(f"{base}/vinculacion/revisar", {**campos, "accion": "marcar_todos"})
+                estado, editor = post(f"{base}/vinculacion/revisar", {**campos, "accion": "marcar_todos"})
+                assert estado == 200 and "Actualizar propuesta" in editor, editor[:400]
+                estado, revisada = post(f"{base}/vinculacion/revisar", _editor_a_resumen(editor))
                 assert estado == 200 and "Vincular 100 archivos" in revisada, revisada[:400]
                 # 4. confirmar la página 1
                 campos2 = _campos_ocultos(revisada)
@@ -581,7 +595,9 @@ class TestRecorridoCompletoConElFiltro:
                 estado, pagina2 = post(f"{base}/vinculacion/revisar", {**campos, "ir_a": siguiente})
                 assert estado == 200 and "archivos 1–20" in pagina2, pagina2[:300]   # quedan los 20 que la primera página no cubrió
                 c3 = _campos_ocultos(pagina2)
-                estado, marcada2 = post(f"{base}/vinculacion/revisar", {**c3, "accion": "marcar_todos"})
+                estado, editor2 = post(f"{base}/vinculacion/revisar", {**c3, "accion": "marcar_todos"})
+                assert estado == 200 and "Actualizar propuesta" in editor2, editor2[:400]
+                estado, marcada2 = post(f"{base}/vinculacion/revisar", _editor_a_resumen(editor2))
                 assert estado == 200 and "Vincular 20 archivos" in marcada2, marcada2[:400]
                 c4 = _campos_ocultos(marcada2)
                 estado, resultado2 = post(f"{base}/vinculacion/confirmar", {k: c4[k] for k in ("token", "cursor_actual") if k in c4})

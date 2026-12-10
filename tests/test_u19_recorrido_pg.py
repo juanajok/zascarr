@@ -46,6 +46,7 @@ from tests.test_asistente_vinculacion_pg import (  # noqa: F401
     CLAVE,
     SECRETO,
     abrir,
+    abrir_editor,
     archivos,
     cliente,
     entorno,
@@ -278,7 +279,7 @@ class TestT9VolverDespuesDelAlta:
         vinculo = enlace(c.text, "enlace al estado de esta alta")
         antes = visible((await seguir(vinculo)).text)
         assert "vacía" not in antes and "Quedan 3 archivos" in antes                    # tampoco antes: no se afirma
-        p = await abrir(sid)
+        p = await abrir_editor(sid)
         p = await p.reenviar(marcar=[UNO, DOS])
         r = await confirmar(p)
         assert r.estado == "vinculados_todos"
@@ -330,8 +331,8 @@ class TestT9VolverDespuesDelAlta:
         await archivos(ent, UNO, DOS)
         sid = await serie_de_prueba(ent)
         v = visible((await get(V, clave=CLAVE, series_id=str(sid))).text)
-        assert "Vas a preparar los archivos de esta carpeta para" in v and "Flash" in v
-        assert "no vincula nada hasta que lo confirmes" in v
+        assert "Vincula los archivos listos y revisa los que necesitan una decisión." in v and "Flash" in v
+        assert "No hay archivos listos para vincular" in v
         assert "aún no se ha vinculado nada" not in v                     # eso no consta sin comprobante
 
 

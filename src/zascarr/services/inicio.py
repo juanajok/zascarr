@@ -22,6 +22,7 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -35,6 +36,7 @@ from zascarr.models import (
     ReadingStatus,
     Series,
 )
+from zascarr.services.lector import anotar_destinos
 from zascarr.services.legal import is_acknowledged
 from zascarr.services.library_adopter import LibraryAdopter
 from zascarr.services.orchestrator import hay_fuente_de_busqueda
@@ -50,6 +52,9 @@ from zascarr.services.resumen import ResumenBiblioteca, resumen_biblioteca
 from zascarr.services.review import ReviewService
 from zascarr.services.salud_resumen import registro_ausente
 from zascarr.services.wishlist import WishlistService
+
+if TYPE_CHECKING:
+    from zascarr.services.lector import DestinoDeNumero
 
 
 @dataclass(frozen=True)
@@ -101,6 +106,9 @@ class ContinuarLeyendo:
     issue_title: str | None
     current_page: int = 0
     page_count: int | None = None
+    #: BL-UX4: adónde lleva «Continuar leyendo» (`services.lector.anotar_destinos`); `None` si no
+    #: se pudo calcular, y entonces la plantilla enlaza como antes.
+    destino: DestinoDeNumero | None = None
 
 
 @dataclass(frozen=True)
@@ -209,6 +217,9 @@ async def cargar_inicio(db: AsyncSession) -> VistaInicio:
     copias = await copias_descartadas(db)
     legal = await is_acknowledged(db)
     continuar = await continuar_leyendo(db)
+    if continuar is not None:
+        # BL-UX4: la última consulta del Inicio; si falla, la tarjeta enlaza como antes.
+        [continuar] = await anotar_destinos(db, [continuar])
     pasos = calcular_primeros_pasos(EstadoInicio(
         adopcion=adopcion,
         archivos_registrados=desglose.total,

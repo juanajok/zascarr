@@ -23,6 +23,11 @@ venv/
 # Ejecuciones locales del pipeline multiagente: estado, sobres y logs.
 .agentic-runs/
 
+# Navegadores de Playwright y basetemps de pytest que dejan las pruebas locales.
+.local-playwright*/
+.t1/
+.t1-*/
+
 # Artefactos locales de ejecución y diagnóstico (no se versionan; CI lo comprueba).
 .tmp-*
 .tmp/
@@ -56,3 +61,8 @@ Thumbs.db
 *~
 # Dependencias del tooling SDD: se instalan desde el lock, nunca se versionan.
 tooling/sdd/node_modules/
+
+# Datos medidos sobre una biblioteca real (rutas y títulos): nunca al repo público.
+scripts/medicion/*.csv
+scripts/medicion/*.tsv
+scripts/medicion/etiquetas.py

@@ -153,7 +153,8 @@
       <div class="continuar-card">
         <p class="rotulo">Continuar leyendo</p>
         <h2 id="h-continuar" class="titulo-frase">{{ c.series_title }}</h2>
-        <p class="continuar-numero">#{{ c.issue_number }}{% if c.issue_title %} · {{ c.issue_title }}{% endif %}</p>
+        {% set ficha_numero = "/ui/series/%s/numero/%s" % (c.series_id, c.issue_id) %}
+        <p class="continuar-numero"><a href="{{ ficha_numero }}">#{{ c.issue_number }}{% if c.issue_title %} · {{ c.issue_title }}{% endif %}</a></p>
         {% if c.page_count and c.current_page %}
         {% set pct = (c.current_page * 100 / c.page_count)|round|int %}
         <div class="barra-lectura" role="progressbar" aria-valuemin="0" aria-valuemax="100"
@@ -163,7 +164,17 @@
         <p class="barra-lectura-texto">{{ c.current_page }} de {{ c.page_count }} páginas</p>
         {% endif %}
         <div class="continuar-acciones">
-          <a class="btn" href="/ui/series/{{ c.series_id }}/numero/{{ c.issue_id }}">Seguir con este número</a>
+          {#- BL-UX4: al lector, que reanuda solo; la página nunca pasa del total conocido (D2: sin abrir
+              el archivo). Neutro: el único principal es el de la losa. -#}
+          {% set d = c.destino %}
+          {% set pag = [c.current_page, c.page_count]|min if c.page_count else c.current_page %}
+          {% if d and d.tipo == "leer" %}
+          <a class="btn" href="/ui/leer/{{ d.archivo_id }}">{% if pag > 1 %}Continuar (pág. {{ pag }}){% else %}Leer{% endif %}</a>
+          {% elif d and d.tipo == "elegir" %}
+          <a class="btn" href="{{ ficha_numero }}">Elegir cómo leer</a>
+          {% else %}
+          <a class="btn" href="{{ ficha_numero }}">Ver el número</a>
+          {% endif %}
           <a class="btn ghost sm" href="/ui/series/{{ c.series_id }}">Ver la serie</a>
         </div>
       </div>

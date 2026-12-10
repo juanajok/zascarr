@@ -58,6 +58,7 @@ from zascarr.services.tomo_sin_numero import (
     opciones_sin_numero,
     vincular_sin_numero,
 )
+from zascarr.services.tradicion_clara import tradicion_clara
 from zascarr.services.vinculacion_previa import numero_acreditado_de_un_archivo
 from zascarr.web.descubrir_texto import detalles_visibles
 from zascarr.web.discovery import preparar_vista_previa
@@ -146,7 +147,7 @@ def _pista_de_carpeta(clave: str, tradiciones: list[str]) -> dict | None:
 
 
 async def _pagina(request: Request, db: AsyncSession, clave: str, *, manual_abierto: bool = False,
-                  consulta: str = "", archivo: str = "") -> HTMLResponse:
+                  consulta: str = "", archivo: str = "", buscar: bool = False) -> HTMLResponse:
     contexto, id_ = _alcance(clave, archivo)
     apertura = None
     if contexto is not None:
@@ -171,6 +172,9 @@ async def _pagina(request: Request, db: AsyncSession, clave: str, *, manual_abie
         "manual_abierto": manual_abierto, "tradiciones": _tradiciones(),
         "titulo": apertura.consulta_propuesta, "anio": "", "error": None, "tradicion_elegida": "",
         "consulta_escrita": consulta,
+        # BL-UX3 R1: solo con alcance «un archivo», alguna fuente encendida y un título que proponer. La búsqueda la pide la
+        # propia página al cargarse; abrir no consulta nada en el servidor.
+        "buscar_al_abrir": bool(buscar and id_ and n_fuentes > 0 and apertura.consulta_propuesta and not consulta),
     }))
 
 
@@ -178,11 +182,11 @@ async def _pagina(request: Request, db: AsyncSession, clave: str, *, manual_abie
 async def abrir(
     request: Request, clave: str = Query(..., min_length=1, max_length=MAX_CLAVE_GRUPO),
     consulta: str = Query(default="", max_length=200), archivo: str = Query(default="", max_length=64),
-    db: AsyncSession = Depends(get_db),
+    buscar: str = Query(default="", max_length=1), db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     """Abre el asistente sobre un grupo (o, con `archivo`, sobre UN archivo de él: BL-ALTA1). **No consulta ninguna fuente** (ni usa la red). `consulta` (U19, al volver) solo
     rellena el campo de búsqueda: nunca la ejecuta."""
-    return await _pagina(request, db, clave, consulta=consulta, archivo=archivo)
+    return await _pagina(request, db, clave, consulta=consulta, archivo=archivo, buscar=buscar == "1")
 
 
 def _detalles_de(r) -> dict[str, EstadoFuente]:
@@ -293,6 +297,12 @@ async def elegir(
     firmada = verificar_token_candidata(candidata, contexto, secreto)
     if firmada is None:
         return _fragmento_error(request, MENSAJE_BUSQUEDA_CADUCADA)
+    clara = None
+    if tradicion is None:
+        # BL-UX3 R2 (D2): si la fuente y la carpeta dejan clara la tradición, se aplica (visible y cambiable en la vista previa).
+        clara = tradicion_clara(firmada.tradicion, firmada.procedencia, tradiciones_de_la_carpeta(clave))
+        if clara is not None:
+            tradicion = ComicTradition(clara.valor)
     if tradicion is None:
         # La tradición se pide en el paso de confirmación, no en la tarjeta de resultados.
         return _sin_cache(templates.TemplateResponse(request, "_asistente_tradicion.html", {
@@ -313,7 +323,8 @@ async def elegir(
         "tradition": tradicion.value, "consulta": consulta,
         "eleccion_fuente": _NOMBRE_FUENTE.get(firmada.fuente, firmada.fuente), "eleccion_titulo": firmada.titulo,
         "eleccion_anio": firmada.anio, "eleccion_tradicion": _TRADICION_LABEL[tradicion],
-        "eleccion_sugerida": _etiqueta_de_tradicion(firmada.tradicion) if firmada.tradicion else None}))
+        "eleccion_sugerida": None if clara else (_etiqueta_de_tradicion(firmada.tradicion) if firmada.tradicion else None),
+        "tradicion_clara": None if clara is None else {"motivo": clara.motivo, "carpeta": clave.split("/", 1)[0]}}))
 
 
 # ── U19: volver sin perder la elección (ficha §6.4) ──────────────────────────────────────────────
