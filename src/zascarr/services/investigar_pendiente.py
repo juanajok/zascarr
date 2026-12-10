@@ -70,8 +70,8 @@ _FORMATO_ID = {
     "gcd": re.compile(r"^\d{1,12}$"),
     "tebeosfera": re.compile(r"^(?!.*\.\.)[A-Za-z0-9_.~-]{1,255}$"),
 }
-_CONTROL_O_BIDI = re.compile(r"[\u0000-\u001f\u007f-\u009f؜​-‏‪-‮"
-                             r"  ⁠-⁩﻿]")
+_CONTROL_O_BIDI = re.compile(r"[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u202a-\u202e"
+                             r"\u2028\u2029\u2060-\u2069\ufeff]")
 _PROHIBIDO_EN_CONSULTA = ("../", "..\\", "://", "www.")
 MOTIVOS_MODELO = frozenset({
     "fichas_de_varias_fuentes", "varias_ediciones", "varias_compatibles", "ninguna_compatible",
@@ -248,7 +248,9 @@ def validar_consulta(texto: Any, hechas: Sequence[str], valores: frozenset[str])
     limpio = re.sub(r"\s+", " ", unicodedata.normalize("NFC", texto)).strip()
     if not limpio or len(limpio) > MAX_CONSULTA:
         return None
-    if any(p in limpio.lower() for p in _PROHIBIDO_EN_CONSULTA):
+    # También en NFKC: «ｈｔｔｐｓ：／／», «ｗｗｗ．» o «..／» no pasan (M2 de SecOps).
+    formas = (limpio.lower(), ia_saneado.plegar(limpio))
+    if any(p in forma for forma in formas for p in _PROHIBIDO_EN_CONSULTA):
         return None
     if ia_saneado.contiene_ip(limpio) or ia_saneado.parece_ruta(limpio):
         return None
