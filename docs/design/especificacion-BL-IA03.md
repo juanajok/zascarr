@@ -178,7 +178,7 @@ Una consulta de la búsqueda del código es **«derivada de la carpeta»** si su
   - los valores de `SECRET_FIELDS`.
 - `sanear_campo(texto, tope, valores) -> str | None`:
   - Normaliza a NFC.
-  - Cambia por un espacio los **tabuladores y los saltos de línea**. **Quita sin espacio** el resto de caracteres de control y los bidireccionales; así «WDE\x00lements» se convierte en «WDElements» y se detecta (H5).
+  - Cambia por un espacio los **tabuladores y los saltos de línea**. **Quita sin espacio** el resto de caracteres de control y los bidireccionales; así «WDE\x00lements» se convierte en «disco» y se detecta (H5).
   - Quita URL e IP literales, también cuando a la IPv4 le siguen un punto o una extensión, como en «192.168.1.10.cbz» (H1).
   - Quita los valores de la instalación sin distinguir mayúsculas y **por palabra completa**. El guion bajo `_` **separa palabras**, como el espacio (H2).
   - Si, comparando en **NFKC sin mayúsculas**, el resultado todavía contiene un valor de la instalación (por ejemplo, escrito con caracteres de ancho completo), el campo se **omite**. El texto que se envía no se convierte a NFKC (observación (a)).

@@ -19,7 +19,7 @@ de la colección sea CBR, mejorar metadatos no llega a la mayoría de los tebeos
 
 | Dato | Valor | Origen |
 |---|---|---|
-| CBR en el disco de la biblioteca | **4.891 archivos, 202,1 GiB** | `find` de solo lectura sobre `/mnt/WDElements/Tebeos`, 2026-11-07 (todo el disco, no solo lo registrado) |
+| CBR en el disco de la biblioteca | **4.891 archivos, 202,1 GiB** | `find` de solo lectura sobre `/mnt/disco/Tebeos`, 2026-11-07 (todo el disco, no solo lo registrado) |
 | CBZ en el mismo disco | 746 archivos, 26,8 GiB | ídem |
 | Espacio libre en ese disco | 1,1 TiB de 3,6 TiB (72 % usado) | `df`, ídem |
 | CBR registrados en la instalación | 1.234 de 1.542 (80 %) | primer registro real, 2026-10-05 (`BACKLOG.md`) |
