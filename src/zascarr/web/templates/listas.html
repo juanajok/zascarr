@@ -7,42 +7,46 @@
 </header>
 {% if aviso %}{{ ui.aviso("ok", aviso) }}{% endif %}
 {% if error %}{{ ui.aviso("amber", error) }}{% endif %}
-<section aria-labelledby="listas-crear-titulo">
-  <h2 id="listas-crear-titulo">Nueva lista</h2>
-  <form method="post" action="/ui/listas/nueva" class="tarjeta formulario formulario-listas">
-    <label for="lista-nombre">Nombre</label>
-    <input id="lista-nombre" name="name" maxlength="120" required
-           value="{{ (valores.name if valores else '') }}">
-    <label for="lista-descripcion">Descripción (opcional)</label>
-    <textarea id="lista-descripcion" name="description" maxlength="2000">{{ (valores.description if valores else '') }}</textarea>
-    <button type="submit" class="btn">Crear lista</button>
-  </form>
-</section>
-<section id="importar" aria-labelledby="listas-importar-titulo">
-  <h2 id="listas-importar-titulo">Importar una lista</h2>
-  <form method="post" action="/ui/listas/importar" enctype="multipart/form-data"
-        class="tarjeta formulario formulario-listas">
-    {% if destino %}<input type="hidden" name="destino" value="{{ destino }}">
-    <p class="muted">Lo que importes se añadirá al final de la lista de la que vienes.</p>{% endif %}
-    <label for="cbl-fichero">Fichero CBL</label>
-    <input type="file" id="cbl-fichero" name="fichero" accept=".cbl,.xml" required>
-    <button type="submit" class="btn">Revisar el fichero</button>
-  </form>
-</section>
-{% if listas %}
-<section aria-labelledby="listas-mias-titulo">
+{% set alta_abierta = abrir == "nueva" or valores %}
+{% set importar_abierto = abrir == "importar" or destino or (error and not valores) %}
+<div class="lista-alta">
   <h2 id="listas-mias-titulo">Tus listas</h2>
-  <ul class="listas-indice">
-    {% for l in listas %}
-    <li class="tarjeta lista-resumen">
-      <a href="/ui/listas/{{ l.id }}"><strong>{{ l.nombre }}</strong></a>
-      <span class="muted">{{ l.leidos }} de {{ l.total }} leídos</span>
-      {% if l.descripcion %}<p class="caption">{{ l.descripcion }}</p>{% endif %}
-    </li>
-    {% endfor %}
-  </ul>
-</section>
+  {% if listas %}<span class="muted lista-recuento">{{ listas|length }} {{ "lista" if listas|length == 1 else "listas" }}</span>{% endif %}
+  <details class="alta alta-nueva" id="nueva-lista"{% if alta_abierta %} open{% endif %}>
+    <summary class="btn">Nueva lista</summary>
+    <form method="post" action="/ui/listas/nueva" class="tarjeta formulario formulario-listas">
+      <label for="lista-nombre">Nombre</label>
+      <input id="lista-nombre" name="name" maxlength="120" required
+             value="{{ (valores.name if valores else '') }}">
+      <label for="lista-descripcion">Descripción (opcional)</label>
+      <textarea id="lista-descripcion" name="description" maxlength="2000">{{ (valores.description if valores else '') }}</textarea>
+      <button type="submit" class="btn primary">Crear lista</button>
+    </form>
+  </details>
+  <details class="alta" id="importar"{% if importar_abierto %} open{% endif %}>
+    <summary class="btn">Importar una lista</summary>
+    <form method="post" action="/ui/listas/importar" enctype="multipart/form-data"
+          class="tarjeta formulario formulario-listas">
+      {% if destino %}<input type="hidden" name="destino" value="{{ destino }}">
+      <p class="muted">Lo que importes se añadirá al final de la lista de la que vienes.</p>{% endif %}
+      <label for="cbl-fichero">Fichero CBL</label>
+      <input type="file" id="cbl-fichero" name="fichero" accept=".cbl,.xml" required>
+      <button type="submit" class="btn">Revisar el fichero</button>
+    </form>
+  </details>
+</div>
+{% if listas %}
+<ul class="listas-indice" aria-labelledby="listas-mias-titulo">
+  {% for l in listas %}
+  <li class="tarjeta lista-resumen">
+    <a href="/ui/listas/{{ l.id }}"><strong>{{ l.nombre }}</strong></a>
+    <span class="muted">{{ l.leidos }} de {{ l.total }} leídos</span>
+    {% if l.descripcion %}<p class="caption">{{ l.descripcion }}</p>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
 {% else %}
-<p class="muted" role="status">Todavía no tienes listas. Crea una y añade números desde su ficha.</p>
+{{ ui.estado_vacio("Todavía no tienes listas", "Crea una y añade números desde su ficha, o importa un fichero CBL.",
+                   accion=none if alta_abierta else ("Nueva lista", "/ui/listas?abrir=nueva#nueva-lista"), nivel=3) }}
 {% endif %}
 {% endblock %}

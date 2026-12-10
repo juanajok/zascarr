@@ -2813,6 +2813,15 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
 /* BL-C4 (#151): sagas en orden de lectura. */
 .arcos-lista, .arco-orden { list-style: none; margin: var(--space-3) 0; padding: 0; display: grid; gap: var(--space-2); }
 /* BL-UX5 (V5): Colecciones con su propia lista; hoy igual que la de las sagas. */
+/* BL-UX6: cabecera de la lista; el alta abierta ocupa su propia fila, bajo la cabecera. */
+.lista-alta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-4) 0 var(--space-3); }
+.lista-alta h2 { margin: 0; }
+.lista-recuento { font-variant-numeric: tabular-nums; margin-right: auto; }
+.alta > summary { list-style: none; cursor: pointer; width: fit-content; }
+.alta > summary::-webkit-details-marker { display: none; }
+.alta[open] { flex-basis: 100%; }
+.alta[open] > summary { margin-bottom: var(--space-3); }
+.lista-alta:has(.alta-nueva[open]) ~ .empty-state .btn { display: none; }
 .colecciones-lista { list-style: none; margin: var(--space-3) 0; padding: 0; display: grid; gap: var(--space-2); }
 .portada.arco-miniatura { width: 64px; flex: none; align-self: center; border: var(--border-panel) solid var(--ink); border-radius: var(--radius-panel); }
 .portada.arco-portada { width: 150px; flex: none; border: var(--border-panel) solid var(--ink); border-radius: var(--radius-panel); }

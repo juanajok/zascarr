@@ -7,20 +7,27 @@
 {% if errores %}
 {% for campo, mensaje in errores.items() %}{{ ui.aviso("warn", mensaje) }}{% endfor %}
 {% endif %}
-<form method="post" action="/ui/colecciones/nueva" class="tarjeta formulario">
-  <h2>Nueva colección</h2>
-  <label for="name">Nombre</label>
-  <input id="name" name="name" maxlength="120" required value="{{ valores.name if valores else '' }}">
-  <label for="description">Descripción (opcional)</label>
-  <input id="description" name="description" maxlength="500" value="{{ valores.description if valores else '' }}">
-  <label for="auto_search">Auto-búsqueda</label>
-  <select id="auto_search" name="auto_search">
-    {% for valor, etiqueta in politicas.items() %}
-    <option value="{{ valor.value }}" {% if valores and valores.auto_search == valor.value %}selected{% endif %}>{{ etiqueta }}</option>
-    {% endfor %}
-  </select>
-  <button class="btn primary" type="submit">Crear colección</button>
-</form>
+{% set alta_abierta = abrir == "nueva" or errores %}
+<div class="lista-alta">
+  <h2>Tus colecciones</h2>
+  {% if colecciones %}<span class="muted lista-recuento">{{ colecciones|length }} {{ "colección" if colecciones|length == 1 else "colecciones" }}</span>{% endif %}
+  <details class="alta alta-nueva" id="nueva-coleccion"{% if alta_abierta %} open{% endif %}>
+    <summary class="btn">Nueva colección</summary>
+    <form method="post" action="/ui/colecciones/nueva" class="tarjeta formulario">
+      <label for="name">Nombre</label>
+      <input id="name" name="name" maxlength="120" required value="{{ valores.name if valores else '' }}">
+      <label for="description">Descripción (opcional)</label>
+      <input id="description" name="description" maxlength="500" value="{{ valores.description if valores else '' }}">
+      <label for="auto_search">Auto-búsqueda</label>
+      <select id="auto_search" name="auto_search">
+        {% for valor, etiqueta in politicas.items() %}
+        <option value="{{ valor.value }}" {% if valores and valores.auto_search == valor.value %}selected{% endif %}>{{ etiqueta }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn primary" type="submit">Crear colección</button>
+    </form>
+  </details>
+</div>
 {% if colecciones %}
 <ul class="colecciones-lista">
   {% for c in colecciones %}
@@ -36,6 +43,7 @@
   {% endfor %}
 </ul>
 {% else %}
-{{ ui.estado_vacio("Todavía no hay colecciones", "Crea una para agrupar series y decidir su auto-búsqueda.") }}
+{{ ui.estado_vacio("Todavía no hay colecciones", "Crea una para agrupar series y decidir su auto-búsqueda.",
+                   accion=none if alta_abierta else ("Nueva colección", "/ui/colecciones?abrir=nueva#nueva-coleccion"), nivel=3) }}
 {% endif %}
 {% endblock %}
