@@ -1,6 +1,6 @@
 # Especificación BL-UX8: añadir y vincular un tomo sin número en tres pasos
 
-**Estado:** propuesta; **pendiente de aprobación del PO** (D1 y D2). Código de referencia: `main` en
+**Estado:** aprobada por el PO el 2026-12-10, con D1 y D2 como se proponen. Código de referencia: `main` en
 `573d1a7d`. Continúa [BL-UX3](especificacion-BL-UX3.md) (R3) con las dos opciones de
 [BL-UX2](especificacion-BL-UX2.md) (R2 y R3).
 
