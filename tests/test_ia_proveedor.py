@@ -421,3 +421,31 @@ async def test_k6_ajustes_cambiados_durante_la_resolucion_no_cambian_la_clave_en
     [p] = registro.peticiones
     assert p.headers["authorization"] == f"Bearer {CLAVE}"
     assert p.headers["host"] == "viejo.example"
+
+
+# ── §6.7.3: los ajustes vigentes se comprueban justo antes de cada envío (condición de F3) ──────
+
+@pytest.mark.parametrize("vigentes, codigo", [
+    (_ajustes(activada=False), "no_configurada"),
+    (_ajustes(modelo=""), "no_configurada"),
+    (_ajustes(modelo="m-2"), "ajustes_cambiados"),
+    (_ajustes(url="https://api.otro.example/v1"), "ajustes_cambiados"),
+    (_ajustes(clase="privada"), "ajustes_cambiados"),
+    (_ajustes(clave="sk-otra-clave"), "ajustes_cambiados"),
+])
+@pytest.mark.asyncio
+async def test_llamar_comprueba_los_ajustes_vigentes_antes_de_enviar(vigentes, codigo):
+    registro = _Registro(lambda p: _respuesta_ok())
+    with pytest.raises(ip.ErrorProveedor) as e:
+        await ip.llamar(CUERPO, settings=_ajustes(), vigentes=vigentes,
+                        resolutor=_resolutor("93.184.216.34"), crear_cliente=registro.crear)
+    assert e.value.codigo == codigo
+    assert registro.peticiones == []
+
+
+@pytest.mark.asyncio
+async def test_llamar_con_ajustes_vigentes_iguales_envia():
+    registro = _Registro(lambda p: _respuesta_ok())
+    await ip.llamar(CUERPO, settings=_ajustes(), vigentes=_ajustes(),
+                    resolutor=_resolutor("93.184.216.34"), crear_cliente=registro.crear)
+    assert len(registro.peticiones) == 1

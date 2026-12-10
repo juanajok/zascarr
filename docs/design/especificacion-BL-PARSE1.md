@@ -27,7 +27,7 @@ vínculo actual de cada archivo:
 | R1 + R2 | 93 | **74** | **0** | 19 |
 | R3 | 2 | — | 0 | 2 |
 
-Dreadstar (79 archivos) no cambia con ninguna regla: su prefijo convive con otro número, y la
+Brumalia (79 archivos) no cambia con ninguna regla: su prefijo convive con otro número, y la
 decisión de 2026-09-26 (es orden de lectura) se mantiene.
 
 ## 2. Alcance
@@ -77,7 +77,7 @@ En cualquier otro caso se comporta como hoy.
 - Ejemplos:
   - `01 Catwoman The New 52!.cbr` en la carpeta `2011 - 2014 Catwoman The New 52! Vol 04` → se
     conserva `01`, porque el `52` está en la carpeta.
-  - `42 Dreadstar (First Comics) 30 USA.cbr` → se quita `42`, como hoy, porque queda el `30`.
+  - `42 Brumalia (First Comics) 30 USA.cbr` → se quita `42`, como hoy, porque queda el `30`.
 
 ### R2. El volumen no cuenta como «otro número» del prefijo (F3)
 
@@ -139,7 +139,7 @@ En los dos casos el especial deja de enlazarse a la grapa #N.
 ## 6. Considerado y descartado
 
 - **El volumen que declara la carpeta no se usa como número.** Con R1 + R2 no cambia nada en la
-  biblioteca, y rompería una carpeta por tomo (`En un rayo de sol Vol.1/`). Fuera.
+  biblioteca, y rompería una carpeta por tomo (`En una gota de mar Vol.1/`). Fuera.
 - **Un año de 4 cifras no es número si hay otro.** Arregla `Shadow of the Bat _69 The Spirit of 2000`
   (2 archivos), pero rompe `AIDP 09 - 1946` (3 vinculados con número 1946). Fuera; necesita otra
   señal.
@@ -158,10 +158,10 @@ Una prueba por criterio, con el nombre del mecanismo. Unitarias sin BD, salvo la
 | C1 | `otros_numeros_candidatos` ignora extensión, corchetes, créditos, volumen, años y números de la carpeta | `tests/test_naming_core.py::test_otros_numeros_ignora_volumen_anio_corchetes_creditos_y_carpeta` |
 | C2 | La cohorte conserva el prefijo si es el único número | `tests/test_cohort.py::test_cohorte_no_quita_el_unico_numero_del_nombre` |
 | C3 | La cohorte conserva el prefijo si el otro número está en la carpeta | `tests/test_cohort.py::test_cohorte_no_cuenta_numeros_de_la_carpeta` |
-| C4 | Dreadstar sigue perdiendo el prefijo (decisión 2026-09-26) | `tests/test_cohort.py::test_cohorte_sigue_quitando_el_prefijo_si_queda_otro_numero` (más las pruebas existentes) |
+| C4 | Brumalia sigue perdiendo el prefijo (decisión 2026-09-26) | `tests/test_cohort.py::test_cohorte_sigue_quitando_el_prefijo_si_queda_otro_numero` (más las pruebas existentes) |
 | C5 | `NN Serie Vol MM` da el número NN y el volumen MM | `tests/test_naming_core.py::test_prefijo_con_volumen_detras_es_el_numero` |
 | C6 | No inventa el número desde el volumen tras quitar un prefijo | `tests/test_naming_core.py::test_volumen_no_se_convierte_en_numero_si_habia_prefijo` |
-| C7 | Sin cambios en `13. Nightwing`, `22.1 Catwoman`, `12 Monkeys`, `14 JLD #11` y `Nancy in Hell Tomo 1` | `tests/test_naming_core.py::test_prefijos_que_no_cambian_con_bl_parse1` |
+| C7 | Sin cambios en `13. Nightwing`, `22.1 Catwoman`, `12 Monkeys`, `14 JLD #11` y `Berta in Hell Tomo 1` | `tests/test_naming_core.py::test_prefijos_que_no_cambian_con_bl_parse1` |
 | C8 | Un número con `)` huérfano detrás es el número | `tests/test_naming_core.py::test_parentesis_huerfano_no_esconde_el_numero` |
 | C9 | `(1987)` y los demás años entre paréntesis siguen sin ser número | pruebas existentes de `test_naming_core.py` |
 | C10 | El importer pasa la carpeta a la cohorte | `tests/test_importer_*.py::test_triage_and_match_pasa_la_carpeta_a_la_cohorte` |

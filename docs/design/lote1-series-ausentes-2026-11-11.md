@@ -16,8 +16,8 @@ Se eligen series que cumplen todo:
 
 Se descartaron para este lote: `Flash`/`The Flash`, `Catwoman` (varios
 volúmenes), `Injustice` (Año N), `JLD` (abreviatura), `OP`/`One Piece`
-(volúmenes), `Monstress` (dos carpetas) y `Dreadstar` (posible solape con la
-serie ya catalogada `Dreadstar: La Odisea…`).
+(volúmenes), `Monstress` (dos carpetas) y `Brumalia` (posible solape con la
+serie ya catalogada `Brumalia: La Odisea…`).
 
 ## 2. Contenido
 
