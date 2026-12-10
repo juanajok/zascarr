@@ -83,6 +83,11 @@ Cambian pruebas ya fijadas, por R2:
   buscar «Explorar».
 - `tests/test_escaparate_1101.py:39` exige la clase `selector-modo` en `biblioteca.html`: pasa a exigir
   `barra-modo` en el parcial del selector.
+- `tests/test_biblioteca_barra.py:245` cuenta los `barra-vista-opcion` de **toda** la página (esperaba 2,
+  los de Tarjetas/Lista). Con el selector de modo son 4: la prueba pasa a contar solo dentro de
+  `#control-vista`, que es lo que quería comprobar.
+- El índice del glosario (`governance/glossary.md`) gana la fila «modos de la Biblioteca», como exige
+  `tests/test_sdd_gobernanza.py` para cada concepto de §14.1.
 - `tests/test_web_navegacion.py:488` excluye `selector-modo`. La exclusión de `barra-vista-opcion` ya
   cubre el selector nuevo, y la mención a `selector-modo` se retira.
 
