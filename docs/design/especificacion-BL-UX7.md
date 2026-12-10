@@ -32,17 +32,24 @@ diez anclas en el orden de la página. Le pasan dos cosas:
 - El salto de 860 px es el mismo en el que la barra lateral pasa a ser la barra superior del móvil
   (`web.css:366`).
 
-## R2. Una sola fila en todos los anchos; sticky solo en el escritorio
+## R2. En el móvil, una sola fila (860 px o menos)
 
-- `.ficha-nav` deja de partirse en filas **en cualquier ancho**: `flex-wrap: nowrap` y `overflow-x: auto`.
-  Lo que no cabe se desplaza en horizontal. *(Cambiado el 2026-12-10 tras comprobarlo en el navegador: a
-  1280 px los diez botones ocupaban dos filas, el índice medía 102 px y tapaba el título de la sección
-  tras un salto, aun con 80 px de `scroll-padding-top`. En una fila mide unos 60 px.)*
+- `.ficha-nav` deja de partirse en filas: `flex-wrap: nowrap` y `overflow-x: auto`. Lo que no cabe se
+  desplaza en horizontal.
 - La barra de desplazamiento queda visible y fina (`scrollbar-width: thin`). Sin flechas, es la única
   pista de que hay más enlaces; el Escaparate la oculta porque tiene sus propios botones.
-- **En el móvil (860 px o menos) no es sticky:** en el móvil ya hay una barra superior fija y otra inferior, y una tercera taparía
+- **No es sticky:** en el móvil ya hay una barra superior fija y otra inferior, y una tercera taparía
   demasiado.
 - Cada enlace conserva su texto entero (`white-space: nowrap`) y su alto mínimo de 40 px.
+
+**En el escritorio sigue partiéndose en filas** (decidido el 2026-12-10, tras comprobarlo en el
+navegador). Una sola fila también en el escritorio salió peor por dos caminos:
+- Sin más, su ancho ensanchaba la columna `1fr` de `.app` y la página desbordaba 35 px a 1280 px.
+- Con `contain: inline-size`, el índice pasaba a medir lo que midiera el resto de la ficha (`.content`
+  centrado se ajusta a su contenido) y obligaba a desplazarse en horizontal.
+
+Partido en filas, mide como mucho 102 px (dos filas) entre 861 y 1280 px y 58 px a 1600 px. Por eso el
+`scroll-padding-top` de R1 es de **7,5 rem (120 px)**.
 
 ## R3. Lo que no cambia
 
@@ -58,7 +65,7 @@ Ninguno. Solo `web.css`. Sin JS, sin consultas y sin migración.
 | Regla | Prueba |
 |---|---|
 | R1 | `test_indice_sticky_solo_en_escritorio` · `test_indice_tiene_fondo_y_canto` · `test_indice_por_debajo_de_los_fijos` · `test_scroll_padding_evita_tapar_el_foco` |
-| R2 | `test_indice_una_fila_desplazable_en_todos_los_anchos` · `test_indice_no_es_sticky_en_movil` · `test_enlaces_del_indice_no_se_parten` |
+| R2 | `test_indice_una_fila_desplazable_en_movil` · `test_indice_se_parte_en_filas_en_escritorio` · `test_indice_no_es_sticky_en_movil` · `test_enlaces_del_indice_no_se_parten` |
 | R3 | `test_la_barra_sigue_el_orden_de_la_pagina_y_no_lleva_completar_datos` (ya existe y no cambia) |
 
 Comprobación en el navegador:
