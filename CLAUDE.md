@@ -342,6 +342,18 @@ como marco permanente.
   «Fusionado», **Fin**. El sprint se fija con la mediana y el p85 del tiempo
   de ciclo cuando haya 8 historias terminadas o el 2026-11-12, lo que llegue
   antes (umbrales provisionales).
+- **SDD + TDD** (decidido el 2026-11-26, desde la épica BL-IA #1297). Toda
+  historia con código sigue este orden, visible en los commits de su PR:
+  (1) `spec:` — `docs/design/especificacion-<ID>.md` con el contrato exacto
+  (entradas, salidas, errores, textos visibles, datos que toca) y la lista de
+  pruebas, una por criterio de aceptación, **aprobada antes de programar**;
+  (2) `test:` — las pruebas fallan por la razón esperada y el rojo se acredita
+  en la PR; (3) implementación mínima hasta el verde, sin comportamiento fuera
+  de la especificación; (4) `refactor:` con todo en verde. Si código y
+  especificación divergen, se cambia primero la especificación (con revisión).
+  Cada criterio se traza a una prueba con nombre. En historias sin código
+  (ADR, medición manual) la especificación es el entregable. Las tarjetas
+  nuevas llevan la sección «Cómo se trabaja: SDD + TDD».
 
 ### 9.1 Pipeline multiagente (piloto de desarrollo)
 
@@ -463,7 +475,7 @@ comodidad, y un mismo concepto no cambia de nombre según la pantalla. La UI hab
 | **orden de lectura (CBL)** | Fichero XML con números en orden, que se importa a una lista de lectura o se exporta desde ella (BL-BIB6). | «Fichero CBL»; «Importar una lista», «Exportar a CBL», «Añadir desde un fichero CBL». | «Archivo» (es el tebeo del disco); «saga»; «issue», «match» o «token». | `lista_importar.html`, `listas.html`, `lista_detalle.html`, `core/cbl.py`, `services/listas_cbl.py` |
 | **edición** | Línea editorial con su propia numeración; para el coleccionista, cada edición es una **serie** distinta (ADR 0020). El **formato** de publicación (grapa, tomo, ómnibus) es `IssueFormat`; una **copia** u origen distinto (escaneo, digital, CBZ/CBR) es un archivo (`File`) del mismo número. | «Edición» / «Ediciones»; «Otros volúmenes de este número» en la ficha; «Formato» para la grapa/tomo; «Copia» para la calidad u origen; «Mejores copias» en Mejoras. | «Número» o «publicación» para una edición; «edición» para un archivo o una copia; «formato» como sinónimo de edición. | `issue_detail.html`, `mejoras.html`, `_auditoria_informe.html` |
 | **mejora** | Copia u origen mejor que el que ya tienes para un número; la propone ZascArr y el PO decide. | «Mejora» / «Mejoras»; «Mejoras» (pantalla), «Buscar mejoras ahora», «N pendientes» de mejoras; «Mejores copias» en la propuesta. | «Mejoras de edición» como nombre de pantalla; «sugerencia» para la propuesta; «edición» para la copia. | `mejoras.html`, `menu.py`, `web/mejoras.py` |
-| **publicación** | En declaraciones de carpeta y correspondencias, la unidad de destino: un número o un tomo de la biblioteca. En la ficha de número, la fecha de publicación es un dato de la edición. No es sinónimo general de número. | «Publicación» / «Publicaciones» solo en el flujo de correspondencias; «Una publicación es un número o tomo de tu biblioteca»; en la ficha, «Fecha de publicación»; «publicación sin número» para el número sin `issue_number` (ADR 0016), en la ficha de la serie y en «Desvincular» (BL-DESV1, 2026-12-10). | Fuera de esos tres contextos; «Otras publicaciones con este número» cuando se habla de ediciones; «publicación» como sinónimo de número en la cola. | `crear_correspondencia.html`, `contexto_declarado.html`, `issue_detail.html`, `series_detail.html`, `_desvinculacion_panel.html` |
+| **publicación** | En declaraciones de carpeta, correspondencias y el asistente de vinculación, la unidad de destino: un número o un tomo de la biblioteca. En la ficha de número, la fecha de publicación es un dato de la edición. No es sinónimo general de número. | «Publicación» / «Publicaciones» en correspondencias y al elegir el destino de un archivo en el asistente de vinculación; «Una publicación es un número o tomo de tu biblioteca»; en la ficha, «Fecha de publicación»; «publicación sin número» para el número sin `issue_number` (ADR 0016), en la ficha de la serie y en «Desvincular» (BL-DESV1, 2026-12-10). | Fuera de esos contextos; «Otras publicaciones con este número» cuando se habla de ediciones; «publicación» como sinónimo de número en la cola. | `crear_correspondencia.html`, `contexto_declarado.html`, `issue_detail.html`, `_vinculacion_revision.html`, `series_detail.html`, `_desvinculacion_panel.html` |
 | **investigar con IA** | Función opcional que pide a un proveedor de IA elegido por el coleccionista una propuesta para un pendiente difícil (BL-IA03, ADR 0031 y 0032). Solo propone; no aplica nada. | «Investigar con IA» (tarjeta de Ajustes, D5); «Activar «Investigar con IA»». Las tarifas se piden en «€ por millón, como las publica tu proveedor». | «Agente», «LLM», «tokens», «Intelligence» (punto 13 del 0031); el nombre de un proveedor concreto. | `_ajustes_ia.html`, `services/ia_ajustes.py` |
 | **catálogo** | Nombre interno del catálogo de la base de datos. No es un término de superficie. | — (usar «biblioteca»). | «Catálogo» en la superficie; se sustituye por «biblioteca» cuando se toque la pantalla (deuda de V11 en Auditoría). | `auditoria.html`, `_auditoria_registro.html` |
 
