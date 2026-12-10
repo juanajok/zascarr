@@ -50,11 +50,20 @@ from zascarr.services.tokens_revision import (
     MAX_CLAVE_GRUPO,
     MAX_TITULO,
     MAX_TOKEN_CANDIDATA,
+    contexto_de_alcance,
     verificar_token_candidata,
 )
+from zascarr.services.tomo_sin_numero import (
+    SinNumeroError,
+    opciones_sin_numero,
+    vincular_sin_numero,
+)
+from zascarr.services.tradicion_clara import tradicion_clara
+from zascarr.services.vinculacion_previa import numero_acreditado_de_un_archivo
 from zascarr.web.descubrir_texto import detalles_visibles
 from zascarr.web.discovery import preparar_vista_previa
 from zascarr.web.library import _TRADICION_LABEL
+from zascarr.web.pendientes import RECONTAR_MENU
 from zascarr.web.routes import crear_templates
 
 templates = crear_templates()
@@ -85,6 +94,29 @@ MENSAJE_TRADICION_NO_VALE = "La tradición no es válida: vuelve a elegirla."
 MENSAJE_DECISION_YA_NO_VALE = ("Lo que habías decidido sobre las series parecidas ya no vale, porque esas series han cambiado. "
                                "Decide de nuevo.")
 MENSAJE_FALTAN_DATOS = "Faltan los datos para preparar el alta: vuelve a elegir la serie."
+#: BL-ALTA1 (R2/R8): el archivo ya no existe, está vinculado o ignorado, no es de esa carpeta o su id no vale.
+MENSAJE_ARCHIVO_NO_PENDIENTE = "Ese archivo ya no está pendiente."
+
+
+def _archivo_valido(archivo: str | None) -> str:
+    """El id canónico del archivo, `""` si no hay alcance de archivo, o `None` si lo que llegó no es un id."""
+    texto = (archivo or "").strip()
+    if not texto:
+        return ""
+    try:
+        return str(UUID(texto))
+    except ValueError:
+        return None
+
+
+def _alcance(clave: str, archivo: str | None) -> tuple[str | None, str | None]:
+    """(contexto firmado, id del archivo) de la petición. Sin archivo, el contexto es la propia `clave`. El contexto es `None`
+    si el id del archivo no vale o si, con él, el contexto no cabe en lo que firman los tokens (carpeta de ruta enorme)."""
+    id_ = _archivo_valido(archivo)
+    if id_ is None:
+        return None, None
+    contexto = contexto_de_alcance(clave, id_ or None)
+    return (contexto if len(contexto) <= MAX_CLAVE_GRUPO else None), id_
 
 
 def _tradiciones() -> list[tuple[str, str]]:
@@ -115,12 +147,19 @@ def _pista_de_carpeta(clave: str, tradiciones: list[str]) -> dict | None:
 
 
 async def _pagina(request: Request, db: AsyncSession, clave: str, *, manual_abierto: bool = False,
-                  consulta: str = "") -> HTMLResponse:
-    try:
-        apertura = await DescubrimientoDeGrupo(db, secret=get_settings().secret_key or "").abrir(clave)
-    except GrupoNoEncontradoError:
+                  consulta: str = "", archivo: str = "", buscar: bool = False) -> HTMLResponse:
+    contexto, id_ = _alcance(clave, archivo)
+    apertura = None
+    if contexto is not None:
+        try:
+            apertura = await DescubrimientoDeGrupo(db, secret=get_settings().secret_key or "").abrir(contexto)
+        except GrupoNoEncontradoError:
+            apertura = None
+    if apertura is None:
         resp = templates.TemplateResponse(
-            request, "asistente_carpeta.html", {"apertura": None, "clave": clave}, status_code=404)
+            request, "asistente_carpeta.html",
+            # `archivo` solo cuenta aquí como «hubo alcance de archivo» (aunque su id no valiera): el aviso es el del archivo.
+            {"apertura": None, "clave": clave, "archivo": id_ or (archivo or "").strip()}, status_code=404)
         return _sin_cache(resp)
     # UXA-11 (#1128): sin fuentes encendidas, o sin título que proponer, buscar fuera no lleva a nada:
     # la acción principal pasa a ser elegir una serie que ya está en la biblioteca.
@@ -128,22 +167,26 @@ async def _pagina(request: Request, db: AsyncSession, clave: str, *, manual_abie
     return _sin_cache(templates.TemplateResponse(request, "asistente_carpeta.html", {
         "n_fuentes": n_fuentes,
         "local_primero": n_fuentes == 0 or not apertura.consulta_propuesta,
-        "apertura": apertura, "clave": clave,
+        "apertura": apertura, "clave": clave, "archivo": id_ or "",
         "pista": _pista_de_carpeta(clave, apertura.tradiciones_de_la_carpeta),
         "manual_abierto": manual_abierto, "tradiciones": _tradiciones(),
         "titulo": apertura.consulta_propuesta, "anio": "", "error": None, "tradicion_elegida": "",
         "consulta_escrita": consulta,
+        # BL-UX3 R1: solo con alcance «un archivo», alguna fuente encendida y un título que proponer. La búsqueda la pide la
+        # propia página al cargarse; abrir no consulta nada en el servidor.
+        "buscar_al_abrir": bool(buscar and id_ and n_fuentes > 0 and apertura.consulta_propuesta and not consulta),
     }))
 
 
 @router.get("", response_class=HTMLResponse)
 async def abrir(
     request: Request, clave: str = Query(..., min_length=1, max_length=MAX_CLAVE_GRUPO),
-    consulta: str = Query(default="", max_length=200), db: AsyncSession = Depends(get_db),
+    consulta: str = Query(default="", max_length=200), archivo: str = Query(default="", max_length=64),
+    buscar: str = Query(default="", max_length=1), db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
-    """Abre el asistente sobre un grupo. **No consulta ninguna fuente** (ni usa la red). `consulta` (U19, al volver) solo
+    """Abre el asistente sobre un grupo (o, con `archivo`, sobre UN archivo de él: BL-ALTA1). **No consulta ninguna fuente** (ni usa la red). `consulta` (U19, al volver) solo
     rellena el campo de búsqueda: nunca la ejecuta."""
-    return await _pagina(request, db, clave, consulta=consulta)
+    return await _pagina(request, db, clave, consulta=consulta, archivo=archivo, buscar=buscar == "1")
 
 
 def _detalles_de(r) -> dict[str, EstadoFuente]:
@@ -160,15 +203,19 @@ async def buscar(
     request: Request,
     clave: str = Form(..., min_length=1, max_length=MAX_CLAVE_GRUPO),
     consulta: str = Form(default="", max_length=200),
+    archivo: str = Form(default="", max_length=64),
     db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     """Busca en las fuentes, A PETICIÓN y con la consulta que la persona ve. No crea series ni vincula archivos."""
+    contexto, id_ = _alcance(clave, archivo)
+    if contexto is None or (id_ and await RevisionCarpetas(db).archivos_del_grupo(contexto) is None):
+        return _fragmento_error(request, MENSAJE_ARCHIVO_NO_PENDIENTE)       # sin consultar ninguna fuente
     try:
-        r: RespuestaDescubrir = await buscar_a_ritmo(db, clave, consulta)
+        r: RespuestaDescubrir = await buscar_a_ritmo(db, contexto, consulta)
     except HTTPException as e:
         espera = e.headers.get("Retry-After") if e.headers else None
         return _sin_cache(templates.TemplateResponse(request, "_asistente_resultados.html", {
-            "error": str(e.detail), "espera": espera, "clave": clave, "r": None}))
+            "error": str(e.detail), "espera": espera, "clave": clave, "archivo": id_ or "", "r": None}))
     fuentes = [
         {"nombre": d.fuente, "capacidad": d.capacidad, "estado": d.estado, "chip": d.chip,
          "texto": d.texto, "motivo": d.motivo, "reintentar_en": d.reintentar_en}
@@ -184,7 +231,7 @@ async def buscar(
     # del servicio solo se conserva lo que NO tiene estado por fuente: resultados omitidos al firmar.
     avisos_de_omision = [a for a in r.avisos if a.startswith(_PREFIJO_DE_OMISION)]
     return _sin_cache(templates.TemplateResponse(request, "_asistente_resultados.html", {
-        "error": None, "espera": None, "clave": clave, "r": r, "fuentes": fuentes,
+        "error": None, "espera": None, "clave": clave, "archivo": id_ or "", "r": r, "fuentes": fuentes,
         "con_error": con_error, "con_limite": con_limite, "sin_configurar": sin_configurar,
         "apagadas": apagadas, "respondieron": respondieron, "hubo_consulta": hubo_consulta,
         "avisos_de_omision": avisos_de_omision,
@@ -198,20 +245,24 @@ async def buscar(
 @router.get("/manual", response_class=HTMLResponse)
 async def manual(
     request: Request, clave: str = Query(..., min_length=1, max_length=MAX_CLAVE_GRUPO),
-    titulo: str = Query(default="", max_length=MAX_TITULO), db: AsyncSession = Depends(get_db),
+    titulo: str = Query(default="", max_length=MAX_TITULO), archivo: str = Query(default="", max_length=64),
+    db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     """El formulario a mano. **No consulta fuentes ni necesita sus claves**; solo lee el grupo para precargar el título."""
     if "hx-request" not in request.headers:
         # Un enlace directo (sin htmx): la página completa con el formulario ya abierto, no un fragmento suelto.
-        return await _pagina(request, db, clave, manual_abierto=True)
+        return await _pagina(request, db, clave, manual_abierto=True, archivo=archivo)
+    contexto, id_ = _alcance(clave, archivo)
+    if contexto is None:
+        return _fragmento_error(request, MENSAJE_ARCHIVO_NO_PENDIENTE)
     propuesta = titulo
     try:
         if not propuesta:
-            propuesta = (await DescubrimientoDeGrupo(db, secret="").abrir(clave)).consulta_propuesta
+            propuesta = (await DescubrimientoDeGrupo(db, secret="").abrir(contexto)).consulta_propuesta
     except GrupoNoEncontradoError:
-        return _fragmento_error(request, "Esa carpeta ya no tiene pendientes.")
+        return _fragmento_error(request, MENSAJE_ARCHIVO_NO_PENDIENTE if id_ else "Esa carpeta ya no tiene pendientes.")
     return _sin_cache(templates.TemplateResponse(request, "_asistente_manual.html", {
-        "clave": clave, "titulo": propuesta, "anio": "", "error": None, "tradicion_elegida": "",
+        "clave": clave, "archivo": id_ or "", "titulo": propuesta, "anio": "", "error": None, "tradicion_elegida": "",
         "tradiciones": _tradiciones(),
         "pista": _pista_de_carpeta(clave, tradiciones_de_la_carpeta(clave)),
     }))
@@ -224,11 +275,15 @@ async def elegir(
     candidata: str = Form(..., min_length=1, max_length=MAX_TOKEN_CANDIDATA),
     tradition: str | None = Form(default=None, max_length=40),
     consulta: str = Form(default="", max_length=200),
+    archivo: str = Form(default="", max_length=64),
     db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     """Anota la elección de una candidata de fuente con la tradición que ELIGE la persona y enseña la VISTA PREVIA del alta
     (U19, D2). **Elegir no crea la serie ni vincula archivos**: la vista previa es de solo lectura y crear es su botón, con su
     propio token; vincular es otro paso con su propia revisión y confirmación. Conserva el grupo de origen."""
+    contexto, id_ = _alcance(clave, archivo)
+    if contexto is None:
+        return _fragmento_error(request, MENSAJE_ARCHIVO_NO_PENDIENTE)
     pista = _pista_de_carpeta(clave, tradiciones_de_la_carpeta(clave))
     tradicion = None
     if tradition:
@@ -239,13 +294,19 @@ async def elegir(
     secreto = get_settings().secret_key
     if not secreto:
         return _fragmento_error(request, MENSAJE_SIN_CLAVE)
-    firmada = verificar_token_candidata(candidata, clave, secreto)
+    firmada = verificar_token_candidata(candidata, contexto, secreto)
     if firmada is None:
         return _fragmento_error(request, MENSAJE_BUSQUEDA_CADUCADA)
+    clara = None
+    if tradicion is None:
+        # BL-UX3 R2 (D2): si la fuente y la carpeta dejan clara la tradición, se aplica (visible y cambiable en la vista previa).
+        clara = tradicion_clara(firmada.tradicion, firmada.procedencia, tradiciones_de_la_carpeta(clave))
+        if clara is not None:
+            tradicion = ComicTradition(clara.valor)
     if tradicion is None:
         # La tradición se pide en el paso de confirmación, no en la tarjeta de resultados.
         return _sin_cache(templates.TemplateResponse(request, "_asistente_tradicion.html", {
-            "clave": clave, "candidata": candidata, "consulta": consulta,
+            "clave": clave, "archivo": id_ or "", "candidata": candidata, "consulta": consulta,
             "titulo": firmada.titulo, "anio": firmada.anio,
             "sugerida": _etiqueta_de_tradicion(firmada.tradicion) if firmada.tradicion else None,
             "procedencia": firmada.procedencia,
@@ -253,15 +314,17 @@ async def elegir(
             "contexto_campos": [],
         }))
     plantilla, contexto = await preparar_vista_previa(
-        request, db, candidata=candidata, titulo=None, anio=None, clave=clave, tradition=tradicion, consulta=consulta)
+        request, db, candidata=candidata, titulo=None, anio=None, clave=clave, tradition=tradicion, consulta=consulta,
+        archivo=id_ or None)
     if plantilla == "_fragmento_sin_clave":
         return _fragmento_error(request, MENSAJE_SIN_CLAVE)
     return _sin_cache(templates.TemplateResponse(request, "_asistente_eleccion.html", {
-        **contexto, "plantilla": plantilla, "clave": clave, "origen": "fuente", "candidata": candidata,
+        **contexto, "plantilla": plantilla, "clave": clave, "archivo": id_ or "", "origen": "fuente", "candidata": candidata,
         "tradition": tradicion.value, "consulta": consulta,
         "eleccion_fuente": _NOMBRE_FUENTE.get(firmada.fuente, firmada.fuente), "eleccion_titulo": firmada.titulo,
         "eleccion_anio": firmada.anio, "eleccion_tradicion": _TRADICION_LABEL[tradicion],
-        "eleccion_sugerida": _etiqueta_de_tradicion(firmada.tradicion) if firmada.tradicion else None}))
+        "eleccion_sugerida": None if clara else (_etiqueta_de_tradicion(firmada.tradicion) if firmada.tradicion else None),
+        "tradicion_clara": None if clara is None else {"motivo": clara.motivo, "carpeta": clave.split("/", 1)[0]}}))
 
 
 # ── U19: volver sin perder la elección (ficha §6.4) ──────────────────────────────────────────────
@@ -281,6 +344,7 @@ async def alta_previa(
     consulta: str = Query(default="", max_length=200),
     decision: str = Query(default="", max_length=20),
     serie_id: str = Query(default="", max_length=64),
+    archivo: str = Query(default="", max_length=64),
     db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     """Reconstruye la VISTA PREVIA del alta de una elección (candidata firmada o datos a mano). **Solo lectura**: no crea
@@ -289,7 +353,10 @@ async def alta_previa(
 
     Conserva también la decisión ya tomada entre series parecidas («es esta» o «crear otra»), **revalidándola**: si las parecidas
     cambiaron y ya no vale, se dice y se vuelve a la pantalla de decidir; nunca se da por buena en silencio."""
-    base = {"clave": clave, "consulta": consulta}
+    contexto, id_ = _alcance(clave, archivo)
+    base = {"clave": clave, "archivo": id_ or "", "consulta": consulta}
+    if contexto is None:
+        return _pagina_alta(request, **base, aviso=MENSAJE_ARCHIVO_NO_PENDIENTE)
     secreto = get_settings().secret_key
     if not secreto:
         return _pagina_alta(request, **base, aviso=MENSAJE_SIN_CLAVE)
@@ -298,7 +365,7 @@ async def alta_previa(
     except ValueError:
         return _pagina_alta(request, **base, aviso=MENSAJE_TRADICION_NO_VALE)
     if candidata:
-        if verificar_token_candidata(candidata, clave, secreto) is None:
+        if verificar_token_candidata(candidata, contexto, secreto) is None:
             return _pagina_alta(request, **base, aviso=MENSAJE_ELECCION_CADUCADA)
     elif not (titulo or "").strip():
         return _pagina_alta(request, **base, aviso=MENSAJE_FALTAN_DATOS)
@@ -308,11 +375,12 @@ async def alta_previa(
         decidida = None
     plantilla, contexto = await preparar_vista_previa(
         request, db, candidata=candidata, titulo=titulo, anio=anio, clave=clave, tradition=elegida,
-        decision=decidida, serie_id=elegida_id, consulta=consulta)
+        decision=decidida, serie_id=elegida_id, consulta=consulta, archivo=id_ or None)
     aviso_decision = None
     if decidida and plantilla == "_alta_error.html" and contexto.get("codigo") == "decision_invalida":
         plantilla, contexto = await preparar_vista_previa(
-            request, db, candidata=candidata, titulo=titulo, anio=anio, clave=clave, tradition=elegida, consulta=consulta)
+            request, db, candidata=candidata, titulo=titulo, anio=anio, clave=clave, tradition=elegida, consulta=consulta,
+            archivo=id_ or None)
         aviso_decision = MENSAJE_DECISION_YA_NO_VALE
     if plantilla == "_fragmento_sin_clave":
         return _pagina_alta(request, **base, aviso=MENSAJE_SIN_CLAVE)
@@ -332,6 +400,7 @@ async def alta_resultado(
     clave: str = Query(..., min_length=1, max_length=MAX_CLAVE_GRUPO),
     series_id: str = Query(default="", max_length=64),
     operacion: str = Query(default="", max_length=64),
+    archivo: str = Query(default="", max_length=64),
     db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     """Lo que CONSTA de un alta al volver a ella. **Solo lectura**: no repite el alta ni la deshace, y no ofrece «Deshacer».
@@ -342,10 +411,48 @@ async def alta_resultado(
     hechos = None
     if secreto and sid is not None:
         hechos = await AltaDeSerie(db, secret=secreto).hechos_del_alta(sid, _uuid_o_none(operacion))
-    grupo = await RevisionCarpetas(db).archivos_del_grupo(clave)
+    contexto, id_ = _alcance(clave, archivo)
+    grupo = None if contexto is None else await RevisionCarpetas(db).archivos_del_grupo(contexto)
     pendientes = None if grupo is None else len(grupo[1])
+    # BL-ALTA1 (R5): con alcance «un archivo», lo que sigue depende de si su número está acreditado. «Usar esta serie»
+    # (una serie que ya tienes) llega aquí sin alta: `hechos` solo dice que la serie existe.
+    acreditado = await numero_acreditado_de_un_archivo(db, id_) if id_ else None
+    # BL-UX2: si el nombre no trae número, se ofrece decir qué es (obra entera o tomo suelto).
+    opciones = (await opciones_sin_numero(db, id_, sid)
+                if acreditado is False and sid is not None else None)
     return _sin_cache(templates.TemplateResponse(request, "asistente_alta_resultado.html", {
-        "clave": clave, "series_id": series_id, "hechos": hechos, "pendientes": pendientes}))
+        "clave": clave, "archivo": id_ or "", "acreditado": acreditado, "opciones": opciones,
+        "series_id": series_id, "hechos": hechos, "pendientes": pendientes}))
+
+
+@router.post("/sin-numero", response_class=HTMLResponse)
+async def vincular_tomo_sin_numero(
+    request: Request,
+    clave: str = Form(..., min_length=1, max_length=MAX_CLAVE_GRUPO),
+    archivo: UUID = Form(...),
+    series_id: UUID = Form(...),
+    que: str = Form(..., max_length=10),
+    titulo: str = Form(default="", max_length=1000),
+    formato: str = Form(..., max_length=32),
+    db: AsyncSession = Depends(get_db),
+) -> HTMLResponse:
+    """BL-UX2: vincula sin mover un archivo cuyo nombre no trae número. El archivo ha de ser de `clave`."""
+    contexto, _ = _alcance(clave, str(archivo))
+    if contexto is None or await RevisionCarpetas(db).archivos_del_grupo(contexto) is None:
+        texto = "Ese archivo ya no está pendiente. No se ha vinculado nada."
+    else:
+        try:
+            await vincular_sin_numero(db, file_id=archivo, series_id=series_id, que=que,
+                                      titulo=titulo, formato=formato)
+            # Antes de responder: el menú pide su contador en cuanto llega la respuesta.
+            await db.commit()
+            return _sin_cache(templates.TemplateResponse(request, "_tomo_vinculado.html", {
+                "series_id": series_id, "archivo": archivo, "recontar_menu": RECONTAR_MENU}))
+        except SinNumeroError as exc:
+            await db.rollback()
+            texto = str(exc)
+    return _sin_cache(templates.TemplateResponse(
+        request, "_tomo_vinculado.html", {"error": texto}, status_code=409))
 
 
 @router.get("/locales", response_class=HTMLResponse)
@@ -353,6 +460,7 @@ async def locales(
     request: Request,
     clave: str = Query(..., min_length=1, max_length=MAX_CLAVE_GRUPO),
     q: str = Query(default="", max_length=200),
+    archivo: str = Query(default="", max_length=64),
     db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     """Series que ya tienes en tu biblioteca y se llaman como `q` (U19, D1). **Solo lectura y solo la base local**: no
@@ -362,6 +470,6 @@ async def locales(
     texto = q.strip()
     encontradas = await ReviewService(db).search_series(texto) if texto else []
     return _sin_cache(templates.TemplateResponse(request, "_asistente_locales.html", {
-        "clave": clave, "q": texto, "series": [
+        "clave": clave, "archivo": _archivo_valido(archivo) or "", "q": texto, "series": [
             {"series_id": str(x.id), "titulo": x.title, "anio": x.start_year,
              "tradicion": _TRADICION_LABEL.get(x.tradition, str(x.tradition))} for x in encontradas]}))

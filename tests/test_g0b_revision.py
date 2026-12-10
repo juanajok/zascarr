@@ -8,6 +8,7 @@ from __future__ import annotations
 import csv
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 from uuid import uuid4
@@ -206,7 +207,9 @@ async def test_informe_publica_aciertos_recuperados_y_propuestas_sin_verificar(g
     informe = g.informe_tarea(exp, "elegir_edicion", ruta, ruta_revision=salida)
     assert informe["revision_ciega"] == {"pares_revisados": 3, "aciertos_recuperados_boton": 1,
                                          "aciertos_recuperados_agente": 1, "propuestas_sin_verificar": 1}
-    texto = json.dumps(informe, ensure_ascii=False)
+    # Las huellas se miran aparte: son hexadecimales y a veces contienen «e003» por azar.
+    assert all(re.fullmatch(r"[0-9a-f]{64}", h) for h in informe["huellas"].values())
+    texto = json.dumps({**informe, "huellas": None}, ensure_ascii=False)
     assert MARCA not in texto and "gcd:900" not in texto and "e003" not in texto
     # Un acta alterada después de sellarla invalida el informe.
     salida.write_text(salida.read_text(encoding="utf-8").replace("no_lo_es", "es_la_edicion"), encoding="utf-8")

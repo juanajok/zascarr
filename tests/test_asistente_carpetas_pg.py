@@ -333,7 +333,8 @@ class TestCriterio4Eleccion:
         assert not re.search(r'<option value="(american|british)"[^>]*\bselected\b', t)
 
     async def test_sin_tradicion_no_se_continua_y_se_vuelve_a_ofrecer_el_paso(self, entorno):
-        token = await self._token(entorno)
+        # BL-UX3 R2: con tradición clara se aplica; aquí la fuente no la da (por defecto) y la carpeta guarda varias
+        token = await self._token(entorno, procedencia=ProcedenciaTradicion.POR_DEFECTO)
         antes = await estado_de_la_base(entorno.banco)
         r = await elegir(candidata=token)
         v = visible(r.text)

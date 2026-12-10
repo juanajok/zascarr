@@ -51,13 +51,14 @@ def _cand(sid, score=0.9):
 
 
 def _filas(n_elegir=3, n_encontrar=120, n_numero=95):
+    # Prefijos no hexadecimales (x, y, n): se buscan en el informe y no deben coincidir con una huella.
     filas = []
     for i in range(n_elegir):
-        filas.append({"id": f"e{i:03d}", "tarea": "elegir_edicion", "ruta": f"/media/{MARCA}/Galaxia (2011)/{MARCA} Galaxia (2011) {i + 1:02d}.cbz",
+        filas.append({"id": f"x{i:03d}", "tarea": "elegir_edicion", "ruta": f"/media/{MARCA}/Galaxia (2011)/{MARCA} Galaxia (2011) {i + 1:02d}.cbz",
                       "nombre": f"{MARCA} Galaxia (2011) {i + 1:02d}.cbz",
                       "meta": {"match_status": "unsorted", "notes": ["empate ambiguo: [...]"], "candidates": [_cand(S_A), _cand(S_B)]}})
     for i in range(n_encontrar):
-        filas.append({"id": f"f{i:03d}", "tarea": "encontrar_edicion", "ruta": f"/media/{MARCA}/x/{MARCA} Desconocida {i} 01.cbz",
+        filas.append({"id": f"y{i:03d}", "tarea": "encontrar_edicion", "ruta": f"/media/{MARCA}/x/{MARCA} Desconocida {i} 01.cbz",
                       "nombre": f"{MARCA} Desconocida {i} 01.cbz",
                       "meta": {"match_status": "unsorted", "notes": ["ningún candidato supera umbral"], "candidates": []}})
     for i in range(n_numero):
@@ -77,7 +78,7 @@ def test_congelar_escribe_muestras_fotos_y_huellas_desde_la_cola(g):
     tareas = exp["tareas"]
     assert [len(tareas[t]["muestra"]) for t in g.TAREAS] == [3, 90, 90]
     assert exp["semilla"] == 1300 and exp["fuentes"] == FUENTES
-    foto = tareas["elegir_edicion"]["foto"]["e000"]
+    foto = tareas["elegir_edicion"]["foto"]["x000"]
     for clave in ("ruta", "nombre", "carpeta", "notes", "candidates", "titulo", "anio", "catalogo"):
         assert clave in foto
     assert "numeros_extraidos" not in foto                              # se calculan al evaluar (§6.2)
@@ -119,11 +120,11 @@ def test_sellar_rechaza_filas_invalidas_o_casos_que_no_son_la_muestra(g, tmp_pat
     exp = g.congelar(_filas(), CATALOGO, semilla=1300, fuentes=FUENTES)
     ruta = tmp_path / "a.csv"
     g.exportar(exp, "elegir_edicion", ruta)
-    _rellenar(ruta, {"e000": {"edicion": "lo que sea"}})
+    _rellenar(ruta, {"x000": {"edicion": "lo que sea"}})
     with pytest.raises(g.AnotacionInvalidaError) as error:
         g.sellar_tarea(exp, "elegir_edicion", ruta)
     assert "edición no válida" in str(error.value) and MARCA not in str(error.value)
-    _rellenar(ruta, {c: {"edicion": f"catalogo:{S_B}", "fuentes_consultadas": RESPONDIERON} for c in ("e000", "e001", "e002")})
+    _rellenar(ruta, {c: {"edicion": f"catalogo:{S_B}", "fuentes_consultadas": RESPONDIERON} for c in ("x000", "x001", "x002")})
     sellado = g.sellar_tarea(exp, "elegir_edicion", ruta)
     assert len(sellado["tareas"]["elegir_edicion"]["huella_anotacion"]) == 64
     # Un caso que no es de la muestra.
@@ -146,13 +147,13 @@ async def test_evaluar_no_lee_el_csv_y_se_niega_sin_sello_o_con_foto_alterada(g,
         await g.evaluar_tarea(exp, "elegir_edicion", "agente", decidir)
     ruta = tmp_path / "a.csv"
     g.exportar(exp, "elegir_edicion", ruta)
-    _rellenar(ruta, {c: {"edicion": f"catalogo:{S_B}", "fuentes_consultadas": RESPONDIERON} for c in ("e000", "e001", "e002")})
+    _rellenar(ruta, {c: {"edicion": f"catalogo:{S_B}", "fuentes_consultadas": RESPONDIERON} for c in ("x000", "x001", "x002")})
     exp = g.sellar_tarea(exp, "elegir_edicion", ruta)
     ruta.unlink()                                                     # evaluar no necesita el CSV: es ciega
     exp = await g.evaluar_tarea(exp, "elegir_edicion", "agente", decidir)
     assert len(exp["tareas"]["elegir_edicion"]["propuestas"]["agente"]) == 3
     alterado = json.loads(json.dumps(exp))
-    alterado["tareas"]["elegir_edicion"]["foto"]["e000"]["candidates"] = []
+    alterado["tareas"]["elegir_edicion"]["foto"]["x000"]["candidates"] = []
     with pytest.raises(g.FotoAlteradaError):
         await g.evaluar_tarea(alterado, "elegir_edicion", "boton", decidir)
 
@@ -173,15 +174,15 @@ def test_motivo_fichas_de_varias_fuentes(g):
 
 async def test_boton_en_elegir_edicion_explica_por_que_se_abstiene(g):
     exp = g.congelar(_filas(n_elegir=1, n_encontrar=0, n_numero=0), CATALOGO, semilla=1300, fuentes=FUENTES)
-    foto = dict(exp["tareas"]["elegir_edicion"]["foto"]["e000"])
+    foto = dict(exp["tareas"]["elegir_edicion"]["foto"]["x000"])
 
     async def nada(fuente, texto):
         return "sin_resultados", []
 
-    p, _ = await g.decidir_boton("e000", foto, "elegir_edicion", FUENTES, nada)
+    p, _ = await g.decidir_boton("x000", foto, "elegir_edicion", FUENTES, nada)
     assert p.edicion == f"catalogo:{S_B}"                             # el año 2011 del nombre deja una sola
     foto["anio"] = None
-    p, _ = await g.decidir_boton("e000", foto, "elegir_edicion", FUENTES, nada)
+    p, _ = await g.decidir_boton("x000", foto, "elegir_edicion", FUENTES, nada)
     assert p.edicion is None and p.motivo == "varias_compatibles"
 
 
@@ -266,13 +267,14 @@ async def test_principio_a_fin_congelar_exportar_sellar_evaluar_informe(g, tmp_p
 
 # ── G25: CLI ────────────────────────────────────────────────────────────────────────────────────
 
-def test_cli_agente_no_disponible_sale_con_69(g, tmp_path, capsys):
+def test_cli_agente_sin_tope_de_la_ejecucion_sale_con_64(g, tmp_path, capsys):
+    """BL-IA03 §8.1: con el agente, `--tope-eur` es obligatorio (el 69 por IA apagada, en test_g0b_agente)."""
     exp = g.congelar(_filas(n_elegir=1, n_encontrar=0, n_numero=0), CATALOGO, semilla=1300, fuentes=FUENTES)
     ruta_exp = tmp_path / "expediente.json"
     g.guardar_expediente(exp, ruta_exp)
     codigo = g.main(["evaluar", "--expediente", str(ruta_exp), "--tarea", "elegir_edicion", "--estrategia", "agente"])
     salida = capsys.readouterr()
-    assert codigo == 69 and "agente" in salida.err.lower()
+    assert codigo == 64 and "tope" in salida.err.lower()
     assert g.main([]) != 0
 
 
@@ -331,7 +333,7 @@ def _foto_elegir(g, anio=2011, candidatos=(S_A, S_B)):
     filas = _filas(n_elegir=1, n_encontrar=0, n_numero=0)
     filas[0]["meta"]["candidates"] = [_cand(s) for s in candidatos]
     exp = g.congelar(filas, CATALOGO, semilla=1300, fuentes=FUENTES)
-    foto = dict(exp["tareas"]["elegir_edicion"]["foto"]["e000"])
+    foto = dict(exp["tareas"]["elegir_edicion"]["foto"]["x000"])
     foto["anio"] = anio
     return foto
 
@@ -349,7 +351,7 @@ def _fuentes_que_devuelven(respuestas):
 async def test_elegir_busca_fuera_si_ningun_candidato_encaja_y_propone_el_alta(g):
     foto = _foto_elegir(g, anio=1999)                                 # ni 1987 ni 2011 encajan
     buscar_en, llamadas = _fuentes_que_devuelven({"gcd": [("777", 1999)]})
-    p, consultas = await g.decidir_boton("e000", foto, "elegir_edicion", FUENTES, buscar_en)
+    p, consultas = await g.decidir_boton("x000", foto, "elegir_edicion", FUENTES, buscar_en)
     assert llamadas, "con candidatos que no encajan, el botón debe buscar fuera"
     assert p.edicion == "gcd:777" and p.motivo is None                # alta de una serie que no está en ZascArr
     assert consultas
@@ -358,19 +360,19 @@ async def test_elegir_busca_fuera_si_ningun_candidato_encaja_y_propone_el_alta(g
 async def test_elegir_con_un_candidato_se_abstiene_si_una_fuente_trae_otra_edicion(g):
     foto = _foto_elegir(g, anio=2011)                                 # solo S_B encaja en local
     buscar_en, llamadas = _fuentes_que_devuelven({"comic_vine": [("5555", 2011)]})  # otra edición, no enlazada
-    p, _ = await g.decidir_boton("e000", foto, "elegir_edicion", FUENTES, buscar_en)
+    p, _ = await g.decidir_boton("x000", foto, "elegir_edicion", FUENTES, buscar_en)
     assert llamadas
     assert p.edicion is None and p.motivo == "fichas_de_varias_fuentes"
     # Sin nada fuera, el único candidato local sí se propone.
     buscar_en, _ = _fuentes_que_devuelven({})
-    p, _ = await g.decidir_boton("e000", foto, "elegir_edicion", FUENTES, buscar_en)
+    p, _ = await g.decidir_boton("x000", foto, "elegir_edicion", FUENTES, buscar_en)
     assert p.edicion == f"catalogo:{S_B}"
 
 
 async def test_elegir_traduce_la_ficha_al_catalogo_por_su_identificador(g):
     foto = _foto_elegir(g, anio=2011)
     buscar_en, _ = _fuentes_que_devuelven({"gcd": [("222", 2011)], "comic_vine": [("9222", 2011)]})  # ambas son S_B
-    p, _ = await g.decidir_boton("e000", foto, "elegir_edicion", FUENTES, buscar_en)
+    p, _ = await g.decidir_boton("x000", foto, "elegir_edicion", FUENTES, buscar_en)
     assert p.edicion == f"catalogo:{S_B}" and p.motivo is None
 
 

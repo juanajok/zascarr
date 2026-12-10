@@ -47,6 +47,7 @@ Nombres y ubicación canónica únicamente: **no** se copian definiciones mientr
 | **edición** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **mejora** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **publicación** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
+| **investigar con IA** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **catálogo** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 
 ## Pendiente antes de considerarlo fuente única

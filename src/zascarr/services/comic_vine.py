@@ -162,7 +162,8 @@ class ComicVineClient:
         # inútil en la Pi. Se pide `limit` y se recorta por si la API devuelve más.
         data = await self._get("/search/", {
             "query": query, "resources": "volume", "limit": limit,
-            "field_list": "id,name,description,image,start_year,count_of_issues,site_detail_url",
+            "field_list": ("id,name,description,image,start_year,count_of_issues,"
+                           "site_detail_url,publisher"),
         })
         resultados = [CVResult(
             cv_id=item["id"], name=item.get("name", ""),

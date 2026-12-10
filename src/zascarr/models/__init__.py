@@ -1,6 +1,7 @@
 """Modelos ORM de ZascArr — mapeo 1:1 con tebeoteca_schema.sql."""
 import enum
 from datetime import date, datetime
+from decimal import Decimal
 from uuid import uuid4
 
 from sqlalchemy import (
@@ -17,6 +18,7 @@ from sqlalchemy import (
     Index,
     Integer,
     LargeBinary,
+    Numeric,
     PrimaryKeyConstraint,
     SmallInteger,
     String,
@@ -544,6 +546,26 @@ class LibrarySavedView(Base):
         DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class IaGasto(Base):
+    """BL-IA03, pieza E: libro de gasto de «Investigar con IA», una fila por mes (§7.1).
+
+    Solo cifras: ni texto enviado, ni respuesta, ni modelo, ni host. `detenida` (decisión E1 del
+    PO) para la función hasta el mes siguiente cuando el proveedor cobró más que la reserva.
+    """
+    __tablename__ = "ia_gasto"
+    __table_args__ = (
+        CheckConstraint("reservado_eur >= 0", name="ck_ia_gasto_reservado"),
+        CheckConstraint("peticiones >= 0", name="ck_ia_gasto_peticiones"),
+    )
+    mes: Mapped[date] = mapped_column(Date, primary_key=True)
+    reservado_eur: Mapped[Decimal] = mapped_column(
+        Numeric(12, 4), nullable=False, default=Decimal("0"), server_default=text("0"))
+    peticiones: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0"))
+    detenida: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false"))
 
 
 class Series(Base):

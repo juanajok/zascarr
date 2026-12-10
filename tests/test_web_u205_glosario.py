@@ -165,7 +165,7 @@ def test_carpetas_tarjeta_y_procedencia_conserva_registros(monkeypatch):
     _con_carpetas(monkeypatch, respuesta)
     html = _get("/ui/pendientes/carpetas")
     t = visible(html)
-    assert "3 pendientes visibles" in t
+    assert "3 pendientes sin serie" in t
     assert "75 % de los pendientes" in t
     assert "de los registros" not in t
     assert "Ver pendientes (1 de 3)" in t

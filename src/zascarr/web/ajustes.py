@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from zascarr.config import get_settings
 from zascarr.database import get_db
 from zascarr.models import ComicTradition
+from zascarr.services import ia_coste
 from zascarr.services import raices as servicio_raices
 from zascarr.services.amule import AMuleClient
 from zascarr.services.auth import (
@@ -40,6 +41,8 @@ from zascarr.services.forum_scraper import (
     OrigenNoPermitidoError,
     url_de_foro_visible,
 )
+from zascarr.services.ia_ajustes import FormularioIA, direccion_de, marca_aviso
+from zascarr.services.ia_ajustes import guardar_ia as guardar_ia_servicio
 from zascarr.services.notifier import TIPOS_CONOCIDOS, Notifier, url_valida
 from zascarr.services.prowlarr import ProwlarrClient
 from zascarr.services.rescan_biblioteca import INTERVALOS_AJUSTES
@@ -210,6 +213,33 @@ def _contexto() -> dict:
         "nombres_presets": PRESETS,
         "import_create_missing_issue": bool(getattr(s, "import_create_missing_issue", False)),
         "import_convert_cbr": bool(getattr(s, "import_convert_cbr", False)),
+        **_contexto_ia(s),
+    }
+
+
+def _contexto_ia(s) -> dict:
+    """BL-IA03: lo que pinta «Investigar con IA». La clave nunca viaja a la plantilla."""
+    url = getattr(s, "ia_base_url", "") or ""
+    try:
+        host = urlsplit(url).hostname or ""
+    except ValueError:
+        host = ""
+    return {
+        "ia_enabled": bool(getattr(s, "ia_enabled", False)),
+        "ia_base_url": url,
+        "ia_proveedor_host": host,
+        # Marca del aviso, ligada al origen que nombra (vacía si no hay dirección válida).
+        "ia_marca_aviso": marca_aviso(s, direccion_de(url)),
+        "ia_http": url.lower().startswith("http://"),
+        "ia_clave_configurada": bool(getattr(s, "ia_api_key", "")),
+        "ia_modelo": getattr(s, "ia_modelo", ""),
+        "ia_modo_coste": getattr(s, "ia_modo_coste", "por_uso"),
+        "ia_tarifa_entrada": getattr(s, "ia_tarifa_entrada_eur_mtok", ""),
+        "ia_tarifa_salida": getattr(s, "ia_tarifa_salida_eur_mtok", ""),
+        "ia_tarifas_fecha": getattr(s, "ia_tarifas_fecha", ""),
+        "ia_presupuesto": getattr(s, "ia_presupuesto_mensual_eur", "5"),
+        "ia_peticiones_mes": getattr(s, "ia_peticiones_mes", 0),
+        "hay_contrasena": hay_contrasena(s),
     }
 
 
@@ -265,10 +295,26 @@ async def _contexto_raices(db: AsyncSession) -> dict:
                 "tradiciones_admin": []}
 
 
+async def _contexto_gasto_ia(db: AsyncSession) -> dict:
+    """BL-IA03, pieza E (E2): gasto del mes de «Investigar con IA», solo lectura.
+
+    Un fallo al leer el libro no rompe Ajustes: la línea no se pinta.
+    """
+    try:
+        mes = ia_coste.mes_actual()
+        resumen = ia_coste.resumen_ajustes(get_settings(), await ia_coste.leer_estado(db, mes), mes)
+    except Exception:  # noqa: BLE001 — la tarjeta no puede tumbar Ajustes si la BD no responde
+        logger.warning("ajustes.gasto_ia_no_disponible", exc_info=False)
+        resumen = ia_coste.ResumenGasto(None, None)
+    return {"ia_gasto_consumo": resumen.consumo, "ia_gasto_aviso": resumen.aviso,
+            "ia_gasto_aviso_tipo": resumen.aviso_tipo}
+
+
 @router.get("", response_class=HTMLResponse)
 async def index(request: Request, db: AsyncSession = Depends(get_db)) -> HTMLResponse:
     contexto = _contexto()
     contexto.update(await _contexto_raices(db))
+    contexto.update(await _contexto_gasto_ia(db))
     return _sin_cache(templates.TemplateResponse(request, "ajustes.html", contexto))
 
 
@@ -1036,6 +1082,38 @@ async def guardar_seguridad(
         max_age=SESSION_MAX_AGE, **atributos_cookie_sesion(settings),
     )
     return respuesta
+
+
+@router.post("/guardar/ia", response_class=HTMLResponse)
+async def guardar_ia(
+    request: Request,
+    # BL-IA03: todos `str = Form(default="")` y sin restricciones, como Seguridad: un 422 de
+    # FastAPI devolvería lo escrito (la clave). La regla vive en services/ia_ajustes.py.
+    enabled: str = Form(default=""), base_url: str = Form(default=""),
+    api_key: str = Form(default=""), modelo: str = Form(default=""),
+    modo_coste: str = Form(default=""), tarifa_entrada: str = Form(default=""),
+    tarifa_salida: str = Form(default=""), presupuesto: str = Form(default=""),
+    peticiones_mes: str = Form(default=""), aviso_mostrado: str = Form(default=""),
+    contrasena_actual: str = Form(default=""),
+    db: AsyncSession = Depends(get_db),
+) -> HTMLResponse:
+    resultado = await guardar_ia_servicio(db, FormularioIA(
+        enabled=enabled, base_url=base_url, api_key=api_key, modelo=modelo,
+        modo_coste=modo_coste, tarifa_entrada=tarifa_entrada, tarifa_salida=tarifa_salida,
+        presupuesto=presupuesto, peticiones_mes=peticiones_mes, aviso_mostrado=aviso_mostrado,
+        contrasena_actual=contrasena_actual,
+    ))
+    if resultado.error:
+        logger.info("ajustes.ia_rechazada", campo=resultado.campo)
+    else:
+        logger.info("ajustes.ia_guardada", clave_borrada=resultado.clave_borrada)
+    s = get_settings()
+    return _sin_cache(templates.TemplateResponse(request, "_ajustes_ia_resultado.html", {
+        "error": resultado.error, "aviso": resultado.aviso,
+        "destino_por_confirmar": resultado.destino_por_confirmar, "marca": resultado.marca or "",
+        "ia_clave_configurada": bool(getattr(s, "ia_api_key", "")),
+        "hay_contrasena": hay_contrasena(s),
+    }))
 
 
 # ── Probar conexión: valores DEL FORMULARIO, con fallback al secreto ya
