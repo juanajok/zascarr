@@ -85,7 +85,7 @@ y sin tocar el disco.
 | R4 (Postgres) | `test_la_obra_entera_crea_vincula_sin_mover_y_marca_tomo_unico` · `test_el_tomo_suelto_no_marca_la_serie` · `test_si_la_vinculacion_falla_queda_la_serie_con_salidas` · `test_repetir_no_duplica` · `test_el_archivo_sale_del_comprobante` · `test_el_resultado_permite_desvincular` |
 
 Cambia `test_otros_casos_siguen_con_la_pantalla_de_hoy` (BL-UX3): su caso sin número pasa a esta historia; la
-guarda se queda con paquete y serie existente.
+guarda se queda con el paquete (la serie existente la cubre BL-UX8).
 
 ## Fuera de alcance
 
