@@ -24,7 +24,8 @@ diez anclas en el orden de la página. Le pasan dos cosas:
   con el grosor de los paneles y un relleno vertical. Así el contenido no se transparenta al pasar por
   debajo.
 - Va por encima del contenido de la ficha y por debajo de los paneles y diálogos que ya existen: un
-  `z-index` menor que el de cualquier `position: fixed` de `web.css`.
+  `z-index` menor que el de cualquier `position: fixed` de `web.css` que se pinte encima (`z-index` mayor que 0;
+  el fondo de trama del `body` está en 0, por debajo de todo).
 - **El foco no queda tapado (WCAG 2.4.11):** en la ficha de serie, `html` lleva un `scroll-padding-top`
   mayor que el alto del índice. Así ni un salto de ancla ni el tabulador dejan una sección o un control
   debajo del índice. Se pide con `html:has(.ficha-nav)`, dentro del mismo `@media`.
