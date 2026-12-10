@@ -242,7 +242,10 @@ def test_summary_es_un_boton_con_chevron_y_estado_abierto():
 def test_vista_es_segmentada_con_aria_current_y_oob():
     html = _index()
     assert '<div id="control-vista" class="barra-vista barra-vista-grupo" role="group"' in html
-    assert html.count('class="barra-vista-opcion') == 2
+    # BL-UX5: el selector de modo también usa barra-vista-opcion; se cuenta solo el de vista.
+    vista = html[html.index('id="control-vista"'):]
+    vista = vista[:vista.index("</div>")]
+    assert vista.count('class="barra-vista-opcion') == 2
     assert 'aria-current="page"' in html
     assert ">Tarjetas</span>" in html and ">Lista</span>" in html
     fragmento = _index(path="/ui/biblioteca/resultados?vista=lista")
