@@ -611,6 +611,26 @@ Las 11 pruebas mínimas de 0032 §7 (I1–I11), con su número entre paréntesis
 
 Todas usan un **proveedor simulado** (`httpx.MockTransport` o un servidor TLS local en la prueba I19). **Ninguna prueba ni la CI envía nada a un proveedor real.**
 
+### 9.1 Prueba con un servidor TLS local (antes de G0-b en la Pi; pedida por SecOps)
+
+I19 simula el transporte: no hay saludo TLS. Esta prueba (`tests/test_ia_proveedor_tls.py`) levanta un
+servidor TLS real en `127.0.0.1`, con una autoridad de certificación creada para la prueba, y usa el
+cliente de producción (`_cliente_por_defecto`) sin cambiar su código. Solo se sustituyen tres cosas:
+el resolutor (devuelve una dirección privada), el destino TCP (se desvía a `127.0.0.1`, porque el
+cliente rechaza el loopback) y la autoridad de confianza (se **añade** la de la prueba). Nada sale de
+la máquina.
+
+| # | Caso | Se exige |
+|---|---|---|
+| T1 | Certificado válido para el nombre configurado | Respuesta leída; SNI = nombre; `Host` = nombre:puerto; el TCP iba a la IP validada |
+| T2 | Certificado válido de **otro** nombre | `ErrorProveedor("red")`; el servidor no recibe ninguna petición ni la clave |
+| T3 | Certificado de una autoridad desconocida | Igual que T2 |
+| T4 | Certificado caducado | Igual que T2 |
+| T5 | Redirección sobre TLS | `redireccion`; una sola petición |
+| T6 | Ensayo de G0-b: `evaluar_agente` con el cliente real contra el servidor | Propuesta guardada por caso; el servidor recibe una petición por caso, con la clave y sin rutas de disco |
+
+No sustituye a la ejecución real: no prueba el DNS, el certificado ni el protocolo del proveedor concreto.
+
 ## 10. Orden de entrega (una PR por pieza con dictamen)
 
 Cada PR toca el cliente, el saneado, la lista, la validación o los topes, así que espera **su** dictamen de SecOps sobre el SHA final (0032 §7). Las de Ajustes se rigen además por CLAUDE.md §5.8.

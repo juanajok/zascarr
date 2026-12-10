@@ -287,8 +287,8 @@ como marco permanente.
   (diffeable; el **PDF** con las muestras visuales, en `docs/design/sistema-de-diseno-zascarr.pdf`).
   Es la referencia para cualquier pantalla o componente nuevo: los tokens y las macros (`ui.*`,
   `web/componentes.py`) mandan sobre el aspecto heredado. Antes de pintar una pantalla o tocar
-  `web.css`, léelo: la **deuda abierta** de la última revisión (escala de texto sin tokens,
-  grosores de borde literales, clases inexistentes, avisos sin icono/`role`…) **no se copia**.
+  `web.css`, léelo: la **deuda abierta** de la última revisión (escala de texto con casi duplicados,
+  espaciado y radios literales, CSS heredado, clases sin regla, JS fuera del lector…) **no se copia**.
 
 ## 7. Base de datos
 
@@ -372,7 +372,7 @@ Decisión: [ADR 0027](docs/adr/0027-pipeline-ingenieria-local.md).
 | `docs/BACKLOG.md` | Prioridades P0-P2, historias, estimaciones y decisión de hecho/cierre con nota mecánica de cómo se logró cada historia |
 | `docs/adr/` | Decisiones de arquitectura y de postura del producto (0001 UI, 0002 alcance del enricher, 0003 identidad editorial, 0004 exposición de red, 0005 migración de la UI, 0011 retirar Redis, 0012 credenciales del `.env`, 0015 lector de RAR con `unar` y riesgo aceptado, 0021 JavaScript propio solo en el lector, 0031 IA opcional que solo propone y MCP de solo lectura, 0032 agente «Investigar pendiente»; 0006–0010 y 0013–0020 en el propio directorio) |
 | `docs/design/ui-migracion.md` | Inventario de la UI (plantillas, rutas, contratos HTMX), maqueta frente a la realidad y estimaciones de la Épica V. **Consultar antes de tocar una plantilla o un contrato `hx-*`** |
-| `docs/design/sistema-de-diseno-zascarr.md` (+ `.pdf`) | **Sistema de diseño publicado** (2026-11-13): libro de marca, principios, color y tokens de los dos temas, tipografía, forma, trama, iconografía, maquetación, interacción/accesibilidad, cómo se usa y la revisión de UI/UX con su deuda abierta. El `.md` es la referencia diffeable; el `.pdf`, las muestras visuales. **Consultar antes de tocar plantillas o CSS.** |
+| `docs/design/sistema-de-diseno-zascarr.md` (+ `.pdf`) | **Sistema de diseño publicado** (2026-11-13; revisión puesta al día el 2026-12-09): libro de marca, principios, color y tokens de los dos temas, tipografía, forma, trama, iconografía, maquetación, interacción/accesibilidad, cómo se usa y la revisión de UI/UX con su deuda abierta. El `.md` es la referencia diffeable; el `.pdf`, las muestras visuales. **Consultar antes de tocar plantillas o CSS.** |
 | `src/zascarr/LEGAL.md` | Marco legal activo; si se actualiza, hay que el mismo día versionar/rehacer `legal_version` en services/legal.py (hash del fichero) |
 | `pyproject.toml` | Fuente única de metadatos del paquete (nombre, license, deps) |
 | `docs/design/benchmark-referencias.md` | Procedimiento y ficha para comparar referencias antes de features P0/P1 (ver §13) |
