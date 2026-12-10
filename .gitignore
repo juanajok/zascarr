@@ -56,3 +56,8 @@ Thumbs.db
 *~
 # Dependencias del tooling SDD: se instalan desde el lock, nunca se versionan.
 tooling/sdd/node_modules/
+
+# Datos medidos sobre una biblioteca real (rutas y títulos): nunca al repo público.
+scripts/medicion/*.csv
+scripts/medicion/*.tsv
+scripts/medicion/etiquetas.py

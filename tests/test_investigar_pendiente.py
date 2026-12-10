@@ -477,6 +477,40 @@ async def test_ajustes_vigentes_se_comprueban_antes_de_cada_llamada(cambio, moti
 # --- I39: única ruta hacia el proveedor -----------------------------------------------------------
 
 
+def _usos_prohibidos(arbol, prohibidos, relativa):
+    """Usos de `modulo.nombre` prohibidos: por `from … import nombre [as x]` o por `modulo[ as m].nombre`."""
+    alias_de_modulo: dict[str, str] = {m: m for m in prohibidos}
+    encontrados = []
+    for nodo in ast.walk(arbol):
+        if isinstance(nodo, ast.Import):
+            for a in nodo.names:
+                modulo = a.name.rsplit(".", 1)[-1]
+                if modulo in prohibidos:
+                    alias_de_modulo[a.asname or modulo] = modulo
+        if isinstance(nodo, ast.ImportFrom):
+            modulo = (nodo.module or "").rsplit(".", 1)[-1]
+            for a in nodo.names:
+                if modulo in prohibidos and a.name in prohibidos[modulo]:
+                    encontrados.append((relativa, nodo.lineno))
+                if a.name in prohibidos:
+                    alias_de_modulo[a.asname or a.name] = a.name
+    for nodo in ast.walk(arbol):
+        if (isinstance(nodo, ast.Attribute) and isinstance(nodo.value, ast.Name)
+                and nodo.value.id in alias_de_modulo
+                and nodo.attr in prohibidos[alias_de_modulo[nodo.value.id]]):
+            encontrados.append((relativa, nodo.lineno))
+    return encontrados
+
+
+def test_la_prueba_de_ruta_unica_detecta_alias():
+    codigo = ("from zascarr.services import ia_proveedor as p\n"
+              "from zascarr.services.ia_proveedor import llamar as ll\n"
+              "import zascarr.services.ia_coste as c\n"
+              "p.llamar(1)\nc.llamar_con_reserva(2)\n")
+    usos = _usos_prohibidos(ast.parse(codigo), {"ia_proveedor": {"llamar"}, "ia_coste": {"llamar_con_reserva"}}, "x")
+    assert sorted(n for _, n in usos) == [2, 4, 5]
+
+
 @pytest.mark.asyncio
 async def test_solo_llamar_con_reserva_llama_al_proveedor():
     # Parte dinámica: cada llamada va precedida de su reserva.
@@ -486,21 +520,20 @@ async def test_solo_llamar_con_reserva_llama_al_proveedor():
     await _investigar(_entrada(), _contexto(libro=_Libro(eventos=eventos), llamar=prov))
     assert eventos == ["reservar", "llamar", "reservar", "llamar"]
 
-    # Parte estática: nadie fuera del cliente y del coste toca `ia_proveedor.llamar`.
-    permitidos = {"services/ia_proveedor.py", "services/ia_coste.py"}
+    # Parte estática: nadie fuera del cliente y del coste toca `ia_proveedor.llamar`, también con
+    # alias; y en `scripts/` (G0-b, §8.1) tampoco se construyen mensajes ni se reserva a mano.
     paquete = RAIZ / "src" / "zascarr"
+    prohibidos_src = {"ia_proveedor": {"llamar"}}
+    prohibidos_scripts = {"ia_proveedor": {"llamar"}, "ia_coste": {"llamar_con_reserva"},
+                          "ia_mensaje": {"construir_mensaje"}}
     infractores = []
-    for ruta in paquete.rglob("*.py"):
-        relativa = ruta.relative_to(paquete).as_posix()
-        if relativa in permitidos:
+    rutas = [(r, r.relative_to(paquete).as_posix(), prohibidos_src) for r in paquete.rglob("*.py")]
+    rutas += [(r, "scripts/" + r.relative_to(RAIZ / "scripts").as_posix(), prohibidos_scripts)
+              for r in (RAIZ / "scripts").rglob("*.py")]
+    for ruta, relativa, prohibidos in rutas:
+        if relativa in {"services/ia_proveedor.py", "services/ia_coste.py"}:
             continue
-        arbol = ast.parse(ruta.read_text(encoding="utf-8"))
-        for nodo in ast.walk(arbol):
-            if (isinstance(nodo, ast.ImportFrom) and (nodo.module or "").endswith("ia_proveedor")
-                    and any(a.name == "llamar" for a in nodo.names)):
-                infractores.append(relativa)
-            if isinstance(nodo, ast.Attribute) and nodo.attr == "llamar" and isinstance(nodo.value, ast.Name) and nodo.value.id == "ia_proveedor":
-                infractores.append(relativa)
+        infractores += _usos_prohibidos(ast.parse(ruta.read_text(encoding="utf-8")), prohibidos, relativa)
     assert infractores == []
 
     # En la investigación, `.llamar` solo puede ser el argumento `llamar=` de `llamar_con_reserva`.

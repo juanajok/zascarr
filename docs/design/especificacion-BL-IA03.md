@@ -531,6 +531,42 @@ La fecha es la del mes siguiente, con el nombre del mes en español. Un fallo al
 - **Diferencia declarada al interpretar G0-b** (F2): el agente no busca con una carpeta que contenga un valor de la instalación, como un archivo suelto en la raíz; el botón sí. El informe de G0-b cuenta cuántos casos de cada tarea están afectados y los lee aparte al comparar.
 - **Duración:** 272 casos × ≤ 120 s, es decir, **≤ 9 h** en el peor caso. Se ejecuta por tareas, ya selladas, y con autorización aparte para cada ejecución en la Pi.
 
+### 8.1 Interfaz de la pieza G (2026-12-10; redactada y aplicada con la autonomía que dio el PO ese día, pendiente de su revisión)
+
+Concreta §8. No cambia lo aprobado en §8 ni en D7: la ruta, el coste, el cerrojo y los códigos de salida siguen como están arriba.
+
+**Orden.** `g0b.py evaluar --expediente E --tarea T --estrategia agente --tope-eur X [--salida S]`.
+- `--tope-eur` es **obligatorio** con `agente`: un decimal mayor que 0 y como mucho `ia_ajustes.TOPE_EUR`. Si falta o no es válido, el código de salida es 64 y no se lee nada.
+- **Antes del primer caso**, se cargan los ajustes de la instalación (`RuntimeSetting`, en solo lectura). Si `ia_configurada` no se cumple, la salida es **69** con el mensaje «La IA no está activada o le falta configuración en Ajustes».
+
+**Recorrido** (`evaluar_agente(expediente, tarea, *, tope_eur, crear_contexto, recargar_ajustes)`), caso tras caso, en el orden de la muestra y nunca en paralelo:
+1. `await recargar_ajustes()`: vuelve a leer los ajustes de la base antes de **cada** caso. Así un cambio hecho en Ajustes de la app se nota en la evaluación, como pide la condición de F3.
+2. `entrada_desde_foto(foto, tarea)`.
+3. Se crea un **`ContextoIA` nuevo por investigación** (`crear_contexto()`, observación de SecOps sobre `dce2c686`). Su libro es un `LibroConTope`, que envuelve `LibroGastoPostgres` con el tope de la ejecución y lleva la cuenta acumulada de toda la ejecución.
+4. `investigar(entrada, contexto=…)`.
+5. Según el resultado:
+
+| Resultado de `investigar` o del libro | Efecto |
+|---|---|
+| `otra_investigacion_en_curso` | Para con **75**, sin anotar el caso |
+| `presupuesto_mensual` (incluida la función detenida) | Para con **75** |
+| El tope de la ejecución no deja reservar | Para con **75** |
+| Un ajuste con real mayor que la reserva (I33) | Para con **75** al terminar ese caso |
+| `gasto_no_apuntado`, `ia_apagada` o `sin_configurar` a mitad | Para con **75** |
+| Cualquier otro resultado | `Propuesta(edicion, numero, motivo)` y se sigue |
+
+- Al parar con 75 **no se guarda** ninguna propuesta de la tarea, porque una tarea se evalúa entera, y el expediente no cambia.
+- **`LibroConTope.reservar`** comprueba primero el tope de la ejecución: `acumulado + estimacion.eur ≤ tope`. Si no cabe, devuelve `None` sin tocar la base y marca `tope_superado`. Si cabe, delega en el libro mensual. **`ajustar`** suma al acumulado la diferencia (real − reservado) y marca `excedida` si el real supera lo reservado.
+- **Registro**, con lo mismo que BL-IA02 §4.3 y además:
+  - por consulta, `origen`;
+  - por caso, `llamadas`, `coste_reservado` y `motivo`.
+  - Nunca guarda textos de consulta, del mensaje ni de la respuesta.
+  - El expediente guarda `gasto[agente]` = gasto total reservado de la ejecución, como texto decimal, y el informe lo publica.
+- **El evaluador no construye mensajes ni llama al proveedor.** La prueba I39 se amplía a `scripts/`: ningún módulo de `scripts/` importa ni toca `ia_proveedor.llamar`, `ia_coste.llamar_con_reserva` ni `ia_mensaje.construir_mensaje`, tampoco con un alias.
+- **Única escritura** en la base: `ia_gasto`. La prueba I26 lo comprueba con Postgres real, anotando cada `INSERT`, `UPDATE` o `DELETE` que se ejecuta durante la evaluación.
+
+**Pruebas de esta pieza:** I25, I26 e I29 de §9; la ampliación de I39 a `scripts/` y a los alias; y `test_g0b_agente_para_con_75_y_no_guarda_si_el_tope_de_la_ejecucion_no_deja_reservar` e I33 en G (`test_g0b_agente_para_con_75_si_un_real_supera_la_reserva`).
+
 ## 9. Pruebas
 
 Las 11 pruebas mínimas de 0032 §7 (I1–I11), con su número entre paréntesis, más las del 0031 y las propias de esta especificación.
