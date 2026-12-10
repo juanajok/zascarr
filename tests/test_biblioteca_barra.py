@@ -242,7 +242,7 @@ def test_summary_es_un_boton_con_chevron_y_estado_abierto():
 def test_vista_es_segmentada_con_aria_current_y_oob():
     html = _index()
     assert '<div id="control-vista" class="barra-vista barra-vista-grupo" role="group"' in html
-    # BL-UX4: el selector de modo también usa barra-vista-opcion; se cuenta solo el de vista.
+    # BL-UX5: el selector de modo también usa barra-vista-opcion; se cuenta solo el de vista.
     vista = html[html.index('id="control-vista"'):]
     vista = vista[:vista.index("</div>")]
     assert vista.count('class="barra-vista-opcion') == 2

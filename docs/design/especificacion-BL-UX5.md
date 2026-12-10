@@ -1,4 +1,6 @@
-# Especificación BL-UX4: Biblioteca coherente («Explorar» y «Escaparate»)
+# Especificación BL-UX5: Biblioteca coherente («Explorar» y «Escaparate»)
+
+**Identificador:** era BL-UX4 hasta el 2026-12-10; se renumeró porque la PR #1463 («Continuar leyendo») tomó BL-UX4 al ceder BL-UX3 a la #1459.
 
 **Estado:** aprobada por el PO el 2026-12-10. D4 («Explorar») está aprobada por el PO desde el
 2026-12-10. Origen: hallazgos V2, V3 y V5 y lote 7 de la

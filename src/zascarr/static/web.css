@@ -2678,7 +2678,7 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
   .barra-orden select { max-width: 9rem; }
   .barra-vista-texto { display: none; }
   .barra-vista-opcion { width: 44px; padding: 0; }
-  /* BL-UX4: el selector de modo no tiene icono; conserva el texto y su ancho. */
+  /* BL-UX5: el selector de modo no tiene icono; conserva el texto y su ancho. */
   .barra-modo .barra-vista-opcion { width: auto; padding: 0 var(--space-3); }
 }
 @media (max-width: 360px) {
@@ -2741,7 +2741,7 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
 
 /* BL-C4 (#151): sagas en orden de lectura. */
 .arcos-lista, .arco-orden { list-style: none; margin: var(--space-3) 0; padding: 0; display: grid; gap: var(--space-2); }
-/* BL-UX4 (V5): Colecciones con su propia lista; hoy igual que la de las sagas. */
+/* BL-UX5 (V5): Colecciones con su propia lista; hoy igual que la de las sagas. */
 .colecciones-lista { list-style: none; margin: var(--space-3) 0; padding: 0; display: grid; gap: var(--space-2); }
 .portada.arco-miniatura { width: 64px; flex: none; align-self: center; border: var(--border-panel) solid var(--ink); border-radius: var(--radius-panel); }
 .portada.arco-portada { width: 150px; flex: none; border: var(--border-panel) solid var(--ink); border-radius: var(--radius-panel); }

@@ -1,6 +1,6 @@
-"""BL-UX4: selector de modo de la Biblioteca como grupo, «Explorar» y clase propia de Colecciones.
+"""BL-UX5: selector de modo de la Biblioteca como grupo, «Explorar» y clase propia de Colecciones.
 
-Especificación: docs/design/especificacion-BL-UX4.md.
+Especificación: docs/design/especificacion-BL-UX5.md.
 """
 from __future__ import annotations
 
