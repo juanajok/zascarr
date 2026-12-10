@@ -5,15 +5,17 @@ from __future__ import annotations
 
 import os
 import re
+from types import SimpleNamespace
 
 import pytest
 
 from tests.test_asistente_carpetas_pg import tokens_de, visible
-from tests.test_descubrimiento_grupo_pg import res, url_bd  # noqa: F401
+from tests.test_descubrimiento_grupo_pg import SECRETO, res, url_bd  # noqa: F401
 from tests.test_ux3_pg import _cuenta, _vincular, buscar, elegir, entorno, preparar  # noqa: F401
 from tests.test_vinculacion_previa_pg import archivos, cliente, huella_disco
 from zascarr.models import MetadataSource
 from zascarr.services.tomo_sin_numero import SinNumeroError
+from zascarr.web import desvinculacion as web_desv
 from zascarr.web import discovery
 
 URL = os.environ.get("TEST_DATABASE_URL")
@@ -155,7 +157,8 @@ class TestR4:
         assert await _cuenta(entorno.banco, "files", f"id = '{id_}' AND issue_id IS NOT NULL") == 1
         assert await _cuenta(entorno.banco, "files", "issue_id IS NOT NULL") == 1
 
-    async def test_el_resultado_permite_desvincular(self, entorno):
+    async def test_el_resultado_permite_desvincular(self, entorno, monkeypatch):
+        monkeypatch.setattr(web_desv, "get_settings", lambda: SimpleNamespace(secret_key=SECRETO))
         id_, html = await _vista(entorno)
         r = await _vincular(_token(html), que="obra", titulo="Flash", formato="graphic_novel")
         url = re.search(r'href="(/ui/series/[^"]+/archivos/[^"]+/deshacer)"', r.text).group(1)

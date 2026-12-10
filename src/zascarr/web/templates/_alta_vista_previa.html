@@ -8,8 +8,8 @@
   {% endif %}
   {% if vista.origen == "manual" %}<p class="caption">Datos escritos por ti (origen «manual»): no viene de ninguna fuente y no se completa con nada.</p>{% endif %}
   {% if vista.tradicion_sugerida %}<p class="caption">Procedencia de la sugerencia: {{ vista.procedencia_sugerida | etiqueta_procedencia }}.{% if not tradicion_clara %} La tradición aplicada es la que elegiste.{% endif %}</p>{% endif %}
-  {% if clave %}<p class="caption">Parte de la carpeta «{{ clave }}».{% if not directo %} Crear la serie no vincula ningún archivo.{% endif %}</p>{% endif %}
-  {% if not directo %}{{ ui.aviso("info", vista.resumen) }}{% endif %}
+  {% if clave %}<p class="caption">Parte de la carpeta «{{ clave }}».{% if not (directo or sin_numero) %} Crear la serie no vincula ningún archivo.{% endif %}</p>{% endif %}
+  {% if not (directo or sin_numero) %}{{ ui.aviso("info", vista.resumen) }}{% endif %}
 
   {% if vista.existente %}
   <p>En tu biblioteca: <a href="/ui/series/{{ vista.existente.series_id }}">{{ vista.existente.titulo }}{% if vista.existente.anio %} ({{ vista.existente.anio }}){% endif %}</a></p>
@@ -49,13 +49,36 @@
   </form>
   <p class="caption">«Solo crear la serie» no vincula ningún archivo.</p>
   {% endif %}
+  {% if sin_numero %}
+  {#- BL-UX8: el nombre no trae número. Dos botones, nada preseleccionado; el botón pulsado dice qué es. -#}
+  <p>El nombre de este archivo no trae número. Se creará la serie «{{ vista.titulo }}»{% if vista.anio %} ({{ vista.anio }}){% endif %} en «{{ tradicion_etiqueta }}» y se vinculará «{{ sin_numero.nombre }}». El archivo se queda en su sitio y conserva su nombre. Se guardará como {{ sin_numero.formatos[0][1] | lower }}.</p>
+  <form hx-post="{{ con_contexto('/ui/descubrir/crear-y-vincular') }}" hx-target="closest .alta-paso" hx-swap="outerHTML" hx-disable="find button">
+    <input type="hidden" name="token" value="{{ vista.token }}">
+    <div class="discovery-card-actions"><button type="submit" name="que" value="obra" class="primary">Vincular como obra entera</button></div>
+    <p class="caption">Un solo tomo: la serie queda como tomo único (completa).</p>
+    <div class="discovery-card-actions"><button type="submit" name="que" value="suelto">Vincular como tomo suelto de la serie</button></div>
+    <p class="caption">Un especial o un tomo de una serie que tiene más.</p>
+    <details>
+      <summary>Cambiar título o formato</summary>
+      <label>Título
+        <input type="text" name="titulo" required maxlength="500" value="{{ vista.titulo }}">
+      </label>
+      <label>Formato
+        <select name="formato">
+          {% for valor, etiqueta in sin_numero.formatos %}<option value="{{ valor }}">{{ etiqueta }}</option>{% endfor %}
+        </select>
+      </label>
+    </details>
+  </form>
+  <p class="caption">«Solo crear la serie» no vincula ningún archivo.</p>
+  {% endif %}
   <form hx-post="{{ con_contexto('/ui/descubrir/crear') }}" hx-target="closest .alta-paso" hx-swap="outerHTML">
     <input type="hidden" name="token" value="{{ vista.token }}">
     {% for n, v in campos_origen %}<input type="hidden" name="{{ n }}" value="{{ v }}">{% endfor %}
     {% for n, v in contexto_campos %}<input type="hidden" name="{{ n }}" value="{{ v }}">{% endfor %}
     <input type="hidden" name="tradition" value="{{ tradicion }}">
     <div class="discovery-card-actions">
-      <button type="submit"{% if not directo %} class="primary"{% endif %}>{% if directo %}Solo crear la serie{% elif vista.accion == "crear" %}Crear serie vacía{% else %}Usar esta serie{% endif %}</button>
+      <button type="submit"{% if not (directo or sin_numero) %} class="primary"{% endif %}>{% if directo or sin_numero %}Solo crear la serie{% elif vista.accion == "crear" %}Crear serie vacía{% else %}Usar esta serie{% endif %}</button>
     </div>
   </form>
   {% endif %}
