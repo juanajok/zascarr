@@ -2,7 +2,7 @@
 
 - Estado: **propuesta** · 2026-12-10. SecOps: **apta con condiciones** (sobre `e2f7fe0e`); S1–S9 incorporadas
   (§5) y **apta** sobre `2a21f803`. El PO **aprobó D1–D4** (a, enmienda, fichero aparte, stdlib) el
-  2026-12-10. Pendiente la puerta V0 (§3).
+  2026-12-10. La puerta V0 (§3) **pasó** el 2026-12-10.
 - Marco: [ADR 0031](../adr/0031-asistente-ia-opcional.md) (puntos 3, 4 y 11), [BL-IA03](especificacion-BL-IA03.md). Epic #1297.
 - No cambia nada para quien usa un proveedor con clave: es una segunda forma de conectar.
 
@@ -64,6 +64,18 @@ pedido y el alta se completa **pegando la dirección desde otra máquina** disti
 Anota además el tamaño del flujo SSE (para el tope de S7) y si el alta funciona sin los permisos
 `profile` y `email` (S9). Si no pasa, la historia se para y se informa. La ejecuta el PO con su cuenta.
 
+### Resultado (2026-12-10): PASA
+
+Ejecutado por el PO en la Pi, con el navegador en otra máquina y **sin** `profile` ni `email`:
+
+- Concedidos `chatgpt.tokens.use.direct offline_access openid resource.invoke`; identificador `RS256` con `kid`.
+- Modelos visibles: `gpt-6.2-sol`, `gpt-6.2-astra`, `gpt-6.1-terra`, `gpt-6.1-sol`, `gpt-6-astra`,
+  `gpt-6-sol`, `gpt-6-luna`, `gpt-5.6-luna`.
+- Con `gpt-6.2-sol`: `response.completed` y JSON válido; flujo de 29.982 bytes, línea mayor de 3.459;
+  `usage` informado (334 de entrada, 71 de salida).
+- Revocación: `https://auth.openai.com/api/accounts/oauth/revoke`. JWKS:
+  `https://auth.openai.com/.well-known/jwks.json`.
+
 ## 4. Contrato
 
 ### 4.1 Ajustes
@@ -91,7 +103,7 @@ Pasar a `chatgpt` borra `ia_api_key`; salir de `chatgpt` desconecta (§4.6). Jun
    genera `state`, `nonce` y verificador PKCE, los guarda **en memoria** 10 minutos (uno a la vez) y
    muestra el enlace.
 2. Parámetros: `response_type=code`, `redirect_uri=http://127.0.0.1:1455/auth/callback`,
-   `scope=openid profile email offline_access resource.invoke chatgpt.tokens.use.direct`,
+   `scope=openid offline_access resource.invoke chatgpt.tokens.use.direct` (sin `profile` ni `email`),
    `resource=https://api.openai.com/v1`, `code_challenge_method=S256`, `ext_agent_host_id=urn:uuid:…`
    (UUIDv4 aleatorio, no derivado del equipo, generado una vez) y, en el primer alta, `agent_name_hint=ZascArr`.
 3. El usuario pega la dirección (≤ 4 KiB), que se analiza a mano. Se acepta solo si el esquema, el host,
@@ -131,7 +143,7 @@ renovaciones a la vez la anulan:
 - Respuesta SSE: se juntan los `response.output_text.delta`; solo vale si llega `response.completed`.
   `response.failed`, `response.incomplete`, `error` o el corte antes del final son fallos.
 - Se mantienen: semáforo, plazo total, sin redirecciones, `trust_env=False`, cero reintentos. Hay tope de
-  bytes sobre **todo** el flujo (dimensionado en V0) y por línea. Cortar la lectura **no** detiene la
+  bytes sobre **todo** el flujo (2 MiB) y por línea (256 KiB). Cortar la lectura **no** detiene la
   generación en OpenAI.
 - Sin modo JSON documentado: se admite el texto como JSON o dentro de **un** bloque ```` ```json ````.
   La validación estricta actual no cambia.
@@ -145,8 +157,7 @@ siendo 2 llamadas por investigación. Ajustes muestra «Este mes: N de M peticio
 
 ### 4.6 Desconectar
 
-Revoca el token de renovación (dirección de revocación fija, o del documento de descubrimiento solo si
-es de `auth.openai.com`; reintentos con espera ante red o 5xx), borra el fichero y apaga la
+Revoca el token de renovación (`https://auth.openai.com/api/accounts/oauth/revoke`, fija; reintentos con espera ante red o 5xx), borra el fichero y apaga la
 función. Si no se puede revocar, se borra igualmente y se dice que hay que quitar el permiso desde la
 cuenta de ChatGPT.
 
