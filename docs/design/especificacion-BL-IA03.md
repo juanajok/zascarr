@@ -516,7 +516,7 @@ La fecha es la del mes siguiente, con el nombre del mes en español. Un fallo al
 
 ## 8. G0-b por la misma ruta (pieza G; S1)
 
-- `evaluar --tarea T --estrategia agente` deja de salir con el código 69 cuando se cumplen dos cosas: la IA está **activada y configurada en Ajustes** de esa instalación y el **cerrojo** está libre. Si no, sigue saliendo con 69 y un mensaje claro.
+- `evaluar --tarea T --estrategia agente` exige que la IA esté **activada y configurada en Ajustes** de esa instalación; si no, sale con **69** y un mensaje claro, antes del primer caso. Si el **cerrojo** está ocupado o la evaluación se interrumpe por presupuesto, sale con **75** (§8.1).
 - Por cada caso: `entrada_desde_foto(foto)` → `investigar(entrada, contexto=contexto_produccion)` → `Propuesta(edicion, numero, motivo)` → registro de consultas, como hace el botón.
   - **El evaluador no construye mensajes ni llama al proveedor**.
   - `entrada_desde_foto` solo copia los campos de `EntradaInvestigacion`. La foto completa (ruta, `notes`, `candidates`…) **no** llega al servicio.
@@ -531,7 +531,7 @@ La fecha es la del mes siguiente, con el nombre del mes en español. Un fallo al
 - **Diferencia declarada al interpretar G0-b** (F2): el agente no busca con una carpeta que contenga un valor de la instalación, como un archivo suelto en la raíz; el botón sí. El informe de G0-b cuenta cuántos casos de cada tarea están afectados y los lee aparte al comparar.
 - **Duración:** 272 casos × ≤ 120 s, es decir, **≤ 9 h** en el peor caso. Se ejecuta por tareas, ya selladas, y con autorización aparte para cada ejecución en la Pi.
 
-### 8.1 Interfaz de la pieza G (2026-12-10; redactada y aplicada con la autonomía que dio el PO ese día, pendiente de su revisión)
+### 8.1 Interfaz de la pieza G (2026-12-10; **aprobada por el PO** para el piloto de G0-b)
 
 Concreta §8. No cambia lo aprobado en §8 ni en D7: la ruta, el coste, el cerrojo y los códigos de salida siguen como están arriba.
 
@@ -555,7 +555,9 @@ Concreta §8. No cambia lo aprobado en §8 ni en D7: la ruta, el coste, el cerro
 | `gasto_no_apuntado`, `ia_apagada` o `sin_configurar` a mitad | Para con **75** |
 | Cualquier otro resultado | `Propuesta(edicion, numero, motivo)` y se sigue |
 
-- Al parar con 75 **no se guarda** ninguna propuesta de la tarea, porque una tarea se evalúa entera, y el expediente no cambia.
+- Al parar con 75 **no se guarda** ninguna propuesta de la tarea, porque una tarea se evalúa entera, y el expediente no cambia. El consumo ya apuntado **se conserva** en `ia_gasto`.
+- **`--tope-eur` solo limita el gasto en pago por uso** (`ia_modo_coste = por_uso`). En **cuota fija** cada reserva es de 0 € y el único límite efectivo es el **mensual de peticiones** de Ajustes.
+- **Piloto** (decisión del PO): la primera ejecución es la tarea **`elegir_edicion`**, que ya tiene la anotación sellada y el resultado del botón. Sigue necesitando autorización aparte.
 - **`LibroConTope.reservar`** comprueba primero el tope de la ejecución: `acumulado + estimacion.eur ≤ tope`. Si no cabe, devuelve `None` sin tocar la base y marca `tope_superado`. Si cabe, delega en el libro mensual. **`ajustar`** suma al acumulado la diferencia (real − reservado) y marca `excedida` si el real supera lo reservado.
 - **Registro**, con lo mismo que BL-IA02 §4.3 y además:
   - por consulta, `origen`;
