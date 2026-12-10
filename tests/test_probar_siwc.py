@@ -180,6 +180,19 @@ def test_la_revocacion_solo_va_a_auth_openai_com():
     assert "quita el permiso" in salida.lower()
 
 
+def test_los_nombres_de_modelo_no_llevan_secuencias_de_terminal():
+    class Malo(Doble):
+        def __call__(self, metodo, url, cabeceras, cuerpo):
+            estado, trozos = super().__call__(metodo, url, cabeceras, cuerpo)
+            if url.endswith("/v1/models"):
+                trozos = [json.dumps({"models": [{"slug": "m", "visibility": "list",
+                                                  "display_name": "\x1b[2JA"}]}).encode()]
+            return estado, trozos
+
+    _, salida, _ = _correr(Malo())
+    assert "\x1b" not in salida and "Nombres: [2JA" in salida
+
+
 def test_el_prompt_es_el_de_zascarr():
     from zascarr.services.ia_mensaje import PROMPT_SISTEMA
 
