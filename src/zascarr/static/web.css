@@ -153,9 +153,41 @@
   --shadow-ink-active: 1px 1px 0 var(--shadow-color);   /* botón al pulsar: baja y casi la pierde */
 }
 
-/* Tema nocturno (preferencia del sistema) */
+/* Tema nocturno: explícito o elegido por el dispositivo cuando no hay preferencia. */
+:root[data-tema="oscuro"] {
+    color-scheme: dark;
+    --paper:      #131316;
+    --paper-2:    #1b1b20;
+    --ink:        #f0ede4;
+    --ink-soft:   #b7b4ab;
+    --ink-faint:  #9c9aa0;
+    --caption-bg: #2b2617;
+    --cyan:       #38b6e8;
+    --magenta:    #f04d97;
+    --yellow:     #ffd23f;
+    --ok:         #4cbf83;
+    --warn:       #f07167;
+    --cyan-t:     #5cc4f0;
+    --ok-t:       #5fd096;
+    --warn-t:     #f58a80;
+    --amber-t:    #ffd23f;
+    --mag-t:      #f46aa7;
+    --ok-solid:       #5fd096;
+    --on-ok-solid:    #0f2a1b;
+    --warn-solid:     #f58a80;
+    --on-warn-solid:  #2a0f0c;
+    --hot:            #f46aa7;
+    --on-hot:         #1a0610;
+    --ok-bg:          #16301f;
+    --warn-bg:        #3a1b17;
+    --amber-bg:       #35290c;
+    --info-bg:        #10293a;
+    /* Gris de tinta: ≥ 3:1 sobre --paper (3,64) y --paper-2 (3,37), y lejos de la tinta crema (4,35)
+       para que se lea como sombra y no como borde. Los desplazamientos se heredan de :root. */
+    --shadow-color:   #6f6d76;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-tema]) {
     color-scheme: dark;
     --paper:      #131316;
     --paper-2:    #1b1b20;
@@ -346,6 +378,10 @@ h1, h2, h3 {
 .app > .contenido { width: 100%; min-width: 0; display: flex; flex-direction: column; }
 .contenido > .content { width: 100%; min-width: 0; }
 
+.tema-control { display: flex; align-items: center; gap: var(--space-2); font-weight: 700; font-size: var(--text-secundario); }
+.tema-control[hidden] { display: none; }
+.tema-control select { min-height: 44px; min-width: 0; max-width: 100%; padding: 4px; background: var(--paper); color: var(--ink); border: var(--border-chip) solid var(--ink); border-radius: var(--radius-panel); font: inherit; }
+
 .side-foot {
   margin-top: auto; padding-top: 14px; border-top: var(--border-chip) dashed var(--ink-faint);
 }
@@ -370,11 +406,12 @@ html { scroll-padding-bottom: 96px; }
   .app { display: block; }
   .side {
     height: auto; overflow: visible; z-index: 30;
-    flex-direction: row; align-items: center; justify-content: space-between;
+    flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between;
     padding: 10px 14px; border-right: 0; border-bottom: var(--border-panel) solid var(--ink);
   }
   .side .brand { padding: 0; font-size: var(--text-marca-movil); }
   .side-foot { margin: 0; padding: 0; border: 0; }
+  .side > .tema-control { order: 2; width: 100%; justify-content: flex-end; }
 
   /* Barra inferior: las entradas principales y «Más». Las demás están en el panel de «Más». */
   .nav {
