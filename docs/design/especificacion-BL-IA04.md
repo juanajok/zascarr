@@ -227,7 +227,8 @@ persona con tu suscripción.
 
 - `LEGAL.md`: añadir OpenAI con cuenta propia como destino (obliga a aceptar de nuevo).
 - ADR 0031: punto 3 (OAuth) y punto 11 (D2), con enlace a esta especificación.
-- `docker-compose.yml`, instalador y `update.sh`: carpeta `ia-sesion` con el dueño del servicio.
+- `docker-compose.yml`, instalador y `update.sh`: carpeta `ia-sesion` con el dueño del servicio, montada
+  **solo** en el contenedor de ZascArr.
 - Guía del piloto G0-b: apartado para este proveedor.
 
 ## 8. Piezas
