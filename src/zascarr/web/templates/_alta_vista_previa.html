@@ -55,9 +55,9 @@
   <form hx-post="{{ con_contexto('/ui/descubrir/crear-y-vincular') }}" hx-target="closest .alta-paso" hx-swap="outerHTML" hx-disable="find button">
     <input type="hidden" name="token" value="{{ vista.token }}">
     <div class="discovery-card-actions"><button type="submit" name="que" value="obra" class="primary">Vincular como obra entera</button></div>
-    <p class="caption">Un solo tomo: la serie queda como tomo único (completa).</p>
+    <p class="muted">Un solo tomo: la serie queda como tomo único (completa).</p>
     <div class="discovery-card-actions"><button type="submit" name="que" value="suelto">Vincular como tomo suelto de la serie</button></div>
-    <p class="caption">Un especial o un tomo de una serie que tiene más.</p>
+    <p class="muted">Un especial o un tomo de una serie que tiene más.</p>
     <details>
       <summary>Cambiar título o formato</summary>
       <label>Título
