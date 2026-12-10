@@ -29,6 +29,7 @@ El bloque `.modo-biblioteca` pasa a ser un grupo con el mismo marcado y aspecto 
   `barra-vista-opcion-actual` y `aria-current="page"`.
 - **Ningún** `.primary` ni `.btn` en el selector, y desaparece la clase `selector-modo` y sus reglas
   (`web.css:3327-3328`).
+- El selector vive en un parcial propio, `_selector_modo.html`, que incluye `biblioteca.html`.
 - Los destinos no cambian: `/ui/biblioteca?modo=gestion` y `/ui/biblioteca?modo=escaparate`.
 
 **En el móvil:** a 480 px o menos, el control de vista oculta su texto y deja solo el icono
@@ -80,6 +81,8 @@ Cambian pruebas ya fijadas, por R2:
 
 - `tests/test_escaparate_1101.py:29` y `tests/test_escaparate_pg.py:77` buscan «Gestión»: pasan a
   buscar «Explorar».
+- `tests/test_escaparate_1101.py:39` exige la clase `selector-modo` en `biblioteca.html`: pasa a exigir
+  `barra-modo` en el parcial del selector.
 - `tests/test_web_navegacion.py:488` excluye `selector-modo`. La exclusión de `barra-vista-opcion` ya
   cubre el selector nuevo, y la mención a `selector-modo` se retira.
 
