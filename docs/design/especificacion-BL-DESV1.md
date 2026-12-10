@@ -1,6 +1,6 @@
 # Especificación BL-DESV1: «Desvincular» una publicación sin número no dice «#None»
 
-**Estado:** propuesta, pendiente de aprobar por el PO. Origen: prueba en la Pi de BL-UX2 (2026-12-10).
+**Estado:** aprobada por el PO el 2026-12-10 (D1 y D2 como se proponen). Origen: prueba en la Pi de BL-UX2 (2026-12-10).
 Código de referencia: `main` en `6cfe2ae0`.
 
 **Benchmark (§13 de CLAUDE.md):** no aplica (arreglo de texto; sin cambio de comportamiento ni de datos).
