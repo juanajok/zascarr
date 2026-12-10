@@ -32,13 +32,15 @@ diez anclas en el orden de la página. Le pasan dos cosas:
 - El salto de 860 px es el mismo en el que la barra lateral pasa a ser la barra superior del móvil
   (`web.css:366`).
 
-## R2. En el móvil, una sola fila (860 px o menos)
+## R2. Una sola fila en todos los anchos; sticky solo en el escritorio
 
-- `.ficha-nav` deja de partirse en filas: `flex-wrap: nowrap` y `overflow-x: auto`. Lo que no cabe se
-  desplaza en horizontal.
+- `.ficha-nav` deja de partirse en filas **en cualquier ancho**: `flex-wrap: nowrap` y `overflow-x: auto`.
+  Lo que no cabe se desplaza en horizontal. *(Cambiado el 2026-12-10 tras comprobarlo en el navegador: a
+  1280 px los diez botones ocupaban dos filas, el índice medía 102 px y tapaba el título de la sección
+  tras un salto, aun con 80 px de `scroll-padding-top`. En una fila mide unos 60 px.)*
 - La barra de desplazamiento queda visible y fina (`scrollbar-width: thin`). Sin flechas, es la única
   pista de que hay más enlaces; el Escaparate la oculta porque tiene sus propios botones.
-- **No es sticky:** en el móvil ya hay una barra superior fija y otra inferior, y una tercera taparía
+- **En el móvil (860 px o menos) no es sticky:** en el móvil ya hay una barra superior fija y otra inferior, y una tercera taparía
   demasiado.
 - Cada enlace conserva su texto entero (`white-space: nowrap`) y su alto mínimo de 40 px.
 
@@ -56,12 +58,13 @@ Ninguno. Solo `web.css`. Sin JS, sin consultas y sin migración.
 | Regla | Prueba |
 |---|---|
 | R1 | `test_indice_sticky_solo_en_escritorio` · `test_indice_tiene_fondo_y_canto` · `test_indice_por_debajo_de_los_fijos` · `test_scroll_padding_evita_tapar_el_foco` |
-| R2 | `test_indice_una_fila_desplazable_en_movil` · `test_indice_no_es_sticky_en_movil` · `test_enlaces_del_indice_no_se_parten` |
+| R2 | `test_indice_una_fila_desplazable_en_todos_los_anchos` · `test_indice_no_es_sticky_en_movil` · `test_enlaces_del_indice_no_se_parten` |
 | R3 | `test_la_barra_sigue_el_orden_de_la_pagina_y_no_lleva_completar_datos` (ya existe y no cambia) |
 
 Comprobación en el navegador:
 
-- A 1280 px, que el índice se queda pegado arriba al desplazarse. Puede no hacerlo si algún contenedor
+- A 1280 px, que el índice se queda pegado arriba al desplazarse, que mide menos que el `scroll-padding-top`
+  y que, tras saltar a una sección, su título queda por debajo del índice. Puede no hacerlo si algún contenedor
   tiene `overflow` distinto de `visible`. Que saltar a «Archivos» y tabular por la sección no deja nada
   debajo del índice.
 - A 375 y a 320 px, que el índice es una sola fila desplazable y no desborda la página.
