@@ -55,7 +55,7 @@ def _temas() -> dict[str, dict[str, str]]:
     css = _hoja()
     raiz = _variables(re.search(r":root\s*\{(.*?)\n\}", css, re.S).group(1))
     oscuro = re.search(
-        r"@media \(prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{(.*?)\n  \}", css, re.S)
+        r"@media \(prefers-color-scheme:\s*dark\)\s*\{\s*:root:not\(\[data-tema\]\)\s*\{(.*?)\n  \}", css, re.S)
     assert oscuro, "no encuentro el bloque :root del tema oscuro"
     return {"claro": raiz, "oscuro": {**raiz, **_variables(oscuro.group(1))}}
 

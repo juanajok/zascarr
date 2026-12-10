@@ -30,6 +30,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.config import get_settings
+from zascarr.core.formato_contenedor import VERSION_PAGINAS
 from zascarr.models import File, Issue
 from zascarr.utils.cover import CACHE_VERSION, es_candidato_de_portada, extract_cover_thumbnail
 from zascarr.utils.espacio import comprobar_espacio
@@ -89,6 +90,9 @@ def _huella_vigente(camino: Path, path: Path, *, negativa: bool = False) -> bool
         guardada = json.loads(_camino_huella(camino, negativa=negativa).read_text())
     except (OSError, ValueError, TypeError):
         return not negativa
+    # BL-LEC10: un «sin portada» decidido con otra regla de páginas no vale.
+    if negativa and guardada.get("version") != VERSION_PAGINAS:
+        return False
     return (guardada.get("tamano") == huella["tamano"]
             and guardada.get("mtime_ns") == huella["mtime_ns"])
 
@@ -99,6 +103,8 @@ def _escribir_huella(camino: Path, path: Path, *, negativa: bool = False) -> Non
         return
     try:
         camino.parent.mkdir(parents=True, exist_ok=True)
+        if negativa:
+            huella["version"] = VERSION_PAGINAS
         _camino_huella(camino, negativa=negativa).write_text(json.dumps(huella))
     except OSError as exc:
         logger.warning("previa.huella_sin_escribir", motivo=type(exc).__name__)

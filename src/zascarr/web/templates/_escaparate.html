@@ -8,7 +8,13 @@
     <ul class="escaparate-lista" tabindex="0" aria-label="Continuar leyendo">
       {#- Solo la primera fila se pide al abrir; el resto, al acercarse (benchmark-calidad-front, hallazgo 6). -#}
       {% for x in continuar %}
-      <li><a class="escaparate-tarjeta" href="/ui/series/{{ x.series_id }}">
+      {#- BL-UX4: la tarjeta lleva al lector (D1); sin destino calculado, a la serie como antes. -#}
+      {% set d = x.destino %}
+      {% if d and d.tipo == "leer" %}{% set destino = "/ui/leer/%s" % d.archivo_id %}
+      {% elif d %}{% set destino = "/ui/series/%s/numero/%s" % (x.series_id, x.issue_id) %}
+      {% else %}{% set destino = "/ui/series/%s" % x.series_id %}{% endif %}
+      <li><a class="escaparate-tarjeta" href="{{ destino }}">
+        {% if d %}<span class="sr">{% if d.tipo != "leer" %}Elegir cómo leer: {% elif x.pagina > 1 %}Continuar leyendo: {% else %}Leer: {% endif %}</span>{% endif %}
         {{ ui.portada(x.series_title, x.series_id, "/ui/series/%s/portada" % x.series_id, clase="escaparate-portada", carga="lazy" if loop.index > 6 else none) }}
         <span class="escaparate-titulo">{{ x.series_title }}</span>
         <span class="muted">#{{ x.numero }}{% if x.total_paginas %} · {{ x.pagina }} de {{ x.total_paginas }}{% endif %}</span>

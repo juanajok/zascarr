@@ -1,0 +1,6 @@
+{#- BL-IA03: el aviso del punto 4 del 0031 y su marca, ligada al origen que nombra (decisión del PO de
+    2026-12-08). Se pinta en la tarjeta y, tras un cambio de destino, fuera de banda con el nuevo. -#}
+<div id="ia-aviso"{% if oob %} hx-swap-oob="true"{% endif %}>
+{% call ui.aviso("info", viva=false) %}Se enviarán a {{ host or "tu proveedor" }} los datos indicados de tus tebeos. Se intentará quitar información sobre dónde y cómo los guardas, pero no se puede garantizar que el contenido no la incluya. El nombre de un archivo puede decir quién lo escaneó o de dónde salió.{% endcall %}
+<input type="hidden" name="aviso_mostrado" value="{{ marca }}">
+</div>

@@ -269,7 +269,7 @@ class TestSinLogicaPropia:
                 assert s["texto"] in t, s["texto"]
             for a in g["archivos"]:
                 assert a["nombre"] in t
-        assert f"{miles(datos['totales']['sin_serie'])} por revisar" in t
+        assert f"{miles(datos['totales']['sin_serie'])} pendiente" in t
         assert (
             f"{miles(datos['totales']['sin_serie_en_carpetas'])} en "
             f"{miles(datos['totales']['carpetas_utiles_sin_serie'])} carpeta" in t
@@ -368,7 +368,7 @@ class TestU13aCarpetasUtilesYSueltos:
         t = visible(r.text)
         assert "Comics/G" in t
         assert "Comics/Suelto" not in t
-        assert re.search(r"2 por revisar: 1 en 1 carpeta \+ 1 suelto\s*\.", t)
+        assert re.search(r"2 pendientes sin serie: 1 en 1 carpeta y 1 suelto\s*\.", t)
         assert 'href="/ui/pendientes"' in r.text and ">1 suelto</a>" in r.text
         assert "No hay carpetas con contexto" not in t
 
@@ -411,7 +411,7 @@ class TestU13aCarpetasUtilesYSueltos:
         await banco.sembrar(archivo("Comics/Suelto 01.cbz"), archivo("Raiz 01.cbz"))
         r = await pagina()
         t = visible(r.text)
-        assert re.search(r"2 por revisar: 0 en 0 carpetas \+ 2 sueltos\s*\.", t)
+        assert re.search(r"2 pendientes sin serie: 0 en 0 carpetas y 2 sueltos\s*\.", t)
         assert "No hay carpetas con contexto" in t
         assert 'href="/ui/pendientes"' in r.text and ">2 sueltos</a>" in r.text
         assert "Nada pendiente" not in t
@@ -428,7 +428,7 @@ class TestU13aCarpetasUtilesYSueltos:
         assert r.status_code == 503
         assert "No se han podido leer los pendientes" in t
         assert "No se muestran recuentos parciales" in t
-        assert "CosaSecretaQ9" not in t and "1 por revisar" not in t
+        assert "CosaSecretaQ9" not in t and "pendiente sin serie" not in t
         assert 'href="/ui/pendientes/carpetas?limite=50">Reintentar</a>' in r.text
 
     async def test_medicion_local_de_carga_y_cambio_de_pagina(self, banco):
@@ -597,7 +597,7 @@ class TestPresupuestoTexto:
         await banco.sembrar(archivo("Comics/G/Cosa 01.cbz"))
         cuerpo = (await pagina()).text
         subtitulo = re.search(r'<p class="subtitle">(.*?)</p>', cuerpo, re.S).group(1)
-        assert len(self._palabras(subtitulo)) == 18      # la frase aprobada, ≤ 20
+        assert len(self._palabras(subtitulo)) == 11      # la frase de BL-UX1, ≤ 20
 
     async def test_el_recuento_con_filtro_no_pasa_de_20_palabras(self, banco):
         await banco.sembrar(

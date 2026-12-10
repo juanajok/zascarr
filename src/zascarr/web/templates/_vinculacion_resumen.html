@@ -1,15 +1,15 @@
 <section class="card" aria-labelledby="vinc-resumen">
   {% set serie_con_anio = s.titulo ~ (' (' ~ s.anio ~ ')' if s.anio else '') %}
   {% set varias_paginas = r.pagina.hay_mas or r.pagina.cursor %}
-  <p>Carpeta: <strong>{{ r.clave }}</strong>{% if not varias_paginas %} ({{ r.pagina.en_el_grupo }} archivo{{ 's' if r.pagina.en_el_grupo != 1 }}){% endif %} · Serie: <strong>{{ serie_con_anio }}</strong></p>
+  <p>Carpeta: <strong>{{ clave }}</strong>{% if not varias_paginas %} ({{ r.pagina.en_el_grupo }} archivo{{ 's' if r.pagina.en_el_grupo != 1 }}){% endif %} · Serie: <strong>{{ serie_con_anio }}</strong></p>
   {% if varias_paginas %}<p>Esta página: archivos {{ r.pagina.desde }}–{{ r.pagina.hasta }} de {{ r.pagina.en_el_grupo }}</p>{% endif %}
   {% if r.pagina.hay_mas or r.pagina.cursor %}<p>Esta carpeta ocupa varias páginas. Revisa cada página antes de vincular.</p>{% endif %}
   {% for a in avisos %}{{ ui.aviso("amber", a, foco=loop.first) }}{% endfor %}
   {% for av in r.avisos_de_grupo if av.severidad == 'conflicto' %}{{ ui.aviso("amber", av.texto) }}{% endfor %}
   {% if borrador_guardado %}
   <div role="status"><p>Hay una revisión guardada. No se ha aplicado nada.</p>
-    <a class="btn ghost sm" href="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion/reabrir?clave=' ~ (r.clave | urlencode) ~ '&series_id=' ~ s.series_id) }}">Reanudar revisión</a>
-    <button type="button" class="btn ghost sm" hx-post="/ui/pendientes/carpetas/asistente/vinculacion/descartar" hx-vals='{{ {"clave": r.clave, "series_id": s.series_id}|tojson }}' hx-target="#revision" hx-swap="outerHTML" hx-confirm="¿Descartar el borrador guardado? No se vincula nada.">Descartar borrador</button>
+    <a class="btn ghost sm" href="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion/reabrir?clave=' ~ (clave | urlencode) ~ '&series_id=' ~ s.series_id) }}">Reanudar revisión</a>
+    <button type="button" class="btn ghost sm" hx-post="/ui/pendientes/carpetas/asistente/vinculacion/descartar" hx-vals='{{ {"clave": clave, "series_id": s.series_id}|tojson }}' hx-target="#revision" hx-swap="outerHTML" hx-confirm="¿Descartar el borrador guardado? No se vincula nada.">Descartar borrador</button>
   </div>
   {% endif %}
   <div role="status" aria-live="polite">
@@ -32,13 +32,15 @@
     <p class="caption">Al pulsar «Vincular», {% if incluidos | length == 1 %}este archivo quedará vinculado{% else %}estos {{ incluidos | length }} archivos quedarán vinculados{% endif %} a «{{ serie_con_anio }}» en su sitio y no se crea ninguna serie. Es una acción distinta de revisar: hasta que la pulses, no cambia nada.</p>
   </form>
   </div>
-  <details><summary>Ver los archivos que se vincularán</summary><ul>{% for a in incluidos %}<li>{{ a.nombre }} — número {{ a.numero }} · {% if a.issue_existente or a.issue_id_elegida %}Publicación elegida{% if a.eleccion and a.eleccion.formato %} · {{ formatos.get(a.eleccion.formato, a.eleccion.formato) }}{% endif %}{% if a.eleccion and a.eleccion.volumen is defined and a.eleccion.volumen is not none %} · volumen {{ a.eleccion.volumen }}{% endif %}{% else %}Número nuevo{% endif %}</li>{% endfor %}</ul></details>
+  <details><summary>Ver los archivos que se vincularán</summary><ul>{% for a in incluidos %}<li>{{ a.nombre }} — número {{ a.numero }} · {{ formatos.get(a.formato, a.formato) }} · {% if a.issue_existente or a.issue_id_elegida %}Publicación elegida{% if a.eleccion and a.eleccion.volumen is defined and a.eleccion.volumen is not none %} · volumen {{ a.eleccion.volumen }}{% endif %}{% else %}Número nuevo{% endif %}</li>{% endfor %}</ul></details>
   {% endif %}
-  <p class="vinculacion-pendiente" role="status"><span class="vinc-actualizando">Actualizando la revisión… Hasta que termine, no se puede vincular.</span><span class="vinc-interrumpida">No se pudo actualizar la revisión. <a href="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion?clave=' ~ (r.clave | urlencode) ~ '&series_id=' ~ s.series_id ~ '&preparar=1') }}">Volver a abrirla</a>; los cambios sin guardar se perderán.</span></p>
+  <p class="vinculacion-pendiente" role="status"><span class="vinc-actualizando">Actualizando la revisión… Hasta que termine, no se puede vincular.</span><span class="vinc-interrumpida">No se pudo actualizar la revisión. <a href="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion?clave=' ~ (clave | urlencode) ~ '&series_id=' ~ s.series_id ~ ('&archivo=' ~ archivo if archivo else '&preparar=1')) }}">Volver a abrirla</a>; los cambios sin guardar se perderán.</span></p>
   {% for av in r.avisos_de_grupo if av.severidad != 'conflicto' %}<details><summary>Qué dice la carpeta sobre la serie</summary><p>{{ av.texto }}</p></details>{% endfor %}
 </section>
 <form id="vinculacion-form" method="post" action="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion/revisar') }}" hx-post="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion/revisar') }}" hx-target="#revision" hx-swap="outerHTML" hx-sync="this:replace">
-  <input type="hidden" name="clave" value="{{ r.clave }}"><input type="hidden" name="series_id" value="{{ s.series_id }}">
+  <input type="hidden" name="clave" value="{{ clave }}"><input type="hidden" name="series_id" value="{{ s.series_id }}">
+  {% if archivo %}<input type="hidden" name="archivo" value="{{ archivo }}">{% endif %}
+  <input type="hidden" name="formato" value="{{ formato }}">
   <input type="hidden" name="cursor_actual" value="{{ cursor_actual }}"><input type="hidden" name="pagina_desde" value="{{ r.pagina.desde }}"><input type="hidden" name="pagina_hasta" value="{{ r.pagina.hasta }}">
   <input type="hidden" name="borradores" value="{{ borradores_json }}"><input type="hidden" name="propuestos" value="{{ propuestos_json }}"><input type="hidden" name="vista" value="editor">
   {% for n, v in contexto_campos %}<input type="hidden" name="{{ n }}" value="{{ v }}">{% endfor %}
@@ -56,6 +58,6 @@
   </ul></section>{% endif %}
   {% if pendientes %}<section aria-labelledby="vinc-borradores-resumen"><h2 id="vinc-borradores-resumen" class="titulo-frase">Trabajo guardado en otras páginas</h2><ul>{% for p in pendientes %}<li>Archivos {{ p.desde }}–{{ p.hasta }}: {{ p.n_marcados }} marcado{{ 's' if p.n_marcados != 1 }}, {{ p.n_numeros }} número{{ 's' if p.n_numeros != 1 }} escrito{{ 's' if p.n_numeros != 1 }} <button type="submit" name="ir_a" value="{{ p.clave or inicio }}" class="btn ghost sm">Volver a esa página</button></li>{% endfor %}</ul></section>{% endif %}
   {% if r.pagina.hay_mas or r.pagina.cursor %}<nav aria-label="Páginas de archivos">{% if r.pagina.cursor %}<button type="submit" name="ir_a" value="{{ inicio }}" class="btn ghost sm">Primera página</button>{% endif %}{% if r.pagina.hay_mas %}<button type="submit" name="ir_a" value="{{ r.pagina.siguiente }}" class="btn ghost sm">Página siguiente</button>{% endif %}</nav>{% endif %}
-  {% if r.archivos %}<button type="button" class="btn ghost sm" hx-post="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion/guardar') }}" hx-vals='{"salir":"0"}' hx-include="closest form" hx-target="#revision" hx-swap="outerHTML">Guardar borrador</button>
+  {% if r.archivos and not archivo %}<button type="button" class="btn ghost sm" hx-post="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion/guardar') }}" hx-vals='{"salir":"0"}' hx-include="closest form" hx-target="#revision" hx-swap="outerHTML">Guardar borrador</button>
   <button type="button" class="btn ghost sm" hx-post="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion/guardar') }}" hx-vals='{"salir":"1"}' hx-include="closest form">Guardar y salir</button>{% endif %}
 </form>

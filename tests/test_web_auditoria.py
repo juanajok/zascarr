@@ -174,7 +174,7 @@ class TestRutasDelHost:
     pasaría en vacío y daría una red que no es red.
     """
 
-    HOST = "/media/WDElements/Tebeos"
+    HOST = "/media/disco/Tebeos"
 
     def _informe(self):
         return informe_falso(
@@ -200,7 +200,7 @@ class TestRutasDelHost:
 
     def test_la_ruta_que_se_ve_es_la_del_host_y_no_la_del_contenedor(self, monkeypatch):
         # Caso real (Pi, 2026-10-22): la pantalla decía /media/library/… y el disco de la persona es
-        # /media/WDElements/Tebeos.
+        # /media/disco/Tebeos.
         self._con_host(monkeypatch, self.HOST)
         with use_fake_session(FakeSession([FakeExecResult(self._informe())])) as client:
             r = client.get("/ui/auditoria")

@@ -5,6 +5,7 @@
   <form hx-post="{{ con_contexto('/ui/pendientes/carpetas/asistente/elegir') }}"
         hx-target="closest .asistente-paso" hx-swap="outerHTML">
     <input type="hidden" name="clave" value="{{ clave }}">
+    {% if archivo %}<input type="hidden" name="archivo" value="{{ archivo }}">{% endif %}
     {% for n, v in contexto_campos %}<input type="hidden" name="{{ n }}" value="{{ v }}">{% endfor %}
     <input type="hidden" name="candidata" value="{{ candidata }}">
     {% if consulta %}<input type="hidden" name="consulta" value="{{ consulta }}">{% endif %}

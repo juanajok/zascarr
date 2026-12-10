@@ -151,6 +151,10 @@ MOTIVO_CANDIDATO_RECHAZADO = (
 #: decir "ninguno era el número" cuando el descarte fue por título sería
 #: engañoso, y D9 existe justo para no dar motivos que no son ciertos.
 MOTIVO_NUMERO_DISTINTO = (
+    "Se encontraron resultados, pero ninguno coincide con este número de esta serie."
+)
+#: Texto anterior a BL-UX1, aún guardado en deseos antiguos: se muestra y clasifica como el nuevo.
+TEXTO_ANTERIOR_NUMERO_DISTINTO = (
     "Se encontraron resultados, pero ninguno coincide con este número de esta serie. "
     "Si el release usa otro nombre para la serie, importa un fichero y asígnalo una vez "
     "en Pendientes: ZascArr aprenderá ese nombre para la próxima búsqueda"
@@ -990,12 +994,11 @@ class Orchestrator:
         El título se compara por **igualdad** del normalizado, no por contención:
         la contención acepta series distintas que comparten prefijo —"Batman" en
         "Batman Beyond", "Spider-Man" en "Spider-Man 2099", "Superman" en
-        "Superman Batman"— en los dos sentidos. Medido con el banco de rutas
-        reales (`scripts/medicion/muestra81_etiquetada.csv`, 81 rutas): igualdad
-        acierta 71 y los 5 casos que solo pasaban con contención **no eran
-        series distintas legítimas sino sobre-captura del parser** ("Taxus La
-        Historia completa" para "Taxus", "Jim Starlin's Dreadstar" para
-        "Dreadstar"). Un subtítulo tras " - " ("Asterix T01 - Asterix el Galo")
+        "Superman Batman"— en los dos sentidos. Medido con una muestra de rutas
+        reales (81; no se versiona): igualdad acierta 71 y los 5 casos que solo
+        pasaban con contención **no eran series distintas legítimas sino
+        sobre-captura del parser** (una coletilla pegada al título, o el autor
+        delante de la obra). Un subtítulo tras " - " ("Asterix T01 - Asterix el Galo")
         lo separa ya el parser (RF-04), así que la igualdad no lo pierde.
 
         Esa holgura **ya existe y no se toca**: los alias locales de B13 que el

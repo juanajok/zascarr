@@ -1002,3 +1002,19 @@ class VistaPreviaDeVinculacion:
                     "fuera_de_la_biblioteca": False}
         except ValueError:
             return {"ruta_actual": ruta, "fuera_de_la_biblioteca": True}
+
+
+async def numero_acreditado_de_un_archivo(db: AsyncSession, archivo_id: str | UUID | None) -> bool | None:
+    """BL-ALTA1 (R5): ¿el número de este archivo pendiente está ACREDITADO? Sí si sale del nombre con la misma regla que
+    usa la revisión de vinculación (`_numero_del_nombre`: pasa la validación del número) y el archivo no es un paquete ni
+    una publicación especial. `None` si el archivo ya no existe o ya no está pendiente. Solo lee."""
+    try:
+        fid = UUID(str(archivo_id))
+    except (ValueError, TypeError):
+        return None
+    archivo = await db.get(File, fid)
+    if archivo is None or archivo.issue_id is not None or archivo.review_dismissed:
+        return None
+    p = parse_comic_filename(archivo.file_name)
+    numero, _ = VistaPreviaDeVinculacion._numero_del_nombre(p.issue_number)
+    return bool(numero) and not p.is_pack and not p.is_special

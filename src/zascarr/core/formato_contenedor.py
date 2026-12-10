@@ -49,6 +49,25 @@ EXT_CONTENEDOR = {
 #: Ficheros que no son «contenido» para la fracción de imágenes.
 RUIDO = {"thumbs.db", ".ds_store", "desktop.ini", "comicinfo.xml"}
 
+#: BL-LEC10: versión de «qué entradas son páginas». Va en el ETag de página, en la clave de la caché
+#: de CBR extraídos y en la marca de «sin portada»: cambiar la regla exige subirla.
+VERSION_PAGINAS = "v2"
+
+
+def es_metadato_de_mac(nombre: str) -> bool:
+    """`__MACOSX/` (en cualquier nivel) o un `._*` (AppleDouble)."""
+    partes = nombre.replace("\\", "/").split("/")
+    return any(p.lower() == "__macosx" for p in partes) or partes[-1].startswith("._")
+
+
+def es_basura_de_sistema(nombre: str) -> bool:
+    """¿Es una entrada que deja el sistema y no una página? (BL-LEC10)
+
+    Todo lo que cuelga de `__MACOSX`, los `._*` (AppleDouble) y `RUIDO`. Se decide solo por el
+    nombre, sin abrir la entrada; otros nombres ocultos siguen siendo página."""
+    return (es_metadato_de_mac(nombre)
+            or nombre.replace("\\", "/").split("/")[-1].lower() in RUIDO)
+
 # ── Parámetros (D3, medidos)
 # ─────────────────────────────────────────────────────────────────────────
 MAX_ENTRADAS = 2000                      # máx. observado: 941
@@ -205,10 +224,11 @@ def clasificar_infos(infos: list[zipfile.ZipInfo], *, min_imagenes: int = MIN_IM
         return Clasificacion(ClaseZip.VACIO)
     ficheros = [i for i in infos if not i.is_dir()]
     nombres = [(i, Path(i.filename)) for i in ficheros]
-    imgs = sorted((n.as_posix() for _i, n in nombres if n.suffix.lower() in IMAGE_EXTS),
+    utiles = [(i, n) for i, n in nombres if not es_basura_de_sistema(i.filename)]
+    imgs = sorted((n.as_posix() for _i, n in utiles if n.suffix.lower() in IMAGE_EXTS),
                   key=natural_key)
     primera = imgs[0] if imgs else None
-    anidados = sum(1 for _i, n in nombres if n.suffix.lower() in EXT_CONTENEDOR)
+    anidados = sum(1 for _i, n in utiles if n.suffix.lower() in EXT_CONTENEDOR)
     base = dict(entradas=len(ficheros), imagenes=len(imgs), anidados=anidados,
                 primera_pagina=primera)
     if len(infos) > max_entradas:
@@ -217,7 +237,7 @@ def clasificar_infos(infos: list[zipfile.ZipInfo], *, min_imagenes: int = MIN_IM
         return Clasificacion(ClaseZip.CIFRADO, **base)
     if anidados:
         return Clasificacion(ClaseZip.ANIDADOS, **base)
-    contenido = sum(1 for _i, n in nombres if n.name.lower() not in RUIDO)
+    contenido = len(utiles)
     if len(imgs) >= min_imagenes and contenido and len(imgs) / contenido >= fraccion:
         return Clasificacion(ClaseZip.TEBEO, **base)
     return Clasificacion(ClaseZip.NO_TEBEO, **base)

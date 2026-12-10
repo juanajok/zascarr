@@ -13,6 +13,7 @@ reenvía el token que el servidor firmó al buscar y la tradición que elige la 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 from typing import Literal
 from urllib.parse import urlsplit
@@ -23,9 +24,10 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from zascarr.api.revision import ejecutar_vinculacion
 from zascarr.config import get_settings
 from zascarr.database import get_db
-from zascarr.models import ComicTradition, MetadataSource
+from zascarr.models import ComicTradition, File, MetadataSource
 from zascarr.services.alta_serie import (
     AltaDeSerie,
     AltaError,
@@ -42,9 +44,17 @@ from zascarr.services.tokens_revision import (
     MAX_TITULO,
     MAX_TOKEN_ALTA,
     MAX_TOKEN_CANDIDATA_SIN_GRUPO,
+    archivo_de_un_token,
+    contexto_de_alcance,
     grupo_de_un_token,
 )
+from zascarr.services.tomo_sin_numero import opciones_sin_numero
+from zascarr.services.vinculacion_previa import (
+    VistaPreviaDeVinculacion,
+    numero_acreditado_de_un_archivo,
+)
 from zascarr.utils.cover import cached_image_response, fetch_and_cache_cover
+from zascarr.utils.naming import parse_comic_filename
 from zascarr.web.componentes import tipo_aviso
 from zascarr.web.descubrir_texto import (
     detalles_visibles,
@@ -55,6 +65,7 @@ from zascarr.web.descubrir_texto import (
     texto_plano,
 )
 from zascarr.web.library import _TRADICION_LABEL
+from zascarr.web.pendientes import RECONTAR_MENU
 from zascarr.web.routes import crear_templates
 
 logger = structlog.get_logger()
@@ -258,15 +269,15 @@ def _error(request: Request, texto: str, **extra) -> HTMLResponse:
     return templates.TemplateResponse(request, "_alta_error.html", {"texto": texto, **extra})
 
 
-def _campos_de_origen(candidata: str | None, titulo: str | None, anio: int | None, clave: str | None) -> list[tuple[str, str]]:
+def _campos_de_origen(candidata: str | None, titulo: str | None, anio: int | None, clave: str | None,
+                      archivo: str | None = None) -> list[tuple[str, str]]:
     """Lo que hay que reenviar para poder REVISAR DE NUEVO: la candidata firmada, o los datos escritos a mano (y el grupo
-    del que se parte, si lo hay). La persona los escribió; lo que ejecuta la confirmación sigue siendo solo el token."""
+    del que se parte, si lo hay; y el archivo, si el alcance es «un archivo», BL-ALTA1). La persona los escribió; lo que
+    ejecuta la confirmación sigue siendo solo el token."""
+    de_la_carpeta = [("clave", clave), *([("archivo", archivo)] if archivo else [])] if clave else []
     if candidata:
-        return [("candidata", candidata), *([("clave", clave)] if clave else [])]
-    campos = [("titulo", titulo or ""), ("anio", "" if anio is None else str(anio))]
-    if clave:
-        campos.append(("clave", clave))
-    return campos
+        return [("candidata", candidata), *de_la_carpeta]
+    return [("titulo", titulo or ""), ("anio", "" if anio is None else str(anio)), *de_la_carpeta]
 
 
 def _anio_de(texto: str | None) -> int | None:
@@ -280,22 +291,24 @@ def _anio_de(texto: str | None) -> int | None:
         raise ValueError("El año debe ser un número (por ejemplo, 1987) o dejarse en blanco.") from None
 
 
-def _plantilla_formulario_a_mano(*, clave: str | None, titulo: str, anio: str, error: str | None,
+def _plantilla_formulario_a_mano(*, clave: str | None, titulo: str, anio: str, error: str | None, archivo: str | None = None,
                                  tradicion: str = "") -> tuple[str, dict]:
     """El formulario de alta a mano, con el motivo del error y lo que la persona había escrito (nada se pierde)."""
     return "_alta_manual_form.html", {
-        "clave": clave, "titulo": titulo, "anio": anio, "error": error, "tradicion_elegida": tradicion,
-        "tradiciones": _tradiciones(), "pista": None}
+        "clave": clave, "archivo": archivo, "titulo": titulo, "anio": anio, "error": error,
+        "tradicion_elegida": tradicion, "tradiciones": _tradiciones(), "pista": None}
 
 
 async def preparar_vista_previa(
     request: Request, db: AsyncSession, *, candidata: str | None, titulo: str | None, anio: str | None,
     clave: str | None, tradition: ComicTradition, decision: Literal["reutilizar", "crear_igualmente"] | None = None,
-    serie_id: UUID | None = None, consulta: str | None = None,
+    serie_id: UUID | None = None, consulta: str | None = None, archivo: str | None = None,
 ) -> tuple[str, dict]:
     """La vista previa del alta como (plantilla, contexto), SIN escribir nada. La comparten `POST /revisar` y el GET gemelo
     del asistente de carpeta (U19, que la reconstruye al volver): una sola definición. Una candidata puede venir con la
-    carpeta (`clave`, la del asistente: el token de la candidata está firmado para ella) o sin ella (Descubrir libre)."""
+    carpeta (`clave`, la del asistente: el token de la candidata está firmado para ella) o sin ella (Descubrir libre).
+    `archivo` (BL-ALTA1) acota el alcance a UN archivo de esa carpeta: se firma con ella y viaja con cada paso."""
+    contexto = contexto_de_alcance(clave, archivo or None) if clave else None
     servicio = _servicio(db)
     a_mano = not candidata
     if servicio is None:
@@ -306,19 +319,19 @@ async def preparar_vista_previa(
         try:
             anio_valor = _anio_de(anio)
         except ValueError as exc:
-            return _plantilla_formulario_a_mano(clave=clave, titulo=titulo or "", anio=anio or "", error=str(exc),
-                                                tradicion=elegida.value)
+            return _plantilla_formulario_a_mano(clave=clave, archivo=archivo, titulo=titulo or "", anio=anio or "",
+                                                error=str(exc), tradicion=elegida.value)
     try:
         if a_mano:
             datos = DatosManuales(titulo=titulo or "", anio=anio_valor)
             if clave:
-                vista = await servicio.previsualizar(clave, tradicion=elegida, manual=datos, decision=decision,
+                vista = await servicio.previsualizar(contexto, tradicion=elegida, manual=datos, decision=decision,
                                                      serie_id=serie_id)
             else:
                 vista = await servicio.previsualizar_sin_grupo(
                     tradicion=elegida, manual=datos, decision=decision, serie_id=serie_id)
         elif clave:
-            vista = await servicio.previsualizar(clave, tradicion=elegida, candidata=candidata, decision=decision,
+            vista = await servicio.previsualizar(contexto, tradicion=elegida, candidata=candidata, decision=decision,
                                                  serie_id=serie_id)
         else:
             vista = await servicio.previsualizar_sin_grupo(
@@ -328,17 +341,28 @@ async def preparar_vista_previa(
                                     "codigo": "grupo_no_encontrado"}
     except AltaError as exc:
         if a_mano and getattr(exc, "codigo", "") in ("datos_invalidos", "demasiadas_parecidas"):
-            return _plantilla_formulario_a_mano(clave=clave, titulo=titulo or "", anio=anio or "",
+            return _plantilla_formulario_a_mano(clave=clave, archivo=archivo, titulo=titulo or "", anio=anio or "",
                                                 error=_texto_de(exc), tradicion=elegida.value)
         return "_alta_error.html", {"texto": _texto_de(exc), "codigo": getattr(exc, "codigo", "")}
-    campos = _campos_de_origen(candidata, vista.titulo, vista.anio, clave)
+    campos = _campos_de_origen(candidata, vista.titulo, vista.anio, clave, archivo)
     if clave and consulta:
         campos.append(("consulta", consulta))             # la búsqueda de la que se parte: solo para «volver», nunca se ejecuta
     return "_alta_vista_previa.html", {
         "vista": vista, "campos_origen": campos,
         "tradicion": elegida.value, "tradicion_etiqueta": _TRADICION_LABEL[elegida], "tradiciones": _tradiciones(),
-        "clave": clave,
+        "clave": clave, "archivo": archivo or "",
+        "directo": await _vincular_directo(db, vista, archivo),
     }
+
+
+async def _vincular_directo(db: AsyncSession, vista, archivo: str | None) -> dict | None:
+    """BL-UX3 R3: con UN archivo, serie nueva y número acreditado en el nombre, la vista previa ofrece crear y vincular de una vez.
+    `None` en cualquier otro caso (la pantalla es la de siempre). Solo lee."""
+    if not archivo or vista.accion != "crear" or await numero_acreditado_de_un_archivo(db, archivo) is not True:
+        return None
+    fichero = await db.get(File, UUID(archivo))
+    numero, _ = VistaPreviaDeVinculacion._numero_del_nombre(parse_comic_filename(fichero.file_name).issue_number)
+    return {"nombre": fichero.file_name, "numero": numero}
 
 
 @router.post("/revisar", response_class=HTMLResponse)
@@ -352,6 +376,7 @@ async def revisar(
     decision: Literal["reutilizar", "crear_igualmente"] | None = Form(default=None),
     serie_id: UUID | None = Form(default=None),
     consulta: str | None = Form(default=None, max_length=200),
+    archivo: str | None = Form(default=None, max_length=64),
     db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     """Paso 1: la vista previa de lo que pasaría. NO escribe nada. La tradición la elige la persona (sin valor por defecto).
@@ -361,7 +386,7 @@ async def revisar(
     (`clave`). #189, U19."""
     plantilla, contexto = await preparar_vista_previa(
         request, db, candidata=candidata, titulo=titulo, anio=anio, clave=clave, tradition=tradition,
-        decision=decision, serie_id=serie_id, consulta=consulta)
+        decision=decision, serie_id=serie_id, consulta=consulta, archivo=archivo)
     if plantilla == "_fragmento_sin_clave":
         return _fragmento_sin_clave(request)
     return templates.TemplateResponse(request, plantilla, contexto)
@@ -381,6 +406,7 @@ async def crear(
     anio: str | None = Form(default=None, max_length=100),
     clave: str | None = Form(default=None, max_length=MAX_CLAVE_GRUPO),
     tradition: ComicTradition | None = Form(default=None),
+    archivo: str | None = Form(default=None, max_length=64),
     db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     """Paso 2: ejecuta EXACTAMENTE lo que enseñó la vista previa (solo el token). Ya no acepta los datos de la serie.
@@ -395,7 +421,7 @@ async def crear(
         anio_valor = _anio_de(anio)
     except ValueError:
         anio_valor = None
-    origen = _campos_de_origen(candidata, titulo, anio_valor, clave)
+    origen = _campos_de_origen(candidata, titulo, anio_valor, clave, archivo)
     try:
         resultado = await servicio.confirmar(token)
     except ParecidasNuevasError as exc:
@@ -412,8 +438,68 @@ async def crear(
         return templates.TemplateResponse(request, "_alta_error.html", {
             "texto": MENSAJE_RESULTADO_DESCONOCIDO, "reintentar_token": token, "campos_origen": origen,
             "tradicion": tradition.value if tradition else None, "clave": clave})
-    grupo = grupo_de_un_token(token, get_settings().secret_key)
-    return templates.TemplateResponse(request, "_alta_resultado.html", {"r": resultado, "grupo": grupo})
+    secreto = get_settings().secret_key
+    grupo = grupo_de_un_token(token, secreto)
+    # BL-ALTA1 (R5): con alcance «un archivo» (lo dice el token firmado, no el formulario), el siguiente paso depende de
+    # si el número de ese archivo está acreditado.
+    archivo_firmado = archivo_de_un_token(token, secreto)
+    acreditado = await numero_acreditado_de_un_archivo(db, archivo_firmado) if archivo_firmado else None
+    # BL-UX2: si el nombre no trae número, se ofrece decir qué es (obra entera o tomo suelto).
+    opciones = (await opciones_sin_numero(db, archivo_firmado, UUID(str(resultado.serie.series_id)))
+                if acreditado is False else None)
+    return templates.TemplateResponse(request, "_alta_resultado.html", {
+        "r": resultado, "grupo": grupo, "archivo": archivo_firmado or "", "acreditado": acreditado,
+        "opciones": opciones})
+
+
+@router.post("/crear-y-vincular", response_class=HTMLResponse)
+async def crear_y_vincular(
+    request: Request, token: str = Form(..., min_length=1, max_length=MAX_TOKEN_ALTA),
+    db: AsyncSession = Depends(get_db),
+) -> HTMLResponse:
+    """BL-UX3 R3: crea la serie (con el token de la vista previa) y vincula SU archivo, sin moverlo ni renombrarlo.
+    Son dos operaciones seguidas, no una transacción: si falla la segunda, la serie queda creada y se dice.
+    El archivo sale del token firmado, nunca del formulario."""
+    servicio = _servicio(db)
+    if servicio is None:
+        return _fragmento_sin_clave(request)
+    secreto = get_settings().secret_key
+    grupo, archivo = grupo_de_un_token(token, secreto), archivo_de_un_token(token, secreto)
+    if not grupo or not archivo:
+        return _error(request, "Esta acción solo vale para un archivo de «Por revisar»: repite la vista previa.")
+    try:
+        resultado = await servicio.confirmar(token)
+    except ParecidasNuevasError:
+        return _error(request, "Han aparecido series parecidas desde la vista previa: revísalas y decide de nuevo.")
+    except AltaError as exc:
+        return _error(request, _texto_de(exc))
+    except Exception as exc:  # noqa: BLE001 — ver `crear`: el mismo token es idempotente
+        logger.error("descubrir.crear_y_vincular_fallo", error=type(exc).__name__)
+        return templates.TemplateResponse(request, "_alta_error.html", {"texto": MENSAJE_RESULTADO_DESCONOCIDO, "reintentar_token": token})
+    serie = resultado.serie
+    base = {"titulo": serie.titulo, "series_id": serie.series_id, "archivo": archivo, "grupo": grupo, "recontar_menu": RECONTAR_MENU,
+            "deshacer": resultado.deshacer}
+    fichero = await db.get(File, UUID(archivo))
+    if fichero is not None and fichero.issue_id is not None:
+        return templates.TemplateResponse(request, "_alta_vinculada.html", {**base, "estado": "ya", "nombre": fichero.file_name})
+    try:
+        contexto = contexto_de_alcance(grupo, archivo)
+        previa = await VistaPreviaDeVinculacion(db, secret=secreto).previsualizar(
+            contexto, UUID(str(serie.series_id)), marcados={archivo})
+        if not previa.token:
+            raise ValueError(previa.motivo_sin_token or "sin token")
+        informe = await ejecutar_vinculacion(db, previa.token)
+        nombre = fichero.file_name if fichero is not None else ""
+        numero = next((a.numero for a in previa.archivos if a.id == archivo), None)
+        return templates.TemplateResponse(request, "_alta_vinculada.html", {
+            **base, "estado": "hecho", "nombre": nombre, "numero": numero, "informe": informe})
+    except Exception as exc:  # noqa: BLE001 — la serie ya existe: se dice, con salidas
+        logger.warning("descubrir.crear_y_vincular_sin_vinculo", error=type(exc).__name__)
+        with contextlib.suppress(Exception):
+            await db.rollback()
+        motivo = exc.detail.get("mensaje") if isinstance(exc, HTTPException) and isinstance(exc.detail, dict) else None
+        return templates.TemplateResponse(request, "_alta_vinculada.html", {
+            **base, "estado": "parcial", "motivo": motivo or "no se pudo completar la revisión"})
 
 
 _MOTIVOS_DE_NO_DESHACER = {

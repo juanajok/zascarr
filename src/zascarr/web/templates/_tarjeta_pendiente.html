@@ -108,9 +108,9 @@
         </label>
         <label>Tradición
           <select name="tradicion">
-            <option value="american">Cómic americano</option>
-            <option value="franco_belgian">Cómic europeo / BD</option>
-            <option value="manga">Manga / manhwa / manhua</option>
+            {% for valor, etiqueta in tradiciones %}
+            <option value="{{ valor }}"{% if valor == "american" %} selected{% endif %}>{{ etiqueta }}</option>
+            {% endfor %}
           </select>
         </label>
         <label>Formato de la publicación
@@ -129,6 +129,9 @@
     </details>
 
     <div class="pending-pie">
+      {#- BL-ALTA1: siempre, tenga o no sugerencia local. Abre el asistente con alcance «un archivo». BL-UX3 R1: `buscar=1` hace que la página pida la búsqueda al cargarse; el servidor no consulta nada al abrir. -#}
+      <a class="btn ghost sm buscar-edicion" href="/ui/pendientes/carpetas/asistente?clave={{ c.clave_carpeta | urlencode }}&amp;archivo={{ c.file.id }}&amp;buscar=1"
+         title="Busca la serie en las fuentes. No se crea ni se vincula nada hasta que lo confirmes.">Buscar edición en las fuentes<span class="sr">: «{{ c.file.file_name }}»</span></a>
       <details class="elegir-otra-serie">
         <summary>Elegir otra serie<span class="sr">: «{{ c.file.file_name }}»</span></summary>
         <label class="sr" for="q-{{ c.file.id }}">Serie de «{{ c.file.file_name }}»</label>

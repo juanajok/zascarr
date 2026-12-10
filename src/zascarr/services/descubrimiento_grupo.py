@@ -7,7 +7,7 @@ añade lo que se calcula EN LOCAL: si ya existe la serie (mismo id externo), qu�
 si la carpeta corrobora o contradice el resultado (las MISMAS señales de la rebanada 1).
 
 Lo que NO hace: no escribe nada, no crea series, no vincula, no elige ni recomienda. Ningún campo ni orden
-indica «la mejor»; el orden es el fijo de las fuentes y luego el título. La red solo se usa dentro de
+indica «la mejor»; el orden es por parecido a la consulta (BL-UX3, que cambia #276) y, en los empates, el fijo de las fuentes y luego el título. La red solo se usa dentro de
 `descubrir()`, que solo se invoca a petición (botón), nunca al abrir el grupo.
 """
 from __future__ import annotations
@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.core.carpetas import analizar_carpeta
 from zascarr.core.matcher import normalize_title
+from zascarr.core.volumen import volumen_explicito
 from zascarr.models import ComicTradition, Series
 from zascarr.services.comic_vine import es_portada_de_relleno
 from zascarr.services.discovery import (
@@ -42,12 +43,14 @@ from zascarr.services.tokens_revision import (
     CandidataFirmada,
     candidata_firmable,
     crear_token_candidata,
+    separar_alcance,
     texto_firmable,
 )
 from zascarr.utils.texto_html import texto_plano
 from zascarr.utils.url_portada import es_url_de_portada_permitida
 
 MAX_DESCRIPCION_VISTA = 300
+MAX_EDITORIAL_VISTA = 120
 MOTIVO_PARECIDA = "Mismo título normalizado y un año compatible, pero sin ese identificador externo."
 
 
@@ -92,12 +95,21 @@ class Candidata(BaseModel):
     ya_en_biblioteca: SerieLocal | None
     parecidas_locales: list[SerieParecida]
     coincidencia_con_la_carpeta: Coincidencia
+    # BL-ALTA1 (R3): lo que la fuente informa para distinguir ediciones. Ausente = «no consta»: nunca se inventa.
+    # `volumen` es solo el que declara el propio título («Vol. 3»); las fuentes no devuelven hoy un campo de volumen.
+    # Son para la pantalla: `exclude=True` los deja fuera de la respuesta de la API, cuyo esquema no cambia.
+    editorial: str | None = Field(default=None, exclude=True)
+    volumen: int | None = Field(default=None, exclude=True)
+    # BL-UX3 R4: por qué sale en este lugar («titulo_anio», «titulo», «parecido» o `None`). Solo para la pantalla.
+    parecido: str | None = Field(default=None, exclude=True)
 
 
 class GrupoResumen(BaseModel):
     clave: str
     carpeta_contextual: str | None
     n_archivos: int
+    # BL-ALTA1: con alcance «un archivo», el nombre de ese archivo (para enseñarlo). `None` en una carpeta entera.
+    archivo_nombre: str | None = Field(default=None, exclude=True)
 
 
 class AperturaDeGrupo(BaseModel):
@@ -269,6 +281,18 @@ def _puntuacion_candidato(resultado: Any, consulta: str, *,
     return puntos
 
 
+def _por_que_sale_arriba(consulta: str, titulo: str, anio: int | None, anio_esperado: int | None) -> str | None:
+    """BL-UX3 R4: la razón visible de la posición, sin puntuaciones ni «mejor»."""
+    c, t = _normalizar_ranking(consulta), _normalizar_ranking(titulo)
+    if not c or not t:
+        return None
+    if c == t:
+        return "titulo_anio" if anio_esperado is not None and anio == anio_esperado else "titulo"
+    if c in t or (set(c.split()) - _STOPWORDS_RANKING) & (set(t.split()) - _STOPWORDS_RANKING):
+        return "parecido"
+    return None
+
+
 def ordenar_candidatos(resultados: Sequence[Any], consulta: str, *,
                        anio_esperado: int | None = None,
                        editorial_esperada: str | None = None) -> list[Any]:
@@ -311,13 +335,16 @@ class DescubrimientoDeGrupo:
             raise GrupoNoEncontradoError(clave)
         div, archivos = grupo
         carpeta = analizar_carpeta(div.contextual) if div.contextual else None
-        return div, archivos, carpeta, self._consulta_propuesta(carpeta, archivos)
+        # BL-ALTA1: con alcance «un archivo» la consulta sale del título de ESE archivo, no de la carpeta ni del grupo.
+        por_archivo = separar_alcance(clave)[1] is not None
+        return div, archivos, carpeta, self._consulta_propuesta(carpeta, archivos, por_archivo=por_archivo)
 
     async def abrir(self, clave: str) -> AperturaDeGrupo:
         """El contexto del grupo y la consulta propuesta. **No consulta ninguna fuente ni usa la red.**"""
         div, archivos, _, propuesta = await self._contexto(clave)
         return AperturaDeGrupo(
-            grupo=GrupoResumen(clave=clave, carpeta_contextual=div.contextual, n_archivos=len(archivos)),
+            grupo=GrupoResumen(clave=clave, carpeta_contextual=div.contextual, n_archivos=len(archivos),
+                               archivo_nombre=archivos[0].nombre if separar_alcance(clave)[1] else None),
             consulta_propuesta=propuesta, tradiciones_de_la_carpeta=tradiciones_de_la_carpeta(clave))
 
     async def descubrir(self, clave: str, consulta: str | None) -> RespuestaDescubrir:
@@ -330,7 +357,9 @@ class DescubrimientoDeGrupo:
         # Primero se PREPARA cada resultado (lo que se firmará, se mostrará y se usará en las consultas), y solo después
         # se consulta la base: un resultado que no se puede dar de alta (título o identificador que no caben en lo que se
         # guarda, o con caracteres no firmables) no llega a ninguna consulta, ni a la BD ni al token. Se avisa, no se calla.
-        preparados, omitidas = self._preparar(self._ordenar(busqueda))
+        # BL-UX3 R4 (D4 = B): del orden fijo (#276) se pasa al orden por parecido (#526); los empates conservan el fijo.
+        ordenados = ordenar_candidatos(self._ordenar(busqueda), usada, anio_esperado=carpeta.anio if carpeta is not None else None)
+        preparados, omitidas = self._preparar(ordenados)
         locales = await self._buscar_locales(preparados)
         avisos = list(busqueda.avisos)
         if omitidas:
@@ -340,18 +369,21 @@ class DescubrimientoDeGrupo:
             consulta=usada, consulta_propuesta=propuesta,
             grupo=GrupoResumen(clave=clave, carpeta_contextual=div.contextual, n_archivos=len(archivos)),
             fuentes=busqueda.fuentes, avisos=avisos, detalles=busqueda.detalles,
-            candidatas=[self._candidata(clave, p, locales, carpeta, archivos, bool(div.contextual))
+            candidatas=[self._candidata(clave, p, locales, carpeta, archivos, bool(div.contextual), usada)
                         for p in preparados],
         )
 
     # ── Piezas ─────────────────────────────────────────────────────────────────────────────────
 
     @staticmethod
-    def _consulta_propuesta(carpeta, archivos) -> str:
+    def _consulta_propuesta(carpeta, archivos, *, por_archivo: bool = False) -> str:
         """La carpeta limpia manda; si no hay carpeta de serie, el título que dominan los nombres.
-        Un «título» sin ninguna letra (el parser da «01» para `01.cbz`) no es una consulta: no se propone."""
-        candidatos = [carpeta.titulo if carpeta is not None else "",
-                      RevisionCarpetas._patron(archivos).titulo_dominante or ""]
+        Un «título» sin ninguna letra (el parser da «01» para `01.cbz`) no es una consulta: no se propone.
+        Con alcance «un archivo» solo cuenta el título de ese archivo (BL-ALTA1, R2): si no tiene letras, no se propone nada."""
+        titulo_de_los_nombres = RevisionCarpetas._patron(archivos).titulo_dominante or ""
+        if por_archivo:
+            return titulo_de_los_nombres if any(c.isalpha() for c in titulo_de_los_nombres) else ""
+        candidatos = [carpeta.titulo if carpeta is not None else "", titulo_de_los_nombres]
         return next((t for t in candidatos if t and any(c.isalpha() for c in t)), "")
 
     @staticmethod
@@ -420,7 +452,7 @@ class DescubrimientoDeGrupo:
         return _Locales(por_id, por_titulo)
 
     def _candidata(self, clave: str, p: _Preparado, locales: _Locales, carpeta, archivos,
-                   tiene_contexto: bool) -> Candidata:
+                   tiene_contexto: bool, consulta: str = "") -> Candidata:
         r, firmable = p.resultado, p.firmable
         campo = CAMPO_ID_EXTERNO.get(r.source)
         ya = locales.por_id.get((campo, firmable.id_externo)) if campo else None
@@ -431,6 +463,7 @@ class DescubrimientoDeGrupo:
             if (ya is None or s.id != ya.id) and _anios_compatibles(firmable.anio, s.start_year)
         ]
         senales = senales_contra_serie(archivos, carpeta, firmable.titulo, firmable.anio, tiene_contexto=tiene_contexto)
+        parecido = _por_que_sale_arriba(consulta, firmable.titulo, firmable.anio, carpeta.anio if carpeta is not None else None)
 
         cover = firmable.cover_url
         token = crear_token_candidata(clave, firmable, self._secret, ahora=self._ahora)
@@ -445,5 +478,7 @@ class DescubrimientoDeGrupo:
             parecidas_locales=parecidas,
             coincidencia_con_la_carpeta=Coincidencia(
                 en_conflicto=any(s.severidad == "conflicto" for s in senales), senales=senales),
+            editorial=(r.editorial or "").strip()[:MAX_EDITORIAL_VISTA] or None,
+            volumen=volumen_explicito(None, firmable.titulo), parecido=parecido,
         )
 
