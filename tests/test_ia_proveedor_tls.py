@@ -138,6 +138,9 @@ def _cliente_de_produccion(certs, desvio):
         cliente = ip._cliente_por_defecto()
         piscina = cliente._transport._pool
         piscina._ssl_context.load_verify_locations(certs / "ca-prueba.pem")
+        # Atributo privado de httpcore: si cambiara de nombre, el desvío no haría nada y el
+        # cliente intentaría conectar de verdad con la dirección de la LAN. Mejor fallar aquí.
+        assert isinstance(getattr(piscina, "_network_backend", None), httpcore.AsyncNetworkBackend)
         piscina._network_backend = desvio
         return cliente
     return crear
