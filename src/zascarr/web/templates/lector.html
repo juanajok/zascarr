@@ -13,6 +13,7 @@
      data-volver="/ui/series/{{ serie.id }}/numero/{{ numero.id }}"{% endif %}>
   <header class="lector-barra" id="lector-barra" role="group" aria-label="Controles del lector">
     <a class="back-link lector-volver" href="/ui/series/{{ serie.id }}/numero/{{ numero.id }}">← Volver al número</a>
+    {% set tema_id = "lector" %}
     {% include "_selector_tema.html" %}
     <p class="lector-identidad">
       <strong>{{ serie.title }}</strong>

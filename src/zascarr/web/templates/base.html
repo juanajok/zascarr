@@ -18,6 +18,7 @@
   <div class="app">
     <div class="side">
       <a href="/ui/" class="brand">ZascArr</a>
+      {% set tema_id = "navegacion" %}
       {% include "_selector_tema.html" %}
       {{ ui.menu(request.url.path) }}
       {% if auth_activo() %}
