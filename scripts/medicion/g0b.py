@@ -334,6 +334,24 @@ def informe(*, tarea: str, anotaciones: Mapping[str, Anotacion], boton: Mapping[
     }
 
 
+def desglose_por_carpeta(tarea: str, anotaciones: Mapping[str, Anotacion],
+                         boton: Mapping[str, Propuesta], agente: Mapping[str, Propuesta],
+                         afectados: list[str], confirmados: Confirmados | None) -> dict[str, Any]:
+    """Los casos cuya carpeta no usa el agente, leídos aparte (§8.1). Sin identificadores."""
+    def grupo(casos: set[str]) -> dict[str, Any] | None:
+        if not casos:
+            return None
+        sus = {c: a for c, a in anotaciones.items() if c in casos}
+        mb = medidas(tarea, sus, boton, confirmados)
+        ma = medidas(tarea, sus, agente, confirmados)
+        return {"n": ma.n, "boton": _resumen(mb), "agente": _resumen(ma),
+                "mejora_pp": round((ma.aciertos - mb.aciertos) / ma.n * 100, 1)}
+
+    dentro = set(afectados) & set(anotaciones)
+    return {"casos": len(dentro), "afectados": grupo(dentro),
+            "resto": grupo(set(anotaciones) - dentro)}
+
+
 # ── Subórdenes (§6.2) ────────────────────────────────────────────────────────────────────────────
 #
 # Todo el estado vive en un expediente local (JSON) y un CSV de anotación por tarea. Nada de esto
@@ -575,6 +593,7 @@ async def evaluar_agente(expediente: Mapping[str, Any], tarea: str, *, tope_eur:
     tope = LibroConTope(tope_eur)
     registro: list[dict[str, Any]] = []
     casos: list[dict[str, Any]] = []
+    sin_carpeta: list[str] = []
     gasto = Decimal("0")
 
     async def decidir(caso: str, foto: Mapping[str, Any]):
@@ -582,6 +601,9 @@ async def evaluar_agente(expediente: Mapping[str, Any], tarea: str, *, tope_eur:
         await recargar_ajustes()
         contexto = crear_contexto()
         tope.libro = contexto.libro
+        # F2: la búsqueda inicial del agente omite esta carpeta; el botón sí la usó.
+        if foto.get("carpeta") and not ip.carpeta_utilizable(foto["carpeta"], contexto.valores):
+            sin_carpeta.append(caso)
         resultado = await ip.investigar(entrada_desde_foto(foto, tarea),
                                         contexto=replace(contexto, libro=tope))
         if tope.tope_superado:
@@ -603,6 +625,7 @@ async def evaluar_agente(expediente: Mapping[str, Any], tarea: str, *, tope_eur:
     nt = nuevo["tareas"][tarea]
     nt["registro"]["agente"] = registro
     nt["casos_agente"] = casos
+    nt["casos_sin_carpeta"] = sin_carpeta
     nt.setdefault("gasto", {})["agente"] = str(gasto)
     return nuevo
 
@@ -690,6 +713,17 @@ def _acierta(tarea: str, p: Propuesta, a: Anotacion) -> bool:
     return es_acierto_edicion(p.edicion, a)
 
 
+def _cobertura(registro: list[Mapping[str, Any]]) -> dict[str, dict[str, int]]:
+    """Consultas por fuente y estado de una ejecución (solo recuentos, §5)."""
+    from collections import Counter
+
+    cuenta = Counter((c["fuente"], c["estado"]) for c in registro)
+    salida: dict[str, dict[str, int]] = {}
+    for (fuente, estado), n in sorted(cuenta.items()):
+        salida.setdefault(fuente, {})[estado] = n
+    return salida
+
+
 def informe_tarea(expediente: Mapping[str, Any], tarea: str, ruta: str | Path,
                   umbral_mejora_pp: float | None = None,
                   ruta_revision: str | Path | None = None) -> dict[str, Any]:
@@ -726,6 +760,7 @@ def informe_tarea(expediente: Mapping[str, Any], tarea: str, ruta: str | Path,
                    if _confirmada(tarea, propuestas.get(caso) or Propuesta(caso=caso), caso,
                                   confirmados, tarea == "identificar_numero"))
 
+    salida["cobertura"] = {e: _cobertura(t.get("registro", {}).get(e, [])) for e in ESTRATEGIAS}
     salida["revision_ciega"] = {
         "pares_revisados": len(pendientes) if pendientes else 0,
         "aciertos_recuperados_boton": recuperados(boton) if confirmados else 0,
@@ -746,6 +781,9 @@ def informe_tarea(expediente: Mapping[str, Any], tarea: str, ruta: str | Path,
     salida["fichas_de_varias_fuentes"] = {"abstenciones_boton": fichas,
                                           "aciertos_agente": aciertos_agente_en_fichas}
     salida["gasto_agente_eur"] = (t.get("gasto") or {}).get("agente")
+    afectados = t.get("casos_sin_carpeta")
+    salida["carpeta_no_usada"] = None if afectados is None else desglose_por_carpeta(
+        tarea, anotaciones, boton, agente, afectados, confirmados)
     return salida
 
 

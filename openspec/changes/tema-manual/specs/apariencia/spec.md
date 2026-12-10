@@ -12,7 +12,7 @@ pantalla, con un control accesible para teclado y móvil.
 
 #### Scenario: Preferencia del dispositivo
 
-- **WHEN** no hay elección previa o se elige «Como el dispositivo»
+- **WHEN** no hay elección previa o se elige «Sistema»
 - **THEN** la interfaz sigue la preferencia actual del dispositivo y sus cambios posteriores.
 
 #### Scenario: Almacenamiento no disponible

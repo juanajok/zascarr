@@ -265,3 +265,50 @@ async def test_g0b_reserva_en_ia_gasto_con_tope_mensual_y_por_ejecucion_y_solo_e
     finally:
         await limpiar()
         await motor.dispose()
+
+
+# --- Casos cuya carpeta no usa el agente (§8.1) ---------------------------------------------------
+
+
+def _con_botón(g, exp):
+    t = exp["tareas"]["elegir_edicion"]
+    t["propuestas"]["boton"] = {c: {"edicion": None, "numero": None, "motivo": None} for c in t["muestra"]}
+    t["huella_propuestas"]["boton"] = g.huella_de(t["propuestas"]["boton"])
+    return exp
+
+
+@pytest.mark.asyncio
+async def test_g0b_agente_anota_los_casos_cuya_carpeta_no_usa_y_el_informe_los_lee_aparte(g, tmp_path):
+    exp = _con_botón(g, _expediente_sellado(g, tmp_path))
+    foto = exp["tareas"]["elegir_edicion"]["foto"]
+    foto["x001"]["carpeta"] = "biblioteca-privada"            # un valor de la instalación
+    exp["tareas"]["elegir_edicion"]["huella_foto"] = g.huella_de(foto)
+
+    def crear():
+        ctx = _contexto(fuentes=("gcd",), llamar=_Proveedor(PROPUESTA))
+        ctx.valores = frozenset({"biblioteca-privada"})
+        return ctx
+
+    nuevo = await g.evaluar_agente(exp, "elegir_edicion", tope_eur=Decimal("1"), crear_contexto=crear,
+                                   recargar_ajustes=_nada)
+    t = nuevo["tareas"]["elegir_edicion"]
+    assert t["casos_sin_carpeta"] == ["x001"]
+    salida = g.informe_tarea(nuevo, "elegir_edicion", tmp_path / "a.csv")
+    desglose = salida["carpeta_no_usada"]
+    assert desglose["casos"] == 1
+    assert (desglose["afectados"]["n"], desglose["resto"]["n"]) == (1, 2)
+    assert desglose["afectados"]["agente"]["aciertos"] == 1 and desglose["resto"]["agente"]["aciertos"] == 2
+    assert desglose["resto"]["boton"]["abstenciones"] == 2 and desglose["resto"]["mejora_pp"] == 100.0
+    assert salida["n"] == 3 and salida["agente"]["aciertos"] == 3      # el total y su veredicto no cambian
+    assert "biblioteca-privada" not in str(salida) and "x001" not in str(salida)
+
+
+def test_g0b_informe_sin_lista_de_carpetas_o_sin_afectados(g, tmp_path):
+    exp = _con_botón(g, _expediente_sellado(g, tmp_path, n=1))
+    t = exp["tareas"]["elegir_edicion"]
+    t["propuestas"]["agente"] = dict(t["propuestas"]["boton"])
+    t["huella_propuestas"]["agente"] = g.huella_de(t["propuestas"]["agente"])
+    assert g.informe_tarea(exp, "elegir_edicion", tmp_path / "a.csv")["carpeta_no_usada"] is None
+    t["casos_sin_carpeta"] = []
+    desglose = g.informe_tarea(exp, "elegir_edicion", tmp_path / "a.csv")["carpeta_no_usada"]
+    assert desglose["casos"] == 0 and desglose["afectados"] is None and desglose["resto"]["n"] == 1
