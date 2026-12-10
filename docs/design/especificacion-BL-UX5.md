@@ -1,6 +1,6 @@
 # Especificación BL-UX5: Colecciones y Listas, ver antes que crear
 
-**Estado:** propuesta, pendiente de aprobación. D7 está aprobada por el PO desde el 2026-12-10. Origen:
+**Estado:** aprobada por el PO el 2026-12-10. D7 está aprobada por el PO desde el 2026-12-10. Origen:
 hallazgo F3 y lote 8 de la [revisión UX del 2026-12-09](revision-ux-coleccionista-2026-12-09.md). Código
 de referencia: `main` en `6cfe2ae0`. Se programa **después de BL-UX4**, que toca la misma plantilla de
 Colecciones.
