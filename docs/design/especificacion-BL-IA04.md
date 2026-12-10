@@ -1,6 +1,7 @@
 # BL-IA04: usar la cuota del plan de ChatGPT en «Investigar con IA»
 
-- Estado: **propuesta** · 2026-12-10. Pendiente de las decisiones del PO (§2) y del dictamen de SecOps (ADR 0031, C8).
+- Estado: **propuesta** · 2026-12-10. SecOps: **apta con condiciones** (sobre `e2f7fe0e`); S1–S9 incorporadas
+  (§5), pendiente de que revise esta versión. Pendiente de las decisiones del PO (§2).
 - Marco: [ADR 0031](../adr/0031-asistente-ia-opcional.md) (puntos 3, 4 y 11), [BL-IA03](especificacion-BL-IA03.md). Epic #1297.
 - No cambia nada para quien usa un proveedor con clave: es una segunda forma de conectar.
 
@@ -41,9 +42,10 @@ No se usan las direcciones internas de `chatgpt.com` ni la sesión de Codex o de
 - **D3. Dónde se guardan las credenciales.** Propuesta: `/config/ia/sesion.json` (`0600`), en un volumen
   nuevo que **no** entra en las copias. Tras restaurar una copia hay que volver a conectar. La
   alternativa es la base de datos, como las claves actuales, que sí van en las copias.
-- **D4. Firma del identificador de sesión.** La documentación pide verificarla (RS256). Propuesta:
-  añadir `pyjwt[crypto]`, única dependencia nueva. La alternativa es no verificar la firma, admisible
-  en OpenID Connect cuando el dato llega directamente por TLS, pero distinto de lo que pide OpenAI.
+- **D4. Firma del identificador de sesión.** La documentación pide verificarla (RS256) y SecOps
+  desaconseja omitirla. Propuesta: verificarla con la stdlib (`pow` y SHA-256, construyendo y comparando
+  el bloque PKCS#1 completo; unas 30 líneas, solo verificación). La alternativa es `pyjwt[crypto]`, que
+  añade `cryptography` a la imagen. SecOps admite las dos.
 
 ## 3. Puerta V0: prueba manual antes de programar
 
@@ -55,8 +57,10 @@ Un script de la stdlib, `scripts/medicion/probar_siwc.py`, que se ejecuta en el 
    JSON. Nunca imprime códigos ni tokens y no los guarda en disco.
 4. Revoca el token al terminar.
 
-**Pasa** si se concede `chatgpt.tokens.use.direct`, llega `response.completed` y el texto es el JSON
-pedido. Si no pasa, la historia se para y se informa. La ejecuta el PO con su cuenta.
+**Pasa** si se concede `chatgpt.tokens.use.direct`, llega `response.completed`, el texto es el JSON
+pedido y el alta se completa **pegando la dirección desde otra máquina** distinta de la del navegador.
+Anota además el tamaño del flujo SSE (para el tope de S7) y si el alta funciona sin los permisos
+`profile` y `email` (S9). Si no pasa, la historia se para y se informa. La ejecuta el PO con su cuenta.
 
 ## 4. Contrato
 
@@ -73,20 +77,27 @@ Con `chatgpt`:
   `display_name` y guardando `slug` (patrón actual de modelo).
 - Cambiar de tipo apaga la función y exige confirmar el aviso del destino nuevo.
 
+Pasar a `chatgpt` borra `ia_api_key`; salir de `chatgpt` desconecta (§4.6). Junto al botón de conectar:
+«Conecta solo tu propia cuenta».
+
 `ia_configurada` pasa a exigir, con `chatgpt`: sesión válida con el permiso de plan, modelo y tope.
 
 ### 4.2 Conectar
 
-1. «Continue with ChatGPT» (texto de marca exigido) pide la contraseña actual si la hay. El servidor
+1. «Continue with ChatGPT» (texto de marca exigido) pide la contraseña actual si la hay; también la
+   piden pegar la dirección y desconectar, los tres por `POST`. El servidor
    genera `state`, `nonce` y verificador PKCE, los guarda **en memoria** 10 minutos (uno a la vez) y
    muestra el enlace.
 2. Parámetros: `response_type=code`, `redirect_uri=http://127.0.0.1:1455/auth/callback`,
    `scope=openid profile email offline_access resource.invoke chatgpt.tokens.use.direct`,
    `resource=https://api.openai.com/v1`, `code_challenge_method=S256`, `ext_agent_host_id=urn:uuid:…`
-   (generado una vez) y, en el primer alta, `agent_name_hint=ZascArr`.
-3. El usuario pega la dirección. Se acepta solo si el esquema, el host, el puerto y la ruta son los de
-   `redirect_uri`, `state` coincide y no ha caducado. La dirección **nunca** se registra ni se devuelve.
-4. Canje en `https://auth.openai.com/api/accounts/oauth/token`. Se validan firma (D4), emisor,
+   (UUIDv4 aleatorio, no derivado del equipo, generado una vez) y, en el primer alta, `agent_name_hint=ZascArr`.
+3. El usuario pega la dirección (≤ 4 KiB), que se analiza a mano. Se acepta solo si el esquema, el host,
+   el puerto y la ruta son los de `redirect_uri`, el `iss` (si llega) es el esperado y `state`, comparado en
+   tiempo constante, coincide, no ha caducado y no se ha usado. La dirección **nunca** se registra ni se
+   devuelve, tampoco en un 422 (el de FastAPI repite el valor recibido).
+4. Canje en `https://auth.openai.com/api/accounts/oauth/token`. Se validan firma (D4: `alg` exactamente
+   `RS256`, `kid` presente en el JWKS de `auth.openai.com`, clave de 2048 bits o más), emisor,
    audiencia (el `client_id` recibido), caducidad y `nonce`. Si no está el permiso de plan, no se
    guarda nada y se dice.
 5. Al reconectar se envía el `client_id` guardado; si la identidad (`sub`) cambia, primero hay que
@@ -95,10 +106,14 @@ Con `chatgpt`:
 ### 4.3 Renovación
 
 El acceso dura 1 h y la renovación 30 días, con relevo en cada uso. Se renueva solo cuando va a haber
-una petición y quedan menos de 5 minutos. Un cerrojo de fichero (`flock`) cubre a la app y a
-`scripts/medicion/g0b.py`, que corre en el mismo contenedor: dos renovaciones a la vez anulan la sesión.
-Escritura atómica. Un rechazo definitivo (`invalid_grant`, `refresh_token_*`, `token_expired`) borra
-los tokens y deja «Vuelve a conectar».
+una petición y quedan menos de 5 minutos. La app y `scripts/medicion/g0b.py` comparten la sesión, y dos
+renovaciones a la vez la anulan:
+
+- `asyncio.Lock` dentro del proceso y `flock` sobre un fichero aparte, `sesion.lock` (el de la sesión se
+  sustituye por `rename` y no sirve de cerrojo). Esperar el cerrojo no bloquea el bucle de eventos.
+- Con el cerrojo tomado se vuelve a leer la sesión; si otro proceso ya la renovó, no se renueva.
+- Un rechazo definitivo (`invalid_grant`, `refresh_token_*`, `token_expired`) borra los tokens **solo si**
+  el fichero sigue teniendo el token rechazado, y deja «Vuelve a conectar». Un fallo temporal nunca borra.
 
 ### 4.4 La petición
 
@@ -109,25 +124,27 @@ los tokens y deja «Vuelve a conectar».
  "content": [{"type": "input_text", "text": "{\"datos\": …}"}]}], "store": false, "stream": true}
 ```
 
-- Mismos datos, saneado y tope de 32 KiB que hoy. No se envía `temperature`, `max_output_tokens`,
+- Mismos datos, saneado y tope de 32 KiB de petición que hoy. No se envía `temperature`, `max_output_tokens`,
   `metadata`, `user` ni herramientas.
 - Respuesta SSE: se juntan los `response.output_text.delta`; solo vale si llega `response.completed`.
   `response.failed`, `response.incomplete`, `error` o el corte antes del final son fallos.
-- Se mantienen: semáforo, plazo total, tope de bytes sobre **todo** el flujo, sin redirecciones,
-  `trust_env=False`, cero reintentos.
+- Se mantienen: semáforo, plazo total, sin redirecciones, `trust_env=False`, cero reintentos. Hay tope de
+  bytes sobre **todo** el flujo (dimensionado en V0) y por línea. Cortar la lectura **no** detiene la
+  generación en OpenAI.
 - Sin modo JSON documentado: se admite el texto como JSON o dentro de **un** bloque ```` ```json ````.
   La validación estricta actual no cambia.
 
 ### 4.5 Gasto
 
-Cada llamada reserva **una petición** en `ia_gasto` antes de salir (código actual). El máximo sigue
+El tope mensual es obligatorio. Cada llamada reserva **una petición** en `ia_gasto` antes de salir
+(código actual) y cuenta aunque se corte o falle. El máximo sigue
 siendo 2 llamadas por investigación. Ajustes muestra «Este mes: N de M peticiones» y el enlace
 «Gestionar uso» (`https://chatgpt.com/settings/usage`). ZascArr no sabe cuánta cuota queda.
 
 ### 4.6 Desconectar
 
-Revoca el token de renovación (dirección de revocación del documento de descubrimiento de
-`auth.openai.com`, fijada tras V0; reintentos con espera ante red o 5xx), borra el fichero y apaga la
+Revoca el token de renovación (dirección de revocación fija, o del documento de descubrimiento solo si
+es de `auth.openai.com`; reintentos con espera ante red o 5xx), borra el fichero y apaga la
 función. Si no se puede revocar, se borra igualmente y se dice que hay que quitar el permiso desde la
 cuenta de ChatGPT.
 
@@ -146,14 +163,25 @@ cuenta de ChatGPT.
 Primera conexión: aviso de una vez «Estás usando tu plan de ChatGPT» con «Entendido»; junto a la acción,
 «Usa tu plan de ChatGPT · Gestionar uso».
 
-## 5. Seguridad (condiciones propuestas para SecOps)
+## 5. Seguridad (condiciones de SecOps)
 
-- Tokens, código, verificador y dirección pegada: nunca en logs, HTML, errores ni excepciones.
-- Fichero `0600`, carpeta `0700`, fuera de copias y de la imagen.
-- Conectar y desconectar son `POST` con la protección actual y reautenticación. Toca
-  `web/ajustes.py`: se aplica CLAUDE.md §5.8 (dictamen del SHA final).
-- Destinos fijos con TLS verificado; no pasan por `utils/url_portada.py` al no venir de datos.
-- Riesgo residual: quien controle la Pi puede gastar la cuota del plan hasta que se revoque.
+| | Condición | Dónde |
+|---|---|---|
+| S1 | Validación a mano de la dirección pegada; `state` de un solo uso y en tiempo constante; nunca se repite el valor | §4.2.3 |
+| S2 | Empezar, pegar y desconectar: `POST` con reautenticación; `ext_agent_host_id` aleatorio; se comprueba el permiso concedido | §4.2 |
+| S3 | Carpeta `0700`; fichero creado con `O_EXCL` y `0600` desde el principio; escritura atómica con `fsync`; contenido mínimo, sin `id_token` ni correo; fuera de copias, imagen, diagnósticos y `/estado`; `uninstall.sh` lo borra | D3 |
+| S4 | `RS256` exacto (se rechazan `none` y `HS*`), `kid` del JWKS, 2048 bits o más, JWKS solo de `auth.openai.com`; `iss`, `aud`, `exp`, `nonce`; pruebas con claves de `openssl` | §4.2.4 |
+| S5 | Cerrojo aparte, relectura, borrado condicionado, fallos temporales sin borrar, sin bloquear el bucle | §4.3 |
+| S6 | Hosts constantes con TLS, sin proxy ni redirecciones, con topes; el token de ChatGPT nunca sale hacia `ia_base_url` | §1, §4 |
+| S7 | Tope de peticiones obligatorio; topes de flujo y línea y plazo; solo vale con `response.completed` | §4.4, §4.5 |
+| S8 | La comprobación de «ajustes cambiados» antes de enviar incluye tipo, modelo, `client_id` y `sub`; pasar a `chatgpt` borra `ia_api_key` y salir desconecta | §4.1 |
+| S9 | Ningún secreto ni la dirección pegada en logs, HTML o excepciones; errores solo por código; sin permisos que no hagan falta | §4.7 |
+
+Toca `web/ajustes.py`: se aplica CLAUDE.md §5.8 (dictamen del SHA final).
+
+**Riesgo residual** (se declara en el ADR 0031): quien controle la Pi o tenga la contraseña de la app
+puede gastar la cuota del plan hasta que se revoque. Las condiciones de OpenAI prohíben servir a otra
+persona con tu suscripción.
 
 ## 6. Pruebas (una por criterio, sin red real)
 
@@ -163,6 +191,16 @@ Primera conexión: aviso de una vez «Estás usando tu plan de ChatGPT» con «E
 | `test_alta_envia_los_parametros_del_contrato` | §4.2.2 |
 | `test_direccion_pegada_con_otro_host_o_state_se_rechaza` | §4.2.3 |
 | `test_alta_caducada_o_repetida_se_rechaza` | §4.2.1 |
+| `test_direccion_pegada_nunca_vuelve_en_la_respuesta_ni_en_422` | S1 |
+| `test_conectar_pegar_y_desconectar_exigen_reautenticacion` | S2 |
+| `test_sesion_sin_id_token_ni_correo_y_uninstall_la_borra` | S3 |
+| `test_alg_none_hs_kid_desconocido_o_clave_corta_se_rechazan` | S4 |
+| `test_renovacion_hecha_por_otro_proceso_no_se_repite` | S5 |
+| `test_rechazo_de_un_token_ya_relevado_o_fallo_temporal_no_borra` | S5 |
+| `test_token_de_chatgpt_solo_va_a_hosts_constantes_sin_redirecciones` | S6 |
+| `test_llamada_cortada_cuenta_como_peticion` | S7 |
+| `test_cambiar_de_cuenta_o_modelo_antes_de_enviar_no_envia` | S8 |
+| `test_cambiar_de_proveedor_borra_la_clave_o_desconecta` | S8 |
 | `test_id_token_con_firma_emisor_audiencia_o_nonce_malos_se_rechaza` | §4.2.4 |
 | `test_sin_permiso_de_plan_no_se_guarda_nada` | §4.2.4 |
 | `test_otra_identidad_exige_desconectar` | §4.2.5 |
