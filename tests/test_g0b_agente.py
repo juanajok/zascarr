@@ -16,7 +16,14 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from tests.test_g0b_subordenes import CATALOGO, FUENTES, S_A, S_B, _cargar, _filas, _rellenar
-from tests.test_investigar_pendiente import _ajustes, _Cerrojo, _contexto, _Fuentes, _Libro, _Proveedor
+from tests.test_investigar_pendiente import (
+    _ajustes,
+    _Cerrojo,
+    _contexto,
+    _Fuentes,
+    _Libro,
+    _Proveedor,
+)
 from zascarr.services import ia_coste
 from zascarr.services import investigar_pendiente as ip
 
@@ -62,7 +69,7 @@ def _creador(**kw):
 
 
 @pytest.mark.asyncio
-async def test_g0b_agente_usa_investigar_y_sale_69_si_no_esta_activado(g, tmp_path, monkeypatch, capsys):
+async def test_g0b_agente_usa_investigar_con_un_contexto_por_caso(g, tmp_path, monkeypatch):
     exp = _expediente_sellado(g, tmp_path)
     llamadas = []
     original = ip.investigar
@@ -86,6 +93,9 @@ async def test_g0b_agente_usa_investigar_y_sale_69_si_no_esta_activado(g, tmp_pa
     casos = t["casos_agente"]
     assert [c["caso"] for c in casos] == t["muestra"] and all({"llamadas", "coste_reservado", "motivo"} <= set(c) for c in casos)
 
+
+def test_g0b_agente_cli_sale_64_sin_tope_y_69_si_la_ia_no_esta_activada(g, tmp_path, monkeypatch, capsys):
+    exp = _expediente_sellado(g, tmp_path)
     ruta_exp = tmp_path / "e.json"
     g.guardar_expediente(exp, ruta_exp)
     base = ["evaluar", "--expediente", str(ruta_exp), "--tarea", "elegir_edicion", "--estrategia", "agente"]
@@ -118,7 +128,7 @@ async def test_g0b_secuencial_con_el_cerrojo_de_produccion_y_parada_si_esta_ocup
     assert [(c.tomas, c.sueltas) for c in cerrojos] == [(1, 1)] * 3    # uno tras otro, cada uno soltado
 
     crear = _creador(cerrojo=lambda: _Cerrojo(libre=False), llamar=_Proveedor())
-    with pytest.raises(g.ParadaEvaluacion) as e:
+    with pytest.raises(g.ParadaEvaluacionError) as e:
         await g.evaluar_agente(exp, "elegir_edicion", tope_eur=Decimal("1"), crear_contexto=crear, recargar_ajustes=_nada)
     assert e.value.codigo == 75 and e.value.motivo == "otra_investigacion_en_curso"
 
@@ -130,7 +140,7 @@ async def test_g0b_secuencial_con_el_cerrojo_de_produccion_y_parada_si_esta_ocup
 async def test_g0b_agente_para_con_75_y_no_guarda_si_el_tope_de_la_ejecucion_no_deja_reservar(g, tmp_path):
     exp = _expediente_sellado(g, tmp_path)
     crear = _creador(llamar=_Proveedor(PROPUESTA, PROPUESTA, PROPUESTA))
-    with pytest.raises(g.ParadaEvaluacion) as e:
+    with pytest.raises(g.ParadaEvaluacionError) as e:
         await g.evaluar_agente(exp, "elegir_edicion", tope_eur=Decimal("0.0001"), crear_contexto=crear, recargar_ajustes=_nada)
     assert (e.value.codigo, e.value.motivo) == (75, "tope_ejecucion")
     assert exp["tareas"]["elegir_edicion"]["propuestas"] == {}
@@ -140,7 +150,7 @@ async def test_g0b_agente_para_con_75_y_no_guarda_si_el_tope_de_la_ejecucion_no_
 async def test_g0b_agente_para_con_75_si_un_real_supera_la_reserva(g, tmp_path):
     exp = _expediente_sellado(g, tmp_path)
     crear = _creador(llamar=_Proveedor(PROPUESTA, PROPUESTA, PROPUESTA, tokens=(10_000_000, 10_000)))
-    with pytest.raises(g.ParadaEvaluacion) as e:
+    with pytest.raises(g.ParadaEvaluacionError) as e:
         await g.evaluar_agente(exp, "elegir_edicion", tope_eur=Decimal("1000"), crear_contexto=crear, recargar_ajustes=_nada)
     assert (e.value.codigo, e.value.motivo) == (75, "excedida")
     assert len(crear.creados) == 1                                   # para tras ese caso
@@ -151,7 +161,7 @@ async def test_g0b_agente_para_con_75_si_un_real_supera_la_reserva(g, tmp_path):
 async def test_g0b_agente_para_con_75_sin_presupuesto_mensual_o_sin_apuntar_el_gasto(g, tmp_path, libro):
     exp = _expediente_sellado(g, tmp_path)
     crear = _creador(libro=libro, llamar=_Proveedor(PROPUESTA, PROPUESTA, PROPUESTA))
-    with pytest.raises(g.ParadaEvaluacion) as e:
+    with pytest.raises(g.ParadaEvaluacionError) as e:
         await g.evaluar_agente(exp, "elegir_edicion", tope_eur=Decimal("1"), crear_contexto=crear, recargar_ajustes=_nada)
     assert e.value.codigo == 75 and e.value.motivo in ("presupuesto_mensual", "gasto_no_apuntado")
 
@@ -243,13 +253,13 @@ async def test_g0b_reserva_en_ia_gasto_con_tope_mensual_y_por_ejecucion_y_solo_e
 
         # Reiniciar conserva el gasto: con el presupuesto mensual casi lleno, la siguiente para con 75.
         ajustes.ia_presupuesto_mensual_eur = str(gastado)
-        with pytest.raises(g.ParadaEvaluacion) as e:
+        with pytest.raises(g.ParadaEvaluacionError) as e:
             await g.evaluar_agente(exp, "elegir_edicion", tope_eur=Decimal("1"), crear_contexto=crear, recargar_ajustes=_nada)
         assert (e.value.codigo, e.value.motivo) == (75, "presupuesto_mensual")
         # Y el tope de la ejecución para antes de llamar, sin tocar la base.
         ajustes.ia_presupuesto_mensual_eur = "5"
         antes = len(escrituras)
-        with pytest.raises(g.ParadaEvaluacion) as e:
+        with pytest.raises(g.ParadaEvaluacionError) as e:
             await g.evaluar_agente(exp, "elegir_edicion", tope_eur=Decimal("0.0001"), crear_contexto=crear, recargar_ajustes=_nada)
         assert e.value.motivo == "tope_ejecucion" and len(escrituras) == antes
     finally:
