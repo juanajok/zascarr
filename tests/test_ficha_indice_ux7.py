@@ -86,18 +86,23 @@ def test_scroll_padding_evita_tapar_el_foco():
     regla = _regla(_bloques(ESCRITORIO), "html:has(.ficha-nav)")
     m = re.search(r"scroll-padding-top: (\d+(?:\.\d+)?)rem", regla)
     assert m, "falta scroll-padding-top en rem para la ficha"
-    # El índice mide una fila de botones de 40 px más el relleno: 4 rem cubre de sobra.
-    assert float(m.group(1)) >= 4
+    # Medido en el navegador: partido en dos filas, el índice mide 102 px; 7,5 rem son 120 px.
+    assert float(m.group(1)) >= 7.5
 
 
 # R2 ---------------------------------------------------------------------------------------------
 
-def test_indice_una_fila_desplazable_en_todos_los_anchos():
-    # En la regla de base, no en un @media: en dos filas el índice mide más que el scroll-padding-top.
-    base = _regla(_sin_media(CSS), ".ficha-nav")
+def test_indice_una_fila_desplazable_en_movil():
+    movil = _regla(_bloques(MOVIL), ".ficha-nav")
     for declaracion in ("flex-wrap: nowrap", "overflow-x: auto", "scrollbar-width: thin"):
-        assert declaracion in base, declaracion
-    assert "flex-wrap: wrap" not in base
+        assert declaracion in movil, declaracion
+
+
+def test_indice_se_parte_en_filas_en_escritorio():
+    # En una fila desbordaba la página a 1280 px (la columna 1fr de .app crecía con ella).
+    assert "flex-wrap: wrap" in _regla(_sin_media(CSS), ".ficha-nav")
+    assert "nowrap" not in _regla(_bloques(ESCRITORIO), ".ficha-nav")
+    assert "contain:" not in _regla(_sin_media(CSS), ".ficha-nav")
 
 
 def test_indice_no_es_sticky_en_movil():
@@ -105,6 +110,6 @@ def test_indice_no_es_sticky_en_movil():
 
 
 def test_enlaces_del_indice_no_se_parten():
-    enlaces = _regla(_sin_media(CSS), ".ficha-nav .btn")
+    enlaces = _regla(_bloques(MOVIL), ".ficha-nav .btn")
     assert "white-space: nowrap" in enlaces and "flex: none" in enlaces
     assert "min-height: 40px" in _regla(_sin_media(CSS), ".ficha-nav .btn")
