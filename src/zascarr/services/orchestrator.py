@@ -994,12 +994,11 @@ class Orchestrator:
         El título se compara por **igualdad** del normalizado, no por contención:
         la contención acepta series distintas que comparten prefijo —"Batman" en
         "Batman Beyond", "Spider-Man" en "Spider-Man 2099", "Superman" en
-        "Superman Batman"— en los dos sentidos. Medido con el banco de rutas
-        reales (`scripts/medicion/muestra81_etiquetada.csv`, 81 rutas): igualdad
-        acierta 71 y los 5 casos que solo pasaban con contención **no eran
-        series distintas legítimas sino sobre-captura del parser** ("Taxus La
-        Historia completa" para "Taxus", "Jim Starlin's Dreadstar" para
-        "Dreadstar"). Un subtítulo tras " - " ("Asterix T01 - Asterix el Galo")
+        "Superman Batman"— en los dos sentidos. Medido con una muestra de rutas
+        reales (81; no se versiona): igualdad acierta 71 y los 5 casos que solo
+        pasaban con contención **no eran series distintas legítimas sino
+        sobre-captura del parser** (una coletilla pegada al título, o el autor
+        delante de la obra). Un subtítulo tras " - " ("Asterix T01 - Asterix el Galo")
         lo separa ya el parser (RF-04), así que la igualdad no lo pierde.
 
         Esa holgura **ya existe y no se toca**: los alias locales de B13 que el
