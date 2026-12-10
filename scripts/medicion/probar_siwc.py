@@ -220,7 +220,7 @@ def probar_respuesta(pedir: Pedir, escribir, token: str, modelo: str) -> bool:
         elif tipo == "response_completed":
             completa = True
             consumo = (evento.get("response") or {}).get("usage") or {}
-            uso = {k: v for k, v in consumo.items() if type(v) is int}
+            uso = {_imprimible(k): v for k, v in consumo.items() if type(v) is int}
         elif tipo in ("response_failed", "response_incomplete", "error"):
             error = (evento.get("response") or {}).get("error") or evento.get("error") or {}
             escribir(f"Fallo del flujo: {_codigo_de_error(error.get('code'))}")
@@ -245,6 +245,11 @@ def _revocar(pedir: Pedir, escribir, token: str, client_id: str) -> None:
         escribir(f"Sesión revocada ({url}). JWKS: {_direccion_segura(meta.get('jwks_uri'))}")
     except Exception:  # noqa: BLE001 — se dice qué hacer, sin el texto del error
         escribir("No se pudo revocar: quita el permiso de «ZascArr» en tu cuenta de ChatGPT.")
+
+
+def _imprimible(texto: object) -> str:
+    """Sin caracteres de control: lo que llega de fuera no mueve la terminal."""
+    return "".join(c for c in str(texto) if c.isprintable())[:60]
 
 
 def _direccion_segura(url: object) -> str:
@@ -283,7 +288,7 @@ def probar(*, pedir: Pedir = pedir_red, escribir: Callable[[str], None] = print,
         visibles = [m for m in lista if m.get("visibility") == "list"
                     and re.fullmatch(r"[A-Za-z0-9._:/-]{1,100}", str(m.get("slug", "")))]
         escribir("Modelos: " + ", ".join(m["slug"] for m in visibles))
-        escribir("Nombres: " + ", ".join(str(m.get("display_name", ""))[:60] for m in visibles))
+        escribir("Nombres: " + ", ".join(_imprimible(m.get("display_name", "")) for m in visibles))
         elegido = modelo or (visibles[0]["slug"] if visibles else "")
         if not elegido:
             raise Fallo("tu cuenta no ofrece ningún modelo")
