@@ -20,7 +20,7 @@ async def contexto(db: AsyncSession, *, offset: int = 0) -> dict:
         "huecos": [],
         "offset_sugerencias": offset,
     }
-    # BL-UX3: al final, para que un fallo no deje la sesión a medias para los demás bloques.
+    # BL-UX4: al final, para que un fallo no deje la sesión a medias para los demás bloques.
     datos["continuar"] = await lector.anotar_destinos(db, continuar)
     return datos
 

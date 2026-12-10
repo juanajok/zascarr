@@ -1,4 +1,7 @@
-# Especificación BL-UX3: «Continuar leyendo» abre el lector donde lo dejaste
+# Especificación BL-UX4: «Continuar leyendo» abre el lector donde lo dejaste
+
+**Identificador:** era BL-UX3 hasta el 2026-12-10; se renumeró porque la PR #1459 ya usaba BL-UX3 para
+otra historia (un tomo en tres pasos).
 
 **Estado:** aprobada el 2026-12-09 por el PO, con D1 y D2 tal como se proponen. Origen: hallazgo F1 y lote 6 de la
 [revisión UX del 2026-12-09](revision-ux-coleccionista-2026-12-09.md). Código de referencia: `main` en

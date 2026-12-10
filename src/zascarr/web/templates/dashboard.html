@@ -164,7 +164,7 @@
         <p class="barra-lectura-texto">{{ c.current_page }} de {{ c.page_count }} páginas</p>
         {% endif %}
         <div class="continuar-acciones">
-          {#- BL-UX3: al lector, que reanuda solo; la página nunca pasa del total conocido (D2: sin abrir
+          {#- BL-UX4: al lector, que reanuda solo; la página nunca pasa del total conocido (D2: sin abrir
               el archivo). Neutro: el único principal es el de la losa. -#}
           {% set d = c.destino %}
           {% set pag = [c.current_page, c.page_count]|min if c.page_count else c.current_page %}

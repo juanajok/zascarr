@@ -44,7 +44,7 @@ class ContinuarLeyendo:
     titulo: str | None
     pagina: int
     total_paginas: int | None
-    #: BL-UX3: adónde lleva «Continuar leyendo» (`services.lector.anotar_destinos`); `None` si no
+    #: BL-UX4: adónde lleva «Continuar leyendo» (`services.lector.anotar_destinos`); `None` si no
     #: se pudo calcular, y entonces la plantilla enlaza como antes.
     destino: DestinoDeNumero | None = None
 

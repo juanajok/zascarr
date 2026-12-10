@@ -604,7 +604,7 @@ def elegir_destino_de_serie(candidatos: list[CandidatoDeLectura]) -> DestinoDeSe
         sin_terminar = [c for c in ordenados
                         if c.estado not in (ReadingStatus.COMPLETED, ReadingStatus.DROPPED)]
         elegido, tipo = (sin_terminar[0], LEER) if sin_terminar else (ordenados[0], RELEER)
-    # BL-UX3: la misma regla de archivo que «Continuar leyendo» del Inicio y del Escaparate.
+    # BL-UX4: la misma regla de archivo que «Continuar leyendo» del Inicio y del Escaparate.
     destino = destino_de_numero(elegido.archivos, elegido.file_id_progreso, elegido.preferido)
     if destino.tipo != LEER:
         return DestinoDeSerie(ELEGIR, elegido.issue_id, elegido.numero, None)
@@ -646,7 +646,7 @@ async def destino_de_lectura_de_serie(db: AsyncSession, series_id: UUID) -> Dest
     return elegir_destino_de_serie(candidatos)
 
 
-# ── Destino de «Continuar leyendo» (BL-UX3) ──────────────────────────────────────────────
+# ── Destino de «Continuar leyendo» (BL-UX4) ──────────────────────────────────────────────
 #: El número no tiene ningún archivo que el lector abra: se va a su ficha.
 SIN_ARCHIVO = "sin_archivo"
 

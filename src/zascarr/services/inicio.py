@@ -106,7 +106,7 @@ class ContinuarLeyendo:
     issue_title: str | None
     current_page: int = 0
     page_count: int | None = None
-    #: BL-UX3: adónde lleva «Continuar leyendo» (`services.lector.anotar_destinos`); `None` si no
+    #: BL-UX4: adónde lleva «Continuar leyendo» (`services.lector.anotar_destinos`); `None` si no
     #: se pudo calcular, y entonces la plantilla enlaza como antes.
     destino: DestinoDeNumero | None = None
 
@@ -218,7 +218,7 @@ async def cargar_inicio(db: AsyncSession) -> VistaInicio:
     legal = await is_acknowledged(db)
     continuar = await continuar_leyendo(db)
     if continuar is not None:
-        # BL-UX3: la última consulta del Inicio; si falla, la tarjeta enlaza como antes.
+        # BL-UX4: la última consulta del Inicio; si falla, la tarjeta enlaza como antes.
         [continuar] = await anotar_destinos(db, [continuar])
     pasos = calcular_primeros_pasos(EstadoInicio(
         adopcion=adopcion,

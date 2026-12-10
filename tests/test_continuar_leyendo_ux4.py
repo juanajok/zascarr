@@ -1,6 +1,6 @@
-"""BL-UX3: «Continuar leyendo» abre el lector donde lo dejaste.
+"""BL-UX4: «Continuar leyendo» abre el lector donde lo dejaste.
 
-Especificación: `docs/design/especificacion-BL-UX3.md`. Cada prueba lleva el nombre de su criterio.
+Especificación: `docs/design/especificacion-BL-UX4.md`. Cada prueba lleva el nombre de su criterio.
 La regla del archivo vive una sola vez en `services/lector.py`; el Inicio y el Escaparate solo la
 pintan. Los módulos se importan enteros para que cada prueba falle por su cuenta si falta algo.
 """
