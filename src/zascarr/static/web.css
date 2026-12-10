@@ -872,6 +872,21 @@ p.empty:has(+ #wishlist-list:not(:empty)) { display: none; }
 
 .ficha-nav { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0 0 var(--space-4); }
 .ficha-nav .btn { min-height: 40px; }
+/* BL-UX7: en el escritorio el índice acompaña al desplazarse; por encima del contenido y por debajo de
+   lo fijo. `scroll-padding-top` evita que un salto o el foco queden debajo de él (WCAG 2.4.11). */
+@media (min-width: 861px) {
+  .ficha-nav {
+    position: sticky; top: 0; z-index: 2;
+    background: var(--paper); border-bottom: var(--border-panel) solid var(--ink);
+    padding: var(--space-2) 0;
+  }
+  html:has(.ficha-nav) { scroll-padding-top: 5rem; }
+}
+/* BL-UX7: en el móvil, una sola fila desplazable; no es sticky (ya hay barra superior e inferior). */
+@media (max-width: 860px) {
+  .ficha-nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: var(--space-1); }
+  .ficha-nav .btn { flex: none; white-space: nowrap; }
+}
 /* Cada sección de la ficha es una viñeta (`.card`, «la viñeta es la unidad»), con el mismo hueco entre
    ellas; el título arranca a ras del canto. */
 .ficha-bloque { margin: 0 0 var(--space-4); scroll-margin-top: var(--space-4); }

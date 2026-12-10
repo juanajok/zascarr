@@ -78,7 +78,8 @@ def test_indice_por_debajo_de_los_fijos():
     assert z, "el índice necesita un z-index para pasar por encima del contenido"
     fijos = [int(n) for cuerpo in re.findall(r"\{([^{}]*position: fixed[^{}]*)\}", CSS)
              for n in re.findall(r"z-index: (\d+)", cuerpo)]
-    assert fijos and int(z.group(1)) < min(fijos)
+    encima = [n for n in fijos if n > 0]  # el fondo de trama del body está en 0, debajo de todo
+    assert encima and 0 < int(z.group(1)) < min(encima)
 
 
 def test_scroll_padding_evita_tapar_el_foco():
