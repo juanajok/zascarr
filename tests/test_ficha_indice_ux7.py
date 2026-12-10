@@ -92,10 +92,12 @@ def test_scroll_padding_evita_tapar_el_foco():
 
 # R2 ---------------------------------------------------------------------------------------------
 
-def test_indice_una_fila_desplazable_en_movil():
-    movil = _regla(_bloques(MOVIL), ".ficha-nav")
+def test_indice_una_fila_desplazable_en_todos_los_anchos():
+    # En la regla de base, no en un @media: en dos filas el índice mide más que el scroll-padding-top.
+    base = _regla(_sin_media(CSS), ".ficha-nav")
     for declaracion in ("flex-wrap: nowrap", "overflow-x: auto", "scrollbar-width: thin"):
-        assert declaracion in movil, declaracion
+        assert declaracion in base, declaracion
+    assert "flex-wrap: wrap" not in base
 
 
 def test_indice_no_es_sticky_en_movil():
@@ -103,6 +105,6 @@ def test_indice_no_es_sticky_en_movil():
 
 
 def test_enlaces_del_indice_no_se_parten():
-    enlaces = _regla(_bloques(MOVIL), ".ficha-nav .btn")
+    enlaces = _regla(_sin_media(CSS), ".ficha-nav .btn")
     assert "white-space: nowrap" in enlaces and "flex: none" in enlaces
     assert "min-height: 40px" in _regla(_sin_media(CSS), ".ficha-nav .btn")
