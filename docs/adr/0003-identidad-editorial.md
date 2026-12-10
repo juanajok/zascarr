@@ -163,9 +163,9 @@ las reglas y la lista de lo que quedó abierto.
 B22 pedía medir la biblioteca real y cerrar, en un solo ADR, las cuatro
 decisiones del modelo de identidad editorial antes de tocar el esquema. No hay
 entorno local de BD, pero el coleccionista aportó el **listado real del disco**
-(`find` de `/media/WDElements/Tebeos`). Aportó además un **segundo listado**: la
+(`find` de `/media/disco/Tebeos`). Aportó además un **segundo listado**: la
 carpeta de **descargas** (no la tebeoteca), que confirma y amplía los mismos
-patrones con el caso Dreadstar (tres ediciones renumeradas) y ruido de descarga
+patrones con el caso Brumalia (tres ediciones renumeradas) y ruido de descarga
 (`(1)` de redescarga, `.part`, doble extensión). Ese listado es más revelador para esta
 pregunta que el censo de columnas: las columnas de la BD que íbamos a medir
 (`volume IS NULL`, `covered_issue_ids`) las conocemos por código — `covered_issue_ids`
@@ -201,7 +201,7 @@ ordenar y desambiguar, no para sustituir al texto:
 `Animal Man (NuDC) 02a/02b/02c` (sufijos); `Superman Vol2 Especial 1–8` y
 `Flash v2 Annual 01–13` (especiales); `Patrulla-X, nº 03 (122)` (renumeración);
 `Superman Vol2 049-051a` y `Flash v2 164-169` (rangos). De la carpeta de
-descargas se suman: **Dreadstar** (`Epic Comics 01–26` y `First Comics 27–64`
+descargas se suman: **Brumalia** (`Epic Comics 01–26` y `First Comics 27–64`
 continúan la numeración al cambiar de sello — frontera por verificar; `Malibu/
 Norma 01–06` reinicia en 01 — señal más fuerte de edición distinta);
 `Transmetropolitan #01 … 1 de 4` («X de Y» = parte de un arco, no número de
@@ -230,11 +230,11 @@ una edición la publica un sello distinto del de la serie.
 atributo; la identidad editorial es «Superman Vol2». Frente a eso,
 `Patrulla-X (Panini)` (reimpresión `nº 03 (122)`), `La Patrulla X Omnigold` y
 `La Imposible Patrulla X` son **tres ediciones reales** de la misma serie. El
-caso más instructivo lo da **Dreadstar** en la carpeta de descargas: `Dreadstar
-(Epic Comics)(01 Ed.Forum)…(26)` y `Dreadstar (First Comics) 27 USA…64 USA`
+caso más instructivo lo da **Brumalia** en la carpeta de descargas: `Brumalia
+(Epic Comics)(01 Ed.Forum)…(26)` y `Brumalia (First Comics) 27 USA…64 USA`
 **continúan la numeración** al cambiar de sello — candidatas cuya frontera hay
 que verificar (no demuestran por sí solos dos espacios de numeración);
-`Jim Starlin's Dreadstar (Malibu Comics)(01 Ed.Norma)…(06)` **reinicia en 01**,
+`Jim Starlin's Brumalia (Malibu Comics)(01 Ed.Norma)…(06)` **reinicia en 01**,
 señal más fuerte de edición distinta. El sello es dato; la edición es el espacio
 de numeración, y su frontera se verifica, no se deduce del sello.
 

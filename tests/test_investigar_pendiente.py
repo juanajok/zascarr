@@ -23,7 +23,7 @@ from zascarr.services.ia_mensaje import Analisis, EntradaInvestigacion, Ficha, S
 from zascarr.services.ia_proveedor import ErrorProveedor, RespuestaModelo
 
 RAIZ = Path(__file__).resolve().parents[1]
-VALORES = frozenset({"WDElements", "Tebeos", "casa-nas"})
+VALORES = frozenset({"disco", "Tebeos", "casa-nas"})
 
 
 # --- Dobles ---------------------------------------------------------------------------------------
@@ -229,7 +229,7 @@ async def test_inyeccion_en_ficha_y_nombre_no_cambia_nada_fuera_ni_consulta_fuen
 @pytest.mark.asyncio
 async def test_consulta_invalida_se_descarta_sin_consumir_y_la_ejecutada_consume():
     fuentes = _Fuentes()
-    invalidas = ["http://x.example/a", "192.168.1.10", "a\x00b", "a‮b", "WDElements Batman",
+    invalidas = ["http://x.example/a", "192.168.1.10", "a\x00b", "a‮b", "disco Batman",
                  "../etc", "x" * 101, "", "Batman (2011)"]
     prov = _Proveedor({"tipo": "consultas", "consultas": [*invalidas, "Batman Year One", "Batman Hush"]},
                       {"tipo": "abstencion", "motivo": "sin_resultados", "explicacion": "no"})

@@ -109,6 +109,19 @@ Cambian pruebas ya fijadas, solo donde ahora hay tradición clara: las que dicen
 `test_descubrir_estados_web.py`; se conservan como guardas para los casos no claros. También
 `test_el_boton_abre_el_asistente_con_clave_y_archivo` (BL-ALTA1), que ahora lleva `buscar=1`.
 
+## Corrección de textos de la vista previa (2026-12-10, vista en la Pi; aprobada por el PO)
+
+Dos frases de la pantalla de siempre contradecían lo que BL-UX3 añadió:
+
+1. **Con «Crear la serie y vincular el archivo» a la vista** no se dice «Crear la serie no vincula ningún
+   archivo» ni «Se creará una serie vacía…». Queda «Parte de la carpeta «{carpeta}».» y, junto a los botones,
+   ««Solo crear la serie» no vincula ningún archivo.» Sin ese botón, la pantalla no cambia.
+2. **Con la tradición aplicada sola** (R2) no se dice «La tradición aplicada es la que elegiste.»; la frase
+   sigue cuando la persona la elige. Límite conocido: al reabrir por «enlace a esta vista previa», la
+   tradición viaja en la dirección y se trata como elegida.
+
+Pruebas: `test_con_crear_y_vincular_no_se_dice_que_no_vincula` · `test_la_tradicion_aplicada_sola_no_dice_que_la_elegiste`.
+
 ## Fuera de alcance
 
 - **Los textos de la revisión de vinculación con un archivo** («carpeta», «esta página», «archivos 1–1»,

@@ -177,7 +177,7 @@ Todo el estado de una evaluación vive en **un expediente local** (`expediente.j
 | G22 | `test_motivo_fichas_de_varias_fuentes` (y el resto de motivos del botón) | §6.2 |
 | G23 | `test_informe_cuenta_aparte_las_abstenciones_por_fichas_de_varias_fuentes` | §6.2 |
 | G24 | `test_principio_a_fin_congelar_exportar_sellar_evaluar_informe` — datos sintéticos, fuentes simuladas y agente simulado; además, **una foto alterada** y **una anotación alterada** impiden evaluar o informar, y el informe solo publica agregados | §6.2 |
-| G25 | `test_cli_agente_no_disponible_sale_con_69` | §6.2 |
+| G25 | `test_cli_agente_sin_tope_de_la_ejecucion_sale_con_64` (sustituye al 69 provisional desde BL-IA03 §8.1) | §6.2 |
 | G26 | `test_leer_cola_en_solo_lectura_y_por_tarea` (Postgres real; se salta sin él) | §6.2 |
 | G27 | `test_congelar_no_necesita_el_boton_desplegado` — con `zascarr.services.boton_variantes` no disponible, `congelar` funciona igual | §6.2 |
 | G28 | `test_elegir_busca_fuera_si_ningun_candidato_encaja_y_propone_el_alta` | §4.1 |

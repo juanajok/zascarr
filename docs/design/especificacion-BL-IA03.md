@@ -178,7 +178,7 @@ Una consulta de la búsqueda del código es **«derivada de la carpeta»** si su
   - los valores de `SECRET_FIELDS`.
 - `sanear_campo(texto, tope, valores) -> str | None`:
   - Normaliza a NFC.
-  - Cambia por un espacio los **tabuladores y los saltos de línea**. **Quita sin espacio** el resto de caracteres de control y los bidireccionales; así «WDE\x00lements» se convierte en «WDElements» y se detecta (H5).
+  - Cambia por un espacio los **tabuladores y los saltos de línea**. **Quita sin espacio** el resto de caracteres de control y los bidireccionales; así «WDE\x00lements» se convierte en «disco» y se detecta (H5).
   - Quita URL e IP literales, también cuando a la IPv4 le siguen un punto o una extensión, como en «192.168.1.10.cbz» (H1).
   - Quita los valores de la instalación sin distinguir mayúsculas y **por palabra completa**. El guion bajo `_` **separa palabras**, como el espacio (H2).
   - Si, comparando en **NFKC sin mayúsculas**, el resultado todavía contiene un valor de la instalación (por ejemplo, escrito con caracteres de ancho completo), el campo se **omite**. El texto que se envía no se convierte a NFKC (observación (a)).
@@ -516,7 +516,7 @@ La fecha es la del mes siguiente, con el nombre del mes en español. Un fallo al
 
 ## 8. G0-b por la misma ruta (pieza G; S1)
 
-- `evaluar --tarea T --estrategia agente` deja de salir con el código 69 cuando se cumplen dos cosas: la IA está **activada y configurada en Ajustes** de esa instalación y el **cerrojo** está libre. Si no, sigue saliendo con 69 y un mensaje claro.
+- `evaluar --tarea T --estrategia agente` exige que la IA esté **activada y configurada en Ajustes** de esa instalación; si no, sale con **69** y un mensaje claro, antes del primer caso. Si el **cerrojo** está ocupado o la evaluación se interrumpe por presupuesto, sale con **75** (§8.1).
 - Por cada caso: `entrada_desde_foto(foto)` → `investigar(entrada, contexto=contexto_produccion)` → `Propuesta(edicion, numero, motivo)` → registro de consultas, como hace el botón.
   - **El evaluador no construye mensajes ni llama al proveedor**.
   - `entrada_desde_foto` solo copia los campos de `EntradaInvestigacion`. La foto completa (ruta, `notes`, `candidates`…) **no** llega al servicio.
@@ -531,7 +531,7 @@ La fecha es la del mes siguiente, con el nombre del mes en español. Un fallo al
 - **Diferencia declarada al interpretar G0-b** (F2): el agente no busca con una carpeta que contenga un valor de la instalación, como un archivo suelto en la raíz; el botón sí. El informe de G0-b cuenta cuántos casos de cada tarea están afectados y los lee aparte al comparar.
 - **Duración:** 272 casos × ≤ 120 s, es decir, **≤ 9 h** en el peor caso. Se ejecuta por tareas, ya selladas, y con autorización aparte para cada ejecución en la Pi.
 
-### 8.1 Interfaz de la pieza G (2026-12-10; redactada y aplicada con la autonomía que dio el PO ese día, pendiente de su revisión)
+### 8.1 Interfaz de la pieza G (2026-12-10; **aprobada por el PO** para el piloto de G0-b)
 
 Concreta §8. No cambia lo aprobado en §8 ni en D7: la ruta, el coste, el cerrojo y los códigos de salida siguen como están arriba.
 
@@ -555,7 +555,9 @@ Concreta §8. No cambia lo aprobado en §8 ni en D7: la ruta, el coste, el cerro
 | `gasto_no_apuntado`, `ia_apagada` o `sin_configurar` a mitad | Para con **75** |
 | Cualquier otro resultado | `Propuesta(edicion, numero, motivo)` y se sigue |
 
-- Al parar con 75 **no se guarda** ninguna propuesta de la tarea, porque una tarea se evalúa entera, y el expediente no cambia.
+- Al parar con 75 **no se guarda** ninguna propuesta de la tarea, porque una tarea se evalúa entera, y el expediente no cambia. El consumo ya apuntado **se conserva** en `ia_gasto`.
+- **`--tope-eur` solo limita el gasto en pago por uso** (`ia_modo_coste = por_uso`). En **cuota fija** cada reserva es de 0 € y el único límite efectivo es el **mensual de peticiones** de Ajustes.
+- **Piloto** (decisión del PO): la primera ejecución es la tarea **`elegir_edicion`**, que ya tiene la anotación sellada y el resultado del botón. Sigue necesitando autorización aparte.
 - **`LibroConTope.reservar`** comprueba primero el tope de la ejecución: `acumulado + estimacion.eur ≤ tope`. Si no cabe, devuelve `None` sin tocar la base y marca `tope_superado`. Si cabe, delega en el libro mensual. **`ajustar`** suma al acumulado la diferencia (real − reservado) y marca `excedida` si el real supera lo reservado.
 - **Registro**, con lo mismo que BL-IA02 §4.3 y además:
   - por consulta, `origen`;
@@ -610,6 +612,26 @@ Las 11 pruebas mínimas de 0032 §7 (I1–I11), con su número entre paréntesis
 | I35 | `test_activar_cambiar_direccion_o_guardar_clave_exigen_la_contrasena_actual_con_auth_mode` (R3) | §3 |
 
 Todas usan un **proveedor simulado** (`httpx.MockTransport` o un servidor TLS local en la prueba I19). **Ninguna prueba ni la CI envía nada a un proveedor real.**
+
+### 9.1 Prueba con un servidor TLS local (antes de G0-b en la Pi; pedida por SecOps)
+
+I19 simula el transporte: no hay saludo TLS. Esta prueba (`tests/test_ia_proveedor_tls.py`) levanta un
+servidor TLS real en `127.0.0.1`, con una autoridad de certificación creada para la prueba, y usa el
+cliente de producción (`_cliente_por_defecto`) sin cambiar su código. Solo se sustituyen tres cosas:
+el resolutor (devuelve una dirección privada), el destino TCP (se desvía a `127.0.0.1`, porque el
+cliente rechaza el loopback) y la autoridad de confianza (se **añade** la de la prueba). Nada sale de
+la máquina.
+
+| # | Caso | Se exige |
+|---|---|---|
+| T1 | Certificado válido para el nombre configurado | Respuesta leída; SNI = nombre; `Host` = nombre:puerto; el TCP iba a la IP validada |
+| T2 | Certificado válido de **otro** nombre | `ErrorProveedor("red")`; el servidor no recibe ninguna petición ni la clave |
+| T3 | Certificado de una autoridad desconocida | Igual que T2 |
+| T4 | Certificado caducado | Igual que T2 |
+| T5 | Redirección sobre TLS | `redireccion`; una sola petición |
+| T6 | Ensayo de G0-b: `evaluar_agente` con el cliente real contra el servidor | Propuesta guardada por caso; el servidor recibe una petición por caso, con la clave y sin rutas de disco |
+
+No sustituye a la ejecución real: no prueba el DNS, el certificado ni el protocolo del proveedor concreto.
 
 ## 10. Orden de entrega (una PR por pieza con dictamen)
 
