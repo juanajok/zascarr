@@ -88,15 +88,15 @@ def test_estimacion_redondea_hacia_arriba_al_cent_de_cent_y_usa_bytes_y_max_toke
     e = ia_coste.estimar(CUERPO, settings=_s())
     # 1000 × 0,27 / 10⁶ + 4000 × 1,1 / 10⁶ = 0,00027 + 0,0044 = 0,00467 → 0,0047 (hacia arriba).
     assert ia_coste.MAX_TOKENS_SALIDA == ia_mensaje.MAX_TOKENS_SALIDA == 4000
-    assert e.eur == Decimal("0.0012")
+    assert e.eur == Decimal("0.0047")
     assert e.peticiones == 1
     assert e.tarifa_entrada == Decimal("0.27") and e.tarifa_salida == Decimal("1.1")
     # Exacto a 4 decimales: no sube.
     exacto = ia_coste.estimar(b"x" * 10_000, settings=_s(ia_tarifa_entrada_eur_mtok="1", ia_tarifa_salida_eur_mtok="0.5"))
-    assert exacto.eur == Decimal("0.0104")
+    assert exacto.eur == Decimal("0.0120")
     # El tope del mensaje: 32 KiB a la tarifa máxima.
     tope = ia_coste.estimar(b"x" * ia_mensaje.TOPE_BYTES, settings=_s(ia_tarifa_entrada_eur_mtok="1000", ia_tarifa_salida_eur_mtok="1000"))
-    assert tope.eur == Decimal("33.5680")
+    assert tope.eur == Decimal("36.7680")
     # Se cuentan bytes UTF-8, no caracteres.
     assert ia_coste.estimar("ñ".encode() * 500, settings=_s()).eur == ia_coste.estimar(CUERPO, settings=_s()).eur
 
@@ -153,9 +153,9 @@ async def test_coste_se_reserva_antes_de_cada_llamada_y_no_llama_sin_presupuesto
     r = await ia_coste.llamar_con_reserva(CUERPO, settings=_s(), libro=libro, reloj=_reloj, llamar=llamar)
     assert r.texto == "{}"
     # Cuando se llamó, la reserva ya constaba.
-    assert orden == [("llamar", Decimal("0.0012"))]
-    assert libro.eventos[0] == ("reservar", Decimal("0.0012"), MES, Decimal("5"), None)
-    assert libro.eventos[1] == ("ajustar", Decimal("0.0012"), Decimal("0.0002"))
+    assert orden == [("llamar", Decimal("0.0047"))]
+    assert libro.eventos[0] == ("reservar", Decimal("0.0047"), MES, Decimal("5"), None)
+    assert libro.eventos[1] == ("ajustar", Decimal("0.0047"), Decimal("0.0002"))
     assert libro.reservado == Decimal("0.0002")
 
     # Sin presupuesto: no se llama.
@@ -174,9 +174,9 @@ async def test_tarifas_de_entrada_y_salida_distintas_se_aplican_cada_una_a_lo_su
     s = _s(ia_tarifa_entrada_eur_mtok="2", ia_tarifa_salida_eur_mtok="10")
     await ia_coste.llamar_con_reserva(CUERPO, settings=s, libro=libro, reloj=_reloj,
                                       llamar=_llamar(RespuestaModelo("{}", 1000, 50)))
-    # Reserva: 1000 × 2 + 800 × 10 = 10 000 / 10⁶ = 0,01; real: 1000 × 2 + 50 × 10 = 2500 → 0,0025.
-    assert libro.eventos[0][1] == Decimal("0.0100")
-    assert libro.eventos[1] == ("ajustar", Decimal("0.0100"), Decimal("0.0025"))
+    # Reserva: 1000 × 2 + 4000 × 10 = 42 000 / 10⁶ = 0,042; real: 1000 × 2 + 50 × 10 = 2500 → 0,0025.
+    assert libro.eventos[0][1] == Decimal("0.0420")
+    assert libro.eventos[1] == ("ajustar", Decimal("0.0420"), Decimal("0.0025"))
 
 
 @pytest.mark.asyncio
@@ -189,7 +189,7 @@ async def test_usage_ausente_o_a_medias_se_queda_la_reserva_entera(respuesta):
     libro = _Libro()
     await ia_coste.llamar_con_reserva(CUERPO, settings=_s(), libro=libro, reloj=_reloj, llamar=_llamar(respuesta))
     assert [e[0] for e in libro.eventos] == ["reservar"]
-    assert libro.reservado == Decimal("0.0012")
+    assert libro.reservado == Decimal("0.0047")
 
 
 @pytest.mark.asyncio
@@ -200,7 +200,7 @@ async def test_llamada_fallida_o_plazo_se_queda_la_reserva_y_el_error_sigue(erro
         await ia_coste.llamar_con_reserva(CUERPO, settings=_s(), libro=libro, reloj=_reloj, llamar=_llamar(error=error))
     assert e.value is error
     assert [ev[0] for ev in libro.eventos] == ["reservar"]
-    assert libro.reservado == Decimal("0.0012")
+    assert libro.reservado == Decimal("0.0047")
 
 
 @pytest.mark.asyncio
@@ -217,7 +217,7 @@ async def test_cancelada_a_mitad_se_queda_la_reserva():
     with pytest.raises(asyncio.CancelledError):
         await tarea
     assert [ev[0] for ev in libro.eventos] == ["reservar"]
-    assert libro.reservado == Decimal("0.0012")
+    assert libro.reservado == Decimal("0.0047")
 
 
 @pytest.mark.asyncio
@@ -260,7 +260,7 @@ async def test_ajuste_usa_las_tarifas_de_la_reserva_aunque_cambien_en_ajustes():
         return RespuestaModelo("{}", 300, 100)
 
     await ia_coste.llamar_con_reserva(CUERPO, settings=s, libro=libro, reloj=_reloj, llamar=llamar)
-    assert libro.eventos[1] == ("ajustar", Decimal("0.0012"), Decimal("0.0002"))
+    assert libro.eventos[1] == ("ajustar", Decimal("0.0047"), Decimal("0.0002"))
 
 
 @pytest.mark.asyncio
@@ -290,11 +290,11 @@ async def test_usage_mayor_que_la_reserva_se_apunta_y_detiene_la_funcion():
     """
     libro = _Libro()
     # El proveedor cuenta más de lo que cabía en la estimación: 5000 de entrada con un cuerpo de 1000 bytes.
-    llamar = _llamar(RespuestaModelo("{}", 5000, 2000))
+    llamar = _llamar(RespuestaModelo("{}", 5000, 6000))
     with structlog.testing.capture_logs() as logs:
         await ia_coste.llamar_con_reserva(CUERPO, settings=_s(), libro=libro, reloj=_reloj, llamar=llamar)
-    real = Decimal("0.0036")  # 5000 × 0,27 + 2000 × 1,1 = 3550 / 10⁶ → 0,0036
-    assert libro.eventos[1] == ("ajustar", Decimal("0.0012"), real)
+    real = Decimal("0.0080")  # 5000 × 0,27 + 6000 × 1,1 = 7950 / 10⁶ → 0,0080
+    assert libro.eventos[1] == ("ajustar", Decimal("0.0047"), real)
     assert libro.reservado == real and libro.detenida
     assert any(log.get("resultado") == "excedida" for log in logs)
 
@@ -319,7 +319,7 @@ async def test_el_ajuste_se_completa_aunque_se_cancele_durante_el():
 
     libro = _LibroLento()
     tarea = asyncio.create_task(ia_coste.llamar_con_reserva(
-        CUERPO, settings=_s(), libro=libro, reloj=_reloj, llamar=_llamar(RespuestaModelo("{}", 5000, 2000))))
+        CUERPO, settings=_s(), libro=libro, reloj=_reloj, llamar=_llamar(RespuestaModelo("{}", 5000, 6000))))
     await entra.wait()
     tarea.cancel()
     with pytest.raises(asyncio.CancelledError):
