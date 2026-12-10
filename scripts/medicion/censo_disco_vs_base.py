@@ -16,7 +16,7 @@ Qué responde, por orden:
 No decide nada ni propone adoptar: eso es del PO (la ficha del spike lo recoge).
 
 SEGUNDO PASO (opcional, también solo lectura): confirmar por CONTENIDO si esos tebeos sin registrar son copias de uno registrado.
-  cd /media/WDElements/Tebeos && awk -F'\\t' '$2=="tebeo_sin_registrar"{print $1}' /tmp/sin-registrar.tsv \\
+  cd /media/disco/Tebeos && awk -F'\\t' '$2=="tebeo_sin_registrar"{print $1}' /tmp/sin-registrar.tsv \\
     | while IFS= read -r f; do sudo ionice -c3 nice -n19 sha256sum -- "$f"; done > /tmp/hash-sin-registrar.txt
   docker exec zascarr-db psql -U comics_admin -d zascarr -At -F "$(printf '\\t')" -c \\
     "select file_path, coalesce(sha256_hash,''), coalesce(original_sha256,'') from files" > /tmp/hash-base.tsv
@@ -26,7 +26,7 @@ SEGUNDO PASO (opcional, también solo lectura): confirmar por CONTENIDO si esos 
    awk -F'\\t' '$2=="sin_extension" || $2=="formato_no_soportado"{print $1}' /tmp/sin-registrar.tsv | while IFS= read -r f; do sudo ionice -c3 nice -n19 sha256sum -- "$f"; done >> /tmp/hash-sin-registrar.txt)
 
 Uso (en la Pi, como `pi`; los dos comandos solo leen):
-  cd /media/WDElements/Tebeos && sudo find . -type f -printf '%P\\t%s\\t%T@\\n' | LC_ALL=C sort > /tmp/disco.tsv
+  cd /media/disco/Tebeos && sudo find . -type f -printf '%P\\t%s\\t%T@\\n' | LC_ALL=C sort > /tmp/disco.tsv
   docker exec zascarr-db psql -U comics_admin -d zascarr -At -F "$(printf '\\t')" -c \\
     "select file_path, coalesce(file_size_bytes,-1), is_missing, issue_id is not null from files order by file_path" > /tmp/base.tsv
   python3 scripts/medicion/censo_disco_vs_base.py --disco /tmp/disco.tsv --base /tmp/base.tsv [--lista /tmp/sin-registrar.tsv]

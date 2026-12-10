@@ -1233,7 +1233,7 @@ por serie y escritura de `ComicInfo.xml`. Esta lista es lo que conviene saber
 
 ### Añadido
 
-- **Orden de lectura descartado por evidencia de cohorte (`core/cohort.py`)**: un prefijo numérico suelto sin punto ni guion (`42 Dreadstar...`, `65 Dreadstar...`) es la MISMA forma que un título que empieza por cifra (`100 Balas...`) — ninguna regla local del parser puede distinguirlos sin inventar. Los propios datos del coleccionista sí: si el prefijo VARÍA entre ≥3 archivos con el resto del nombre estable, es orden de lectura suyo y se descarta; si es CONSTANTE en toda la cohorte, es parte del título y no se toca.
+- **Orden de lectura descartado por evidencia de cohorte (`core/cohort.py`)**: un prefijo numérico suelto sin punto ni guion (`42 Brumalia...`, `65 Brumalia...`) es la MISMA forma que un título que empieza por cifra (`100 Balas...`) — ninguna regla local del parser puede distinguirlos sin inventar. Los propios datos del coleccionista sí: si el prefijo VARÍA entre ≥3 archivos con el resto del nombre estable, es orden de lectura suyo y se descarta; si es CONSTANTE en toda la cohorte, es parte del título y no se toca.
 
   Nunca crea una serie (solo informa si un token es número), nunca alimenta el alias local de B13 en silencio (eso sigue siendo solo del humano), y es determinista por ciclo (la cohorte se calcula una vez, al principio de cada `scan_and_import`/`adopt`, sobre la foto fija de esa pasada). Cada acierto queda registrado en `File.metadata_["cohorte"]` con la explicación y la evidencia que lo respalda.
 
@@ -1275,9 +1275,9 @@ Este lote sale de un documento de requisitos funcionales (`REQUISITOS_PARSER.md`
 ### Corregido
 
 - **Cuatro patrones más, sacados de una segunda biblioteca real** (organizada por género/editorial/autor en vez de por tradición, lo que confirma que no hay una sola forma de ordenar una tebeoteca):
-  - `Iberia Inc. - Integral 20 aniversario` se registraba como el **número 20**. Es una efeméride de la editorial, no un número de tebeo.
-  - `EVENTOS - La Era de Ultrón` daba la serie `EVENTOS`: es una etiqueta de colección, como `Marvel Gold - X`.
-  - `Daytripper (por Aruso) CRG 8º Aniversario` daba la serie `Daytripper CRG 8º Aniversario`, porque el crédito del uploader iba entre paréntesis y no se reconocía como tal.
+  - `Meseta Corp. - Integral 20 aniversario` se registraba como el **número 20**. Es una efeméride de la editorial, no un número de tebeo.
+  - `EVENTOS - La Era de Zarpa` daba la serie `EVENTOS`: es una etiqueta de colección, como `Marvel Gold - X`.
+  - `Mediodia (por Aruso) CRG 8º Aniversario` daba la serie `Mediodia CRG 8º Aniversario`, porque el crédito del uploader iba entre paréntesis y no se reconocía como tal.
   - `La liga de los hombres extraordinarios -La Tempestad 02` se quedaba con el subtítulo pegado: la escena también escribe el guion sin espacio detrás. El espacio *delante* sigue siendo obligatorio, que es lo que distingue el separador de un guion interno (`Spider-Man`).
 - Verificado de paso que el sufijo `(1)` que deja el navegador al descargar dos veces (hay ~20 pares así en esa biblioteca) **no se confunde con el número 1** del tebeo.
 

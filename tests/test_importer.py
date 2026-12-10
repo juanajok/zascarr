@@ -298,7 +298,7 @@ class TestScanPasaLaPistaDeCohorte:
         descargas = tmp_path / "downloads"
         descargas.mkdir()
         for n in (42, 65, 74):
-            make_cbz(descargas / f"{n} Dreadstar (First Comics) USA.cbr")
+            make_cbz(descargas / f"{n} Brumalia (First Comics) USA.cbr")
         make_cbz(descargas / "100 Balas - Integral 02.cbz")  # prefijo constante: sin pista
 
         monkeypatch.setattr(
@@ -320,8 +320,8 @@ class TestScanPasaLaPistaDeCohorte:
 
         await importer.scan_and_import()
 
-        assert recibidas["42 Dreadstar (First Comics) USA.cbr"] is not None
-        assert recibidas["65 Dreadstar (First Comics) USA.cbr"].prefijo == "65"
+        assert recibidas["42 Brumalia (First Comics) USA.cbr"] is not None
+        assert recibidas["65 Brumalia (First Comics) USA.cbr"].prefijo == "65"
         assert recibidas["100 Balas - Integral 02.cbz"] is None
 
 

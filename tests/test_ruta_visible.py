@@ -11,7 +11,7 @@ from zascarr.config import Settings
 from zascarr.utils.ruta_visible import ruta_visible
 
 BIB = "/media/library"
-HOST = "/media/WDElements/Tebeos"
+HOST = "/media/disco/Tebeos"
 RAIZ = Path(__file__).resolve().parents[1]
 
 
@@ -19,7 +19,7 @@ class TestTraduccion:
 
     def test_cambia_el_prefijo_de_la_biblioteca_por_el_del_host(self):
         r = ruta_visible("/media/library/Comics/The Wicked + The Divine (2014)/The Wicked + The Divine 001.cbr", biblioteca=BIB, host=HOST)
-        assert r == "/media/WDElements/Tebeos/Comics/The Wicked + The Divine (2014)/The Wicked + The Divine 001.cbr"
+        assert r == "/media/disco/Tebeos/Comics/The Wicked + The Divine (2014)/The Wicked + The Divine 001.cbr"
 
     @pytest.mark.parametrize("host", ["", "   ", None])
     def test_sin_host_se_devuelve_la_ruta_tal_cual(self, host):
