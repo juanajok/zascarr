@@ -162,6 +162,19 @@ class TestR3:
         assert "Se creará la serie «Flash» (1987) en «Grapa americana» y se vinculará el archivo «Flash 01 (1987).cbz» como número 1" in t
         assert GARANTIA in t and BOTON_VINCULAR in t and "Solo crear la serie" in t
 
+    async def test_con_crear_y_vincular_no_se_dice_que_no_vincula(self, entorno):
+        id_, _, cand = await preparar(entorno)
+        t = visible((await elegir(id_, cand, tradition="american")).text)
+        assert "Crear la serie no vincula ningún archivo" not in t and "Se creará una serie vacía" not in t
+        assert "«Solo crear la serie» no vincula ningún archivo." in t and "Parte de la carpeta" in t
+
+    async def test_la_tradicion_aplicada_sola_no_dice_que_la_elegiste(self, entorno):
+        id_, _, cand = await preparar(entorno)
+        sola = visible((await elegir(id_, cand)).text)
+        elegida = visible((await elegir(id_, cand, tradition="american")).text)
+        assert "Procedencia de la sugerencia" in sola and "la que elegiste" not in sola
+        assert "La tradición aplicada es la que elegiste." in elegida
+
     async def test_otros_casos_siguen_con_la_pantalla_de_hoy(self, entorno):
         ids = await archivos(entorno, "Flash - La obra completa.cbz")        # sin número
         entorno.fuentes.resultados = [res(MetadataSource.COMIC_VINE, "9", "Flash", 1987)]
