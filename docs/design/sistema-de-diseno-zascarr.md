@@ -280,7 +280,7 @@ En la app van a 20 × 20 px: `ink-soft` en reposo, `ink` al pasar, `on-yellow` e
 - Escritorio: barra lateral de `side` (244 px) con borde derecho de 3 px y contenido de hasta
   1240 px.
 - ≤ 860 px: la barra pasa arriba y el menú a una barra inferior fija de cinco entradas (Inicio,
-  Revisar, Deseados, Estado y «Más»).
+  Revisar, Biblioteca, Deseados y «Más»). Estado está en «Más», que muestra su aviso.
 - Separación entre tarjetas: `--gutter`, `clamp(14px, 2.2vw, 24px)`.
 - Rejillas de portadas con `auto-fill` y mínimos de 150, 160 o 200 px; portadas siempre en proporción
   2:3.
