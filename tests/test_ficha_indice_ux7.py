@@ -110,6 +110,8 @@ def test_indice_no_es_sticky_en_movil():
 
 
 def test_enlaces_del_indice_no_se_parten():
-    enlaces = _regla(_bloques(MOVIL), ".ficha-nav .btn")
-    assert "white-space: nowrap" in enlaces and "flex: none" in enlaces
-    assert "min-height: 40px" in _regla(_sin_media(CSS), ".ficha-nav .btn")
+    base = _regla(_sin_media(CSS), ".ficha-nav .btn")
+    movil = _regla(_bloques(MOVIL), ".ficha-nav .btn")
+    assert "white-space: nowrap" in base + movil
+    assert "flex: none" in movil
+    assert "min-height: 40px" in base
