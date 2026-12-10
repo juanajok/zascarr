@@ -1,6 +1,6 @@
 # Especificación BL-UX4: Biblioteca coherente («Explorar» y «Escaparate»)
 
-**Estado:** propuesta, pendiente de aprobación. D4 («Explorar») está aprobada por el PO desde el
+**Estado:** aprobada por el PO el 2026-12-10. D4 («Explorar») está aprobada por el PO desde el
 2026-12-10. Origen: hallazgos V2, V3 y V5 y lote 7 de la
 [revisión UX del 2026-12-09](revision-ux-coleccionista-2026-12-09.md). Código de referencia: `main` en
 `6cfe2ae0`.
