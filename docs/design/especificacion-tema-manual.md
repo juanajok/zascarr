@@ -11,9 +11,8 @@ requiere una cuenta. El lector inmersivo incluye el selector en su barra de cont
 ## Contrato propuesto
 
 1. Un control accesible y visible en la navegación general permite elegir «Claro», «Oscuro» o
-   «Como el dispositivo». El tema se aplica inmediatamente, sin recargar ni abandonar la pantalla.
-2. Sin elección previa se respeta la preferencia del dispositivo, como hasta ahora. «Como el
-   dispositivo» vuelve a seguirla, incluidos los cambios posteriores del sistema.
+   «Sistema» (seguir el dispositivo). El tema se aplica inmediatamente, sin recargar ni abandonar la pantalla.
+2. Sin elección previa se respeta la preferencia del dispositivo, como hasta ahora. «Sistema» vuelve a seguirla, incluidos los cambios posteriores del sistema.
 3. La elección se conserva en el navegador y se restablece al abrir otra página o volver a entrar.
    No se sincroniza entre dispositivos ni afecta a otros navegadores. No se guarda en el servidor.
 4. Si el almacenamiento del navegador no está disponible, la selección funciona durante la página

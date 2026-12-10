@@ -110,7 +110,8 @@ una tira y nunca como losa principal.
 `magenta` y `cyan` son trama y marca, no estados. `hot` (magenta oscuro) solo para el contador de
 Por revisar.
 
-El selector «Tema» permite elegir claro, oscuro o seguir el dispositivo. La elección se guarda en el navegador; sin elección se respeta `prefers-color-scheme`.
+El selector compacto de tema permite elegir «Claro», «Oscuro» o «Sistema» (seguir el dispositivo).
+La elección se guarda en el navegador; sin elección se respeta `prefers-color-scheme`.
 
 ### Tokens
 
