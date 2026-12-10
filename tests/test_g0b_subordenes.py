@@ -267,13 +267,14 @@ async def test_principio_a_fin_congelar_exportar_sellar_evaluar_informe(g, tmp_p
 
 # ── G25: CLI ────────────────────────────────────────────────────────────────────────────────────
 
-def test_cli_agente_no_disponible_sale_con_69(g, tmp_path, capsys):
+def test_cli_agente_sin_tope_de_la_ejecucion_sale_con_64(g, tmp_path, capsys):
+    """BL-IA03 §8.1: con el agente, `--tope-eur` es obligatorio (el 69 por IA apagada, en test_g0b_agente)."""
     exp = g.congelar(_filas(n_elegir=1, n_encontrar=0, n_numero=0), CATALOGO, semilla=1300, fuentes=FUENTES)
     ruta_exp = tmp_path / "expediente.json"
     g.guardar_expediente(exp, ruta_exp)
     codigo = g.main(["evaluar", "--expediente", str(ruta_exp), "--tarea", "elegir_edicion", "--estrategia", "agente"])
     salida = capsys.readouterr()
-    assert codigo == 69 and "agente" in salida.err.lower()
+    assert codigo == 64 and "tope" in salida.err.lower()
     assert g.main([]) != 0
 
 
