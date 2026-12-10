@@ -63,23 +63,28 @@ def test_selector_de_modo_conserva_los_destinos():
     assert 'include "_selector_modo.html"' in bib
 
 
-def _bloque_media(css: str, consulta: str) -> str:
-    inicio = css.index(consulta)
-    abre = css.index("{", inicio)
-    nivel, i = 0, abre
-    while True:
-        if css[i] == "{":
-            nivel += 1
-        elif css[i] == "}":
-            nivel -= 1
-            if nivel == 0:
-                return css[abre + 1:i]
-        i += 1
+def _bloques_media(css: str, consulta: str) -> str:
+    """El contenido de todos los bloques `@media` con esa consulta, juntos."""
+    trozos, desde = [], 0
+    while (inicio := css.find(consulta, desde)) != -1:
+        abre = css.index("{", inicio)
+        nivel, i = 0, abre
+        while True:
+            if css[i] == "{":
+                nivel += 1
+            elif css[i] == "}":
+                nivel -= 1
+                if nivel == 0:
+                    break
+            i += 1
+        trozos.append(css[abre + 1:i])
+        desde = i
+    return "\n".join(trozos)
 
 
 def test_css_barra_modo_no_oculta_el_texto_en_movil():
     css = CSS.read_text()
-    movil = _bloque_media(css, "@media (max-width: 480px)")
+    movil = _bloques_media(css, "@media (max-width: 480px)")
     regla = re.search(r"\.barra-modo \.barra-vista-opcion\s*\{([^}]*)\}", movil)
     assert regla, "falta la regla del selector de modo en el bloque de 480 px"
     assert "width: auto" in regla.group(1)
