@@ -98,6 +98,11 @@ def _plegar(texto: str) -> str:
     return unicodedata.normalize("NFKC", texto).casefold()
 
 
+def plegar(texto: str) -> str:
+    """NFKC sin mayúsculas: la forma en que se comparan los textos que salen (§4.4)."""
+    return _plegar(texto)
+
+
 def contiene_valor_de_la_instalacion(texto: str, valores: frozenset[str]) -> bool:
     """¿Contiene un valor de la instalación? En NFKC sin mayúsculas y por palabra completa."""
     plegado = _plegar(texto)
@@ -139,6 +144,11 @@ def _tiene_ip(texto: str) -> bool:
     if _IPV4.search(texto):
         return True
     return any(not _no_es_ipv6(m.group(0)) for m in _IPV6.finditer(texto))
+
+
+def contiene_ip(texto: str) -> bool:
+    """¿Contiene una IP literal (IPv4 o IPv6), también en ancho completo? Para §6.1.1."""
+    return _tiene_ip(_plegar(texto))
 
 
 def _no_es_ipv6(candidato: str) -> bool:

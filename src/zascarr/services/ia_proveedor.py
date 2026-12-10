@@ -204,12 +204,18 @@ async def _pedir(cliente: httpx.AsyncClient, direccion: Direccion, ip: str, clav
     return _leer_respuesta(bytes(cuerpo))
 
 
+#: Lo que identifica al proveedor: si cambia entre la instantánea y el envío, no se envía (§6.7.3).
+_IDENTIDAD_PROVEEDOR = ("ia_base_url", "ia_base_url_clase", "ia_api_key", "ia_modelo")
+
+
 async def llamar(cuerpo: bytes, *, settings: Any, resolutor: Resolutor | None = None,
                  crear_cliente: CreadorDeCliente | None = None,
-                 funcion: str = "investigar_pendiente") -> RespuestaModelo:
+                 funcion: str = "investigar_pendiente", vigentes: Any = None) -> RespuestaModelo:
     """Una llamada al proveedor configurado en Ajustes. Todo fallo es `ErrorProveedor`.
 
-    `cuerpo` son los bytes de `ia_mensaje.Mensaje.cuerpo` y se envían tal cual (K1)."""
+    `cuerpo` son los bytes de `ia_mensaje.Mensaje.cuerpo` y se envían tal cual (K1). Con
+    `vigentes` (los ajustes de ahora, no la instantánea de la investigación), justo antes de enviar
+    se exige que la IA siga activada y configurada y que el proveedor sea el mismo (§6.7.3)."""
     from zascarr.services.ia_ajustes import ia_configurada
     from zascarr.services.ia_mensaje import TOPE_BYTES
     resolutor = resolutor or resolver_dns
@@ -231,6 +237,12 @@ async def llamar(cuerpo: bytes, *, settings: Any, resolutor: Resolutor | None = 
                 clave = getattr(settings, "ia_api_key", "") or ""
                 if not configurada:
                     raise ErrorProveedor("no_configurada")
+                if vigentes is not None:
+                    if not ia_configurada(vigentes):
+                        raise ErrorProveedor("no_configurada")
+                    if any((getattr(vigentes, k, "") or "") != (getattr(settings, k, "") or "")
+                           for k in _IDENTIDAD_PROVEEDOR):
+                        raise ErrorProveedor("ajustes_cambiados")
                 direccion = analizar_direccion(url)
                 host = direccion.host
                 if not clave:

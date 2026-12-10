@@ -461,3 +461,19 @@ def test_ajustes_sin_gasto_o_con_la_bd_caida_no_pinta_la_linea(cliente_gasto):
     estado["valor"] = RuntimeError("la BD no responde")
     r = cliente.get("/ui/ajustes")
     assert r.status_code == 200 and "Este mes:" not in _tarjeta(r.text)
+
+
+@pytest.mark.asyncio
+async def test_llamar_con_reserva_pasa_los_ajustes_vigentes_al_cliente():
+    recibidos = []
+
+    async def llamar(cuerpo, *, settings, **kw):
+        recibidos.append(kw)
+        return RespuestaModelo("{}", None, None)
+
+    vivos = _s()
+    await ia_coste.llamar_con_reserva(CUERPO, settings=_s(), libro=_Libro(), reloj=_reloj,
+                                      llamar=llamar, vigentes=vivos)
+    assert recibidos == [{"vigentes": vivos}]
+    await ia_coste.llamar_con_reserva(CUERPO, settings=_s(), libro=_Libro(), reloj=_reloj, llamar=llamar)
+    assert recibidos[-1] == {}
