@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import dataclasses
 import json
-from pathlib import Path
 import unicodedata
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -412,7 +412,7 @@ def test_p10_las_instrucciones_son_las_de_la_especificacion():
     spec = (Path(__file__).resolve().parents[1] / "docs/design/especificacion-BL-IA05.md").read_text("utf-8")
     texto = spec.split("### 3.3 C1")[1].split("```text\n")[1].split("```")[0]
     assert m.VERSION_PROMPT == "3"
-    assert m.PROMPT_SISTEMA == texto.rstrip("\n")
+    assert texto.rstrip("\n") == m.PROMPT_SISTEMA
 
 
 def test_p13_las_series_del_catalogo_dicen_anio_inicio(me):
