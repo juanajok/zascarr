@@ -164,6 +164,11 @@ decide el PO.
 | C20 | Cobertura del catálogo informada aparte (4 fracciones) y sin `CANDIDATA` equivocada | `test_banco_cobertura_aparte_sin_candidata_equivocada` |
 | C21 | Informe real solo con contadores (sin nombres ni rutas) | `test_informe_agregado_sin_nombres` |
 
+**Interfaz fijada por las pruebas (fase `test:`):** `interpretar(nombre, carpeta=None, editoriales=frozenset()) -> list[Interpretacion]`
+(≤ K, ordenadas), `huecos_de_carpeta(list[Interpretacion]) -> list[int]`, constantes `K_MAXIMO`, enums `Tipo` y `Copia`, y
+`cli/interpretar.py::construir_parser()`. **Tanda 1 (pura, sin BD):** C1, C6, C7, C9, C10, C11, C12, C14, C16.
+**Tanda 2 (necesita matcher/BD simulada o el banco):** C2–C5, C8, C13, C15, C17–C21; sus pruebas llegan en el siguiente commit `test:`.
+
 Orden de commits: `spec:` (esta PR) → `test:` rojo con el motivo en la PR → implementación mínima → `refactor:`.
 Prueba de caracterización previa (fase `test:`): si `clave_de_coleccion` ya distingue las dos copias del caso 1
 (NOT RUN hoy), C2 se reduce a documentarlo.
