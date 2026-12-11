@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """BL-INT1 (fase test:, rojo): criterios puros de `core/interpretaciones.py`.
 
 Especificación: `docs/design/especificacion-BL-INT1.md`. Todos los nombres son SINTÉTICOS.

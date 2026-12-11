@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """BL-INT1 (fase test:, tanda 2, rojo): veredictos, textos, banco y medición.
 
 Especificación: `docs/design/especificacion-BL-INT1.md` (§3, §4, §6, §7). Nombres SINTÉTICOS.
@@ -113,7 +114,6 @@ def test_informe_agregado_sin_nombres():  # C21
 from tests._banco_interpretaciones import (  # noqa: E402
     PALABRAS_FICTICIAS,
     catalogo_parcial,
-    decidir_con,
     generar_banco,
     medir,
 )
