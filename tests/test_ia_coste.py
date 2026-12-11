@@ -290,10 +290,10 @@ async def test_usage_mayor_que_la_reserva_se_apunta_y_detiene_la_funcion():
     """
     libro = _Libro()
     # El proveedor cuenta más de lo que cabía en la estimación: 5000 de entrada con un cuerpo de 1000 bytes.
-    llamar = _llamar(RespuestaModelo("{}", 5000, 6000))
+    llamar = _llamar(RespuestaModelo("{}", 5000, 9000))
     with structlog.testing.capture_logs() as logs:
         await ia_coste.llamar_con_reserva(CUERPO, settings=_s(), libro=libro, reloj=_reloj, llamar=llamar)
-    real = Decimal("0.0080")  # 5000 × 0,27 + 6000 × 1,1 = 7950 / 10⁶ → 0,0080
+    real = Decimal("0.0113")  # 5000 × 0,27 + 9000 × 1,1 = 11 250 / 10⁶ → 0,0113
     assert libro.eventos[1] == ("ajustar", Decimal("0.0091"), real)
     assert libro.reservado == real and libro.detenida
     assert any(log.get("resultado") == "excedida" for log in logs)
@@ -319,7 +319,7 @@ async def test_el_ajuste_se_completa_aunque_se_cancele_durante_el():
 
     libro = _LibroLento()
     tarea = asyncio.create_task(ia_coste.llamar_con_reserva(
-        CUERPO, settings=_s(), libro=libro, reloj=_reloj, llamar=_llamar(RespuestaModelo("{}", 5000, 6000))))
+        CUERPO, settings=_s(), libro=libro, reloj=_reloj, llamar=_llamar(RespuestaModelo("{}", 5000, 9000))))
     await entra.wait()
     tarea.cancel()
     with pytest.raises(asyncio.CancelledError):

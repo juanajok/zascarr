@@ -126,7 +126,7 @@ async def test_estado_sin_fila_es_cero(fabrica):
 def _ajustes(**kw):
     from types import SimpleNamespace
     base = dict(ia_modo_coste="por_uso", ia_tarifa_entrada_eur_mtok="1000",
-                ia_tarifa_salida_eur_mtok="1000", ia_presupuesto_mensual_eur="5",
+                ia_tarifa_salida_eur_mtok="1000", ia_presupuesto_mensual_eur="10",
                 ia_peticiones_mes=0)
     return SimpleNamespace(**(base | kw))
 
