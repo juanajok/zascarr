@@ -64,7 +64,7 @@ def test_inicio_busca_en_la_biblioteca_antes_que_en_las_fuentes():
 
 def test_inicio_fuentes_remite_al_buscador_de_biblioteca():
     html = pagina(vista(registrados=1))
-    assert "para eso, el campo de arriba" in html
+    assert "para eso, «Buscar en tu biblioteca»" in html
     assert "para eso está" not in html
 
 

@@ -21,7 +21,7 @@ Un formulario `<form method="get" action="/ui/biblioteca" role="search">` con un
 
 ## R2. Inicio
 
-Antes del bloque de las fuentes, un bloque «Buscar en tu biblioteca» con el mismo formulario (`id="q-inicio-biblioteca"`) y una frase de entrada de ≤ 20 palabras. El bloque de las fuentes conserva su título y su formulario; solo cambia la frase que lo acota: «No busca entre lo que ya tienes: para eso, el campo de arriba.»
+Antes del bloque de las fuentes, un bloque «Buscar en tu biblioteca» con el mismo formulario (`id="q-inicio-biblioteca"`) y una frase de entrada de ≤ 20 palabras. El bloque de las fuentes conserva su título y su formulario; solo cambia la frase que lo acota: «No busca entre lo que ya tienes: para eso, «Buscar en tu biblioteca».» (sin «arriba»: una indicación de posición no es accesible, y `test_igualar_referencias` G2 la prohíbe)
 
 ## R3. Lo que no cambia
 
