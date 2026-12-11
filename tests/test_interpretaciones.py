@@ -82,3 +82,18 @@ def test_orden_no_acepta_aplicar():  # C16
     from zascarr.cli.interpretar import construir_parser
     with pytest.raises(SystemExit):
         construir_parser().parse_args(["--banco", "x.json", "--aplicar"])
+
+
+def test_detalle_una_linea_por_archivo_sin_nombres():  # --detalle (aprobado por el PO, sin cambiar la spec)
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    from zascarr.cli.interpretar import construir_parser, lineas_de_detalle
+    from zascarr.core.interpretaciones import V, Veredicto
+
+    i = mejor("Titulo Ficticio #05.cbz")
+    res = SimpleNamespace(series_id=uuid4())
+    lineas = lineas_de_detalle([Veredicto("Titulo Ficticio #05.cbz", V.CANDIDATA, i, resultado=res)])
+    assert len(lineas) == 1 and lineas[0].startswith("  1 candidata")
+    assert "Titulo" not in lineas[0] and ".cbz" not in lineas[0]
+    assert construir_parser().parse_args(["--banco", "x.json", "--detalle"]).detalle is True

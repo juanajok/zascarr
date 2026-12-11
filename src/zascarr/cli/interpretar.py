@@ -38,7 +38,19 @@ def construir_parser() -> argparse.ArgumentParser:
     origen = p.add_mutually_exclusive_group(required=True)
     origen.add_argument("--banco", type=Path, help="JSON con filas {nombre, carpeta} sintéticas")
     origen.add_argument("--carpeta", type=Path, help="carpeta cuyos nombres se leen (sin abrirlos)")
+    p.add_argument("--detalle", action="store_true",
+                   help="una línea por archivo (ordinal alfabético y veredicto), sin nombres")
     return p
+
+
+def lineas_de_detalle(veredictos) -> list[str]:
+    """Una línea por archivo, sin nombre ni ruta: ordinal, veredicto, número leído y serie propuesta."""
+    lineas = []
+    for n, v in enumerate(veredictos, 1):
+        serie = str(v.resultado.series_id)[:8] if v.resultado is not None and v.resultado.series_id else "-"
+        lineas.append(f"{n:>3} {v.veredicto.value} tipo={v.interpretacion.tipo.value} "
+                      f"numero={v.interpretacion.numero or '-'} serie={serie}")
+    return lineas
 
 
 def _nombres(args) -> dict[str, list[str]]:
@@ -61,13 +73,14 @@ async def _ejecutar(args) -> int:
     carpetas = _nombres(args)
     total: list = []
     huecos: list[int] = []
+    detalle: list[str] = []
     async with async_session_factory() as db:
         await db.execute(text("SET TRANSACTION READ ONLY"))
         matcher = SeriesMatcher(db)
         editoriales = frozenset(r[0] for r in (await db.execute(text("SELECT name FROM publishers"))))
         publishers = {str(r[0]): r[1] for r in (await db.execute(text(
             "SELECT s.id, p.name FROM series s JOIN publishers p ON p.id = s.publisher_id")))}
-        for carpeta, nombres in carpetas.items():
+        for carpeta_n, (carpeta, nombres) in enumerate(carpetas.items(), 1):
             cache: dict = {}
             for n in nombres:  # `decide()` es asíncrono: se precalcula y `evaluar` sigue puro
                 for i in interpretar(n, carpeta=carpeta, editoriales=editoriales)[:1]:
@@ -80,6 +93,7 @@ async def _ejecutar(args) -> int:
                          decidir=lambda i, cache=cache: cache[(i.titulo, i.numero)],
                          publisher_de=lambda sid: publishers.get(str(sid)))
             total += vs
+            detalle += [f"[{carpeta_n}]"] + lineas_de_detalle(vs) if args.detalle else []
             huecos += huecos_de_carpeta([v.interpretacion for v in vs])
         await db.rollback()
     print(TEXTO_ENTRADA)
@@ -88,6 +102,8 @@ async def _ejecutar(args) -> int:
     for v in V:
         if agg.get(v.value):
             print(f"{agg[v.value]:>6}  {TEXTOS[v].split('{')[0].rstrip(' (:')}")
+    for linea in detalle:
+        print(linea)
     for n in huecos:
         print(TEXTO_HUECO.format(n=n))
     print(TEXTO_PIE)
