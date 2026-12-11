@@ -107,6 +107,16 @@
 <div id="{{ id }}" class="region-viva" tabindex="-1" aria-live="polite" aria-atomic="true"{% if autofoco %} autofocus{% endif %}>{% if caller is defined %}{{ caller() }}{% endif %}</div>
 {%- endmacro %}
 
+{#- buscador_biblioteca(id, clase): BL-UX11 (D5). Formulario GET hacia la Biblioteca, sin JS: busca entre lo que ya
+    tienes (las fuentes siguen en Descubrir). No se pinta en la propia Biblioteca, que ya tiene el suyo. -#}
+{% macro buscador_biblioteca(id, clase="") -%}
+<form method="get" action="/ui/biblioteca" role="search" class="nav-buscar{% if clase %} {{ clase }}{% endif %}">
+  <label class="sr" for="{{ id }}">Buscar en tu biblioteca</label>
+  <input type="search" id="{{ id }}" name="q" maxlength="200" required placeholder="Buscar en tu biblioteca…" autocomplete="off">
+  <button type="submit" class="btn sm">Buscar</button>
+</form>
+{%- endmacro %}
+
 {#- menu(ruta): navegación principal (V3). Los enlaces están SIEMPRE en el marcado (no los trae ningún
     fragmento): los contadores son marcadores `hidden` que rellena después `GET /ui/_nav/estado` por
     intercambio fuera de banda, con `hx-swap="none"`, de modo que nada puede reemplazar un enlace.
@@ -116,10 +126,14 @@
     pantalla: la que está oculta no existe para el lector de pantalla. -#}
 {% macro menu(ruta) -%}
 {%- set activa = entrada_activa(ruta) -%}
+{%- set en_biblioteca = (ruta or "").split("?", 1)[0].rstrip("/") == "/ui/biblioteca" -%}
 {%- macro enlace(e, extra="", con_contador=true) -%}
 <a href="{{ e.url }}" class="nav-enlace{{ extra }}"{% if e.clave == activa %} aria-current="page"{% endif %}><span class="ico" aria-hidden="true">{{ icono(e.icono) }}</span><span class="nav-texto">{% if e.corta %}<span class="nav-largo">{{ e.etiqueta }}</span><span class="nav-corto" aria-hidden="true">{{ e.corta }}</span>{% else %}{{ e.etiqueta }}{% endif %}</span>{% if not con_contador %}{% elif e.contador == "estado" %}<span id="cnt-estado" class="dot" hidden></span>{% elif e.contador %}<span id="cnt-{{ e.contador }}" class="badge{% if e.contador == "pendientes" %} hot{% endif %}" hidden></span>{% endif %}</a>
 {%- endmacro -%}
 <nav class="nav" aria-label="Navegación principal">
+  {%- if not en_biblioteca %}
+  {{ buscador_biblioteca("q-nav", "nav-buscar-barra") }}
+  {%- endif %}
   {%- for g in GRUPOS %}
   <div class="nav-grupo" role="group" aria-label="{{ g }}">
     <span class="grp" aria-hidden="true">{{ g }}</span>
@@ -131,6 +145,9 @@
   <details class="nav-mas{% if activa and not (ENTRADAS | selectattr("clave", "equalto", activa) | first).movil_principal %} nav-mas-activa{% endif %}">
     <summary class="nav-enlace"><span class="ico" aria-hidden="true">{{ icono("mas") }}</span><span class="nav-texto">Más</span>{% if mas_con_aviso %}<span id="cnt-mas" class="dot" hidden></span>{% endif %}</summary>
     <div class="nav-mas-panel">
+      {%- if not en_biblioteca %}
+      {{ buscador_biblioteca("q-nav-mas") }}
+      {%- endif %}
       {#- Sin contador: la entrada ya sale con él en la barra/lateral y un `id` repetido no es válido. -#}
       {%- for e in ENTRADAS if not e.movil_principal %}
       {{ enlace(e, "", false) }}

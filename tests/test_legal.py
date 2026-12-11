@@ -680,7 +680,7 @@ class TestUatp01RetornoDelAviso:
         assert 'tabindex="-1" autofocus' in r.text
         # Debajo de la frase de entrada y antes del formulario.
         assert r.text.index('class="subtitle"') < r.text.index("Faltan casillas por marcar")
-        assert r.text.index("Faltan casillas por marcar") < r.text.index("<form")
+        assert r.text.index("Faltan casillas por marcar") < r.text.index("<form", r.text.index("<main"))
 
     def test_solo_hay_un_autofocus_en_el_wizard(self):
         with use_fake_session(FakeSession(rows=[])) as client:

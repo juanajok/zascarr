@@ -445,7 +445,7 @@ class TestT10LecturaDelComprobante:
         r = await leer(v.ref)
         t = visible(r.text)
         assert NO_ENCONTRADO in t and "No se sabe si se aplicó" in t
-        assert "Hecho" not in t and "<form" not in r.text                         # ni éxito ni fracaso ni reintento
+        assert "Hecho" not in t and "<form" not in r.text.split("<main", 1)[1]                         # ni éxito ni fracaso ni reintento
         assert VENCIDA not in t
         sid = v.p.serie                                                           # y los enlaces para seguir, con la serie del token
         enlaces = [html.unescape(h) for h in re.findall(r'href="([^"]+)"', r.text)]

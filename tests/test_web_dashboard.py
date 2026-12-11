@@ -453,7 +453,7 @@ class TestBusquedaDeSeries:
     def test_el_proposito_va_escrito_y_distingue_de_biblioteca(self):
         html = pagina(vista())
         assert "No busca entre lo que ya tienes" in html
-        assert 'href="/ui/biblioteca">Biblioteca</a>' in html
+        assert "para eso, «Buscar en tu biblioteca»" in html  # BL-UX11
 
     def test_la_caja_tiene_etiqueta_accesible(self):
         html = pagina(vista())
