@@ -167,7 +167,12 @@ decide el PO.
 **Interfaz fijada por las pruebas (fase `test:`):** `interpretar(nombre, carpeta=None, editoriales=frozenset()) -> list[Interpretacion]`
 (≤ K, ordenadas), `huecos_de_carpeta(list[Interpretacion]) -> list[int]`, constantes `K_MAXIMO`, enums `Tipo` y `Copia`, y
 `cli/interpretar.py::construir_parser()`. **Tanda 1 (pura, sin BD):** C1, C6, C7, C9, C10, C11, C12, C14, C16.
-**Tanda 2 (necesita matcher/BD simulada o el banco):** C2–C5, C8, C13, C15, C17–C21; sus pruebas llegan en el siguiente commit `test:`.
+**Tanda 2 (necesita matcher/BD simulada o el banco):** C2–C5, C8, C13, C15, C17–C21; sus pruebas están en `tests/test_interpretaciones_veredicto.py`.
+Interfaz de la tanda 2: `evaluar(nombres, carpeta, decidir, publisher_de, editoriales) -> list[Veredicto]` (puro; `decidir` envuelve el
+`decide()` real), enum `V` (los veredictos de §3), `Veredicto(nombre, veredicto, destino, ofrece, resultado)`, `TEXTOS[V]` (§4),
+`informe_agregado(veredictos) -> dict[str, int]`. El auxiliar de pruebas `tests/_banco_interpretaciones.py`
+(`generar_banco`, `catalogo_parcial`, `decidir_con`, `medir`, `PALABRAS_FICTICIAS`) se escribe en la fase de implementación; C18–C20 solo
+pasan cuando existe. C2–C5 y C8 se afirman sobre `decidir` inyectado, no sobre una BD.
 
 Orden de commits: `spec:` (esta PR) → `test:` rojo con el motivo en la PR → implementación mínima → `refactor:`.
 Prueba de caracterización previa (fase `test:`): si `clave_de_coleccion` ya distingue las dos copias del caso 1
