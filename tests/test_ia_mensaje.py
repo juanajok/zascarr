@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+from pathlib import Path
 import unicodedata
 from types import SimpleNamespace
 
@@ -22,7 +23,7 @@ CLAVES_DATOS = {"pendiente", "tarea", "fichas", "catalogo", "consultas_hechas", 
 CLAVES_PENDIENTE = {"nombre", "titulo", "numero", "anio", "volumen"}
 CLAVES_FICHA = {"ref", "fuente", "titulo", "anio_inicio", "anio_fin", "editorial", "volumen",
                 "numeros_declarados", "pais", "idioma", "tipo"}
-CLAVES_CATALOGO = {"ref", "titulo", "editorial", "anio", "volumen", "numeros"}
+CLAVES_CATALOGO = {"ref", "titulo", "editorial", "anio_inicio", "volumen", "numeros"}
 CLAVES_CONSULTA = {"texto", "fuente", "estado", "resultados"}
 CLAVES_PRESUPUESTO = {"consultas_restantes"}
 FUENTES = {"comic_vine", "anilist", "tebeosfera", "gcd"}
@@ -405,15 +406,17 @@ def test_codigo_del_saneado_sin_caracteres_invisibles_literales():
 # --- BL-IA05 C1: las instrucciones ----------------------------------------------------------------
 
 
-def test_p10_las_instrucciones_llevan_las_reglas_de_bl_ia05():
+def test_p10_las_instrucciones_son_las_de_la_especificacion():
     from zascarr.services import ia_mensaje as m
 
-    assert m.VERSION_PROMPT == "2"
-    for regla in (
-        "Una traducción publicada es una edición distinta de la original.",
-        "Una traducción hecha por aficionados no es una edición publicada: corresponde a la edición original.",
-        "no propongas una referencia que los contradiga",
-        "abstente",
-        "Una abstención es preferible a una propuesta dudosa.",
-    ):
-        assert regla in m.PROMPT_SISTEMA
+    spec = (Path(__file__).resolve().parents[1] / "docs/design/especificacion-BL-IA05.md").read_text("utf-8")
+    texto = spec.split("### 3.3 C1")[1].split("```text\n")[1].split("```")[0]
+    assert m.VERSION_PROMPT == "3"
+    assert m.PROMPT_SISTEMA == texto.rstrip("\n")
+
+
+def test_p13_las_series_del_catalogo_dicen_anio_inicio(me):
+    entrada = _entrada(me, catalogo=[_serie(me)])
+    _, datos = _datos(_construir(me, entrada))
+    assert datos["catalogo"][0]["anio_inicio"] == 1990
+    assert "anio" not in datos["catalogo"][0]
