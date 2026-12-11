@@ -48,7 +48,13 @@ from zascarr.services.tokens_revision import (
     contexto_de_alcance,
     grupo_de_un_token,
 )
-from zascarr.services.tomo_sin_numero import opciones_sin_numero
+from zascarr.services.tomo_sin_numero import (
+    FORMATOS_EN_EL_ALTA,
+    SinNumeroError,
+    opciones_sin_numero,
+    sin_numero_en_el_nombre,
+    vincular_sin_numero,
+)
 from zascarr.services.vinculacion_previa import (
     VistaPreviaDeVinculacion,
     numero_acreditado_de_un_archivo,
@@ -352,7 +358,20 @@ async def preparar_vista_previa(
         "tradicion": elegida.value, "tradicion_etiqueta": _TRADICION_LABEL[elegida], "tradiciones": _tradiciones(),
         "clave": clave, "archivo": archivo or "",
         "directo": await _vincular_directo(db, vista, archivo),
+        "sin_numero": await _vincular_directo_sin_numero(db, vista, archivo),
     }
+
+
+async def _vincular_directo_sin_numero(db: AsyncSession, vista, archivo: str | None) -> dict | None:
+    """BL-UX8 R1: como `_vincular_directo`, para el nombre que no trae número ni es un paquete. Solo lee."""
+    if not archivo or vista.accion != "crear":
+        return None
+    fichero = await db.get(File, UUID(archivo))
+    if fichero is None or fichero.issue_id is not None or fichero.review_dismissed:
+        return None
+    if not sin_numero_en_el_nombre(fichero.file_name):
+        return None
+    return {"nombre": fichero.file_name, "formatos": FORMATOS_EN_EL_ALTA}
 
 
 async def _vincular_directo(db: AsyncSession, vista, archivo: str | None) -> dict | None:
@@ -455,9 +474,12 @@ async def crear(
 @router.post("/crear-y-vincular", response_class=HTMLResponse)
 async def crear_y_vincular(
     request: Request, token: str = Form(..., min_length=1, max_length=MAX_TOKEN_ALTA),
+    que: Literal["obra", "suelto"] | None = Form(default=None),
+    titulo: str = Form(default="", max_length=1000),
+    formato: str = Form(default="", max_length=32),
     db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
-    """BL-UX3 R3: crea la serie (con el token de la vista previa) y vincula SU archivo, sin moverlo ni renombrarlo.
+    """BL-UX3 R3 y BL-UX8 (con `que`: el nombre no trae número): crea la serie (con el token de la vista previa) y vincula SU archivo, sin moverlo ni renombrarlo.
     Son dos operaciones seguidas, no una transacción: si falla la segunda, la serie queda creada y se dice.
     El archivo sale del token firmado, nunca del formulario."""
     servicio = _servicio(db)
@@ -482,6 +504,8 @@ async def crear_y_vincular(
     fichero = await db.get(File, UUID(archivo))
     if fichero is not None and fichero.issue_id is not None:
         return templates.TemplateResponse(request, "_alta_vinculada.html", {**base, "estado": "ya", "nombre": fichero.file_name})
+    if que is not None:
+        return await _vincular_tomo(request, db, base, que=que, titulo=titulo, formato=formato)
     try:
         contexto = contexto_de_alcance(grupo, archivo)
         previa = await VistaPreviaDeVinculacion(db, secret=secreto).previsualizar(
@@ -500,6 +524,29 @@ async def crear_y_vincular(
         motivo = exc.detail.get("mensaje") if isinstance(exc, HTTPException) and isinstance(exc.detail, dict) else None
         return templates.TemplateResponse(request, "_alta_vinculada.html", {
             **base, "estado": "parcial", "motivo": motivo or "no se pudo completar la revisión"})
+
+
+async def _vincular_tomo(
+    request: Request, db: AsyncSession, base: dict, *, que: str, titulo: str, formato: str,
+) -> HTMLResponse:
+    """BL-UX8 R4: la serie ya está creada; vincula el archivo sin número. Si falla, ofrece las opciones de BL-UX2."""
+    archivo, serie_id = UUID(base["archivo"]), UUID(str(base["series_id"]))
+    fichero = await db.get(File, archivo)
+    nombre = fichero.file_name if fichero is not None else ""
+    try:
+        await vincular_sin_numero(db, file_id=archivo, series_id=serie_id, que=que, titulo=titulo, formato=formato)
+        # Antes de responder: el menú pide su contador en cuanto llega la respuesta.
+        await db.commit()
+    except Exception as exc:  # noqa: BLE001 — la serie ya existe: se dice, con salidas
+        logger.warning("descubrir.crear_y_vincular_sin_vinculo", error=type(exc).__name__)
+        with contextlib.suppress(Exception):
+            await db.rollback()
+        motivo = str(exc) if isinstance(exc, SinNumeroError) else "No se pudo completar."
+        return templates.TemplateResponse(request, "_alta_vinculada.html", {
+            **base, "estado": "parcial", "motivo": motivo.rstrip("."), "clave": base["grupo"],
+            "opciones": await opciones_sin_numero(db, base["archivo"], serie_id)})
+    return templates.TemplateResponse(request, "_alta_vinculada.html", {
+        **base, "estado": "hecho", "nombre": nombre, "como": "obra entera" if que == "obra" else "tomo suelto"})
 
 
 _MOTIVOS_DE_NO_DESHACER = {

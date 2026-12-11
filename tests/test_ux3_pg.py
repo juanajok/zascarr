@@ -176,9 +176,9 @@ class TestR3:
         assert "La tradición aplicada es la que elegiste." in elegida
 
     async def test_otros_casos_siguen_con_la_pantalla_de_hoy(self, entorno):
-        ids = await archivos(entorno, "Flash - La obra completa.cbz")        # sin número
+        ids = await archivos(entorno, "Flash 01-12 (1987).cbz")        # paquete
         entorno.fuentes.resultados = [res(MetadataSource.COMIC_VINE, "9", "Flash", 1987)]
-        id_ = str(ids["Flash - La obra completa.cbz"])
+        id_ = str(ids["Flash 01-12 (1987).cbz"])
         cand = tokens_de((await buscar(id_)).text)[0]
         t = visible((await elegir(id_, cand, tradition="american")).text)
         assert BOTON_VINCULAR not in t and "Crear serie vacía" in t
