@@ -1,6 +1,6 @@
 # Especificación BL-UX10: «Por revisar» guiado
 
-**Estado:** propuesta, pendiente de aprobación del PO (D1 y D2). Código de referencia: `main` en `97033dab`.
+**Estado:** aprobada por el PO el 2026-12-11, con D1 y D2 como se proponen. Código de referencia: `main` en `97033dab`.
 Lote 3 de la [revisión UX del 2026-12-08](revision-ux-coleccionista-2026-12-08.md) (hallazgos B3, B4 y B5),
 aprobado el 2026-12-10. Reabre F3 de la [revisión de «Por revisar»](revision-ux-por-revisar-2026-11-13.md);
 F1 (una entrada principal) ya está resuelto y no se toca.
