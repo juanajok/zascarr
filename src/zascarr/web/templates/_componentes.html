@@ -112,7 +112,7 @@
 {% macro buscador_biblioteca(id, clase="") -%}
 <form method="get" action="/ui/biblioteca" role="search" class="nav-buscar{% if clase %} {{ clase }}{% endif %}">
   <label class="sr" for="{{ id }}">Buscar en tu biblioteca</label>
-  <input type="search" id="{{ id }}" name="q" maxlength="200" required placeholder="Buscar en tu biblioteca…" autocomplete="off">
+  <input type="search" id="{{ id }}" name="q" maxlength="200" required placeholder="Buscar…" autocomplete="off">
   <button type="submit" class="btn sm">Buscar</button>
 </form>
 {%- endmacro %}
