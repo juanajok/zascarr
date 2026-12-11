@@ -39,18 +39,21 @@
      hx-swap="innerHTML" aria-live="polite"></div>
 {% endif %}
 
-{% if not rows %}
-<p class="empty">Nada en la lista de deseos todavía. Busca una serie con el buscador de Deseados y pulsa «Añadir a deseados».</p>
-{% else %}
+{% if rows %}
 <p class="muted wishlist-resumen">{{ total }} deseo{{ 's' if total != 1 }}
   {% if en_descarga %}· {{ en_descarga }} en descarga{% endif %}</p>
 {% endif %}
 
-{% if rows %}
-<form class="wishlist-lote" id="form-lote" hx-post="/ui/wishlist/buscar-lote"
+<div id="busqueda-lote"{% if not rows %} hidden{% endif %}>
+<form class="wishlist-lote" id="form-lote" data-max-lote="{{ max_lote }}" hx-post="/ui/wishlist/buscar-lote"
       hx-include="#wishlist-list input[name='item_id']:checked"
       hx-target="#resultado-lote" hx-swap="innerHTML"
       hx-indicator="#buscando-lote" hx-disable="find #boton-buscar-lote">
+  <div class="wishlist-lote-controles" id="seleccion-lote" hidden>
+    <button type="button" class="btn ghost" id="marcar-lote">Marcar todos</button>
+    <button type="button" class="btn ghost" id="desmarcar-lote">Desmarcar todos</button>
+    <p class="muted" id="estado-seleccion-lote" role="status" aria-atomic="true"></p>
+  </div>
   <button type="submit" class="btn ghost" id="boton-buscar-lote">Buscar seleccionados</button>
 </form>
 <span id="buscando-lote" class="htmx-indicator caption" role="status" aria-live="polite">
@@ -62,11 +65,15 @@
 </span>
 <div id="resultado-lote" aria-live="polite"></div>
 <div id="aviso-cancelado-lote" class="wishlist-aviso-cancelado" aria-live="polite"></div>
-{% endif %}
+</div>
 
+{% if not rows %}
+<p class="empty">Nada en la lista de deseos todavía. Busca una serie con el buscador de Deseados y pulsa «Añadir a deseados».</p>
+{% endif %}
 <div class="wishlist-list" id="wishlist-list">
   {% for row in rows %}
   {% include "_fila_wishlist.html" %}
   {% endfor %}
 </div>
+<script src="/static/wishlist-tanda.js" defer></script>
 {% endblock %}
