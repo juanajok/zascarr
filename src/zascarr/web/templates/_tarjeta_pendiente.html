@@ -22,7 +22,29 @@
       {% if c.motivo %}<div class="detected motivo">{{ c.motivo }}</div>{% endif %}
     </div>
 
-    {% if c.suggestion %}
+    {#- BL-UX10 R1/R2: una sola acción a la vista; lo demás, en «Otras opciones». Fiable = por la carpeta o 70 % o
+        más (D1); `c.propuesta` lo decide el servidor. -#}
+    {% set fiable = c.propuesta != "buscar" %}
+    {% macro buscar_edicion() %}
+      {#- BL-ALTA1: abre el asistente con alcance «un archivo». BL-UX3 R1: `buscar=1` hace que la página pida la búsqueda al cargarse; el servidor no consulta nada al abrir. -#}
+      <a class="btn ghost sm buscar-edicion" href="/ui/pendientes/carpetas/asistente?clave={{ c.clave_carpeta | urlencode }}&amp;archivo={{ c.file.id }}&amp;buscar=1"
+         title="Busca la serie en las fuentes. No se crea ni se vincula nada hasta que lo confirmes.">Buscar edición en las fuentes<span class="sr">: «{{ c.file.file_name }}»</span></a>
+    {% endmacro %}
+    {% macro boton_organizar(clase, fuera) %}
+          <button type="submit" class="{{ clase }}"{% if fuera %} form="asignar-{{ c.file.id }}"{% endif %}
+                  title="Mueve el archivo a la carpeta de esta serie y le cambia el nombre. Antes verás la carpeta y el nombre final.">
+            Ver antes de organizar<span class="sr">: «{{ c.file.file_name }}»</span>
+          </button>
+    {% endmacro %}
+    {% macro boton_vincular(clase, rotulo, fuera) %}
+          <button type="submit" class="{{ clase }}"{% if fuera %} form="asignar-{{ c.file.id }}"{% endif %}
+                  title="No mueve ni renombra: solo enlaza si la publicación ya existe."
+                  hx-post="/ui/pendientes/{{ c.file.id }}/vincular"
+                  hx-include="#asignar-{{ c.file.id }}" hx-target="#card-{{ c.file.id }}" hx-swap="outerHTML">
+            {{ rotulo }}<span class="sr">: «{{ c.file.file_name }}»</span>
+          </button>
+    {% endmacro %}
+    {% macro sugerencia() %}
     {% set pct = c.suggestion.score_pct %}
     {% set nivel = "ok" if c.suggestion.por_carpeta or pct >= 90 else ("amber" if pct >= 70 else "warn") %}
     <div class="suggestion suggestion-{{ nivel }}">
@@ -39,7 +61,7 @@
       <p class="detected">Otros {{ c.suggestion.por_carpeta }} archivos de esta carpeta ya están en esta serie.</p>
       {% endif %}
 
-      <form class="assign-form" method="get"
+      <form class="assign-form" id="asignar-{{ c.file.id }}" method="get"
             action="/ui/pendientes/{{ c.file.id }}/asignar/previa"
             hx-get="/ui/pendientes/{{ c.file.id }}/asignar/previa"
             hx-target="#previa-{{ c.file.id }}" hx-swap="innerHTML"
@@ -48,25 +70,46 @@
         <label class="sr" for="n-{{ c.file.id }}">Número de «{{ c.file.file_name }}»</label>
         <input type="text" name="issue_number" placeholder="nº" required class="issue-input" size="4"
                id="n-{{ c.file.id }}" value="{{ c.suggestion.issue_number }}">
+        {% if c.propuesta == "vincular" %}
+        <div class="acciones-tarjeta">{{ boton_vincular("btn", "Vincular con esta serie", false) }}</div>
+        <p class="efecto-asignacion">No se mueve ni se renombra.</p>
+        {% elif c.propuesta == "organizar" %}
+        <div class="acciones-tarjeta">{{ boton_organizar("btn", false) }}</div>
+        <p class="efecto-asignacion">Mueve y renombra; antes verás la carpeta y el nombre final.</p>
+        {% else %}
         <div class="acciones-tarjeta">
-          <button type="submit" class="btn"
-                  title="Mueve el archivo a la carpeta de esta serie y le cambia el nombre. Antes verás la carpeta y el nombre final.">
-            Ver antes de organizar<span class="sr">: «{{ c.file.file_name }}»</span>
-          </button>
-          {% if c.puede_vincular %}
-          <button type="submit" class="btn ghost sm"
-                  title="No mueve ni renombra: solo enlaza si la publicación ya existe."
-                  hx-post="/ui/pendientes/{{ c.file.id }}/vincular"
-                  hx-include="closest form" hx-target="#card-{{ c.file.id }}" hx-swap="outerHTML">
-            Vincular en su sitio<span class="sr">: «{{ c.file.file_name }}»</span>
-          </button>
-          {% endif %}
+          {{ boton_organizar("btn ghost sm", false) }}
+          {% if c.puede_vincular %}{{ boton_vincular("btn ghost sm", "Vincular en su sitio", false) }}{% endif %}
         </div>
         <p class="efecto-asignacion">Vincular no mueve ni renombra. Organizar mueve y renombra el archivo; antes verás la carpeta y el nombre final.</p>
+        {% endif %}
       </form>
       <div id="previa-{{ c.file.id }}" class="asignar-previa" aria-live="polite"></div>
       <span id="previa-espera-{{ c.file.id }}" class="htmx-indicator caption">Preparando la previa…</span>
+    </div>
+    {% endmacro %}
 
+    {% if fiable %}
+    {{ sugerencia() }}
+    {% else %}
+    <div class="pending-propuesta">
+      {{ buscar_edicion() }}
+      <p class="efecto-asignacion">No se crea ni se vincula nada hasta que lo confirmes.</p>
+    </div>
+    {% endif %}
+
+    <details class="otras-opciones"{% if c.abrir %} open{% endif %}>
+      <summary>Otras opciones<span class="sr">: «{{ c.file.file_name }}»</span></summary>
+      {% if c.suggestion and not fiable %}
+      {{ sugerencia() }}
+      {% elif c.propuesta == "vincular" %}
+      <div class="acciones-tarjeta">{{ boton_organizar("btn ghost sm", true) }}</div>
+      <p class="efecto-asignacion">Organizar mueve y renombra el archivo; antes verás la carpeta y el nombre final.</p>
+      {% elif c.propuesta == "organizar" and c.puede_vincular %}
+      <div class="acciones-tarjeta">{{ boton_vincular("btn ghost sm", "Vincular en su sitio", true) }}</div>
+      <p class="efecto-asignacion">Vincular no mueve ni renombra.</p>
+      {% endif %}
+      {% if c.suggestion %}
       <details class="guardar-especial">
         <summary>Guardar como especial (sin número)<span class="sr">: «{{ c.file.file_name }}»</span></summary>
         <form method="post" action="/ui/pendientes/{{ c.file.id }}/especial"
@@ -94,9 +137,7 @@
           <button type="submit" class="btn ghost sm">Guardar especial<span class="sr">: «{{ c.file.file_name }}»</span></button>
         </form>
       </details>
-    </div>
-    {% endif %}
-
+      {% endif %}
     <details class="guardar-one-shot">
       <summary>Es un tomo único / novela gráfica / one-shot<span class="sr">: «{{ c.file.file_name }}»</span></summary>
       <form method="post" action="/ui/pendientes/{{ c.file.id }}/one-shot"
@@ -128,12 +169,8 @@
       </form>
     </details>
 
-    <div class="pending-pie">
-      {#- BL-ALTA1: siempre, tenga o no sugerencia local. Abre el asistente con alcance «un archivo». BL-UX3 R1: `buscar=1` hace que la página pida la búsqueda al cargarse; el servidor no consulta nada al abrir. -#}
-      <a class="btn ghost sm buscar-edicion" href="/ui/pendientes/carpetas/asistente?clave={{ c.clave_carpeta | urlencode }}&amp;archivo={{ c.file.id }}&amp;buscar=1"
-         title="Busca la serie en las fuentes. No se crea ni se vincula nada hasta que lo confirmes.">Buscar edición en las fuentes<span class="sr">: «{{ c.file.file_name }}»</span></a>
-      <details class="elegir-otra-serie">
-        <summary>Elegir otra serie<span class="sr">: «{{ c.file.file_name }}»</span></summary>
+      <div class="elegir-otra-serie">
+        <p class="rotulo-opcion">Elegir otra serie</p>
         <label class="sr" for="q-{{ c.file.id }}">Serie de «{{ c.file.file_name }}»</label>
         <input type="search" class="series-search" placeholder="Buscar serie…"
                name="q" id="q-{{ c.file.id }}"
@@ -147,7 +184,11 @@
                  hx-target="#resultados-{{ c.file.id }}" hx-swap="innerHTML">
           Mostrar también tomos únicos</label>
         <div id="resultados-{{ c.file.id }}" class="series-results"></div>
-      </details>
+      </div>
+      {% if fiable %}{{ buscar_edicion() }}{% endif %}
+    </details>
+
+    <div class="pending-pie">
       <div id="ignorar-{{ c.file.id }}" class="ignorar-zona">{% set f = c.file %}{% include "_ignorar_boton.html" %}</div>
     </div>
   </div>

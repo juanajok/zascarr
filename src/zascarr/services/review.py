@@ -80,29 +80,49 @@ POR_PAGINA = 50
 #: se alcanza.
 SIN_FECHA = datetime(1970, 1, 1, tzinfo=UTC)
 _MOMENTO = func.coalesce(File.imported_at, literal(SIN_FECHA, DateTime(timezone=True)))
-#: Un cursor es `imported_at|id` y cabe de sobra; más es un parámetro manipulado.
+#: BL-UX10 (D1): a partir de aquí la sugerencia guardada es «fiable»: va primero en la cola y la
+#: tarjeta propone usarla.
+UMBRAL_FIABLE = 0.70
+_GRUPO = case((File.metadata_["candidates"][0]["score"].as_float() >= UMBRAL_FIABLE, 1), else_=0)
+
+
+def sugerencia_fiable(archivo: File) -> bool:
+    """Lo mismo que `_GRUPO`, en Python."""
+    candidatos = (archivo.metadata_ or {}).get("candidates") or []
+    return bool(candidatos) and (candidatos[0].get("score") or 0) >= UMBRAL_FIABLE
+
+
+#: Un cursor es `[grupo|]imported_at|id` y cabe de sobra; más es un parámetro manipulado.
 MAX_CLAVE = 100
 
 
 @dataclass(frozen=True)
 class ClavePendiente:
-    """La posición de un pendiente en la lista: `(imported_at, id)`. Es la CLAVE del cursor."""
+    """La posición de un pendiente en una lista: es la CLAVE del cursor.
+
+    Sueltos: `(imported_at, id)`. «Por revisar» (BL-UX10) añade delante el `grupo` (1 = con
+    sugerencia fiable), porque es lo primero por lo que ordena."""
     imported_at: datetime
     id: UUID
+    grupo: int | None = None
 
     def a_texto(self) -> str:
-        return f"{self.imported_at.isoformat()}|{self.id}"
+        prefijo = "" if self.grupo is None else f"{self.grupo}|"
+        return f"{prefijo}{self.imported_at.isoformat()}|{self.id}"
 
     @staticmethod
     def de(archivo: File) -> ClavePendiente:
-        return ClavePendiente(archivo.imported_at or SIN_FECHA, archivo.id)
+        return ClavePendiente(archivo.imported_at or SIN_FECHA, archivo.id,
+                              int(sugerencia_fiable(archivo)))
 
     @staticmethod
     def desde_texto(texto: str | None) -> ClavePendiente | None:
         """None si no tiene la forma exacta. Se lee con desconfianza: viene de la URL."""
-        if not texto or len(texto) > MAX_CLAVE or texto.count("|") != 1:
+        if not texto or len(texto) > MAX_CLAVE or texto.count("|") not in (1, 2):
             return None
-        ts, _, ident = texto.partition("|")
+        *grupo, ts, ident = texto.split("|")
+        if grupo and grupo[0] not in ("0", "1"):
+            return None
         try:
             momento = datetime.fromisoformat(ts)
             ident_uuid = UUID(ident)
@@ -110,7 +130,7 @@ class ClavePendiente:
             return None
         if momento.tzinfo is None:
             return None
-        return ClavePendiente(momento, ident_uuid)
+        return ClavePendiente(momento, ident_uuid, int(grupo[0]) if grupo else None)
 
 
 @dataclass
@@ -185,13 +205,15 @@ class ReviewService:
     @staticmethod
     def _ref(c: ClavePendiente):
         """La clave como valor tipado para comparar con `(imported_at, id)`."""
-        return tuple_(literal(c.imported_at, DateTime(timezone=True)), literal(c.id, File.id.type))
+        return tuple_(literal(c.grupo or 0),
+                      literal(c.imported_at, DateTime(timezone=True)), literal(c.id, File.id.type))
 
     async def pagina_de_pendientes(
         self, *, despues: ClavePendiente | None = None, antes: ClavePendiente | None = None,
         limite: int = POR_PAGINA, solo_sugerencia: bool = False,
     ) -> PaginaPendientes:
-        """Una página de la cola, por CURSOR sobre `(imported_at DESC, id DESC)` (U12).
+        """Una página de la cola, por CURSOR sobre `(grupo DESC, imported_at DESC, id DESC)` (U12, BL-UX10:
+        primero lo que tiene sugerencia fiable).
 
         La cola SE VACÍA: asignar o ignorar una tarjeta la saca del conjunto. Con un
         desplazamiento (`OFFSET`) calculado antes de resolver, «Siguiente» omitiría
@@ -205,7 +227,7 @@ class ReviewService:
 
         Presupuesto: una consulta de lista y dos `COUNT` (el total y la posición del
         primero mostrado), sin `OFFSET`."""
-        clave = tuple_(_MOMENTO, File.id)
+        clave = tuple_(_GRUPO, _MOMENTO, File.id)
         total = await self.count_pending(solo_sugerencia=solo_sugerencia)
         filas: list[File] = []
         if antes is not None or despues is not None:
@@ -213,17 +235,17 @@ class ReviewService:
                 *self._condiciones_pendientes(solo_sugerencia=solo_sugerencia))
             if antes is not None:
                 consulta = (consulta.where(clave > self._ref(antes))
-                            .order_by(_MOMENTO.asc(), File.id.asc()).limit(limite))
+                            .order_by(_GRUPO.asc(), _MOMENTO.asc(), File.id.asc()).limit(limite))
                 filas = list(reversed(list((await self.db.execute(consulta)).scalars().all())))
             else:
                 consulta = (consulta.where(clave < self._ref(despues))
-                            .order_by(_MOMENTO.desc(), File.id.desc()).limit(limite))
+                            .order_by(_GRUPO.desc(), _MOMENTO.desc(), File.id.desc()).limit(limite))
                 filas = list((await self.db.execute(consulta)).scalars().all())
         if not filas:                       # sin cursor, o un cursor que ya no lleva a nada
             filas = list((await self.db.execute(
                 select(File).where(
                     *self._condiciones_pendientes(solo_sugerencia=solo_sugerencia))
-                .order_by(_MOMENTO.desc(), File.id.desc()).limit(limite)
+                .order_by(_GRUPO.desc(), _MOMENTO.desc(), File.id.desc()).limit(limite)
             )).scalars().all())
         if not filas:
             return PaginaPendientes([], total, 0, 0, False, False)
@@ -239,14 +261,14 @@ class ReviewService:
         return (await self.db.execute(
             select(func.count()).select_from(File)
             .where(*self._condiciones_pendientes(solo_sugerencia=solo_sugerencia),
-                   tuple_(_MOMENTO, File.id) > self._ref(c))
+                   tuple_(_GRUPO, _MOMENTO, File.id) > self._ref(c))
         )).scalar_one()
 
     async def contar_entre(self, primero: ClavePendiente, ultimo: ClavePendiente, *,
                            solo_sugerencia: bool = False) -> int:
         """Cuántos pendientes hay hoy entre dos claves, ambas incluidas: lo que queda de
         una página que ya se mostró."""
-        clave = tuple_(_MOMENTO, File.id)
+        clave = tuple_(_GRUPO, _MOMENTO, File.id)
         return (await self.db.execute(
             select(func.count()).select_from(File)
             .where(*self._condiciones_pendientes(solo_sugerencia=solo_sugerencia),

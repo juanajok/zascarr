@@ -734,7 +734,11 @@ button.primary,
 .pend-opciones { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-2) 0; }
 .pend-opciones .caption { margin: 0; }
 .pend-opciones [aria-current="true"] { background: var(--yellow); color: var(--on-yellow); border-color: var(--ink); }
-.pending-pie .elegir-otra-serie { flex: 1 1 16rem; }
+/* BL-UX10: lo no propuesto, plegado. */
+.otras-opciones > :not(summary) { margin-top: var(--space-2); }
+.otras-opciones summary, .pend-mas summary { cursor: pointer; font-weight: 700; }
+.rotulo-opcion { margin: 0 0 var(--space-1); font-weight: 700; }
+.pending-propuesta .btn { justify-content: center; }
 .pending-pie .ignorar-zona { margin-left: auto; }
 /* #1123: con la confirmación abierta, la zona ocupa la fila entera para que el texto respire. */
 .pending-pie .ignorar-zona:has(.ignorar-confirmar) { flex: 1 1 100%; margin-left: 0; }

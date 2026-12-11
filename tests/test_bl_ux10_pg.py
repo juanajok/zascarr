@@ -22,7 +22,7 @@ from tests.test_vinculacion_previa_pg import (  # noqa: F401  (fixtures y ayudas
     serie_de_prueba,
     url_bd,
 )
-from zascarr.models import File, Issue, IssueFormat
+from zascarr.models import File, FileFormat, Issue, IssueFormat
 
 URL = os.environ.get("TEST_DATABASE_URL")
 pytestmark = [
@@ -48,13 +48,14 @@ async def pendiente(entorno, nombre: str, *, serie: UUID | None = None, score: f
 
 
 async def publicacion(entorno, serie: UUID, numero: str, formato=IssueFormat.SINGLE_ISSUE,
-                      *, ocupada: bool = False) -> UUID:
+                      *, ocupada: bool = False, volumen: int = 1) -> UUID:
     iid = uuid4()
     async with entorno.banco.fabrica() as s:
-        s.add(Issue(id=iid, series_id=serie, issue_number=numero, format=formato))
+        s.add(Issue(id=iid, series_id=serie, issue_number=numero, format=formato, volume=volumen))
         if ocupada:
             await s.flush()
-            s.add(File(id=uuid4(), file_path=f"/otra/{iid}.cbz", file_name=f"{iid}.cbz", issue_id=iid))
+            s.add(File(id=uuid4(), file_path=f"/otra/{iid}.cbz", file_name=f"{iid}.cbz",
+                       file_format=FileFormat.CBZ, issue_id=iid))
         await s.commit()
     return iid
 
@@ -113,7 +114,7 @@ async def test_fiable_sin_vinculo_posible_propone_organizar(entorno, caso):
         await publicacion(entorno, serie, "1", IssueFormat.OMNIBUS)
     elif caso == "ambigua":
         await publicacion(entorno, serie, "1")
-        await publicacion(entorno, serie, "1", IssueFormat.TRADE_PAPERBACK)
+        await publicacion(entorno, serie, "1", IssueFormat.TRADE_PAPERBACK, volumen=2)
     elif caso == "unsorted":
         await publicacion(entorno, serie, "1")
     fid = await pendiente(entorno, "Flash 1.cbz", serie=serie, carpeta=carpeta)

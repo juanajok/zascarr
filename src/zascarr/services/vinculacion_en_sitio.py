@@ -27,6 +27,29 @@ class ResultadoVinculo:
     texto: str = ""
 
 
+async def vinculables(
+    db: AsyncSession, pedidos: dict[UUID, tuple[UUID, str, IssueFormat]],
+) -> set[UUID]:
+    """BL-UX10: de `archivo → (serie, número, formato)`, cuáles podría vincular hoy
+    `vincular_en_sitio`: un único número así en la serie, del mismo formato y sin otro archivo.
+
+    Una consulta para toda la página. Es solo para proponer; al confirmar se vuelve a comprobar."""
+    if not pedidos:
+        return set()
+    ocupado = sa.exists().where(File.issue_id == Issue.id)
+    filas = (await db.execute(
+        sa.select(Issue.series_id, func.lower(Issue.issue_number), Issue.format, ocupado)
+        .where(Issue.series_id.in_({s for s, _, _ in pedidos.values()}),
+               func.lower(Issue.issue_number).in_({n.lower() for _, n, _ in pedidos.values()})))
+    ).all()
+    publicaciones: dict[tuple[UUID, str], list[tuple]] = {}
+    for serie, numero, formato, tomado in filas:
+        publicaciones.setdefault((serie, numero), []).append(
+            (formato or IssueFormat.SINGLE_ISSUE, tomado))
+    return {archivo for archivo, (serie, numero, formato) in pedidos.items()
+            if publicaciones.get((serie, numero.lower())) == [(formato, False)]}
+
+
 async def vincular_en_sitio(
     db: AsyncSession, file_id: UUID, series_id: UUID, issue_number: str,
 ) -> ResultadoVinculo:

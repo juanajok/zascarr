@@ -68,7 +68,7 @@ def cola_de(files: list, hermanos: list | None = None) -> list:
     if not files:
         return [FakeExecResult(0), FakeExecResult([])]
     return [FakeExecResult(len(files)), FakeExecResult(files), FakeExecResult(0),
-            FakeExecResult(hermanos or [])]
+            FakeExecResult(hermanos or []), FakeExecResult([])]      # BL-UX10: vinculables
 
 
 class FakeSession:
