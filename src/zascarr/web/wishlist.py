@@ -139,6 +139,7 @@ async def index(
                 safe=""),
             "series_list": series_list,
             "rows": rows,
+            "max_lote": MAX_LOTE,
             "total": len(rows),
             "en_descarga": en_descarga,
             "aviso_legal_pendiente": aviso_legal_pendiente,
