@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 import asyncio
 import json
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
@@ -682,3 +683,23 @@ async def test_p6b_el_volumen_de_la_carpeta_tambien_descarta():
 def test_p5c_el_aviso_de_ajustes_dice_lo_que_puede_salir_de_la_carpeta():
     aviso = (RAIZ / "src/zascarr/web/templates/_ajustes_ia_aviso.html").read_text()
     assert "De la carpeta solo pueden salir un número de volumen y un año." in aviso
+
+
+async def test_p11_la_foto_de_g0b_y_la_entrada_directa_dan_el_mismo_mensaje():
+    from zascarr.services.ia_mensaje import entrada_desde_foto
+
+    nombre, carpeta = "Superman #01.cbr", "Superman Vol. 3 (2011)"
+    directa = replace(_entrada(tarea="elegir_edicion", nombre=nombre, titulo="Superman", numero="01"),
+                      carpeta=carpeta)
+    foto = entrada_desde_foto({"nombre": nombre, "carpeta": carpeta, "titulo": "Superman",
+                               "numero_nombre": "01", "anio": None, "volumen": None, "catalogo": []},
+                              "elegir_edicion")
+    pendientes = []
+    for entrada in (directa, foto):
+        proveedor = _Proveedor()
+        await _investigar(entrada, _contexto(
+            fuentes=("comic_vine",), llamar=proveedor,
+            buscar=_Fuentes(por_defecto=("ok", [_ficha("comic_vine", 200, "Superman"), _ficha("comic_vine", 300, "Superman")]))))
+        pendientes.append(proveedor.datos()["pendiente"])
+    assert pendientes[0] == pendientes[1]
+    assert (pendientes[0]["volumen"], pendientes[0]["anio"]) == (3, 2011)
