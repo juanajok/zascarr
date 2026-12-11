@@ -42,13 +42,15 @@ cambiar el botón, la búsqueda en fuentes, los topes o el razonamiento.
 
 Función pura en `core/`, `pistas_de_carpeta(carpeta, nombre, analisis) -> (volumen, anio)`.
 
-- Solo se mira la **carpeta inmediata** (`EntradaInvestigacion.carpeta`), nunca otra superior.
+- Solo se mira la **carpeta inmediata** (`EntradaInvestigacion.carpeta`), nunca otra superior: a
+  `volumen_para_la_guarda` se le pasa `Path(carpeta) / nombre`, nunca la ruta completa (SecOps, a).
+- Solo si la carpeta pasa `carpeta_utilizable` (sin rutas ni valores de la instalación; SecOps, b).
 - Solo si **la carpeta habla de la serie del archivo** (`core/volumen.habla_de(carpeta, analisis.titulo)`).
   Una carpeta de orden de lectura (`Flash (1987)` con un tebeo de Justice Society) no da nada.
 - **Volumen:** el del nombre si lo hay; si no, el de la carpeta con `volumen_para_la_guarda` (reconoce
   «Vol» y «v», no «Tomo»; un año no es un volumen).
 - **Año:** el del nombre si lo hay; si no, el único año de cuatro cifras **entre paréntesis** de la carpeta,
-  entre 1900 y 2099. Si hay dos o más distintos, ninguno.
+  entre 1900 y 2099 (el mismo rango que dice el ADR; SecOps, c). Si hay dos o más distintos, ninguno.
 - El resultado alimenta **solo** `pendiente.volumen`, `pendiente.anio` y el descarte de §3.2. No cambia
   `Analisis`, la búsqueda en fuentes ni el botón.
 - El nombre de la carpeta sigue sin salir, ni entero ni en parte.
@@ -94,7 +96,9 @@ efecto limitado.
 | P2 | Carpeta que no habla de la serie → ni volumen ni año |
 | P3 | Dos años distintos en la carpeta → sin año; «Tomo 2» → sin volumen; `v2016` → sin volumen |
 | P4 | El volumen y el año del nombre mandan sobre los de la carpeta |
-| P5 | El mensaje no contiene el nombre de la carpeta ni ningún fragmento de él que no estuviera ya en el nombre del archivo |
+| P5 | El mensaje no contiene ninguna palabra de la carpeta que no estuviera ya en el nombre del archivo, y `pendiente` solo lleva las claves previstas (SecOps, e) |
+| P5b | Con «Vol» solo en una carpeta superior, o en una carpeta que no pasa `carpeta_utilizable`, no se deriva nada |
+| P5c | El aviso de Ajustes dice que el volumen y el año pueden salir de la carpeta (SecOps, d) |
 | P6 | Serie de volumen 1 y archivo `Vol2` → la serie no va en el mensaje, ni la ficha con su identificador |
 | P7 | Sin volumen en el archivo o en la candidata → no se descarta |
 | P8 | `sin_modelo` no devuelve una candidata descartada |

@@ -61,11 +61,12 @@ La especificación del agente enumera estos campos con su tipo y su tope, y una 
 
 ### 3.3 Enmienda del 2026-12-11: volumen y año de la carpeta (BL-IA05, C3)
 
-**Estado: aprobada por el PO; pendiente del dictamen de SecOps sobre su SHA final. Sin programar.**
+**Estado: aprobada por el PO; SecOps dictaminó `76a5d61c` apto con condiciones (a–e, en BL-IA05) el 2026-12-11.**
+El código lleva su propio dictamen.
 
 Cambia el punto 2 de §3.2 y, solo para estos dos valores, la exclusión de la carpeta:
 
-- `volumen` (0–999) y `anio` (1800–2100) del pendiente pueden derivarse de la **carpeta inmediata** cuando el
+- `volumen` (0–999) y `anio` (1900–2099) del pendiente pueden derivarse de la **carpeta inmediata** cuando el
   nombre del archivo no los trae **y la carpeta habla de la serie del archivo** (BL-IA05 §3.1).
 - Salen **solo esos dos enteros**. El nombre de la carpeta, o cualquier fragmento suyo, sigue sin salir, y
   las consultas derivadas de la carpeta siguen sin mostrarse al proveedor.
