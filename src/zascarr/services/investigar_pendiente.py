@@ -313,6 +313,7 @@ class _Recorrido:
     pares: int = 0
     ids_descartados: set[str] = field(default_factory=set)       # de series descartadas
     series_descartadas: int = 0
+    motivo_fin: str | None = None
 
     # -- Descarte local (BL-IA05 C2) --
 
@@ -452,6 +453,7 @@ class _Recorrido:
         self._contar(estimacion)
         for ref in mensaje.enviadas:
             self.referencias[ref] = mensaje.referencias[ref]
+        self.motivo_fin = getattr(respuesta, "motivo_fin", None)
         return mensaje, _leer_salida(respuesta.texto)
 
     def _estado_de_parada(self) -> Estado:
@@ -546,7 +548,8 @@ class _Recorrido:
                 if isinstance(salida, _Consultas):
                     return self.resultado("abstencion", "presupuesto_agotado")
             if salida is None:
-                return self.resultado("abstencion", "salida_no_valida")
+                return self.resultado("abstencion", "salida_cortada" if self.motivo_fin == "length"
+                                      else "salida_no_valida")
             if isinstance(salida, _Abstencion):
                 return self.resultado("abstencion", "modelo_se_abstiene", texto=salida.explicacion)
             return self.propuesta(mensaje, salida)

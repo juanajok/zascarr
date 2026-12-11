@@ -323,6 +323,7 @@ Una ficha recuperada pero **recortada** por el tope de 32 KiB no se envió, y ci
 |---|---|
 | `modelo_se_abstiene` | El modelo devuelve una abstención |
 | `salida_no_valida` | La salida no cumple el esquema (§6.2) |
+| `salida_cortada` | La salida no cumple el esquema y el proveedor la cortó por el límite de tokens (`finish_reason` = `length`; BL-IA06 §3.3) |
 | `cita_no_enviada` | La propuesta cita algo que no estaba en el mensaje (§6.3) |
 | `presupuesto_agotado` | El modelo pide más consultas en la segunda llamada |
 | `tiempo_agotado` | Vence el plazo de 120 s |

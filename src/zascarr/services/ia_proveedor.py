@@ -73,6 +73,10 @@ class RespuestaModelo:
     texto: str
     tokens_entrada: int | None
     tokens_salida: int | None
+    # BL-IA06 C2: solo para el registro local; nunca salen del proceso ni cambian lo que se envía.
+    motivo_fin: str | None = None
+    tokens_razonamiento: int | None = None
+    caracteres_contenido: int | None = None
 
 
 def analizar_direccion(url: str) -> Direccion:
@@ -153,18 +157,31 @@ def _tokens(valor: Any) -> int | None:
     return valor if type(valor) is int and valor >= 0 else None
 
 
+_MOTIVOS_FIN = frozenset({"stop", "length", "content_filter", "tool_calls",
+                          "insufficient_system_resource"})
+
+
 def _leer_respuesta(cuerpo: bytes) -> RespuestaModelo:
     try:
         datos = json.loads(cuerpo)
-        texto = datos["choices"][0]["message"]["content"]
+        eleccion = datos["choices"][0]
+        texto = eleccion["message"]["content"]
     except (ValueError, KeyError, IndexError, TypeError):
         raise ErrorProveedor("respuesta_no_valida") from None
+    fin = eleccion.get("finish_reason") if isinstance(eleccion, dict) else None
+    fin = fin if isinstance(fin, str) and fin in _MOTIVOS_FIN else None
+    if texto is None and fin == "length":
+        texto = ""          # un corte por límite de tokens puede llegar sin contenido (BL-IA06 C3)
     if not isinstance(texto, str):
         raise ErrorProveedor("respuesta_no_valida")
     uso = datos.get("usage") if isinstance(datos, dict) else None
     uso = uso if isinstance(uso, dict) else {}
+    detalle = uso.get("completion_tokens_details")
+    detalle = detalle if isinstance(detalle, dict) else {}
     return RespuestaModelo(texto, _tokens(uso.get("prompt_tokens")),
-                           _tokens(uso.get("completion_tokens")))
+                           _tokens(uso.get("completion_tokens")), motivo_fin=fin,
+                           tokens_razonamiento=_tokens(detalle.get("reasoning_tokens")),
+                           caracteres_contenido=len(texto))
 
 
 async def _pedir(cliente: httpx.AsyncClient, direccion: Direccion, ip: str, clave: str,
@@ -275,5 +292,8 @@ async def llamar(cuerpo: bytes, *, settings: Any, resolutor: Resolutor | None = 
             duracion_ms=int((time.monotonic() - inicio) * 1000),
             tokens_entrada=respuesta.tokens_entrada if respuesta else None,
             tokens_salida=respuesta.tokens_salida if respuesta else None,
+            motivo_fin=respuesta.motivo_fin if respuesta else None,
+            tokens_razonamiento=respuesta.tokens_razonamiento if respuesta else None,
+            caracteres_contenido=respuesta.caracteres_contenido if respuesta else None,
             resultado=resultado,
         )
