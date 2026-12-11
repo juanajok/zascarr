@@ -400,3 +400,20 @@ def test_codigo_del_saneado_sin_caracteres_invisibles_literales():
                              if unicodedata.category(c) in {"Cf", "Zl", "Zp"}
                              or (unicodedata.category(c) == "Cc" and c not in "\n")})
         assert not invisibles, (nombre, invisibles)
+
+
+# --- BL-IA05 C1: las instrucciones ----------------------------------------------------------------
+
+
+def test_p10_las_instrucciones_llevan_las_reglas_de_bl_ia05():
+    from zascarr.services import ia_mensaje as m
+
+    assert m.VERSION_PROMPT == "2"
+    for regla in (
+        "Una traducción publicada es una edición distinta de la original.",
+        "Una traducción hecha por aficionados no es una edición publicada: corresponde a la edición original.",
+        "no propongas una referencia que los contradiga",
+        "abstente",
+        "Una abstención es preferible a una propuesta dudosa.",
+    ):
+        assert regla in m.PROMPT_SISTEMA
