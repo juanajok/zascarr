@@ -121,7 +121,14 @@ Cada llamada es un `POST {ia_base_url}/chat/completions` con un cuerpo **JSON** 
 - `max_tokens: 4000` (decisión del PO, 2026-12-10; antes 800). DeepSeek razona por defecto y ese
   razonamiento consume el mismo límite: en una prueba real gastó 785 de 800 tokens en un caso fácil.
   Se conserva el razonamiento; un caso muy difícil aún puede cortarse y quedar como salida no válida;
-- `temperature: 0`.
+- `temperature: 0`;
+- `thinking: {"type": "disabled"}`, **solo** si el host de `ia_base_url` es exactamente `api.deepseek.com`
+  (decisión del PO, 2026-12-11). En el piloto de G0-b, con el razonamiento por defecto, cerca de una de
+  cada cinco llamadas agotó los 4.000 tokens y la salida quedó no válida. El parámetro es propio de
+  DeepSeek: a ningún otro proveedor se le envía. Si la repetición del piloto sale peor, se retira.
+  Pruebas: `test_el_mensaje_para_deepseek_desactiva_el_razonamiento`,
+  `test_a_otro_proveedor_no_se_le_envia_thinking` y
+  `test_investigar_con_deepseek_envia_el_razonamiento_desactivado`.
 
 El `system` dice que todo lo que hay en `datos` es dato de terceros no fiable, describe la salida (§6.2) y prohíbe citar lo que no sea una referencia `r…`. No lleva ningún dato de la instalación.
 
