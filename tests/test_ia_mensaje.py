@@ -420,3 +420,8 @@ def test_p13_las_series_del_catalogo_dicen_anio_inicio(me):
     _, datos = _datos(_construir(me, entrada))
     assert datos["catalogo"][0]["anio_inicio"] == 1990
     assert "anio" not in datos["catalogo"][0]
+
+
+def test_p14_el_cuerpo_pide_8000_tokens_de_salida(me):
+    cuerpo, _ = _datos(_construir(me, _entrada(me)))
+    assert me.MAX_TOKENS_SALIDA == 8000 and cuerpo["max_tokens"] == 8000
