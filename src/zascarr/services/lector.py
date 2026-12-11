@@ -562,6 +562,9 @@ class CandidatoDeLectura:
     pagina: int
     file_id_progreso: str | None
     ultima_lectura: datetime | None
+    #: BL-UX9: para saber si está en la última página de verdad.
+    total_paginas: int | None = None
+    origen_total: str | None = None
 
 
 @dataclass(frozen=True)
@@ -582,6 +585,20 @@ def _clave_de_orden(c: CandidatoDeLectura) -> tuple:
     return (c.orden is None, c.orden if c.orden is not None else 0.0, c.numero or "")
 
 
+def terminado_para_seguir(estado: ReadingStatus | None, pagina: int | None,
+                          total: int | None, origen_total: str | None) -> bool:
+    """BL-UX9 (R1): ¿se ofrece ya el siguiente en vez de este número? Función pura.
+
+    «Leído», o «En lectura» en la última página de un total contado por el lector. Un total de una
+    fuente o de ComicInfo puede no coincidir con el archivo y escondería un tebeo a medias.
+    No marca nada: el estado guardado no cambia (D-LEC-2).
+    """
+    if estado is ReadingStatus.COMPLETED:
+        return True
+    return bool(estado is ReadingStatus.READING and origen_total == "lector"
+                and total and pagina and pagina >= total)
+
+
 def elegir_destino_de_serie(candidatos: list[CandidatoDeLectura]) -> DestinoDeSerie | None:
     """Regla única del botón de lectura de la serie. Función pura.
 
@@ -595,14 +612,17 @@ def elegir_destino_de_serie(candidatos: list[CandidatoDeLectura]) -> DestinoDeSe
     if not candidatos:
         return None
     ordenados = sorted(candidatos, key=_clave_de_orden)
-    retomables = [c for c in ordenados if c.estado == ReadingStatus.READING and c.pagina > 0]
+    terminados = {c.issue_id for c in ordenados if terminado_para_seguir(
+        c.estado, c.pagina, c.total_paginas, c.origen_total)}
+    retomables = [c for c in ordenados if c.estado == ReadingStatus.READING and c.pagina > 0
+                  and c.issue_id not in terminados]
     if retomables:
         elegido = max(retomables, key=lambda c: c.ultima_lectura
                       or datetime.min.replace(tzinfo=UTC))
         tipo = CONTINUAR
     else:
         sin_terminar = [c for c in ordenados
-                        if c.estado not in (ReadingStatus.COMPLETED, ReadingStatus.DROPPED)]
+                        if c.issue_id not in terminados and c.estado != ReadingStatus.DROPPED]
         elegido, tipo = (sin_terminar[0], LEER) if sin_terminar else (ordenados[0], RELEER)
     # BL-UX4: la misma regla de archivo que «Continuar leyendo» del Inicio y del Escaparate.
     destino = destino_de_numero(elegido.archivos, elegido.file_id_progreso, elegido.preferido)
@@ -642,7 +662,9 @@ async def destino_de_lectura_de_serie(db: AsyncSession, series_id: UUID) -> Dest
             estado=p.status if p is not None else ReadingStatus.UNREAD,
             pagina=p.current_page if p is not None and p.current_page else 0,
             file_id_progreso=str(p.file_id) if p is not None and p.file_id else None,
-            ultima_lectura=p.last_read_at if p is not None else None))
+            ultima_lectura=p.last_read_at if p is not None else None,
+            total_paginas=issue.page_count,
+            origen_total=(issue.metadata_ or {}).get("page_count_origen")))
     return elegir_destino_de_serie(candidatos)
 
 

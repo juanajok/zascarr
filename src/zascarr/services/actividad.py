@@ -27,6 +27,7 @@ from zascarr.models import (
     SeriesRecentView,
     series_genres,
 )
+from zascarr.services.lector import terminado_para_seguir
 
 _NUMERO_SECUENCIAL = re.compile(r"^\d+(?:[.,]\d+)?$")
 
@@ -79,7 +80,9 @@ def _es_secuencial(numero: str | None) -> bool:
 
 
 async def continuar_leyendo(db: AsyncSession, limite: int = 6) -> list[ContinuarLeyendo]:
-    """Números en curso o el siguiente tras el último leído, con archivo local.
+    """Números en curso o el siguiente tras el último terminado, con archivo local.
+
+    «Terminado» según `terminado_para_seguir` (BL-UX9). La usan el Escaparate y el Inicio.
 
     Primero acota las series con actividad por `MAX(last_read_at)` (CTE) y solo
     carga los números de esas series; el anual/especial se acepta como
@@ -91,11 +94,13 @@ async def continuar_leyendo(db: AsyncSession, limite: int = 6) -> list[Continuar
                   .where(ReadingProgress.status.in_(
                       [ReadingStatus.READING, ReadingStatus.COMPLETED]))
                   .group_by(Issue.series_id)
-                  .order_by(func.max(ReadingProgress.last_read_at).desc())
-                  .limit(max(limite * 4, limite)).subquery())
+                  .order_by(func.max(ReadingProgress.last_read_at).desc().nulls_last())
+                  # Margen: las series sin siguiente número ya no ocupan tarjeta.
+                  .limit(limite * 10).subquery())
     filas = (await db.execute(
         select(Issue.series_id, Series.title, Issue.id, Issue.issue_number,
                Issue.title.label("issue_title"), Issue.sort_order, Issue.page_count,
+               Issue.metadata_.label("metadata_"),
                ReadingProgress.status, ReadingProgress.current_page,
                series_act.c.actividad)
         .join(Series, Series.id == Issue.series_id)
@@ -103,7 +108,8 @@ async def continuar_leyendo(db: AsyncSession, limite: int = 6) -> list[Continuar
         .outerjoin(ReadingProgress, ReadingProgress.issue_id == Issue.id)
         .where(Issue.id.in_(select(File.issue_id).where(
             File.issue_id.is_not(None), File.is_missing.is_(False))))
-        .order_by(series_act.c.actividad.desc(), Issue.sort_order.asc().nulls_last(),
+        .order_by(series_act.c.actividad.desc().nulls_last(),
+                  Issue.sort_order.asc().nulls_last(),
                   Issue.issue_number)
         .limit(max(limite * 120, 240))
     )).all()
@@ -114,16 +120,21 @@ async def continuar_leyendo(db: AsyncSession, limite: int = 6) -> list[Continuar
         por_serie.setdefault(sid, []).append(fila)
         actividad[sid] = fila.actividad
     resultado: list[ContinuarLeyendo] = []
-    for serie_id in sorted(por_serie, key=lambda x: actividad[x], reverse=True):
+    # Una serie sin fecha de lectura (datos antiguos) va al final.
+    for serie_id in sorted(por_serie, reverse=True, key=lambda x: (
+            actividad[x] is not None, actividad[x] or 0)):
         issues = por_serie[serie_id]
         issues.sort(key=lambda f: (f.sort_order is None, f.sort_order or 0.0,
                                    natural_key(f.issue_number or "")))
-        elegido = next((f for f in issues if f.status is ReadingStatus.READING), None)
+        terminados = [i for i, f in enumerate(issues) if terminado_para_seguir(
+            f.status, f.current_page, f.page_count,
+            (f.metadata_ or {}).get("page_count_origen"))]
+        elegido = next((f for i, f in enumerate(issues)
+                        if f.status is ReadingStatus.READING and i not in terminados), None)
         if elegido is None:
-            leidos = [i for i, f in enumerate(issues) if f.status is ReadingStatus.COMPLETED]
-            if not leidos:
+            if not terminados:
                 continue
-            candidatos = issues[leidos[-1] + 1:]
+            candidatos = issues[terminados[-1] + 1:]
             elegido = next((f for f in candidatos if _es_secuencial(f.issue_number)), None)
             if elegido is None and candidatos:
                 elegido = candidatos[0]
