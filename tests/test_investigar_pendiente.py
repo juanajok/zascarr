@@ -619,3 +619,66 @@ async def test_p9_el_modelo_no_puede_proponer_una_descartada():
                             "explicacion": "x"})
     r = await _investigar(_vol2([otra]), _contexto(llamar=proveedor))
     assert r.edicion is None and r.motivo == "cita_no_enviada"
+
+
+# --- BL-IA05 C3: volumen y año de la carpeta inmediata --------------------------------------------
+
+
+async def _pendiente_enviado(carpeta, nombre="Superman #01.cbr", titulo="Superman", **kw):
+    proveedor = _Proveedor()
+    await _investigar(_entrada(tarea="elegir_edicion", nombre=nombre, carpeta=carpeta, titulo=titulo,
+                               numero="1", **kw), _contexto(llamar=proveedor))
+    return proveedor.datos()["pendiente"]
+
+
+async def test_p1_el_volumen_de_la_carpeta_que_habla_de_la_serie_va_en_el_mensaje():
+    assert (await _pendiente_enviado("Superman Vol. 3"))["volumen"] == 3
+    assert (await _pendiente_enviado("Superman (2011)"))["anio"] == 2011
+
+
+async def test_p2_una_carpeta_que_no_habla_de_la_serie_no_da_nada():
+    p = await _pendiente_enviado("Flash Vol. 2 (1987)")
+    assert "volumen" not in p and "anio" not in p
+
+
+@pytest.mark.parametrize("carpeta", ["Superman (1987) (2011)", "Superman Tomo 2", "Superman v2016",
+                                     "Superman 2011", "Superman (1850)"])
+async def test_p3_sin_un_dato_claro_no_se_deriva(carpeta):
+    p = await _pendiente_enviado(carpeta)
+    assert "volumen" not in p and "anio" not in p
+
+
+async def test_p4_el_volumen_y_el_anio_del_nombre_mandan():
+    p = await _pendiente_enviado("Superman Vol. 3 (2011)", nombre="Superman v2 01 (1999).cbr",
+                                 volumen=2, anio=1999)
+    assert (p["volumen"], p["anio"]) == (2, 1999)
+
+
+async def test_p5_de_la_carpeta_solo_salen_los_dos_numeros():
+    proveedor = _Proveedor()
+    await _investigar(_entrada(tarea="elegir_edicion", nombre="Superman #01.cbr", titulo="Superman",
+                               numero="1", carpeta="Superman Vol. 3 coleccionzurita (2011)"),
+                      _contexto(llamar=proveedor))
+    assert set(proveedor.datos()["pendiente"]) == {"nombre", "titulo", "numero", "volumen", "anio"}
+    assert b"coleccionzurita" not in proveedor.cuerpos[0]
+    assert b"Vol." not in proveedor.cuerpos[0].split(b'"datos', 1)[1]
+
+
+@pytest.mark.parametrize("carpeta", [None, "", "DC Vol 2/Superman", "Superman Vol 2 Tebeos"])
+async def test_p5b_ni_carpetas_superiores_ni_carpetas_no_utilizables(carpeta):
+    p = await _pendiente_enviado(carpeta)
+    assert "volumen" not in p and "anio" not in p
+
+
+async def test_p6b_el_volumen_de_la_carpeta_tambien_descarta():
+    otra = _con_volumen("a1", "Superman antiguo", 1)
+    proveedor = _Proveedor()
+    await _investigar(_entrada(tarea="elegir_edicion", nombre="Superman #01.cbr", titulo="Superman",
+                               carpeta="Superman Vol. 3", numero="1", catalogo=[otra]),
+                      _contexto(llamar=proveedor))
+    assert proveedor.datos()["catalogo"] == []
+
+
+def test_p5c_el_aviso_de_ajustes_dice_lo_que_puede_salir_de_la_carpeta():
+    aviso = (RAIZ / "src/zascarr/web/templates/_ajustes_ia_aviso.html").read_text()
+    assert "De la carpeta solo pueden salir un número de volumen y un año." in aviso
