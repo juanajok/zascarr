@@ -13,7 +13,7 @@
 <h1>Importar una lista</h1>
 {% if solo_error %}
 {{ ui.aviso("amber", solo_error, foco=true) }}
-<p><a class="btn ghost" href="/ui/listas#importar">Volver a subir el fichero</a></p>
+<p><a class="btn ghost" href="/ui/listas?abrir=importar#importar">Volver a subir el fichero</a></p>
 {% else %}
 <p class="subtitle">Revisa cómo encaja cada número del fichero con tu biblioteca antes de crear la lista.</p>
 {% set encontrados = grupos.encontrado %}
