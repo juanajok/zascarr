@@ -11,6 +11,7 @@ import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
 from zascarr.core.matcher import normalize_title
 from zascarr.services import ia_saneado
@@ -234,7 +235,17 @@ def _consulta(c: ConsultaHecha, valores: frozenset[str]) -> dict[str, Any] | Non
 
 # ── Cuerpo y recorte ────────────────────────────────────────────────────────────────────────────
 
-def _cuerpo(modelo: str, datos: Mapping[str, Any]) -> bytes:
+def sin_razonamiento_para(base_url: str) -> bool:
+    """Solo DeepSeek: razona por defecto y ese razonamiento agotaba `max_tokens` (§4.1).
+
+    Se mira el host exacto: `thinking` es un parámetro suyo y otro proveedor podría rechazarlo."""
+    try:
+        return urlsplit(base_url).hostname == "api.deepseek.com"
+    except ValueError:
+        return False
+
+
+def _cuerpo(modelo: str, datos: Mapping[str, Any], sin_razonamiento: bool = False) -> bytes:
     usuario = json.dumps({"datos": datos}, ensure_ascii=False, separators=(",", ":"))
     cuerpo = {
         "model": modelo,
@@ -244,6 +255,8 @@ def _cuerpo(modelo: str, datos: Mapping[str, Any]) -> bytes:
         "max_tokens": MAX_TOKENS_SALIDA,
         "temperature": 0,
     }
+    if sin_razonamiento:
+        cuerpo["thinking"] = {"type": "disabled"}
     return json.dumps(cuerpo, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
@@ -263,7 +276,8 @@ def _mayor_que_cabe(maximo: int, cabe: Callable[[int], bool]) -> int | None:
 
 def construir_mensaje(entrada: EntradaInvestigacion, fichas: Sequence[Ficha],
                       consultas: Sequence[ConsultaHecha], consultas_restantes: int, *,
-                      modelo: str, valores: frozenset[str]) -> Mensaje:
+                      modelo: str, valores: frozenset[str],
+                      sin_razonamiento: bool = False) -> Mensaje:
     """El cuerpo de `chat/completions` con solo la lista cerrada (§4.2), ≤ `TOPE_BYTES` bytes."""
     if entrada.tarea not in TAREAS:
         raise TareaNoValidaError("Tarea no válida.")
@@ -305,7 +319,8 @@ def construir_mensaje(entrada: EntradaInvestigacion, fichas: Sequence[Ficha],
                 "catalogo": series, "consultas_hechas": hechas, "presupuesto": presupuesto}
 
     def cabe(n_numeros: int, n_fichas: int) -> bool:
-        return len(_cuerpo(modelo, datos_con(n_numeros, n_fichas))) <= TOPE_BYTES
+        cuerpo = _cuerpo(modelo, datos_con(n_numeros, n_fichas), sin_razonamiento)
+        return len(cuerpo) <= TOPE_BYTES
 
     n_numeros, n_fichas = len(planos), len(lista_fichas)
     if not cabe(n_numeros, n_fichas):
@@ -320,5 +335,5 @@ def construir_mensaje(entrada: EntradaInvestigacion, fichas: Sequence[Ficha],
             n_fichas = mejor
     recortado = (n_numeros, n_fichas) != (len(planos), len(lista_fichas))
     enviadas = frozenset([c["ref"] for c in catalogo] + [f["ref"] for f in lista_fichas[:n_fichas]])
-    return Mensaje(cuerpo=_cuerpo(modelo, datos_con(n_numeros, n_fichas)), referencias=referencias,
-                   enviadas=enviadas, recortado=recortado)
+    return Mensaje(cuerpo=_cuerpo(modelo, datos_con(n_numeros, n_fichas), sin_razonamiento),
+                   referencias=referencias, enviadas=enviadas, recortado=recortado)

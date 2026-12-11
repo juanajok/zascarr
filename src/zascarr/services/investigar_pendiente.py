@@ -369,7 +369,8 @@ class _Recorrido:
         try:
             mensaje = ia_mensaje.construir_mensaje(
                 self.entrada, list(self.fichas.values()), self._consultas_hechas(),
-                MAX_PARES - self.pares, modelo=self.foto.ia_modelo, valores=self.contexto.valores)
+                MAX_PARES - self.pares, modelo=self.foto.ia_modelo, valores=self.contexto.valores,
+                sin_razonamiento=ia_mensaje.sin_razonamiento_para(self.foto.ia_base_url))
         except ia_mensaje.MensajeDemasiadoGrandeError:
             raise _Parada("parcial", "mensaje_demasiado_grande") from None
         try:
