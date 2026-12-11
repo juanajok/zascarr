@@ -1,6 +1,6 @@
 # Especificación BL-UX9: «Continuar leyendo» sin tebeos terminados
 
-**Estado:** propuesta, pendiente de aprobación del PO. Código de referencia: `main` en `486bdfe8`.
+**Estado:** aprobada por el PO el 2026-12-11, con D1 (sin marcar como leído) y D2 (Inicio usa la lista del Escaparate) como se recomendaban. Código de referencia: `main` en `486bdfe8`.
 
 **Benchmark (§13 de CLAUDE.md):** ya hecho en
 [BL-LEC fin de lector](benchmark-BL-LEC-fin-lector-2026-11-21.md) y
