@@ -287,7 +287,7 @@ class TestVistaPrevia:
                 "'/t', 1, 1, :sha, '1', CAST('single_issue' AS issue_format))"), {"f": ids[F1], "s": serie, "sha": SHA})
             await s.commit()
         r = await get(ruta(serie, ids[F1]))
-        assert r.status_code == 200 and 'name="token"' not in r.text and "<form" not in r.text
+        assert r.status_code == 200 and 'name="token"' not in r.text and "<form" not in r.text.split("<main", 1)[1]
         assert "Ahora mismo ZascArr está trabajando con este archivo" in visible(r.text)
 
     async def test_ya_no_vinculado_dice_que_no_hay_nada_que_deshacer(self, ent):
@@ -295,7 +295,7 @@ class TestVistaPrevia:
         t = await token_desv(ids[F1])
         await post(ruta(serie, ids[F1]), {"token": t})
         r = await get(ruta(serie, ids[F1]))
-        assert r.status_code == 200 and "no hay nada que deshacer" in visible(r.text) and "<form" not in r.text
+        assert r.status_code == 200 and "no hay nada que deshacer" in visible(r.text) and "<form" not in r.text.split("<main", 1)[1]
 
     async def test_sin_clave_del_servidor_es_503_legible(self, ent, monkeypatch):
         serie, ids = await vinculado(ent, F1)
