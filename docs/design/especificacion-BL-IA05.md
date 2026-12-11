@@ -132,7 +132,7 @@ llamadas que terminaron usaron entre 228 y 1 169 tokens. Es un fallo del límite
 carpeta sin medir.
 
 **Cambio.** `MAX_TOKENS_SALIDA` pasa de 4 000 a **8 000** (sustituye a la decisión del PO del 2026-12-10, BL-IA03
-§5). Se conserva el razonamiento, porque la medición sin él fue peor (60 % de error frente a 42 %).
+§4.1). Se conserva el razonamiento, porque la medición sin él fue peor (60 % de error frente a 42 %).
 
 - **Coste.** La estimación conservadora usa `max_tokens`: sube en `4 000 × tarifa de salida / 10⁶` por llamada
   (con 1,10 €/M, 0,0044 €). El gasto real solo sube en las llamadas que antes se cortaban.
