@@ -222,7 +222,7 @@ def _rango(desde: int, hasta: int, total: int) -> dict:
 
 
 def _clave_de_cola(texto: str) -> ClavePendiente | None:
-    """El cursor de «Por revisar» lleva grupo; uno sin él (dirección antigua o de sueltos) no vale."""
+    """El cursor de «Por revisar» lleva grupo; sin él (dirección antigua o de sueltos) no vale."""
     clave = ClavePendiente.desde_texto(texto)
     return clave if clave and clave.grupo is not None else None
 
@@ -808,7 +808,8 @@ async def asignar(request: Request, file_id: UUID, series_id: UUID = Form(...),
         return templates.TemplateResponse(
             request, "_asignacion_aviso.html", {"aviso": aviso}, status_code=resp.status)
     return templates.TemplateResponse(
-        request, "_tarjeta_pendiente.html", {"c": await _card_sola(db, file, "organizar"), "aviso": aviso},
+        request, "_tarjeta_pendiente.html",
+        {"c": await _card_sola(db, file, "organizar"), "aviso": aviso},
         status_code=resp.status)
 
 
@@ -835,7 +836,8 @@ async def vincular(
         return templates.TemplateResponse(
             request, "_asignacion_aviso.html", {"aviso": aviso}, status_code=409)
     return templates.TemplateResponse(
-        request, "_tarjeta_pendiente.html", {"c": await _card_sola(db, file, "vincular"), "aviso": aviso},
+        request, "_tarjeta_pendiente.html",
+        {"c": await _card_sola(db, file, "vincular"), "aviso": aviso},
         status_code=409)
 
 
@@ -867,7 +869,8 @@ async def vincular_especial(
             return templates.TemplateResponse(
                 request, "_asignacion_aviso.html", {"aviso": aviso}, status_code=400)
         return templates.TemplateResponse(
-            request, "_tarjeta_pendiente.html", {"c": await _card_sola(db, file, "especial"), "aviso": aviso},
+            request, "_tarjeta_pendiente.html",
+            {"c": await _card_sola(db, file, "especial"), "aviso": aviso},
             status_code=400)
     return templates.TemplateResponse(request, "_accion_ok.html", {
         "titulo": "Guardado como especial.",
@@ -905,7 +908,8 @@ async def crear_one_shot(
             return templates.TemplateResponse(
                 request, "_asignacion_aviso.html", {"aviso": aviso}, status_code=400)
         return templates.TemplateResponse(
-            request, "_tarjeta_pendiente.html", {"c": await _card_sola(db, file, "one-shot"), "aviso": aviso},
+            request, "_tarjeta_pendiente.html",
+            {"c": await _card_sola(db, file, "one-shot"), "aviso": aviso},
             status_code=400)
     return templates.TemplateResponse(request, "_accion_ok.html", {
         "titulo": "Creado como tomo único.",

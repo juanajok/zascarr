@@ -212,8 +212,8 @@ class ReviewService:
         self, *, despues: ClavePendiente | None = None, antes: ClavePendiente | None = None,
         limite: int = POR_PAGINA, solo_sugerencia: bool = False,
     ) -> PaginaPendientes:
-        """Una página de la cola, por CURSOR sobre `(grupo DESC, imported_at DESC, id DESC)` (U12, BL-UX10:
-        primero lo que tiene sugerencia fiable).
+        """Una página de la cola, por CURSOR sobre `(grupo DESC, imported_at DESC, id DESC)`
+        (U12; BL-UX10: primero lo que tiene sugerencia fiable).
 
         La cola SE VACÍA: asignar o ignorar una tarjeta la saca del conjunto. Con un
         desplazamiento (`OFFSET`) calculado antes de resolver, «Siguiente» omitiría
