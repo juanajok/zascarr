@@ -18,7 +18,7 @@ import secrets
 import time
 import unicodedata
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from pathlib import Path, PurePosixPath
 from types import SimpleNamespace
@@ -31,6 +31,7 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.core.matcher import normalize_title
+from zascarr.core.volumen import volumen_explicito
 from zascarr.services import boton_variantes as bv
 from zascarr.services import ia_coste, ia_mensaje, ia_saneado
 from zascarr.services.ia_ajustes import ia_configurada
@@ -44,6 +45,7 @@ from zascarr.services.ia_mensaje import (
     TareaNoValidaError,
 )
 from zascarr.services.ia_proveedor import ErrorProveedor
+from zascarr.utils.naming import parse_comic_filename
 
 logger = structlog.get_logger()
 
@@ -272,6 +274,21 @@ def carpeta_utilizable(carpeta: str | None, valores: frozenset[str]) -> str | No
     return c
 
 
+def volumen_del_archivo(nombre: str, volumen: int | None) -> int | None:
+    """BL-IA05 C2: el volumen de la serie que declara el nombre, comparable con el de una candidata.
+
+    Un año no es un volumen, y en «Serie Tomo 3» el 3 es el número del archivo."""
+    if volumen is None or 1900 <= volumen < 2100:
+        return None
+    return None if parse_comic_filename(nombre).volumen_es_el_numero else volumen
+
+
+def de_otro_volumen(del_archivo: int | None, volumen: int | None, titulo: str | None) -> bool:
+    """Solo si los dos declaran volumen y no coinciden: sin dato no se descarta nada."""
+    de_la_candidata = volumen_explicito(volumen, titulo)
+    return None not in (del_archivo, de_la_candidata) and del_archivo != de_la_candidata
+
+
 # --- El recorrido ---------------------------------------------------------------------------------
 
 
@@ -294,6 +311,32 @@ class _Recorrido:
     llamadas: int = 0
     coste: Decimal = Decimal("0")
     pares: int = 0
+    ids_descartados: set[str] = field(default_factory=set)       # de series descartadas
+    series_descartadas: int = 0
+
+    # -- Descarte local (BL-IA05 C2) --
+
+    def _volumen(self) -> int | None:
+        return volumen_del_archivo(self.entrada.nombre, self.entrada.analisis.volumen)
+
+    def descartar_series(self) -> None:
+        """Antes de buscar: una serie de otro volumen no se envía ni se propone."""
+        del_archivo, quedan = self._volumen(), []
+        for s in self.entrada.catalogo:
+            if de_otro_volumen(del_archivo, s.volumen, s.titulo):
+                self.series_descartadas += 1
+                self.ids_descartados.update(f"{f}:{i}" for f, i in s.ids_externos.items())
+            else:
+                quedan.append(s)
+        self.entrada = replace(self.entrada, catalogo=tuple(quedan))
+
+    def _descartada(self, identificador: str) -> bool:
+        ficha = self.fichas.get(identificador)
+        return identificador in self.ids_descartados or (
+            ficha is not None and de_otro_volumen(self._volumen(), ficha.volumen, ficha.titulo))
+
+    def fichas_vivas(self) -> list[Ficha]:
+        return [f for clave, f in self.fichas.items() if not self._descartada(clave)]
 
     # -- Fuentes --
 
@@ -341,7 +384,8 @@ class _Recorrido:
         if self.entrada.tarea == "identificar_numero" or not consultas:
             return None
         traduccion = self.al_catalogo()
-        respaldadas = {traduccion.get(e, e) for c in consultas for e in c.coincidencias}
+        respaldadas = {traduccion.get(e, e) for c in consultas for e in c.coincidencias
+                       if not self._descartada(e)}
         opciones = set(respaldadas)
         if self.entrada.tarea == "elegir_edicion":
             pistas = {"anio": self.entrada.analisis.anio, "volumen": self.entrada.analisis.volumen}
@@ -368,7 +412,7 @@ class _Recorrido:
             raise _Parada(self._estado_de_parada(), motivo)
         try:
             mensaje = ia_mensaje.construir_mensaje(
-                self.entrada, list(self.fichas.values()), self._consultas_hechas(),
+                self.entrada, self.fichas_vivas(), self._consultas_hechas(),
                 MAX_PARES - self.pares, modelo=self.foto.ia_modelo, valores=self.contexto.valores)
         except ia_mensaje.MensajeDemasiadoGrandeError:
             raise _Parada("parcial", "mensaje_demasiado_grande") from None
@@ -479,6 +523,7 @@ class _Recorrido:
 
     async def ejecutar(self) -> Resultado:
         try:
+            self.descartar_series()
             iniciales = await self.busqueda_inicial()
             unica = self.sin_modelo(iniciales)
             if unica is not None:
@@ -546,7 +591,9 @@ def _registrar(resultado: Resultado, recorrido: _Recorrido) -> Resultado:
         _MAPAS[resultado.investigacion_id] = (_ahora(), dict(recorrido.referencias))
     logger.info("ia.investigacion", estado=resultado.estado, motivo=resultado.motivo,
                 llamadas=resultado.llamadas, pares=recorrido.pares,
-                coste_reservado=str(resultado.coste_reservado))
+                coste_reservado=str(resultado.coste_reservado),
+                descartadas=recorrido.series_descartadas
+                + len(recorrido.fichas) - len(recorrido.fichas_vivas()))
     return resultado
 
 

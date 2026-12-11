@@ -565,7 +565,7 @@ def test_consulta_con_prohibidos_en_ancho_completo_se_descarta(texto):
 # --- BL-IA05 C2: descarte local de candidatas de otro volumen -------------------------------------
 
 
-def _serie(ident, titulo, volumen, **ids):
+def _con_volumen(ident, titulo, volumen, **ids):
     return SerieCatalogo(edicion=f"catalogo:{ident}", titulo=titulo, anio=None, volumen=volumen,
                          editorial=None, numeros=("2",), ids_externos=ids)
 
@@ -581,7 +581,7 @@ def _titulos(proveedor):
 
 
 async def test_p6_la_serie_de_otro_volumen_no_se_envia_ni_su_ficha():
-    otra = _serie("a1", "Odyssey uno", 1, comic_vine="100")
+    otra = _con_volumen("a1", "Odyssey uno", 1, comic_vine="100")
     fuentes = _Fuentes(por_defecto=("ok", [_ficha("comic_vine", 100, "Ficha de la otra"),
                                            _ficha("comic_vine", 200, "Ficha buena"),
                                            _ficha("comic_vine", 300, "Odyssey Vol. 3")]))
@@ -598,14 +598,14 @@ async def test_p6_la_serie_de_otro_volumen_no_se_envia_ni_su_ficha():
     (3, 1, "Batman Odyssey Tomo 3.cbr"),                # «Tomo 3» hace de número del archivo
 ])
 async def test_p7_sin_volumen_comparable_no_se_descarta(volumen_archivo, volumen_serie, nombre):
-    serie = _serie("a1", "Serie", volumen_serie)
+    serie = _con_volumen("a1", "Serie", volumen_serie)
     proveedor = _Proveedor()
     await _investigar(_vol2([serie], volumen_archivo, nombre), _contexto(llamar=proveedor))
     assert _titulos(proveedor)[0] == ["Serie"]
 
 
 async def test_p8_sin_modelo_no_devuelve_una_candidata_descartada():
-    otra = _serie("a1", "Batman Odyssey", 1, comic_vine="100")
+    otra = _con_volumen("a1", "Batman Odyssey", 1, comic_vine="100")
     fuentes = _Fuentes(por_defecto=("ok", [_ficha("comic_vine", 100, "Batman Odyssey")]))
     proveedor = _Proveedor()
     r = await _investigar(_vol2([otra]), _contexto(fuentes=("comic_vine",), buscar=fuentes,
@@ -614,7 +614,7 @@ async def test_p8_sin_modelo_no_devuelve_una_candidata_descartada():
 
 
 async def test_p9_el_modelo_no_puede_proponer_una_descartada():
-    otra = _serie("a1", "Odyssey uno", 1)
+    otra = _con_volumen("a1", "Odyssey uno", 1)
     proveedor = _Proveedor({"tipo": "propuesta", "edicion": "r1", "numero": None,
                             "explicacion": "x"})
     r = await _investigar(_vol2([otra]), _contexto(llamar=proveedor))
