@@ -87,6 +87,8 @@ class _Proveedor:
         salida = self.salidas.pop(0) if self.salidas else {"tipo": "abstencion", "motivo": "sin_resultados", "explicacion": "nada"}
         if isinstance(salida, Exception):
             raise salida
+        if isinstance(salida, RespuestaModelo):
+            return salida
         texto = salida if isinstance(salida, str) else json.dumps(salida)
         return RespuestaModelo(texto, *self.tokens)
 
@@ -703,3 +705,31 @@ async def test_p11_la_foto_de_g0b_y_la_entrada_directa_dan_el_mismo_mensaje():
         pendientes.append(proveedor.datos()["pendiente"])
     assert pendientes[0] == pendientes[1]
     assert (pendientes[0]["volumen"], pendientes[0]["anio"]) == (3, 2011)
+
+
+# ── BL-IA06 C3: un corte por límite de tokens no es una salida mal formada ─────────────────────
+
+def _corte(texto, fin):
+    return RespuestaModelo(texto, 100, 50, motivo_fin=fin)
+
+
+@pytest.mark.parametrize("texto", ["", '{"tipo":"propuesta","edicion":"r1","numero":nu'])
+@pytest.mark.asyncio
+async def test_p4_una_salida_cortada_por_length_es_salida_cortada(texto):
+    r = await _investigar(_entrada(catalogo=[_serie()]), _contexto(llamar=_Proveedor(_corte(texto, "length"))))
+    assert (r.estado, r.motivo, r.edicion, r.numero) == ("abstencion", "salida_cortada", None, None)
+
+
+@pytest.mark.parametrize("fin", ["stop", None, "content_filter"])
+@pytest.mark.asyncio
+async def test_p5_una_salida_mal_formada_sin_corte_sigue_siendo_no_valida(fin):
+    r = await _investigar(_entrada(catalogo=[_serie()]), _contexto(llamar=_Proveedor(_corte("esto no es JSON", fin))))
+    assert (r.estado, r.motivo) == ("abstencion", "salida_no_valida")
+
+
+@pytest.mark.asyncio
+async def test_p6_un_json_valido_que_llega_completo_en_el_limite_se_acepta():
+    salida = {"tipo": "propuesta", "edicion": "r1", "numero": None, "explicacion": "x"}
+    r = await _investigar(_entrada(catalogo=[_serie()]),
+                          _contexto(llamar=_Proveedor(_corte(json.dumps(salida), "length"))))
+    assert (r.estado, r.motivo) != ("abstencion", "salida_cortada") and r.estado == "propuesta"
