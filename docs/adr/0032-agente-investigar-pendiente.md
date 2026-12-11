@@ -70,7 +70,7 @@ Cambia el punto 2 de §3.2 y, solo para estos dos valores, la exclusión de la c
   nombre del archivo no los trae **y la carpeta habla de la serie del archivo** (BL-IA05 §3.1).
 - Salen **solo esos dos enteros**. El nombre de la carpeta, o cualquier fragmento suyo, sigue sin salir, y
   las consultas derivadas de la carpeta siguen sin mostrarse al proveedor.
-- El aviso de Ajustes lo dirá antes de que se envíe ninguno.
+- El aviso de Ajustes lo dice. Una instalación que ya tenía la función activada **no** se vuelve a preguntar.
 
 Motivo: en la medición de G0-b el modelo no podía saber que un `Superman #01.cbr` era del «Vol. 3».
 

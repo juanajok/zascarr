@@ -269,7 +269,8 @@ def _mayor_que_cabe(maximo: int, cabe: Callable[[int], bool]) -> int | None:
 
 def construir_mensaje(entrada: EntradaInvestigacion, fichas: Sequence[Ficha],
                       consultas: Sequence[ConsultaHecha], consultas_restantes: int, *,
-                      modelo: str, valores: frozenset[str]) -> Mensaje:
+                      modelo: str, valores: frozenset[str],
+                      pistas_carpeta: tuple[int | None, int | None] = (None, None)) -> Mensaje:
     """El cuerpo de `chat/completions` con solo la lista cerrada (§4.2), ≤ `TOPE_BYTES` bytes."""
     if entrada.tarea not in TAREAS:
         raise TareaNoValidaError("Tarea no válida.")
@@ -293,6 +294,9 @@ def construir_mensaje(entrada: EntradaInvestigacion, fichas: Sequence[Ficha],
     presupuesto: dict[str, Any] = {}
     _poner(presupuesto, "consultas_restantes", _entero(consultas_restantes, _RESTANTES))
     pendiente = _pendiente(entrada, valores)
+    volumen, anio = pistas_carpeta      # BL-IA05 C3: de la carpeta solo salen estos dos enteros
+    _poner(pendiente, "volumen", _entero(volumen, _VOLUMEN))
+    _poner(pendiente, "anio", _entero(anio, _ANIOS))
 
     # Números en orden plano (serie a serie): se recortan por el final.
     planos = [(i, n) for i, c in enumerate(catalogo) for n in c.get("numeros", ())]

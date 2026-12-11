@@ -31,7 +31,7 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.core.matcher import normalize_title
-from zascarr.core.volumen import volumen_explicito
+from zascarr.core.volumen import pistas_de_carpeta, volumen_explicito
 from zascarr.services import boton_variantes as bv
 from zascarr.services import ia_coste, ia_mensaje, ia_saneado
 from zascarr.services.ia_ajustes import ia_configurada
@@ -316,8 +316,18 @@ class _Recorrido:
 
     # -- Descarte local (BL-IA05 C2) --
 
+    def _pistas_carpeta(self) -> tuple[int | None, int | None]:
+        """BL-IA05 C3: (volumen, año) de la carpeta, cada uno solo si el nombre no lo trae."""
+        a = self.entrada.analisis
+        carpeta = carpeta_utilizable(self.entrada.carpeta, self.contexto.valores)
+        volumen, anio = pistas_de_carpeta(carpeta, self.entrada.nombre, a.titulo)
+        return (volumen if a.volumen is None else None, anio if a.anio is None else None)
+
     def _volumen(self) -> int | None:
-        return volumen_del_archivo(self.entrada.nombre, self.entrada.analisis.volumen)
+        del_nombre = self.entrada.analisis.volumen
+        if del_nombre is None:
+            return self._pistas_carpeta()[0]
+        return volumen_del_archivo(self.entrada.nombre, del_nombre)
 
     def descartar_series(self) -> None:
         """Antes de buscar: una serie de otro volumen no se envía ni se propone."""
@@ -413,7 +423,8 @@ class _Recorrido:
         try:
             mensaje = ia_mensaje.construir_mensaje(
                 self.entrada, self.fichas_vivas(), self._consultas_hechas(),
-                MAX_PARES - self.pares, modelo=self.foto.ia_modelo, valores=self.contexto.valores)
+                MAX_PARES - self.pares, modelo=self.foto.ia_modelo, valores=self.contexto.valores,
+                pistas_carpeta=self._pistas_carpeta())
         except ia_mensaje.MensajeDemasiadoGrandeError:
             raise _Parada("parcial", "mensaje_demasiado_grande") from None
         try:
