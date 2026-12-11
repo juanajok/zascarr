@@ -36,6 +36,7 @@ from zascarr.models import (
     ReadingStatus,
     Series,
 )
+from zascarr.services import actividad
 from zascarr.services.lector import anotar_destinos
 from zascarr.services.legal import is_acknowledged
 from zascarr.services.library_adopter import LibraryAdopter
@@ -177,24 +178,15 @@ async def copias_descartadas(db: AsyncSession) -> int:
 
 
 async def continuar_leyendo(db: AsyncSession) -> ContinuarLeyendo | None:
-    """Una sola consulta: el número en «Leyendo» más reciente, con serie y número."""
-    fila = (await db.execute(
-        select(ReadingProgress, Issue, Series)
-        .join(Issue, Issue.id == ReadingProgress.issue_id)
-        .join(Series, Series.id == Issue.series_id)
-        .where(ReadingProgress.status == ReadingStatus.READING)
-        .order_by(ReadingProgress.started_at.desc().nullslast(),
-                  ReadingProgress.id.desc())
-        .limit(1)
-    )).first()
-    if fila is None:
+    """La primera tarjeta de «Continuar leyendo» del Escaparate (BL-UX9, D2): misma lista."""
+    tarjetas = await actividad.continuar_leyendo(db)
+    if not tarjetas:
         return None
-    progreso, issue, serie = fila
+    t = tarjetas[0]
     return ContinuarLeyendo(
-        series_id=str(serie.id), series_title=serie.title,
-        issue_id=str(issue.id), issue_number=issue.issue_number or "Sin número",
-        issue_title=issue.title, current_page=int(progreso.current_page or 0),
-        page_count=issue.page_count)
+        series_id=t.series_id, series_title=t.series_title, issue_id=t.issue_id,
+        issue_number=t.numero or "Sin número", issue_title=t.titulo,
+        current_page=t.pagina, page_count=t.total_paginas)
 
 
 async def _copias_registradas() -> bool:
