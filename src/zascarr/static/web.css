@@ -373,7 +373,7 @@ h1, h2, h3 {
 
 .nav-mas, .nav-corto { display: none; }     /* solo en móvil */
 
-/* BL-UX10: buscador de la biblioteca en la navegación (D5). Formulario GET sin JS; la etiqueta es `.sr`. */
+/* BL-UX11: buscador de la biblioteca en la navegación (D5). Formulario GET sin JS; la etiqueta es `.sr`. */
 .nav-buscar { display: flex; gap: var(--space-2); align-items: center; margin-bottom: var(--space-3); }
 .nav-buscar input[type="search"] {
   flex: 1; min-width: 0; min-height: 44px; padding: 9px var(--space-3);
@@ -746,7 +746,11 @@ button.primary,
 .pend-opciones { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-2) 0; }
 .pend-opciones .caption { margin: 0; }
 .pend-opciones [aria-current="true"] { background: var(--yellow); color: var(--on-yellow); border-color: var(--ink); }
-.pending-pie .elegir-otra-serie { flex: 1 1 16rem; }
+/* BL-UX10: lo no propuesto, plegado. */
+.otras-opciones > :not(summary) { margin-top: var(--space-2); }
+.otras-opciones summary, .pend-mas summary { cursor: pointer; font-weight: 700; }
+.rotulo-opcion { margin: 0 0 var(--space-1); font-weight: 700; }
+.pending-propuesta .btn { justify-content: center; }
 .pending-pie .ignorar-zona { margin-left: auto; }
 /* #1123: con la confirmación abierta, la zona ocupa la fila entera para que el texto respire. */
 .pending-pie .ignorar-zona:has(.ignorar-confirmar) { flex: 1 1 100%; margin-left: 0; }
@@ -1733,7 +1737,6 @@ progress.progress::-moz-progress-bar { background: var(--yellow); }
 .carpeta-accion-principal { border: var(--border-control) solid var(--ink); font-weight: 700; }
 .carpeta-avanzado { margin: 0 0 10px; }
 .carpeta-avanzado summary { cursor: pointer; }
-.pend-recomendacion { margin: 0 0 var(--space-2); font-weight: 700; }
 #vinc-lote, .vinc-fila { scroll-margin-top: 5rem; }
 
 /* Revisión de selección y números (#119). La revisión pendiente se avisa y el lote anterior deja de usarse. */

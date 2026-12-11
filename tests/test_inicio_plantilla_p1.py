@@ -86,7 +86,7 @@ def _bloque(v) -> list[str]:
 def test_el_orden_del_html_es_el_de_lectura():
     assert _bloque(ESTADOS["lo básico hecho, leyendo"]) == [
         "primeros-pasos", "inicio-cifras", "continuar-leyendo", "latest-updates", "discover",
-        "discover"]  # BL-UX10: buscar en la biblioteca, y después en las fuentes
+        "discover"]  # BL-UX11: buscar en la biblioteca, y después en las fuentes
     assert _bloque(ESTADOS["instalación nueva"]) == [
         "primeros-pasos", "latest-updates", "discover", "discover"]
 

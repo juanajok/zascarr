@@ -68,7 +68,7 @@ def cola_de(files: list, hermanos: list | None = None) -> list:
     if not files:
         return [FakeExecResult(0), FakeExecResult([])]
     return [FakeExecResult(len(files)), FakeExecResult(files), FakeExecResult(0),
-            FakeExecResult(hermanos or [])]
+            FakeExecResult(hermanos or []), FakeExecResult([])]      # BL-UX10: vinculables
 
 
 class FakeSession:
@@ -173,8 +173,8 @@ class TestPendientesIndex:
         assert f'value="{sid}"' in r.text
         # En `_Unsorted` no se ofrece Vincular: fallaría siempre. Solo Organizar.
         assert "Vincular en su sitio" not in r.text
-        # #723: la búsqueda manual no compite con la sugerencia; vive en un desplegable.
-        assert '<details class="elegir-otra-serie">' in r.text
+        # #723, BL-UX10: la búsqueda manual no compite con lo propuesto; vive en «Otras opciones».
+        assert '<div class="elegir-otra-serie">' in r.text.split('<details class="otras-opciones"')[1]
         assert "Elegir otra serie" in r.text
 
     def test_archivo_dentro_de_la_biblioteca_si_ofrece_vincular_en_sitio(self):
@@ -267,6 +267,7 @@ class TestLaAsignacionSeRotulaOrganizar:
 
     def test_todo_formulario_que_asigna_se_rotula_organizar_y_su_plantilla_lo_explica(self):
         """Si alguien añade otro formulario que llame a `/asignar` con un texto engañoso, esto lo detecta."""
+        import re
         from pathlib import Path
 
         import zascarr.web as web
@@ -276,7 +277,10 @@ class TestLaAsignacionSeRotulaOrganizar:
         assert {p.name for p in con_previa} == {"_tarjeta_pendiente.html", "_resultados_serie.html"}
         for p in con_previa:
             html = p.read_text(encoding="utf-8")
-            botones = self._botones_de_asignar(html)
+            # BL-UX10: en la tarjeta los botones son macros, fuera del texto del `<form>`.
+            botones = self._botones_de_asignar(html) or [
+                " ".join(re.sub(r"<[^>]+>", "", b).split())
+                for b in re.findall(r'<button[^>]*type="submit".*?</button>', html, re.S)]
             assert botones, p.name
             assert any("organizar" in b.lower() for b in botones), p.name
             assert "mueve y renombra el archivo" in self._texto_visible(html), p.name

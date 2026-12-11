@@ -1,53 +1,116 @@
-# Especificación BL-UX10: buscar en tu biblioteca desde cualquier pantalla
+# Especificación BL-UX10: «Por revisar» guiado
 
-**Estado:** aprobada por el PO el 2026-12-11. D5 aprobada el 2026-12-11 (buscador global, solo sobre la biblioteca; las fuentes siguen en Descubrir). Lote 9 de la [revisión UX del 2026-12-09](revision-ux-coleccionista-2026-12-09.md), hallazgo F2.
+**Estado:** aprobada por el PO el 2026-12-11, con D1 y D2 como se proponen. Código de referencia: `main` en `97033dab`.
+Lote 3 de la [revisión UX del 2026-12-08](revision-ux-coleccionista-2026-12-08.md) (hallazgos B3, B4 y B5),
+aprobado el 2026-12-10. Reabre F3 de la [revisión de «Por revisar»](revision-ux-por-revisar-2026-11-13.md);
+F1 (una entrada principal) ya está resuelto y no se toca.
 
-**Benchmark (§13 de CLAUDE.md):** no aplica. Es un formulario `GET` hacia una pantalla que ya filtra por `q`; no toca datos, ficheros ni seguridad.
+**Benchmark (§13 de CLAUDE.md):** no aplica. No hay datos nuevos ni se mueven ficheros; cambia qué se enseña
+primero de acciones que ya existen.
 
 ## Problema
 
-Para buscar una serie que ya tienes hay que ir primero a Biblioteca. Desde Inicio, el único campo de búsqueda va a las fuentes externas («No busca entre lo que ya tienes»), así que quien teclea ahí un título que posee no lo encuentra.
+- Cada tarjeta ofrece de 4 a 8 controles a la vez, con o sin sugerencia (B3).
+- En el móvil no se ve ningún pendiente al entrar: la cabecera ocupa la pantalla (B4).
+- Los pendientes con sugerencia están repartidos entre cientos sin ella.
+- En Inicio, en el móvil, el paso que toca queda debajo de las cifras y de los pasos ya hechos (B5).
 
-## R1. Campo en la navegación
+Medido en una instalación real (2026-12-11): 908 pendientes; 161 con sugerencia guardada; de ellos, 53 con
+90 % o más, 88 por debajo del 70 % y ninguno entre medias.
 
-Un formulario `<form method="get" action="/ui/biblioteca" role="search">` con un `<input type="search" name="q">` y una etiqueta «Buscar en tu biblioteca».
+## Sugerencia «fiable»
 
-- **Escritorio:** en la barra lateral, entre el selector de tema y el menú.
-- **Móvil:** como primer elemento del panel «Más». La barra inferior no cambia.
-- Como las entradas secundarias del menú, sale dos veces en el DOM y CSS muestra solo una por tamaño; los `id` son distintos (`q-nav` y `q-nav-mas`).
-- Sin JavaScript nuevo. `maxlength="200"`, igual que el resto de buscadores de la app.
-- **No se pinta en `/ui/biblioteca`**: allí ya está su propio buscador y habría dos campos `q`.
-- Enviar con el campo vacío no hace nada (`required`).
+Es fiable la sugerencia **por la carpeta** (BL-PARSE3) o la guardada con **70 % o más** (D1).
 
-## R2. Inicio
+## R1. La tarjeta propone una sola acción
 
-Antes del bloque de las fuentes, un bloque «Buscar en tu biblioteca» con el mismo formulario (`id="q-inicio-biblioteca"`) y una frase de entrada de ≤ 20 palabras. El bloque de las fuentes conserva su título y su formulario; solo cambia la frase que lo acota: «No busca entre lo que ya tienes: para eso, «Buscar en tu biblioteca».» (sin «arriba»: una indicación de posición no es accesible, y `test_igualar_referencias` G2 la prohíbe)
+Arriba, como hoy: portada, nombre, «Detectado» y motivo. Debajo, **un** bloque según el caso:
 
-## R3. Lo que no cambia
-
-- La Biblioteca filtra por `q` como hoy; no se toca su servicio ni sus filtros.
-- El atajo `/` o `Ctrl+K` sigue solo en Biblioteca (`biblioteca-atajo.js`). Hacerlo global depende de V4 (ADR de JavaScript) y queda fuera.
-- Descubrir y las fuentes de metadatos no cambian.
-- Sin migraciones, sin datos nuevos, sin dependencias.
-
-## R4. Aspecto y accesibilidad
-
-Texto a 14 px como mínimo; objetivo táctil de al menos 44 px; el foco visible usa el anillo de siempre; la etiqueta es `label` real (clase `sr` en la barra, visible en Inicio). Sin trama ni sombra dura (no es un botón principal). Sin amarillo: el botón «Buscar» de la barra es neutro.
-
-## Pruebas (una por criterio)
-
-| # | Criterio | Prueba |
+| Caso | Acción propuesta | Línea de efecto |
 |---|---|---|
-| T1 | R1: el formulario existe, es `GET` a `/ui/biblioteca`, con `role="search"`, `name="q"` y etiqueta | `test_barra_lateral_tiene_buscador_de_biblioteca` |
-| T2 | R1: dos instancias con `id` distintos (barra y «Más») | `test_buscador_sale_en_barra_y_en_mas_con_ids_distintos` |
-| T3 | R1: no sale en `/ui/biblioteca` | `test_no_hay_buscador_global_en_la_propia_biblioteca` |
-| T4 | R1: sin JavaScript nuevo (ni `<script>` ni fichero en `static/`) | `test_buscador_global_no_anade_javascript` |
-| T5 | R2: Inicio lo pone antes del bloque de fuentes | `test_inicio_busca_en_la_biblioteca_antes_que_en_las_fuentes` |
-| T6 | R2: la frase del bloque de fuentes remite al campo de arriba | `test_inicio_fuentes_remite_al_buscador_de_biblioteca` |
-| T7 | R3: `GET /ui/biblioteca?q=` filtra (ya existe) | trazado a la prueba vigente de la Biblioteca |
-| T8 | R4: tamaño de texto y objetivo táctil en el CSS | `test_web_css_contraste` y una aserción nueva de 44 px |
+| Fiable, con número, y la publicación existe, está libre y se puede vincular en su sitio | **«Vincular con esta serie»** | «No se mueve ni se renombra.» |
+| Fiable, cualquier otro caso | **«Ver antes de organizar»** | «Mueve y renombra; antes verás la carpeta y el nombre final.» |
+| Sin sugerencia fiable | **«Buscar edición en las fuentes»** | «No se crea ni se vincula nada hasta que lo confirmes.» |
 
-## Límites conocidos
+- La sugerencia fiable se muestra como hoy («¿Es esta serie?», título, porcentaje o «Por la carpeta») con el
+  campo de número ya relleno.
+- «Se puede vincular» usa las mismas comprobaciones que `vincular_en_sitio` (un único número así en la serie,
+  mismo formato, sin otro archivo, no es paquete ni está en `_Unsorted`), con **una consulta por página**. El
+  servidor las repite al confirmar; si algo cambió, la fila vuelve con el aviso de hoy.
+- El botón propuesto es neutro: el principal de la pantalla sigue siendo «Revisar por carpeta».
 
-- Busca por título, como el campo de Biblioteca; no busca en editoriales, personajes ni notas.
-- En el móvil queda a un toque de «Más». Ponerlo siempre visible exigiría una cabecera que hoy no existe.
+## R2. «Otras opciones»
+
+Un solo desplegable, cerrado, con lo que no se haya propuesto:
+
+- la sugerencia no fiable, si la hay («¿Es esta serie?», con su número y sus botones);
+- «Vincular en su sitio» u «Organizar», según cuál no sea la propuesta;
+- «Guardar como especial (sin número)»;
+- «Es un tomo único / novela gráfica / one-shot»;
+- «Elegir otra serie» (el buscador, ya sin desplegable propio);
+- «Buscar edición en las fuentes», si no es la propuesta.
+
+**«Ignorar» queda fuera**, a la vista y discreto (D2).
+
+Rutas, valores de formulario, intercambios htmx y confirmación de «Ignorar» no cambian. Tras un error que
+nace dentro de «Otras opciones», la fila vuelve con el desplegable abierto.
+
+## R3. Primero lo que tiene sugerencia
+
+La cola se ordena: primero los pendientes con sugerencia guardada del 70 % o más, después el resto; dentro de
+cada grupo, como hoy (lo más reciente primero, con el identificador de desempate).
+
+- El cursor incorpora el grupo. Una dirección guardada con el formato antiguo lleva al principio, sin error.
+- «Mostrando X–Y de N», anteriores, siguientes y «Solo con sugerencia» siguen funcionando igual.
+- Las sugerencias por la carpeta se calculan al pintar la página: **no suben en el orden**.
+
+## R4. Cabecera de una línea
+
+Orden: «Por revisar», una frase («Empieza por carpeta: resuelves varios con una sola decisión.»), el botón
+«Revisar por carpeta» y un desplegable **«Más formas de revisar»** con: sueltos, vistas de trabajo,
+ignorados, «Solo con sugerencia» y «Por página». La explicación larga desaparece.
+
+Con la lista filtrada o con un tamaño distinto del normal, el desplegable aparece abierto, para que se vea
+por qué faltan pendientes. Sin pendientes, el estado vacío conserva los accesos a vistas e ignorados.
+
+**Se comprueba:** a 375 × 812 se ven sin desplazar el nombre del primer pendiente y su acción propuesta.
+
+## R5. Inicio: el paso que toca, arriba
+
+Mientras queden pasos, la losa enseña primero **solo el paso «Toca ahora»** (título, detalle y su botón) y
+debajo, plegado, «Ver los pasos · N de M hechos», como ya hace con «Lo básico está hecho». La frase de
+procedencia («En tu disco había…») baja detrás de la losa; la frase de cifras se queda arriba, como se
+decidió el 2026-10-20.
+
+**Se comprueba:** a 375 × 812 se ve sin desplazar el botón del paso que toca.
+
+## Decisiones para el PO
+
+- **D1. Corte del 70 %.** Por debajo, la tarjeta propone buscar en las fuentes y la sugerencia queda en
+  «Otras opciones». Alternativa: proponer también las flojas (88 tarjetas más con «¿Es esta serie?», a menudo
+  de un tomo recopilatorio contra una serie de grapas).
+- **D2. «Ignorar» a la vista.** Es la salida habitual para lo que no es un tebeo. Alternativa: dentro de
+  «Otras opciones», una pulsación más.
+
+## Pruebas, una por criterio
+
+| Criterio | Prueba |
+|---|---|
+| R1 vincular propuesto | `test_fiable_y_publicacion_libre_propone_vincular` |
+| R1 organizar propuesto (no existe, ocupada, otro formato, ambigua, `_Unsorted`) | `test_fiable_sin_vinculo_posible_propone_organizar` |
+| R1 buscar propuesto; D1 | `test_sin_sugerencia_o_floja_propone_buscar` |
+| R1 una consulta por página | `test_la_comprobacion_de_publicaciones_es_una_consulta` |
+| R1 un principal por pantalla | `test_la_accion_de_tarjeta_no_es_principal` |
+| R2 contenido, cerrado y sin duplicar | `test_otras_opciones_trae_lo_no_propuesto` |
+| R2 error reabre el desplegable | `test_un_error_devuelve_la_fila_con_otras_opciones_abiertas` |
+| D2 | `test_ignorar_queda_a_la_vista` |
+| R3 orden y cursor entre páginas, y cursor antiguo | `test_primero_las_fiables_sin_saltos_entre_paginas` |
+| R4 | `test_cabecera_de_una_linea`, `test_filtrada_abre_mas_formas` |
+| R5 | `test_inicio_enseña_primero_el_paso_que_toca` |
+| R4 y R5 a 375 × 812 | comprobación en navegador, anotada en la PR |
+
+## Fuera de alcance
+
+Pantalla de carpetas y su asistente, sueltos, Duplicados y Ajustes (lote 4), progreso y conflictos de la
+revisión masiva (F4 y F5), vincular o aceptar varias tarjetas a la vez, cambiar cómo se calculan las
+sugerencias, JavaScript nuevo y migraciones.

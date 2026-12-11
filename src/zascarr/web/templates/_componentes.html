@@ -107,7 +107,7 @@
 <div id="{{ id }}" class="region-viva" tabindex="-1" aria-live="polite" aria-atomic="true"{% if autofoco %} autofocus{% endif %}>{% if caller is defined %}{{ caller() }}{% endif %}</div>
 {%- endmacro %}
 
-{#- buscador_biblioteca(id, clase): BL-UX10 (D5). Formulario GET hacia la Biblioteca, sin JS: busca entre lo que ya
+{#- buscador_biblioteca(id, clase): BL-UX11 (D5). Formulario GET hacia la Biblioteca, sin JS: busca entre lo que ya
     tienes (las fuentes siguen en Descubrir). No se pinta en la propia Biblioteca, que ya tiene el suyo. -#}
 {% macro buscador_biblioteca(id, clase="") -%}
 <form method="get" action="/ui/biblioteca" role="search" class="nav-buscar{% if clase %} {{ clase }}{% endif %}">

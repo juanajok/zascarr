@@ -2,35 +2,38 @@
 {% block title %}Por revisar — ZascArr{% endblock %}
 {% block content %}
 <h1>Por revisar</h1>
-<p class="subtitle">Pendientes que el sistema no supo clasificar solo. Busca la serie correcta y confirma el número, o ignóralos si no pertenecen a tu colección.</p>
-{% if cards %}<p class="pend-recomendacion">Empieza por carpeta: resuelves varios pendientes con una sola decisión.</p>{% endif %}
-{#- Las otras formas de revisar, en UNA fila (antes, dos párrafos con huecos distintos). No es un `<nav>`: la
-    página tiene uno solo, el menú (test_web_navegacion). -#}
-<div class="acciones-fila" role="group" aria-label="Otras formas de revisar">
-  {% if cards %}
-  {#- Criterio 5: el acceso a las carpetas se ve como ACCIÓN, con su recuento y qué cuenta (carpetas). -#}
-  {#- El recuento se pide al cargarse (agrupar todos los pendientes cuesta; no bloquea la lista). Sin él, el enlace
-      funciona igual. -#}
+{% if cards %}
+<p class="subtitle">Empieza por carpeta: resuelves varios con una sola decisión.</p>
+<div class="acciones-fila">
+  {#- Criterio 5: el acceso a las carpetas se ve como ACCIÓN, con su recuento y qué cuenta (carpetas).
+      El recuento se pide al cargarse (agrupar todos los pendientes cuesta; no bloquea la lista). -#}
   <a class="btn primary pend-carpetas" href="/ui/pendientes/carpetas"
      hx-get="/ui/pendientes/carpetas/recuento" hx-trigger="load" hx-swap="outerHTML">Revisar por carpeta</a>
-  <a class="btn ghost" href="/ui/pendientes/sueltos">Ver los pendientes sueltos</a>
-  {% endif %}
-  <a class="btn ghost" href="/ui/vistas">Ver las vistas de trabajo</a>
-  <a class="btn ghost" href="/ui/pendientes/ignorados">Ver los ignorados</a>
-</div>
-{% if cards or solo_sugerencia %}
-<div class="pend-opciones" role="group" aria-label="Filtro y tamaño de la lista">
-  {% if solo_sugerencia %}
-  <a class="btn ghost sm" href="{{ url_todos }}">Ver todos los pendientes</a>
-  {% else %}
-  <a class="btn ghost sm" href="{{ url_solo }}">Solo con sugerencia</a>
-  {% endif %}
-  <span class="muted">Por página:</span>
-  {% for n in (25, 50) %}
-  <a class="btn ghost sm" href="{{ url_tamano[n] }}" {% if n == tamano %}aria-current="true"{% endif %}>{{ n }}</a>
-  {% endfor %}
 </div>
 {% endif %}
+{#- BL-UX10 R4: lo demás, plegado; abierto cuando la lista está filtrada o con otro tamaño, para que se vea por qué
+    faltan pendientes. No es un `<nav>`: la página tiene uno solo, el menú (test_web_navegacion). -#}
+<details class="pend-mas"{% if solo_sugerencia or tamano != 50 %} open{% endif %}>
+  <summary>Más formas de revisar</summary>
+  <div class="acciones-fila" role="group" aria-label="Otras formas de revisar">
+    {% if cards %}<a class="btn ghost" href="/ui/pendientes/sueltos">Ver los pendientes sueltos</a>{% endif %}
+    <a class="btn ghost" href="/ui/vistas">Ver las vistas de trabajo</a>
+    <a class="btn ghost" href="/ui/pendientes/ignorados">Ver los ignorados</a>
+  </div>
+  {% if cards or solo_sugerencia %}
+  <div class="pend-opciones" role="group" aria-label="Filtro y tamaño de la lista">
+    {% if solo_sugerencia %}
+    <a class="btn ghost sm" href="{{ url_todos }}">Ver todos los pendientes</a>
+    {% else %}
+    <a class="btn ghost sm" href="{{ url_solo }}">Solo con sugerencia</a>
+    {% endif %}
+    <span class="muted">Por página:</span>
+    {% for n in (25, 50) %}
+    <a class="btn ghost sm" href="{{ url_tamano[n] }}" {% if n == tamano %}aria-current="true"{% endif %}>{{ n }}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+</details>
 {% if not cards %}
 {% if solo_sugerencia %}
 {{ ui.estado_vacio("No hay pendientes con sugerencia", "Puedes quitarlo desde «Ver todos los pendientes».") }}

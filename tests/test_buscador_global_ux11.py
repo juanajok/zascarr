@@ -1,4 +1,4 @@
-"""BL-UX10: buscar en tu biblioteca desde cualquier pantalla (especificación aprobada 2026-12-11).
+"""BL-UX11: buscar en tu biblioteca desde cualquier pantalla (especificación aprobada 2026-12-11).
 
 Un formulario `GET /ui/biblioteca?q=` en la barra lateral y en el panel «Más» del móvil, y un bloque en
 Inicio antes del de las fuentes. Sin JavaScript. No sale en la propia Biblioteca.

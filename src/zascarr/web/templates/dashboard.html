@@ -58,15 +58,6 @@
   <p class="subtitle">Aún no hay tebeos en ZascArr. Te guiamos paso a paso.</p>
   {% endif %}
 
-  {% if informe %}
-  {#- La fecha exacta da la procedencia; «hace…» dice si sigue valiendo sin hacer cuentas. Si es vieja,
-      la forma de renovarla va al lado del dato, no en otra pantalla. -#}
-  <p class="procedencia muted">En tu disco había <b>{{ informe.archivos_leidos }}</b> {{ "tebeo" if informe.archivos_leidos == 1 else "tebeos" }} el {{ informe.fecha|fecha_llana }}{% if v.informe_hace %} ({{ v.informe_hace }}){% endif %}.
-    {%- if v.copias_descartadas %} Al registrarlos dejamos fuera <b>{{ v.copias_descartadas }}</b> {{ "copia idéntica" if v.copias_descartadas == 1 else "copias idénticas" }}: el mismo archivo no se registra dos veces.{% endif %}
-    {%- if v.informe_antiguo %} <a href="/ui/auditoria">Volver a mirar el disco</a>{% endif %}</p>
-  {% elif d.total %}
-  <p class="procedencia muted">Todavía no has mirado tu disco en busca de repetidos.</p>
-  {% endif %}
 
   {#- Plantilla P1 «Losa y satélites» (docs/design/plantillas-de-pagina.md): retícula de 12 columnas.
       El orden del HTML es el de lectura (WCAG 2.4.3): la tarea que toca, sus cifras, la lectura en
@@ -91,6 +82,23 @@
       {% endif %}
       <details class="pasos-plegados">
         <summary>Ver los pasos · {{ pasos.hechos }} de {{ pasos.total }} hechos</summary>
+        {{ lista_de_pasos(false) }}
+      </details>
+      {% elif pasos.principal and pasos.principal.estado == "siguiente" %}
+      {#- BL-UX10 R5: primero el paso que toca; la lista entera, plegada debajo. -#}
+      {% set sig = pasos.principal %}
+      <h2 id="h-pasos" class="titulo-frase">Tu tebeoteca, paso a paso</h2>
+      <div class="siguiente-paso">
+        <div class="step-body">
+          <h3>{{ sig.titulo }} {{ etiqueta_paso(sig) }}</h3>
+          <p class="muted">{{ sig.detalle }}</p>
+        </div>
+        {% if sig.enlace and sig.accion %}<a class="btn primary" href="{{ sig.enlace }}">{{ sig.accion }}</a>{% endif %}
+      </div>
+      <details class="pasos-plegados">
+        <summary>Ver los pasos · {{ pasos.hechos }} de {{ pasos.total }} hechos</summary>
+        <p class="muted">Lo «opcional» puedes saltártelo.</p>
+        {{ ui.progreso(pasos.hechos, pasos.total, "Pasos hechos") }}
         {{ lista_de_pasos(false) }}
       </details>
       {% else %}
@@ -145,6 +153,21 @@
         </div>
       </div>
     </section>
+    {% endif %}
+
+    {#- BL-UX10 R5: la procedencia, detrás de la losa. -#}
+    {% if informe or d.total %}
+    <div class="inicio-ancha">
+  {% if informe %}
+  {#- La fecha exacta da la procedencia; «hace…» dice si sigue valiendo sin hacer cuentas. Si es vieja,
+      la forma de renovarla va al lado del dato, no en otra pantalla. -#}
+  <p class="procedencia muted">En tu disco había <b>{{ informe.archivos_leidos }}</b> {{ "tebeo" if informe.archivos_leidos == 1 else "tebeos" }} el {{ informe.fecha|fecha_llana }}{% if v.informe_hace %} ({{ v.informe_hace }}){% endif %}.
+    {%- if v.copias_descartadas %} Al registrarlos dejamos fuera <b>{{ v.copias_descartadas }}</b> {{ "copia idéntica" if v.copias_descartadas == 1 else "copias idénticas" }}: el mismo archivo no se registra dos veces.{% endif %}
+    {%- if v.informe_antiguo %} <a href="/ui/auditoria">Volver a mirar el disco</a>{% endif %}</p>
+  {% elif d.total %}
+  <p class="procedencia muted">Todavía no has mirado tu disco en busca de repetidos.</p>
+  {% endif %}
+    </div>
     {% endif %}
 
     {% if v.continuar %}

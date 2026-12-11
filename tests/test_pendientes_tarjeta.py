@@ -198,7 +198,7 @@ def test_un_solo_campo_de_numero_compartido_por_las_acciones():
     t = _tarjetas(archivo)["Flash 01.cbz"]
     assert t.count('id="n-') == 1
     assert 'id="nv-' not in t
-    assert 'hx-include="closest form"' in t
+    assert re.search(r'hx-include="#asignar-[0-9a-f-]+"', t)
 
 
 def test_la_lista_es_una_lista_y_el_vacio_usa_el_componente_del_sistema(monkeypatch):
@@ -278,7 +278,7 @@ def test_tarjeta_repintada_conserva_la_sugerencia_por_la_carpeta(monkeypatch):
     f = _en_carpeta("Flash 12.cbz")
     monkeypatch.setattr(web_pendientes, "vincular_en_sitio", AsyncMock(
         return_value=SimpleNamespace(estado="sin_numero", texto="Ese número no existe todavía.")))
-    sesion = _FakeSession(get_map={(File, f.id): f}, exec_queue=[_ResultadoHermanos(_hermanos(sid))])
+    sesion = _FakeSession(get_map={(File, f.id): f}, exec_queue=[_ResultadoHermanos(_hermanos(sid)), _ResultadoHermanos([])])  # BL-UX10: vinculables
     with use_fake_session(sesion) as client:
         r = client.post(f"/ui/pendientes/{f.id}/vincular", data={"series_id": str(sid), "issue_number": "12"},
                         headers={"HX-Request": "true"})
