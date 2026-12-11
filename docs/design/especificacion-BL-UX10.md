@@ -1,6 +1,6 @@
 # Especificación BL-UX10: buscar en tu biblioteca desde cualquier pantalla
 
-**Estado:** pendiente de aprobación del PO. D5 aprobada el 2026-12-11 (buscador global, solo sobre la biblioteca; las fuentes siguen en Descubrir). Lote 9 de la [revisión UX del 2026-12-09](revision-ux-coleccionista-2026-12-09.md), hallazgo F2.
+**Estado:** aprobada por el PO el 2026-12-11. D5 aprobada el 2026-12-11 (buscador global, solo sobre la biblioteca; las fuentes siguen en Descubrir). Lote 9 de la [revisión UX del 2026-12-09](revision-ux-coleccionista-2026-12-09.md), hallazgo F2.
 
 **Benchmark (§13 de CLAUDE.md):** no aplica. Es un formulario `GET` hacia una pantalla que ya filtra por `q`; no toca datos, ficheros ni seguridad.
 
