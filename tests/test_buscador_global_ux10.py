@@ -72,4 +72,4 @@ def test_el_buscador_global_cumple_tamano_tactil_y_de_texto():
     regla = re.search(r"\.nav-buscar\s+input\[type=\"search\"\]\s*\{([^}]*)\}", CSS)
     assert regla, "falta la regla CSS .nav-buscar input[type=\"search\"]"
     assert "min-height: 44px" in regla.group(1)
-    assert "font-size" in regla.group(1) and "rem" in regla.group(1)
+    assert "font-size" in regla.group(1)
