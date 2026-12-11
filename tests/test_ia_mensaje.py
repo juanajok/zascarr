@@ -400,3 +400,29 @@ def test_codigo_del_saneado_sin_caracteres_invisibles_literales():
                              if unicodedata.category(c) in {"Cf", "Zl", "Zp"}
                              or (unicodedata.category(c) == "Cc" and c not in "\n")})
         assert not invisibles, (nombre, invisibles)
+
+
+# --- Razonamiento de DeepSeek (decisión del PO, 2026-12-11) ---------------------------------------
+
+
+def _cuerpo_para(me, base_url):
+    entrada = me.EntradaInvestigacion(
+        tarea="elegir_edicion", nombre="Batman 007.cbz", carpeta=None,
+        analisis=me.Analisis(titulo="Batman", numero="7", anio=None, volumen=None), catalogo=())
+    mensaje = me.construir_mensaje(entrada, [], [], 2, modelo="m", valores=frozenset(),
+                                   sin_razonamiento=me.sin_razonamiento_para(base_url))
+    return json.loads(mensaje.cuerpo)
+
+
+def test_el_mensaje_para_deepseek_desactiva_el_razonamiento(me):
+    for url in ("https://api.deepseek.com", "https://API.DeepSeek.com/v1/"):
+        cuerpo = _cuerpo_para(me, url)
+        assert cuerpo["thinking"] == {"type": "disabled"}
+        assert set(cuerpo) == CLAVES_CUERPO | {"thinking"}
+
+
+@pytest.mark.parametrize("url", [
+    "https://api.openai.com/v1", "http://192.168.1.10:11434/v1", "https://api.deepseek.com.malo.example",
+    "https://otro.example/api.deepseek.com", "https://api.deepseek.com@malo.example", "https://[", ""])
+def test_a_otro_proveedor_no_se_le_envia_thinking(me, url):
+    assert "thinking" not in _cuerpo_para(me, url)

@@ -560,3 +560,12 @@ async def test_solo_llamar_con_reserva_llama_al_proveedor():
 ])
 def test_consulta_con_prohibidos_en_ancho_completo_se_descarta(texto):
     assert ip.validar_consulta(texto, [], VALORES) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("url", "esperado"), [
+    ("https://api.deepseek.com", {"type": "disabled"}), ("https://api.a.example/v1", None)])
+async def test_investigar_con_deepseek_envia_el_razonamiento_desactivado(url, esperado):
+    prov = _Proveedor()
+    await _investigar(_entrada(), _contexto(ajustes=_ajustes(ia_base_url=url), llamar=prov))
+    assert json.loads(prov.cuerpos[0]).get("thinking") == esperado
