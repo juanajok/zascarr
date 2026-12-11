@@ -31,10 +31,6 @@ from zascarr.config import get_settings
 from zascarr.models import (
     File,
     ImportRun,
-    Issue,
-    ReadingProgress,
-    ReadingStatus,
-    Series,
 )
 from zascarr.services import actividad
 from zascarr.services.lector import anotar_destinos
