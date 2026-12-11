@@ -1,6 +1,6 @@
 # Selección por tandas en Deseados
 
-**Estado:** propuesta para aprobación.
+**Estado:** aprobada por el responsable del producto en la conversación.
 
 En Deseados se puede marcar cualquier cantidad de filas y el límite aparece al pulsar «Buscar seleccionados».
 `POST /ui/wishlist/buscar-lote` admite hasta ocho deseos por tanda (`MAX_LOTE`), muestra candidatos y espera
