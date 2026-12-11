@@ -272,9 +272,12 @@ class TestPasosEnLaPlantilla:
         inicio = html.index('id="q-inicio"')
         assert "primary" not in html[inicio:html.index("</form>", inicio)]
 
-    def test_con_algo_por_hacer_la_lista_va_abierta(self):
+    def test_con_algo_por_hacer_se_ve_el_paso_que_toca_y_la_lista_va_plegada(self):
+        """BL-UX10 R5."""
         html = pagina(vista(adopcion=EstadoAdopcion.PENDIENTE))
-        assert "pasos-plegados" not in html
+        dentro, fuera = _primarios_dentro_y_fuera_de_details(html)
+        assert fuera == ["/ui/auditoria"] and dentro == []
+        assert '<details class="pasos-plegados">' in html
         assert "Tu tebeoteca, paso a paso" in html
 
 
