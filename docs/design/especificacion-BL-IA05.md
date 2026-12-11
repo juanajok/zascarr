@@ -33,6 +33,7 @@ objetivo, el siguiente paso a valorar es enviar la portada y la página de créd
 | C2 | Descartar en la Pi las candidatas de otro volumen | No (salen menos) |
 | C3 | Volumen y año sacados de la carpeta | **Sí: dos enteros** |
 | C4 | `anio_inicio` en las series del catálogo | No |
+| C5 | Límite de salida a 8 000 tokens | No |
 
 Fuera de alcance: imágenes; rellenar país e idioma de las fichas; descartar por números que faltan;
 cambiar el botón, la búsqueda en fuentes, los topes o el razonamiento.
@@ -123,6 +124,23 @@ En el mensaje, la clave `anio` de cada elemento de `catalogo` pasa a `anio_inici
 mismo dato (el ADR 0032 §3.2, punto 11, ya lo llama «año de inicio»): no sale nada nuevo. Sustituye a la
 fila correspondiente de la tabla de BL-IA03.
 
+### 3.5 C5 — Límite de salida: 8 000 tokens (propuesta, tras la medición del 2026-12-11)
+
+**Qué pasó.** En la evaluación de G0-b sobre 20 pendientes nuevos, 8 llamadas (todas de la misma carpeta) agotaron
+los 4 000 tokens de salida razonando, la respuesta salió vacía y el caso quedó como «salida no válida». Las 12
+llamadas que terminaron usaron entre 228 y 1 169 tokens. Es un fallo del límite, no de criterio, y deja esa
+carpeta sin medir.
+
+**Cambio.** `MAX_TOKENS_SALIDA` pasa de 4 000 a **8 000** (sustituye a la decisión del PO del 2026-12-10, BL-IA03
+§4.1). Se conserva el razonamiento, porque la medición sin él fue peor (60 % de error frente a 42 %).
+
+- **Coste.** La estimación conservadora usa `max_tokens`: sube en `4 000 × tarifa de salida / 10⁶` por llamada
+  (con 1,10 €/M, 0,0044 €). El gasto real solo sube en las llamadas que antes se cortaban.
+- **Sin datos nuevos.** No cambia qué se envía al proveedor; solo cuántos tokens puede devolver.
+- **Límite conocido.** Un caso aún más difícil puede volver a cortarse; seguirá siendo «salida no válida».
+- **Fuera de alcance.** Distinguir en el informe «salida cortada» de «salida mal formada»; fijar otro valor sin
+  una segunda medición.
+
 ## 4. Pruebas (primero en rojo)
 
 | | Criterio |
@@ -142,6 +160,7 @@ fila correspondiente de la tabla de BL-IA03.
 | P11 | `entrada_desde_pendiente` y `entrada_desde_foto` dan el mismo mensaje |
 | P12 | El botón da las mismas propuestas que antes |
 | P13 | Las series del catálogo van con `anio_inicio` y sin `anio` |
+| P14 | `max_tokens` del cuerpo y de la estimación es 8 000 en los dos módulos, y la estimación sube en consecuencia |
 
 ## 5. Privacidad: enmienda al ADR 0032
 
