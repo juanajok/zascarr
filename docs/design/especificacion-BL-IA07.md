@@ -366,12 +366,13 @@ entrada: `caso`, `tarea`, `nombre`, `titulo`, `numero`, `anio`, `volumen`, `cata
 
 ### 5.2 Presupuesto y tope (corrección 3 del PO)
 
-Cada llamada reserva como máximo **0,0125 €** (cifra provisional, con los 8 000 tokens de salida; el importe exacto de
-cada variante se calcula con `ia_coste.estimar` sobre los cuerpos reales y se da al PO antes de pedir autorización, P8). Cada caso hace como máximo `MAX_LLAMADAS = 2`.
+Cada llamada reserva entre **0,0108 y 0,0135 €** en el banco (con los 8 000 tokens de salida y la tarifa de la Pi); el
+importe exacto de cada variante se calcula con `ia_coste.estimar` sobre los cuerpos reales y se da al PO antes de pedir
+autorización (P8). Para E-B y E-C la cifra sigue siendo la del mayor cuerpo observado hasta medirla con sus entradas. Cada caso hace como máximo `MAX_LLAMADAS = 2`.
 
 | | Qué | Ejecuciones | Reserva esperada | **Reserva máxima autorizable** |
 |---|---|---|---|---|
-| **E-A** | Banco sintético con V4, V5-A y V5-B, 1 repetición | 24 × 3 = 72 | ≈ 1,0 € (≈ 83 llamadas) | **1,80 €** (144 llamadas) |
+| **E-A** | Banco sintético con V4, V5-A y V5-B, 1 repetición (importes **exactos**, tarifa de la Pi: 0,30 € entrada y 1,20 € salida por millón de tokens) | 24 × 3 = 72 | ≈ 0,96 € (1 llamada: 0,8341 €; V4 0,2739, V5-A 0,2982, V5-B 0,2620; ×1,15 llamadas por entrada) | **1,71 €** (2 llamadas por entrada y hasta 1 500 bytes más en la segunda: 1,7006 €) |
 | **E-C** | 3 entradas de Vértice × 3 repeticiones con V5-A y V5-B (V4 ya medido en E1) | 9 × 2 = 18 | ≈ 0,25 € (≈ 20 llamadas) | **0,45 €** (36 llamadas) |
 | **E-B** | 20 casos de desarrollo con **V4**, V5-A y V5-B (no es muestra independiente) | 20 × 3 = 60 | ≈ 0,85 € (≈ 69 llamadas) | **1,50 €** (120 llamadas) |
 
