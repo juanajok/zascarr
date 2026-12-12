@@ -124,17 +124,22 @@ def _editorial_del_catalogo(grupo: str, catalogo: dict[str, set[str]]) -> str | 
     return _unica(candidatos)
 
 
-def _edicion(editoriales: Iterable[str], carpeta: str | None,
-             nombre: str) -> tuple[str | None, Origen | None]:
-    """La editorial entre paréntesis (de la carpeta, de la superior o del nombre) que el catálogo conoce.
-
-    Devuelve el nombre del catálogo, no el texto escrito (BL-INT2 R5).
-    """
+def _catalogo_de(editoriales: Iterable[str]) -> dict[str, set[str]]:
     catalogo: dict[str, set[str]] = {}
     for e in editoriales:
         catalogo.setdefault(_norm(e), set()).add(e)
+    return catalogo
+
+
+def _edicion(editoriales: Iterable[str], carpeta: str | None,
+             nombre: str) -> tuple[str | None, Origen | None, str | None]:
+    """La editorial entre paréntesis (de la carpeta, de la superior o del nombre) que el catálogo conoce.
+
+    Devuelve el nombre del catálogo (BL-INT2 R5), su origen y el texto escrito (BL-INT3 R3).
+    """
+    catalogo = _catalogo_de(editoriales)
     if not catalogo:
-        return None, None
+        return None, None, None
     partes = list(PurePath(carpeta).parts) if carpeta else []
     fuentes = []
     if partes:
@@ -145,8 +150,8 @@ def _edicion(editoriales: Iterable[str], carpeta: str | None,
         for grupo in reversed(_PARENTESIS.findall(texto)):
             canonica = _editorial_del_catalogo(grupo, catalogo)
             if canonica is not None:
-                return canonica, origen
-    return None, None
+                return canonica, origen, grupo.strip()
+    return None, None, None
 
 
 def _anio_de_carpeta(carpeta: str | None) -> int | None:
@@ -164,13 +169,13 @@ def interpretar(nombre: str, carpeta: str | None = None,
     etiquetas = _ETIQUETA.findall(nombre)
     etiqueta = etiquetas[-1].strip() if etiquetas else None
     copia = _clasificar_etiqueta(etiqueta)
-    edicion, origen_ed = _edicion(editoriales, carpeta, _ETIQUETA.sub("", nombre))
+    edicion, origen_ed, escrita = _edicion(editoriales, carpeta, _ETIQUETA.sub("", nombre))
     frags: list[Fragmento] = []
     if etiqueta is not None:
         frags.append(Fragmento(etiqueta, Rol.ETIQUETA, Origen.NOMBRE))
     if edicion:
         frags.append(Fragmento(edicion, Rol.EDICION, origen_ed or Origen.CARPETA))
-    comun = {"edicion": edicion, "copia": copia, "etiqueta": etiqueta}
+    comun = {"edicion": edicion, "edicion_escrita": escrita, "copia": copia, "etiqueta": etiqueta}
 
     stem = FILE_EXT_PATTERN.sub("", _ETIQUETA.sub(" ", nombre)).strip()
     parsed = parse_comic_filename(nombre)
@@ -283,6 +288,18 @@ class Veredicto:
     destino: tuple[Any, Any] | None = None
     ofrece: str | None = None
     resultado: Any = None
+    pista_sin_contraste: bool = False
+
+
+def _es_pista(i: Interpretacion) -> bool:
+    """BL-INT3 R1: la editorial de una carpeta superior es una pista, no una prueba."""
+    return any(f.rol is Rol.EDICION and f.origen is Origen.CARPETA_SUPERIOR for f in i.fragmentos)
+
+
+def _corroborada(i: Interpretacion, nombre: str, catalogo: dict[str, set[str]]) -> bool:
+    """BL-INT3 R2: el nombre del archivo (paréntesis o etiqueta) nombra la misma editorial canónica."""
+    textos = _PARENTESIS.findall(_ETIQUETA.sub("", nombre)) + _ETIQUETA.findall(nombre)
+    return any(_editorial_del_catalogo(t, catalogo) == i.edicion for t in textos)
 
 
 def evaluar(nombres: list[str], *, carpeta: str | None,
@@ -290,7 +307,10 @@ def evaluar(nombres: list[str], *, carpeta: str | None,
             publisher_de: Callable[[Any], str | None],
             editoriales: Iterable[str] = frozenset()) -> list[Veredicto]:
     """Un veredicto por archivo. Ninguno vincula; `decidir` es el `decide()` real, sin cambios."""
+    editoriales = tuple(editoriales)
+    catalogo = _catalogo_de(editoriales)
     previos: list[tuple[str, Interpretacion, V, Any]] = []
+    sin_contraste: set[int] = set()
     for nombre in nombres:
         mejor = interpretar(nombre, carpeta=carpeta, editoriales=editoriales)[0]
         if mejor.tipo is Tipo.ILEGIBLE:
@@ -307,8 +327,14 @@ def evaluar(nombres: list[str], *, carpeta: str | None,
                 v = V.RETENIDA_TRADUCCION
             else:
                 propia = publisher_de(res.series_id) if mejor.edicion else None
-                v = (V.EDICION_SIN_SERIE_PROPIA
-                     if propia and _norm(propia) != _norm(mejor.edicion or "") else V.CANDIDATA)
+                pista = (mejor.edicion is not None and _es_pista(mejor)
+                         and not _corroborada(mejor, nombre, catalogo))
+                if propia and _norm(propia) != _norm(mejor.edicion or ""):
+                    v = V.EDICION_POR_CONFIRMAR if pista else V.EDICION_SIN_SERIE_PROPIA
+                else:
+                    v = V.CANDIDATA
+                    if pista and not propia:
+                        sin_contraste.add(len(previos))
             if v is V.ABSTENCION and mejor.copia is Copia.TRADUCCION_AFICIONADOS:
                 v = V.RETENIDA_TRADUCCION
             previos.append((nombre, mejor, v, res))
@@ -321,7 +347,7 @@ def evaluar(nombres: list[str], *, carpeta: str | None,
         if res is not None and res.series_id is not None:
             grupos.setdefault(clave(res, interp), []).append((interp, v))
     salida: list[Veredicto] = []
-    for nombre, interp, v, res in previos:
+    for idx, (nombre, interp, v, res) in enumerate(previos):
         if v is V.CANDIDATA and res is not None and res.series_id is not None:
             miembros = grupos[clave(res, interp)]
             if len(miembros) >= 2 and len({(i.copia, i.etiqueta) for i, _ in miembros}) >= 2:
@@ -329,16 +355,21 @@ def evaluar(nombres: list[str], *, carpeta: str | None,
         destino = ((res.series_id, res.issue_id)
                    if v in (V.CANDIDATA, V.COPIA_DISTINTA) else None)
         ofrece = "publicacion_sin_numero" if v is V.RECOPILATORIO else None
-        salida.append(Veredicto(nombre, v, interp, destino, ofrece, res))
+        salida.append(Veredicto(nombre, v, interp, destino, ofrece, res,
+                                idx in sin_contraste and v in (V.CANDIDATA, V.COPIA_DISTINTA)))
     return salida
 
 
 def texto_de(v: Veredicto) -> str:
-    """Interfaz de BL-INT3 (aún sin comportamiento): el texto visible de un veredicto."""
-    return TEXTOS[v.veredicto]
+    """El texto visible de un veredicto, con sus datos (lo escrito en la carpeta para «por confirmar»)."""
+    i = v.interpretacion
+    editorial = (i.edicion_escrita if v.veredicto is V.EDICION_POR_CONFIRMAR else i.edicion) or ""
+    a, b = i.rango or (None, None)
+    return TEXTOS[v.veredicto].format(n=i.numero, editorial=editorial, a=a, b=b)
 
 
 def informe_agregado(veredictos: list[Veredicto]) -> dict[str, int]:
     """Solo contadores: ni nombres, ni rutas, ni títulos (C21)."""
     cuenta = Counter(v.veredicto.value for v in veredictos)
-    return {"total": len(veredictos), **dict(sorted(cuenta.items()))}
+    extra = {"pista_sin_contraste": n} if (n := sum(v.pista_sin_contraste for v in veredictos)) else {}
+    return {"total": len(veredictos), **dict(sorted(cuenta.items())), **extra}
