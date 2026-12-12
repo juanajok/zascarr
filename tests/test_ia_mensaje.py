@@ -406,12 +406,12 @@ def test_codigo_del_saneado_sin_caracteres_invisibles_literales():
 # --- BL-IA05 C1: las instrucciones ----------------------------------------------------------------
 
 
-def test_p10_las_instrucciones_son_las_de_la_especificacion():
+def test_p1_ia06_las_instrucciones_son_las_de_la_especificacion():
     from zascarr.services import ia_mensaje as m
 
-    spec = (Path(__file__).resolve().parents[1] / "docs/design/especificacion-BL-IA05.md").read_text("utf-8")
-    texto = spec.split("### 3.3 C1")[1].split("```text\n")[1].split("```")[0]
-    assert m.VERSION_PROMPT == "3"
+    spec = (Path(__file__).resolve().parents[1] / "docs/design/especificacion-BL-IA06.md").read_text("utf-8")
+    texto = spec.split("### 3.1 C1")[1].split("```text\n")[1].split("```")[0]
+    assert m.VERSION_PROMPT == "4"
     assert texto.rstrip("\n") == m.PROMPT_SISTEMA
 
 
@@ -425,3 +425,20 @@ def test_p13_las_series_del_catalogo_dicen_anio_inicio(me):
 def test_p14_el_cuerpo_pide_8000_tokens_de_salida(me):
     cuerpo, _ = _datos(_construir(me, _entrada(me)))
     assert me.MAX_TOKENS_SALIDA == 8000 and cuerpo["max_tokens"] == 8000
+
+
+def test_p7_el_cuerpo_no_lleva_diagnostico_y_la_estimacion_sale_de_sus_bytes(me):
+    from decimal import Decimal
+
+    from zascarr.services import ia_coste
+
+    mensaje = _construir(me, _entrada(me))
+    cuerpo, _ = _datos(mensaje)
+    texto = mensaje.cuerpo.decode("utf-8")
+    for campo in ("finish_reason", "motivo_fin", "reasoning", "razonamiento", "caracteres_contenido"):
+        assert campo not in set(cuerpo) and f'"{campo}"' not in texto
+    s = SimpleNamespace(ia_modo_coste="por_uso", ia_tarifa_entrada_eur_mtok="0.27",
+                        ia_tarifa_salida_eur_mtok="1.1", ia_peticiones_mes=0)
+    e = ia_coste.estimar(mensaje.cuerpo, settings=s)
+    bruto = (len(mensaje.cuerpo) * Decimal("0.27") + me.MAX_TOKENS_SALIDA * Decimal("1.1")) / 10**6
+    assert e.eur >= bruto and e.eur - bruto < Decimal("0.0001")
