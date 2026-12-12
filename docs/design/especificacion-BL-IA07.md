@@ -387,7 +387,7 @@ autorización (P8). Para E-B y E-C la cifra sigue siendo la del mayor cuerpo obs
 
 | | Qué | Ejecuciones | Reserva esperada | **Reserva máxima autorizable** |
 |---|---|---|---|---|
-| **E-A** | Banco sintético con V4, V5-A y V5-B, 1 repetición (importes **exactos**, tarifa de la Pi: 0,30 € entrada y 1,20 € salida por millón de tokens) | 24 × 3 = 72 | ≈ 0,96 € (1 llamada: 0,8341 €; V4 0,2739, V5-A 0,2982, V5-B 0,2620; ×1,15 llamadas por entrada) | **1,71 €** (2 llamadas por entrada y hasta 1 500 bytes más en la segunda: 1,7006 €) |
+| **E-A** (repetición con el banco corregido; la 1.ª ejecución, del 2026-12-12, costó 0,7694 € reservados y ≈ 0,13 € reales) | Banco sintético con V4, V5-A y V5-B, 1 repetición, **todas las entradas pasan por el modelo** (tarifa de la Pi: 0,30 € entrada y 1,20 € salida por millón de tokens) | 24 × 3 = 72 | ≈ 1,15 € (1 llamada: 0,8346 €; V4 0,2741, V5-A 0,2984, V5-B 0,2621; ×1,375 llamadas por ejecución, la media observada) | **1,71 €** (2 llamadas por entrada y hasta 1 500 bytes más en la segunda: 1,7016 €) |
 | **E-C** | 3 entradas de Vértice × 3 repeticiones con V5-A y V5-B (V4 ya medido en E1) | 9 × 2 = 18 | ≈ 0,25 € (≈ 20 llamadas) | **0,45 €** (36 llamadas) |
 | **E-B** | 20 casos de desarrollo con **V4**, V5-A y V5-B (no es muestra independiente) | 20 × 3 = 60 | ≈ 0,85 € (≈ 69 llamadas) | **1,50 €** (120 llamadas) |
 
