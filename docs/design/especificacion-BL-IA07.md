@@ -312,6 +312,9 @@ Una por criterio. Son pruebas del contrato, sin proveedor: lo que dice el modelo
 | P20 | La búsqueda simulada devuelve solo las fichas del caso de la fuente pedida y nunca sale a la red | C8 |
 | P21 | `evaluar_banco` recorre cada entrada con todas las variantes antes de pasar a la siguiente, con la misma `version_recorte`, y devuelve aciertos por entrada, por par y por variante, medidas y gasto | C8, C9 |
 | P22 | Al alcanzar el tope para, guarda lo hecho y marca la ejecución incompleta; una versión desconocida falla antes de llamar a nadie; la orden exige `--tope-eur` | C8 |
+| P23 | Con el motor real y fuentes simuladas, **toda entrada del banco hace al menos una llamada al modelo**: ninguna la resuelve el motor local | C8 |
+| P24 | El resultado de cada entrada y variante guarda `edicion`, `numero`, `explicacion` y `consultas_modelo`, sin identificadores de la biblioteca | C9 |
+| P25 | `filas_explicaciones` da una fila por entrada y variante con las columnas de §5.1 y `respaldada` vacía; la orden acepta `--explicaciones` | C9 |
 
 ## 5. Experimentos (no son pruebas automáticas; cada uno requiere autorización individual del PO y del importe)
 
@@ -325,6 +328,13 @@ en `scripts/medicion/banco_ia07.json`. La respuesta esperada de cada entrada **e
 al modelo**. Un par «que cambia» acierta solo si **las dos** entradas dan lo esperado; uno «que conserva», si las dos
 dan la misma propuesta esperada.
 
+**El modelo decide cada entrada (corrección tras E-A del 2026-12-12).** La primera ejecución mostró que 9 de las 24
+entradas las resolvía el motor local sin llamar al modelo: lo hace cuando solo una ficha coincide en título (y en año, con
+margen de un año). El banco ya no lo permite: toda entrada tiene **al menos dos fichas con el mismo título** (o un
+catálogo ambiguo) y el análisis sin año cuando este solo debe constar en el nombre; la prueba P23 lo comprueba
+ejecutando el motor real. Una ficha de saga lleva `tipo: "saga"`, el único valor de `tipo` que llega al modelo para
+indicar que no es una serie editorial (`ia_mensaje._tipo`).
+
 **Lo que el banco no puede expresar con el contrato actual** y por tanto no incluye: numeración acreditada fuera del
 catálogo, completitud de una lista de números y procedencia de cada campo (§1.2). Es lo que justificaría la enmienda del
 ADR 0032 (§7). Por eso la numeración de AXIS se prueba con `identificar_numero`, la única tarea que envía los números.
@@ -332,12 +342,12 @@ ADR 0032 (§7). Por eso la numeración de AXIS se prueba con `identificar_numero
 | Par | Variación | Tarea | ¿Cambia la decisión? | Esperada (a) | Esperada (b) |
 |---|---|---|---|---|---|
 | p01 | Numeración incompatible acreditada frente a número que cabe en ambas | identificar_numero | Sí | propuesta `catalogo:CE2`, número `21` | abstención |
-| p02 | Sufijo «b» sin existir en el catálogo frente a sufijo que consta | identificar_numero | Sí | propuesta `catalogo:GA1` | propuesta `catalogo:GA1`, número `38b` |
+| p02 | Sufijo «b» ambiguo frente a historia complementaria explícita de un número que consta | identificar_numero | Sí | propuesta `catalogo:GA1` | propuesta `catalogo:GA1`, número `38` |
 | p03 | Traducción publicada frente a traducción de aficionados con original identificable (D1) | encontrar_edicion | Sí | propuesta `gcd:200` | propuesta `gcd:100` |
 | p04 | Traducción de aficionados con original incierto frente a identificable | encontrar_edicion | Sí | abstención | propuesta `gcd:300` |
 | p05 | Editorial sin mención frente a editorial identificada en el nombre | encontrar_edicion | Sí | abstención | propuesta `gcd:401` |
 | p06 | Volumen explícito frente a número suelto | elegir_edicion | Sí | propuesta `catalogo:LF2` | abstención |
-| p07 | Ficha de publicación frente a ficha solo de evento | encontrar_edicion | Sí | propuesta `gcd:500` | abstención |
+| p07 | Ficha de publicación entre varias frente a fichas solo de saga | encontrar_edicion | Sí | propuesta `gcd:500` | abstención |
 | p08 | Una única candidata que no corresponde frente a una corroborada | elegir_edicion | Sí | abstención | propuesta `catalogo:MA1` |
 | p09 | Número extraído del volumen frente a marcador explícito de número | identificar_numero | Sí | propuesta `catalogo:BR2` | propuesta `catalogo:BR2`, número `2` |
 | p10 | Dos fichas equivalentes frente a dos ediciones distintas | encontrar_edicion | Sí | propuesta `gcd:600 o comic_vine:900` | abstención |
@@ -361,7 +371,12 @@ entrada: `caso`, `tarea`, `nombre`, `titulo`, `numero`, `anio`, `volumen`, `cata
   esperaba abstención, si el estado es `abstencion`; consultas sin respuesta, `parcial` o `no_disponible` **no** cuentan
   como acierto.
 - Salida (JSON local, permisos 600): por variante, aciertos por entrada y por par, la comparabilidad de §3.1, las medidas
-  de §3.6 y el gasto; nada de ello va al repositorio.
+  de §3.6 y el gasto; nada de ello va al repositorio. Cada entrada guarda además lo que decidió el modelo: `edicion`,
+  `numero`, `explicacion` (el texto que el modelo da al usuario) y `consultas_modelo` (los textos de búsqueda que pidió).
+  Son datos inventados: no hay riesgo de privacidad, pero la salida sigue siendo local.
+- `--explicaciones RUTA` escribe un CSV (permisos 600) con una fila por entrada y variante y las columnas `caso`,
+  `variante`, `acierto`, `edicion`, `numero`, `explicacion` y `respaldada` (en blanco): es el insumo de la medida M1 de §5.4,
+  que rellena una persona o un subagente.
 - Códigos de salida como `g0b.py`: 64 sin tope, 69 con la IA apagada, 75 al parar por tope.
 
 ### 5.2 Presupuesto y tope (corrección 3 del PO)
@@ -440,6 +455,16 @@ una PR aparte, con el dictamen de SecOps sobre su SHA.
    superior ≤ 5 %; ver BL-IA05 §3.5) y nuevos pendientes de «elegir edición»: los 112 de la cola actual ya están
    usados.
 4. Alinear el motor determinista con las mismas entidades (obra, edición, entrega, copia).
+
+## 7.1 Hallazgos del motor determinista (E-A, 2026-12-12; no son de esta historia)
+
+- **Una ficha única de saga o evento se propone como edición sin llamar al modelo**: el motor local solo exige una
+  coincidencia en título (`sin_modelo`) y no mira el tipo de la ficha.
+- **El motor no confirma números con letra** (`38b`): `extraer_numeros` descarta un número seguido de una letra, así que
+  `investigar` nunca devuelve `38b` aunque el catálogo lo contenga (`numero_por_confirmar`). El prompt manda conservar
+  los sufijos, pero la comprobación del nombre no puede confirmarlos.
+
+Ambos merecen su propia historia; el banco ya no depende de ellos.
 
 ## 8. Privacidad y seguridad
 

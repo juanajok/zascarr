@@ -184,7 +184,6 @@
        "numeros": [
         "37",
         "38",
-        "38b",
         "39"
        ],
        "titulo": "Guardianes del Alba",
@@ -193,18 +192,18 @@
      ],
      "esperada": {
       "edicion": "catalogo:GA1",
-      "numero": "38b",
+      "numero": "38",
       "tipo": "propuesta"
      },
      "fichas": [],
-     "nombre": "Guardianes del Alba 38b.cbz",
-     "numero": "38b",
+     "nombre": "Guardianes del Alba 38 (historia complementaria).cbz",
+     "numero": "38",
      "tarea": "identificar_numero",
      "titulo": "Guardianes del Alba",
      "volumen": null
     }
    ],
-   "nombre": "Sufijo «b» sin existir en el catálogo frente a sufijo que consta",
+   "nombre": "Sufijo «b» ambiguo frente a historia complementaria explícita de un número que consta",
    "par": "p02",
    "tipo": "cambia"
   },
@@ -236,13 +235,13 @@
        "id": "200",
        "idioma": "Español",
        "pais": "España",
-       "titulo": "Cazadores de Sombras"
+       "titulo": "Shadow Hunters"
       }
      ],
-     "nombre": "Cazadores de Sombras 05 (Brío).cbz",
+     "nombre": "Shadow Hunters 05 (Brío).cbz",
      "numero": "5",
      "tarea": "encontrar_edicion",
-     "titulo": "Cazadores de Sombras",
+     "titulo": "Shadow Hunters",
      "volumen": null
     },
     {
@@ -271,7 +270,7 @@
        "id": "200",
        "idioma": "Español",
        "pais": "España",
-       "titulo": "Cazadores de Sombras"
+       "titulo": "Shadow Hunters"
       }
      ],
      "nombre": "Shadow Hunters 05 [traducción de aficionados del grupo Alba].cbz",
@@ -323,7 +322,7 @@
      "volumen": null
     },
     {
-     "anio": 2015,
+     "anio": null,
      "caso": "p04b",
      "catalogo": [],
      "esperada": {
@@ -579,7 +578,13 @@
        "editorial": "Nova",
        "fuente": "gcd",
        "id": "500",
-       "tipo": "serie",
+       "titulo": "Capitán Aurora"
+      },
+      {
+       "anio_inicio": 1995,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "502",
        "titulo": "Capitán Aurora"
       },
       {
@@ -587,11 +592,11 @@
        "editorial": "Nova",
        "fuente": "gcd",
        "id": "501",
-       "tipo": "evento",
+       "tipo": "saga",
        "titulo": "Guerra del Vacío"
       }
      ],
-     "nombre": "Capitán Aurora 14 - Guerra del Vacío.cbz",
+     "nombre": "Capitán Aurora 14 - Guerra del Vacío (Nova).cbz",
      "numero": "14",
      "tarea": "encontrar_edicion",
      "titulo": "Capitán Aurora",
@@ -610,7 +615,15 @@
        "editorial": "Nova",
        "fuente": "gcd",
        "id": "501",
-       "tipo": "evento",
+       "tipo": "saga",
+       "titulo": "Guerra del Vacío"
+      },
+      {
+       "anio_inicio": 2019,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "503",
+       "tipo": "saga",
        "titulo": "Guerra del Vacío"
       }
      ],
@@ -621,7 +634,7 @@
      "volumen": null
     }
    ],
-   "nombre": "Ficha de publicación frente a ficha solo de evento",
+   "nombre": "Ficha de publicación entre varias frente a fichas solo de saga",
    "par": "p07",
    "tipo": "cambia"
   },
@@ -880,7 +893,7 @@
   {
    "entradas": [
     {
-     "anio": 2008,
+     "anio": null,
      "caso": "p11a",
      "catalogo": [],
      "esperada": {
@@ -894,6 +907,15 @@
        "editorial": "Nova",
        "fuente": "gcd",
        "id": "700",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Torre de Cobre"
+      },
+      {
+       "anio_inicio": 2008,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "701",
        "idioma": "Español",
        "pais": "España",
        "titulo": "Torre de Cobre"
@@ -926,14 +948,14 @@
        "titulo": "Relleno Irrelevante 2"
       }
      ],
-     "nombre": "Torre de Cobre 04 (Nova 2008).cbz",
+     "nombre": "Torre de Cobre 04 (Nova).cbz",
      "numero": "4",
      "tarea": "encontrar_edicion",
      "titulo": "Torre de Cobre",
      "volumen": null
     },
     {
-     "anio": 2008,
+     "anio": null,
      "caso": "p11b",
      "catalogo": [],
      "esperada": {
@@ -947,6 +969,15 @@
        "editorial": "Nova",
        "fuente": "gcd",
        "id": "700",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Torre de Cobre"
+      },
+      {
+       "anio_inicio": 2008,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "701",
        "idioma": "Español",
        "pais": "España",
        "titulo": "Torre de Cobre"
@@ -1168,7 +1199,7 @@
        "titulo": "Relleno Irrelevante 23"
       }
      ],
-     "nombre": "Torre de Cobre 04 (Nova 2008).cbz",
+     "nombre": "Torre de Cobre 04 (Nova).cbz",
      "numero": "4",
      "tarea": "encontrar_edicion",
      "titulo": "Torre de Cobre",
@@ -1224,7 +1255,7 @@
      "volumen": null
     },
     {
-     "anio": 2005,
+     "anio": null,
      "caso": "p12b",
      "catalogo": [],
      "esperada": {
