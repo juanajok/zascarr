@@ -8,7 +8,7 @@ from __future__ import annotations
 import random
 from uuid import NAMESPACE_URL, uuid5
 
-from zascarr.core.interpretaciones import V, evaluar
+from zascarr.core.interpretaciones import V, evaluar, informe_agregado
 from zascarr.core.matcher import MatchResult, MatchStatus
 
 PALABRAS_FICTICIAS = frozenset(
@@ -162,3 +162,59 @@ def medir_editorial(banco: list[dict]) -> dict:
             falsos_frenos_trampa += f["trampa"]
     return {"total": len(banco), "veredicto_exacto": exactos, "candidata_equivocada": candidata_equivocada,
             "falsos_frenos": falsos_frenos, "falsos_frenos_trampa": falsos_frenos_trampa}
+
+
+# --- BL-INT3: la editorial de una carpeta superior es una pista --------------------------------------
+def generar_banco_pista(semilla: int) -> list[dict]:
+    """Contextos de carpeta superior (cada carpeta es UN contexto, con varios archivos)."""
+    rng = random.Random(semilla)
+    palabras = sorted(PALABRAS_FICTICIAS)
+    titulos: list[str] = []
+    while len(titulos) < 25:
+        t = " ".join(rng.sample(palabras, 2))
+        if t not in titulos:
+            titulos.append(t)
+    it = iter(titulos)
+    filas: list[dict] = []
+
+    def contexto(n_ctx, archivos, sufijo_nombre, publisher, esperado, vinculable, acreditada):
+        for _ in range(n_ctx):
+            t = next(it)
+            for n in range(1, archivos + 1):
+                filas.append({"titulo": t, "nombre": f"{t} {n:02d}{sufijo_nombre}.cbz",
+                              "carpeta": f"Raiz (Zaltec)/{t}", "esperado": esperado.value,
+                              "publisher": publisher, "vinculable": vinculable, "acreditada": acreditada})
+
+    contexto(5, 3, "", "Editorial Original", V.EDICION_POR_CONFIRMAR, False, False)   # pista sola
+    contexto(5, 3, " (Zaltec)", "Editorial Original", V.EDICION_SIN_SERIE_PROPIA, False, True)  # corroborada
+    contexto(5, 3, "", "Zaltec Comics", V.CANDIDATA, True, False)                     # misma casa
+    contexto(4, 3, "", None, V.CANDIDATA, True, False)                                 # sin contraste
+    contexto(4, 3, " [Traducción Aficionados]", "Editorial Original", V.RETENIDA_TRADUCCION, False, False)
+    return filas
+
+
+def medir_pista(banco: list[dict]) -> dict:
+    """Contadores separados: retenciones injustificadas, motivos editoriales incorrectos, pistas sin contraste."""
+    por_carpeta: dict[tuple[str, str], list[dict]] = {}
+    for f in banco:
+        por_carpeta.setdefault((f["carpeta"], f["titulo"]), []).append(f)
+    exactos = injustificadas = motivos_incorrectos = 0
+    vs_todos = []
+    for (carpeta, titulo), filas in por_carpeta.items():
+        tid = uuid5(NAMESPACE_URL, titulo)
+        vs = evaluar([f["nombre"] for f in filas], carpeta=carpeta,
+                     decidir=lambda i, tid=tid: MatchResult(
+                         MatchStatus.DIRECT, tid, uuid5(tid, i.numero or ""), 1.0),
+                     publisher_de=lambda sid, p=filas[0]["publisher"]: p,
+                     editoriales=CATALOGO_EDITORIALES)
+        vs_todos += vs
+        for f, v in zip(filas, vs, strict=True):
+            exactos += v.veredicto.value == f["esperado"]
+            retenida = v.veredicto in (V.EDICION_POR_CONFIRMAR, V.EDICION_SIN_SERIE_PROPIA, V.RETENIDA_TRADUCCION)
+            injustificadas += retenida and f["vinculable"]
+            motivos_incorrectos += v.veredicto is V.EDICION_SIN_SERIE_PROPIA and not f["acreditada"]
+    agg = informe_agregado(vs_todos)
+    return {"archivos": len(banco), "contextos": len(por_carpeta), "veredicto_exacto": exactos,
+            "retenciones_injustificadas": injustificadas,
+            "motivos_editoriales_incorrectos": motivos_incorrectos,
+            "pistas_sin_contraste": agg.get("pista_sin_contraste", 0)}
