@@ -755,6 +755,22 @@ class TestUatp04Referencias:
     def _index(self, *items):
         return FakeSession(exec_queue=[FakeExecResult(list(items)), _accepted()])
 
+    def test_indice_distingue_numeros_guardados_en_el_deseo(self):
+        serie = Series(id=uuid4(), title="Green Lantern", tradition=ComicTradition.AMERICAN)
+        items = []
+        for numero in (0, 26, 27):
+            item = make_wishlist_item(serie)
+            item.series = serie
+            item.issue = None
+            item.numero = numero
+            items.append(item)
+        with use_fake_session(self._index(*items)) as client:
+            respuesta = client.get("/ui/wishlist")
+        for numero in (0, 26, 27):
+            referencia = f"Green Lantern #{numero}"
+            assert f'aria-label="Seleccionar {referencia}"' in respuesta.text
+            assert f'aria-label="Quitar {referencia} de Deseados"' in respuesta.text
+
     def test_row_usa_reference_name_con_fallback_title(self):
         from zascarr.web.wishlist import _row
 
