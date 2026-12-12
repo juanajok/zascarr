@@ -16,8 +16,8 @@ vendorizado» y que «cualquier crecimiento fuera del lector exige una ADR nueva
 | `biblioteca-atajo.js` | 15 | Biblioteca | `/` y Ctrl+K enfocan la búsqueda | Solo se pierde el atajo |
 | `biblioteca-escaparate.js` | 42 | Biblioteca | Flechas de los carruseles | El carrusel se desplaza igual |
 | `biblioteca-filtros.js` | 136 | Biblioteca | Coloca el panel de filtros y lo cierra por fuera o con Esc | El panel sigue siendo un `<details>` |
-| `visor-portada.js` | 65 | Biblioteca y ficha de serie | Visor de portada con `<dialog>` | **Por comprobar** |
-| `wishlist-tanda.js` | 49 | Deseados | Marcar y desmarcar en la tanda | **Por comprobar** |
+| `visor-portada.js` | 65 | Biblioteca y ficha de serie | Visor de portada con `<dialog>` | El disparador es un enlace a la imagen HD: se abre en otra página |
+| `wishlist-tanda.js` | 49 | Deseados | Marcar y desmarcar en la tanda | Se marcan las casillas a mano y «Buscar seleccionados» funciona; se pierden «Marcar todos», el contador y el bloqueo al llegar al límite (el servidor lo sigue exigiendo) |
 | `tema.js` | 34 | **Todas** (`base.html`) | Tema claro, oscuro o del sistema; guarda la elección en `localStorage` | Manda el dispositivo; el selector queda oculto |
 
 Además, `estado.html` lleva dos `<script>` en línea (sondeo de Estado y panel de progreso de la actualización).
@@ -73,8 +73,11 @@ con el mismo rigor que se pidió al lector, y se cierra la puerta a un crecimien
   (ya hay comprobaciones parecidas: `test_buscador_global_ux11` lista `static/*.js` y `test_cabeceras_seguridad` los recorre).
 - Otra que falla si algún script de la lista contiene `eval`, `new Function`, `fetch(`, `XMLHttpRequest` o
   `WebSocket`, y otra que comprueba el tope de líneas.
-- **Antes de aceptar**, comprobar en el navegador sin JavaScript `visor-portada.js` y `wishlist-tanda.js`
-  (las dos casillas «por comprobar»). Si alguno no degrada, o se corrige o sale de la lista.
+- **Comprobado el 2026-12-12 leyendo el código y las plantillas de `main`** (no en un navegador sin JavaScript):
+  `visor-portada.js` degrada, porque cada disparador es un `<a href>` a la imagen HD; `wishlist-tanda.js`
+  degrada, porque la casilla y el envío son HTML, el máximo por tanda se valida en el servidor
+  (`MAX_LOTE = 8`, `web/wishlist.py`) y los controles que añade el script nacen ocultos. Falta confirmarlo en un
+  navegador antes de aceptar.
 - Las pruebas de navegador existentes (`test_*_js.py`, `test_tema_manual.cjs`) siguen siendo las de cada script.
 
 ## Consecuencias
