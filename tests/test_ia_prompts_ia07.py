@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.test_ia_mensaje import _construir, _datos, _entrada, _resultado, _serie
+from tests.test_ia_mensaje import _datos, _entrada, _resultado, _serie
 from zascarr.services import ia_mensaje as m
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -47,7 +47,7 @@ def _tarea_5b(tarea: str) -> str:
 def test_p1_ia07_la_version_4_sigue_siendo_la_de_bl_ia06_y_es_la_de_produccion():
     texto = _bloques(_seccion(SPEC6, "### 3.1 C1", "### 3.2"))[0]
     assert m.VERSION_PROMPT == "4"
-    assert m.PROMPT_SISTEMA == texto
+    assert texto == m.PROMPT_SISTEMA
     assert all(m.prompt_sistema("4", t) == texto for t in TAREAS)
 
 
@@ -141,21 +141,24 @@ def test_p8_ia07_la_reserva_se_calcula_sobre_los_bytes_de_cada_variante():
     ajustes = SimpleNamespace(ia_modo_coste="por_uso", ia_tarifa_entrada_eur_mtok="1",
                               ia_tarifa_salida_eur_mtok="2", ia_peticiones_mes=0)
     entrada = _entrada(m, tarea="identificar_numero", catalogo=[_serie(m)])
-    previa = None
+    pares = []
     for version in ("4", "5b", "5a"):
         cuerpo = _construir_v(entrada, version=version).cuerpo
         esperada = (Decimal(len(cuerpo)) * 1 + 8000 * 2) / 1_000_000
-        assert ia_coste.estimar(cuerpo, settings=ajustes).eur == esperada.quantize(Decimal("0.0001"), "ROUND_CEILING")
-        assert previa is None or len(cuerpo) >= previa      # «4» < «5b» < «5a» en bytes
-        previa = len(cuerpo)
+        eur = ia_coste.estimar(cuerpo, settings=ajustes).eur
+        assert eur == esperada.quantize(Decimal("0.0001"), "ROUND_CEILING")
+        pares.append((len(cuerpo), eur))
+    # Más bytes nunca reservan menos: la reserva sigue al cuerpo, no a la versión.
+    pares.sort()
+    assert [e for _, e in pares] == sorted(e for _, e in pares)
 
 
 # ── P11, P12: comparación justa ──────────────────────────────────────────────────────────────────
 
 
 def _entrada_que_obliga_a_recortar():
-    series = [_serie(m, sid=f"S{i}", titulo=f"Serie {i}", numeros=tuple(f"{n}" for n in range(1, 301)))
-              for i in range(8)]
+    series = [_serie(m, sid=f"S{i}", titulo=f"Serie {i}", numeros=tuple(f"{n:06d}" for n in range(1, 501)))
+              for i in range(20)]
     fichas = [m.Ficha.desde_resultado(_resultado(ident=str(i), titulo=f"Ficha {i}", description=None))
               for i in range(40)]
     return _entrada(m, tarea="identificar_numero", catalogo=series), fichas

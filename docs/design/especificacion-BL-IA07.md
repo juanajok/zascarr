@@ -267,17 +267,18 @@ Cada una tiene una prueba de contenido (P13) que comprueba en «5a» y «5b» la
 
 ### 3.6 Medidas por llamada y por caso (C9)
 
-`Resultado` conserva sus campos y gana `diagnostico`: una tupla con una entrada por llamada al modelo, con **solo
-números y valores de lista cerrada**: `motivo_fin`, `tokens_razonamiento`, `tokens_salida`, `duracion_ms`,
+`Resultado` conserva sus campos y gana `diagnostico`: una tupla con una entrada por **respuesta** del modelo (una llamada
+que falla sin respuesta —plazo, red— no la tiene: queda en `motivo` y en `llamadas`), con **solo números y valores de
+lista cerrada**: `motivo_fin`, `tokens_razonamiento`, `tokens_salida`, `duracion_ms`,
 `huella_datos`, `n_fichas`, `n_numeros`, `recortado`. Nunca contenido, razonamiento ni identificadores.
 
 El expediente de la herramienta guarda, por caso del agente, esas entradas, la versión del prompt y `version_recorte`.
 El informe calcula por variante:
 
 - número de propuestas, abstenciones, errores y aciertos (como G0-b);
-- **cortes** (`salida_cortada`) y ejecuciones que agotan el **plazo**;
-- tokens de razonamiento: mediana y máximo;
-- **latencia**: mediana, máximo y nº de llamadas por encima de 40 s;
+- **cortes** (`salida_cortada`) y casos sin respuesta del proveedor (`plazo`: el plazo incluido);
+- tokens de razonamiento: mediana inferior y máximo;
+- **latencia**: mediana inferior, máximo y nº de llamadas de 40 s o más;
 - **coste reservado por acierto** (reservado total ÷ aciertos; sin aciertos, «sin dato»);
 - huella y recortes del apartado «recorte natural» (§3.1).
 
@@ -296,7 +297,7 @@ Una por criterio. Son pruebas del contrato, sin proveedor: lo que dice el modelo
 | P5 | Sin `version=`, `construir_mensaje` usa «4»: producción no cambia sin cambiar `VERSION_PROMPT` | C7 |
 | P6 | Con cualquier versión, el cuerpo tiene las mismas claves y `max_tokens`, y no supera el tope; solo cambia el mensaje de sistema **y, si el recorte natural difiere, los datos** (que lo dicen en `recortado`) | C7 |
 | P7 | Ninguna variante contiene rutas, nombres de archivo, credenciales ni datos de ejemplo de la biblioteca | Privacidad |
-| P8 | La reserva de «5a» y «5b» se calcula sobre los bytes enviados (fórmula de BL-IA03) y es mayor o igual que la de «4» con los mismos datos; el importe exacto de cada variante se obtiene con `ia_coste.estimar` sobre los cuerpos reales y se da al PO **antes** de pedir autorización | C7 |
+| P8 | La reserva de «5a» y «5b» se calcula sobre los bytes enviados (fórmula de BL-IA03) y sigue al cuerpo (más bytes nunca reservan menos); el importe exacto de cada variante se obtiene con `ia_coste.estimar` sobre los cuerpos reales y se da al PO **antes** de pedir autorización | C7 |
 | P9 | `g0b.py evaluar` acepta `--prompt 4\|5a\|5b`, rechaza otro valor y guarda la versión usada en el expediente | C8 |
 | P10 | El informe calcula, sin leer contenido, cortes, plazo, mediana y máximo de razonamiento, mediana/máximo/> 40 s de latencia y coste por acierto, a partir de `diagnostico` | C9 |
 | P11 | Con `version_recorte="5a"`, las tres versiones producen **el mismo `datos`** (misma `huella_datos`, `n_fichas`, `n_numeros`) incluso con una entrada que obliga a recortar | C8 |

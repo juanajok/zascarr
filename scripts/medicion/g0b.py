@@ -13,7 +13,7 @@ import json
 import math
 import random
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -582,13 +582,21 @@ class LibroConTope:
 
 
 async def evaluar_agente(expediente: Mapping[str, Any], tarea: str, *, tope_eur: Decimal,
-                         crear_contexto, recargar_ajustes) -> dict[str, Any]:
+                         crear_contexto, recargar_ajustes, version_prompt: str = "4",
+                         version_recorte: str | None = None) -> dict[str, Any]:
     """G0-b con el agente por `investigar`, caso tras caso (§8.1); para con `ParadaEvaluacionError`.
-    """
+
+    BL-IA07: `version_prompt` («4», «5a» o «5b») y `version_recorte` (la versión cuyo mensaje de sistema
+    fija el recorte, para que variantes de distinto tamaño envíen los mismos datos) se guardan en el
+    expediente. Una versión desconocida falla antes de llamar a nadie."""
     from dataclasses import replace
 
     from zascarr.services import investigar_pendiente as ip
-    from zascarr.services.ia_mensaje import entrada_desde_foto
+    from zascarr.services.ia_mensaje import VERSIONES_PROMPT, entrada_desde_foto
+
+    for version in (version_prompt, version_recorte):
+        if version is not None and version not in VERSIONES_PROMPT:
+            raise ValueError("Versión del mensaje de sistema desconocida.")
 
     tope = LibroConTope(tope_eur)
     registro: list[dict[str, Any]] = []
@@ -600,6 +608,7 @@ async def evaluar_agente(expediente: Mapping[str, Any], tarea: str, *, tope_eur:
         nonlocal gasto
         await recargar_ajustes()
         contexto = crear_contexto()
+        contexto.version_prompt, contexto.version_recorte = version_prompt, version_recorte
         tope.libro = contexto.libro
         # F2: la búsqueda inicial del agente omite esta carpeta; el botón sí la usó.
         if foto.get("carpeta") and not ip.carpeta_utilizable(foto["carpeta"], contexto.valores):
@@ -618,13 +627,15 @@ async def evaluar_agente(expediente: Mapping[str, Any], tarea: str, *, tope_eur:
                              "estado": estado_consulta(c.estado, c.resultados), "origen": c.origen})
         casos.append({"caso": caso, "llamadas": resultado.llamadas,
                       "coste_reservado": str(resultado.coste_reservado),
-                      "motivo": resultado.motivo})
+                      "motivo": resultado.motivo,
+                      "diagnostico": [dict(d) for d in resultado.diagnostico]})
         return Propuesta(caso, resultado.edicion, resultado.numero, resultado.motivo), ()
 
     nuevo = await evaluar_tarea(expediente, tarea, "agente", decidir)
     nt = nuevo["tareas"][tarea]
     nt["registro"]["agente"] = registro
     nt["casos_agente"] = casos
+    nt["version_prompt"], nt["version_recorte"] = version_prompt, version_recorte
     nt["casos_sin_carpeta"] = sin_carpeta
     nt.setdefault("gasto", {})["agente"] = str(gasto)
     return nuevo
@@ -724,6 +735,48 @@ def _cobertura(registro: list[Mapping[str, Any]]) -> dict[str, dict[str, int]]:
     return salida
 
 
+def medidas_prompt(casos_agente: Sequence[Mapping[str, Any]], *, aciertos: int) -> dict[str, Any]:
+    """BL-IA07 §3.6: las medidas de una variante a partir del diagnóstico por llamada.
+
+    Solo números: ni casos ni contenido. Medianas inferiores (enteros). `plazo` cuenta los casos que
+    acabaron sin respuesta del proveedor (el plazo incluido); `lentas_40s`, las llamadas de 40 s o más."""
+    from statistics import median_low
+
+    diag = [d for c in casos_agente for d in c.get("diagnostico") or ()]
+    razonamiento = [d["tokens_razonamiento"] for d in diag if d.get("tokens_razonamiento") is not None]
+    latencias = [d["duracion_ms"] for d in diag if d.get("duracion_ms") is not None]
+    coste = sum((Decimal(c.get("coste_reservado") or "0") for c in casos_agente), Decimal("0"))
+    return {
+        "casos": len(casos_agente),
+        "llamadas": sum(int(c.get("llamadas") or 0) for c in casos_agente),
+        "cortes": sum(1 for c in casos_agente if c.get("motivo") == "salida_cortada"),
+        "plazo": sum(1 for c in casos_agente if c.get("motivo") == "proveedor_no_responde"),
+        "razonamiento_mediana": median_low(razonamiento) if razonamiento else None,
+        "razonamiento_max": max(razonamiento) if razonamiento else None,
+        "latencia_mediana_ms": median_low(latencias) if latencias else None,
+        "latencia_max_ms": max(latencias) if latencias else None,
+        "lentas_40s": sum(1 for x in latencias if x >= 40_000),
+        "coste_reservado": str(coste),
+        "coste_por_acierto": str(coste / aciertos) if aciertos else None,
+    }
+
+
+def comparables(por_version: Mapping[str, Sequence[Mapping[str, Any]]]) -> tuple[set[str], set[str]]:
+    """BL-IA07 P16: los casos cuya `huella_datos` de la primera llamada coincide en TODAS las variantes.
+
+    Un caso que una variante no hizo, o sin diagnóstico, no es comparable."""
+    huellas: dict[str, dict[str, str | None]] = {}
+    for version, casos in por_version.items():
+        for c in casos:
+            diag = c.get("diagnostico") or ()
+            huellas.setdefault(c["caso"], {})[version] = diag[0].get("huella_datos") if diag else None
+    ok, no = set(), set()
+    for caso in set(huellas) | {c["caso"] for casos in por_version.values() for c in casos}:
+        vistas = [huellas.get(caso, {}).get(v) for v in por_version]
+        (ok if None not in vistas and len(set(vistas)) == 1 else no).add(caso)
+    return ok, no
+
+
 def informe_tarea(expediente: Mapping[str, Any], tarea: str, ruta: str | Path,
                   umbral_mejora_pp: float | None = None,
                   ruta_revision: str | Path | None = None) -> dict[str, Any]:
@@ -781,6 +834,10 @@ def informe_tarea(expediente: Mapping[str, Any], tarea: str, ruta: str | Path,
     salida["fichas_de_varias_fuentes"] = {"abstenciones_boton": fichas,
                                           "aciertos_agente": aciertos_agente_en_fichas}
     salida["gasto_agente_eur"] = (t.get("gasto") or {}).get("agente")
+    if t.get("version_prompt"):
+        salida["prompt"] = {"version": t["version_prompt"], "version_recorte": t.get("version_recorte"),
+                            "medidas": medidas_prompt(t.get("casos_agente") or [],
+                                                      aciertos=salida["agente"]["aciertos"])}
     afectados = t.get("casos_sin_carpeta")
     salida["carpeta_no_usada"] = None if afectados is None else desglose_por_carpeta(
         tarea, anotaciones, boton, agente, afectados, confirmados)
@@ -1095,6 +1152,10 @@ def _analizador():
     e.add_argument("--estrategia", required=True, choices=ESTRATEGIAS)
     e.add_argument("--salida")
     e.add_argument("--tope-eur", help="gasto máximo de esta ejecución (obligatorio con el agente)")
+    e.add_argument("--prompt", default="4", choices=("4", "5a", "5b"),
+                   help="versión del mensaje de sistema del agente (BL-IA07); la de producción es la 4")
+    e.add_argument("--recorte-como", choices=("4", "5a", "5b"),
+                   help="versión cuyo mensaje de sistema fija el recorte (comparación controlada)")
     return p
 
 
@@ -1210,7 +1271,8 @@ async def _evaluar_agente_cli(args) -> int:
         nuevo = await evaluar_agente(
             expediente, args.tarea, tope_eur=tope,
             crear_contexto=lambda: ip.contexto_produccion(fabrica, url),
-            recargar_ajustes=lambda: _recargar_ajustes(url))
+            recargar_ajustes=lambda: _recargar_ajustes(url),
+            version_prompt=args.prompt, version_recorte=args.recorte_como)
     except ParadaEvaluacionError as parada:
         print(str(parada), file=sys.stderr)
         return parada.codigo

@@ -13,6 +13,7 @@ Sin reintentos (R5): cada petición es una llamada.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import ipaddress
 import json
 import time
@@ -77,6 +78,7 @@ class RespuestaModelo:
     motivo_fin: str | None = None
     tokens_razonamiento: int | None = None
     caracteres_contenido: int | None = None
+    duracion_ms: int | None = None        # BL-IA07: de la llamada entera, solo para medir
 
 
 def analizar_direccion(url: str) -> Direccion:
@@ -270,6 +272,8 @@ async def llamar(cuerpo: bytes, *, settings: Any, resolutor: Resolutor | None = 
                         raise ErrorProveedor("clase_cambiada")
                     async with crear_cliente() as cliente:
                         respuesta = await _pedir(cliente, direccion, ip, clave, cuerpo)
+                        respuesta = dataclasses.replace(
+                            respuesta, duracion_ms=int((time.monotonic() - inicio) * 1000))
             except DireccionNoPermitidaError as e:
                 raise ErrorProveedor(str(e)) from None
             except TimeoutError:

@@ -1,4 +1,4 @@
-# ruff: noqa: E501
+# ruff: noqa: E501, F811
 """BL-IA07: la herramienta de medición con variantes del prompt y el diagnóstico por llamada.
 
 Especificación: `docs/design/especificacion-BL-IA07.md` §3.6 y §4 (P9, P10, P15, P16). Con dobles del
@@ -19,8 +19,8 @@ from tests.test_g0b_agente import (  # noqa: F401  (fixture `g`)
     g,
 )
 from tests.test_investigar_pendiente import _ajustes, _contexto, _entrada, _Proveedor
-from zascarr.services import investigar_pendiente as ip
 from zascarr.services import ia_mensaje
+from zascarr.services import investigar_pendiente as ip
 from zascarr.services.ia_proveedor import RespuestaModelo
 
 CAMPOS_DIAGNOSTICO = {"motivo_fin", "tokens_razonamiento", "tokens_salida", "duracion_ms",
@@ -144,7 +144,7 @@ def test_p10_las_medidas_de_un_prompt_se_calculan_sin_leer_contenido(g):
     assert medidas["casos"] == 4 and medidas["llamadas"] == 5
     assert medidas["cortes"] == 1 and medidas["plazo"] == 1
     assert (medidas["razonamiento_mediana"], medidas["razonamiento_max"]) == (4000, 8000)
-    assert (medidas["latencia_mediana_ms"], medidas["latencia_max_ms"]) == (16000, 45000)
+    assert (medidas["latencia_mediana_ms"], medidas["latencia_max_ms"]) == (32000, 45000)
     assert medidas["lentas_40s"] == 2
     assert Decimal(medidas["coste_reservado"]) == Decimal("0.0119") * 3 + Decimal("0.0238")
     assert Decimal(medidas["coste_por_acierto"]) == Decimal(medidas["coste_reservado"]) / 2
