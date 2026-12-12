@@ -66,10 +66,11 @@ def _row(item: Wishlist) -> dict:
     series = item.series or (item.issue.series if item.issue else None)
     referencia = ((getattr(series, "reference_name", None) or series.title)
                   if series else "?")
-    if item.issue:
-        numero = item.issue.number_key or item.issue.issue_number
-        if numero:
-            referencia = f"{referencia} #{numero}"
+    numero = (item.issue.number_key or item.issue.issue_number) if item.issue else None
+    if not numero and item.numero is not None:
+        numero = item.numero
+    if numero is not None and numero != "":
+        referencia = f"{referencia} #{numero}"
     return {
         "item": item,
         "referencia": referencia,
