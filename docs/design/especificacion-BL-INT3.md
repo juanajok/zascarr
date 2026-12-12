@@ -90,6 +90,28 @@ mantiene, pero con un motivo **que solo afirma lo que se sabe** (la carpeta lo m
 edición» (D8 de BL-INT1) ni se toca `services/ia_mensaje.py` (punto 3 del mensaje de IA, que la trata como original
 para esa tarea). Si la carpeta superior dice «(Panini)» **y** el nombre lleva «[Traducción …]», gana la traducción.
 
+### 3b. Enmienda: línea resumen de la consola (aprobada por el PO)
+
+La consola imprime, antes del detalle, una línea por veredicto presente: el recuento a la izquierda (6 columnas) y un
+resumen. Hasta ahora el resumen era el texto cortado en el primer `{`, que para este veredicto daba «La carpeta superior
+menciona», sin sentido.
+
+- **R9 Resumen.** Para `EDICION_POR_CONFIRMAR` la línea completa es `f"{n:>6}  La carpeta superior menciona una
+  editorial. Falta confirmar la edición."` (10 palabras; sin la editorial, porque es un resumen de varios archivos que
+  pueden mencionar editoriales distintas). Los demás veredictos conservan su resumen actual, sin cambios.
+- **R10 Texto por archivo.** `texto_de(veredicto)` sigue devolviendo el texto con la editorial **escrita** en la carpeta
+  («La carpeta superior menciona Panini. Falta confirmar la edición de este archivo.»), como se validó en la
+  medición del 2026-12-12. **Aclaración:** `--detalle` hoy imprime solo el ordinal, el código del veredicto, el tipo, el
+  número leído y la serie (sin nombres ni texto); esta enmienda **no** le añade el texto. El texto por archivo es el de
+  `texto_de`, y la prueba lo fija.
+- **R11 Sin otros cambios.** No se tocan `evaluar`, `_edicion` ni `decide()`.
+
+| | Criterio | Prueba |
+|---|---|---|
+| C17 | La línea **completa** del resumen de `EDICION_POR_CONFIRMAR` es la de R9 | `test_resumen_edicion_por_confirmar_linea_completa` |
+| C18 | Los resúmenes de los demás veredictos no cambian | `test_resumen_de_los_demas_veredictos_sin_cambios` |
+| C19 | `texto_de` conserva la editorial escrita y `--detalle` no imprime texto, nombres ni editorial | `test_texto_por_archivo_con_editorial_escrita_y_detalle_sin_nombres` |
+
 ## 4. Impacto sobre lo ya medido
 
 **Referencia.** `bf724888` **con las editoriales del catálogo ya corregidas** (medición del 2026-12-12). Con ese mismo código
