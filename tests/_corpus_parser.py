@@ -65,7 +65,7 @@ def validar_caso(caso: dict, notas: set[str] | None = None) -> None:
     """Rechaza (ValueError) un caso fuera del esquema (§3.2, §3.3)."""
     id_ = str(caso.get("id", "?"))
     claves = set(caso)
-    if not OBLIGATORIAS <= claves:
+    if not claves >= OBLIGATORIAS:
         raise ValueError(f"{id_}: faltan claves {sorted(OBLIGATORIAS - claves)}")
     if claves - OBLIGATORIAS - OPCIONALES:
         raise ValueError(f"{id_}: claves fuera del esquema {sorted(claves - OBLIGATORIAS - OPCIONALES)}")
@@ -148,9 +148,7 @@ def palabras_fuera_de_vocabulario(caso: dict, vocab: dict) -> list[str]:
                 continue  # sufijo de una letra pegado a una cifra («38b», «601x»)
             if palabra in RAICES_PROHIBIDAS:
                 problemas.append(f"{id_}: raíz prohibida «{palabra}» en {campo}")
-            elif palabra in permitidas:
-                continue
-            elif palabra.startswith("x") and palabra[1:] in permitidas:
+            elif palabra in permitidas or (palabra.startswith("x") and palabra[1:] in permitidas):
                 continue
             else:
                 problemas.append(f"{id_}: palabra fuera de lista «{palabra}» en {campo}")
