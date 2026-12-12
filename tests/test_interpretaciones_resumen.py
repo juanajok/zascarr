@@ -17,7 +17,7 @@ SERIE, ISSUE = UUID(int=1), UUID(int=2)
 
 def _por_confirmar(n=3):
     return evaluar([f"Titulo Ficticio {i:02d}.cbz" for i in range(1, n + 1)], carpeta="Raiz (Panini)/Titulo Ficticio",
-                   decidir=lambda _i: MatchResult(MatchStatus.DIRECT, SERIE, ISSUE, 1.0),
+                   decidir=lambda _n, _i: MatchResult(MatchStatus.DIRECT, SERIE, ISSUE, 1.0),
                    publisher_de=lambda _sid: "Editorial Original", editoriales=CAT)
 
 
