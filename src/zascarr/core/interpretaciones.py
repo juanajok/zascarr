@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import PurePath
@@ -102,11 +102,37 @@ def _clasificar_etiqueta(texto: str | None) -> Copia:
     return Copia.TRADUCCION_AFICIONADOS if any(p in n for p in _AFICIONADOS) else Copia.ESCANEO
 
 
-def _edicion(editoriales: frozenset[str], carpeta: str | None,
+def _unica(nombres: set[str]) -> str | None:
+    """El nombre del catálogo si es uno solo; con dos o más (ambigüedad o colisión) el grupo queda sin resolver."""
+    return next(iter(nombres)) if len(nombres) == 1 else None
+
+
+def _editorial_del_catalogo(grupo: str, catalogo: dict[str, set[str]]) -> str | None:
+    """BL-INT2: nombre del catálogo al que remite un paréntesis (exacto primero, luego prefijo de palabras)."""
+    g = _norm(grupo)
+    if len(g) < 2 or not any(c.isalpha() for c in g):
+        return None
+    if g in catalogo:
+        return _unica(catalogo[g])
+    palabras = g.split()
+    candidatos: set[str] = set()
+    for clave, nombres in catalogo.items():
+        cp = clave.split()
+        if len(cp) > len(palabras) and cp[: len(palabras)] == palabras:
+            candidatos |= nombres
+    return _unica(candidatos)
+
+
+def _edicion(editoriales: Iterable[str], carpeta: str | None,
              nombre: str) -> tuple[str | None, Origen | None]:
-    """La editorial entre paréntesis (de la carpeta, de la superior o del nombre) que el catálogo conoce."""
-    validas = {_norm(e) for e in editoriales}
-    if not validas:
+    """La editorial entre paréntesis (de la carpeta, de la superior o del nombre) que el catálogo conoce.
+
+    Devuelve el nombre del catálogo, no el texto escrito (BL-INT2 R5).
+    """
+    catalogo: dict[str, set[str]] = {}
+    for e in editoriales:
+        catalogo.setdefault(_norm(e), set()).add(e)
+    if not catalogo:
         return None, None
     partes = list(PurePath(carpeta).parts) if carpeta else []
     fuentes = []
@@ -116,8 +142,9 @@ def _edicion(editoriales: frozenset[str], carpeta: str | None,
     fuentes.append((nombre, Origen.NOMBRE))
     for texto, origen in fuentes:
         for grupo in reversed(_PARENTESIS.findall(texto)):
-            if _norm(grupo) in validas:
-                return grupo.strip(), origen
+            canonica = _editorial_del_catalogo(grupo, catalogo)
+            if canonica is not None:
+                return canonica, origen
     return None, None
 
 
@@ -129,7 +156,7 @@ def _anio_de_carpeta(carpeta: str | None) -> int | None:
 
 
 def interpretar(nombre: str, carpeta: str | None = None,
-                editoriales: frozenset[str] = frozenset()) -> list[Interpretacion]:
+                editoriales: Iterable[str] = frozenset()) -> list[Interpretacion]:
     """Hasta `K_MAXIMO` lecturas del nombre, de mayor a menor puntuación (determinista).
 
     La carpeta solo aporta edición y año: nunca crea ni sustituye un número."""
@@ -257,7 +284,7 @@ class Veredicto:
 def evaluar(nombres: list[str], *, carpeta: str | None,
             decidir: Callable[[Interpretacion], Any],
             publisher_de: Callable[[Any], str | None],
-            editoriales: frozenset[str] = frozenset()) -> list[Veredicto]:
+            editoriales: Iterable[str] = frozenset()) -> list[Veredicto]:
     """Un veredicto por archivo. Ninguno vincula; `decidir` es el `decide()` real, sin cambios."""
     previos: list[tuple[str, Interpretacion, V, Any]] = []
     for nombre in nombres:
