@@ -8,7 +8,7 @@ from __future__ import annotations
 from uuid import UUID
 
 from zascarr.cli.interpretar import lineas_de_detalle, lineas_de_resumen
-from zascarr.core.interpretaciones import V, evaluar, informe_agregado, texto_de
+from zascarr.core.interpretaciones import evaluar, informe_agregado, texto_de
 from zascarr.core.matcher import MatchResult, MatchStatus
 
 CAT = frozenset({"Panini Comics", "Editorial Original"})

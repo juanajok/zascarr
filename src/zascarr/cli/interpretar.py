@@ -53,9 +53,14 @@ def lineas_de_detalle(veredictos) -> list[str]:
     return lineas
 
 
+# Resumen propio cuando el texto cortado en el primer «{» no se entiende (BL-INT3 R9).
+RESUMENES = {V.EDICION_POR_CONFIRMAR: "La carpeta superior menciona una editorial. Falta confirmar la edición."}
+
+
 def lineas_de_resumen(agg: dict[str, int]) -> list[str]:
-    """Una línea por veredicto presente: el recuento y su resumen (el texto cortado en el primer «{»)."""
-    return [f"{agg[v.value]:>6}  {TEXTOS[v].split('{')[0].rstrip(' (:')}" for v in V if agg.get(v.value)]
+    """Una línea por veredicto presente: el recuento y su resumen (por defecto, el texto cortado en el primer «{»)."""
+    return [f"{agg[v.value]:>6}  {RESUMENES.get(v) or TEXTOS[v].split('{')[0].rstrip(' (:')}"
+            for v in V if agg.get(v.value)]
 
 
 def _nombres(args) -> dict[str, list[str]]:
