@@ -73,3 +73,11 @@ def test_el_buscador_global_cumple_tamano_tactil_y_de_texto():
     assert regla, "falta la regla CSS .nav-buscar input[type=\"search\"]"
     assert "min-height: 44px" in regla.group(1)
     assert "font-size" in regla.group(1)
+
+
+def test_el_texto_de_ayuda_de_la_barra_cabe_en_el_campo_estrecho():
+    """Comprobado en la Pi el 2026-12-11: en la barra lateral el campo mide ~130 px junto al botón y
+    «Buscar en tu biblioteca…» se cortaba. La etiqueta ya lo dice completo; el texto de ayuda es corto."""
+    f = _formularios_de_busqueda(_menu("/ui/"))[0]
+    assert 'placeholder="Buscar…"' in f
+    assert "Buscar en tu biblioteca" in f  # la etiqueta accesible no se acorta
