@@ -296,15 +296,15 @@ Una por criterio. Son pruebas del contrato, sin proveedor: lo que dice el modelo
 | P5 | Sin `version=`, `construir_mensaje` usa «4»: producción no cambia sin cambiar `VERSION_PROMPT` | C7 |
 | P6 | Con cualquier versión, el cuerpo tiene las mismas claves y `max_tokens`, y no supera el tope; solo cambia el mensaje de sistema **y, si el recorte natural difiere, los datos** (que lo dicen en `recortado`) | C7 |
 | P7 | Ninguna variante contiene rutas, nombres de archivo, credenciales ni datos de ejemplo de la biblioteca | Privacidad |
-| P8 | La reserva de «5a» y «5b» se calcula sobre los bytes enviados y la herramienta la muestra antes de gastar; con cuerpo de 32 KiB no supera el importe por llamada que figura en §5.2 | C7 |
+| P8 | La reserva de «5a» y «5b» se calcula sobre los bytes enviados (fórmula de BL-IA03) y es mayor o igual que la de «4» con los mismos datos; el importe exacto de cada variante se obtiene con `ia_coste.estimar` sobre los cuerpos reales y se da al PO **antes** de pedir autorización | C7 |
 | P9 | `g0b.py evaluar` acepta `--prompt 4\|5a\|5b`, rechaza otro valor y guarda la versión usada en el expediente | C8 |
 | P10 | El informe calcula, sin leer contenido, cortes, plazo, mediana y máximo de razonamiento, mediana/máximo/> 40 s de latencia y coste por acierto, a partir de `diagnostico` | C9 |
 | P11 | Con `version_recorte="5a"`, las tres versiones producen **el mismo `datos`** (misma `huella_datos`, `n_fichas`, `n_numeros`) incluso con una entrada que obliga a recortar | C8 |
 | P12 | Sin `version_recorte`, una entrada al límite recorta más con «5a» que con «4» y `recortado`/`n_fichas` lo reflejan: el recorte natural es medible por separado | C8 |
 | P13 | Las seis garantías G1–G6 de §3.4 están en «5a» y en «5b» (y en cada tarea de «5b») | D3 |
 | P14 | El texto de la regla de traducciones de D1 (§6) aparece literal en «5a» y «5b», y el bloque SALIDA es **literalmente el mismo** en ambas | D1, C6 |
-| P15 | `Resultado.diagnostico` tiene una entrada por llamada, con solo los campos de §3.6 y sin contenido (ni razonamiento ni nombres) | C9, privacidad |
-| P16 | La herramienta marca «no comparable» el caso cuyas huellas difieren entre variantes y lo excluye de la comparación | C8 |
+| P15 | `Resultado.diagnostico` tiene una entrada por llamada (vacío si no hubo), con solo los campos de §3.6 y sin contenido (ni razonamiento ni nombres); una salida cortada queda con `motivo_fin=length` | C9, privacidad |
+| P16 | `comparables()` marca «no comparable» el caso cuya `huella_datos` de la **primera llamada** difiere entre variantes, o que una variante no llegó a hacer, y lo excluye de la comparación | C8 |
 
 ## 5. Experimentos (no son pruebas automáticas; cada uno requiere autorización individual del PO y del importe)
 
@@ -336,8 +336,8 @@ acierta solo si las dos coinciden.
 
 ### 5.2 Presupuesto y tope (corrección 3 del PO)
 
-Cada llamada reserva como máximo **0,0125 €** (con los 8 000 tokens de salida; la herramienta muestra el importe exacto de
-cada variante antes de pedir autorización, P8). Cada caso hace como máximo `MAX_LLAMADAS = 2`.
+Cada llamada reserva como máximo **0,0125 €** (cifra provisional, con los 8 000 tokens de salida; el importe exacto de
+cada variante se calcula con `ia_coste.estimar` sobre los cuerpos reales y se da al PO antes de pedir autorización, P8). Cada caso hace como máximo `MAX_LLAMADAS = 2`.
 
 | | Qué | Ejecuciones | Reserva esperada | **Reserva máxima autorizable** |
 |---|---|---|---|---|
