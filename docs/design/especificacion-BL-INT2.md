@@ -78,9 +78,29 @@ C1, C6 y C13 caracterizan lo que ya hace BL-INT1; deben pasar antes y después.
 | D3 | Ambigüedad (R3): ¿no reconocer o elegir la más corta? | No reconocer (prudente) |
 | D4 | Siglas de 2 letras (R4) | Admitidas |
 
-## 6. Riesgos
+## 6. Riesgos de falsos positivos
 
-- Un prefijo corto y común («Edicion») casaría con una editorial real llamada «Edición Especial …»; R3 lo limita
-  solo si hay otra homónima. Se acepta porque el efecto es un informe y la persona decide.
-- No se mide en la biblioteca real hasta que el PO apruebe; luego se repite la medición de las dos carpetas
-  españolas (solo contadores).
+- **Editoriales que comparten primer término** («Marvel Comics» y «Marvel Italia»; «Planeta DeAgostini» y «Planeta Cómic»):
+  «(Marvel)» casa por prefijo con ambas, así que R3 no reconoce ninguna. Es prudente pero puede dejar sin frenar una
+  edición real; se acepta (el coste es un informe menos, nunca un vínculo erróneo). Con una exacta («Marvel» existe
+  como `Publisher`) manda R1.
+- **Primer término genérico** («Edicion», «Grupo», «Nuevo»): casaría con una editorial real cuyo nombre empiece así si
+  no hay otra homónima. Efecto: un veredicto `EDICION_SIN_SERIE_PROPIA` equivocado en el informe; la persona decide
+  y nada se escribe. Se mide en §7 (contador de editoriales reconocidas por prefijo y revisión de cada una a mano).
+- **Prefijo que coincide con una etiqueta que no es editorial** («(Especial)», «(Integral)»): solo casa si existe un
+  `Publisher` cuyo nombre empiece por esa palabra; C7 y C14 cubren años y números, y el banco añade etiquetas de este tipo.
+- **Misma casa con otro nombre largo** («Panini» en una serie de «Panini España»): R5 compara contra el nombre del
+  catálogo de la **serie**; si difiere del `Publisher` reconocido se frena. Es el comportamiento de BL-INT1.
+
+## 7. Cómo se medirá
+
+1. **Banco sintético** (C14): se añaden filas con la forma corta de una editorial (series con editorial igual, otra
+   casa, homónimas por prefijo). Criterio: 0 `CANDIDATA` equivocadas, y las reconocidas por prefijo se cuentan aparte.
+2. **Las cuatro carpetas ya medidas** (solo contadores, con el mismo `zascarr-interpretar --carpeta … --detalle`, solo
+   lectura, previa confirmación del operador por tanda): para cada una se compara el reparto de veredictos **antes**
+   (guardado en la medición del 2026-12-11) y **después**. Esperado: la carpeta con «(Panini)» (11 archivos) pasa de
+   11 `CANDIDATA` a `EDICION_SIN_SERIE_PROPIA` solo si la serie candidata tiene otra editorial en el catálogo, y
+   sigue `CANDIDATA` si es «Panini Comics»; las demás (8, 13 y 6 archivos) y la carpeta española de 28 no cambian,
+   salvo la que lleve una editorial en forma corta. Cualquier cambio fuera de ese patrón es fallo de la regla.
+3. Informe: contadores por veredicto, nº de editoriales reconocidas por prefijo y nº de ambiguas (R3). Sin nombres,
+   rutas ni títulos. Si algún contador es ≥ 1 ambigua, se anota la forma (sin nombre real) para decidir D3.
