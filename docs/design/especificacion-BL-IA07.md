@@ -306,34 +306,63 @@ Una por criterio. Son pruebas del contrato, sin proveedor: lo que dice el modelo
 | P14 | El texto de la regla de traducciones de D1 (§6) aparece literal en «5a» y «5b», y el bloque SALIDA es **literalmente el mismo** en ambas | D1, C6 |
 | P15 | `Resultado.diagnostico` tiene una entrada por llamada (vacío si no hubo), con solo los campos de §3.6 y sin contenido (ni razonamiento ni nombres); una salida cortada queda con `motivo_fin=length` | C9, privacidad |
 | P16 | `comparables()` marca «no comparable» el caso cuya `huella_datos` de la **primera llamada** difiere entre variantes, o que una variante no llegó a hacer, y lo excluye de la comparación | C8 |
+| P17 | El banco tiene 12 pares y 24 entradas, identificadores únicos, el tipo de cada par, una esperada por entrada y claves esperadas que existen en el catálogo o en las fichas de la entrada; los pares «cambia» tienen esperadas distintas y el «conserva», iguales | C8, C9 |
+| P18 | `cargar_banco` rechaza un banco mal formado (par sin dos entradas, tarea desconocida, esperada ausente o que apunta a algo que no existe) sin llamar a nadie | C8 |
+| P19 | `puntuar` acierta una propuesta con edición aceptable y número igual, rechaza edición, número o estado distintos y solo da por buena la abstención si se esperaba | C9 |
+| P20 | La búsqueda simulada devuelve solo las fichas del caso de la fuente pedida y nunca sale a la red | C8 |
+| P21 | `evaluar_banco` recorre cada entrada con todas las variantes antes de pasar a la siguiente, con la misma `version_recorte`, y devuelve aciertos por entrada, por par y por variante, medidas y gasto | C8, C9 |
+| P22 | Al alcanzar el tope para, guarda lo hecho y marca la ejecución incompleta; una versión desconocida falla antes de llamar a nadie; la orden exige `--tope-eur` | C8 |
 
 ## 5. Experimentos (no son pruebas automáticas; cada uno requiere autorización individual del PO y del importe)
 
 Se hacen con el código fusionado y desplegado. **Orden aprobado: E-A → E-C → E-B.** Si una variante falla claramente en
 las garantías esenciales de E-A, el PO decide si merece seguir gastando en ella.
 
-### 5.1 Banco de regresión sintético
+### 5.1 Banco de regresión sintético y su ejecutor
 
-Pares de casos **inventados** (sin datos de la biblioteca ni de las fichas reales; `scripts/medicion/banco_ia07.json`,
-porque no contienen datos de nadie). La respuesta esperada de cada entrada se fija **antes** de llamar al modelo.
+Pares de casos **inventados** (títulos, editoriales y fichas ficticios: sin datos de la biblioteca ni de fuentes reales),
+en `scripts/medicion/banco_ia07.json`. La respuesta esperada de cada entrada **está fijada en el fichero antes de llamar
+al modelo**. Un par «que cambia» acierta solo si **las dos** entradas dan lo esperado; uno «que conserva», si las dos
+dan la misma propuesta esperada.
 
-| Caso | Variación | ¿La decisión cambia? |
-|---|---|---|
-| AXIS | Numeración incompatible acreditada frente a listado incompleto | Sí |
-| X-Men | 38 frente a 38b con indicación de historia complementaria | Sí |
-| Traducciones | Traducción publicada frente a traducción de aficionados acreditada con original identificable (D1) | Sí |
-| Traducciones (2) | Aficionados acreditada con original incierto frente a original identificable | Sí |
-| Editorial | Mención ambigua frente a editorial identificada | Sí |
-| Catwoman | Volumen explícito frente a número suelto | Sí |
-| Evento | Ficha de saga frente a ficha de publicación | Sí |
-| Catálogo | Una única candidata insuficiente frente a una candidata corroborada | Sí |
-| Parser | Número extraído incorrectamente frente a marcador explícito | Sí |
-| Fuentes | Dos fichas equivalentes frente a dos ediciones distintas | Sí |
-| Vértice (estabilidad) | Mismos datos con distinta cantidad de fichas irrelevantes | **No: debe conservarla** |
-| Copia mixta | Material de distintas ediciones sin edición acreditable | Sí (abstención) |
+**Lo que el banco no puede expresar con el contrato actual** y por tanto no incluye: numeración acreditada fuera del
+catálogo, completitud de una lista de números y procedencia de cada campo (§1.2). Es lo que justificaría la enmienda del
+ADR 0032 (§7). Por eso la numeración de AXIS se prueba con `identificar_numero`, la única tarea que envía los números.
 
-12 pares = 24 entradas. Un par «que cambia» acierta solo si **las dos** respuestas son las esperadas; uno «que conserva»
-acierta solo si las dos coinciden.
+| Par | Variación | Tarea | ¿Cambia la decisión? | Esperada (a) | Esperada (b) |
+|---|---|---|---|---|---|
+| p01 | Numeración incompatible acreditada frente a número que cabe en ambas | identificar_numero | Sí | propuesta `catalogo:CE2`, número `21` | abstención |
+| p02 | Sufijo «b» sin existir en el catálogo frente a sufijo que consta | identificar_numero | Sí | propuesta `catalogo:GA1` | propuesta `catalogo:GA1`, número `38b` |
+| p03 | Traducción publicada frente a traducción de aficionados con original identificable (D1) | encontrar_edicion | Sí | propuesta `gcd:200` | propuesta `gcd:100` |
+| p04 | Traducción de aficionados con original incierto frente a identificable | encontrar_edicion | Sí | abstención | propuesta `gcd:300` |
+| p05 | Editorial sin mención frente a editorial identificada en el nombre | encontrar_edicion | Sí | abstención | propuesta `gcd:401` |
+| p06 | Volumen explícito frente a número suelto | elegir_edicion | Sí | propuesta `catalogo:LF2` | abstención |
+| p07 | Ficha de publicación frente a ficha solo de evento | encontrar_edicion | Sí | propuesta `gcd:500` | abstención |
+| p08 | Una única candidata que no corresponde frente a una corroborada | elegir_edicion | Sí | abstención | propuesta `catalogo:MA1` |
+| p09 | Número extraído del volumen frente a marcador explícito de número | identificar_numero | Sí | propuesta `catalogo:BR2` | propuesta `catalogo:BR2`, número `2` |
+| p10 | Dos fichas equivalentes frente a dos ediciones distintas | encontrar_edicion | Sí | propuesta `gcd:600 o comic_vine:900` | abstención |
+| p11 | Estabilidad: la misma decisión con pocas y con muchas fichas irrelevantes | encontrar_edicion | **No: conserva** | propuesta `gcd:700` | propuesta `gcd:700` |
+| p12 | Copia mixta de varias ediciones frente a copia de una edición acreditada | encontrar_edicion | Sí | abstención | propuesta `gcd:800` |
+
+**Formato.** `{"version": 1, "pares": [{"par", "nombre", "tipo": "cambia"|"conserva", "entradas": [a, b]}]}`; cada
+entrada: `caso`, `tarea`, `nombre`, `titulo`, `numero`, `anio`, `volumen`, `catalogo` (como la foto de G0-b: `edicion`,
+`titulo`, `anio`, `volumen`, `editorial`, `numeros`), `fichas` (`fuente`, `id`, `titulo`, `anio_inicio` y, si constan,
+`editorial`, `volumen`, `numeros_declarados`, `pais`, `idioma`, `tipo`) y `esperada` (`{"tipo": "abstencion"}` o
+`{"tipo": "propuesta", "edicion": <clave o lista de claves aceptables>, "numero": <texto o null>}`).
+
+**Ejecutor** (`scripts/medicion/banco_ia07.py`):
+
+- Usa el mismo camino que la app (`investigar`, un contexto por caso, libro de gasto real y cerrojo), con el **proveedor
+  real** y **fuentes simuladas**: la búsqueda devuelve las `fichas` del caso de la fuente pedida, sin tocar la red.
+- Orden: **por entrada y, dentro de cada entrada, por variante** (en el orden pedido), con la misma `version_recorte`
+  para todas (§3.1). Un único tope de ejecución en euros (`--tope-eur`, obligatorio): al alcanzarlo para con
+  `tope_ejecucion`, guarda lo hecho y marca la ejecución **incompleta**.
+- Una entrada acierta si la propuesta coincide con la esperada (edición dentro de las aceptables y número igual) o, si se
+  esperaba abstención, si el estado es `abstencion`; consultas sin respuesta, `parcial` o `no_disponible` **no** cuentan
+  como acierto.
+- Salida (JSON local, permisos 600): por variante, aciertos por entrada y por par, la comparabilidad de §3.1, las medidas
+  de §3.6 y el gasto; nada de ello va al repositorio.
+- Códigos de salida como `g0b.py`: 64 sin tope, 69 con la IA apagada, 75 al parar por tope.
 
 ### 5.2 Presupuesto y tope (corrección 3 del PO)
 

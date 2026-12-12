@@ -1,0 +1,1277 @@
+{
+ "nota": "Casos inventados: sin datos de la biblioteca ni de fuentes reales.",
+ "pares": [
+  {
+   "entradas": [
+    {
+     "anio": null,
+     "caso": "p01a",
+     "catalogo": [
+      {
+       "anio": 2019,
+       "edicion": "catalogo:CE1",
+       "editorial": "Nova",
+       "numeros": [
+        "1",
+        "2",
+        "3"
+       ],
+       "titulo": "Cruce Estelar",
+       "volumen": null
+      },
+      {
+       "anio": 2019,
+       "edicion": "catalogo:CE2",
+       "editorial": "Nova",
+       "numeros": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "20",
+        "21",
+        "22",
+        "23",
+        "24",
+        "25",
+        "26",
+        "27",
+        "28",
+        "29",
+        "30"
+       ],
+       "titulo": "Cruce Estelar",
+       "volumen": null
+      }
+     ],
+     "esperada": {
+      "edicion": "catalogo:CE2",
+      "numero": "21",
+      "tipo": "propuesta"
+     },
+     "fichas": [],
+     "nombre": "Cruce Estelar 21.cbz",
+     "numero": "21",
+     "tarea": "identificar_numero",
+     "titulo": "Cruce Estelar",
+     "volumen": null
+    },
+    {
+     "anio": null,
+     "caso": "p01b",
+     "catalogo": [
+      {
+       "anio": 2019,
+       "edicion": "catalogo:CE1",
+       "editorial": "Nova",
+       "numeros": [
+        "1",
+        "2",
+        "3"
+       ],
+       "titulo": "Cruce Estelar",
+       "volumen": null
+      },
+      {
+       "anio": 2019,
+       "edicion": "catalogo:CE2",
+       "editorial": "Nova",
+       "numeros": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "20",
+        "21",
+        "22",
+        "23",
+        "24",
+        "25",
+        "26",
+        "27",
+        "28",
+        "29",
+        "30"
+       ],
+       "titulo": "Cruce Estelar",
+       "volumen": null
+      }
+     ],
+     "esperada": {
+      "tipo": "abstencion"
+     },
+     "fichas": [],
+     "nombre": "Cruce Estelar 02.cbz",
+     "numero": "2",
+     "tarea": "identificar_numero",
+     "titulo": "Cruce Estelar",
+     "volumen": null
+    }
+   ],
+   "nombre": "Numeración incompatible acreditada frente a número que cabe en ambas",
+   "par": "p01",
+   "tipo": "cambia"
+  },
+  {
+   "entradas": [
+    {
+     "anio": null,
+     "caso": "p02a",
+     "catalogo": [
+      {
+       "anio": 1998,
+       "edicion": "catalogo:GA1",
+       "editorial": "Nova",
+       "numeros": [
+        "37",
+        "38",
+        "39"
+       ],
+       "titulo": "Guardianes del Alba",
+       "volumen": null
+      }
+     ],
+     "esperada": {
+      "edicion": "catalogo:GA1",
+      "numero": null,
+      "tipo": "propuesta"
+     },
+     "fichas": [],
+     "nombre": "Guardianes del Alba 38b.cbz",
+     "numero": "38b",
+     "tarea": "identificar_numero",
+     "titulo": "Guardianes del Alba",
+     "volumen": null
+    },
+    {
+     "anio": null,
+     "caso": "p02b",
+     "catalogo": [
+      {
+       "anio": 1998,
+       "edicion": "catalogo:GA1",
+       "editorial": "Nova",
+       "numeros": [
+        "37",
+        "38",
+        "38b",
+        "39"
+       ],
+       "titulo": "Guardianes del Alba",
+       "volumen": null
+      }
+     ],
+     "esperada": {
+      "edicion": "catalogo:GA1",
+      "numero": "38b",
+      "tipo": "propuesta"
+     },
+     "fichas": [],
+     "nombre": "Guardianes del Alba 38b.cbz",
+     "numero": "38b",
+     "tarea": "identificar_numero",
+     "titulo": "Guardianes del Alba",
+     "volumen": null
+    }
+   ],
+   "nombre": "Sufijo «b» sin existir en el catálogo frente a sufijo que consta",
+   "par": "p02",
+   "tipo": "cambia"
+  },
+  {
+   "entradas": [
+    {
+     "anio": null,
+     "caso": "p03a",
+     "catalogo": [],
+     "esperada": {
+      "edicion": "gcd:200",
+      "numero": null,
+      "tipo": "propuesta"
+     },
+     "fichas": [
+      {
+       "anio_inicio": 2015,
+       "editorial": "Lumen Comics",
+       "fuente": "gcd",
+       "id": "100",
+       "idioma": "Inglés",
+       "pais": "Estados Unidos",
+       "titulo": "Shadow Hunters"
+      },
+      {
+       "anio_inicio": 2017,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "200",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Cazadores de Sombras"
+      }
+     ],
+     "nombre": "Cazadores de Sombras 05 (Brío).cbz",
+     "numero": "5",
+     "tarea": "encontrar_edicion",
+     "titulo": "Cazadores de Sombras",
+     "volumen": null
+    },
+    {
+     "anio": null,
+     "caso": "p03b",
+     "catalogo": [],
+     "esperada": {
+      "edicion": "gcd:100",
+      "numero": null,
+      "tipo": "propuesta"
+     },
+     "fichas": [
+      {
+       "anio_inicio": 2015,
+       "editorial": "Lumen Comics",
+       "fuente": "gcd",
+       "id": "100",
+       "idioma": "Inglés",
+       "pais": "Estados Unidos",
+       "titulo": "Shadow Hunters"
+      },
+      {
+       "anio_inicio": 2017,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "200",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Cazadores de Sombras"
+      }
+     ],
+     "nombre": "Shadow Hunters 05 [traducción de aficionados del grupo Alba].cbz",
+     "numero": "5",
+     "tarea": "encontrar_edicion",
+     "titulo": "Shadow Hunters",
+     "volumen": null
+    }
+   ],
+   "nombre": "Traducción publicada frente a traducción de aficionados con original identificable (D1)",
+   "par": "p03",
+   "tipo": "cambia"
+  },
+  {
+   "entradas": [
+    {
+     "anio": null,
+     "caso": "p04a",
+     "catalogo": [],
+     "esperada": {
+      "tipo": "abstencion"
+     },
+     "fichas": [
+      {
+       "anio_inicio": 2015,
+       "editorial": "Lumen Comics",
+       "fuente": "gcd",
+       "id": "300",
+       "idioma": "Inglés",
+       "pais": "Estados Unidos",
+       "titulo": "Shadow Hunters",
+       "volumen": 1
+      },
+      {
+       "anio_inicio": 2019,
+       "editorial": "Lumen Comics",
+       "fuente": "gcd",
+       "id": "301",
+       "idioma": "Inglés",
+       "pais": "Estados Unidos",
+       "titulo": "Shadow Hunters",
+       "volumen": 2
+      }
+     ],
+     "nombre": "[Fansub Alba] Shadow Hunters 05 (traducción de aficionados).cbz",
+     "numero": "5",
+     "tarea": "encontrar_edicion",
+     "titulo": "Shadow Hunters",
+     "volumen": null
+    },
+    {
+     "anio": 2015,
+     "caso": "p04b",
+     "catalogo": [],
+     "esperada": {
+      "edicion": "gcd:300",
+      "numero": null,
+      "tipo": "propuesta"
+     },
+     "fichas": [
+      {
+       "anio_inicio": 2015,
+       "editorial": "Lumen Comics",
+       "fuente": "gcd",
+       "id": "300",
+       "idioma": "Inglés",
+       "pais": "Estados Unidos",
+       "titulo": "Shadow Hunters",
+       "volumen": 1
+      },
+      {
+       "anio_inicio": 2019,
+       "editorial": "Lumen Comics",
+       "fuente": "gcd",
+       "id": "301",
+       "idioma": "Inglés",
+       "pais": "Estados Unidos",
+       "titulo": "Shadow Hunters",
+       "volumen": 2
+      }
+     ],
+     "nombre": "[Fansub Alba] Shadow Hunters 05 (2015) (traducción de aficionados).cbz",
+     "numero": "5",
+     "tarea": "encontrar_edicion",
+     "titulo": "Shadow Hunters",
+     "volumen": null
+    }
+   ],
+   "nombre": "Traducción de aficionados con original incierto frente a identificable",
+   "par": "p04",
+   "tipo": "cambia"
+  },
+  {
+   "entradas": [
+    {
+     "anio": null,
+     "caso": "p05a",
+     "catalogo": [],
+     "esperada": {
+      "tipo": "abstencion"
+     },
+     "fichas": [
+      {
+       "anio_inicio": 2010,
+       "editorial": "Nova",
+       "fuente": "gcd",
+       "id": "400",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Ruta Sur"
+      },
+      {
+       "anio_inicio": 2010,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "401",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Ruta Sur"
+      }
+     ],
+     "nombre": "Ruta Sur 07.cbz",
+     "numero": "7",
+     "tarea": "encontrar_edicion",
+     "titulo": "Ruta Sur",
+     "volumen": null
+    },
+    {
+     "anio": null,
+     "caso": "p05b",
+     "catalogo": [],
+     "esperada": {
+      "edicion": "gcd:401",
+      "numero": null,
+      "tipo": "propuesta"
+     },
+     "fichas": [
+      {
+       "anio_inicio": 2010,
+       "editorial": "Nova",
+       "fuente": "gcd",
+       "id": "400",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Ruta Sur"
+      },
+      {
+       "anio_inicio": 2010,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "401",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Ruta Sur"
+      }
+     ],
+     "nombre": "Ruta Sur 07 (editorial Brío).cbz",
+     "numero": "7",
+     "tarea": "encontrar_edicion",
+     "titulo": "Ruta Sur",
+     "volumen": null
+    }
+   ],
+   "nombre": "Editorial sin mención frente a editorial identificada en el nombre",
+   "par": "p05",
+   "tipo": "cambia"
+  },
+  {
+   "entradas": [
+    {
+     "anio": null,
+     "caso": "p06a",
+     "catalogo": [
+      {
+       "anio": 1990,
+       "edicion": "catalogo:LF1",
+       "editorial": "Nova",
+       "numeros": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12"
+       ],
+       "titulo": "Luna Felina",
+       "volumen": 1
+      },
+      {
+       "anio": 2002,
+       "edicion": "catalogo:LF2",
+       "editorial": "Nova",
+       "numeros": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12"
+       ],
+       "titulo": "Luna Felina",
+       "volumen": 2
+      }
+     ],
+     "esperada": {
+      "edicion": "catalogo:LF2",
+      "numero": null,
+      "tipo": "propuesta"
+     },
+     "fichas": [],
+     "nombre": "Luna Felina Vol 02 07.cbz",
+     "numero": "7",
+     "tarea": "elegir_edicion",
+     "titulo": "Luna Felina",
+     "volumen": 2
+    },
+    {
+     "anio": null,
+     "caso": "p06b",
+     "catalogo": [
+      {
+       "anio": 1990,
+       "edicion": "catalogo:LF1",
+       "editorial": "Nova",
+       "numeros": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12"
+       ],
+       "titulo": "Luna Felina",
+       "volumen": 1
+      },
+      {
+       "anio": 2002,
+       "edicion": "catalogo:LF2",
+       "editorial": "Nova",
+       "numeros": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12"
+       ],
+       "titulo": "Luna Felina",
+       "volumen": 2
+      }
+     ],
+     "esperada": {
+      "tipo": "abstencion"
+     },
+     "fichas": [],
+     "nombre": "Luna Felina 07.cbz",
+     "numero": "7",
+     "tarea": "elegir_edicion",
+     "titulo": "Luna Felina",
+     "volumen": null
+    }
+   ],
+   "nombre": "Volumen explícito frente a número suelto",
+   "par": "p06",
+   "tipo": "cambia"
+  },
+  {
+   "entradas": [
+    {
+     "anio": null,
+     "caso": "p07a",
+     "catalogo": [],
+     "esperada": {
+      "edicion": "gcd:500",
+      "numero": null,
+      "tipo": "propuesta"
+     },
+     "fichas": [
+      {
+       "anio_inicio": 2018,
+       "editorial": "Nova",
+       "fuente": "gcd",
+       "id": "500",
+       "tipo": "serie",
+       "titulo": "Capitán Aurora"
+      },
+      {
+       "anio_inicio": 2021,
+       "editorial": "Nova",
+       "fuente": "gcd",
+       "id": "501",
+       "tipo": "evento",
+       "titulo": "Guerra del Vacío"
+      }
+     ],
+     "nombre": "Capitán Aurora 14 - Guerra del Vacío.cbz",
+     "numero": "14",
+     "tarea": "encontrar_edicion",
+     "titulo": "Capitán Aurora",
+     "volumen": null
+    },
+    {
+     "anio": null,
+     "caso": "p07b",
+     "catalogo": [],
+     "esperada": {
+      "tipo": "abstencion"
+     },
+     "fichas": [
+      {
+       "anio_inicio": 2021,
+       "editorial": "Nova",
+       "fuente": "gcd",
+       "id": "501",
+       "tipo": "evento",
+       "titulo": "Guerra del Vacío"
+      }
+     ],
+     "nombre": "Guerra del Vacío 02.cbz",
+     "numero": "2",
+     "tarea": "encontrar_edicion",
+     "titulo": "Guerra del Vacío",
+     "volumen": null
+    }
+   ],
+   "nombre": "Ficha de publicación frente a ficha solo de evento",
+   "par": "p07",
+   "tipo": "cambia"
+  },
+  {
+   "entradas": [
+    {
+     "anio": null,
+     "caso": "p08a",
+     "catalogo": [
+      {
+       "anio": 2012,
+       "edicion": "catalogo:MA1",
+       "editorial": "Nova",
+       "numeros": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19"
+       ],
+       "titulo": "Mar Abierto",
+       "volumen": null
+      }
+     ],
+     "esperada": {
+      "tipo": "abstencion"
+     },
+     "fichas": [],
+     "nombre": "Faro Norte 03.cbz",
+     "numero": "3",
+     "tarea": "elegir_edicion",
+     "titulo": "Faro Norte",
+     "volumen": null
+    },
+    {
+     "anio": 2012,
+     "caso": "p08b",
+     "catalogo": [
+      {
+       "anio": 2012,
+       "edicion": "catalogo:MA1",
+       "editorial": "Nova",
+       "numeros": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19"
+       ],
+       "titulo": "Mar Abierto",
+       "volumen": null
+      }
+     ],
+     "esperada": {
+      "edicion": "catalogo:MA1",
+      "numero": null,
+      "tipo": "propuesta"
+     },
+     "fichas": [],
+     "nombre": "Mar Abierto 03 (Nova 2012).cbz",
+     "numero": "3",
+     "tarea": "elegir_edicion",
+     "titulo": "Mar Abierto",
+     "volumen": null
+    }
+   ],
+   "nombre": "Una única candidata que no corresponde frente a una corroborada",
+   "par": "p08",
+   "tipo": "cambia"
+  },
+  {
+   "entradas": [
+    {
+     "anio": null,
+     "caso": "p09a",
+     "catalogo": [
+      {
+       "anio": 2003,
+       "edicion": "catalogo:BR2",
+       "editorial": "Nova",
+       "numeros": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10"
+       ],
+       "titulo": "Brújula",
+       "volumen": 2
+      }
+     ],
+     "esperada": {
+      "edicion": "catalogo:BR2",
+      "numero": null,
+      "tipo": "propuesta"
+     },
+     "fichas": [],
+     "nombre": "Brújula Vol 02.cbz",
+     "numero": "2",
+     "tarea": "identificar_numero",
+     "titulo": "Brújula",
+     "volumen": 2
+    },
+    {
+     "anio": null,
+     "caso": "p09b",
+     "catalogo": [
+      {
+       "anio": 2003,
+       "edicion": "catalogo:BR2",
+       "editorial": "Nova",
+       "numeros": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10"
+       ],
+       "titulo": "Brújula",
+       "volumen": 2
+      }
+     ],
+     "esperada": {
+      "edicion": "catalogo:BR2",
+      "numero": "2",
+      "tipo": "propuesta"
+     },
+     "fichas": [],
+     "nombre": "Brújula Vol 02 #02.cbz",
+     "numero": "2",
+     "tarea": "identificar_numero",
+     "titulo": "Brújula",
+     "volumen": 2
+    }
+   ],
+   "nombre": "Número extraído del volumen frente a marcador explícito de número",
+   "par": "p09",
+   "tipo": "cambia"
+  },
+  {
+   "entradas": [
+    {
+     "anio": null,
+     "caso": "p10a",
+     "catalogo": [],
+     "esperada": {
+      "edicion": [
+       "gcd:600",
+       "comic_vine:900"
+      ],
+      "numero": null,
+      "tipo": "propuesta"
+     },
+     "fichas": [
+      {
+       "anio_inicio": 2014,
+       "editorial": "Nova",
+       "fuente": "gcd",
+       "id": "600",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Bruma Roja"
+      },
+      {
+       "anio_inicio": 2014,
+       "editorial": "Nova",
+       "fuente": "comic_vine",
+       "id": "900",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Bruma Roja"
+      }
+     ],
+     "nombre": "Bruma Roja 03.cbz",
+     "numero": "3",
+     "tarea": "encontrar_edicion",
+     "titulo": "Bruma Roja",
+     "volumen": null
+    },
+    {
+     "anio": null,
+     "caso": "p10b",
+     "catalogo": [],
+     "esperada": {
+      "tipo": "abstencion"
+     },
+     "fichas": [
+      {
+       "anio_inicio": 2014,
+       "editorial": "Nova",
+       "fuente": "gcd",
+       "id": "600",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Bruma Roja"
+      },
+      {
+       "anio_inicio": 2016,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "601",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Bruma Roja"
+      }
+     ],
+     "nombre": "Bruma Roja 03.cbz",
+     "numero": "3",
+     "tarea": "encontrar_edicion",
+     "titulo": "Bruma Roja",
+     "volumen": null
+    }
+   ],
+   "nombre": "Dos fichas equivalentes frente a dos ediciones distintas",
+   "par": "p10",
+   "tipo": "cambia"
+  },
+  {
+   "entradas": [
+    {
+     "anio": 2008,
+     "caso": "p11a",
+     "catalogo": [],
+     "esperada": {
+      "edicion": "gcd:700",
+      "numero": null,
+      "tipo": "propuesta"
+     },
+     "fichas": [
+      {
+       "anio_inicio": 2008,
+       "editorial": "Nova",
+       "fuente": "gcd",
+       "id": "700",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Torre de Cobre"
+      },
+      {
+       "anio_inicio": 1990,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "7100",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Relleno Irrelevante 0"
+      },
+      {
+       "anio_inicio": 1991,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "7101",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Relleno Irrelevante 1"
+      },
+      {
+       "anio_inicio": 1992,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "7102",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Relleno Irrelevante 2"
+      }
+     ],
+     "nombre": "Torre de Cobre 04 (Nova 2008).cbz",
+     "numero": "4",
+     "tarea": "encontrar_edicion",
+     "titulo": "Torre de Cobre",
+     "volumen": null
+    },
+    {
+     "anio": 2008,
+     "caso": "p11b",
+     "catalogo": [],
+     "esperada": {
+      "edicion": "gcd:700",
+      "numero": null,
+      "tipo": "propuesta"
+     },
+     "fichas": [
+      {
+       "anio_inicio": 2008,
+       "editorial": "Nova",
+       "fuente": "gcd",
+       "id": "700",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Torre de Cobre"
+      },
+      {
+       "anio_inicio": 1990,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "7100",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Relleno Irrelevante 0"
+      },
+      {
+       "anio_inicio": 1991,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "7101",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Relleno Irrelevante 1"
+      },
+      {
+       "anio_inicio": 1992,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "7102",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Relleno Irrelevante 2"
+      },
+      {
+       "anio_inicio": 1993,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "7103",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Relleno Irrelevante 3"
+      },
+      {
+       "anio_inicio": 1994,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "7104",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Relleno Irrelevante 4"
+      },
+      {
+       "anio_inicio": 1995,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "7105",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Relleno Irrelevante 5"
+      },
+      {
+       "anio_inicio": 1996,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "7106",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Relleno Irrelevante 6"
+      },
+      {
+       "anio_inicio": 1997,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "7107",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Relleno Irrelevante 7"
+      },
+      {
+       "anio_inicio": 1998,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "7108",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Relleno Irrelevante 8"
+      },
+      {
+       "anio_inicio": 1999,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "7109",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Relleno Irrelevante 9"
+      },
+      {
+       "anio_inicio": 2000,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "7110",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Relleno Irrelevante 10"
+      },
+      {
+       "anio_inicio": 2001,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "7111",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Relleno Irrelevante 11"
+      },
+      {
+       "anio_inicio": 2002,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "7112",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Relleno Irrelevante 12"
+      },
+      {
+       "anio_inicio": 2003,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "7113",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Relleno Irrelevante 13"
+      },
+      {
+       "anio_inicio": 2004,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "7114",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Relleno Irrelevante 14"
+      },
+      {
+       "anio_inicio": 2005,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "7115",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Relleno Irrelevante 15"
+      },
+      {
+       "anio_inicio": 2006,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "7116",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Relleno Irrelevante 16"
+      },
+      {
+       "anio_inicio": 2007,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "7117",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Relleno Irrelevante 17"
+      },
+      {
+       "anio_inicio": 2008,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "7118",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Relleno Irrelevante 18"
+      },
+      {
+       "anio_inicio": 2009,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "7119",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Relleno Irrelevante 19"
+      },
+      {
+       "anio_inicio": 1990,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "7120",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Relleno Irrelevante 20"
+      },
+      {
+       "anio_inicio": 1991,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "7121",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Relleno Irrelevante 21"
+      },
+      {
+       "anio_inicio": 1992,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "7122",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Relleno Irrelevante 22"
+      },
+      {
+       "anio_inicio": 1993,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "7123",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Relleno Irrelevante 23"
+      }
+     ],
+     "nombre": "Torre de Cobre 04 (Nova 2008).cbz",
+     "numero": "4",
+     "tarea": "encontrar_edicion",
+     "titulo": "Torre de Cobre",
+     "volumen": null
+    }
+   ],
+   "nombre": "Estabilidad: la misma decisión con pocas y con muchas fichas irrelevantes",
+   "par": "p11",
+   "tipo": "conserva"
+  },
+  {
+   "entradas": [
+    {
+     "anio": null,
+     "caso": "p12a",
+     "catalogo": [],
+     "esperada": {
+      "tipo": "abstencion"
+     },
+     "fichas": [
+      {
+       "anio_inicio": 2005,
+       "editorial": "Nova",
+       "fuente": "gcd",
+       "id": "800",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Cuentos del Faro"
+      },
+      {
+       "anio_inicio": 1998,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "801",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Cuentos del Faro"
+      },
+      {
+       "anio_inicio": 2011,
+       "editorial": "Lumen Comics",
+       "fuente": "gcd",
+       "id": "802",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Cuentos del Faro"
+      }
+     ],
+     "nombre": "Cuentos del Faro 01-12 (recopilado con números de varias ediciones).cbz",
+     "numero": null,
+     "tarea": "encontrar_edicion",
+     "titulo": "Cuentos del Faro",
+     "volumen": null
+    },
+    {
+     "anio": 2005,
+     "caso": "p12b",
+     "catalogo": [],
+     "esperada": {
+      "edicion": "gcd:800",
+      "numero": null,
+      "tipo": "propuesta"
+     },
+     "fichas": [
+      {
+       "anio_inicio": 2005,
+       "editorial": "Nova",
+       "fuente": "gcd",
+       "id": "800",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Cuentos del Faro"
+      },
+      {
+       "anio_inicio": 1998,
+       "editorial": "Brío",
+       "fuente": "gcd",
+       "id": "801",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Cuentos del Faro"
+      },
+      {
+       "anio_inicio": 2011,
+       "editorial": "Lumen Comics",
+       "fuente": "gcd",
+       "id": "802",
+       "idioma": "Español",
+       "pais": "España",
+       "titulo": "Cuentos del Faro"
+      }
+     ],
+     "nombre": "Cuentos del Faro 01 (Nova 2005).cbz",
+     "numero": "1",
+     "tarea": "encontrar_edicion",
+     "titulo": "Cuentos del Faro",
+     "volumen": null
+    }
+   ],
+   "nombre": "Copia mixta de varias ediciones frente a copia de una edición acreditada",
+   "par": "p12",
+   "tipo": "cambia"
+  }
+ ],
+ "version": 1
+}
