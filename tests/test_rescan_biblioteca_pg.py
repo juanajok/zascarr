@@ -25,7 +25,15 @@ from tests.test_registro_biblioteca_pg import Mundo, _cbz
 from zascarr import database
 from zascarr.database import get_db
 from zascarr.main import app
-from zascarr.models import File, Issue, Series
+from zascarr.models import (
+    File,
+    Issue,
+    ReadingList,
+    ReadingListItem,
+    ReadingProgress,
+    ReadingStatus,
+    Series,
+)
 from zascarr.services import disponibilidad, registro_biblioteca, rescan_biblioteca
 from zascarr.services.library_adopter import LibraryAdopter
 
@@ -188,6 +196,44 @@ class TestReTriaje:
         assert fila.sha256_hash != hash1 and fila.file_size_bytes == size1
         assert fila.file_mtime_ns is not None and fila.file_mtime_ns != mtime1
         assert await _n_runs(mundo, "rescan") == 2
+
+    async def test_la_sustitucion_conserva_la_lista_y_el_progreso(self, mundo):
+        """Ficha YACReader §3.2: sustituir el archivo de un número que está en una lista y a
+        medio leer lo deja en la lista y conserva la página (la fila es la misma)."""
+        issue_id = await _sembrar_issue(mundo, "Saga del Faro", "1")
+        ruta = _nuevo(mundo, "Faro 01.cbz", "a")
+        _cbz_comicinfo(ruta, "Saga del Faro", "1", "b")
+        await _rescan(mundo)
+        fila = await _fila(mundo, ruta)
+        fila_id = fila.id
+        assert str(fila.issue_id) == issue_id
+
+        async with mundo.fabrica() as s:
+            lista = ReadingList(name="Orden del faro")
+            s.add(lista)
+            await s.flush()
+            s.add(ReadingListItem(reading_list_id=lista.id, issue_id=fila.issue_id, position=1))
+            s.add(ReadingProgress(issue_id=fila.issue_id, status=ReadingStatus.READING,
+                                  current_page=5, file_id=fila.id))
+            await s.commit()
+
+        _cbz_comicinfo(ruta, "Saga del Faro", "1", "c")                  # otra copia del mismo número
+        informe = await _rescan(mundo)
+        assert informe.re_triados == 1
+
+        async with mundo.fabrica() as s:
+            fila = await s.get(File, fila_id)
+            assert fila is not None and str(fila.issue_id) == issue_id
+            progreso = (await s.execute(
+                select(ReadingProgress).where(ReadingProgress.issue_id == fila.issue_id)
+            )).scalar_one()
+            assert progreso.current_page == 5
+            assert progreso.status is ReadingStatus.READING
+            assert progreso.file_id == fila_id
+            en_lista = (await s.execute(
+                select(ReadingListItem).where(ReadingListItem.issue_id == fila.issue_id)
+            )).scalars().all()
+            assert [item.position for item in en_lista] == [1]
 
     async def test_otra_publicacion_actualiza_el_vinculo(self, mundo):
         await _sembrar_issue(mundo, "Saga del Faro", "1")
