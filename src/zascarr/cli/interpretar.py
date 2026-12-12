@@ -53,6 +53,11 @@ def lineas_de_detalle(veredictos) -> list[str]:
     return lineas
 
 
+def lineas_de_resumen(agg: dict[str, int]) -> list[str]:
+    """Una línea por veredicto presente: el recuento y su resumen (el texto cortado en el primer «{»)."""
+    return [f"{agg[v.value]:>6}  {TEXTOS[v].split('{')[0].rstrip(' (:')}" for v in V if agg.get(v.value)]
+
+
 def _nombres(args) -> dict[str, list[str]]:
     if args.banco:
         filas = json.loads(args.banco.read_text(encoding="utf-8"))
@@ -99,9 +104,8 @@ async def _ejecutar(args) -> int:
     print(TEXTO_ENTRADA)
     agg = informe_agregado(total)
     print(f"{agg['total']} nombres leídos.")
-    for v in V:
-        if agg.get(v.value):
-            print(f"{agg[v.value]:>6}  {TEXTOS[v].split('{')[0].rstrip(' (:')}")
+    for linea in lineas_de_resumen(agg):
+        print(linea)
     for linea in detalle:
         print(linea)
     for n in huecos:
