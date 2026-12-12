@@ -162,20 +162,26 @@ def lineas_de_formas(agg: dict[str, int]) -> list[str]:
     return lineas
 
 
+#: (contador del grupo, texto del grupo, hijos [(contador, texto)]) de R13, en el orden en que se imprimen.
+_GRUPOS_DE_CONTRASTE = (
+    ("vinculados_actuales", "asignados", (("vinculado_reproduce", "asig_coinciden"),
+                                          ("vinculado_contradice_serie", "asig_otra_serie"),
+                                          ("vinculado_contradice_numero", "asig_otro_numero"),
+                                          ("vinculado_sin_resolver", "asig_sin_destino"))),
+    ("pendientes_actuales", "pendientes", (("pendiente_con_destino", "pend_destino"),
+                                           ("pendiente_serie_sin_numero", "pend_sin_numero"),
+                                           ("pendiente_sin_destino", "pend_sin_destino"))),
+    ("sin_fila", "sin_fila", ()),
+)
+
+
 def lineas_de_contraste(c: dict[str, int]) -> list[str]:
     t = TEXTOS_CONSOLA
     lineas = [t["contraste_cabecera"]]
-    for total, hijos in (
-        (c["vinculados_actuales"], (("vinculado_reproduce", "asig_coinciden"), ("vinculado_contradice_serie", "asig_otra_serie"),
-                                    ("vinculado_contradice_numero", "asig_otro_numero"), ("vinculado_sin_resolver", "asig_sin_destino"))),
-        (c["pendientes_actuales"], (("pendiente_con_destino", "pend_destino"), ("pendiente_serie_sin_numero", "pend_sin_numero"),
-                                    ("pendiente_sin_destino", "pend_sin_destino"))),
-    ):
-        if total:
-            lineas.append(t["asignados" if hijos[0][0].startswith("vinculado") else "pendientes"].format(n=total))
-            lineas += [t[texto].format(n=c[clave]) for clave, texto in hijos if c[clave]]
-    if c["sin_fila"]:
-        lineas.append(t["sin_fila"].format(n=c["sin_fila"]))
+    for clave, texto, hijos in _GRUPOS_DE_CONTRASTE:
+        if c[clave]:
+            lineas.append(t[texto].format(n=c[clave]))
+            lineas += [t[h].format(n=c[k]) for k, h in hijos if c[k]]
     return lineas
 
 
