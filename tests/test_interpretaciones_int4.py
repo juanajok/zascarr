@@ -58,6 +58,19 @@ def por_numero(**destinos):
     return decide
 
 
+def forzar_lectura_propia(monkeypatch):
+    """Hoy el parseo del importador y la mejor lectura coinciden siempre; se fuerza una distinta para probar R1b–R1c."""
+    original = itp.lectura_de
+
+    def lectura(nombre, carpeta=None, editoriales=frozenset(), parsed=None):
+        if nombre.startswith("Titulo 3 4"):
+            return itp.Lectura((numerada("Otro Titulo", "9"),), 1)
+        return original(nombre, carpeta, editoriales, parsed)
+
+    monkeypatch.setattr(itp, "lectura_de", lectura)
+    monkeypatch.setattr(cli, "lectura_de", lectura)
+
+
 def serie_del_detalle(salida: str) -> list[str]:
     return re.findall(r"serie=(\S+)", salida)
 
@@ -67,8 +80,8 @@ def serie_del_detalle(salida: str) -> list[str]:
 @pytest.mark.parametrize("orden", ["1990_primero", "2005_primero"])
 def test_clave_de_decision_incluye_el_archivo_no_solo_titulo_y_numero(monkeypatch, tmp_path, capsys, orden):  # C1
     """Igual título y número, distinto año: con la caché por (título, número) gana el ÚLTIMO y el primero recibe su decisión."""
-    sufijos = ({"a": "(1990)", "b": "(2005)"} if orden == "1990_primero" else {"a": "(2005)", "b": "(1990)"})
-    nombres = [f"Serie Alfa #5 {sufijos['a']} a.cbz", f"Serie Alfa #5 {sufijos['b']} b.cbz"]
+    anios = ("1990", "2005") if orden == "1990_primero" else ("2005", "1990")
+    nombres = [f"Serie Alfa #5 [A] ({anios[0]}).cbz", f"Serie Alfa #5 [B] ({anios[1]}).cbz"]  # el orden alfabético manda
     carpeta = tmp_path / CARPETA
     carpeta.mkdir()
     for n in nombres:
@@ -82,7 +95,7 @@ def test_clave_de_decision_incluye_el_archivo_no_solo_titulo_y_numero(monkeypatc
     instalar(monkeypatch, db, segun_anio)
     assert cli.main(["--carpeta", str(carpeta), "--detalle"]) == 0
     series = serie_del_detalle(capsys.readouterr().out)
-    esperado = [str(uid(1))[:8] if "1990" in n else str(uid(2))[:8] for n in nombres]
+    esperado = [str(uid(1))[:8] if "1990" in n else str(uid(2))[:8] for n in sorted(nombres)]
     assert series == esperado
 
 
@@ -380,7 +393,7 @@ def test_consola_imprime_motivos_de_abstencion_y_registro_de_formas(monkeypatch,
 
 
 def test_detalle_con_motivo_formas_y_coincidencia_sin_nombres(monkeypatch, tmp_path, capsys):  # C22
-    monkeypatch.setattr(itp, "MARGEN_EMPATE", 0.05)  # permite una lectura propia: «Titulo 3 4» → título «Titulo 3», número 4
+    forzar_lectura_propia(monkeypatch)
     nombres = [(CARPETA, "Serie Alfa #1.cbz"), (CARPETA, "Serie Alfa #2.cbz"), (CARPETA, "Titulo 3 4.cbz")]
     correr(monkeypatch, tmp_path, nombres, por_numero(n2=abstiene("ningún candidato supera umbral")), "--detalle")
     salida = capsys.readouterr().out
@@ -388,7 +401,7 @@ def test_detalle_con_motivo_formas_y_coincidencia_sin_nombres(monkeypatch, tmp_p
     assert len(detalle) == 3
     assert "motivo=sin_serie" in detalle[1] and "motivo=" not in detalle[0]
     assert all(re.search(r"formas=\d+/\d+/\d+", ln) for ln in detalle)
-    assert "coincidencia=solo_piloto_resuelve" in detalle[2] and "coincidencia=" not in detalle[0]
+    assert "coincidencia=numero_distinto" in detalle[2] and "coincidencia=" not in detalle[0]
     assert "Serie" not in "\n".join(detalle) and ".cbz" not in "\n".join(detalle)
 
 
@@ -502,13 +515,13 @@ def test_diagnostico_fallido_cuenta_comparacion_no_posible_sin_afectar_al_veredi
 
 
 def test_consola_de_lecturas_propias_texto_exacto(monkeypatch, tmp_path, capsys):  # C25e
-    monkeypatch.setattr(itp, "MARGEN_EMPATE", 0.05)
+    forzar_lectura_propia(monkeypatch)
     correr(monkeypatch, tmp_path, [(CARPETA, "Serie Alfa #1.cbz")], por_numero())
     assert "se han leído de una forma distinta" not in capsys.readouterr().out
     correr(monkeypatch, tmp_path, [(CARPETA, "Titulo 3 4.cbz")], por_numero())
     lineas = capsys.readouterr().out.splitlines()
     i = lineas.index("1 nombres se han leído de una forma distinta a la que usa la importación.")
-    assert lineas[i + 1] == "  1 solo se resuelven con la forma elegida aquí."
+    assert lineas[i + 1] == "  1 llevan a la misma serie, pero a otro número."
     assert not any(ln.endswith("dan el mismo resultado con las dos formas.") for ln in lineas)  # solo si > 0
 
 
