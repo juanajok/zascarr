@@ -165,6 +165,10 @@ async def evaluar_banco(banco: Mapping[str, Any], *, versiones: Sequence[str], t
                         "acierto": puntuar(caso, resultado), "estado": resultado.estado,
                         "motivo": resultado.motivo, "llamadas": resultado.llamadas,
                         "coste_reservado": str(resultado.coste_reservado),
+                        "edicion": resultado.edicion, "numero": resultado.numero,
+                        "explicacion": resultado.texto_modelo,
+                        "consultas_modelo": [c.texto for c in resultado.consultas
+                                             if c.origen == "modelo"],
                         "diagnostico": [dict(d) for d in resultado.diagnostico]}
                 entradas[caso["caso"]] = por_version
     except g0b.ParadaEvaluacionError as e:
@@ -198,6 +202,35 @@ def _resumen(banco: Mapping[str, Any], versiones: Sequence[str], version_recorte
             "gasto": str(gasto)}
 
 
+# ── Explicaciones para la anotación M1 ──────────────────────────────────────────────────────────
+
+COLUMNAS_EXPLICACIONES = ("caso", "variante", "acierto", "edicion", "numero", "explicacion",
+                          "respaldada")
+
+
+def filas_explicaciones(resultado: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Una fila por entrada y variante, con `respaldada` vacía: la rellena una persona (BL-IA07 M1)."""
+    filas = []
+    for caso, por_version in resultado["entradas"].items():
+        for version, x in por_version.items():
+            filas.append({"caso": caso, "variante": version, "acierto": x["acierto"],
+                          "edicion": x.get("edicion") or "", "numero": x.get("numero") or "",
+                          "explicacion": x.get("explicacion") or "", "respaldada": ""})
+    return filas
+
+
+def escribir_explicaciones(resultado: Mapping[str, Any], ruta: str | Path) -> None:
+    """El CSV de anotación (permisos 600). Son casos inventados, pero la salida sigue siendo local."""
+    import csv
+
+    destino = Path(ruta)
+    with destino.open("w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=COLUMNAS_EXPLICACIONES)
+        w.writeheader()
+        w.writerows(filas_explicaciones(resultado))
+    os.chmod(destino, 0o600)
+
+
 # ── Orden ───────────────────────────────────────────────────────────────────────────────────────
 
 def _analizador() -> argparse.ArgumentParser:
@@ -207,6 +240,7 @@ def _analizador() -> argparse.ArgumentParser:
     p.add_argument("--recorte-como", default="5a")
     p.add_argument("--tope-eur", help="gasto máximo de la ejecución (obligatorio)")
     p.add_argument("--salida", required=True)
+    p.add_argument("--explicaciones", help="CSV para anotar si cada explicación está respaldada (M1)")
     return p
 
 
@@ -270,6 +304,8 @@ async def _ejecutar(args: argparse.Namespace, versiones: list[str], tope: Decima
     destino = Path(args.salida)
     destino.write_text(json.dumps(resultado, ensure_ascii=False, indent=1, sort_keys=True), "utf-8")
     os.chmod(destino, 0o600)
+    if args.explicaciones:
+        escribir_explicaciones(resultado, args.explicaciones)
     return CODIGO_PARADA if resultado["incompleto"] else 0
 
 
