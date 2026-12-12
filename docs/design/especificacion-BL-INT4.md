@@ -1,6 +1,6 @@
 # Especificación BL-INT4 — Fidelidad del piloto de interpretación y trazabilidad de las decisiones del matcher
 
-> **Estado:** APROBADA CON CAMBIOS por el PO. **Aprobadas tal como estaban:** D1, D2, D3, D5, D7, D8. **Aprobadas con la modificación del PO, ya incorporada en esta versión:** D4, D6, D9, D10, más dos correcciones (caché: prevalece la **última** decisión; instantánea `REPEATABLE READ`). La aprobación de la especificación **no autoriza ninguna ejecución en la Pi**. Orden SDD: `spec:` → `test:` rojo → implementación mínima → `refactor:`.
+> **Estado:** **APROBADA por el PO** (cerrada; aprueba expresamente `--contrastar`/R13, `V.ERROR_EVALUACION`, la salida 2 en mediciones incompletas, el `SAVEPOINT` por evaluación y C1–C37 como contrato de aceptación). Antes, APROBADA CON CAMBIOS. **Aprobadas tal como estaban:** D1, D2, D3, D5, D7, D8. **Aprobadas con la modificación del PO, ya incorporada en esta versión:** D4, D6, D9, D10, más dos correcciones (caché: prevalece la **última** decisión; instantánea `REPEATABLE READ`). La aprobación de la especificación **no autoriza ninguna ejecución en la Pi**. Orden SDD: `spec:` → `test:` rojo → implementación mínima → `refactor:`.
 > **ID:** BL-INT4 propuesto. **Continúa:** [BL-INT1](especificacion-BL-INT1.md), [BL-INT2](especificacion-BL-INT2.md), [BL-INT3](especificacion-BL-INT3.md).
 > **Código verificado en:** `origin/main` = `c907df27e9dbf21589ce4a7ee2203ec8a4aa0be8` (`git grep`/`git show` sobre ese SHA; las líneas citadas son de él).
 > **Datos:** nombres sintéticos; de la biblioteca real, solo cifras agregadas y ordinales. **Esta PR es solo la especificación: no hay código ni pruebas.**
@@ -341,6 +341,11 @@ Un **error técnico** no es una decisión bibliográfica. Resultado nuevo `V.ERR
   Mutuamente excluyentes y exhaustivas (`total = vinculados_actuales + pendientes_actuales + sin_fila`; dentro de cada grupo,
   la suma de sus tres/cuatro contadores). Lee `files` e `issues` por `SELECT`; no escribe.
 
+  **Qué mide el contraste (consideración del PO).** Reproducir un vínculo existente mide **concordancia con el catálogo**,
+  no acredita que ese vínculo sea correcto: un vínculo erróneo que el piloto «reproduce» cuenta en `vinculado_reproduce`.
+  Todo informe que genere `--contrastar`, o que se redacte a partir de él, lo dice así («concuerda con el catálogo», nunca
+  «es correcto»), y `vinculado_contradice_*` señala **discrepancias a revisar**, no errores del catálogo ni del piloto.
+
 ## 3. Equivalencia con el importador: qué se afirma y qué no
 
 Se afirma **equivalencia de las señales que salen del nombre y de la ruta**: para todo archivo cuya lectura coincide con la
@@ -504,6 +509,8 @@ mantienen su validez **como medición de ese CLI**, no como predicción del impo
      principal / sin principal»** (clasificación automática de historias complementarias, fuera de alcance, §9): el
      operador contrasta a mano los totales con la partición conocida de 12 y 8. Si `vinculados_actuales ≠ 29` o
      `pendientes_actuales ≠ 20`, se anota y no se compara.
+   **Lectura de los resultados (consideración del PO):** que el piloto reproduzca un vínculo existente mide
+   **concordancia con el catálogo**, no que el vínculo sea correcto; el documento de medición lo redacta así.
 6. **Informe:** solo contadores y ordinales; sin nombres, rutas ni títulos. Los resultados van a un documento de medición
    aparte (como `ia-medicion-cola-…`), no a esta especificación. Una medición INCOMPLETA (R15c) no se archiva como resultado.
 
