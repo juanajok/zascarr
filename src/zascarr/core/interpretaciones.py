@@ -73,6 +73,7 @@ class Interpretacion:
     volumen: int | None = None
     anio: int | None = None
     edicion: str | None = None
+    edicion_escrita: str | None = None
     copia: Copia = Copia.SIN_ETIQUETA
     etiqueta: str | None = None
     fragmentos: tuple[Fragmento, ...] = ()
@@ -249,6 +250,7 @@ class V(StrEnum):
     COPIA_DISTINTA = "copia_distinta"
     RETENIDA_TRADUCCION = "retenida_traduccion"
     EDICION_SIN_SERIE_PROPIA = "edicion_sin_serie_propia"
+    EDICION_POR_CONFIRMAR = "edicion_por_confirmar"
     RECOPILATORIO = "recopilatorio"
     SIN_NUMERO = "sin_numero"
     ILEGIBLE = "ilegible"
@@ -261,6 +263,8 @@ TEXTOS: dict[V, str] = {
     V.RETENIDA_TRADUCCION: "Traducción de aficionados: no se organiza sola. Decídelo tú.",
     V.EDICION_SIN_SERIE_PROPIA: (
         "Esta edición ({editorial}) no está en tu catálogo; la ficha que hay es la del original."),
+    V.EDICION_POR_CONFIRMAR: (
+        "La carpeta superior menciona {editorial}. Falta confirmar la edición de este archivo."),
     V.RECOPILATORIO: "Tomo que reúne los números {a} a {b}: no es un número suelto.",
     V.SIN_NUMERO: "Sin número en el nombre: elige tú el número.",
     V.ILEGIBLE: "No se entiende el número de este nombre.",
@@ -327,6 +331,11 @@ def evaluar(nombres: list[str], *, carpeta: str | None,
         ofrece = "publicacion_sin_numero" if v is V.RECOPILATORIO else None
         salida.append(Veredicto(nombre, v, interp, destino, ofrece, res))
     return salida
+
+
+def texto_de(v: Veredicto) -> str:
+    """Interfaz de BL-INT3 (aún sin comportamiento): el texto visible de un veredicto."""
+    return TEXTOS[v.veredicto]
 
 
 def informe_agregado(veredictos: list[Veredicto]) -> dict[str, int]:
