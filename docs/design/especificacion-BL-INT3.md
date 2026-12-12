@@ -1,6 +1,6 @@
 # Especificación BL-INT3 — La editorial de una carpeta superior es una pista, no una prueba
 
-> **Estado:** PROPUESTA, pendiente de aprobación del PO (SDD, CLAUDE.md §9). Solo documentación: sin código ni pruebas hasta entonces.
+> **Estado:** APROBADA por el PO (D1–D7 y las dos precisiones de la revisión de d41b8cbd). Orden SDD: `spec:` → `test:` rojo → implementación mínima → `refactor:`.
 > **ID:** BL-INT3 propuesto. **Continúa:** [BL-INT1](especificacion-BL-INT1.md) (piloto) y [BL-INT2](especificacion-BL-INT2.md) (reconocer la editorial).
 > **Datos:** nombres sintéticos; de la biblioteca real, solo cifras agregadas y ordinales (medición del 2026-12-12, solo lectura).
 
@@ -41,6 +41,14 @@ usarse como motivo concluyente de retención.
 - **R2 Corroboración.** Una pista queda **corroborada** si el **nombre del archivo** nombra la misma editorial canónica
   (paréntesis del nombre que BL-INT2 resuelve a ese `Publisher`, o etiqueta entre corchetes que lo resuelve). La
   carpeta inmediata no corrobora a la superior (no es independiente: la nombra la misma persona con el mismo criterio).
+  Comparación: lo **escrito** se muestra tal cual (D5), pero la comparación con la editorial de la serie y entre
+  menciones es contra el **nombre canónico** de BL-INT2.
+- **R2b Qué origen devuelve `_edicion`.** Se conserva el orden de fuentes de BL-INT2 R6: carpeta inmediata, carpetas
+  superiores, nombre. Si la carpeta **inmediata** y una **superior** mencionan la **misma** editorial, devuelve la
+  inmediata, origen `CARPETA`: ya no hay pista (R1, D2) y rige BL-INT1 (serie con otra editorial →
+  `EDICION_SIN_SERIE_PROPIA`). Solo si la inmediata **no** resuelve una editorial y la superior sí, el origen es
+  `CARPETA_SUPERIOR` y hay pista. Que el nombre repita la editorial no cambia el origen devuelto (sigue siendo la
+  carpeta superior): por eso la corroboración (R2) se calcula aparte.
 - **R3 Texto escrito.** `Interpretacion` gana `edicion_escrita: str | None`: el texto tal como figura en la
   carpeta o el nombre («Panini»), para mostrarlo fiel. `edicion` sigue siendo el nombre canónico (BL-INT2 R5).
 - **R4 Veredicto nuevo `EDICION_POR_CONFIRMAR`** (`"edicion_por_confirmar"`), cuando: hay serie candidata de
@@ -51,9 +59,13 @@ usarse como motivo concluyente de retención.
   Veredicto como hoy (`CANDIDATA`); la pista se anota en el informe (contador, §6), no se usa de motivo. Es D3.
 - **R6 Corroborada.** Con corroboración, o con `EDICION` de origen `NOMBRE`/`CARPETA`, se mantiene BL-INT1: serie con
   editorial distinta → `EDICION_SIN_SERIE_PROPIA`; igual o sin editorial → `CANDIDATA`.
-- **R7 Precedencia.** `RETENIDA_TRADUCCION` > `EDICION_SIN_SERIE_PROPIA` > **`EDICION_POR_CONFIRMAR`** >
-  `RECOPILATORIO` > `COPIA_DISTINTA` > `CANDIDATA`. Una señal explícita de traducción de aficionados gana a cualquier
-  editorial: la pista de una carpeta no convierte una traducción en «edición de Panini».
+- **R7 Precedencia, en el orden REAL de `evaluar`** (no el supuesto de BL-INT1 §3): 1) por tipo de la mejor lectura,
+  **antes** de consultar la serie: `ILEGIBLE`, `RECOPILATORIO`, `SIN_NUMERO` (un recopilatorio con pista o editorial sale
+  por su rama; nunca llega a `EDICION_POR_CONFIRMAR`); 2) si es `NUMERADO`, tras `decide()`: sin serie →
+  `ABSTENCION` (o `RETENIDA_TRADUCCION` si hay señal de traducción); con serie: `RETENIDA_TRADUCCION` >
+  `EDICION_SIN_SERIE_PROPIA` > **`EDICION_POR_CONFIRMAR`** > `CANDIDATA`; 3) pasada de grupo: solo una `CANDIDATA`
+  puede pasar a `COPIA_DISTINTA`; los veredictos de retención no se degradan. Una señal explícita de traducción de
+  aficionados gana a cualquier editorial: la pista de una carpeta no convierte una traducción en «edición de Panini».
 - **R8 `decide()` y `_edicion` no cambian.** Solo `evaluar` (veredicto), `Interpretacion` (campo `edicion_escrita`) y
   `TEXTOS`. Solo lectura, como el piloto.
 
@@ -80,7 +92,12 @@ para esa tarea). Si la carpeta superior dice «(Panini)» **y** el nombre lleva 
 
 ## 4. Impacto sobre lo ya medido
 
-| Carpeta (ordinal) | Archivos | Hoy (bf724888) | Con BL-INT3 |
+**Referencia.** `bf724888` **con las editoriales del catálogo ya corregidas** (medición del 2026-12-12). Con ese mismo código
+y el catálogo anterior (series sin editorial), la 2.ª carpeta daba 11 `CANDIDATA`; esa no es la referencia. La
+comparación válida para BL-INT3 parte de 11 `EDICION_SIN_SERIE_PROPIA` y espera 11 `EDICION_POR_CONFIRMAR`: **se
+mantienen las retenciones y se corrigen las 11 explicaciones**.
+
+| Carpeta (ordinal) | Archivos | Referencia (bf724888, catálogo corregido) | Con BL-INT3 |
 |---|---|---|---|
 | 1.ª | 8 | 8 `CANDIDATA` | igual (sin pista) |
 | 2.ª («(Panini)» en la carpeta superior) | 11 | 11 `EDICION_SIN_SERIE_PROPIA` | **11 `EDICION_POR_CONFIRMAR`** (cambia el motivo, no el resultado: 0 vinculables) |
@@ -101,7 +118,10 @@ no afirma una edición), retenidas por pista **11**.
 | C4 | Editorial en el nombre y serie de esa editorial → `CANDIDATA` | `test_edicion_acreditada_misma_casa_es_candidata` |
 | C5 | Pista de carpeta superior y la **misma** editorial en el nombre → corroborada (R6) | `test_pista_corroborada_por_el_nombre` |
 | C6 | Etiqueta entre corchetes que resuelve a la editorial corrobora | `test_pista_corroborada_por_etiqueta` |
-| C7 | La carpeta inmediata no corrobora a la superior | `test_carpeta_inmediata_no_corrobora_a_la_superior` |
+| C7a | La carpeta inmediata no corrobora a la superior: inmediata sin editorial y superior con editorial → origen `CARPETA_SUPERIOR` (pista) | `test_carpeta_inmediata_sin_editorial_no_corrobora_a_la_superior` |
+| C7b | Inmediata y superior mencionan la **misma** editorial → `_edicion` devuelve origen `CARPETA` (R2b) y, con serie de otra editorial, sale `EDICION_SIN_SERIE_PROPIA`, no `EDICION_POR_CONFIRMAR` | `test_carpeta_inmediata_y_superior_misma_editorial_es_origen_carpeta` |
+| C7c | El nombre repite la editorial de la superior: origen sigue siendo `CARPETA_SUPERIOR` pero está corroborada → `EDICION_SIN_SERIE_PROPIA` | `test_nombre_repite_editorial_de_la_superior_corrobora_sin_cambiar_el_origen` |
+| C7d | Un recopilatorio con pista sale `RECOPILATORIO` (R7: antes de consultar la serie) | `test_recopilatorio_con_pista_sale_por_su_rama` |
 | C8 | Pista + serie **sin** editorial → `CANDIDATA` y cuenta como «pista sin contraste» (R5) | `test_pista_sin_editorial_de_serie_no_retiene_pero_se_cuenta` |
 | C9 | Pista + serie de la misma editorial → `CANDIDATA` | `test_pista_misma_casa_es_candidata` |
 | C10 | Traducción de aficionados + pista → `RETENIDA_TRADUCCION` (precedencia R7) | `test_traduccion_con_pista_de_carpeta_sigue_retenida_como_traduccion` |
@@ -132,17 +152,17 @@ editorial. Una carpeta es **un** contexto: se cuentan contextos y archivos por s
 
 1. Banco sintético (C15), con contadores separados.
 2. Las cuatro carpetas originales, solo lectura, **cada tanda con confirmación previa del operador**; nada se lanza sin
-   aviso. Se compara con el reparto de `bf724888`; esperado: solo la 2.ª cambia (§4). Cualquier otro cambio es fallo.
+   aviso. Se compara con la referencia de §4 (`bf724888` **con el catálogo corregido**, no con el anterior); esperado: solo la 2.ª cambia (§4). Cualquier otro cambio es fallo.
 3. La de 28 archivos, **tanda independiente** y con su propia confirmación.
 
 ## 8. Decisiones del PO
 
 | | Decisión | Propuesta |
 |---|---|---|
-| D1 | ¿Historia nueva o enmienda de BL-INT2? | **BL-INT3 nueva** (§0) |
+| D1 | ¿Historia nueva o enmienda de BL-INT2? | **Aprobado: BL-INT3 nueva** (§0): BL-INT2 reconoce el nombre; BL-INT3 decide qué se afirma según su origen |
 | D2 | Alcance de «pista»: ¿solo `CARPETA_SUPERIOR` o también la carpeta inmediata? | Solo la superior ahora; la inmediata se mide aparte (no hay dato real que la separe) |
-| D3 | Pista sin contraste (serie sin editorial): ¿`CANDIDATA` o retener? | `CANDIDATA`, con contador; retener antes de medir frenaría toda carpeta «(Panini)» de series sin editorial |
+| D3 | Pista sin contraste (serie sin editorial): ¿`CANDIDATA` o retener? | **Aprobado:** se conserva el resultado que corresponda sin freno editorial (`CANDIDATA`, `COPIA_DISTINTA`…), con contador; retener antes de medir frenaría toda carpeta «(Panini)» de series sin editorial |
 | D4 | ¿Qué corrobora? | Nombre del archivo (paréntesis o etiqueta con la misma editorial canónica) |
 | D5 | Texto: ¿mostrar lo escrito en la carpeta («Panini») o el nombre del catálogo («Panini Comics»)? | Lo escrito (fiel a lo que ve la persona); campo `edicion_escrita` |
 | D6 | Nombre del veredicto | `EDICION_POR_CONFIRMAR` |
-| D7 | Política de traducciones (D2 de BL-INT1) | Sin cambios: retener siempre |
+| D7 | Política de traducciones (D2 de BL-INT1) | **Aprobado:** sin cambios; se retiene con señal explícita de traducción. El motor solo puede explicar lo que observa en la carpeta; que la revisión manual sepa más (p. ej. que la 2.ª carpeta es traducción) no lo convierte en dato del motor |
