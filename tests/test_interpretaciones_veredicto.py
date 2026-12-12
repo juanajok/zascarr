@@ -32,7 +32,7 @@ def sin_publisher(_sid):
 
 
 def ev(nombres, decidir=directo, publisher_de=sin_publisher, carpeta="Titulo Ficticio",
-       editoriales=frozenset({"panini"})):
+       editoriales=frozenset({"Panini"})):
     return evaluar(nombres, carpeta=carpeta, decidir=decidir, publisher_de=publisher_de,
                    editoriales=editoriales)
 

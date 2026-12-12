@@ -15,7 +15,7 @@ from zascarr.core.interpretaciones import (
     interpretar,
 )
 
-EDITORIALES = frozenset({"panini"})
+EDITORIALES = frozenset({"Panini"})  # nombre del catálogo (BL-INT2 R5: se devuelve tal cual)
 
 
 def mejor(nombre: str, carpeta: str | None = None, editoriales=frozenset()):

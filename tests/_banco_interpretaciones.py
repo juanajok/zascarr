@@ -111,3 +111,54 @@ def medir(banco: list[dict], catalogo: dict[str, dict], informe: bool = False) -
     series = len({f["titulo"] for f in banco})
     return {"calidad_del_motor": medir(banco, _catalogo_completo(banco)),
             "cobertura_del_catalogo": {"fraccion": len(catalogo) / series, **base}}
+
+
+# --- BL-INT2: editorial escrita en forma corta ------------------------------------------------------
+CATALOGO_EDITORIALES = frozenset({"Zaltec Comics", "Norvak Ediciones", "Norvak Italia", "Grupo Norte",
+                                  "Panini Comics", "Editorial Original"})
+N_TRAMPAS = 5  # filas con «(Grupo)»: etiqueta que es prefijo único de «Grupo Norte» (falso freno conocido)
+
+
+def generar_banco_editorial(semilla: int) -> list[dict]:
+    rng = random.Random(semilla)
+    palabras = sorted(PALABRAS_FICTICIAS)
+    titulos: list[str] = []
+    while len(titulos) < 35:
+        t = " ".join(rng.sample(palabras, 2))
+        if t not in titulos:
+            titulos.append(t)
+    it = iter(titulos)
+    filas: list[dict] = []
+
+    def fila(etiqueta: str, publisher: str, esperado: V, n: int, trampa: bool = False):
+        for _ in range(n):
+            t = next(it)
+            filas.append({"titulo": t, "nombre": f"{t} 03.cbz", "carpeta": f"{t} ({etiqueta})",
+                          "esperado": esperado.value, "publisher": publisher, "trampa": trampa})
+
+    fila("Zaltec", "Zaltec Comics", V.CANDIDATA, 10)                    # corta, misma casa
+    fila("Zaltec", "Editorial Original", V.EDICION_SIN_SERIE_PROPIA, 10)  # corta, otra casa
+    fila("Norvak", "Editorial Original", V.CANDIDATA, 5)                # ambigua: sin resolver
+    fila("Panini Comics España", "Editorial Original", V.CANDIDATA, 5)  # más larga que el catálogo
+    fila("Grupo", "Editorial Original", V.CANDIDATA, N_TRAMPAS, trampa=True)  # trampa de prefijo único
+    return filas
+
+
+def medir_editorial(banco: list[dict]) -> dict:
+    """Cuenta por separado las `CANDIDATA` equivocadas y los falsos frenos (y cuántos son trampas declaradas)."""
+    candidata_equivocada = falsos_frenos = falsos_frenos_trampa = exactos = 0
+    for f in banco:
+        titulo_id = uuid5(NAMESPACE_URL, f["titulo"])
+        [v] = evaluar([f["nombre"]], carpeta=f["carpeta"],
+                      decidir=lambda i, tid=titulo_id: MatchResult(
+                          MatchStatus.DIRECT, tid, uuid5(tid, i.numero or ""), 1.0),
+                      publisher_de=lambda sid, p=f["publisher"]: p,
+                      editoriales=CATALOGO_EDITORIALES)
+        exactos += v.veredicto.value == f["esperado"]
+        if v.veredicto in CON_SERIE and V(f["esperado"]) is V.EDICION_SIN_SERIE_PROPIA:
+            candidata_equivocada += 1
+        if v.veredicto is V.EDICION_SIN_SERIE_PROPIA and V(f["esperado"]) is not V.EDICION_SIN_SERIE_PROPIA:
+            falsos_frenos += 1
+            falsos_frenos_trampa += f["trampa"]
+    return {"total": len(banco), "veredicto_exacto": exactos, "candidata_equivocada": candidata_equivocada,
+            "falsos_frenos": falsos_frenos, "falsos_frenos_trampa": falsos_frenos_trampa}
