@@ -424,7 +424,7 @@ autorización (P8). Para E-B y E-C la cifra sigue siendo la del mayor cuerpo obs
 |---|---|---|---|---|
 | **E-A** (repetición con el banco corregido; la 1.ª ejecución, del 2026-12-12, costó 0,7694 € reservados y ≈ 0,13 € reales) | Banco sintético con V4, V5-A y V5-B, 1 repetición, **todas las entradas pasan por el modelo** (tarifa de la Pi: 0,30 € entrada y 1,20 € salida por millón de tokens) | 24 × 3 = 72 | ≈ 1,15 € (1 llamada: 0,8346 €; V4 0,2741, V5-A 0,2984, V5-B 0,2621; ×1,375 llamadas por ejecución, la media observada) | **1,71 €** (2 llamadas por entrada y hasta 1 500 bytes más en la segunda: 1,7016 €) |
 | **E-C** (decidida tras la repetición de E-A del 2026-12-12: solo V5-A; V5-B se corrige antes) | 3 entradas de Vértice × 3 repeticiones con V5-A (V4 ya medido en E1: 6 cortes de 9) | 9 × 2 = 18 | ≈ 0,13 € (≈ 10 llamadas de 0,0129 €; en E1 hubo 10 llamadas para 9 ejecuciones) | **0,24 €** (2 llamadas por ejecución y hasta 1 500 bytes más en la segunda: 0,2363 €) |
-| **E-B** | 20 casos de desarrollo con **V4**, V5-A y V5-B (no es muestra independiente) | 20 × 3 = 60 | ≈ 0,85 € (≈ 69 llamadas) | **1,50 €** (120 llamadas) |
+| **E-B** (rediseñada el 2026-12-13: V4 y 5a.1; V5-B descartada) | 20 casos de desarrollo de G0-b (`elegir_edicion`), 1 ejecución por caso y variante, con **V4** y **5a.1** y las mismas búsquedas congeladas (§5.6) | 20 × 2 = 40 | ≈ 0,69 € (V4 0,328 + 5a.1 0,358; 1,4 llamadas por ejecución, ≈ 56 llamadas) | **1,09 €** (V4 0,520 + 5a.1 0,564; 2 llamadas por ejecución, 80 llamadas) |
 
 «Esperada» es la media observada (1,15 llamadas por caso); «máxima» es el techo teórico. El importe que el PO autoriza
 es el **máximo**, de modo que el gasto no depende de cuánto investigue cada variante. El **gasto real** (el ajuste del
@@ -434,6 +434,82 @@ libro) se informa siempre aparte y suele quedar por debajo de la reserva.
 parcial y el informe marca la ejecución **incompleta**: no se comparan variantes sobre casos que una de ellas no llegó
 a hacer. El orden de ejecución es **por caso y, dentro de cada caso, por variante** (V4, V5-A, V5-B), de modo que un
 corte deja casos completos para todas.
+
+### 5.6 Diseño de E-B (2026-12-13; sin ejecutar, importe por autorizar)
+
+**Finalidad.** Regresión y comparación de variantes sobre los 20 casos de desarrollo ya conocidos de G0-b
+(`muestra2/expediente.json`, tarea `elegir_edicion`, anotación `anotacion_elegir_edicion.csv`; local, fuera del repositorio).
+No acredita generalización: eso es §5.7. Variantes: **V4** (referencia y producción) y **5a.1**. V5-B queda fuera; «5a» sin
+corregir, también (su regresión p01b es lo que 5a.1 corrige).
+
+**Reglas.** Una ejecución por caso y variante; como máximo 2 llamadas por ejecución (`MAX_LLAMADAS`) y 40 ejecuciones (80
+llamadas); `temperature: 0`, 8 000 tokens de salida y 45 s sin cambios (D2); `version_recorte="5a.1"` en las dos para que los
+`datos` coincidan (§3.1); tope con parada y medición marcada como incompleta (código 75), como en E-A.
+
+**Misma información bibliográfica congelada.** Las fuentes se consultan en vivo y pueden responder distinto de una variante a
+otra. El ejecutor de E-B las congela: una memoria `(caso, fuente, texto de búsqueda) → (estado, fichas)` que guarda la primera
+respuesta y la repite a la segunda variante sin llamar a la fuente. El orden de las variantes **alterna por caso** (los casos
+pares empiezan con V4, los impares con 5a.1) para que ninguna cargue siempre con la consulta en vivo. Las búsquedas que pida
+solo una variante son nuevas para la otra: se registran como `consultas_no_congeladas` y se informan, sin ocultar la
+diferencia. La comparación de aciertos usa solo la primera llamada de cada ejecución como «misma información» (misma
+`huella_datos`); si difiere, la ejecución se informa como no comparable.
+
+**Qué guarda.** Por ejecución: estado, motivo, edición, número, explicación, consultas del modelo, fichas vistas
+(`fuente:id`, título, año, editorial), diagnóstico por llamada, coste reservado y la huella de datos. Resultado y CSV de
+explicaciones en local (600), como en E-A.
+
+**Cómo se puntúa.** Contra la anotación humana: acierta una propuesta cuya edición es la anotada o equivalente verificada,
+o una abstención donde la anotación es «sin edición»; falla cualquier otra cosa. Se informa por variante: aciertos, errores
+(propuesta equivocada), abstenciones (con su motivo), cortes, **regresiones frente a V4 caso a caso** (acierta V4 y no 5a.1) y
+mejoras, llamadas por ejecución, tokens de razonamiento y latencia (mediana, máximo, > 40 s), coste reservado, coste real y
+coste reservado por acierto. Y las explicaciones sin respaldo (M1), anotadas después de la ejecución.
+
+**Criterio de E-B.** El de §5.3, punto 2: 5a.1 no pierde ningún acierto de V4 sobre esos casos y no añade errores (una
+propuesta equivocada donde V4 acertaba o se abstenía). Cualquier regresión se informa caso a caso y decide el PO.
+
+**Presupuesto, con la tarifa de la Pi (0,30 € por millón de tokens de entrada, 1,20 € de salida):**
+
+| Concepto | V4 | 5a.1 | Total |
+|---|---|---|---|
+| Una llamada por caso con 13 fichas (reserva) | 0,2342 € | 0,2560 € | 0,4902 € |
+| **Reserva esperada** (× 1,4 llamadas por ejecución, la media observada en E-A y E-C2) | 0,3279 € | 0,3584 € | **≈ 0,69 €** |
+| **Reserva máxima** (2 llamadas por ejecución, 40 fichas y 6 consultas en cada una) | 0,5200 € | 0,5640 € | **1,0840 €**, tope **1,09 €** |
+| **Gasto real** | se informa aparte: la reserva incluye siempre los 8 000 tokens de salida; en E-A el gasto real fue el 15 % de lo reservado y en Vértice, casi todo | | |
+
+La reserva esperada es prudente: los casos que el motor resuelve sin modelo no cuestan nada. El cálculo mide los cuerpos
+reales de los 20 casos con cada mensaje de sistema; el tamaño de las fichas (≈ 115 bytes por ficha) viene de las observadas
+en E-C2. Si se supera el tope, la ejecución se detiene y la medición queda incompleta.
+
+**Pruebas del ejecutor de E-B (por escribir antes de programarlo; no se ejecuta nada sin autorización del importe):**
+
+| Prueba | Qué comprueba |
+|---|---|
+| P32 | La memoria devuelve a la segunda variante exactamente el estado y las fichas de la primera para la misma `(caso, fuente, texto)`, sin llamar a la fuente |
+| P33 | Con la memoria, las dos variantes tienen la misma `huella_datos` en la primera llamada de cada caso; si una difiere, la ejecución se marca no comparable |
+| P34 | El orden de las variantes alterna por caso y cada caso corre ambas antes de pasar al siguiente |
+| P35 | Cada ejecución guarda los campos de arriba y no contiene rutas ni identificadores de la biblioteca fuera de los permitidos; el tope detiene la medición (código 75) |
+| P36 | El informe da aciertos, errores, abstenciones, cortes, regresiones y mejoras frente a V4 por caso y las `consultas_no_congeladas` |
+
+### 5.7 Muestra independiente posterior (diseño documental; no es E-B)
+
+Es una evaluación posterior y separada, que solo se hace si E-B no deja una regresión sin resolver. No se ejecuta nada aquí.
+
+- **Población.** Casos nuevos de la cola de pendientes, **disjuntos de los 20 de desarrollo** y de las muestras anteriores de
+  G0-b, elegidos con semilla fija registrada. Tamaño propuesto: **40 casos** (no da potencia estadística para diferencias
+  pequeñas: sirve para descubrir regresiones graves y fallos de generalización, y así se informa).
+- **Estratos** (al menos 3 casos cada uno cuando la cola los tenga): carpetas distintas (ninguna aporta más de 3 casos);
+  familias editoriales (editoriales españolas históricas, sellos de los años setenta a noventa, editoriales actuales,
+  manga, cómic franco-belga); traducciones publicadas y de aficionados con original identificable; eventos y sagas;
+  sufijos de número (a, b, bis); recopilatorios y copias de varias ediciones; volúmenes que comparten título; y casos **sin
+  edición identificable** (la respuesta correcta es abstenerse).
+- **Anotación antes de ejecutar.** La respuesta esperada de cada caso la fija una persona antes de que ninguna variante vea el
+  caso, con la fuente que la respalda (y su fecha); se sella con una huella como en `revision-sellar` de G0-b. Un caso cuya
+  respuesta dependa de conocimiento ajeno a las fuentes se marca así y se informa aparte (lección de Vértice, §5.5).
+- **Sin ajuste posterior.** Ni el prompt ni la anotación se cambian después de ver los resultados; un cambio abre una muestra
+  nueva. Se informan todas las ejecuciones, las incompletas también.
+- **Mismas reglas de E-B** para congelar la información, medir y puntuar; presupuesto y autorización propios con su importe.
+- **Privacidad.** Nombres de archivo, carpetas, anotaciones y resultados se quedan en local (600). No entran en el
+  repositorio ni en una PR.
 
 ### 5.3 Criterios para llamar «mejor» a una variante frente a V4
 
@@ -509,9 +585,36 @@ complementario, sumando E-C, V5-A cortó **5 de 17** ejecuciones con resultado r
 resultado, de la que solo se sabe que no terminó en corte) y V4 (E1 y E-C2) 13 de 18; el denominador de V5-A no es 18. Las cuatro abstenciones de V5-A son fallos defendibles:
 la ficha esperada no dice «Vértice» como editorial y la respuesta esperada se apoya en conocimiento externo.
 
+**M1: explicaciones sin respaldo (anotadas el 2026-12-13, sin llamadas nuevas).** Las anotó una sola persona-agente (yo) sobre
+las 72 explicaciones del banco repetido y las 18 de E-C2; no hay segunda anotación. Categorías: `si` (todo lo que afirma está
+en los datos), `parcial` (inferencia razonable que los datos no acreditan) y `no` (afirma un hecho bibliográfico que ninguna
+ficha trae). Una comprobación automática (años y editoriales citados frente a los datos de cada entrada) no encontró ninguna
+cita fuera de los datos en las 72 explicaciones del banco.
+
+| Banco (decisiones acertadas) | V4 (24) | 5a (22) | 5b (19) |
+|---|---|---|---|
+| Respaldadas | 22 | 21 | 18 |
+| Parciales | 1 (p10a: dice que coinciden idioma y año con un archivo que solo trae título y número) | 1 (p10a: da por la misma edición dos fichas de fuentes distintas por atributos idénticos) | 1 (igual) |
+| Sin respaldo | 0 | 0 | 0 |
+| Sin explicación | 1 (p08a: abstención correcta con el presupuesto agotado, sin texto) | 0 | 0 |
+
+| E-C2 (propuestas correctas) | V4 (2) | 5a (3) |
+|---|---|---|
+| Respaldadas | 0 | 0 |
+| Sin respaldo | **2** | **3** |
+
+**Las cinco propuestas correctas de E-C2 se apoyan en conocimiento del modelo que las fichas no traen.** Ninguna ficha de
+Patrulla-X da editorial ni volumen (solo título y año): «la tercera serie de Vértice», «la colección Vértice» o «corresponde a
+la edición Vértice de ese volumen» salen del propio modelo, que elige la ficha de 1976 frente a la de 1969. La respuesta es la
+anotada, pero la justificación no es la que ADR 0032 exige («Fundamenta cada propuesta en la evidencia suministrada»). Las
+abstenciones de 5a en esos mismos casos aplican esa regla al pie de la letra («Vértice no figura en ninguna ficha»). Es
+la tensión de fondo de la tarea, y es lo que la muestra independiente (§5.7) debe separar: casos que se resuelven con las
+fuentes frente a casos que solo se resuelven sabiendo.
+
 **Conclusión provisional (no es una decisión).** Ninguna variante supera a V4 en el banco. V5-A reduce de forma clara los
 cortes y la latencia en Vértice sin propuestas erróneas, a costa de abstenerse más. V5-B queda descartada tal como está.
-Pendiente: corregir la regresión p01b de V5-A y anotar M1 antes de E-B; E-B sigue sin autorizar.
+Hecho el 2026-12-13: «5a.1» (§3.2.1, commit de implementación) y M1. Pendiente: medir si «5a.1» corrige p01b sin
+romper p10a (banco, importe por autorizar) y E-B (§5.6, importe por autorizar). Ninguna se ejecuta sin autorización.
 
 ## 6. Decisiones del PO (2026-12-12)
 
@@ -547,6 +650,12 @@ Pendiente: corregir la regresión p01b de V5-A y anotar M1 antes de E-B; E-B sig
    superior ≤ 5 %; ver BL-IA05 §3.5) y nuevos pendientes de «elegir edición»: los 112 de la cola actual ya están
    usados.
 4. Alinear el motor determinista con las mismas entidades (obra, edición, entrega, copia).
+
+- **Hipótesis para una historia posterior (PO, 2026-12-13): rescate ante `salida_cortada`.** Conservar V4 como agente
+  principal y recurrir a una variante especializada solo cuando V4 termine en corte. Podría mantener la precisión de V4 en los
+  casos ordinarios y recuperar parte de los difíciles de Vértice (en E-C2, V4 cortó 7 de 9 y 5a 2 de 9). Antes de adoptarla
+  hay que medir el coste acumulado (la llamada cortada gasta ≈ 0,012 € y no sirve), la latencia añadida (≈ 31 s perdidos
+  antes del rescate) y la precisión del rescate. No es parte de BL-IA07.
 
 ## 7.1 Hallazgos del motor determinista (E-A, 2026-12-12; no son de esta historia)
 
