@@ -1,10 +1,11 @@
 # Especificación BL-PARC0A — Herramienta de inventario 0A para «contenido parcial»
 
-> **Estado:** **PROPUESTA para aprobación del PO** (2026-12-13). **ID provisional: BL-PARC0A** (lo fija el PO).
+> **Estado:** **D1–D6 aprobadas por el PO; enmiendas A–E incorporadas (2026-12-13), pendiente de revisión del SHA definitivo.**
+> **ID: BL-PARC0A.**
 > **Esta PR es solo la especificación: no hay código, ni pruebas ejecutables, ni ejecución sobre datos reales, ni Pi.**
 > **Continúa:** [propuesta-contenido-parcial.md](propuesta-contenido-parcial.md) (fusionada, `261bbaa4`) y
 > [etapa0-contenido-parcial.md](etapa0-contenido-parcial.md) (0A y 0B aprobados con los umbrales de exploración).
-> **Código verificado en:** `origin/main` = `b458a434` (`git grep` sobre ese SHA; las líneas citadas son de él).
+> **Código verificado en:** `origin/main` = `b458a43426bed8a6caa4839a023c4c4f32e0eebf` (`git grep` sobre ese SHA; las líneas citadas son de él).
 > **Datos:** sintéticos. Nada de la biblioteca real en el repo.
 
 ## 0. Qué es y qué no
@@ -13,11 +14,24 @@
 **cuenta patrones de nombre** de archivos, grupos y carpetas y entrega un informe **anonimizado**, reproducible y
 comparable (etapa 0, §3). Opcionalmente prepara el **marco de muestreo** de 0B (§2.6).
 
+**Dos productos de naturaleza distinta (enmienda E):**
+
+| Producto | Contenido | Naturaleza | Permisos |
+|---|---|---|---|
+| **Informe agregado** | solo recuentos, parámetros y huellas | **anonimizado** | los del `--salida`, fuera del repo |
+| **Marco de muestreo** | ids de `files` y claves de carpeta/contexto | **SEUDONIMIZADO**: los identificadores **permiten localizar el archivo en la BD** | **`0600`**, fuera del repo |
+
+«Anonimizado» se dice **solo** del informe; el marco **nunca** se llama anonimizado.
+
+**0A sigue siendo un inventario:** no decide qué es cada archivo y no se convierte en otro matcher. La normalización
+de títulos del contexto (§1.4) **es la del matcher**, no una nueva.
+
 **No es:**
 - No concluye nada sobre el **contenido** (una coincidencia numérica con sufijo **no** es una complementaria;
   etapa 0 §1). Todas las etiquetas son de **patrón**.
-- No escribe: ni vínculos, ni disco, **ni `ImportRun`** (a diferencia de `vinculos_dudosos.ejecutar`, que guarda su
-  informe; `services/vinculos_dudosos.py:505-515`).
+- **No escribe en la base de datos** (ni vínculos, **ni `ImportRun`**, a diferencia de `vinculos_dudosos.ejecutar`,
+  `services/vinculos_dudosos.py:505-515`) **ni en el árbol de la biblioteca**. Lo **único** que escribe son los ficheros
+  de salida que el operador pide (`--salida`, `--marco`), **fuera del repositorio** (§3.3).
 - No abre ningún archivo de la biblioteca (BL-INT1 C15; Q6).
 - No decide el modelo ni sustituye a 0B.
 
@@ -67,9 +81,23 @@ izquierda, como `f_number_key`): **solo** patrones de nombre, nunca significado.
 
 Exhaustivo: `Σ patrones = archivos_analizados`.
 
-### 1.4 Contexto y base numérica
-**Contexto** = (carpeta, `series` parseada, normalizada con las funciones de normalización que ya usa el matcher;
-la especificación de implementación fija cuál, sin crear una nueva). **Base numérica** = el entero de `N` o `N_sufijo`.
+### 1.4 Contexto y base numérica (enmienda D)
+
+**Contexto** = (carpeta, `normalize_title(series_parseada)`), donde `normalize_title(title: str) -> str` es la función
+de `core/matcher.py:183` en `b458a434` (verificada: existe, firma `str -> str`; minúsculas, sin acentos, sin artículo
+inicial ni pospuesto, sin puntuación). **No se usa `_base_title`** (`matcher.py:128`) ni se quita volumen o edición
+adicionalmente: el volumen y la edición **no** entran en la clave.
+
+**Base numérica** = el entero de un `N` o `N_sufijo`.
+
+Casos definidos expresamente:
+
+| Caso | Tratamiento |
+|---|---|
+| **Serie vacía** devuelta por el parser (`series == ""` o `normalize_title` vacío) | el archivo va a un contexto **`(carpeta, "")` marcado `sin_serie`**; participa en patrones y grupos pero se cuenta aparte (`contextos_sin_serie`, `archivos_sin_serie`) y **no** entra en el marco de muestreo |
+| **Dos volúmenes** de la misma serie en una carpeta | **comparten contexto** (el volumen no está en la clave). Las bases pueden coincidir entre volúmenes; el informe cuenta `contextos_con_volumenes_mixtos` (≥ 2 `volume` parseados distintos) y `grupos_en_contextos_con_volumenes_mixtos`, para que 0B sepa que esos grupos son menos fiables. No se separan por volumen |
+| **Excepción del parser** | el archivo cuenta `error_de_lectura`; **no** pertenece a ningún contexto ni grupo; informe `completo=false`, salida 2 |
+| **Varios archivos con el mismo número** | cuentan **una** base numérica. `1,2,2,3,4,5` son **cinco bases distintas, no una secuencia de seis**: no es tramo candidato (§2.2). Se cuenta `bases_con_varios_archivos` |
 
 ## 2. Contrato de cálculo (todo por patrón de nombre)
 
@@ -88,9 +116,10 @@ excluyentes):
 `hash_desconocido_excluido`. Dos archivos con el **mismo** hash no son versiones (son el mismo contenido).
 
 ### 2.2 Secuencia continua (R-SEC)
-En cada contexto, ordenar las bases con patrón `N` y formar **tramos** maximales de enteros consecutivos presentes.
+En cada contexto, tomar las **bases distintas** con patrón `N` y formar **tramos** maximales de enteros consecutivos
+presentes. La **longitud de un tramo es el número de bases distintas**, no de archivos (`1,2,2,3,4,5` → longitud 5).
 Un tramo es **candidato** si su longitud es **≥ 6** (umbral de exploración, parámetro `--min-tramo`, por defecto 6).
-Se cuentan: `tramos_candidatos`, `archivos_en_tramo_candidato`, `contextos_con_tramo`. **Una colección de grapas
+Se cuentan: `tramos_candidatos`, `archivos_en_tramo_candidato` (todos los archivos de esas bases), `contextos_con_tramo`. **Una colección de grapas
 ordinaria también lo cumple**: el informe lo dice y **no** etiqueta el tramo como «episodios».
 
 ### 2.3 Carpetas (R-CAR)
@@ -109,17 +138,33 @@ Cada archivo lleva las banderas: `N_sufijo`, `en_tramo_candidato`, `en_grupo_pla
 (matriz simétrica) y el recuento de archivos **sin ninguna** bandera. La herramienta **no** asigna cada archivo a
 una sola categoría.
 
-### 2.6 Marco de muestreo para 0B (opcional, `--marco RUTA`)
-Para que el agente prepare la muestra de 0B sin revisar nombres a mano:
-- Para cada patrón/bandera elegible, selecciona **hasta 10 casos de carpetas distintas** (`--muestra`, defecto 10) con
-  una función **determinista**: se ordenan los candidatos por `sha256(semilla ‖ id_de_archivo)` y se toma el primero
-  de cada carpeta hasta completar el cupo. Misma instantánea + parámetros + `--semilla` ⇒ **misma selección**.
-- `--conocidos RUTA` (opcional): fichero con ids de archivo de los **casos de referencia** (regresión; R2 del PO).
-  Un conocido que salga en el sorteo **no** entra en la muestra independiente: se **identifica e informa aparte**
-  (`conocidos_en_sorteo`) y el sorteo continúa con el siguiente candidato.
-- El marco se escribe **fuera del repo y fuera del informe**: contiene **ids opacos** de `files` (no nombres ni
-  rutas). La herramienta **rechaza** una ruta de salida dentro del repositorio (§3.3).
-- Las **respuestas** de 0B (veredictos humanos) las registra el agente **fuera del repo**; la herramienta no las toca.
+### 2.6 Marco de muestreo para 0B (opcional, `--marco RUTA`; **seudonimizado**)
+
+Para que el agente prepare la muestra de 0B sin revisar nombres a mano. **Sesgo que se evita (enmienda A):** ordenar
+todos los archivos por hash y tomar el primero de cada carpeta favorece a las carpetas grandes (más candidatos ⇒
+hash mínimo más probable). Por eso el sorteo es **en dos pasos**:
+
+1. **Carpetas.** Para cada patrón/bandera elegible, las **carpetas elegibles** (con ≥ 1 candidato fuera de los
+   contextos excluidos). Se ordenan por `sha256(semilla ‖ "carpeta" ‖ patrón ‖ clave_de_carpeta)` y se toman las
+   **primeras `--muestra`** (defecto 10). Cada carpeta pesa **igual**, sea cual sea su tamaño.
+2. **Candidato dentro de cada carpeta elegida.** Entre **los candidatos de esa carpeta** se ordena por
+   `sha256(semilla ‖ "candidato" ‖ patrón ‖ id_de_archivo)` y se toma **uno**. No se ordena el conjunto global.
+
+Misma instantánea + parámetros + semilla ⇒ **misma selección**.
+
+**Casos de referencia (enmienda B).** `--conocidos RUTA` es un fichero de ids de archivo (uno por línea). Se excluye
+de la muestra independiente su **contexto completo** (§1.4): la carpeta **y** la serie normalizada. No basta con quitar
+los ids: **no puede salir `39b` del contexto de un `38b` conocido**. Los conocidos **siguen** en el inventario 0A y en
+el conjunto de regresión; el informe cuenta `contextos_de_referencia_excluidos` y `archivos_de_referencia_excluidos`.
+Un id de `--conocidos` que no esté en la población analizada se cuenta en `conocidos_no_encontrados`: la exclusión
+sería incompleta, así que el informe sale `completo=false` y el código 2.
+
+**Cupo corto.** Si un patrón tiene menos carpetas elegibles que `--muestra`, se toman **todas** y se informa
+`cupo_incompleto[patron] = n` (no se rellena con otras).
+
+El marco es **seudonimizado**: contiene ids de `files` y claves de carpeta/contexto que permiten localizar el
+archivo en la BD; se escribe con permisos **`0600`**, **fuera del repo** y **fuera del informe**. Las **respuestas**
+de 0B las registra el agente **fuera del repo**; la herramienta no las toca.
 
 ## 3. Salida, errores y operación
 
@@ -130,6 +175,9 @@ Para que el agente prepare la muestra de 0B sin revisar nombres a mano:
   "encabezado": {
     "herramienta": "contenido_parcial_0a", "version_algoritmo": 1,
     "huella_parser": "<sha256 del código fuente de utils/naming.py>",
+    "huella_normalizador": "<sha256 de normalize_title y sus patrones>",
+    "huella_poblacion": "<sha256 de la representación canónica de las entradas, antes del parseo>",
+    "sha_version": "<SHA de la versión ejecutada, o «desconocida»>",
     "poblacion": {"archivos_totales": 0, "ausentes": 0, "archivos_analizados": 0, "ignorados": 0,
                   "grupos": 0, "carpetas": 0, "contextos": 0},
     "parametros": {"min_tramo": 6, "homogeneidad": 0.8, "min_colectiva": 3, "semilla": null, "muestra": 10}
@@ -138,6 +186,10 @@ Para que el agente prepare la muestra de 0B sin revisar nombres a mano:
     "patrones_de_archivo": {"N": 0, "N_sufijo": 0, "rango": 0, "numero_otro": 0, "sin_numero": 0, "error_de_lectura": 0},
     "grupos": {"g_plano_y_sufijo": 0, "g_sufijo_sin_plano": 0, "g_letras_consecutivas": 0, "g_hash_distinto": 0},
     "hash_desconocido_excluido": 0,
+    "contexto": {"contextos_sin_serie": 0, "archivos_sin_serie": 0, "contextos_con_volumenes_mixtos": 0,
+                 "grupos_en_contextos_con_volumenes_mixtos": 0, "bases_con_varios_archivos": 0},
+    "referencia": {"contextos_de_referencia_excluidos": 0, "archivos_de_referencia_excluidos": 0,
+                   "conocidos_no_encontrados": 0, "cupo_incompleto": {}},
     "secuencias": {"tramos_candidatos": 0, "archivos_en_tramo_candidato": 0, "contextos_con_tramo": 0},
     "carpetas": {"homogeneas_por_patron": {}, "candidatas_decision_colectiva": 0,
                  "histograma_tamano": {"1-2": 0, "3-5": 0, "6-20": 0, ">20": 0}},
@@ -151,9 +203,21 @@ Para que el agente prepare la muestra de 0B sin revisar nombres a mano:
 
 - **Reproducibilidad (R-REP):** misma instantánea + mismos parámetros + misma semilla ⇒ **misma `huella_resultados`**.
   La hora vive solo en `meta`, fuera de la huella.
-- **Comparabilidad (R-COM):** el encabezado lleva `version_algoritmo`, `huella_parser` y el tamaño de población, para
-  repetir la medición tras BL-INT6/BL-INT7 y saber si una diferencia viene del parser o del catálogo.
-- **Anonimizado (R-ANO):** ni rutas, ni nombres, ni títulos, ni ids; solo recuentos y parámetros. Una celda con
+- **Comparabilidad y trazabilidad (R-COM, enmienda C):** el encabezado lleva, **solo como agregados**:
+  - `huella_parser`: sha256 del fichero `utils/naming.py` (D5).
+  - `huella_normalizador`: sha256 del código fuente de `normalize_title` más el `pattern` y `flags` de `_ABBREV`,
+    `_ARTICLE_LEADING`, `_ARTICLE_TRAILING`, `_PUNCT` y `_WS` (`core/matcher.py:111-116`, `183`): identifica la versión
+    del código que normaliza títulos.
+  - `huella_poblacion`: sha256 de una **representación canónica de las entradas relevantes ANTES del parseo**: por cada
+    fila no ausente, la tupla (`carpeta`, `file_name`, `sha256_hash` o vacío, `vinculado` sí/no, `review_dismissed`),
+    ordenadas lexicográficamente y serializadas con separadores fijos. Excluye ids: dos instantáneas iguales en
+    contenido dan la misma huella aunque cambien los UUID.
+  - `sha_version`: el SHA de la versión que ejecuta (`settings.build_sha`, validado como 40 hex como en
+    `api/health.py:477`); si no consta, `"desconocida"`.
+  - tamaño de población y `version_algoritmo`.
+  Las huellas son agregados: **no** contienen ni permiten reconstruir nombres ni ids. Sirven para repetir la
+  medición tras BL-INT6/BL-INT7 y saber si una diferencia viene del parser, del normalizador, del código o del catálogo.
+- **Anonimizado (R-ANO), solo el informe:** ni rutas, ni nombres, ni títulos, ni ids; solo recuentos y parámetros. Una celda con
   recuento ≤ 2 se informa tal cual (la población es de una sola biblioteca privada; el informe **no** se publica en
   el repo).
 
@@ -165,13 +229,15 @@ Para que el agente prepare la muestra de 0B sin revisar nombres a mano:
 | Error de base de datos / transacción | sin informe; mensaje sin ruta ni credencial | 1 |
 | Parámetro inválido o ruta de salida dentro del repo | no se ejecuta | 64 |
 | `--conocidos` ilegible | no se ejecuta | 64 |
+| `--conocidos` con ids ausentes de la población | informe con `completo=false` y `conocidos_no_encontrados` | **2** |
+| Fichero de salida ya existente o permisos no aplicables | no se ejecuta | 64 |
 
 Un fallo **nunca** produce un informe que parezca completo.
 
 ### 3.3 Reglas de operación
-1. **Solo lectura estricta:** ninguna sentencia que no sea `SELECT` y `SET TRANSACTION`; sin `commit`; sin `ImportRun`.
+1. **Solo lectura estricta de la BD:** ninguna sentencia que no sea `SELECT` y `SET TRANSACTION`; sin `commit`; sin `ImportRun`.
 2. **Sin abrir archivos:** no importa ni usa `zipfile`, `rarfile`, `PIL`, ni `Path.stat/open/exists` sobre rutas de la biblioteca.
-3. **Salida fuera del repo:** `--salida` y `--marco` deben resolver fuera del árbol del repositorio.
+3. **Salida fuera del repo:** `--salida` y `--marco` deben resolver fuera del árbol del repositorio y **no se sobrescribe** un fichero existente (salida 64). El marco se crea con permisos `0600` desde el primer instante (`os.open(..., 0o600)`). Son lo único que la herramienta escribe; nada dentro de la biblioteca.
 4. **Ejecución:** la autoriza el PO por tanda (dónde y cuándo); **esta especificación no ejecuta nada** y no toca la Pi.
 5. **Cortesía:** sin red, sin fuentes externas.
 
@@ -202,7 +268,7 @@ entrada de operador en `scripts/medicion/contenido_parcial_0a.py`. Las pruebas d
 | C17 | La matriz de solapamientos cuenta cada par y los archivos sin bandera; ningún archivo se asigna a una sola categoría | `test_solapamientos_pares_y_sin_bandera` |
 | C18 | Misma entrada, parámetros y semilla ⇒ misma `huella_resultados`; cambiar un parámetro la cambia | `test_reproducible_misma_huella` |
 | C19 | La hora no entra en la huella | `test_hora_fuera_de_la_huella` |
-| C20 | El encabezado trae `version_algoritmo`, `huella_parser` y tamaños de población | `test_encabezado_comparable` |
+| C20 | El encabezado trae `version_algoritmo`, `huella_parser`, `huella_normalizador`, `huella_poblacion`, `sha_version` y tamaños de población | `test_encabezado_comparable` |
 | C21 | `huella_parser` cambia si cambia el código de `utils/naming.py` | `test_huella_parser_cambia_con_el_codigo` |
 | C22 | El informe no contiene ruta, nombre ni título de la entrada sintética (centinelas) | `test_informe_anonimizado_sin_centinelas` |
 | C23 | Una excepción del parser se cuenta como `error_de_lectura`, el informe sale `completo=false` y el código de salida es 2 | `test_error_del_parser_marca_incompleto_y_sale_2` |
@@ -212,11 +278,24 @@ entrada de operador en `scripts/medicion/contenido_parcial_0a.py`. Las pruebas d
 | C27 | No importa `zipfile`/`rarfile`/`PIL` ni llama a `open`/`stat` sobre rutas de la biblioteca | `test_0a_no_abre_archivos` |
 | C28 | `--salida` o `--marco` dentro del repo se rechaza con 64 | `test_salida_dentro_del_repo_se_rechaza` |
 | C29 | El marco toma hasta 10 casos por patrón/bandera, de carpetas distintas | `test_marco_hasta_10_de_carpetas_distintas` |
-| C30 | Misma semilla ⇒ mismo marco; otra semilla ⇒ marco distinto | `test_marco_reproducible_con_semilla` |
-| C31 | Un conocido que sale en el sorteo no entra en la muestra independiente, se informa en `conocidos_en_sorteo` y el sorteo sigue | `test_conocido_en_sorteo_se_informa_aparte` |
-| C32 | El marco contiene ids opacos y ninguna ruta ni nombre | `test_marco_sin_nombres_ni_rutas` |
+| C30 | Misma semilla ⇒ mismo marco. **Otra semilla cambia la selección cuando hay más carpetas (o candidatos) elegibles que el cupo**; con una sola opción el marco coincide (no se exige una diferencia imposible) | `test_marco_reproducible_y_semilla_cambia_si_hay_eleccion` |
+| C31 | El contexto completo (carpeta y serie) de un caso de referencia queda fuera de la muestra independiente: con `38b` conocido no sale `39b` de ese contexto; sigue en el inventario | `test_contexto_de_referencia_excluido_de_la_muestra` |
+| C32 | El marco contiene ids y claves seudónimas y ninguna ruta ni nombre; el informe lo llama **seudonimizado**, nunca anonimizado | `test_marco_sin_nombres_ni_rutas_y_es_seudonimizado` |
 | C33 | Un parámetro inválido (negativo, homogeneidad > 1) sale 64 sin ejecutar | `test_parametros_invalidos_sale_64` |
 | C34 | Con Postgres real: sobre una BD de prueba con filas sintéticas el informe coincide con el del núcleo puro, y **no** modifica `files` | `test_0a_con_postgres_real_coincide_y_no_escribe` |
+| C35 | **Muestreo en dos pasos:** con una carpeta de 100 candidatos y 9 de 1, la grande se elige con la misma frecuencia que cada pequeña sobre muchas semillas (tolerancia fijada en la prueba) | `test_muestreo_en_dos_pasos_no_favorece_carpetas_grandes` |
+| C36 | El candidato se elige **dentro** de la carpeta ya elegida | `test_candidato_se_elige_dentro_de_la_carpeta` |
+| C37 | Cupo corto: se toman todas las carpetas elegibles y se informa `cupo_incompleto`, sin rellenar | `test_cupo_corto_se_informa_y_no_se_rellena` |
+| C38 | Un id de `--conocidos` ausente de la población marca `conocidos_no_encontrados`, `completo=false` y salida 2 | `test_conocido_no_encontrado_marca_incompleto` |
+| C39 | `huella_poblacion` se calcula **antes del parseo** y no cambia con otros UUID; cambia si cambia un nombre | `test_huella_poblacion_antes_del_parseo_sin_ids` |
+| C40 | `huella_normalizador` cambia si cambia el código o un patrón de `normalize_title` | `test_huella_normalizador_cambia_con_el_codigo` |
+| C41 | `sha_version` toma `build_sha` válido (40 hex) y, si no, `"desconocida"` | `test_sha_version_valida_o_desconocida` |
+| C42 | El contexto usa `normalize_title` tal cual: títulos que difieren solo en acentos o artículo forman un contexto; «Serie Vol 2» y «Serie» **no** se unen quitando el volumen | `test_contexto_usa_normalize_title_sin_quitar_volumen` |
+| C43 | Serie vacía ⇒ contexto `sin_serie`, contado aparte y fuera del marco | `test_serie_vacia_va_a_contexto_sin_serie` |
+| C44 | Dos volúmenes en una carpeta comparten contexto y se cuentan `contextos_con_volumenes_mixtos` | `test_dos_volumenes_comparten_contexto_y_se_cuentan` |
+| C45 | `1,2,2,3,4,5` son cinco bases: no es tramo candidato; se cuenta `bases_con_varios_archivos` | `test_numeros_repetidos_no_alargan_el_tramo` |
+| C46 | El marco se crea con permisos `0600` y no se sobrescribe uno existente | `test_marco_con_permisos_0600_y_sin_sobrescribir` |
+| C47 | Lo único que se escribe son `--salida` y `--marco` (nada en la BD ni bajo la raíz de la biblioteca) | `test_solo_se_escriben_los_ficheros_de_salida_pedidos` |
 
 C34 usa `TEST_DATABASE_URL` (CLAUDE.md §8) y `tests._pg`; el resto, pruebas puras.
 
@@ -225,11 +304,11 @@ C34 usa `TEST_DATABASE_URL` (CLAUDE.md §8) y `tests._pg`; el resto, pruebas pur
 La herramienta no valida que la clasificación de patrones sea **correcta**: eso es 0B. Los casos «conocidos» sirven
 de **regresión del instrumento**, no de verdad semántica.
 
-## 6. Decisiones que necesita el PO
+## 6. Decisiones del PO (D1–D6 aprobadas; enmiendas A–E incorporadas)
 
 | # | Decisión | Propuesta |
 |---|---|---|
-| D1 | ID de la historia | BL-PARC0A |
+| D1 | ID de la historia | BL-PARC0A (aprobada) |
 | D2 | Población: ¿se excluyen `is_missing` y se analizan los ignorados (§1.2)? | Sí |
 | D3 | Contexto = (carpeta, serie parseada); ¿o solo carpeta? | (carpeta, serie), con denominador de carpetas aparte |
 | D4 | Ubicación: núcleo puro en `core/` + script en `scripts/medicion/` | Sí |
@@ -244,7 +323,7 @@ veredictos; elegir modelo; ADR (espera a la medición); análisis de impacto de 
 ## 8. Cómo se trabaja: SDD + TDD
 
 1. **`spec:`** esta especificación, aprobada antes de programar.
-2. **`test:`** C1–C34 en rojo, con el rojo acreditado en la PR de implementación.
+2. **`test:`** C1–C47 en rojo, con el rojo acreditado en la PR de implementación.
 3. Implementación mínima hasta el verde, sin comportamiento fuera de este contrato.
 4. **`refactor:`** con todo en verde.
 Si código y especificación divergen, se cambia primero la especificación.
