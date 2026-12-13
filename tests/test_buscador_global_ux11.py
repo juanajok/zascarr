@@ -50,9 +50,7 @@ def test_no_hay_buscador_global_en_la_propia_biblioteca():
 
 def test_buscador_global_no_anade_javascript():
     assert "<script" not in _menu("/ui/")
-    assert sorted(p.name for p in STATIC.glob("*.js")) == [
-        "biblioteca-atajo.js", "biblioteca-escaparate.js", "biblioteca-filtros.js", "lector.js",
-        "tema.js", "visor-portada.js", "wishlist-tanda.js"]
+    # La lista de ficheros de static/ la vigila tests/test_lista_scripts_ux13.py (ADR 0033).
 
 
 def test_inicio_busca_en_la_biblioteca_antes_que_en_las_fuentes():
