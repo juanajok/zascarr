@@ -114,6 +114,8 @@ class Resultado:
     coste_reservado: Decimal
     texto_modelo: str | None
     investigacion_id: str
+    # BL-IA07: una entrada por respuesta del modelo, solo números y valores de lista cerrada.
+    diagnostico: tuple[Mapping[str, Any], ...] = ()
 
 
 #: `buscar(fuente, texto)` → (estado de la fuente, fichas).
@@ -137,6 +139,9 @@ class ContextoIA:
     valores: frozenset[str]               # valores de la instalación (saneado y validación)
     reloj: Callable[[], Any] | None = None
     llamar: Callable[..., Awaitable[Any]] | None = None   # doble del cliente; None = el real
+    # BL-IA07: solo la herramienta de medición las cambia; producción usa la versión vigente.
+    version_prompt: str = ia_mensaje.VERSION_PROMPT
+    version_recorte: str | None = None
 
 
 # --- Instantánea y comprobaciones de ajustes (§6.7.3) ---------------------------------------------
@@ -314,6 +319,7 @@ class _Recorrido:
     ids_descartados: set[str] = field(default_factory=set)       # de series descartadas
     series_descartadas: int = 0
     motivo_fin: str | None = None
+    diagnostico: list[Mapping[str, Any]] = field(default_factory=list)
 
     # -- Descarte local (BL-IA05 C2) --
 
@@ -425,7 +431,8 @@ class _Recorrido:
             mensaje = ia_mensaje.construir_mensaje(
                 self.entrada, self.fichas_vivas(), self._consultas_hechas(),
                 MAX_PARES - self.pares, modelo=self.foto.ia_modelo, valores=self.contexto.valores,
-                pistas_carpeta=self._pistas_carpeta())
+                pistas_carpeta=self._pistas_carpeta(), version=self.contexto.version_prompt,
+                version_recorte=self.contexto.version_recorte)
         except ia_mensaje.MensajeDemasiadoGrandeError:
             raise _Parada("parcial", "mensaje_demasiado_grande") from None
         try:
@@ -454,6 +461,13 @@ class _Recorrido:
         for ref in mensaje.enviadas:
             self.referencias[ref] = mensaje.referencias[ref]
         self.motivo_fin = getattr(respuesta, "motivo_fin", None)
+        self.diagnostico.append({
+            "motivo_fin": self.motivo_fin,
+            "tokens_razonamiento": getattr(respuesta, "tokens_razonamiento", None),
+            "tokens_salida": getattr(respuesta, "tokens_salida", None),
+            "duracion_ms": getattr(respuesta, "duracion_ms", None),
+            "huella_datos": mensaje.huella_datos, "n_fichas": mensaje.n_fichas,
+            "n_numeros": mensaje.n_numeros, "recortado": mensaje.recortado})
         return mensaje, _leer_salida(respuesta.texto)
 
     def _estado_de_parada(self) -> Estado:
@@ -532,7 +546,7 @@ class _Recorrido:
             evidencia=self.evidencia(edicion, numero), consultas=tuple(self.consultas),
             sin_comprobar=tuple(self.sin_comprobar), llamadas=self.llamadas,
             coste_reservado=self.coste, texto_modelo=texto,
-            investigacion_id=self.investigacion_id)
+            investigacion_id=self.investigacion_id, diagnostico=tuple(self.diagnostico))
 
     async def ejecutar(self) -> Resultado:
         try:

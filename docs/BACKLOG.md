@@ -2485,6 +2485,21 @@ de naming con variables en UI (demasiada superficie para el
 coleccionista) — y, añadido en esta ronda, **OPDS-PSE** (streaming de
 contenido) por la misma razón que ya motivó que C5 fuera solo catálogo.
 
+### Épica BL-IA — Investigar pendiente con IA (estado a 2026-12-13)
+
+La épica #1297 se sigue en el Project; aquí solo lo decidido al cerrar BL-IA07.
+
+- **BL-IA07 — Hecho como resultado experimental negativo.** Los prompts 5a, 5a.1 y 5b no sustituyen a V4: reducen los cortes
+  (7 → 1 en E-B), el razonamiento (−67,9 %) y la latencia (−63,4 %), pero no aumentan los aciertos fundamentados (10 frente a 10)
+  y 5a.1 no corrige p01b. Producción sigue en V4. Cómo se cerró: especificación `docs/design/especificacion-BL-IA07.md`
+  (§5.5–5.8), banco sintético, ejecutor E-B y medición con datos reales; el gasto de cada medición está en §5.2 y §5.5 de la especificación.
+- **Hipótesis de rescate ante `salida_cortada` — baja prioridad.** Evidencia desfavorable en E-B: de los siete cortes de V4,
+  5a.1 acertó 0, erró 1, se abstuvo 5 y volvió a cortarse 1; la simulación retrospectiva sube los errores de 1 a 2 y las
+  llamadas de 23 a 35.
+- **Endurecimiento independiente — ficheros sensibles con 0600 desde la creación.** Hoy `banco_ia07.py` y `eb_ia07.py` hacen `os.chmod(…, 0o600)` tras escribir (queda un intervalo); `g0b.py` no lo hace. Crearlos directamente con `os.open(…, 0o600)`, incluidos G0-b, BL-IA07 y los CSV. Sin relación con el prompt.
+- **BL-IA08 — Calidad y procedencia de las evidencias del agente (propuesta).** `docs/design/propuesta-BL-IA08.md`.
+  Depende de BL-INT6/7, de una enmienda del ADR 0032 y del dictamen de SecOps. Sin especificación aprobada todavía.
+
 ## Fuera de alcance (parking lot honesto)
 
 Multiusuario con perfiles, sincronización de lectura entre dispositivos (es de

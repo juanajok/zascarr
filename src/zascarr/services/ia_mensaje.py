@@ -7,13 +7,14 @@ fuera de rango no aparece (ni como `null`).
 """
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from zascarr.core.matcher import normalize_title
-from zascarr.services import ia_saneado
+from zascarr.services import ia_prompts, ia_saneado
 from zascarr.services.discovery import DiscoveryResult
 
 Tarea = Literal["elegir_edicion", "encontrar_edicion", "identificar_numero"]
@@ -34,6 +35,8 @@ _RESULTADOS = (0, 50)
 _RESTANTES = (0, 6)
 
 VERSION_PROMPT = "4"
+#: BL-IA07: «4» es la de producción; «5a», «5a.1» y «5b» solo las pide la herramienta de medición.
+VERSIONES_PROMPT: tuple[str, ...] = ("4", "5a", "5a.1", "5b")
 # El texto es el de BL-IA06 §3.1; una prueba exige que coincidan.
 PROMPT_SISTEMA = """\
 Ayudas a identificar la edición de publicación a la que corresponde un archivo de tebeo. Cuando datos.tarea sea «identificar_numero», identifica también la entrega dentro de esa edición.
@@ -135,6 +138,10 @@ class Mensaje:
     referencias: dict[str, str]           # r… → "catalogo:<id>" o "<fuente>:<external_id>"
     enviadas: frozenset[str]              # las r… que van de verdad en el cuerpo (O1)
     recortado: bool
+    # BL-IA07: solo para medir y comparar variantes; ni contenido ni identificadores.
+    huella_datos: str = ""                # SHA-256 del JSON canónico de `datos`
+    n_fichas: int = 0
+    n_numeros: int = 0
 
 
 class TareaNoValidaError(ValueError):
@@ -250,11 +257,28 @@ def _consulta(c: ConsultaHecha, valores: frozenset[str]) -> dict[str, Any] | Non
 
 # ── Cuerpo y recorte ────────────────────────────────────────────────────────────────────────────
 
-def _cuerpo(modelo: str, datos: Mapping[str, Any]) -> bytes:
+def prompt_sistema(version: str, tarea: str) -> str:
+    """BL-IA07: el mensaje de sistema de una versión («4», «5a», «5a.1» o «5b») para una tarea.
+
+    Una versión o una tarea desconocida es un error de programación: no cae a otra."""
+    if version not in VERSIONES_PROMPT:
+        raise ValueError("Versión del mensaje de sistema desconocida.")
+    if tarea not in TAREAS:
+        raise ValueError("Tarea desconocida.")
+    if version == "4":
+        return PROMPT_SISTEMA
+    if version == "5a":
+        return ia_prompts.CINCO_A + "\n\n" + ia_prompts.SALIDA
+    if version == "5a.1":
+        return ia_prompts.CINCO_A1 + "\n\n" + ia_prompts.SALIDA
+    return ia_prompts.COMUN_5B + "\n\n" + ia_prompts.TAREA_5B[tarea] + "\n\n" + ia_prompts.SALIDA
+
+
+def _cuerpo(modelo: str, datos: Mapping[str, Any], sistema: str = PROMPT_SISTEMA) -> bytes:
     usuario = json.dumps({"datos": datos}, ensure_ascii=False, separators=(",", ":"))
     cuerpo = {
         "model": modelo,
-        "messages": [{"role": "system", "content": PROMPT_SISTEMA},
+        "messages": [{"role": "system", "content": sistema},
                      {"role": "user", "content": usuario}],
         "response_format": {"type": "json_object"},
         "max_tokens": MAX_TOKENS_SALIDA,
@@ -280,10 +304,18 @@ def _mayor_que_cabe(maximo: int, cabe: Callable[[int], bool]) -> int | None:
 def construir_mensaje(entrada: EntradaInvestigacion, fichas: Sequence[Ficha],
                       consultas: Sequence[ConsultaHecha], consultas_restantes: int, *,
                       modelo: str, valores: frozenset[str],
-                      pistas_carpeta: tuple[int | None, int | None] = (None, None)) -> Mensaje:
-    """El cuerpo de `chat/completions` con solo la lista cerrada (§4.2), ≤ `TOPE_BYTES` bytes."""
+                      pistas_carpeta: tuple[int | None, int | None] = (None, None),
+                      version: str = VERSION_PROMPT,
+                      version_recorte: str | None = None) -> Mensaje:
+    """El cuerpo de `chat/completions` con solo la lista cerrada (§4.2), ≤ `TOPE_BYTES` bytes.
+
+    `version_recorte` (BL-IA07): la versión cuyo mensaje de sistema fija el espacio para recortar,
+    de modo que variantes de distinto tamaño envíen los mismos datos; se usa la más larga."""
     if entrada.tarea not in TAREAS:
         raise TareaNoValidaError("Tarea no válida.")
+    sistema = prompt_sistema(version, entrada.tarea)
+    sistema_recorte = max(sistema, prompt_sistema(version_recorte or version, entrada.tarea),
+                          key=len)
     referencias: dict[str, str] = {}
     catalogo: list[dict[str, Any]] = []
     con_numeros = entrada.tarea == "identificar_numero"
@@ -325,7 +357,7 @@ def construir_mensaje(entrada: EntradaInvestigacion, fichas: Sequence[Ficha],
                 "catalogo": series, "consultas_hechas": hechas, "presupuesto": presupuesto}
 
     def cabe(n_numeros: int, n_fichas: int) -> bool:
-        return len(_cuerpo(modelo, datos_con(n_numeros, n_fichas))) <= TOPE_BYTES
+        return len(_cuerpo(modelo, datos_con(n_numeros, n_fichas), sistema_recorte)) <= TOPE_BYTES
 
     n_numeros, n_fichas = len(planos), len(lista_fichas)
     if not cabe(n_numeros, n_fichas):
@@ -340,5 +372,9 @@ def construir_mensaje(entrada: EntradaInvestigacion, fichas: Sequence[Ficha],
             n_fichas = mejor
     recortado = (n_numeros, n_fichas) != (len(planos), len(lista_fichas))
     enviadas = frozenset([c["ref"] for c in catalogo] + [f["ref"] for f in lista_fichas[:n_fichas]])
-    return Mensaje(cuerpo=_cuerpo(modelo, datos_con(n_numeros, n_fichas)), referencias=referencias,
-                   enviadas=enviadas, recortado=recortado)
+    datos = datos_con(n_numeros, n_fichas)
+    huella = hashlib.sha256(json.dumps(datos, ensure_ascii=False, sort_keys=True,
+                                       separators=(",", ":")).encode("utf-8")).hexdigest()
+    return Mensaje(cuerpo=_cuerpo(modelo, datos, sistema), referencias=referencias,
+                   enviadas=enviadas, recortado=recortado, huella_datos=huella,
+                   n_fichas=n_fichas, n_numeros=n_numeros)
