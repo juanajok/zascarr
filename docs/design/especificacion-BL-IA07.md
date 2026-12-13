@@ -435,6 +435,11 @@ parcial y el informe marca la ejecución **incompleta**: no se comparan variante
 a hacer. El orden de ejecución es **por caso y, dentro de cada caso, por variante** (V4, V5-A, V5-B), de modo que un
 corte deja casos completos para todas.
 
+**Fallo preexistente de la suite (2026-12-13).** `tests/test_ensayo_f1bis_arnes.py::TestPlazoUnicoDeLaFase::test_la_ejecucion_tambien_respeta_el_plazo`
+falla con `FileNotFoundError` sobre `.parada`, aislada y con el mismo `--basetemp`, **2 de 2 veces en esta rama y 2 de 2 en
+`origin/main` (`d9546cb7`)**; la suite completa de la rama da 10 886 superadas y esa única fallida. Es un fallo anterior a
+BL-IA07 y su corrección queda fuera de esta historia.
+
 ### 5.6 Diseño de E-B (2026-12-13; sin ejecutar, importe por autorizar)
 
 **Finalidad.** Regresión y comparación de variantes sobre los 20 casos de desarrollo ya conocidos de G0-b
@@ -451,8 +456,18 @@ otra. El ejecutor de E-B las congela: una memoria `(caso, fuente, texto de búsq
 respuesta y la repite a la segunda variante sin llamar a la fuente. El orden de las variantes **alterna por caso** (los casos
 pares empiezan con V4, los impares con 5a.1) para que ninguna cargue siempre con la consulta en vivo. Las búsquedas que pida
 solo una variante son nuevas para la otra: se registran como `consultas_no_congeladas` y se informan, sin ocultar la
-diferencia. La comparación de aciertos usa solo la primera llamada de cada ejecución como «misma información» (misma
-`huella_datos`); si difiere, la ejecución se informa como no comparable.
+diferencia. **Comparabilidad (PO, 2026-12-13).** El informe clasifica cada caso en una sola de cuatro clases, por este orden:
+
+| Clase | Cuándo |
+|---|---|
+| `sin_modelo` | Ninguna de las dos variantes llamó al modelo (el motor resolvió o se abstuvo con las búsquedas del código) |
+| `no_comparable` | Técnicamente incomparable: una variante terminó con error técnico antes de su primera llamada, solo una llamó al modelo, o la `huella_datos` de la primera llamada difiere entre las dos |
+| `investigaciones_distintas` | Misma primera llamada (misma huella), pero las variantes pidieron búsquedas distintas (`consultas_modelo` distintas), y por eso vieron fichas distintas después |
+| `misma_informacion` | Misma primera llamada y mismas búsquedas pedidas: las dos decidieron con idéntica información |
+
+Pedir una búsqueda mejor es una capacidad que también se evalúa: en `investigaciones_distintas` el informe da, por variante, si
+la edición anotada llegó a estar entre las fichas vistas (`esperada_vista`). La comparación estricta de decisiones
+(regresiones y mejoras) se hace sobre `misma_informacion`; las otras clases se informan aparte, sin descartarlas.
 
 **Qué guarda.** Por ejecución: estado, motivo, edición, número, explicación, consultas del modelo, fichas vistas
 (`fuente:id`, título, año, editorial), diagnóstico por llamada, coste reservado y la huella de datos. Resultado y CSV de
@@ -463,6 +478,25 @@ o una abstención donde la anotación es «sin edición»; falla cualquier otra 
 (propuesta equivocada), abstenciones (con su motivo), cortes, **regresiones frente a V4 caso a caso** (acierta V4 y no 5a.1) y
 mejoras, llamadas por ejecución, tokens de razonamiento y latencia (mediana, máximo, > 40 s), coste reservado, coste real y
 coste reservado por acierto. Y las explicaciones sin respaldo (M1), anotadas después de la ejecución.
+
+**Acierto bibliográfico y fundamentación (PO, 2026-12-13).** Se conservan las métricas históricas de G0-b (aciertos,
+errores sobre propuestas concretas, tasa de acierto, abstenciones) y se añade, por variante, este desglose. La parte
+automática la da la anotación de la edición; la fundamentación la da M1 (la columna `respaldada` del CSV de explicaciones,
+que se anota después de ejecutar y se reintroduce con `--anotadas`):
+
+| Resultado | Significado | Se decide con |
+|---|---|---|
+| Acierto fundamentado | Edición correcta y explicación respaldada | edición anotada + `respaldada=si` |
+| Acierto parcialmente fundamentado | Edición correcta con alguna afirmación sin acreditar | + `respaldada=parcial` |
+| Acierto sin respaldo | Edición correcta cuya justificación excede las evidencias disponibles | + `respaldada=no` |
+| Abstención justificada | La información disponible resulta insuficiente para decidir | abstención del modelo + `respaldada=si` |
+| Error bibliográfico | Edición propuesta incorrectamente | propuesta distinta de la anotada |
+| Error técnico | La ejecución no pudo completarse | motivo técnico (`salida_cortada`, `salida_no_valida`, `cita_no_enviada`, `proveedor_no_responde`, `tiempo_agotado`, `mensaje_demasiado_grande`, `cancelada`, parada de presupuesto o de ajustes) |
+
+Antes de anotar M1, los aciertos salen como `acierto_sin_anotar` y las abstenciones del modelo como `abstencion_sin_anotar`;
+una abstención anotada `parcial` o `no` sale como `abstencion_no_justificada` (fuera de la tabla del PO, informada aparte
+para que no se pierda). Una edición anotada «indeterminable» no puntúa como acierto ni como error en la parte histórica,
+igual que en G0-b.
 
 **Criterio de E-B.** El de §5.3, punto 2: 5a.1 no pierde ningún acierto de V4 sobre esos casos y no añade errores (una
 propuesta equivocada donde V4 acertaba o se abstenía). Cualquier regresión se informa caso a caso y decide el PO.
@@ -478,17 +512,22 @@ propuesta equivocada donde V4 acertaba o se abstenía). Cualquier regresión se 
 
 La reserva esperada es prudente: los casos que el motor resuelve sin modelo no cuestan nada. El cálculo mide los cuerpos
 reales de los 20 casos con cada mensaje de sistema; el tamaño de las fichas (≈ 115 bytes por ficha) viene de las observadas
-en E-C2. Si se supera el tope, la ejecución se detiene y la medición queda incompleta.
+en E-C2. Los 1,084 € son una **estimación**, no una garantía: el tamaño de las fichas (≈ 115 bytes) sale de las observadas en E-C2 y su
+contenido puede variar. La protección es el tope en ejecución: **antes de cada llamada** se calcula su reserva y, si supera
+lo que queda del presupuesto, la llamada **se rechaza sin consumirla**; la ejecución se detiene y la medición queda
+incompleta (código 75). El tope de 1,09 € es una propuesta pendiente de autorización de ejecución.
 
-**Pruebas del ejecutor de E-B (por escribir antes de programarlo; no se ejecuta nada sin autorización del importe):**
+**Pruebas del ejecutor de E-B (SDD + TDD; no se ejecuta nada contra el proveedor sin autorización del importe):**
 
 | Prueba | Qué comprueba |
 |---|---|
 | P32 | La memoria devuelve a la segunda variante exactamente el estado y las fichas de la primera para la misma `(caso, fuente, texto)`, sin llamar a la fuente |
-| P33 | Con la memoria, las dos variantes tienen la misma `huella_datos` en la primera llamada de cada caso; si una difiere, la ejecución se marca no comparable |
+| P33 | Con la memoria, las dos variantes tienen la misma `huella_datos` en la primera llamada de cada caso; si una difiere, el caso es `no_comparable` |
 | P34 | El orden de las variantes alterna por caso y cada caso corre ambas antes de pasar al siguiente |
-| P35 | Cada ejecución guarda los campos de arriba y no contiene rutas ni identificadores de la biblioteca fuera de los permitidos; el tope detiene la medición (código 75) |
-| P36 | El informe da aciertos, errores, abstenciones, cortes, regresiones y mejoras frente a V4 por caso y las `consultas_no_congeladas` |
+| P35 | Cada ejecución guarda los campos de arriba sin rutas ni identificadores de la biblioteca; **la llamada siguiente se rechaza antes de consumirla si su reserva supera el presupuesto restante** (el proveedor no se llama) y la medición sale incompleta con código 75 |
+| P36 | El informe da, por variante, las métricas históricas de G0-b (aciertos, errores, abstenciones, tasa), cortes, regresiones y mejoras frente a V4 por caso, y las `consultas_no_congeladas` |
+| P37 | El informe clasifica cada caso en `sin_modelo`, `no_comparable`, `investigaciones_distintas` o `misma_informacion`, con `esperada_vista` por variante en la tercera |
+| P38 | La clasificación de seis resultados sale de la anotación de la edición y de M1: sin M1, `acierto_sin_anotar`; con M1, fundamentado / parcialmente fundamentado / sin respaldo, abstención justificada, error bibliográfico y error técnico |
 
 ### 5.7 Muestra independiente posterior (diseño documental; no es E-B)
 
@@ -507,6 +546,9 @@ Es una evaluación posterior y separada, que solo se hace si E-B no deja una reg
   respuesta dependa de conocimiento ajeno a las fuentes se marca así y se informa aparte (lección de Vértice, §5.5).
 - **Sin ajuste posterior.** Ni el prompt ni la anotación se cambian después de ver los resultados; un cambio abre una muestra
   nueva. Se informan todas las ejecuciones, las incompletas también.
+- **Dos medidas separadas (PO, 2026-12-13).** Identificar correctamente una edición y demostrar bibliográficamente por qué es esa
+  edición son capacidades distintas. La evaluación independiente mide ambas por separado: acierto de la edición contra la
+  anotación, y fundamentación de la explicación (M1, con segunda anotación) por caso.
 - **Mismas reglas de E-B** para congelar la información, medir y puntuar; presupuesto y autorización propios con su importe.
 - **Privacidad.** Nombres de archivo, carpetas, anotaciones y resultados se quedan en local (600). No entran en el
   repositorio ni en una PR.
