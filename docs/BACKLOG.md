@@ -2492,7 +2492,7 @@ La épica #1297 se sigue en el Project; aquí solo lo decidido al cerrar BL-IA07
 - **BL-IA07 — Hecho como resultado experimental negativo.** Los prompts 5a, 5a.1 y 5b no sustituyen a V4: reducen los cortes
   (7 → 1 en E-B), el razonamiento (−67,9 %) y la latencia (−63,4 %), pero no aumentan los aciertos fundamentados (10 frente a 10)
   y 5a.1 no corrige p01b. Producción sigue en V4. Cómo se cerró: especificación `docs/design/especificacion-BL-IA07.md`
-  (§5.5–5.8), banco sintético, ejecutor E-B y medición con datos reales; el gasto real de las mediciones fue ≈ 0,5 €.
+  (§5.5–5.8), banco sintético, ejecutor E-B y medición con datos reales; el gasto de cada medición está en §5.2 y §5.5 de la especificación.
 - **Hipótesis de rescate ante `salida_cortada` — baja prioridad.** Evidencia desfavorable en E-B: de los siete cortes de V4,
   5a.1 acertó 0, erró 1, se abstuvo 5 y volvió a cortarse 1; la simulación retrospectiva sube los errores de 1 a 2 y las
   llamadas de 23 a 35.
