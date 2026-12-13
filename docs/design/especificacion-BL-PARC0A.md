@@ -280,7 +280,7 @@ entrada de operador en `scripts/medicion/contenido_parcial_0a.py`. Las pruebas d
 | C29 | El marco toma hasta 10 casos por patrón/bandera, de carpetas distintas | `test_marco_hasta_10_de_carpetas_distintas` |
 | C30 | Misma semilla ⇒ mismo marco. **Otra semilla cambia la selección cuando hay más carpetas (o candidatos) elegibles que el cupo**; con una sola opción el marco coincide (no se exige una diferencia imposible) | `test_marco_reproducible_y_semilla_cambia_si_hay_eleccion` |
 | C31 | El contexto completo (carpeta y serie) de un caso de referencia queda fuera de la muestra independiente: con `38b` conocido no sale `39b` de ese contexto; sigue en el inventario | `test_contexto_de_referencia_excluido_de_la_muestra` |
-| C32 | El marco contiene ids y claves seudónimas y ninguna ruta ni nombre; el informe lo llama **seudonimizado**, nunca anonimizado | `test_marco_sin_nombres_ni_rutas_y_es_seudonimizado` |
+| C32 | El marco contiene ids y claves seudónimas y ninguna ruta ni nombre; el marco se llama **seudonimizado**, nunca anonimizado | `test_marco_sin_nombres_ni_rutas_y_es_seudonimizado` |
 | C33 | Un parámetro inválido (negativo, homogeneidad > 1) sale 64 sin ejecutar | `test_parametros_invalidos_sale_64` |
 | C34 | Con Postgres real: sobre una BD de prueba con filas sintéticas el informe coincide con el del núcleo puro, y **no** modifica `files` | `test_0a_con_postgres_real_coincide_y_no_escribe` |
 | C35 | **Muestreo en dos pasos:** con una carpeta de 100 candidatos y 9 de 1, la grande se elige con la misma frecuencia que cada pequeña sobre muchas semillas (tolerancia fijada en la prueba) | `test_muestreo_en_dos_pasos_no_favorece_carpetas_grandes` |
