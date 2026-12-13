@@ -1,6 +1,6 @@
 # Propuesta — Contenido parcial de publicaciones
 
-> **Estado:** **propuesta con P1–P9 resueltas y tres enmiendas del PO** (2026-12-13; §0). No es una especificación SDD: no hay
+> **Estado:** **propuesta con P1–P9 y Q1–Q7 resueltas y tres enmiendas del PO** (2026-12-13; §0). No es una especificación SDD: no hay
 > contrato, ni pruebas, ni código, ni migraciones. Si el PO elige una opción, el siguiente entregable es
 > un ADR y una `especificacion-<ID>.md` aprobada antes de programar (CLAUDE.md §9).
 > **Código contrastado:** `origin/main` = `d9546cb7`. Las citas `fichero:línea` son de ese SHA.
@@ -24,6 +24,19 @@
 | **A** | Una historia principal **tampoco garantiza** número completo: el caso A de la primera versión presuponía lo contrario. Estados de contenido en §3.1. | §1.1, §3.1 |
 | **B** | Un episodio debe poder existir **sin** que su revista figure en la biblioteca: objeción a C tal como estaba. Variante con procedencia **opcional**. | §2 (C-bis) |
 | **C** | La numeración tiene significado **explícito** (24 de episodios ≠ 38 de grapas ≠ sufijo b). Y la pregunta previa «¿qué representa este archivo?». | §1.3, §3.6 |
+
+
+### 0.1 Resoluciones Q1–Q7 (2026-12-13)
+
+| # | Resolución | Dónde |
+|---|---|---|
+| Q1 | «Número completo» **solo** por declaración explícita de la persona en esta primera versión. Tres conceptos **independientes** (§3.1). | §3.1 |
+| Q2 | **Preferencia provisional por C-bis-2** (serie de episodios con `Series`/`Issue`), **condicionada** a un análisis de impacto (§2.6); si garantizarlo exige excepciones repartidas por el código, **C-bis-1**. | §2.6 |
+| Q3 | Progreso **propio del contenido**, con posibilidad de conservar la posición de cada archivo. | §3.4 |
+| Q4 | Total **opcional**, unidad «episodio»; huecos **solo** si se conoce la secuencia editorial. | §3.2 |
+| Q5 | Vínculos existentes **se conservan**; toda reclasificación explícita, previsualizada y reversible. | §3.1, §4 |
+| Q6 | Abrir archivos queda **fuera de la etapa 0**; capacidad independiente, a estudiar después. | etapa 0 |
+| Q7 | Se aprueba el **objetivo**; las reglas de decisión se **modifican** antes de ejecutar. La etapa 0 se divide en 0A y 0B. | etapa 0 |
 
 ## 1. El problema
 
@@ -180,26 +193,51 @@ Obra / serie de episodios
 | Riesgo de falso «completa» | alto | medio (omisión) | bajo | alto | bajo |
 | Coste Pi / complejidad | mínimo | bajo | medio | medio | medio-alto |
 
+### 2.6 Condición de C-bis-2 (Q2): análisis de impacto previo
+
+C-bis-2 (episodio = `Issue` de una `Series` de episodios) se prefiere porque reutiliza biblioteca, ordenación,
+lector/progreso, listas, búsqueda y metadatos. **Solo se confirma si el análisis de impacto demuestra:**
+
+1. Que el episodio **existe sin** su publicación de procedencia (sin crear números de revista).
+2. Que **nunca computa como posesión de la revista** ni de ninguna serie de grapas: hoy
+   `numero_de_grapa` exige `SINGLE_ISSUE` y número entero (`series.py:561-574`), pero además hay que revisar
+   `numeros_poseidos*`, `cubierto_por_tomo`, el lector (`lector.py:460,531`), «Mejoras», exportación a Kavita,
+   el Inicio y los filtros de biblioteca.
+3. Que garantizarlo **no** exige excepciones repartidas por el código. Criterio operativo propuesto: si hay que
+   añadir un filtro por tipo de serie en **más de N consumidores de `Issue`** (N a fijar por el PO antes del
+   análisis), o cualquier consumidor nuevo puede olvidarlo sin que una prueba lo detecte, se elige **C-bis-1**.
+
+Entregable: una tabla consumidor × (¿cuenta como poseído?, ¿cambia con el tipo de serie?, ¿prueba que lo
+impide?). Se hace tras la medición, antes del ADR. Este documento **no** lo realiza.
+
 ### 2.5 Recomendación (revisada tras P2)
 
 El PO fijó el orden: **Etapa 0 primero; evaluar B, C y C-bis antes de comprometer implementación.** Por tanto
 esta propuesta **ya no recomienda una opción para implementar**; recomienda lo siguiente:
 
-1. **Etapa 0** ([diseño](etapa0-contenido-parcial.md)): medir, en solo lectura y sin abrir archivos, cuántos
-   casos hay de cada tipo (§1.3) y si hay series de episodios sin revista (caso C) y versiones (caso D).
-2. **Decidir el modelo con esos datos**, con reglas de decisión escritas **antes** de medir (etapa 0, §6):
-   B si el uso se reduce a «complementarias de una grapa»; C-bis si hay episodios sin procedencia; C solo si
-   todo contenido tiene una publicación que el coleccionista quiere catalogar.
+1. **Etapa 0** ([diseño](etapa0-contenido-parcial.md)): **0A** inventario automático de patrones de nombre,
+   estrictamente de solo lectura; **0B** validación semántica con clasificación humana de una muestra.
+2. **Decidir el modelo con la medición y el análisis de §2.6**. Las reglas de decisión de la etapa 0 se
+   **corrigieron**: ninguna forma de nombre determina por sí sola el modelo (etapa 0, §6).
 3. **Mientras tanto, el invariante común** (§4) vale para cualquiera, y el interino es el de hoy: los
    archivos dudosos siguen en «Por revisar».
-4. D y A siguen desaconsejada/descartada. La opinión del autor, si hay que apostar antes de medir: **C-bis-2
-   sobre B** como destino y **B** como paso intermedio reversible; no es una recomendación firme.
+4. D y A siguen desaconsejada/descartada. **Preferencia provisional del PO (Q2): C-bis-2**, condicionada a §2.6;
+   si no se cumple, C-bis-1. B queda como paso intermedio reversible.
 
 ## 3. Impacto por área
 
 > Cada punto indica si lo he **verificado en `d9546cb7`** o si la especificación debe verificarlo.
 
-### 3.1 Estados de contenido de un número (enmienda A)
+### 3.1 Tres conceptos independientes (enmienda A y Q1)
+
+| Concepto | Qué es | Quién lo fija | Relación con lo de hoy |
+|---|---|---|---|
+| **Número poseído** | Las reglas actuales de colección: un archivo no ausente vinculado a un número de grapa (`series.py:572-636`) | el sistema, como hoy | **No se altera**: los recuentos históricos y la «colección completa» siguen igual |
+| **Contenidos disponibles** | Qué historias identificadas hay (principal, complementaria…) | la persona declara; el sistema muestra | Eje nuevo; no cambia lo anterior |
+| **Publicación íntegra** | La persona acredita que tiene la publicación entera | **solo la persona**, explícitamente | **No** se deduce de conocer todas las historias: pueden faltar portada, contraportada, páginas editoriales, correo de lectores… |
+
+Los estados que se muestran del segundo eje se mantienen abajo; el tercero se llama «Número completo».
+
 
 Lo que hoy se llama «poseído» es solo «hay un archivo vinculado» (§2). Se propone un eje **distinto y
 declarado** para lo que hay *dentro*:
@@ -209,10 +247,10 @@ declarado** para lo que hay *dentro*:
 | **Contenido principal disponible** | Solo hay archivo de la historia principal |
 | **Contenido parcial disponible** | Solo hay archivo de una complementaria |
 | **Ambos contenidos disponibles** | Hay principal y complementaria |
-| **Número completo** | La persona acredita que se tiene la publicación íntegra (un archivo «publicación completa», o todas sus historias declaradas) |
+| **Número completo** | La persona declara la publicación íntegra. **Solo declaración explícita** (Q1); conocer todas las historias **no** basta |
 | **Ausente** | No hay archivo de ningún contenido |
 
-Reglas: (1) **«Número completo» nunca se deduce** de tener la principal ni de que un archivo esté vinculado:
+Reglas: (0) Q5: los vínculos existentes se conservan; reclasificar es explícito, previsualizado y reversible. (1) **«Número completo» nunca se deduce** de tener la principal ni de que un archivo esté vinculado:
 las vinculaciones existentes se mantienen por compatibilidad como «vinculado», sin estado de contenido hasta
 que alguien lo declare. (2) «Ambos contenidos disponibles» **no** es «número completo» (puede haber más
 historias). (3) Una publicación sin contenidos declarados se muestra como hoy.
@@ -228,6 +266,10 @@ La integridad del contenido (§3.1) es otro eje y no cambia ese cálculo. **Cons
 Según P7, las partes sin principal se ven en «Partes sueltas» y, si la serie está identificada, también en
 la ficha de la serie, **en un bloque aparte** de la lista de números.
 
+**Q4 (series de episodios):** el total es **opcional** y la unidad es «episodio»; los huecos solo se calculan
+cuando se conoce la secuencia editorial. Una serie de episodios sin total no tiene huecos (a diferencia de
+`compute_missing_issues`, que con `total_issues` falso devuelve `[]`; `series.py:550-559`).
+
 ### 3.3 Completitud de serie (`services/coleccion.py`)
 **Verificado**: `estado_puro`/`estado_de_coleccion` (`coleccion.py:140-178`) delegan en `huecos_de_serie`.
 Si 3.2 se cumple, **no hace falta tocar** `coleccion.py` (P4). La ficha puede añadir una línea informativa
@@ -239,7 +281,7 @@ calcula el siguiente con `covered_issue_ids` (`services/lector.py:460`) y las li
 (`lector.py:531`). Según P8, un archivo/contenido parcial **tiene su propio progreso**, independiente del
 principal; hoy no existe dónde guardarlo (`ReadingProgress` cuelga de `Issue`). La especificación debe
 decidir dónde (¿un `ReadingProgress` por contenido/versión?) y cómo entra en listas de lectura, que hoy
-son de `Issue`. Riesgo a evitar: que leer la «b» marque el 38 como leído, o al revés.
+son de `Issue`. **Q3:** el progreso es **propio del contenido** y puede conservar la posición concreta de cada archivo (hoy `ReadingProgress.file_id`, `models/__init__.py:1323-1325`, ya guarda el archivo leído). Riesgo a evitar: que leer la «b» marque el 38 como leído, o al revés.
 
 ### 3.5 Duplicados y vínculos dudosos
 - **Duplicados**: agrupan por contenido idéntico (`sha256_hash`; `services/apartado_duplicados.py`).
@@ -324,17 +366,15 @@ de su revista.
 
 ## 7. Preguntas
 
-P1–P9 están **resueltas** (§0). Siguen abiertas para el PO:
+P1–P9 y Q1–Q7 están **resueltas** (§0, §0.1). Siguen abiertas para el PO:
 
 | # | Pregunta | Propuesta del autor |
 |---|---|---|
-| Q1 | ¿«Número completo» solo se declara a mano, o también «todas las historias declaradas»? | Ambos; nunca por vinculación |
-| Q2 | Un episodio sin procedencia, ¿es un `Issue` de una `Series` de episodios (C-bis-2) o una entidad nueva (C-bis-1)? | Lo decide la etapa 0 |
-| Q3 | ¿Dónde vive el progreso de un contenido (P8) y cómo entra en listas de lectura, que hoy son de `Issue`? | ADR |
-| Q4 | Una serie de episodios, ¿tiene «total» y «huecos»? ¿Con qué unidad? | Sin total por defecto; opcional |
-| Q5 | ¿Qué pasa con lo ya vinculado al declarar un estado de contenido? | Se queda «vinculado»; declarar es opcional |
-| Q6 | ¿Se permite abrir archivos para contar páginas (hoy prohibido en el piloto, BL-INT1 C15)? | Fuera de la etapa 0; fase aparte con permiso |
-| Q7 | ¿Se aprueban las reglas de decisión de la etapa 0 **antes** de medir? | Sí, etapa 0 §6 |
+| R1 | Fijar **N** del criterio de §2.6 (cuántos consumidores con excepción hacen preferible C-bis-1) | 3, a validar con el análisis |
+| R2 | ¿La etapa 0B puede reutilizar lo ya comprobado por el PO en dos carpetas reales, y cómo se registra sin nombres? | Sí, como «casos de partida» anonimizados |
+| R3 | ¿Quién clasifica la muestra de 0B (el PO) y dónde se guarda su veredicto? | El PO; fuera del repo, anonimizado |
+| R4 | Capacidad de **abrir archivos** (contar páginas, leer ComicInfo): historia independiente, ¿cuándo? | Después de 0B |
+| R5 | ¿Qué se hace con lo ya vinculado con sufijo (revisión) y con qué pantalla? | Se muestra en la lista de reclasificación (Q5) |
 
 ## 8. Criterios de aceptación candidatos
 
@@ -357,8 +397,9 @@ P1–P9 están **resueltas** (§0). Siguen abiertas para el PO:
 
 ## 9. ADR y benchmark necesarios
 
-- **ADR nuevo** (el último es el 0033): «Contenido parcial: significado, invariantes y modelo». Fija el
-  **modelo conceptual** (C-bis, §2) y decide Q1–Q5, citando ADR 0016, 0020 y 0022. Tablas y columnas se
+- **ADR definitivo: pendiente de la medición** (0A y 0B) y del análisis de §2.6. No se escribe antes. Cuando se
+  escriba (el último existente es el 0033): «Contenido parcial: significado, invariantes y modelo»; fija el
+  **modelo conceptual** (C-bis, §2) y cierra R1–R5, citando ADR 0016, 0020 y 0022. Tablas y columnas se
   deciden en la especificación, no en el ADR. Si hay migración, estilo de CLAUDE.md §7.
 - **Benchmark (CLAUDE.md §13), nivel 2:** [benchmark-contenido-parcial.md](benchmark-contenido-parcial.md).
   Licencias: Kapowarr y Mylar3 GPL-3.0, Suwayomi MPL-2.0; **solo patrón, sin copiar código**.

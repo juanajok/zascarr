@@ -24,7 +24,7 @@ casos reales **no está acreditada** más allá de lo que él comprobó en GCD.
 | Referencia | Licencia | Commit consultado | Archivo/s leído/s |
 |---|---|---|---|
 | Kapowarr (`github.com/Casvt/Kapowarr`) | GPL-3.0 | `c191dda6` (rama `main`, push 2026-12-09) | `backend/internals/db.py` (esquema), `backend/base/definitions.py` (`SpecialVersion`), `backend/base/file_extraction.py` (extracción del nombre) |
-| Mylar3 (`github.com/mylar3/mylar3`) | GPL-3.0 | `cdc94a44` (rama `master`, push 2026-03-25) | solo búsqueda de coincidencias; **modelo no leído** |
+| Mylar3 (`github.com/mylar3/mylar3`) | GPL-3.0 (`LICENSE` en la raíz; `lib/` trae las suyas) | `cdc94a44` (rama `master`, push 2026-03-25) | `mylar/__init__.py` (esquema: tablas `comics`, `issues`, `annuals`), `mylar/filechecker.py` (tratamiento de números alfanuméricos) |
 | Suwayomi-Server (`github.com/Suwayomi/Suwayomi-Server`) | MPL-2.0 | `4081b05f` (rama `master`, push 2026-12-12) | `server/.../manga/model/table/ChapterTable.kt` |
 
 Ninguno estaba archivado en la fecha de consulta (metadatos de GitHub).
@@ -50,7 +50,18 @@ Ninguno estaba archivado en la fecha de consulta (metadatos de GitHub).
 - El campo `scanlator` por capítulo es un precedente de **versiones por origen** (distintas traducciones del mismo
   capítulo): **no verificado** cómo las agrupa.
 
-**Mylar3.** No leí su esquema: ver NOT RUN.
+**Mylar3** (esquema leído en `mylar/__init__.py`, líneas ~805-813; lectura, sin ejecutar).
+- `issues` e `annuals` son **tablas separadas** con columnas casi iguales: los *annuals* de una serie se
+  guardan aparte de sus números, con `ComicID` de la serie, `Int_IssueNumber` entero y `Location` (ruta del
+  archivo). `issues` añade `AltIssueNumber` y `forced_file`. El archivo es **una columna del número**
+  (`Location`): no hay relación archivo↔varios números en esas tablas.
+- `filechecker.py` reconoce «números alfanuméricos» (`15A`, `18.NOW`, `50-X`) y los trata como **un número con
+  letra**, comprobando excepciones; no los interpreta como historia complementaria (lectura de comentarios y
+  código; sin ejecutar).
+- Lección para ZascArr (patrón, no código): separar *annuals* en su propia tabla demuestra que una clase de
+  publicación distinta del número ordinario **se modela aparte** para no contaminar sus recuentos; apoya el
+  invariante «la parte no cubre el hueco». No hay en lo leído ningún concepto de «parte de un número» ni de
+  «episodio» ni de versiones.
 
 ## 4. Supuestos de su modelo que NO valen en ZascArr
 
@@ -70,6 +81,7 @@ Ninguno estaba archivado en la fecha de consulta (metadatos de GitHub).
 | Clasificar el volumen con una enumeración cerrada (`SpecialVersion`) | **Adaptar** | Útil como vocabulario cerrado; ZascArr clasifica el **archivo** («qué representa»), no el volumen. `IssueFormat` ya cubre lo suyo |
 | Ancla propia (obra/serie) con unidad de lectura (Suwayomi capítulo→manga) | **Adaptar** | Apoya C-bis: episodio con ancla en una serie de episodios y procedencia opcional |
 | Versiones por origen (scanlator) | **Adaptar** (por verificar) | Apoya «Versiones» (P3); falta leer cómo las agrupan |
+| Tabla aparte para una clase que no es número ordinario (Mylar3 `annuals`) | **Adaptar** | Apoya aislar los recuentos; en ZascArr la separación es de relación/estado, no necesariamente de tabla |
 | Crear números ficticios para parcial («38b») | **Descartar** | Decisión del PO; invento de numeración editorial |
 | Deducir «número completo» de tener un archivo | **Descartar** | Enmienda A |
 | Mejorar: estados de contenido declarados + decisión colectiva reversible | **Mejorar** | **Sin evidencia todavía** de que las referencias lo carezcan: queda como hipótesis hasta cerrar NOT RUN |
@@ -82,13 +94,13 @@ medir); español llano (CLAUDE.md §6); glosario §14 (propuesto en la propuesta
 
 ## 7. Casos de prueba antes de implementar
 
-Los de la propuesta §8 (1–11) y los de la etapa 0 §7. Más, como **límite que los competidores no cubren**:
+Los de la propuesta §8 (1–11) y los de la etapa 0 §6. Más, como **límite que los competidores no cubren**:
 episodio sin ningún número de revista en la biblioteca; versión A y B de la misma parte agrupadas; deshacer
 una decisión colectiva con exclusiones.
 
 ## 8. Matriz ponderada (nivel 2; pesos por defecto, suman 100)
 
-**No se puntúa:** con una de las tres referencias sin leer y sin evidencia de uso real, una puntuación
+**No se puntúa:** con las referencias leídas solo en su esquema y sin evidencia de uso real, una puntuación
 aparentaría un rigor que no existe. Se puntuará **tras** cerrar NOT RUN y la etapa 0. Pesos propuestos sin
 cambios: encaje con el flujo del Coleccionista 25 · coste en Pi 20 · seguridad/legalidad/licencia 20 ·
 cobertura del requisito core 15 · adaptabilidad al stack 10 · mantenimiento 5 · lock-in 5.
@@ -103,13 +115,13 @@ cobertura del requisito core 15 · adaptabilidad al stack 10 · mantenimiento 5 
 
 ## 10. NOT RUN
 
-- Mylar3: esquema de `issues`/`annuals`, tratamiento de números con letra y de «annuals». **No leído.**
+- Mylar3: lógica de `updater.py`/`importer.py` ante archivos con letra, y tests. El esquema y `filechecker.py` sí se leyeron (§3). **No ejecutado.**
 - Kapowarr: cómo resuelve en la UI un archivo cuyo contenido es parcial; tests de `file_extraction.py`;
   manejo de múltiples versiones del mismo número. **No leídos ni ejecutados.**
 - Suwayomi: agrupación de versiones por `scanlator`; si un capítulo puede existir sin manga identificado.
 - GCD: modelo de historias por número (ya descrito en `benchmark-modelo-cv-gcd.md`, sin volver a verificar) y
-  **licencia de datos** (sitio con 403).
-- Tebeosfera: cómo cataloga historias secundarias y revistas.
+  **licencia de datos sin contrastar** (sitio con 403): hasta leerla **no se redistribuye ni se cachea nada de GCD** más allá de uso privado, y esta ficha no cita contenido suyo.
+- Tebeosfera: cómo cataloga historias secundarias y revistas; **licencia/condiciones de datos sin contrastar** (sui generis según LEGAL.md); scraping cortés (CLAUDE.md §4) y solo uso privado.
 - Nada se ejecutó: **sin instalar ni ejecutar ninguna referencia.**
 
 ## 11. Decisión final / ADR
