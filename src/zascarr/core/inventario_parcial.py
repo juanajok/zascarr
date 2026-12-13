@@ -189,8 +189,7 @@ def inventariar(registros: Iterable[Registro], parametros: Parametros | None = N
             serie = matcher.normalize_title(parsed.series or "")
             a = _Arch(r, patron, base, sufijo, (r.carpeta, serie), parsed.volume)
         except Exception:  # noqa: BLE001 — el parser no debe tumbar el inventario; se cuenta
-            a = _Arch(r, "error_de_lectura", contexto=(r.carpeta, ""))
-            a.contexto = ("", "")
+            a = _Arch(r, "error_de_lectura")   # sin contexto ni grupo (§1.4)
         archivos.append(a)
 
     patrones = Counter(a.patron for a in archivos)
