@@ -661,6 +661,29 @@ abstenciones de 5a en esos mismos casos aplican esa regla al pie de la letra («
 la tensión de fondo de la tarea, y es lo que la muestra independiente (§5.7) debe separar: casos que se resuelven con las
 fuentes frente a casos que solo se resuelven sabiendo.
 
+**E-A.2: el banco completo con 5a.1** (2026-12-13; tope 0,61 €; reservado **0,3780 €**, real ≈ 0,0675 € según los tokens del log;
+código 0, sin parada). Las 24 primeras llamadas llevan la misma `huella_datos` que las de «5a» de la repetición de E-A: se
+compara con datos idénticos. Una sola ejecución por entrada: la diferencia de una entrada es ruido hasta que se repita.
+
+| | V4 | 5a | 5a.1 |
+|---|---|---|---|
+| Entradas acertadas | 24/24 | 22/24 | **23/24** |
+| Pares superados | 12/12 | 10/12 | **11/12** |
+| Llamadas / cortes | 32 / 0 | 29 / 0 | 30 / 0 |
+| Razonamiento, mediana / máx. | 601 / 6 049 | 726 / 2 738 | 450 / 5 797 |
+| Latencia, mediana / máx. | 3,0 s / 23,9 s | 3,4 s / 10,9 s | 3,4 s / 26,8 s |
+
+- **p01b sigue fallando**: 5a.1 propone `catalogo:CE2` y el número 2 donde debía abstenerse. El párrafo nuevo no lo corrige:
+  el modelo razona que `r1` «solo ofrece un listado parcial compatible (1-3)» y se queda con la serie de 30 números, es
+  decir, considera que las dos referencias **sí** se distinguen. La regla habla de atributos indistinguibles; la lista de
+  números es justo lo que el modelo usa para distinguirlas. Queda como regresión abierta de las variantes V5 frente a V4.
+- **p10a se conserva**: el riesgo anotado en §3.2.1 no se materializó; propone `comic_vine:900`, aceptable.
+- **p02b ahora acierta** (en «5a» fallaba): asigna el 38 y dice que «historia complementaria describe el contenido, no una
+  entrega distinta». Es la misma conclusión que V4 y la que la respuesta esperada pendiente de acreditación (§5.2) dejaba
+  abierta. Con una sola ejecución por entrada no se puede atribuir al párrafo nuevo.
+- **No hay ninguna otra regresión** frente a V4 en el banco. Una comprobación automática de años y editoriales citados no
+  encontró afirmaciones fuera de los datos; M1 manual no se ha hecho para esta ejecución.
+
 **Conclusión provisional (no es una decisión).** Ninguna variante supera a V4 en el banco. V5-A reduce de forma clara los
 cortes y la latencia en Vértice sin propuestas erróneas, a costa de abstenerse más. V5-B queda descartada tal como está.
 Hecho el 2026-12-13: «5a.1» (§3.2.1, commit de implementación) y M1. Pendiente: medir si «5a.1» corrige p01b sin
