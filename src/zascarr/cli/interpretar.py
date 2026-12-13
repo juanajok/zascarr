@@ -4,35 +4,92 @@
     zascarr-interpretar --banco banco.json     # nombres sintéticos de un fichero JSON
     zascarr-interpretar --carpeta RUTA         # lista los nombres, sin abrir ningún archivo
 
-No existe `--aplicar`: no vincula, no mueve, no escribe. Lee el catálogo en una transacción de solo
-lectura que termina en `ROLLBACK`. La salida son contadores: ni rutas, ni nombres, ni títulos.
-Especificación: `docs/design/especificacion-BL-INT1.md`.
+No hay opción para aplicar ni deshacer: no vincula, no mueve, no escribe. Lee el catálogo en una transacción de solo
+lectura y de instantánea estable (`REPEATABLE READ`) que termina en `ROLLBACK`. La salida son contadores:
+ni rutas, ni nombres, ni títulos. Especificación: `docs/design/especificacion-BL-INT1.md` y, para la
+fidelidad con el importador, las decisiones por archivo y los errores, `docs/design/especificacion-BL-INT4.md`.
 """
 from __future__ import annotations
 
 import argparse
 import asyncio
+import dataclasses
 import json
 import os
 import sys
+from dataclasses import dataclass, field
 from pathlib import Path
-from types import SimpleNamespace
+from typing import Any
 
+from zascarr.core.cohort import detectar_ordenes_de_lectura
 from zascarr.core.interpretaciones import (
+    K_MAXIMO,
+    TEXTO_CANDIDATA_SIN_NUMERO,
     TEXTO_ENTRADA,
     TEXTO_HUECO,
     TEXTO_PIE,
     TEXTOS,
+    TEXTOS_ABSTENCION,
+    Decisiones,
+    MotivoAbstencion,
+    Tipo,
     V,
+    Veredicto,
+    contraste_agregado,
     evaluar,
     huecos_de_carpeta,
     informe_agregado,
-    interpretar,
+    lectura_de,
 )
+from zascarr.services.decision_interpretacion import MedicionIncompleta, decidir_archivo
+from zascarr.services.importer import parsear_nombre
+
+#: R14: la primera sentencia de la transacción; todos los archivos ven el mismo estado del catálogo.
+SENTENCIA_INSTANTANEA = "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+
+#: Frases de la consola que no salen de `TEXTOS` (BL-INT4 §2.4). Sin vocabulario técnico (A2/U20).
+TEXTOS_CONSOLA = {
+    "comprobados": "Se han comprobado {ok} de {total} archivos.",
+    "catalogo": "Catálogo: {s} series, {i} números, {f} archivos.",
+    "incompleta": ("La medición está INCOMPLETA: se perdió la conexión con el catálogo. "
+                   "Estas cifras no son definitivas."),
+    "formas": "Formas de leer: {g} generadas, {c} conservadas, {s} elegidas.",
+    "consultadas": "Se ha consultado al catálogo con {q} de ellas.",
+    "descartadas": "Descartadas: {e} por empate, {ne} por no ser la mejor y {k} por el límite de {K}.",
+    "varias_formas": "{n} nombres se pueden leer de más de una forma.",
+    "clave_compartida": "{n} nombres comparten título y número con otro de su carpeta.",
+    "senales_propias": "{n} nombres llevan señales propias (anual, especial, formato, volumen…).",
+    "lecturas_propias": "{n} nombres se han leído de una forma distinta a la que usa la importación.",
+    "coinciden": "  {n} dan el mismo resultado con las dos formas.",
+    "serie_distinta": "  {n} llevan a otra serie.",
+    "numero_distinto": "  {n} llevan a la misma serie, pero a otro número.",
+    "solo_piloto": "  {n} solo se resuelven con la forma elegida aquí.",
+    "solo_importador": "  {n} solo se resuelven con la forma de la importación.",
+    "no_comparadas": "  {n} no se han podido comparar.",
+    "contraste_cabecera": "Contraste con lo que hay ahora en la biblioteca. Coincidir no prueba que esté bien.",
+    "asignados": "{n} nombres ya tienen un número asignado.",
+    "asig_coinciden": "  {n} coinciden con la asignación actual.",
+    "asig_otra_serie": "  {n} apuntan a otra serie.",
+    "asig_otro_numero": "  {n} apuntan a la misma serie, pero a otro número.",
+    "asig_sin_destino": "  {n} no tienen destino con esta lectura.",
+    "pendientes": "{n} nombres están pendientes de asignar.",
+    "pend_destino": "  {n} tienen destino con número.",
+    "pend_sin_numero": "  {n} tienen serie candidata, pero falta el número en el catálogo.",
+    "pend_sin_destino": "  {n} siguen sin destino.",
+    "sin_fila": "{n} nombres no están registrados.",
+}
+
+
+class _Parser(argparse.ArgumentParser):
+    def parse_args(self, args=None, namespace=None):
+        ns = super().parse_args(args, namespace)
+        if ns.contrastar and not ns.carpeta:
+            self.error("--contrastar solo se usa con --carpeta")
+        return ns
 
 
 def construir_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(
+    p = _Parser(
         prog="zascarr-interpretar",
         description="Muestra, sin cambiar nada, cómo se podrían leer los nombres de una carpeta.")
     origen = p.add_mutually_exclusive_group(required=True)
@@ -40,16 +97,25 @@ def construir_parser() -> argparse.ArgumentParser:
     origen.add_argument("--carpeta", type=Path, help="carpeta cuyos nombres se leen (sin abrirlos)")
     p.add_argument("--detalle", action="store_true",
                    help="una línea por archivo (ordinal alfabético y veredicto), sin nombres")
+    p.add_argument("--contrastar", action="store_true",
+                   help="con --carpeta: contrasta cada nombre con lo que hay ahora en la biblioteca (solo lectura)")
     return p
 
 
 def lineas_de_detalle(veredictos) -> list[str]:
-    """Una línea por archivo, sin nombre ni ruta: ordinal, veredicto, número leído y serie propuesta."""
+    """Una línea por archivo, sin nombre ni ruta: ordinal, veredicto, número leído, serie propuesta y códigos."""
     lineas = []
     for n, v in enumerate(veredictos, 1):
-        serie = str(v.resultado.series_id)[:8] if v.resultado is not None and v.resultado.series_id else "-"
-        lineas.append(f"{n:>3} {v.veredicto.value} tipo={v.interpretacion.tipo.value} "
-                      f"numero={v.interpretacion.numero or '-'} serie={serie}")
+        serie = str(v.resultado.series_id)[:8] if getattr(v.resultado, "series_id", None) else "-"
+        linea = (f"{n:>3} {v.veredicto.value} tipo={v.interpretacion.tipo.value} "
+                 f"numero={v.interpretacion.numero or '-'} serie={serie}")
+        if v.motivo is not None:
+            linea += f" motivo={v.motivo.value}"
+        if v.formas is not None:
+            linea += f" formas={v.formas.generadas}/{v.formas.conservadas}/{v.formas.consultadas}"
+        if v.coincidencia is not None:
+            linea += f" coincidencia={v.coincidencia}"
+        lineas.append(linea)
     return lineas
 
 
@@ -58,70 +124,169 @@ RESUMENES = {V.EDICION_POR_CONFIRMAR: "La carpeta superior menciona una editoria
 
 
 def lineas_de_resumen(agg: dict[str, int]) -> list[str]:
-    """Una línea por veredicto presente: el recuento y su resumen (por defecto, el texto cortado en el primer «{»)."""
-    return [f"{agg[v.value]:>6}  {RESUMENES.get(v) or TEXTOS[v].split('{')[0].rstrip(' (:')}"
-            for v in V if agg.get(v.value)]
+    """Una línea por veredicto presente y, para la abstención, una por motivo presente (BL-INT4 §2.4)."""
+    lineas = []
+    for v in V:
+        if v in (V.ABSTENCION, V.ERROR_EVALUACION):
+            continue
+        n = agg.get(v.value, 0) - (agg.get("candidata_sin_numero_en_catalogo", 0) if v is V.CANDIDATA else 0)
+        if n:
+            lineas.append(f"{n:>6}  {RESUMENES.get(v) or TEXTOS[v].split('{')[0].rstrip(' (:')}")
+    for motivo in MotivoAbstencion:
+        if agg.get(f"abstencion_{motivo.value}"):
+            lineas.append(f"{agg[f'abstencion_{motivo.value}']:>6}  {TEXTOS_ABSTENCION[motivo]}")
+    if agg.get("candidata_sin_numero_en_catalogo"):
+        lineas.append(f"{agg['candidata_sin_numero_en_catalogo']:>6}  {TEXTO_CANDIDATA_SIN_NUMERO}")
+    if agg.get(V.ERROR_EVALUACION.value):
+        lineas.append(f"{agg[V.ERROR_EVALUACION.value]:>6}  {TEXTOS[V.ERROR_EVALUACION]}")
+    return lineas
+
+
+def lineas_de_formas(agg: dict[str, int]) -> list[str]:
+    t = TEXTOS_CONSOLA
+    lineas = [
+        t["formas"].format(g=agg["formas_generadas"], c=agg["formas_conservadas"], s=agg["formas_seleccionadas"]),
+        t["consultadas"].format(q=agg["formas_consultadas"]),
+        t["descartadas"].format(e=agg["formas_descartadas_por_empate"], ne=agg["formas_no_elegidas"],
+                                k=agg["formas_descartadas_por_limite"], K=K_MAXIMO)]
+    for clave, texto in (("nombres_con_varias_formas", "varias_formas"), ("nombres_con_clave_compartida", "clave_compartida"),
+                         ("nombres_con_senales_propias", "senales_propias"), ("lecturas_propias", "lecturas_propias")):
+        if agg.get(clave):
+            lineas.append(t[texto].format(n=agg[clave]))
+    if agg.get("lecturas_propias"):
+        for clave, texto in (("decisiones_coincidentes", "coinciden"), ("serie_distinta", "serie_distinta"),
+                             ("numero_distinto", "numero_distinto"), ("solo_piloto_resuelve", "solo_piloto"),
+                             ("solo_importador_resuelve", "solo_importador"), ("comparacion_no_posible", "no_comparadas")):
+            if agg.get(clave):
+                lineas.append(t[texto].format(n=agg[clave]))
+    return lineas
+
+
+#: (contador del grupo, texto del grupo, hijos [(contador, texto)]) de R13, en el orden en que se imprimen.
+_GRUPOS_DE_CONTRASTE = (
+    ("vinculados_actuales", "asignados", (("vinculado_reproduce", "asig_coinciden"),
+                                          ("vinculado_contradice_serie", "asig_otra_serie"),
+                                          ("vinculado_contradice_numero", "asig_otro_numero"),
+                                          ("vinculado_sin_resolver", "asig_sin_destino"))),
+    ("pendientes_actuales", "pendientes", (("pendiente_con_destino", "pend_destino"),
+                                           ("pendiente_serie_sin_numero", "pend_sin_numero"),
+                                           ("pendiente_sin_destino", "pend_sin_destino"))),
+    ("sin_fila", "sin_fila", ()),
+)
+
+
+def lineas_de_contraste(c: dict[str, int]) -> list[str]:
+    t = TEXTOS_CONSOLA
+    lineas = [t["contraste_cabecera"]]
+    for clave, texto, hijos in _GRUPOS_DE_CONTRASTE:
+        if c[clave]:
+            lineas.append(t[texto].format(n=c[clave]))
+            lineas += [t[h].format(n=c[k]) for k, h in hijos if c[k]]
+    return lineas
 
 
 def _nombres(args) -> dict[str, list[str]]:
+    """R10: siempre ordenado, por carpeta y por nombre, venga del JSON o del disco."""
     if args.banco:
         filas = json.loads(args.banco.read_text(encoding="utf-8"))
         por: dict[str, list[str]] = {}
         for f in filas:
             por.setdefault(f["carpeta"], []).append(f["nombre"])
-        return por
+        return {c: sorted(ns) for c, ns in sorted(por.items())}
     with os.scandir(args.carpeta) as it:
         return {str(args.carpeta): sorted(e.name for e in it if e.is_file())}
 
 
-async def _ejecutar(args) -> int:
+@dataclass
+class Medicion:
+    veredictos: list[Veredicto] = field(default_factory=list)
+    agg: dict[str, int] = field(default_factory=dict)
+    huecos: list[int] = field(default_factory=list)
+    detalle: list[str] = field(default_factory=list)
+    contraste: dict[str, int] | None = None
+    catalogo: tuple[int, int, int] = (0, 0, 0)
+    incompleta: bool = False
+    sin_comprobar: int = 0
+
+
+async def medir(args) -> Medicion:
     from sqlalchemy import text
 
     from zascarr.core.matcher import SeriesMatcher
     from zascarr.database import async_session_factory
 
     carpetas = _nombres(args)
-    total: list = []
-    huecos: list[int] = []
-    detalle: list[str] = []
+    m = Medicion()
+    vinculos: dict[str, tuple[Any, Any]] = {}
     async with async_session_factory() as db:
-        await db.execute(text("SET TRANSACTION READ ONLY"))
+        await db.execute(text(SENTENCIA_INSTANTANEA))
         matcher = SeriesMatcher(db)
+        m.catalogo = tuple((await db.execute(text(
+            "SELECT (SELECT count(*) FROM series), (SELECT count(*) FROM issues), (SELECT count(*) FROM files)"))).one())
         editoriales = frozenset(r[0] for r in (await db.execute(text("SELECT name FROM publishers"))))
         publishers = {str(r[0]): r[1] for r in (await db.execute(text(
             "SELECT s.id, p.name FROM series s JOIN publishers p ON p.id = s.publisher_id")))}
-        for carpeta_n, (carpeta, nombres) in enumerate(carpetas.items(), 1):
-            cache: dict = {}
-            for n in nombres:  # `decide()` es asíncrono: se precalcula y `evaluar` sigue puro
-                for i in interpretar(n, carpeta=carpeta, editoriales=editoriales)[:1]:
-                    if i.tipo.value == "numerado":
-                        triage = SimpleNamespace(path=Path(carpeta) / n, strong_candidate=False,
-                                                 comic_info=None)
-                        cache[(i.titulo, i.numero)] = await matcher.decide(
-                            triage, extractor=lambda _f, i=i: (i.titulo, i.numero, i.anio))
-            vs = evaluar(nombres, carpeta=carpeta, editoriales=editoriales,
-                         decidir=lambda i, cache=cache: cache[(i.titulo, i.numero)],
-                         publisher_de=lambda sid: publishers.get(str(sid)))
-            total += vs
-            detalle += [f"[{carpeta_n}]"] + lineas_de_detalle(vs) if args.detalle else []
-            huecos += huecos_de_carpeta([v.interpretacion for v in vs])
+        pendientes_de = [len(ns) for ns in carpetas.values()]
+        try:
+            for carpeta_n, (carpeta, nombres) in enumerate(carpetas.items(), 1):
+                pistas = detectar_ordenes_de_lectura(nombres)
+                parseds = {n: parsear_nombre(Path(carpeta) / n, pistas.get(n))[0] for n in nombres}
+                decisiones, coincidencias = Decisiones(), {}
+                for n in nombres:  # `decide()` es asíncrono: se precalcula y `evaluar` sigue puro
+                    i = lectura_de(n, carpeta, editoriales, parseds[n]).elegidas[0]
+                    if i.tipo is Tipo.NUMERADO:
+                        r = await decidir_archivo(db, matcher, Path(carpeta) / n, i, parseds[n])
+                        decisiones.registrar(carpeta, n, i, r.decision)
+                        if r.coincidencia is not None:
+                            coincidencias[n] = r.coincidencia
+                vs = [dataclasses.replace(v, coincidencia=coincidencias.get(v.nombre)) for v in evaluar(
+                    nombres, carpeta=carpeta, editoriales=editoriales, decidir=decisiones.de(carpeta),
+                    publisher_de=lambda sid: publishers.get(str(sid)), parseds=parseds)]
+                m.veredictos += vs
+                if args.detalle:
+                    m.detalle += [f"[{carpeta_n}]"] + lineas_de_detalle(vs)
+                m.huecos += huecos_de_carpeta([v.interpretacion for v in vs])
+                pendientes_de[carpeta_n - 1] = 0
+                if args.contrastar:
+                    rutas = {str(Path(carpeta) / n): n for n in nombres}
+                    filas = await db.execute(text(
+                        "SELECT f.file_path, i.series_id, f.issue_id FROM files f "
+                        "LEFT JOIN issues i ON i.id = f.issue_id WHERE f.file_path = ANY(:rutas)"), {"rutas": list(rutas)})
+                    for ruta, serie, issue in filas:
+                        vinculos[rutas[ruta]] = (serie, issue)
+        except MedicionIncompleta:
+            m.incompleta = True
+            m.sin_comprobar = sum(pendientes_de)
         await db.rollback()
+    m.agg = informe_agregado(m.veredictos, m.sin_comprobar)
+    if args.contrastar:
+        m.contraste = contraste_agregado(m.veredictos, vinculos)
+    return m
+
+
+def imprimir(m: Medicion) -> None:
+    t, agg = TEXTOS_CONSOLA, m.agg
     print(TEXTO_ENTRADA)
-    agg = informe_agregado(total)
     print(f"{agg['total']} nombres leídos.")
-    for linea in lineas_de_resumen(agg):
+    print(t["comprobados"].format(ok=agg["archivos_evaluados"], total=agg["total"]))
+    if m.incompleta:
+        print(t["incompleta"])
+    print(t["catalogo"].format(s=m.catalogo[0], i=m.catalogo[1], f=m.catalogo[2]))
+    for linea in [*lineas_de_resumen(agg), *lineas_de_formas(agg), *m.detalle]:
         print(linea)
-    for linea in detalle:
-        print(linea)
-    for n in huecos:
+    if m.contraste is not None:
+        for linea in lineas_de_contraste(m.contraste):
+            print(linea)
+    for n in m.huecos:
         print(TEXTO_HUECO.format(n=n))
     print(TEXTO_PIE)
-    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     args = construir_parser().parse_args(argv)
-    return asyncio.run(_ejecutar(args))
+    m = asyncio.run(medir(args))
+    imprimir(m)
+    return 2 if m.incompleta else 0
 
 
 if __name__ == "__main__":

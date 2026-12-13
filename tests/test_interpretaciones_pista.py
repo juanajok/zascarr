@@ -26,7 +26,7 @@ SERIE, ISSUE = UUID(int=1), UUID(int=2)
 SUPERIOR = "Raiz (Panini)/Titulo Ficticio"
 
 
-def directo(_i):
+def directo(_n, _i):
     return MatchResult(MatchStatus.DIRECT, SERIE, ISSUE, 1.0)
 
 

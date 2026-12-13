@@ -78,7 +78,7 @@ def test_editorial_fragmento_guarda_nombre_canonico():  # C9
 
 def _ev(carpeta, publisher):
     return evaluar(["Titulo Ficticio 03.cbz"], carpeta=carpeta,
-                   decidir=lambda _i: MatchResult(MatchStatus.DIRECT, SERIE, ISSUE, 1.0),
+                   decidir=lambda _n, _i: MatchResult(MatchStatus.DIRECT, SERIE, ISSUE, 1.0),
                    publisher_de=lambda _sid: publisher, editoriales=CAT)[0]
 
 

@@ -19,11 +19,11 @@ from zascarr.core.matcher import MatchResult, MatchStatus
 SERIE, ISSUE = uuid4(), uuid4()
 
 
-def directo(_i):
+def directo(_n, _i):
     return MatchResult(MatchStatus.DIRECT, SERIE, ISSUE, 1.0)
 
 
-def abstiene(_i):
+def abstiene(_n, _i):
     return MatchResult(MatchStatus.UNSORTED, notes=["empate ambiguo"])
 
 
@@ -64,7 +64,7 @@ def test_edicion_con_serie_propia_sigue_candidata():  # C5
 def test_recopilatorio_no_se_ofrece_como_numero_suelto():  # C8
     llamadas = []
     r = ev(["Obra Inventada Volumen 1 (01-07).cbz"],
-           decidir=lambda i: llamadas.append(i) or directo(i))
+           decidir=lambda n, i: llamadas.append(i) or directo(n, i))
     assert r[0].veredicto is V.RECOPILATORIO
     assert r[0].ofrece == "publicacion_sin_numero" and r[0].destino is None
     assert llamadas == []
@@ -75,7 +75,7 @@ def test_recopilatorio_no_se_ofrece_como_numero_suelto():  # C8
 ])
 def test_caso_base_identico_a_decide_actual(nombre, esperado):  # C13
     visto = []
-    r = ev([nombre], decidir=lambda i: visto.append(i) or directo(i))
+    r = ev([nombre], decidir=lambda n, i: visto.append(i) or directo(n, i))
     assert r[0].veredicto is esperado and len(visto) == 1
     assert r[0].resultado.series_id == SERIE and r[0].resultado.issue_id == ISSUE
     ab = ev([nombre], decidir=abstiene)

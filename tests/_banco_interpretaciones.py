@@ -75,7 +75,7 @@ def catalogo_parcial(banco: list[dict], fraccion: float, semilla: int) -> dict[s
 
 
 def decidir_con(catalogo: dict[str, dict]):
-    def decidir(interp):
+    def decidir(_nombre, interp):
         s = catalogo.get(interp.titulo)
         if s is None:
             return MatchResult(MatchStatus.UNSORTED, notes=["sin candidato"])
@@ -150,7 +150,7 @@ def medir_editorial(banco: list[dict]) -> dict:
     for f in banco:
         titulo_id = uuid5(NAMESPACE_URL, f["titulo"])
         [v] = evaluar([f["nombre"]], carpeta=f["carpeta"],
-                      decidir=lambda i, tid=titulo_id: MatchResult(
+                      decidir=lambda _n, i, tid=titulo_id: MatchResult(
                           MatchStatus.DIRECT, tid, uuid5(tid, i.numero or ""), 1.0),
                       publisher_de=lambda sid, p=f["publisher"]: p,
                       editoriales=CATALOGO_EDITORIALES)
@@ -203,7 +203,7 @@ def medir_pista(banco: list[dict]) -> dict:
     for (carpeta, titulo), filas in por_carpeta.items():
         tid = uuid5(NAMESPACE_URL, titulo)
         vs = evaluar([f["nombre"] for f in filas], carpeta=carpeta,
-                     decidir=lambda i, tid=tid: MatchResult(
+                     decidir=lambda _n, i, tid=tid: MatchResult(
                          MatchStatus.DIRECT, tid, uuid5(tid, i.numero or ""), 1.0),
                      publisher_de=lambda sid, p=filas[0]["publisher"]: p,
                      editoriales=CATALOGO_EDITORIALES)
