@@ -594,7 +594,7 @@ una PR aparte, con el dictamen de SecOps sobre su SHA.
 
 ### 5.5 Resultados de las mediciones (2026-12-12 y 2026-12-13)
 
-Datos locales (`/home/juanjo/zascarr-g0b/ia07/`, permisos 600); nada de ello va al repositorio. Producción sigue en «4».
+Datos locales (`~/zascarr-g0b/ia07/`, permisos 600); nada de ello va al repositorio. Producción sigue en «4».
 
 **E-A, 1.ª ejecución** (banco sin corregir: 8 de 24 entradas las resolvía el motor sin modelo, §7.1). Reservado 0,7694 €,
 real ≈ 0,13 €. V4 21/24 entradas y 10/12 pares; V5-A 21/24 y 9/12; V5-B 19/24 y 8/12. No es comparable con la siguiente.
@@ -843,7 +843,7 @@ Ambos merecen su propia historia; el banco ya no depende de ellos.
   sistema, que es genérico (P7).
 - Producción sigue con «4» hasta una decisión expresa (P5); las variantes solo las pide la herramienta de medición.
 - El banco sintético no contiene datos de la biblioteca. Las anotaciones de E-A/E-B/E-C, los expedientes y las
-  salidas de las llamadas reales se quedan en local (`/home/juanjo/zascarr-g0b/`, permisos 600), como en G0-b.
+  salidas de las llamadas reales se quedan en local (`~/zascarr-g0b/`, permisos 600), como en G0-b.
 - El contenido de las fichas sigue tratándose como información de terceros no fiable (la misma defensa que en «4»).
 - Ninguna ejecución del §5 sin autorización del PO con importe; Pi en solo lectura salvo el contenedor temporal
   `/tmp/g0b3`, que se borra al terminar.

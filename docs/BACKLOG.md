@@ -2496,6 +2496,7 @@ La épica #1297 se sigue en el Project; aquí solo lo decidido al cerrar BL-IA07
 - **Hipótesis de rescate ante `salida_cortada` — baja prioridad.** Evidencia desfavorable en E-B: de los siete cortes de V4,
   5a.1 acertó 0, erró 1, se abstuvo 5 y volvió a cortarse 1; la simulación retrospectiva sube los errores de 1 a 2 y las
   llamadas de 23 a 35.
+- **Endurecimiento independiente — ficheros sensibles con 0600 desde la creación.** Hoy `banco_ia07.py` y `eb_ia07.py` hacen `os.chmod(…, 0o600)` tras escribir (queda un intervalo); `g0b.py` no lo hace. Crearlos directamente con `os.open(…, 0o600)`, incluidos G0-b, BL-IA07 y los CSV. Sin relación con el prompt.
 - **BL-IA08 — Calidad y procedencia de las evidencias del agente (propuesta).** `docs/design/propuesta-BL-IA08.md`.
   Depende de BL-INT6/7, de una enmienda del ADR 0032 y del dictamen de SecOps. Sin especificación aprobada todavía.
 
