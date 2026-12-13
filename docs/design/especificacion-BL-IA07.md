@@ -14,7 +14,7 @@ BL-IA06 (2026-12-12).
   **Es la medición de V3, no de V4.**
 - **BL-IA06 (prompt «4», regla de numeración).** Fusionada y desplegada el 2026-12-12 (PR #1504, merge `967f4ffb`).
   **No existe una ejecución completa de V4 sobre los 20 casos**: por eso E-B la incluye (§5).
-- **E1 (3 entradas de Vértice repetidas 3 veces, 0,0951 €, prompt «4»).** 4 propuestas y **5 cortes** de 9 ejecuciones. Todos los
+- **E1 (3 entradas de Vértice repetidas 3 veces, 0,0951 €, prompt «4»).** 3 propuestas y **6 cortes** de 9 ejecuciones (el 2026-12-13 se corrigió el recuento: la versión aprobada decía 4 y 5, y el log de E1 da 3 y 6). Todos los
   cortes tienen `motivo_fin=length`, `tokens_razonamiento=8000` y `caracteres_contenido=0`: el modelo agota el
   presupuesto de salida **razonando** y no llega a escribir la respuesta. Las que terminan razonaron entre 4 200 y
   7 800 tokens. La latencia (16–32 s) no es el límite (plazo de 45 s).
@@ -27,7 +27,7 @@ Evidencia disponible por versión:
 | Versión | Evidencia |
 |---|---|
 | V3 | G0-b, 20 casos: 15 aciertos y 2 errores (0,2695 € reservados) |
-| V4 | E1: 9 ejecuciones de Vértice, 5 cortes |
+| V4 | E1: 9 ejecuciones de Vértice, 6 cortes |
 | V5-A | Pendiente |
 | V5-B | Pendiente |
 
@@ -388,7 +388,7 @@ autorización (P8). Para E-B y E-C la cifra sigue siendo la del mayor cuerpo obs
 | | Qué | Ejecuciones | Reserva esperada | **Reserva máxima autorizable** |
 |---|---|---|---|---|
 | **E-A** (repetición con el banco corregido; la 1.ª ejecución, del 2026-12-12, costó 0,7694 € reservados y ≈ 0,13 € reales) | Banco sintético con V4, V5-A y V5-B, 1 repetición, **todas las entradas pasan por el modelo** (tarifa de la Pi: 0,30 € entrada y 1,20 € salida por millón de tokens) | 24 × 3 = 72 | ≈ 1,15 € (1 llamada: 0,8346 €; V4 0,2741, V5-A 0,2984, V5-B 0,2621; ×1,375 llamadas por ejecución, la media observada) | **1,71 €** (2 llamadas por entrada y hasta 1 500 bytes más en la segunda: 1,7016 €) |
-| **E-C** (decidida tras la repetición de E-A del 2026-12-12: solo V5-A; V5-B se corrige antes) | 3 entradas de Vértice × 3 repeticiones con V5-A (V4 ya medido en E1: 5 cortes de 9) | 9 × 2 = 18 | ≈ 0,13 € (≈ 10 llamadas de 0,0129 €; en E1 hubo 10 llamadas para 9 ejecuciones) | **0,24 €** (2 llamadas por ejecución y hasta 1 500 bytes más en la segunda: 0,2363 €) |
+| **E-C** (decidida tras la repetición de E-A del 2026-12-12: solo V5-A; V5-B se corrige antes) | 3 entradas de Vértice × 3 repeticiones con V5-A (V4 ya medido en E1: 6 cortes de 9) | 9 × 2 = 18 | ≈ 0,13 € (≈ 10 llamadas de 0,0129 €; en E1 hubo 10 llamadas para 9 ejecuciones) | **0,24 €** (2 llamadas por ejecución y hasta 1 500 bytes más en la segunda: 0,2363 €) |
 | **E-B** | 20 casos de desarrollo con **V4**, V5-A y V5-B (no es muestra independiente) | 20 × 3 = 60 | ≈ 0,85 € (≈ 69 llamadas) | **1,50 €** (120 llamadas) |
 
 «Esperada» es la media observada (1,15 llamadas por caso); «máxima» es el techo teórico. El importe que el PO autoriza
@@ -404,7 +404,7 @@ corte deja casos completos para todas.
 
 Todos, sobre los mismos datos y los mismos parámetros (§3.1):
 
-1. **Cortes** en E-C: menos que 5 de 9.
+1. **Cortes** en E-C: menos que los de V4 sobre las mismas entradas (6 de 9 en E1; el «5 de 9» aprobado era un error de recuento, no un cambio de criterio; lo confirma el PO).
 2. **Aciertos** en E-B: no pierde ningún acierto de V4 sobre esos mismos casos y no añade errores.
 3. **Banco** en E-A: acierta más pares que V4 y ninguno de los esenciales (D1, AXIS, evento).
 4. **Razonamiento y latencia:** mediana de tokens de razonamiento menor o igual que la de V4; se informan además
@@ -420,6 +420,51 @@ una PR aparte, con el dictamen de SecOps sobre su SHA.
 - **M1.** Explicaciones con afirmaciones que los datos no respaldan: las anota la persona o el subagente sobre cada
   propuesta de E-A y E-B, en un CSV local (como las anotaciones de G0-b; no entra en el repositorio).
 - **M2.** Consultas que aportan información nueva: se anotan igual, comparando con `consultas_hechas`.
+
+### 5.5 Resultados de las mediciones (2026-12-12 y 2026-12-13)
+
+Datos locales (`/home/juanjo/zascarr-g0b/ia07/`, permisos 600); nada de ello va al repositorio. Producción sigue en «4».
+
+**E-A, 1.ª ejecución** (banco sin corregir: 8 de 24 entradas las resolvía el motor sin modelo, §7.1). Reservado 0,7694 €,
+real ≈ 0,13 €. V4 21/24 entradas y 10/12 pares; V5-A 21/24 y 9/12; V5-B 19/24 y 8/12. No es comparable con la siguiente.
+
+**E-A, repetición con el banco corregido** (24 entradas, todas pasan por el modelo). Reservado 1,0514 € de 1,71 €; real
+≈ 0,155 € (tokens del log).
+
+| | V4 | V5-A | V5-B |
+|---|---|---|---|
+| Entradas acertadas | 24/24 | 22/24 | 19/24 |
+| Pares superados | 12/12 | 10/12 | 8/12 |
+| Cortes | 0 | 0 | 0 |
+| Razonamiento, mediana / máx. | 601 / 6 049 | 726 / 2 738 | 510 / 4 044 |
+| Latencia, mediana / máx. | 3,0 s / 23,9 s | 3,4 s / 10,9 s | 2,5 s / 16,1 s |
+
+Fallos de V5-A: p01b (propone una edición donde debía abstenerse: dos fichas idénticas) y p02b (no asigna el 38 porque el
+nombre dice «historia complementaria»; la respuesta esperada es discutible). Fallos de V5-B: p02a, p02b, p03b (no propone
+el original de una traducción acreditada, D1), p06a y p08b (añade un número en `elegir_edicion`, que no lo pide).
+La anotación M1 de las explicaciones **no está hecha**; el CSV (`explicaciones-ea2.csv`) queda con `respaldada` vacía.
+
+**E-C** (V5-A, 3 entradas de Vértice × 3, tope 0,24 €). Se interrumpió una ejecución por una pérdida de conexión ssh y
+una de las nueve quedó sin resultado registrado; no se guardó la edición propuesta, por lo que las dos propuestas no son
+verificables. Cortes 3 de 8 registradas; abstenciones 3; propuestas 2. Gasto real ≈ 0,10 €.
+
+**E-C2** (V4 y V5-A, 3 entradas × 3, guardando edición, explicación y fichas vistas; tope 0,46 €; reservado 0,3133 €,
+libro 0,1957 €). La edición esperada (`tebeosfera:patrulla-x_1976_vertice`) estaba entre las fichas vistas en las 18.
+
+| | V4 | V5-A |
+|---|---|---|
+| Cortes | 7 de 9 | 2 de 9 |
+| Propuestas correctas / erróneas | 2 / 0 | 3 / 0 |
+| Abstenciones | 0 | 4 |
+| Razonamiento, mediana | 8 000 | 4 905 |
+| Latencia, mediana / máx. | 31,3 s / 33,0 s | 20,0 s / 33,3 s |
+
+Sumando E-C y E-C2, V5-A cortó 5 de 18 y V4 (E1 y E-C2) 13 de 18. Las cuatro abstenciones de V5-A son fallos defendibles:
+la ficha esperada no dice «Vértice» como editorial y la respuesta esperada se apoya en conocimiento externo.
+
+**Conclusión provisional (no es una decisión).** Ninguna variante supera a V4 en el banco. V5-A reduce de forma clara los
+cortes y la latencia en Vértice sin propuestas erróneas, a costa de abstenerse más. V5-B queda descartada tal como está.
+Pendiente: corregir la regresión p01b de V5-A y anotar M1 antes de E-B; E-B sigue sin autorizar.
 
 ## 6. Decisiones del PO (2026-12-12)
 
