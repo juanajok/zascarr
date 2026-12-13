@@ -167,7 +167,9 @@ async def test_p35_la_llamada_que_no_cabe_se_rechaza_antes_de_consumirla(eb):
     llamadas_completas = len(crear.proveedor.cuerpos)
     assert llamadas_completas >= 2 and una > 0
 
-    tope = una + una / 2                       # cabe la primera ejecución, no la segunda
+    # Cabe la reserva de la primera ejecución (V4); tras ajustar queda solo el gasto real, y la reserva de la
+    # segunda (5a.1, un mensaje de sistema más largo) ya no cabe en lo que queda del tope.
+    tope = una
     r2, crear2, _ = await _correr(eb, _fotos("Uno"), tope=str(tope))
     assert r2["incompleto"] is True and r2["parada"] == "tope_ejecucion"
     assert Decimal(r2["gasto"]) <= tope

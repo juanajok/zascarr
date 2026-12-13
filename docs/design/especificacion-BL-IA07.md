@@ -495,8 +495,15 @@ que se anota después de ejecutar y se reintroduce con `--anotadas`):
 
 Antes de anotar M1, los aciertos salen como `acierto_sin_anotar` y las abstenciones del modelo como `abstencion_sin_anotar`;
 una abstención anotada `parcial` o `no` sale como `abstencion_no_justificada` (fuera de la tabla del PO, informada aparte
-para que no se pierda). Una edición anotada «indeterminable» no puntúa como acierto ni como error en la parte histórica,
-igual que en G0-b.
+para que no se pierda). Las métricas históricas siguen a `g0b.medidas` tal cual: una propuesta sobre un caso anotado
+«indeterminable» cuenta como error mientras no haya acta de revisión ciega que la confirme. El desglose de seis resultados la
+saca aparte como `sin_clasificar_indeterminable`.
+
+**Órdenes del ejecutor** (`scripts/medicion/eb_ia07.py`): `ejecutar` (`--expediente`, `--anotacion`, `--prompts 4,5a.1`,
+`--recorte-como 5a.1`, `--tope-eur` obligatorio, `--salida`, `--explicaciones`; códigos 64 sin tope o con versiones
+desconocidas, 69 IA apagada, 75 medición incompleta) e `informe` (`--resultado`, `--anotacion`, `--anotadas`, `--salida`), que
+puntúa un resultado ya guardado y puede repetirse al llegar M1. El resultado guarda `gasto` (suma de reservas de las
+ejecuciones completas) y `gasto_real` (lo apuntado tras ajustar), por separado.
 
 **Criterio de E-B.** El de §5.3, punto 2: 5a.1 no pierde ningún acierto de V4 sobre esos casos y no añade errores (una
 propuesta equivocada donde V4 acertaba o se abstenía). Cualquier regresión se informa caso a caso y decide el PO.
