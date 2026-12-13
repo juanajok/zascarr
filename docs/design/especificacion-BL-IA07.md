@@ -56,6 +56,7 @@ sesgo más probable.
 | C7 | Mantener el contrato de entrada y de salida vigente (ADR 0032 §3.2, formas JSON y motivos de BL-IA03) | No |
 | C8 | Poder comparar **V4, V5-A y V5-B** sobre los mismos datos, modelo, presupuesto y límites | No |
 | C9 | Medir además explicaciones sin respaldo, consultas que aportan información nueva, tokens de razonamiento, latencia y coste por acierto | No |
+| C10 | Variante «5a.1»: «5a» más un párrafo para dos referencias indistinguibles (§3.2.1); solo medición, sin tocar producción |
 
 **Fuera de alcance** (cada punto, historia aparte):
 
@@ -211,6 +212,29 @@ construidas con material de varias ediciones; el bloque SALIDA sale de aquí y e
 tamaño de las consultas pasan a la SALIDA común; se añade «El volumen y el año pueden proceder de la carpeta y no del
 nombre» (verificado en §1.2) y la regla «Explica únicamente lo que los datos permiten afirmar…» (Trials of X).
 
+### 3.2.1 Variante «5a.1» — corrección mínima de «5a» (PO, 2026-12-13)
+
+Motivo: en el banco repetido de E-A, «5a» propuso una edición en p01b, donde dos referencias del catálogo con el mismo título,
+editorial y año no se podían distinguir y los datos no acreditaban que fueran la misma edición. El texto de «5a» ya decía
+«Comprueba su equivalencia mediante los atributos disponibles», pero no prohibía elegir una de dos.
+
+«5a.1» es **«5a» con un único párrafo más**, colocado inmediatamente después del párrafo que termina en «Trata las
+contradicciones relevantes entre fuentes como incertidumbre mientras no puedas resolverlas.» (sección «IDENTIFICACIÓN DE LA
+EDICIÓN»), separado por una línea en blanco:
+
+```text
+Cuando dos referencias distintas presenten atributos bibliográficos indistinguibles y los datos recibidos no acrediten que representan la misma edición, abstente de elegir arbitrariamente entre ellas.
+```
+
+- La SALIDA común, el resto de «5a» y las demás variantes **no cambian**. «5a» queda byte a byte como estaba: las mediciones
+  anteriores siguen siendo reproducibles, y el identificador «5a.1» distingue sin ambigüedad lo medido con una y con otra.
+- Solo se pide por la herramienta de medición (`--prompt 5a.1`, `--recorte-como 5a.1`, `--prompts` del banco); `VERSION_PROMPT`
+  de producción sigue en «4».
+- **Riesgo conocido:** el banco tiene el caso contrario, p10a, donde dos fichas de fuentes distintas (`gcd:600` y
+  `comic_vine:900`) describen la misma edición y se acepta cualquiera de las dos. La regla nueva depende de que «los datos
+  no acrediten» la equivalencia; puede hacer que «5a.1» se abstenga en p10a. No se corrige por adelantado: se mide.
+  Si lo hace, es una regresión que se informa, no un cambio de la respuesta esperada.
+
 ### 3.3 Variante «5b» — compacta y especializada por tarea (C6)
 
 Misma filosofía, menos texto, para comprobar si una instrucción más corta reduce los **tokens de razonamiento** y los
@@ -315,6 +339,12 @@ Una por criterio. Son pruebas del contrato, sin proveedor: lo que dice el modelo
 | P23 | Con el motor real y fuentes simuladas, **toda entrada del banco hace al menos una llamada al modelo**: ninguna la resuelve el motor local | C8 |
 | P24 | El resultado de cada entrada y variante guarda `edicion`, `numero`, `explicacion` y `consultas_modelo`, sin identificadores de la biblioteca | C9 |
 | P25 | `filas_explicaciones` da una fila por entrada y variante con las columnas de §5.1 y `respaldada` vacía; la orden acepta `--explicaciones` | C9 |
+| P26 | `VERSIONES_PROMPT` contiene «5a.1»; el mensaje de sistema de «5a» es byte a byte el medido en E-A (huella SHA-256 fijada en la prueba) | C10 |
+| P27 | El mensaje de sistema de «5a.1» es el de «5a» con exactamente el párrafo de §3.2.1 insertado tras «…mientras no puedas resolverlas.» y nada más cambiado, para las tres tareas | C10 |
+| P28 | El párrafo nuevo aparece una sola vez en «5a.1» y en ninguna de «4», «5a» y «5b» | C10 |
+| P29 | `construir_mensaje` acepta «5a.1» como versión y como `version_recorte`; con `version_recorte="5a.1"` las variantes «5a» y «5a.1» envían los mismos `datos` (misma `huella_datos`) | C10 |
+| P30 | `g0b.py evaluar` y la orden del banco aceptan `5a.1` y rechazan cualquier otra versión; el expediente guarda la versión usada | C10 |
+| P31 | La longitud del mensaje de sistema de «5a.1» es la de «5a» más la del párrafo y el salto de línea (la reserva de coste lo refleja, como P8) | C10 |
 
 ## 5. Experimentos (no son pruebas automáticas; cada uno requiere autorización individual del PO y del importe)
 
@@ -379,6 +409,11 @@ entrada: `caso`, `tarea`, `nombre`, `titulo`, `numero`, `anio`, `volumen`, `cata
   que rellena una persona o un subagente.
 - Códigos de salida como `g0b.py`: 64 sin tope, 69 con la IA apagada, 75 al parar por tope.
 
+**Nota sobre p02b (PO, 2026-12-13).** La respuesta esperada de p02b («38 (historia complementaria)» → asignar el 38) queda
+**pendiente de acreditación semántica**: una historia complementaria puede pertenecer al contenido del número 38 sin ser un
+ejemplar completo de ese número, que es justo la cuestión que se investiga con X-Men. No se modifica el prompt por este
+caso ni se reinterpreta el resultado de E-A: V5-A y V5-B no asignaron el número y V4 sí; se informa tal cual.
+
 ### 5.2 Presupuesto y tope (corrección 3 del PO)
 
 Cada llamada reserva entre **0,0108 y 0,0135 €** en el banco (con los 8 000 tokens de salida y la tarifa de la Pi); el
@@ -406,11 +441,21 @@ Todos, sobre los mismos datos y los mismos parámetros (§3.1):
 
 1. **Cortes** en E-C: menos que los de V4 sobre las mismas entradas (6 de 9 en E1; el «5 de 9» aprobado era un error de recuento, no un cambio de criterio; lo confirma el PO).
 2. **Aciertos** en E-B: no pierde ningún acierto de V4 sobre esos mismos casos y no añade errores.
-3. **Banco** en E-A: acierta más pares que V4 y ninguno de los esenciales (D1, AXIS, evento).
+3. **Banco** en E-A: acierta más pares que V4 y ninguno de los esenciales (D1, AXIS, evento). **Sustituido por la enmienda 5.3.1.**
 4. **Razonamiento y latencia:** mediana de tokens de razonamiento menor o igual que la de V4; se informan además
    mediana, máximo y nº de ejecuciones por encima de 40 s y las que agotan el plazo (no hay umbral automático: lo
    decide el PO).
 5. **Explicaciones sin respaldo (M1):** una variante candidata a producción mantiene o reduce su número respecto a V4.
+
+#### 5.3.1 Enmienda del criterio 3 (PO, 2026-12-13, posterior a E-A)
+
+El criterio 3 era imposible de cumplir: V4 ya supera los 12 pares del banco, y ninguna variante puede acertar más. Para las
+evaluaciones futuras se sustituye por:
+
+> La variante candidata debe igualar o superar los aciertos de V4 en el banco acreditado, conservar todos los casos
+> esenciales (D1, AXIS, evento) y aportar una mejora medible en los casos difíciles, los cortes o el coste operativo.
+
+Las mediciones ya hechas (E-A, E-C, E-C2) conservan sus resultados originales; no se reinterpretan con el criterio nuevo.
 
 Si ninguna variante cumple, no se cambia nada y se informa. Si una cumple, se propone **cambiar `VERSION_PROMPT`** en
 una PR aparte, con el dictamen de SecOps sobre su SHA.
@@ -459,7 +504,9 @@ libro 0,1957 €). La edición esperada (`tebeosfera:patrulla-x_1976_vertice`) e
 | Razonamiento, mediana | 8 000 | 4 905 |
 | Latencia, mediana / máx. | 31,3 s / 33,0 s | 20,0 s / 33,3 s |
 
-Sumando E-C y E-C2, V5-A cortó 5 de 18 y V4 (E1 y E-C2) 13 de 18. Las cuatro abstenciones de V5-A son fallos defendibles:
+La comparación principal es **E-C2** (mismo protocolo para las dos variantes, propuestas conservadas): V4 7 cortes de 9 y V5-A 2 de 9. Como dato
+complementario, sumando E-C, V5-A cortó **5 de 17** ejecuciones con resultado registrado (hay además una ejecución de E-C sin
+resultado, de la que solo se sabe que no terminó en corte) y V4 (E1 y E-C2) 13 de 18; el denominador de V5-A no es 18. Las cuatro abstenciones de V5-A son fallos defendibles:
 la ficha esperada no dice «Vértice» como editorial y la respuesta esperada se apoya en conocimiento externo.
 
 **Conclusión provisional (no es una decisión).** Ninguna variante supera a V4 en el banco. V5-A reduce de forma clara los
