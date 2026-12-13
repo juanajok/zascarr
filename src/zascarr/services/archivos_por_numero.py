@@ -40,6 +40,7 @@ class ArchivoDeNumero:
     #: #233/BL-R4: discrepancias `pendientes` de la relación actual de este archivo (D4). Lista de
     #: dicts tal cual se guardan en `metadata_`; la web decide cómo mostrarlos.
     discrepancias: list[dict] = field(default_factory=list)
+    puede_deshacer_conversion: bool = False
 
 
 @dataclass
@@ -78,6 +79,10 @@ async def archivos_por_numero(db: AsyncSession, series_id: UUID) -> list[NumeroC
         visibles: list[dict] = []
         if es_protegida(estado_de_relacion(archivo, issue)):
             visibles = pendientes(f.metadata_, relacion_actual(archivo, issue))
+        meta = f.metadata_ if isinstance(f.metadata_, dict) else {}
+        conversion = meta.get("conversion")
+        puede_deshacer = (f.file_format.value == "cbz" and isinstance(conversion, dict)
+                          and conversion.get("estado") == "convertida")
         n = por_numero.setdefault(
             str(f.issue_id),
             NumeroConArchivos(str(f.issue_id), f.issue_number or "(sin número)",
@@ -85,7 +90,8 @@ async def archivos_por_numero(db: AsyncSession, series_id: UUID) -> list[NumeroC
         orden.setdefault(str(f.issue_id), (f.sort_order is None, f.sort_order or 0.0, natural_key(f.issue_number or "")))
         n.archivos.append(ArchivoDeNumero(
             id=str(f.id), nombre=f.file_name, formato=f.file_format.value, falta_en_disco=bool(f.is_missing),
-            bloqueo=bloqueo, formato_publicacion=f.format.value, discrepancias=visibles))
+            bloqueo=bloqueo, formato_publicacion=f.format.value, discrepancias=visibles,
+            puede_deshacer_conversion=puede_deshacer))
     for numero in por_numero.values():
         claves = {c for a in numero.archivos if (c := clave_de_coleccion(a.nombre))}
         numero.mezcla = len(claves) > 1
