@@ -1152,9 +1152,9 @@ def _analizador():
     e.add_argument("--estrategia", required=True, choices=ESTRATEGIAS)
     e.add_argument("--salida")
     e.add_argument("--tope-eur", help="gasto máximo de esta ejecución (obligatorio con el agente)")
-    e.add_argument("--prompt", default="4", choices=("4", "5a", "5b"),
+    e.add_argument("--prompt", default="4", choices=("4", "5a", "5a.1", "5b"),
                    help="versión del mensaje de sistema del agente (BL-IA07); la de producción es la 4")
-    e.add_argument("--recorte-como", choices=("4", "5a", "5b"),
+    e.add_argument("--recorte-como", choices=("4", "5a", "5a.1", "5b"),
                    help="versión cuyo mensaje de sistema fija el recorte (comparación controlada)")
     return p
 

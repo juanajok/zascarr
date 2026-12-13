@@ -17,7 +17,8 @@ from tests.test_ia_prompts_ia07 import (
     _construir_v,
     _sistema,
 )
-from zascarr.services import ia_coste, ia_mensaje as m
+from zascarr.services import ia_coste
+from zascarr.services import ia_mensaje as m
 
 REGLA = _bloques(SPEC7.split("### 3.2.1", 1)[1].split("### 3.3", 1)[0])[0]
 ANCLA = "Trata las contradicciones relevantes entre fuentes como incertidumbre mientras no puedas resolverlas."

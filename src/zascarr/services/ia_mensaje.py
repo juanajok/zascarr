@@ -35,8 +35,8 @@ _RESULTADOS = (0, 50)
 _RESTANTES = (0, 6)
 
 VERSION_PROMPT = "4"
-#: BL-IA07: «4» es la de producción; «5a» y «5b» solo las pide la herramienta de medición.
-VERSIONES_PROMPT: tuple[str, ...] = ("4", "5a", "5b")
+#: BL-IA07: «4» es la de producción; «5a», «5a.1» y «5b» solo las pide la herramienta de medición.
+VERSIONES_PROMPT: tuple[str, ...] = ("4", "5a", "5a.1", "5b")
 # El texto es el de BL-IA06 §3.1; una prueba exige que coincidan.
 PROMPT_SISTEMA = """\
 Ayudas a identificar la edición de publicación a la que corresponde un archivo de tebeo. Cuando datos.tarea sea «identificar_numero», identifica también la entrega dentro de esa edición.
@@ -258,7 +258,7 @@ def _consulta(c: ConsultaHecha, valores: frozenset[str]) -> dict[str, Any] | Non
 # ── Cuerpo y recorte ────────────────────────────────────────────────────────────────────────────
 
 def prompt_sistema(version: str, tarea: str) -> str:
-    """BL-IA07: el mensaje de sistema de una versión («4», «5a» o «5b») para una tarea.
+    """BL-IA07: el mensaje de sistema de una versión («4», «5a», «5a.1» o «5b») para una tarea.
 
     Una versión o una tarea desconocida es un error de programación: no cae a otra."""
     if version not in VERSIONES_PROMPT:
@@ -269,6 +269,8 @@ def prompt_sistema(version: str, tarea: str) -> str:
         return PROMPT_SISTEMA
     if version == "5a":
         return ia_prompts.CINCO_A + "\n\n" + ia_prompts.SALIDA
+    if version == "5a.1":
+        return ia_prompts.CINCO_A1 + "\n\n" + ia_prompts.SALIDA
     return ia_prompts.COMUN_5B + "\n\n" + ia_prompts.TAREA_5B[tarea] + "\n\n" + ia_prompts.SALIDA
 
 

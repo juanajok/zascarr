@@ -108,3 +108,12 @@ TAREA_5B: dict[str, str] = {
     "encontrar_edicion": """Pregunta: ¿qué edición publicada explica las evidencias del archivo? Conocer la obra no es conocer la edición buscada. Propón solo una referencia r<n> que represente esa edición; si no la hay, consulta o abstente. Devuelve numero=null.""",
     "identificar_numero": """Pregunta: ¿qué entrega concreta es este archivo? Devuelve un número solo si la edición está suficientemente identificada, el nombre del archivo lo respalda como entrega y los números del catálogo confirman que existe en esa edición. Conserva letras, decimales y sufijos. No conviertas una parte, variante o historia complementaria en entrega independiente; ante un sufijo ambiguo, no lo elimines ni lo des por numeración publicada. Un volumen, año, posición de lectura o total («3 de 12») no es el número. Si el archivo contiene varias entregas, devuelve null.""",
 }
+
+
+# BL-IA07 §3.2.1 (PO, 2026-12-13): «5a.1» es «5a» con un único párrafo más, tras el que cierra la equivalencia de fichas.
+REGLA_5A1 = (
+    "Cuando dos referencias distintas presenten atributos bibliográficos indistinguibles y los datos recibidos "
+    "no acrediten que representan la misma edición, abstente de elegir arbitrariamente entre ellas."
+)
+_ANCLA_5A1 = "Trata las contradicciones relevantes entre fuentes como incertidumbre mientras no puedas resolverlas."
+CINCO_A1 = CINCO_A.replace(_ANCLA_5A1, _ANCLA_5A1 + "\n\n" + REGLA_5A1)
