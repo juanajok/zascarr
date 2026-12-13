@@ -18,7 +18,7 @@ ZascArr se diseña como un tebeo: papel y tinta con acentos CMYK, bordes gruesos
 dura sin desenfoque, una trama de puntos y didascalias amarillas.
 
 Todo es CSS y HTMX servidos por la propia app: dos fuentes libres en `static/vendor/fonts`, iconos
-SVG en línea, nada de CDN ni de imágenes externas. **Única excepción de JavaScript propio:** el fichero del lector (`static/lector.js`, ADR 0021), solo en la pantalla de lectura; el resto sigue con HTMX. Lo ligero y lo legible van
+SVG en línea, nada de CDN ni de imágenes externas. **JavaScript propio:** el lector (`static/lector.js`, ADR 0021) y la lista cerrada de scripts de mejora progresiva de `static/README.md` (ADR 0033); el resto sigue con HTMX. Lo ligero y lo legible van
 primero: la app corre en una Raspberry Pi compartida y la usa «el Coleccionista», que no abre
 terminales.
 
@@ -844,10 +844,8 @@ Medida el 2026-12-09 sobre `main@51dba003`.
    plantillas que no aparecen en `web.css`, sin contar fragmentos de Jinja). Casi todas son ganchos de
    pruebas o de HTMX, pero algunas parecen esperar un aspecto que no tienen: `tarjeta` y `formulario`
    (el alta de Colecciones), `tabla-datos` y `tabla-simple`. Hay que revisarlas una a una.
-5. **JavaScript fuera de la excepción.** CLAUDE.md §10 y la ADR 0021 solo permiten `lector.js`; en
-   `static/` hay además `biblioteca-atajo.js`, `biblioteca-filtros.js`, `biblioteca-escaparate.js` y
-   `visor-portada.js`. O una ADR amplía la excepción a mejoras progresivas sin dependencias ni build, o
-   se retiran. Lo decide el PO.
+5. **JavaScript fuera del lector.** Resuelta el 2026-12-13 por la ADR 0033: lista cerrada de scripts de mejora
+   progresiva en `static/README.md`. Queda como deuda los dos `<script>` en línea de `estado.html`.
 6. **El amarillo marca un estado en Biblioteca.** El selector Gestión/Escaparate pinta el modo actual
    con `.primary` (`biblioteca.html`), junto al control Tarjetas/Lista, que resuelve lo mismo con un
    grupo de enlaces y `aria-current`. Rompe «un botón principal por pantalla». Detalle en la

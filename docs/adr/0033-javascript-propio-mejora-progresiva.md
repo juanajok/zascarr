@@ -1,9 +1,9 @@
 # ADR 0033: JavaScript propio de mejora progresiva, con lista cerrada
 
-- Estado: **Propuesto** · 2026-12-12. Pendiente de decisión del PO (V4 de la
+- Estado: **Aceptado** · 2026-12-13 (propuesto el 2026-12-12; decide el PO, V4 de la
   [revisión UX del 2026-12-09](../design/revision-ux-coleccionista-2026-12-09.md)).
 - Amplía y **no deroga** el [ADR 0021](0021-javascript-propio-del-lector.md). Relacionado: ADR 0001 (UI con HTMX).
-- Si se acepta, cambia CLAUDE.md §10 y el libro de marca; una PR que los toque espera esta decisión.
+- Cambia CLAUDE.md §10 y el libro de marca, ya actualizados en la misma PR que la acepta.
 
 ## Contexto
 
@@ -38,12 +38,12 @@ Dos cosas más condicionan la decisión:
 portada, la selección en tanda, el carrusel con flechas y el tema manual (decisión reciente del PO). Trabajo
 grande y la interfaz queda peor para el coleccionista.
 
-**B. Ampliar el 0021 con una regla de mejora progresiva y una lista cerrada** (propuesta). Se conserva lo que hay,
+**B. Ampliar el 0021 con una regla de mejora progresiva y una lista cerrada** (elegida). Se conserva lo que hay,
 con el mismo rigor que se pidió al lector, y se cierra la puerta a un crecimiento sin control.
 
 **C. No hacer nada.** Descartada: es la situación actual y deja la norma sin valor.
 
-## Decisión propuesta (B)
+## Decisión (B)
 
 1. **Lista cerrada.** Además de `lector.js`, se admiten **solo** los ficheros de la tabla de arriba, que queda
    como registro en `static/README.md` (propósito, pantallas, tope de líneas). Un script nuevo exige añadir su
