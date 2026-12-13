@@ -4,7 +4,7 @@
 > **Fecha:** 2026-12-13 · **ZascArr contrastado:** `origin/main` = `d9546cb7`.
 > **Propuesta:** [propuesta-contenido-parcial.md](propuesta-contenido-parcial.md) · **Etapa 0:**
 > [etapa0-contenido-parcial.md](etapa0-contenido-parcial.md).
-> **Estado de la consulta:** **parcial**. Se leyó solo lo que consta como «consultado»; lo demás está en
+> **Estado de la consulta:** **ampliada el 2026-12-13 (véase §3.1)**; sigue siendo **parcial**. Se leyó solo lo que consta como «consultado»; lo demás está en
 > **NOT RUN**. «No lo encontré» **no** equivale a «no existe».
 > **Barrera legal:** Kapowarr y Mylar3 son GPL-3.0; Suwayomi, MPL-2.0 (con componentes de terceros).
 > Se inspira el **patrón**; **no se copia código**. Antes de reutilizar cualquier implementación, revisar el
@@ -63,6 +63,25 @@ Ninguno estaba archivado en la fecha de consulta (metadatos de GitHub).
   invariante «la parte no cubre el hueco». No hay en lo leído ningún concepto de «parte de un número» ni de
   «episodio» ni de versiones.
 
+### 3.1 Ampliación (2026-12-13): qué se leyó y qué no, por referencia
+
+Todas las lecturas son de **código y esquema en GitHub, sin ejecutar nada**. Mismos commits que en §2.
+
+| Referencia (SHA, licencia) | **Leído** | **Hallazgo** | **No leído** |
+|---|---|---|---|
+| **Kapowarr** `c191dda6`, GPL-3.0 | `internals/db.py` (tablas `volumes`, `issues_files`, `files`), `base/definitions.py` (`SpecialVersion`), `implementations/matching.py` (índice de funciones y filtros de *annual*) | `volumes` lleva `special_version` (+ `special_version_locked`): el tipo especial es **un atributo del volumen que la persona puede fijar**. El *annual* **no** tiene tabla: se decide al emparejar por si el título del volumen contiene «annual» (`matching.py`: `annual = 'annual' in volume_data.title.lower()` y comparación con el del archivo), con «Annual conflict» como motivo de rechazo. `issues_files` es N:M archivo↔números | tests; UI; cómo se muestra un archivo cuyo contenido es parcial; resolución de varias versiones del mismo número |
+| **Mylar3** `cdc94a44`, GPL-3.0 | `__init__.py` (esquema), `filechecker.py` (alfanuméricos), `updater.py` y `importer.py` (referencias a *annuals*) | Los *annuals* tienen **tabla propia** (`annuals`, con `Deleted`) y se activan con un ajuste (`ANNUALS_ON`); el actualizador los refresca aparte (`manualannual`). Es decir, una clase distinta del número ordinario se **aísla en almacenamiento y en el ciclo de actualización**. Un número como `15A` se trata como alfanumérico, no como parte | lógica completa de `filechecker.py`; tests; cualquier concepto de parte/episodio (**no se vio**, lo cual **no** prueba que no exista) |
+| **Suwayomi** `4081b05f`, MPL-2.0 | `ChapterTable.kt`, `MangaTable.kt`, lista de tablas del modelo | El progreso por usuario va en tabla aparte (`ChapterUserTable`); el capítulo **no existe sin manga**; metadatos del capítulo en `memo`/`ChapterMetaTable` | si agrupan varias versiones del mismo capítulo por `scanlator`; contenido de `ChapterUserTable`; cómo tratan capítulos huérfanos |
+
+**Lectura para el diseño (patrón, no código):**
+- **Aislar una clase distinta en el modelo y en el ciclo** (Mylar3 `annuals`; ZascArr ya lo hace con `Series.kind`, ver [análisis de impacto](analisis-impacto-cbis2.md)) es el precedente directo de C-bis-2.
+- **Fijar el tipo por declaración** (Kapowarr `special_version_locked`) apoya «la persona declara, el sistema no infiere».
+- **Separar el progreso de la entidad** (Suwayomi `ChapterUserTable`) apoya P8/Q3.
+- Ninguna de las tres hace lo que se pide aquí (episodio sin su publicación de procedencia, estados de contenido, versiones agrupadas): **la etiqueta «mejorar» sigue sin evidencia contraria**, pero tampoco hay evidencia de que lo cubran, porque **no se leyó todo**.
+
+**Licencias:** Kapowarr y Mylar3, GPL-3.0; Suwayomi, MPL-2.0 (con componentes de terceros). **No se copia código ni expresiones regulares**; solo se registra el patrón.
+**Fuentes de datos externas:** GCD y Tebeosfera siguen con **licencia de datos sin contrastar** (§10).
+
 ## 4. Supuestos de su modelo que NO valen en ZascArr
 
 - Kapowarr asume **un volumen = una publicación editorial** con numeración propia; ZascArr, ADR 0020: edición
@@ -115,7 +134,7 @@ cobertura del requisito core 15 · adaptabilidad al stack 10 · mantenimiento 5 
 
 ## 10. NOT RUN
 
-- Mylar3: lógica de `updater.py`/`importer.py` ante archivos con letra, y tests. El esquema y `filechecker.py` sí se leyeron (§3). **No ejecutado.**
+- Mylar3: tests y la lógica completa de `filechecker.py`; `updater.py`/`importer.py` solo se leyeron en lo relativo a *annuals* (§3.1). **No ejecutado.**
 - Kapowarr: cómo resuelve en la UI un archivo cuyo contenido es parcial; tests de `file_extraction.py`;
   manejo de múltiples versiones del mismo número. **No leídos ni ejecutados.**
 - Suwayomi: agrupación de versiones por `scanlator`; si un capítulo puede existir sin manga identificado.
