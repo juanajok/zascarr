@@ -704,15 +704,87 @@ comparables, 0 resueltos sin modelo. **Regresiones estrictas (misma información
 porque «ninguna ficha acredita» la editorial ni el volumen. Error añadido: 1 (`325a7d3d`, Axis): V4 se cortó y 5a.1 propone
 `comic_vine:83025`, que no es la esperada. Mejoras (V4 falla y 5a.1 acierta): 0. El criterio automático de regresión da **no**.
 
-Lectura: 5a.1 casi elimina los cortes (7 → 1) y recorta a un tercio el razonamiento y la latencia, pero **no convierte esos
-cortes en aciertos**: los casos que V4 resolvía con una inferencia no acreditada por las fichas (el sello Vértice sin
-editorial en la ficha) 5a.1 los rechaza, y el único caso nuevo que propone es un error. Con una ejecución por caso y 10
-casos comparables no hay base para concluir más. No se hizo M1 de esta ejecución.
+Lectura: 5a.1 casi elimina los cortes (7 → 1) y recorta el razonamiento y la latencia, pero **no convierte esos cortes en
+aciertos** (tabla siguiente). Con una ejecución por caso y 10 casos comparables no hay base para concluir más.
+
+**Los siete cortes de V4 y lo que hizo 5a.1 en cada uno** (registros existentes de `resultado-eb.json`, sin llamadas nuevas;
+corrección del 2026-12-13: una lectura anterior daba tres casos «rescatados», cifra que procedía de E-C2 y no de E-B):
+
+| Resultado de 5a.1 sobre los siete cortes de V4 | Casos |
+|---|---:|
+| Acierto | **0** |
+| Error (`325a7d3d`, AXIS #22) | 1 |
+| Abstención deliberada (`modelo_se_abstiene`) | 5 |
+| Salida cortada otra vez (`814bea9f`) | 1 |
+
+En seis de los siete la ficha esperada estaba entre las vistas (todos menos AXIS), y 5a.1 se abstuvo igualmente: esas fichas
+de Tebeosfera dan solo título y año, sin editorial ni volumen, y la regla de evidencia no deja elegir.
+
+**Simulación retrospectiva del rescate** (5a.1 solo tras un corte de V4; sobre las respuestas observadas, sin llamadas
+nuevas; una ejecución real podría variar):
+
+| | V4 | V4 + rescate 5a.1 |
+|---|---:|---:|
+| Aciertos | 12 | 12 |
+| Errores | 1 | 2 |
+| Abstenciones | 7 | 6 |
+| Llamadas | 23 | 35 |
+| Error sobre propuestas | 7,7 % | 14,3 % |
+
+El rescate no recupera ningún acierto, añade un error y gasta 12 llamadas más: **los datos de E-B no lo respaldan.**
+
+**M1 de E-B** (anotada por una sola persona; falta segundo anotador): se separa el acierto respaldado por las fichas del que
+descansa en conocimiento del modelo.
+
+| Clasificación | V4 | 5a.1 |
+|---|---:|---:|
+| Acierto fundamentado | 10 | 10 |
+| Acierto sin respaldo | 2 | 0 |
+| Abstención justificada | 0 | 7 |
+| Error bibliográfico | 1 | 2 |
+| Error técnico (corte) | 7 | 1 |
+
+Los dos aciertos de V4 «sin respaldo» son Vértice (`3c0ecfa3`, `89f20d0a`): V4 afirma que la colección de 1976 «corresponde a
+la tercera etapa de Vértice», pero la ficha de Tebeosfera trae `editorial: null` y solo el título «PATRULLA-X». Es un conocimiento
+correcto del modelo, no una prueba de las fichas. **Con aciertos fundamentados las dos variantes empatan a 10**; la diferencia de
+12 frente a 10 es exactamente esa inferencia. Los 20 aciertos restantes son coincidencias de título exacto, editorial y año
+(Caída de X, Siempre Patrulla-X).
+
+**Autopsia de AXIS** (`54aac56d` #21 y `325a7d3d` #22; anotación: `indeterminable`, no existen #21 ni #22: las ediciones de
+Panini 2015 tienen 3 libros o 2 números):
+
+- Información recibida (idéntica en la primera llamada de cada variante): 12 fichas, entre ellas `comic_vine:83025` (Axis),
+  `comic_vine:95781` (Axis Compendio) y dos fichas de Tebeosfera de las mismas colecciones con `editorial: null`. **Ninguna
+  trae numeración ni cobertura** (`n_numeros: 0`): el agente no podía saber que el rango existente es 1–3.
+- V4 #21 propone `83025`; V4 #22 se corta; 5a.1 propone `83025` en ambos. En #21 5a.1 reconoce que «no hay datos que acrediten el
+  nº 21» y aun así propone la edición. Por la regla del acta, proponer sobre un caso `indeterminable` cuenta como error.
+- **¿Se podía resolver bien con esos datos?** El resultado correcto era abstenerse (la acta dice que no se distingue libro de
+  compendio y que la candidata del catálogo es otra serie). Con las fichas recibidas la abstención sí era posible, pero no
+  demostrable: lo que habría permitido decir «ese número no existe» es la **cobertura de numeración de la fuente**, que el
+  agente no recibe. Es el caso que justifica BL-IA08, no un fallo atribuible al prompt.
 
 **Conclusión provisional (no es una decisión).** Ninguna variante supera a V4 en el banco. V5-A reduce de forma clara los
 cortes y la latencia en Vértice sin propuestas erróneas, a costa de abstenerse más. V5-B queda descartada tal como está.
-Hecho el 2026-12-13: «5a.1» (§3.2.1, commit de implementación) y M1. Pendiente: medir si «5a.1» corrige p01b sin
-romper p10a (banco, importe por autorizar) y E-B (§5.6, importe por autorizar). Ninguna se ejecuta sin autorización.
+Hecho el 2026-12-13: «5a.1», M1 del banco, E-A.2 (banco con 5a.1: 23/24, p01b sigue fallando) y E-B (arriba).
+
+## 5.8 Cierre de BL-IA07 (2026-12-13)
+
+**Resultado experimental negativo para la sustitución de V4. La producción permanece en V4.** Ninguna variante (5a, 5a.1, 5b)
+cumple la enmienda del criterio 3 (§5.3.1).
+
+| Hipótesis | Resultado |
+|---|---|
+| Un prompt más riguroso aumenta los aciertos | No demostrado (E-B: 10 frente a 12; fundamentados 10 frente a 10) |
+| Se pueden reducir los cortes | Sí: 7 → 1 en E-B (−85,7 %) |
+| Se puede reducir el razonamiento | Sí: mediana 4 426 → 1 420 (−67,9 %) |
+| Se puede reducir la latencia | Sí: mediana 17,2 s → 6,3 s (−63,4 %) |
+| Reducir los cortes recupera aciertos | No observado (0 de 7) |
+| Exigir evidencias evita todos los errores | No (AXIS: 2 errores de 5a.1) |
+| El caso AXIS queda resuelto | No |
+
+Conclusión: se alcanza el límite de lo que se logra cambiando solo el prompt; el agente sigue trabajando con información
+incompleta, ambigua y sin procedencia (fichas sin editorial ni volumen, sin cobertura de numeración). El siguiente salto
+probablemente venga de mejorar lo que el agente sabe antes de preguntarle: BL-IA08.
 
 ## 6. Decisiones del PO (2026-12-12)
 
@@ -751,7 +823,7 @@ romper p10a (banco, importe por autorizar) y E-B (§5.6, importe por autorizar).
 
 - **Hipótesis para una historia posterior (PO, 2026-12-13): rescate ante `salida_cortada`.** Conservar V4 como agente
   principal y recurrir a una variante especializada solo cuando V4 termine en corte. Podría mantener la precisión de V4 en los
-  casos ordinarios y recuperar parte de los difíciles de Vértice (en E-C2, V4 cortó 7 de 9 y 5a 2 de 9). Antes de adoptarla
+  casos ordinarios y recuperar parte de los difíciles de Vértice (en E-C2, V4 cortó 7 de 9 y 5a 2 de 9). **Evidencia desfavorable (E-B, 2026-12-13): de los 7 cortes de V4, 5a.1 acertó 0, erró 1, se abstuvo 5 y volvió a cortarse 1; la simulación retrospectiva deja los aciertos en 12, sube los errores de 1 a 2 y las llamadas de 23 a 35. Investigación de baja prioridad.** Antes de adoptarla
   hay que medir el coste acumulado (la llamada cortada gasta ≈ 0,012 € y no sirve), la latencia añadida (≈ 31 s perdidos
   antes del rescate) y la precisión del rescate. No es parte de BL-IA07.
 
