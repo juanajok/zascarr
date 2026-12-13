@@ -17,7 +17,7 @@ vendorizado» y que «cualquier crecimiento fuera del lector exige una ADR nueva
 | `biblioteca-escaparate.js` | 42 | Biblioteca | Flechas de los carruseles | El carrusel se desplaza igual |
 | `biblioteca-filtros.js` | 136 | Biblioteca | Coloca el panel de filtros y lo cierra por fuera o con Esc | El panel sigue siendo un `<details>` |
 | `visor-portada.js` | 65 | Biblioteca y ficha de serie | Visor de portada con `<dialog>` | El disparador es un enlace a la imagen HD: se abre en otra página |
-| `wishlist-tanda.js` | 49 | Deseados | Marcar y desmarcar en la tanda | Se marcan las casillas a mano y «Buscar seleccionados» funciona; se pierden «Marcar todos», el contador y el bloqueo al llegar al límite (el servidor lo sigue exigiendo) |
+| `wishlist-tanda.js` | 49 | Deseados | Marcar y desmarcar en la tanda | **Nada de la pantalla funciona sin JavaScript, y no por este script:** «Buscar seleccionados», «Buscar ahora» y «Quitar» son `hx-post` de HTMX (el formulario de la tanda no tiene `action`; las casillas están fuera de él). Las casillas se marcan, pero el botón no envía nada útil. El script solo añade «Marcar todos», el contador y el bloqueo al llegar al límite |
 | `tema.js` | 34 | **Todas** (`base.html`) | Tema claro, oscuro o del sistema; guarda la elección en `localStorage` | Manda el dispositivo; el selector queda oculto |
 
 Además, `estado.html` lleva dos `<script>` en línea (sondeo de Estado y panel de progreso de la actualización).
@@ -51,8 +51,9 @@ con el mismo rigor que se pidió al lector, y se cierra la puerta a un crecimien
 2. **Regla de cada script:**
    - Un fichero, escrito a mano, **sin dependencias, sin build, sin CDN, sin `eval` ni `new Function`**, servido
      por la app.
-   - **Mejora progresiva:** la pantalla funciona sin él. Lo que añade (atajo, colocación, visor) es comodidad,
-     no una función exclusiva.
+   - **Mejora progresiva:** ninguna tarea depende de él. Lo que añade (atajo, colocación, visor) es comodidad,
+     no una función exclusiva. No promete que el producto funcione sin JavaScript: las acciones van por HTMX
+     (comprobado el 2026-12-13, ver «Verificación»).
    - **Sin red** (`fetch`, `XMLHttpRequest`, `WebSocket`); HTMX sigue siendo la única vía de hablar con el
      servidor.
    - **Alcance mínimo:** se carga con `defer` solo en las pantallas que lo usan. La excepción es `tema.js`, que
@@ -73,11 +74,20 @@ con el mismo rigor que se pidió al lector, y se cierra la puerta a un crecimien
   (ya hay comprobaciones parecidas: `test_buscador_global_ux11` lista `static/*.js` y `test_cabeceras_seguridad` los recorre).
 - Otra que falla si algún script de la lista contiene `eval`, `new Function`, `fetch(`, `XMLHttpRequest` o
   `WebSocket`, y otra que comprueba el tope de líneas.
-- **Comprobado el 2026-12-12 leyendo el código y las plantillas de `main`** (no en un navegador sin JavaScript):
-  `visor-portada.js` degrada, porque cada disparador es un `<a href>` a la imagen HD; `wishlist-tanda.js`
-  degrada, porque la casilla y el envío son HTML, el máximo por tanda se valida en el servidor
-  (`MAX_LOTE = 8`, `web/wishlist.py`) y los controles que añade el script nacen ocultos. Falta confirmarlo en un
-  navegador antes de aceptar.
+- **Comprobado el 2026-12-13 sin JavaScript** (página de la Pi cargada en un marco sin `allow-scripts`, con la sesión
+  abierta; solo lectura, sin pulsar nada):
+  - `visor-portada.js` **degrada**: cada disparador es un `<a href>` a la imagen HD (responde 200, `image/jpeg`) y el
+    `<dialog>` no se muestra.
+  - `tema.js` **degrada**: el selector de tema nace con `hidden` y se queda oculto; manda el dispositivo.
+  - `wishlist-tanda.js` **no degrada, y el fallo no es del script**: los controles que añade nacen ocultos y el
+    servidor valida el máximo (`MAX_LOTE = 8`), pero «Buscar seleccionados» es un botón visible que, sin HTMX, no
+    envía nada (formulario sin `action`, casillas fuera de él) y «Buscar ahora» y «Quitar» son `hx-post`. Deseados
+    es de solo lectura sin JavaScript. Esto contradice la comprobación del 2026-12-12 (hecha leyendo el código), que
+    daba por bueno el envío.
+  - Consecuencia para la regla «la pantalla funciona sin él»: hoy se cumple para los scripts propios, pero no para
+    las pantallas construidas sobre HTMX, que es el stack (ADR 0001). La regla debe decir «**el script propio** no
+    es necesario para la tarea que HTMX ya cubre», no prometer el producto sin JavaScript. Ya recogido en la regla de arriba;
+    el PO decide al aceptar la ADR si quiere además un modo sin JavaScript (no se propone aquí).
 - Las pruebas de navegador existentes (`test_*_js.py`, `test_tema_manual.cjs`) siguen siendo las de cada script.
 
 ## Consecuencias
