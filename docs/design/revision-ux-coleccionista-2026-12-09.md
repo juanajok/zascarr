@@ -77,8 +77,9 @@ jerarquía, coherencia o accesibilidad; **B** pulido.
   regla dice que el principal es la acción que hace avanzar la tarea, y en una pantalla vacía no hay
   otra. `ui.estado_vacio` admite las dos (`principal`). Propuesta: principal en el vacío, porque no
   compite con nada; neutra en la cabecera cuando ya hay lista.
-- **V4 (gobierno, no UX).** O una ADR que amplíe la excepción de ADR 0021 a mejoras progresivas sin
-  dependencias ni build, o retirar los cuatro scripts. Mientras tanto, el lote 9 se hace sin atajo.
+- **V4 (gobierno, no UX).** Resuelta el 2026-12-13: la [ADR 0033](../adr/0033-javascript-propio-mejora-progresiva.md)
+  amplía la excepción a una lista cerrada de scripts de mejora progresiva (son seis, no cuatro). El atajo `/` global
+  queda permitido, no ordenado: es una historia aparte.
 
 ## Referencias
 
