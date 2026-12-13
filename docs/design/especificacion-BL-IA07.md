@@ -684,6 +684,31 @@ compara con datos idénticos. Una sola ejecución por entrada: la diferencia de 
 - **No hay ninguna otra regresión** frente a V4 en el banco. Una comprobación automática de años y editoriales citados no
   encontró afirmaciones fuera de los datos; M1 manual no se ha hecho para esta ejecución.
 
+**E-B: V4 frente a 5a.1 en los 20 casos de desarrollo de G0-b** (2026-12-13; tope 1,09 €; reservado **0,6380 €**, real
+**0,2343 €**; código 0, sin parada, 102 búsquedas reales). Una ejecución por caso y variante; el orden alterna por caso.
+
+| | V4 | 5a.1 |
+|---|---|---|
+| Aciertos (métrica histórica de G0-b) | 12/20 (60 %) | 10/20 (50 %) |
+| Errores (propuestas equivocadas) | 1 | 2 |
+| Abstenciones | 7 | 8 |
+| Cortes por salida cortada | **7** | **1** |
+| Llamadas | 23 | 28 |
+| Razonamiento, mediana / máx. | 4 426 / 8 000 | 1 420 / 8 000 |
+| Latencia, mediana | 17,2 s | 6,3 s |
+| Reservado | 0,2741 € | 0,3639 € |
+
+**Comparabilidad:** 10 casos con la misma información, 10 en que las variantes pidieron investigaciones distintas, 0 no
+comparables, 0 resueltos sin modelo. **Regresiones estrictas (misma información): 0.** Regresiones en general: 2
+(`3c0ecfa3`, `89f20d0a`), ambas en investigaciones distintas: V4 propone la colección Vértice de 1976 y 5a.1 se abstiene
+porque «ninguna ficha acredita» la editorial ni el volumen. Error añadido: 1 (`325a7d3d`, Axis): V4 se cortó y 5a.1 propone
+`comic_vine:83025`, que no es la esperada. Mejoras (V4 falla y 5a.1 acierta): 0. El criterio automático de regresión da **no**.
+
+Lectura: 5a.1 casi elimina los cortes (7 → 1) y recorta a un tercio el razonamiento y la latencia, pero **no convierte esos
+cortes en aciertos**: los casos que V4 resolvía con una inferencia no acreditada por las fichas (el sello Vértice sin
+editorial en la ficha) 5a.1 los rechaza, y el único caso nuevo que propone es un error. Con una ejecución por caso y 10
+casos comparables no hay base para concluir más. No se hizo M1 de esta ejecución.
+
 **Conclusión provisional (no es una decisión).** Ninguna variante supera a V4 en el banco. V5-A reduce de forma clara los
 cortes y la latencia en Vértice sin propuestas erróneas, a costa de abstenerse más. V5-B queda descartada tal como está.
 Hecho el 2026-12-13: «5a.1» (§3.2.1, commit de implementación) y M1. Pendiente: medir si «5a.1» corrige p01b sin
