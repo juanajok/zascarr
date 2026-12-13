@@ -163,7 +163,7 @@ def palabras_fuera_de_vocabulario(caso: dict, vocab: dict) -> list[str]:
 def _decidir_con(catalogo: dict):
     series = {s["titulo"]: s for s in (catalogo or {}).get("series", [])}
 
-    def decidir(interp):
+    def decidir(_nombre, interp):
         if interp.titulo not in series:
             return SimpleNamespace(series_id=None, issue_id=None, status="unsorted")
         return SimpleNamespace(series_id=interp.titulo, issue_id=f"{interp.titulo}#{interp.numero or ''}",
