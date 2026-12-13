@@ -13,8 +13,8 @@ from pathlib import Path
 import pytest
 from sqlalchemy import text
 
-from tests.test_vinculacion_previa_pg import entorno, url_bd  # noqa: F401  (fixtures compartidas)
 from tests._pg import url_asyncpg
+from tests.test_vinculacion_previa_pg import entorno, url_bd  # noqa: F401  (fixtures compartidas)
 from zascarr.core.inventario_parcial import Parametros, inventariar
 
 URL = os.environ.get("TEST_DATABASE_URL")

@@ -11,7 +11,6 @@ import hashlib
 import importlib.util
 import itertools
 import json
-import os
 import re
 import stat
 import sys
@@ -350,8 +349,8 @@ def test_0a_no_escribe_nada_estatico():
     for ruta in (RUTA_NUCLEO, RUTA_SCRIPT):
         fuente = ruta.read_text(encoding="utf-8")
         assert not re.search(r"\b(INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM)\b", fuente, re.IGNORECASE)
-        assert "ImportRun" not in fuente and ".commit(" not in fuente and ".add(" not in fuente
-        assert ".flush(" not in fuente
+        assert "ImportRun" not in fuente
+        assert not ({"commit", "flush", "merge", "delete", "bulk_save_objects", "executemany"} & _llamadas(ast.parse(fuente)))
 
 
 PROHIBIDOS_IMPORT = {"zipfile", "rarfile", "PIL", "tarfile", "py7zr", "shutil", "subprocess"}
