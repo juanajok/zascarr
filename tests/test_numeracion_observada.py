@@ -1,7 +1,7 @@
 # ruff: noqa: E501
 """BL-INT7a: observar la numeración de un nombre de archivo (contrato aditivo, sin tocar el parser).
 
-Especificación: `docs/design/especificacion-BL-INT7.md` (criterios C-01…C-69; las enmiendas K y L).
+Especificación: `docs/design/especificacion-BL-INT7.md` (criterios C-01…C-72; las enmiendas K y L).
 Todos los nombres son sintéticos. Cada prueba lleva el id del criterio en su comentario.
 El módulo se importa dentro de cada prueba (no a nivel de módulo) para que el rojo sea uno por criterio.
 """
@@ -665,3 +665,58 @@ def test_numeracion_sin_atribuir_no_se_resuelve_por_defecto():  # C-40
                 assert e.estado in ("hipotesis", "sin_atribuir"), (nombre, e)
                 vistas += 1
     assert vistas >= 8
+
+
+# ── Contrato de fragmento (§3.6) ─────────────────────────────────────────────────────────────────
+
+def _numeracion():
+    return importlib.import_module("zascarr.core.numeracion")
+
+
+def test_numeracion_fragmento_contrato_literal_inicio_fin_tipo():  # C-70
+    mod = _numeracion()
+    assert {f.name for f in fields(mod.Fragmento)} == {"literal", "inicio", "fin", "tipo"}
+    texto = "Zorvak #12A (1 de 2)"
+    fr = mod.fragmentar(texto)
+    assert fr[0].inicio == 0 and fr[-1].fin == len(texto)
+    for previo, f in zip(fr, fr[1:], strict=False):
+        assert f.inicio == previo.fin  # sin huecos ni solapes
+    for f in fr:
+        assert texto[f.inicio:f.fin] == f.literal and f.tipo in {"digitos", "letras", "espacio", "simbolo"}
+    assert [(f.literal, f.tipo) for f in fr if f.literal in {"12", "A", "#", " "}][:4] == [
+        (" ", "espacio"), ("#", "simbolo"), ("12", "digitos"), ("A", "letras")]
+
+
+def test_numeracion_capa_de_reglas_no_conoce_al_productor_de_fragmentos():  # C-71
+    mod = _numeracion()
+    nombre = "051 - Zorvak #34B Anual 2 (1998).cbz"
+
+    def uno_a_uno(texto: str):  # otro productor válido: cada carácter no alfanumérico, un fragmento
+        salida = []
+        for f in mod.fragmentar(texto):
+            if f.tipo in ("espacio", "simbolo"):
+                salida += [mod.Fragmento(c, f.inicio + i, f.inicio + i + 1, f.tipo) for i, c in enumerate(f.literal)]
+            else:
+                salida.append(f)
+        return tuple(salida)
+
+    base = mod.observar_numeracion(nombre)
+    assert mod.observar_numeracion(nombre, lexer=uno_a_uno) == base
+    malos = (
+        lambda t: (mod.Fragmento("x", 0, 1, "letras"),),  # no cubre el texto
+        lambda t: (mod.Fragmento(t[:-1], 0, len(t), "letras"),),  # literal que no coincide
+        lambda t: (mod.Fragmento(t, 0, len(t), "otro"),),  # tipo fuera del conjunto cerrado
+    )
+    for lexer in malos:
+        with pytest.raises(ValueError):
+            mod.observar_numeracion(nombre, lexer=lexer)
+    clase = next(n for n in ast.parse(FUENTE.read_text(encoding="utf-8")).body if isinstance(n, ast.ClassDef) and n.name == "_Observador")
+    assert not [n for n in ast.walk(clase) if isinstance(n, ast.Name) and n.id == "fragmentar"]
+
+
+def test_numeracion_fragmentos_individuales_exactos():  # C-72
+    mod = _numeracion()
+    assert [f.literal for f in mod.fragmentar("Zorvak #12-14") if f.tipo == "digitos"] == ["12", "14"]
+    assert [f.literal for f in mod.fragmentar("Zorvak #3 (1 de 2)") if f.tipo == "digitos"] == ["3", "1", "2"]
+    assert uno(obs("Zorvak #12-14.cbz"), "rango").literal == "12-14"  # una sola expresión
+    assert uno(obs("Zorvak #3 (1 de 2).cbz"), "entrega").literal == "1 de 2"
