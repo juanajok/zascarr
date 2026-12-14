@@ -75,32 +75,37 @@ class Resultado:
 
 FUNDAMENTOS = frozenset({
     "presencia_en_lista", "enumeracion_exhaustiva", "limites_editoriales", "evidencias_contradictorias",
-    "funcion_no_confirmada", "numero_no_canonico", "sin_evidencia_suficiente",
+    "funcion_no_confirmada", "numero_no_canonico", "sin_evidencia_suficiente", "ambito_no_identificado",
 })
 
 _CANONICO = re.compile(r"[0-9]+")
-_MAXIMO = 999_999
+_CIFRAS_MAXIMAS = 6          # 999 999 es el mayor número canónico
 
 
 def _canonico(valor: str | None) -> int | None:
-    """El número como entero si es solo dígitos, entre 1 y 999 999 (ceros a la izquierda y espacios, fuera)."""
+    """El número como entero si es solo dígitos, entre 1 y 999 999 (ceros a la izquierda y espacios, fuera).
+
+    La longitud significativa se mira ANTES de convertir: una cadena enorme nunca llega a `int()`."""
     if valor is None:
         return None
     texto = valor.strip()
     if not _CANONICO.fullmatch(texto):
         return None
-    n = int(texto)
-    return n if 1 <= n <= _MAXIMO else None
+    significativo = texto.lstrip("0")
+    if not significativo or len(significativo) > _CIFRAS_MAXIMAS:
+        return None
+    return int(significativo)
 
 
 def _veredicto(n: int, e: Evidencia) -> tuple[Compatibilidad, str, bool] | None:
     """(compatibilidad, fundamento, cobertura) de una evidencia, o None si no aporta nada."""
     if e.tipo in (TipoEvidencia.PARCIAL, TipoEvidencia.EXHAUSTIVA):
         canonicos = [_canonico(x) for x in e.numeros]
+        exhaustiva = e.tipo is TipoEvidencia.EXHAUSTIVA
         if n in canonicos:
-            exhaustiva = e.tipo is TipoEvidencia.EXHAUSTIVA
             return Compatibilidad.COMPATIBLE, "enumeracion_exhaustiva" if exhaustiva else "presencia_en_lista", exhaustiva
-        if e.tipo is TipoEvidencia.EXHAUSTIVA and all(c is not None for c in canonicos):
+        # Una enumeración vacía puede ser un fallo de extracción: nunca descarta.
+        if exhaustiva and canonicos and all(c is not None for c in canonicos):
             return Compatibilidad.INCOMPATIBLE, "enumeracion_exhaustiva", True
         return None
     if e.tipo is TipoEvidencia.EXTREMOS and e.limites_editoriales:
@@ -110,9 +115,17 @@ def _veredicto(n: int, e: Evidencia) -> tuple[Compatibilidad, str, bool] | None:
     return None
 
 
+#: Precedencia entre fundamentos del mismo veredicto (menor = manda): exhaustiva, presencia, límites.
+_PRECEDENCIA = {"enumeracion_exhaustiva": 0, "presencia_en_lista": 1, "limites_editoriales": 2}
+
+
 def _indeterminada(numero: str, funcion: FuncionNumero, fundamento: str,
                    diagnostico: tuple[str, ...] = ()) -> Resultado:
     return Resultado(numero, funcion, Compatibilidad.INDETERMINADA, fundamento, False, (), diagnostico)
+
+
+def _fuentes(grupo: Sequence[tuple[tuple[Compatibilidad, str, bool], Evidencia]]) -> tuple[str, ...]:
+    return tuple(sorted({e.fuente for _, e in grupo}))
 
 
 def comprobar(numero: str, funcion: FuncionNumero, evidencias: Sequence[Evidencia], *, ambito: str) -> Resultado:
@@ -122,20 +135,22 @@ def comprobar(numero: str, funcion: FuncionNumero, evidencias: Sequence[Evidenci
     n = _canonico(numero)
     if n is None:
         return _indeterminada(numero, funcion, "numero_no_canonico")
+    if not ambito.strip():
+        return _indeterminada(numero, funcion, "ambito_no_identificado")
     propias = [e for e in evidencias if e.ambito == ambito]
     ajenas = len(evidencias) - len(propias)
     diag = (f"evidencia_de_otro_ambito:{ajenas}",) if ajenas else ()
     vistos = [(v, e) for e in propias if (v := _veredicto(n, e)) is not None]
-    en_contra = [(v, e) for v, e in vistos if v[0] is Compatibilidad.INCOMPATIBLE]
-    a_favor = sorted((x for x in vistos if x[0][0] is Compatibilidad.COMPATIBLE), key=lambda x: not x[0][2])
+    en_contra = [x for x in vistos if x[0][0] is Compatibilidad.INCOMPATIBLE]
+    a_favor = [x for x in vistos if x[0][0] is Compatibilidad.COMPATIBLE]
     if en_contra and a_favor:
-        pareja = f"contradiccion:{en_contra[0][1].fuente}|{a_favor[0][1].fuente}"
+        pareja = f"contradiccion:{','.join(_fuentes(en_contra))}|{','.join(_fuentes(a_favor))}"
         return _indeterminada(numero, funcion, "evidencias_contradictorias", (*diag, pareja))
-    elegido = (en_contra or a_favor or [None])[0]
-    if elegido is None:
+    grupo = en_contra or a_favor
+    if not grupo:
         return _indeterminada(numero, funcion, "sin_evidencia_suficiente", diag)
-    (compat, fundamento, cobertura), evidencia = elegido
-    return Resultado(numero, funcion, compat, fundamento, cobertura, (evidencia.fuente,), diag)
+    (compat, fundamento, cobertura), _ = min(grupo, key=lambda x: _PRECEDENCIA[x[0][1]])
+    return Resultado(numero, funcion, compat, fundamento, cobertura, _fuentes(grupo), diag)
 
 
 def comprobar_numeros(numeros: Sequence[NumeroDeArchivo], evidencias: Sequence[Evidencia], *,
