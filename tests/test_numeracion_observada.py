@@ -389,10 +389,10 @@ def test_numeracion_nombres_del_corpus_son_sinteticos():  # C-38
     for nombre in nombres:
         limpio = unicodedata.normalize("NFD", nombre.removesuffix(".cbz").lower())
         limpio = "".join(c for c in limpio if not unicodedata.combining(c))
-        for palabra in re.findall(r"[a-z]+", limpio):
-            if len(palabra) == 1 and palabra.isalpha():
-                continue  # sufijos de una letra
-            assert palabra in permitidas or palabra.rstrip("ab") in permitidas or (palabra.startswith("x") and palabra[1:] in permitidas), (nombre, palabra)
+        for palabra in re.findall(r"(?<![a-z\d])[a-z]+", limpio):  # las letras pegadas a una cifra son sufijos
+            if len(palabra) == 1:
+                continue
+            assert palabra in permitidas, (nombre, palabra)
         assert "/" not in nombre and len(nombre) <= 120
 
 
