@@ -89,3 +89,22 @@ async def test_captura_guarda_con_permisos_privados_sin_url_y_marca_la_parada(tm
     assert datos["parada"] == "tope_total" and datos["saltos"]["total"] == 5
     assert datos["consultas"][0]["resultados"][0]["numeros_declarados"] == 4
     assert datos["consultas"][-1]["estado"] == "cortada_por_tope"
+
+
+@pytest.mark.asyncio
+async def test_la_captura_no_deja_cambiado_el_umask_del_proceso(tmp_path):
+    """Regresión de #1533: `os.umask(0o077)` sin restaurar hacía 0700 todo lo creado después, hijos incluidos."""
+    import os
+
+    from zascarr.services.discovery import Busqueda
+
+    async def buscar(fuente, texto, limit=10):
+        return Busqueda([], [], {fuente.value: "consultada_sin_coincidencia"}, {})
+
+    antes = os.umask(0o022)
+    try:
+        await cap.capturar(["a"], tmp_path / "cap", tope=5, gcd_hora=25, buscar_en=buscar, fuentes=("anilist",))
+        assert os.umask(0o022) == 0o022
+        assert stat.S_IMODE((tmp_path / "cap" / "cap-a.json").stat().st_mode) == 0o600
+    finally:
+        os.umask(antes)
