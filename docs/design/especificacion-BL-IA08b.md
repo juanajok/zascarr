@@ -143,3 +143,35 @@ El comprobador se diseña como **servicio de dominio del núcleo**, independient
 
 ### 10.6 Decisiones de ejecución
 E4-0 autorizado; E4-1 pendiente del inventario; E4-2 (peticiones adicionales) sin autorizar; E4-3 pendiente de BL-INT7; enmienda del ADR 0032 pendiente; M1 ciega de MA pendiente; nuevas llamadas al modelo sin autorizar.
+
+## 11. Contrato exacto de E4-1 (`core/compatibilidad_numerica.py`; aprobado E4-1 el 2026-12-14)
+
+Módulo **puro**: solo `dataclasses`, `enum`, `re` y `collections.abc`; sin red, BD, ficheros, `zascarr.models` ni modelo. Los enums viven en el propio módulo (importar `models`
+arrastraría SQLAlchemy a un núcleo puro; no son valores persistidos). **No se conecta** al agente, al matcher ni a ninguna ruta (eso es E4-3).
+
+**Tipos**
+- `FuncionNumero` (`StrEnum`): `entrega`, `posicion_lectura`, `volumen`, `tomo`, `anio`, `total`, `parte_titulo`, `desconocida`.
+- `TipoEvidencia`: `cantidad`, `extremos`, `parcial`, `exhaustiva`, `desconocida`.
+- `Evidencia` (frozen): `tipo`, `fuente` (texto de procedencia), `ambito` (identifica edición+volumen+tipo de publicación a la que pertenece), `numeros: tuple[str, ...] = ()`,
+  `cantidad: int | None = None`, `minimo`, `maximo: str | None = None`, `limites_editoriales: bool = False` (los extremos están acreditados como límites; si no, son solo observados).
+- `Compatibilidad`: `compatible`, `incompatible`, `indeterminada`.
+- `Resultado` (frozen): `numero`, `funcion`, `compatibilidad`, `fundamento` (vocabulario cerrado, §abajo), `cobertura_completa: bool`, `fuentes: tuple[str, ...]` (las que sostienen el veredicto), `diagnostico: tuple[str, ...]`.
+- `NumeroDeArchivo` (frozen): `valor: str`, `funcion: FuncionNumero`.
+
+**Funciones**
+- `comprobar(numero, funcion, evidencias, *, ambito) -> Resultado`.
+- `comprobar_numeros(numeros: Sequence[NumeroDeArchivo], evidencias, *, ambito) -> tuple[Resultado, ...]`: uno por número, en orden, **cada uno por separado** (E4-C6).
+
+**Reglas** (en este orden; la primera que aplica decide)
+1. `funcion != entrega` → `indeterminada`, fundamento `funcion_no_confirmada`.
+2. **Número canónico** = solo dígitos, tras quitar espacios y ceros a la izquierda, entre 1 y 999 999 («007» = «7»). Cualquier otro valor (`0`, decimales, sufijos, intervalos, vacío, texto)
+   → `indeterminada`, `numero_no_canonico`. Los elementos no canónicos de una lista se ignoran para buscar **presencia** y hacen que esa lista **no pueda dar ausencia** (la exhaustiva con un elemento no canónico no descarta).
+3. Solo cuentan las evidencias con `ambito` igual al pedido; el resto no descarta ni confirma y deja `diagnostico` `evidencia_de_otro_ambito:<n>` (E4-C5).
+4. Veredicto por evidencia: `parcial` y `exhaustiva` con el número presente → `compatible` (`presencia_en_lista` / `enumeracion_exhaustiva`); `exhaustiva` limpia con el número ausente → `incompatible`
+   (`enumeracion_exhaustiva`, `cobertura_completa=True`); `extremos` con `limites_editoriales` y número fuera de [min, max] canónicos → `incompatible` (`limites_editoriales`);
+   todo lo demás (parcial ausente, extremos dentro del rango o solo observados, `cantidad`, `desconocida`) → `indeterminada`. **La cantidad igual a la longitud de una lista no convierte la lista en exhaustiva** (E4-C4).
+5. Combinación: `compatible` y `incompatible` a la vez → `indeterminada`, fundamento `evidencias_contradictorias`, `diagnostico` `contradiccion:<fuente>|<fuente>`. Si no, manda `incompatible`, luego `compatible`, y sin ninguno `indeterminada` con fundamento `sin_evidencia_suficiente`.
+
+**Vocabulario cerrado de `fundamento`:** `presencia_en_lista`, `enumeracion_exhaustiva`, `limites_editoriales`, `evidencias_contradictorias`, `funcion_no_confirmada`, `numero_no_canonico`, `sin_evidencia_suficiente`.
+
+**Pruebas E4-1** (`tests/test_compatibilidad_numerica.py`): las 10 filas de §10.2, E4-C1…E4-C6, las reglas 1–3 (función, número canónico, ámbito), `test_comprobador_puro` (análisis de imports) y que un resultado no contiene cadenas libres de la fuente.
