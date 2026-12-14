@@ -172,7 +172,12 @@ La implementación necesita cerrar lo que el texto dejaba abierto. Se fija así,
    posiciones son relativas al texto de la carpeta recibido. La salida **no** guarda el nombre ni la carpeta.
 10. **Cifra no reconocida:** toda cifra del nombre que ninguna regla reclame va a D12 con motivo `cifra-en-titulo`.
 11. **Rango:** el `#` es opcional; el extremo final debe ser mayor que el inicial y ninguno puede ser un año 1900–2099.
-12. **Corpus ejecutable:** la ampliación del corpus BL-INT5 de §7.3 (nueva capa `numeracion`, huella) **no** se hace en esta PR;
+12. **D2 `serie` y C-11/C-17:** `serie` es **la del parser** (`parse_comic_filename(nombre)`, sin carpeta, para no copiar texto de la
+    carpeta a la salida) y en 7a **no se corrige**; el criterio C-11 («serie sin la palabra») se cumple por **separación en
+    expresiones** (la palabra de tipo y su número propio son `Expresion` aparte), no porque `serie` las excluya: eso es 7b.
+13. **JSON:** `a_dict()` serializa `serie` y `expresiones` (cada una con `literal`, `inicio`, `fin`, `origen`, `funcion_candidata`,
+    `estado`, `regla`, `detalle`); los accesos de conveniencia no se serializan (son derivados, F).
+14. **Corpus ejecutable:** la ampliación del corpus BL-INT5 de §7.3 (nueva capa `numeracion`, huella) **no** se hace en esta PR;
     los casos van en las pruebas, y C-34 se comprueba contra una instantánea de `parse_comic_filename` sobre los 41 casos del corpus.
 
 ## 4. Reglas de protección frente a falsas extracciones
