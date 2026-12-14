@@ -9,6 +9,8 @@
 > modelo, etapa 1A/1B, de [`propuesta-publicacion-contenido-lectura.md`](propuesta-publicacion-contenido-lectura.md) §5 y §8.
 > **Datos:** todos los nombres son **sintéticos** (`Zorvak`, `Quendel`, `Tavira`, `Olmeque`). Ninguna serie, archivo ni ruta
 > reales. De la biblioteca real solo se citan las cifras agregadas de la medición 0A ya publicada en `docs/BACKLOG.md`.
+> **Enmiendas de la implementación 7a (2026-12-14):** K (cifra con texto dentro del paréntesis, decidida por el PO, §3.4) y L
+> (precisiones de forma que la implementación necesita y que la especificación dejaba abiertas, §3.5; **a revisar por el PO**).
 > **Resoluciones del PO incorporadas (2026-12-14):** A1–A7 aprobadas (§11) y cinco enmiendas, F (conservar todas las expresiones
 > numéricas, §7.1), G (cifras entre paréntesis, P7/D13), H (C-17/C-19 con la misma regla) I (la observación sintáctica no acredita
 > la numeración editorial, §14) y J (varias numeraciones editoriales legítimas; el mismo número escrito con distinto secundario
@@ -96,7 +98,7 @@ una regla de vocabulario cerrado la sugiere) o «sin atribuir». Cada valor llev
 | D10 | **rango** | `inicio` y `fin` escritos, el separador (`-`/`a`) y la **parte final** (D10b) | observación (forma de rango) | S-21, S-22, N-04 |
 | D10b | **sufijo final del rango** | Letra unida al extremo final (`049-051a`): `inicio:"049"`, `fin:"051a"`, `base_inicio:49`, `base_fin:51`, `sufijo_fin:"a"`, `funcion_sufijo:"sin_atribuir"`. **No** genera los números 49, 50 y 51 | **sin atribuir** | — (A4, resuelta) |
 | D11 | **entrega** | `parte`/`total` de «1 de 2», «Parte 2» | observación | S-14, S-15, S-16 |
-| D13 | **numeraciones secundarias** | Lista `numeraciones_secundarias`: cada cifra desnuda entre paréntesis que no es año, «N de M», `Vol` ni resolución/páginas, con `funcion:"sin_atribuir"` y `origen:"nombre"` (`Zorvak #03 (122)` → `["122"]`); fuera del número editorial principal pero disponible | **sin atribuir**; su posible función es la **función candidata** `numeracion_editorial_alternativa` (§3.3) | — (G, J) |
+| D13 | **numeraciones secundarias** | Lista `numeraciones_secundarias`: cada cifra desnuda entre paréntesis que no es año, «N de M», `Vol` ni resolución/páginas, con `funcion:"sin_atribuir"` y `origen:"nombre"` (`Zorvak #03 (122)` → `["122"]`); fuera del número editorial principal pero disponible. Con texto dentro del paréntesis, §3.4 | **sin atribuir**; su posible función es la **función candidata** `numeracion_editorial_alternativa` (§3.3) | — (G, J) |
 | D12 | **números descartados con motivo** | `(texto, motivo)` de cada cifra que **no** se leyó como número (§4) | observación | N-01…N-03, §4 |
 
 Todas las dimensiones son **vistas** sobre la lista completa de expresiones de §7.1 (enmienda F).
@@ -129,6 +131,50 @@ Ejemplos sintéticos:
 | `Zorvak #122` y `Zorvak #03 (122)` | portada `122` frente a portada `03` con secundaria `122`: **no se igualan** (acumulada y portada pueden representar las mismas publicaciones con valores distintos) |
 | `Quendel #01 (etapa 2)` y `Quendel #24 (etapa 1)` | reinicio de etapa: dos observaciones con base 1 y 24; el parser **no** deduce orden ni equivalencia |
 
+### 3.4 Cifra con texto dentro del paréntesis (enmienda K, decidida por el PO)
+
+D13 no se limita a la cifra sola: una cifra **dentro de un paréntesis con texto** se decide por la **forma de la cifra** y por una
+lista cerrada de unidades, **nunca** por la palabra que la acompaña (que no se interpreta: no se atribuye «editorial»).
+
+| Nombre | Resultado |
+|---|---|
+| `Zorvak #03 (99)` | secundaria `99`, sin atribuir |
+| `Zorvak #03 (99 Tavira)` | **conserva `99` como candidato secundario sin atribuir**; «Tavira» no se interpreta ni se atribuye como editorial |
+| `Zorvak #03 (1999 Tavira)` | `1999` es **año candidato** (D9, P1), no secundaria |
+| `Zorvak #03 (99 páginas)` | **descartado como numeración** (D12, motivo `paginas`) |
+| `Zorvak #03 (300 dpi)` | **descartado como numeración** (D12, motivo `resolucion`) |
+
+Unidades cerradas y versionadas de P7a: resolución (`dpi`, `ppp`, `NNNp`), páginas (`pág`, `págs`, `página(s)`, `page(s)`, `pp`).
+
+### 3.5 Precisiones de forma fijadas al implementar (enmienda L; el PO debe revisarlas)
+
+La implementación necesita cerrar lo que el texto dejaba abierto. Se fija así, sin cambiar ningún criterio previo:
+
+1. **Valores de `Estado`:** `observacion`, `hipotesis`, `sin_atribuir` (ASCII, serializables). Las tablas siguen escribiéndolos con tilde.
+2. **Conjunto cerrado de `funcion_candidata`:** el de §7.1 más `decimal` (la parte `.5` de `#12.5`, y `051.5`) y `candidato`
+   (cifra sin función atribuida: A5, pista de carpeta, P4). Estado de ambos: `sin_atribuir`.
+3. **Sufijo (D5):** la `Expresion` `sufijo` lleva **solo las letras** (`A`); la unión (`pegado`/`espacio`/`guion`) va en su detalle.
+   `numero_escrito` incluye la unión (`12 A`, `12-A`). Sufijo: 1–2 letras pegadas; una letra tras espacio (mayúscula, o minúscula
+   solo al final del nombre y nunca si sigue un número: eso es rango, P8); una o dos letras tras guion sin espacios.
+4. **Palabra de tipo (D6) y «forma parte del título» (C-50):** una palabra del vocabulario se reconoce como tipo solo si (a) le
+   sigue su número propio, o (b) va **después** del número editorial, dentro de paréntesis/corchetes o tras ` - `. Antes del número y
+   sin número propio queda en el título.
+5. **Número propio (D7):** solo para `anual` y `especial`; `especial` admite **una** palabra intermedia («Especial Olmeque 2»).
+   «Parte N» es entrega (D11), no número propio. Con «N de M» manda D11 (`Especial 3 de 5` → entrega 3/5, sin número propio).
+6. **Año (P1) sin paréntesis:** antes del número editorial, pegado al título → título (D12 `anio-en-titulo`); después del número o
+   sin número → D9. Un prefijo de cuatro cifras 1900–2099 es año, no posición.
+7. **Posición de lectura sin otro número (A5):** `051 - Serie` y `34 - Serie` → `candidato` sin atribuir (no `posicion_lectura`).
+   `posicion_lectura` sin atribuir se reserva para el prefijo sin separador **con** otro número (C-17, C-19a).
+8. **Alternativa (§3.3):** lista cerrada versionada: `acumulada` (acumulado, acumulada), `de_etapa` (etapa), `de_portada`
+   (portada, cover). La palabra se anota como `Expresion` `numeracion_editorial_alternativa` (`sin_atribuir`, regla `ALT-…`) y la
+   cifra que la sigue (con `n.`/`nº` opcional) es secundaria, dentro o fuera del paréntesis.
+9. **Posiciones (C-43, C-36):** `nombre[inicio:fin] == literal` vale para `origen=nombre`; con `carpeta`/`carpeta_superior` las
+   posiciones son relativas al texto de la carpeta recibido. La salida **no** guarda el nombre ni la carpeta.
+10. **Cifra no reconocida:** toda cifra del nombre que ninguna regla reclame va a D12 con motivo `cifra-en-titulo`.
+11. **Rango:** el `#` es opcional; el extremo final debe ser mayor que el inicial y ninguno puede ser un año 1900–2099.
+12. **Corpus ejecutable:** la ampliación del corpus BL-INT5 de §7.3 (nueva capa `numeracion`, huella) **no** se hace en esta PR;
+    los casos van en las pruebas, y C-34 se comprueba contra una instantánea de `parse_comic_filename` sobre los 41 casos del corpus.
+
 ## 4. Reglas de protección frente a falsas extracciones
 
 Una cifra o letra que cumpla una regla de protección **no** puede llegar a D1, D3, D4 ni D5; va a **D12** con su motivo. Las
@@ -142,7 +188,7 @@ palabras de cada regla son una **lista cerrada versionada** (como `vocabulario-v
 | P4 | **Número en la carpeta** | Una cifra del nombre de la **carpeta** nunca rellena D3/D4 del archivo; solo puede aparecer como pista con `origen=carpeta`, estado **sin atribuir** | carpeta `Zorvak Quendel 12` + archivo `Tavira.cbz` | D3 vacío; pista carpeta 12 sin atribuir (ver A6) |
 | P5 | **Cifra+letra o letra suelta del título** | `3D`, `2000AD`, una `A` aislada **antes** del `#` pertenecen al título, no son base+sufijo | `Zorvak Quendel 3D #07` · `Zorvak Quendel A Tavira #07` | N-01, N-02: base 7 |
 | P6 | **Volumen ≠ posición ≠ número** | `Vol N` va solo a D8 | `Zorvak Quendel Vol 2 #12` | N-07 |
-| P7 | **Corchetes y paréntesis** | (a) Cifras de **resolución, páginas o etiqueta** reconocidas (`1080p`, `32 pág`, `[…]` de etiqueta) no son número: D12. (b) Una cifra **desnuda** entre paréntesis que no sea año, «N de M» o `Vol` **no se descarta**: D13 `numeraciones_secundarias`, sin atribuir y fuera de D3/D4 (G) | `Zorvak Quendel #12 [Tavira 2023]` · `Zorvak #03 (122)` | base 12; 2023 → D9 · base 3, secundario `122` |
+| P7 | **Corchetes y paréntesis** | (a) Cifras de **resolución, páginas o etiqueta** reconocidas (`1080p`, `300 dpi`, `32 pág`, `99 páginas`, `[…]` de etiqueta) no son número: D12. (b) Una cifra **desnuda** entre paréntesis que no sea año, «N de M» o `Vol` **no se descarta**: D13 `numeraciones_secundarias`, sin atribuir y fuera de D3/D4 (G) | `Zorvak Quendel #12 [Tavira 2023]` · `Zorvak #03 (122)` | base 12; 2023 → D9 · base 3, secundario `122` |
 | P8 | **La `a` de un rango no es sufijo** | `12 a 14` es rango; no `12a` | S-22, N-04 | D10 |
 | P9 | **`12 A` ≠ `12A`** | La unión (`espacio` vs `pegado`) se conserva y **nunca** las hace iguales por defecto | N-05 | misma base, uniones distintas |
 | P10 | **Truncado silencioso** | `12ab` se conserva como `ab` (D5), no como `a` | N-06 | sufijo `ab` |
@@ -360,7 +406,7 @@ función no existe) y el rojo se acredita en la PR (§9 de CLAUDE.md).
 | C-55 | `test_numeracion_rango_con_sufijo_final_unido_al_extremo` | `049-051a` → el objeto de §7.1 | A4 |
 | C-56 | `test_numeracion_rango_no_genera_numeros_intermedios` | no aparecen 49, 50, 51 como números ni publicaciones | A4 |
 | C-57 | `test_numeracion_observacion_sintactica_no_acredita_numero_editorial` | ninguna `Expresion` lleva estado/valor de acreditación editorial; no existe tal campo | I |
-| C-58 | `test_numeracion_no_depende_de_ningun_pendiente_0b` | el módulo no importa nada de 0B y C-01…C-65 no usan adjudicaciones | §11 |
+| C-58 | `test_numeracion_no_depende_de_ningun_pendiente_0b` | el módulo no importa nada de 0B y C-01…C-69 no usan adjudicaciones | §11 |
 | C-59 | `test_numeracion_secundarias_son_lista_sin_atribuir_con_origen_nombre` | `Zorvak #03 (99)` → `numeraciones_secundarias=["99"]`, `funcion` `sin_atribuir`, origen `nombre` | J |
 | C-60 | `test_numeracion_mismo_numero_distinto_secundario_son_observaciones_distintas` | `#03 (99)` y `#03 (122)`: misma base y escrito, observaciones **no iguales** | J |
 | C-61 | `test_numeracion_no_sugiere_copias_por_compartir_numero_escrito` | ninguna salida lleva campo, estado ni texto de «copia/duplicado/mismo» entre dos nombres con igual número escrito | J |
@@ -368,6 +414,10 @@ función no existe) y el rojo se acredita en la PR (§9 de CLAUDE.md).
 | C-63 | `test_numeracion_alternativa_solo_con_regla_de_vocabulario` | sin palabra del vocabulario junto a la cifra, queda vacía | J |
 | C-64 | `test_numeracion_doble_numeracion_portada_y_acumulada` | `#03 (acumulado 122)` y `#122` no se igualan | J |
 | C-65 | `test_numeracion_reinicio_de_etapa_no_deduce_orden` | `#01 (etapa 2)` y `#24 (etapa 1)` → dos observaciones, sin orden ni equivalencia | J |
+| C-66 | `test_numeracion_secundaria_con_texto_en_parentesis_se_conserva_sin_atribuir` | `Zorvak #03 (99 Tavira)` → secundaria `99` sin atribuir; «Tavira» no se interpreta | K |
+| C-67 | `test_numeracion_anio_con_texto_en_parentesis_es_anio_candidato` | `Zorvak #03 (1999 Tavira)` → año, no secundaria | K, P1 |
+| C-68 | `test_numeracion_paginas_en_parentesis_se_descarta` | `Zorvak #03 (99 páginas)` → D12 `paginas`, sin secundaria | K, P7a |
+| C-69 | `test_numeracion_resolucion_en_parentesis_se_descarta` | `Zorvak #03 (300 dpi)` → D12 `resolucion`, sin secundaria | K, P7a |
 | C-40 | `test_numeracion_sin_atribuir_no_se_resuelve_por_defecto` | para la lista de §10.2, `estado ∈ {hipótesis, sin atribuir}` y ninguna lleva `observación` de función | V1 |
 
 ### 10.2 Pendientes de acreditación 0B
@@ -412,7 +462,7 @@ reproducen**; su correspondencia es **conceptual** y está cubierta por 7a sin e
 | Conservar sufijos y extremos de rango sin interpretar la división | D5, D10b; C-55, C-56 |
 | Varias numeraciones independientes en un mismo nombre | §7.1 tupla; C-41…C-44 |
 | Etiqueta adicional con posible número propio | D6/D7, «Bonus Book»; C-48 |
-| Numeraciones secundarias entre paréntesis | D13; C-45…C-47, C-59…C-65 |
+| Numeraciones secundarias entre paréntesis | D13; C-45…C-47, C-59…C-69 |
 | Prefijo numérico aislado sin decidir función | §5.2; C-52, C-54 |
 
 ## 12. Riesgos y límites
@@ -429,7 +479,7 @@ reproducen**; su correspondencia es **conceptual** y está cubierta por 7a sin e
 
 ## 13. Definición de hecho (de la implementación futura, no de esta PR)
 
-Esta PR se da por hecha con la especificación fusionada tras revisión del PO. La implementación (7a) lo estará cuando: C-01…C-65
+Esta PR se da por hecha con la especificación fusionada tras revisión del PO. La implementación (7a) lo estará cuando: C-01…C-69
 en verde, rojo previo acreditado en la PR, `parse_comic_filename` intacto (C-34), corpus ampliado con su huella regenerada y
 revisada, y `docs/BACKLOG.md` con la nota «cómo se cerró» (CLAUDE.md §9).
 
