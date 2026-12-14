@@ -1,6 +1,6 @@
 # Especificación BL-UX13: prueba estática de la lista cerrada de scripts
 
-**Estado:** propuesta, pendiente de aprobación del PO (2026-12-13). Desarrolla la «Verificación» de la
+**Estado:** aprobada por el PO el 2026-12-13 e implementada (PR #1515, `7243bfe6`). Desarrolla la «Verificación» de la
 [ADR 0033](../adr/0033-javascript-propio-mejora-progresiva.md) (aceptada el 2026-12-13).
 
 **Benchmark (§13 de CLAUDE.md):** no aplica. Es una prueba sobre ficheros del propio repositorio; no toca datos, red ni
