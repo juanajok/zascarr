@@ -54,6 +54,8 @@ no se da por supuesto.
 
 ## 4. Tamaño del mensaje y comparabilidad
 
+> **Nota de reproducibilidad:** el tamaño del mensaje, los recortes y las fichas desplazadas se calcularon en una ejecución puntual de la sesión con `construir_mensaje`; el script de análisis del repositorio **no** los reproduce, porque una guarda estática prohíbe construir mensajes en `scripts/` (no se ha debilitado). La «edición esperada enviada en ambos brazos» queda, en el script, como «edición esperada presente en la captura».
+
 | Indicador | Resultado |
 |---|---|
 | Tamaño del mensaje (20 casos) | 7 143 – 9 157 bytes (tope 32 768); enriquecer añade 388 – 794 bytes por caso |

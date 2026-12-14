@@ -3,7 +3,11 @@
 """BL-IA08a: análisis DETERMINISTA de la captura CAP-A (sin IA, sin red).
 
 Reconstruye, por caso, las fichas antiguas y las enriquecidas desde la misma captura y mide cobertura,
-capacidad de diferenciación, tamaño del mensaje y comparabilidad. Entradas y salida son locales (600):
+capacidad de diferenciación y la presencia de la edición esperada.
+
+No construye mensajes: la guarda de `tests/test_investigar_pendiente.py` prohíbe `construir_mensaje` en `scripts/`.
+El tamaño del mensaje y las fichas desplazadas de `resultado-CAP-A-BL-IA08.md` §4 se calcularon en una ejecución
+puntual de la sesión y NO se reproducen desde el repositorio. Entradas y salida son locales (600):
 la captura y las anotaciones son datos de la biblioteca y no entran en el repositorio.
 
     python analisis_cap_a_ia08.py --captura cap-a/cap-a.json --textos cap-a/textos.json \\
@@ -75,7 +79,6 @@ def pares_competidores(fichas: list[Any]) -> list[tuple[int, int]]:
 
 def analizar(captura: dict, textos: list[str], mapa: dict, fotos: dict, esperadas: dict[str, set[str]],
              vistas_eb: dict[str, set[str]]) -> dict[str, Any]:
-    from zascarr.services import ia_mensaje as me
 
     ind_texto = {t: i for i, t in enumerate(textos)}
     # 1. Cobertura global por fuente (fichas únicas de toda la captura).
@@ -92,7 +95,7 @@ def analizar(captura: dict, textos: list[str], mapa: dict, fotos: dict, esperada
     resumen: dict[str, Any] = {"cobertura": {f: dict(c) for f, c in por_fuente.items()}, "casos": {}}
     # 2. Por caso.
     ag = Counter()
-    for caso, foto in fotos.items():
+    for caso in fotos:
         textos_caso = {ind_texto[t] for t, m in mapa.items() if caso in m["casos"] and t in ind_texto}
         r = fichas_de(captura, textos_caso)
         antiguas, nuevas = [ficha_antigua(x) for x in r], [ficha_nueva(x) for x in r]
@@ -105,37 +108,22 @@ def analizar(captura: dict, textos: list[str], mapa: dict, fotos: dict, esperada
         contra = [(a, b) for a, b in pares if a in pos_esp or b in pos_esp]
         esp_indist_antes = sum(_visible(antiguas[a]) == _visible(antiguas[b]) for a, b in contra)
         esp_indist_despues = sum(_visible(nuevas[a]) == _visible(nuevas[b]) for a, b in contra)
-        # Mensaje: tamaño y fichas desplazadas.
-        entrada = me.entrada_desde_foto(foto, TAREA)
-        m_a = me.construir_mensaje(entrada, antiguas, [], 2, modelo="m", valores=frozenset(), version_recorte="5a.1")
-        m_n = me.construir_mensaje(entrada, nuevas, [], 2, modelo="m", valores=frozenset(), version_recorte="5a.1")
-        refs = {k: v for k, v in m_n.referencias.items() if k.startswith("r")}
-        ref_de = {v: k for k, v in refs.items()}
-        esp_ref = [ref_de.get(f"{r[i].source.value}:{r[i].external_id}") for i in pos_esp]
-        esp_antes = any(x in m_a.enviadas for x in esp_ref if x)
-        esp_despues = any(x in m_n.enviadas for x in esp_ref if x)
         caso_res = {
             "fichas": len(r), "esperada_en_captura": bool(pos_esp), "pares_competidores": len(pares),
             "pares_indistinguibles_antes": indist_antes, "pares_indistinguibles_despues": indist_despues,
             "pares_resueltos": indist_antes - indist_despues,
             "esperada_pares": len(contra), "esperada_indist_antes": esp_indist_antes,
             "esperada_indist_despues": esp_indist_despues,
-            "recortado_antes": m_a.recortado, "recortado_despues": m_n.recortado,
-            "enviadas_antes": len(m_a.enviadas), "enviadas_despues": len(m_n.enviadas),
-            "desplazadas": len(m_a.enviadas - m_n.enviadas),
-            "esperada_enviada_antes": esp_antes, "esperada_enviada_despues": esp_despues,
-            "bytes_antes": len(m_a.cuerpo), "bytes_despues": len(m_n.cuerpo),
             "eb_vistas": len(vistas_eb.get(caso, ())),
             "eb_vistas_en_captura": len(vistas_eb.get(caso, set()) & {f"{x.source.value}:{x.external_id}" for x in r}),
         }
-        caso_res["comparable"] = bool(pos_esp) and esp_antes == esp_despues is True and esp_despues
+        caso_res["comparable"] = bool(pos_esp)
         resumen["casos"][caso] = caso_res
         for k in ("pares_competidores", "pares_indistinguibles_antes", "pares_indistinguibles_despues",
-                  "pares_resueltos", "esperada_pares", "esperada_indist_antes", "esperada_indist_despues", "desplazadas"):
+                  "pares_resueltos", "esperada_pares", "esperada_indist_antes", "esperada_indist_despues"):
             ag[k] += caso_res[k]
         ag["casos_con_esperada"] += bool(pos_esp)
         ag["comparables"] += bool(caso_res["comparable"])
-        ag["recortados_despues"] += m_n.recortado
         ag["esperada_resuelta"] += bool(contra) and esp_indist_antes > esp_indist_despues
     resumen["agregado"] = dict(ag)
     return resumen
