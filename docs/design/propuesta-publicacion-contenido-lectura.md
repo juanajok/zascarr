@@ -2,7 +2,7 @@
 
 **Propuesta para el ADR de contenido parcial · 14 de diciembre de 2026 · base `65d2471d`.**
 Diseño para debatir con el coleccionista. La validación humana 0B sigue abierta. Los ejemplos son sintéticos.
-Las relaciones y nombres técnicos son candidatos. Quedan fuera la aprobación del ADR, las migraciones y la implementación.
+Las relaciones y nombres técnicos son candidatos. **Solo la etapa 1 de §8 es candidata a comprometerse**; `Ciclo`, `Segmento` y la composición de versiones son opciones futuras que el diagrama muestra para dar contexto. Quedan fuera la aprobación del ADR, las migraciones y la implementación.
 
 ## 1. La decisión que importa
 
@@ -19,7 +19,7 @@ La revista puede seguir faltando. Mover el episodio al puesto 12 solo modifica l
 Si mañana se descubre otra procedencia del escaneo, se corrige esa versión. La historia conserva
 su identidad, sus listas y su estado de lectura.
 
-**Recomendación provisional.** Usar una entidad de contenido independiente (C-bis-1) y compartir la lectura
+**Recomendación provisional (hipótesis de trabajo, no decisión).** La preferencia por C-bis-1 sobre C-bis-2 no está medida: el coste de adaptar el lector, las listas y el progreso sigue sin cuantificar y se compara en §8 con datos sintéticos antes del ADR. Hipótesis: usar una entidad de contenido independiente (C-bis-1) y compartir la lectura
 mediante un destino que acepta un número o un contenido. Conservar el vínculo habitual para la gran mayoría
 de los archivos. Dar de alta un contenido únicamente cuando la persona quiera identificarlo, agrupar sus
 versiones o leerlo por separado. Una publicación ordinaria sigue requiriendo un único vínculo.
@@ -296,7 +296,7 @@ el sufijo, qué publicación se puede acreditar y si hay orden personal. Registr
 En patrones de grupo revisar todos los miembros efectivos, aunque el archivo sorteado sea el principal.
 Contar selecciones, archivos y contextos por separado. Sin adjudicación humana, no derivar prevalencias.
 
-1. **Primero, resolver orden local.** Si un caso se resuelve con una publicación ya existente y una posición
+1. **Primero, resolver orden local (etapa 1).** Requiere el parser (BL-INT7: separar número escrito, base, sufijo y tipo de publicación) y vincular el archivo a su `Issue` real; la etiqueta local en la lista es el único cambio de modelo previsible, sin entidades de contenido. Si un caso se resuelve con una publicación ya existente y una posición
    en lista, probar ese recorrido sin crear entidades de contenido. Incluir etiquetas locales y anual intercalado.
 2. **Probar el mínimo independiente.** Con datos sintéticos, comparar C-bis-1 y C-bis-2 en tres recorridos:
    historia sin revista, dos versiones con marcadores independientes y lista mixta. Medir componentes modificados,
