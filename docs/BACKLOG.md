@@ -2531,6 +2531,8 @@ No añade alcance a BL-INT7 ni se programa nada con ella.
 - **Datos que faltan y cómo se medirán.** La tanda 3 de la validación 0B (muestra congelada, semilla 2026121401,
   categoría `sin_numero`, ≤ 10 casos de carpetas distintas) clasificada por el PO, sin abrir archivos. Hasta entonces no se
   decide qué hipótesis pesa más ni si hay trabajo de parser.
+- **Especificación (propuesta, sin aprobar):** `docs/design/especificacion-BL-INT7.md` — contrato de reconocimiento de la función de
+  cada número sin atribuir significado al sufijo; entrega 7a aditiva, 7b (correcciones) aparte; abiertos A1–A7 para el PO.
 
 ## Fuera de alcance (parking lot honesto)
 
