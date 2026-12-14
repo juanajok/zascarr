@@ -177,7 +177,17 @@ La implementación necesita cerrar lo que el texto dejaba abierto. Se fija así,
     expresiones** (la palabra de tipo y su número propio son `Expresion` aparte), no porque `serie` las excluya: eso es 7b.
 13. **JSON:** `a_dict()` serializa `serie` y `expresiones` (cada una con `literal`, `inicio`, `fin`, `origen`, `funcion_candidata`,
     `estado`, `regla`, `detalle`); los accesos de conveniencia no se serializan (son derivados, F).
-14. **Corpus ejecutable:** la ampliación del corpus BL-INT5 de §7.3 (nueva capa `numeracion`, huella) **no** se hace en esta PR;
+14. **Número sin `#`:** se reconoce el **último** número de 1–4 cifras (no año) que cierra el nombre o al que sigue ` (`, ` [`, un
+    guion o una palabra de tipo; su sufijo solo puede ir tras espacio o guion (pegado sin `#`, `12A`, es P5 y se descarta
+    `cifra-letra-en-titulo`). Un número seguido de otras palabras («20 años») no es el número editorial: `cifra-en-titulo`.
+    Con `#` es número editorial el **primero**; los demás `#` van a D12 (`almohadilla-adicional`).
+15. **Número propio y título:** con palabra intermedia («Especial Olmeque 2») el número **no** puede ir con `#` (`Special Forces #3`
+    es la serie y el 3 su número); un año (1900–2099) nunca es número propio. Una palabra de tipo seguida de una entrega «N de M»
+    se reconoce como tipo (`Especial 3 de 5`); «de 12» sin número inicial es entrega con `parte` vacía.
+16. **Rango:** con espacios alrededor del guion solo si lleva `#` (`#12 - 14`); sin `#` el guion va pegado (`12-14`) y no puede
+    seguir a un guion o a un separador de fecha. **Paréntesis y corchetes:** una cifra pegada a una letra dentro de un paréntesis
+    (`(v2)`) va a D12 `cifra-pegada-a-letra`; en corchetes toda cifra va a D12 `etiqueta-con-cifra`.
+17. **Corpus ejecutable:** la ampliación del corpus BL-INT5 de §7.3 (nueva capa `numeracion`, huella) **no** se hace en esta PR;
     los casos van en las pruebas, y C-34 se comprueba contra una instantánea de `parse_comic_filename` sobre los 41 casos del corpus.
 
 ## 4. Reglas de protección frente a falsas extracciones
