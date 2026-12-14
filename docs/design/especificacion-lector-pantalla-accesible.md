@@ -13,6 +13,6 @@ El control usa el mismo estilo discreto y tamaño que «Opciones», sin añadir 
 ## Criterios y pruebas previstas
 
 - `test_pantalla_completa_visible_en_barra`: el botón está en la barra y fuera de «Opciones», solo cuando el lector está preparado.
-- `test_pantalla_completa_disponibilidad_y_alternancia`: con API disponible el botón permite entrar y salir; sin API permanece oculto. Una petición rechazada no interrumpe el lector.
-- `test_pantalla_completa_controles_y_teclado`: entrada, salida, lengüeta y atajo conservan su funcionamiento; el botón tiene nombre accesible y admite foco y activación por teclado.
+- `test_lector_js_fullscreen_doble_y_teclado`: con API disponible se muestra el botón y la entrada oculta los controles; sin API permanece oculto. Comprueba también la recuperación de controles y el atajo de teclado.
+- El botón nativo conserva su nombre accesible y activación mediante teclado. El rechazo de la petición conserva el manejo existente; estos casos no tienen prueba nueva específica.
 - La comprobación visual en móvil queda excluida de esta entrega por decisión del PO; la barra conserva su ajuste existente en pantallas pequeñas.

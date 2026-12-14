@@ -27,6 +27,7 @@
       <button type="button" class="btn ghost sm" id="lector-zoom-mas" aria-label="Aumentar el zoom">+</button>
       <button type="button" class="btn ghost sm" id="lector-zoom-reset">Ajustar</button>
     </div>
+    <button type="button" class="btn ghost sm" id="lector-pantalla-completa" hidden>Pantalla completa</button>
     <button type="button" class="btn ghost sm" id="lector-menu-boton"
             aria-expanded="false" aria-controls="lector-menu">Opciones</button>
     <div class="lector-menu" id="lector-menu" hidden>
@@ -49,7 +50,6 @@
       </form>
       <button type="button" class="btn ghost" id="lector-desplazar" hidden>Desplazar la pareja una página</button>
       <button type="button" class="btn ghost" id="lector-sentido">Sentido: {{ "derecha a izquierda" if sentido == "rtl" else "izquierda a derecha" }}</button>
-      <button type="button" class="btn ghost" id="lector-pantalla-completa" hidden>Pantalla completa</button>
       <fieldset class="lector-imagen">
         <legend>Imagen</legend>
         <label>Brillo
