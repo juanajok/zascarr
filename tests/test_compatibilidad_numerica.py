@@ -9,9 +9,7 @@ from pathlib import Path
 import pytest
 
 from zascarr.core.compatibilidad_numerica import (
-    Compatibilidad as C,
-)
-from zascarr.core.compatibilidad_numerica import (
+    Compatibilidad,
     Evidencia,
     FuncionNumero,
     NumeroDeArchivo,
@@ -20,6 +18,7 @@ from zascarr.core.compatibilidad_numerica import (
     comprobar_numeros,
 )
 
+C = Compatibilidad
 E = FuncionNumero.ENTREGA
 AMB = "gcd:1"
 

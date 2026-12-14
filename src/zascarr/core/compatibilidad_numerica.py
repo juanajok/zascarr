@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """Compatibilidad de un número con lo que una fuente sabe de la numeración (BL-IA08b, E4-1).
 
 Módulo PURO (sin red, BD, ficheros ni modelo): un servicio de dominio que podrán compartir el parser, el matcher,
