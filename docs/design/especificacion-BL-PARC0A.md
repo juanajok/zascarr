@@ -296,6 +296,7 @@ entrada de operador en `scripts/medicion/contenido_parcial_0a.py`. Las pruebas d
 | C45 | `1,2,2,3,4,5` son cinco bases: no es tramo candidato; se cuenta `bases_con_varios_archivos` | `test_numeros_repetidos_no_alargan_el_tramo` |
 | C46 | El marco se crea con permisos `0600` y no se sobrescribe uno existente | `test_marco_con_permisos_0600_y_sin_sobrescribir` |
 | C47 | Lo único que se escribe son `--salida` y `--marco` (nada en la BD ni bajo la raíz de la biblioteca) | `test_solo_se_escriben_los_ficheros_de_salida_pedidos` |
+| C48 | **URL de la BD sin `--url`.** Se resuelve con la misma regla que la aplicación (`utils/credenciales.py::resolver_url_bd`, que `database.py` también usa): (1) `--url`, si se da; (2) con `ZASCARR_DB_PASSWORD` definida y sin `DATABASE_URL`, la URL de Compose (`url_bd_compose`); (3) en otro caso `Settings.database_url`. Si la URL resultante no es válida (`problema_de_credenciales`: valor de relleno `INVALID`, contraseña conocida o ausente), sale 1 con el mensaje genérico «No se pudo leer la base de datos.», sin conectar y sin imprimir la URL ni la contraseña. `--url` no se valida (decisión del operador) | `test_url_sin_url_usa_compose_con_password`, `test_url_database_url_explicita_gana_a_compose`, `test_url_argumento_manda`, `test_url_sin_credencial_valida_sale_1_sin_filtrar` |
 
 C34 usa `TEST_DATABASE_URL` (CLAUDE.md §8) y `tests._pg`; el resto, pruebas puras.
 
@@ -323,7 +324,7 @@ veredictos; elegir modelo; ADR (espera a la medición); análisis de impacto de 
 ## 8. Cómo se trabaja: SDD + TDD
 
 1. **`spec:`** esta especificación, aprobada antes de programar.
-2. **`test:`** C1–C47 en rojo, con el rojo acreditado en la PR de implementación.
+2. **`test:`** C1–C48 en rojo, con el rojo acreditado en la PR de implementación.
 3. Implementación mínima hasta el verde, sin comportamiento fuera de este contrato.
 4. **`refactor:`** con todo en verde.
 Si código y especificación divergen, se cambia primero la especificación.

@@ -51,7 +51,7 @@ async def leer_con(conexion: Any) -> list[Registro]:
                      vinculado=bool(f[4]), ignorado=bool(f[5]), ausente=bool(f[6])) for f in filas]
 
 
-async def leer_registros(url: str) -> list[Registro]:
+async def leer_registros(url: Any) -> list[Registro]:
     from sqlalchemy.ext.asyncio import create_async_engine
     from sqlalchemy.pool import NullPool
 
@@ -78,7 +78,7 @@ def _parser() -> argparse.ArgumentParser:
     ap.add_argument("--min-tramo", type=int, default=6)
     ap.add_argument("--homogeneidad", type=float, default=0.80)
     ap.add_argument("--min-colectiva", type=int, default=3)
-    ap.add_argument("--url", help="URL de la BD (por defecto, la de la configuración)")
+    ap.add_argument("--url", help="URL de la BD (por defecto, la que usa la aplicación)")
     return ap
 
 
@@ -125,9 +125,14 @@ def main(argv: list[str] | None = None, *,
             return 64
 
     from zascarr.config import get_settings
+    from zascarr.utils.credenciales import problema_de_credenciales, resolver_url_bd
     ajustes = get_settings()
+    url = args.url or resolver_url_bd(ajustes.database_url)
+    if not args.url and problema_de_credenciales(url) is not None:
+        print("No se pudo leer la base de datos.", file=sys.stderr)
+        return 1
     try:
-        registros = asyncio.run(leer(args.url or ajustes.database_url))
+        registros = asyncio.run(leer(url))
     except Exception:  # noqa: BLE001 — el mensaje no lleva ruta ni credencial
         print("No se pudo leer la base de datos.", file=sys.stderr)
         return 1

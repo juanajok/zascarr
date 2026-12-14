@@ -283,8 +283,15 @@ def test_informe_anonimizado_sin_centinelas():
 
 # ── C23–C27 errores y solo lectura ──────────────────────────────────────────────────────────────
 
-def _argv(tmp_path, *extra):
+URL_FALSA = "postgresql+asyncpg://prueba:prueba@bd.invalida/prueba"
+
+
+def _argv_sin_url(tmp_path, *extra):
     return ["--salida", str(tmp_path / "informe.json"), *extra]
+
+
+def _argv(tmp_path, *extra):
+    return _argv_sin_url(tmp_path, "--url", URL_FALSA, *extra)
 
 
 def _leer_de(registros):
@@ -424,7 +431,7 @@ def test_solo_se_escriben_los_ficheros_de_salida_pedidos(tmp_path):
     salidas.mkdir()
     f = Fabrica()
     regs = [f("Alfa 1.cbz", str(biblioteca)), f("Alfa 2b.cbz", str(biblioteca))]
-    assert _script().main(["--salida", str(salidas / "i.json"), "--marco", str(salidas / "m.json")], leer=_leer_de(regs)) == 0
+    assert _script().main(["--url", URL_FALSA, "--salida", str(salidas / "i.json"), "--marco", str(salidas / "m.json")], leer=_leer_de(regs)) == 0
     assert sorted(p.name for p in salidas.iterdir()) == ["i.json", "m.json"]
     assert {p.name: (p.stat().st_mtime_ns, p.read_bytes()) for p in biblioteca.iterdir()} == antes
     assert sorted(p.name for p in tmp_path.iterdir()) == ["biblioteca", "salidas"]
@@ -590,3 +597,64 @@ def test_numeros_repetidos_no_alargan_el_tramo():
     r = res(regs)
     assert r_(r)["secuencias"]["tramos_candidatos"] == 0
     assert r_(r)["contexto"]["bases_con_varios_archivos"] == 1
+
+
+# ── C48 URL de la BD sin --url ──────────────────────────────────────────────────────────────────
+
+def _entorno(monkeypatch, *, password=None, database_url=None):
+    from zascarr.config import get_settings
+    for nombre, valor in (("ZASCARR_DB_PASSWORD", password), ("DATABASE_URL", database_url)):
+        if valor is None:
+            monkeypatch.delenv(nombre, raising=False)
+        else:
+            monkeypatch.setenv(nombre, valor)
+    get_settings.cache_clear()
+
+
+def _grabadora():
+    vistas: list = []
+
+    async def _leer(url):
+        vistas.append(url)
+        return []
+    return vistas, _leer
+
+
+def test_url_sin_url_usa_compose_con_password(tmp_path, monkeypatch):
+    from zascarr.utils.credenciales import url_bd_compose
+    _entorno(monkeypatch, password="clave-de-prueba-9x")
+    vistas, leer = _grabadora()
+    assert _script().main(_argv_sin_url(tmp_path), leer=leer) == 0
+    assert vistas == [url_bd_compose("clave-de-prueba-9x")]
+
+
+def test_url_database_url_explicita_gana_a_compose(tmp_path, monkeypatch):
+    explicita = "postgresql+asyncpg://otro:clave-explicita-7y@bd.local:5432/propia"
+    _entorno(monkeypatch, password="clave-de-prueba-9x", database_url=explicita)
+    vistas, leer = _grabadora()
+    assert _script().main(_argv_sin_url(tmp_path), leer=leer) == 0
+    assert [str(u) if not hasattr(u, "render_as_string") else u.render_as_string(hide_password=False)
+            for u in vistas] == [explicita]
+
+
+def test_url_argumento_manda(tmp_path, monkeypatch):
+    _entorno(monkeypatch, password="clave-de-prueba-9x", database_url="postgresql+asyncpg://a:b@h/d")
+    vistas, leer = _grabadora()
+    assert _script().main(_argv_sin_url(tmp_path, "--url", "postgresql+asyncpg://x:y@z/w"), leer=leer) == 0
+    assert vistas == ["postgresql+asyncpg://x:y@z/w"]
+
+
+def test_url_sin_credencial_valida_sale_1_sin_filtrar(tmp_path, monkeypatch, capsys):
+    _entorno(monkeypatch)
+    vistas, leer = _grabadora()
+    assert _script().main(_argv_sin_url(tmp_path), leer=leer) == 1
+    salida = capsys.readouterr()
+    texto = salida.err + salida.out
+    assert vistas == [] and not (tmp_path / "informe.json").exists()
+    assert "No se pudo leer la base de datos." in texto
+    assert "INVALID" not in texto and "postgresql" not in texto
+    # Contraseña conocida (de ejemplo) en DATABASE_URL: tampoco se usa ni se imprime.
+    _entorno(monkeypatch, database_url="postgresql+asyncpg://u:changeme@h/d")
+    assert _script().main(_argv_sin_url(tmp_path), leer=leer) == 1
+    salida = capsys.readouterr()
+    assert vistas == [] and "changeme" not in salida.err + salida.out
