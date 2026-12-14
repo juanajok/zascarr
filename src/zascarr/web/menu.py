@@ -23,9 +23,20 @@ class Entrada:
     corta: str | None = None        # etiqueta de la barra inferior, si la larga no cabe
     movil_principal: bool = False   # ¿va en la barra inferior? (si no, en «Más»)
     contador: str | None = None     # id del contador que muestra: pendientes | deseados | estado
+    ayuda: str | None = None        # BL-UX12: frase bajo la etiqueta (solo Colecciones y Listas)
 
 
 GRUPOS = ("Mi colección", "Añadir", "Sistema")
+
+#: BL-UX12 (F4): las cuatro maneras de agrupar se distinguen con una frase visible antes de elegir.
+#: Es el texto que se probó en la prueba de agrupaciones; vive solo aquí.
+FRASES_AGRUPACIONES: dict[str, str] = {
+    "colecciones": "Grupos de series que tú armas; ZascArr busca solo lo que les falta.",
+    "listas": "Números concretos en el orden en que quieres leerlos; pueden mezclar series.",
+    "sagas": "Los números de una historia que cruza series, en el orden en que ocurre.",
+    # Una sola cadena: una prueba exige que cada frase viva literal solo en este fichero.
+    "busquedas": "Filtros de la Biblioteca guardados con un nombre; se recalculan cada vez que los abres.",  # noqa: E501
+}
 
 ENTRADAS: tuple[Entrada, ...] = (
     Entrada("inicio", "Inicio", "/ui/", "Mi colección", "inicio", movil_principal=True),
@@ -33,8 +44,10 @@ ENTRADAS: tuple[Entrada, ...] = (
             corta="Revisar", movil_principal=True, contador="pendientes"),
     Entrada("biblioteca", "Biblioteca", "/ui/biblioteca", "Mi colección", "biblioteca"),
     Entrada("mejoras", "Mejoras", "/ui/mejoras", "Mi colección", "mejoras"),
-    Entrada("colecciones", "Colecciones", "/ui/colecciones", "Mi colección", "colecciones"),
-    Entrada("listas", "Listas", "/ui/listas", "Mi colección", "list"),
+    Entrada("colecciones", "Colecciones", "/ui/colecciones", "Mi colección", "colecciones",
+            ayuda=FRASES_AGRUPACIONES["colecciones"]),
+    Entrada("listas", "Listas", "/ui/listas", "Mi colección", "list",
+            ayuda=FRASES_AGRUPACIONES["listas"]),
     Entrada("duplicados", "Duplicados", "/ui/auditoria", "Mi colección", "duplicados"),
     Entrada("descubrir", "Descubrir", "/ui/descubrir", "Añadir", "descubrir"),
     Entrada("novedades", "Novedades", "/ui/novedades", "Añadir", "novedades"),

@@ -5,6 +5,7 @@
   <h1>Listas</h1>
   <p class="subtitle">Agrupa números concretos en el orden en que quieres leerlos.</p>
 </header>
+<p class="caption">¿Buscas una historia que ya viene ordenada? <a href="/ui/arcos">Mira Sagas en orden</a>.</p>
 {% if aviso %}{{ ui.aviso("ok", aviso) }}{% endif %}
 {% if error %}{{ ui.aviso("amber", error) }}{% endif %}
 {% set alta_abierta = abrir == "nueva" or valores %}
@@ -21,6 +22,7 @@
       <label for="lista-descripcion">Descripción (opcional)</label>
       <textarea id="lista-descripcion" name="description" maxlength="2000">{{ (valores.description if valores else '') }}</textarea>
       <button type="submit" class="btn primary">Crear lista</button>
+      <p class="caption">Crear una lista no mueve ni cambia ningún archivo.</p>
     </form>
   </details>
   <details class="alta" id="importar"{% if importar_abierto %} open{% endif %}>
@@ -32,6 +34,7 @@
       <label for="cbl-fichero">Fichero CBL</label>
       <input type="file" id="cbl-fichero" name="fichero" accept=".cbl,.xml" required>
       <button type="submit" class="btn">Revisar el fichero</button>
+      <p class="caption">Solo se lee el fichero; no se mueve ni se cambia ningún archivo tuyo.</p>
     </form>
   </details>
 </div>

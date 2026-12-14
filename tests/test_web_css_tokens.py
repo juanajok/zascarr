@@ -87,7 +87,8 @@ def test_fuera_de_root_no_queda_ningun_font_size_literal():
     # +1 por el título del resumen de errores, «Hay un problema» (2026-11-22).
     # +1 por la etiqueta del selector de tema.
     # +1 por el campo de búsqueda de la navegación (BL-UX11).
-    assert len(tam) == 148, f"declaraciones font-size: {len(tam)}"
+    # +1 por la frase bajo Colecciones y Listas en el menú (`.nav-ayuda`, BL-UX12).
+    assert len(tam) == 149, f"declaraciones font-size: {len(tam)}"
     malas = [(sel, v) for sel, v in tam if not re.fullmatch(r"var\(--text-[\w-]+\)", v)]
     assert not malas, "font-size sin token:\n" + "\n".join(f"{s}: {v}" for s, v in malas)
 
