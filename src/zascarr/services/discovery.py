@@ -200,6 +200,12 @@ class DiscoveryResult:
     editorial: str | None = None
     pais: str | None = None
     idioma: str | None = None
+    # BL-IA08a: solo los lee el agente (`Ficha.desde_resultado`). `editorial` NO cambia para ninguna fuente
+    # (C17): la editorial leída del catálogo de Tebeosfera va aparte. `numeros_declarados` es una CANTIDAD,
+    # no numeración (C16).
+    anio_fin: int | None = None
+    numeros_declarados: int | None = None
+    editorial_catalogo: str | None = None
 
     @property
     def procedencia(self) -> ProcedenciaTradicion | None:
@@ -220,6 +226,11 @@ def _editorial_desde_raw(raw: dict) -> str | None:
         elif isinstance(publisher, str) and not publisher.startswith("http"):
             valor = publisher
     return str(valor).strip() if valor else None
+
+
+def _cantidad(valor: object) -> int | None:
+    """Un entero no negativo de la fuente, o `None` (booleanos y textos no cuentan)."""
+    return valor if isinstance(valor, int) and not isinstance(valor, bool) and valor >= 0 else None
 
 
 def _clasificar_outcome(fuente: MetadataSource, nombre: str,
@@ -747,6 +758,7 @@ class DiscoveryService:
                 title=h.name, start_year=h.start_year, description=h.description,
                 cover_url=h.image_url, site_url=h.site_url,
                 editorial=_editorial_desde_raw(getattr(h, "raw", None) or {}),
+                numeros_declarados=_cantidad(h.count_of_issues),
                 tradition_guess=ComicTradition.AMERICAN,
                 # Comic Vine no devuelve una tradición: es el valor de partida del producto.
                 tradition_provenance=ProcedenciaTradicion.POR_DEFECTO,
@@ -783,6 +795,8 @@ class DiscoveryService:
                 tradition_guess=ComicTradition.TEBEO,
                 tradition_provenance=ProcedenciaTradicion.POR_DEFECTO,
                 kind=h.kind,
+                anio_fin=h.end_year, numeros_declarados=_cantidad(h.count_of_issues),
+                editorial_catalogo=h.editorial,
             )
             for h in hits
         ]
@@ -813,6 +827,8 @@ class DiscoveryService:
                 # Sin país ni idioma no se descarta: se conserva y se marca (#464).
                 idioma_no_informado=clasificacion is None,
                 pais=h.country, idioma=h.language,
+                anio_fin=_cantidad(h.year_ended),
+                numeros_declarados=_cantidad((h.raw or {}).get("issue_count")),
             ))
         return resultados
 

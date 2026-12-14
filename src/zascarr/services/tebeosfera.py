@@ -113,6 +113,30 @@ _COUNT_RE = re.compile(r"(\d{1,4})\s*n[uú]meros?", re.IGNORECASE)
 _TITLE_SUFFIX_RE = re.compile(r"\s*\([^)]*\).*$")
 
 
+# Título de fila de una COLECCIÓN: «…(AAAA, EDITORIAL)» con el último paréntesis y, a lo sumo, un sufijo
+# «-SUBCOLECCION-». Sin coma, con barra, anidado o con más de una editorial no hay editorial (ante la duda, nada).
+_EDITORIAL_CATALOGO_RE = re.compile(
+    r"\((\d{4}),\s*([^(),/;]{1,60}?)\)(?:\s+-[^-()]+-)?\s*$")
+# Una línea de la fila que sea EXACTAMENTE un intervalo «AAAA a AAAA».
+_INTERVALO_RE = re.compile(r"^\s*(\d{4})\s+a\s+(\d{4})\s*$", re.MULTILINE)
+
+
+def _editorial_de_coleccion(titulo_fila: str) -> str | None:
+    m = _EDITORIAL_CATALOGO_RE.search(titulo_fila)
+    if m is None or not 1800 <= int(m.group(1)) <= 2100:
+        return None
+    editorial = m.group(2).strip()
+    return editorial if editorial and not editorial.isdigit() else None
+
+
+def _anio_fin_de_intervalo(texto_fila: str) -> int | None:
+    intervalos = _INTERVALO_RE.findall(texto_fila)
+    if len(intervalos) != 1:
+        return None
+    inicio, fin = (int(x) for x in intervalos[0])
+    return fin if 1800 <= inicio <= fin <= 2100 else None
+
+
 @dataclass
 class TebeosferaResult:
     slug: str
@@ -123,6 +147,9 @@ class TebeosferaResult:
     cover_url: str | None = None
     description: str | None = None  # solo disponible a veces, en sagas
     site_url: str | None = None
+    # BL-IA08a (D7): solo de la fila de búsqueda, solo en colecciones y con patrón estricto.
+    editorial: str | None = None
+    end_year: int | None = None
 
 
 #: Palabras vacías que no aportan relevancia al comparar títulos.
@@ -703,5 +730,7 @@ def _parse_results(html_fragment: str, kind: str) -> list[TebeosferaResult]:
             count_of_issues=int(count_match.group(1)) if count_match else None,
             cover_url=thumb[0] if thumb else None,
             site_url=f"{_BASE_URL}{href}",
+            editorial=_editorial_de_coleccion(raw_title) if kind == "collection" else None,
+            end_year=_anio_fin_de_intervalo(row_text),
         ))
     return results

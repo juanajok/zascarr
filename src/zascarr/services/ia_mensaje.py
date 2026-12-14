@@ -119,7 +119,9 @@ class Ficha:
     def desde_resultado(cls, r: DiscoveryResult) -> Ficha:
         """Solo los campos permitidos; sinopsis, portada y enlace se quedan fuera."""
         return cls(fuente=r.source.value, external_id=str(r.external_id), titulo=r.title,
-                   anio_inicio=r.start_year, editorial=r.editorial, pais=r.pais, idioma=r.idioma,
+                   anio_inicio=r.start_year, anio_fin=r.anio_fin,
+                   editorial=r.editorial or r.editorial_catalogo,
+                   numeros_declarados=r.numeros_declarados, pais=r.pais, idioma=r.idioma,
                    tipo=_tipo(r.kind))
 
 
