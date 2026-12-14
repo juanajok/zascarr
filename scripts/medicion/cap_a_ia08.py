@@ -75,7 +75,8 @@ class Registro:
         self.actual: list[dict[str, Any]] | None = None
 
 
-def instalar(limitador: Limitador, registro: Registro) -> None:
+def instalar(limitador: Limitador, registro: Registro):
+    """Envuelve el envío HTTP y devuelve la función que lo restaura (el envoltorio no puede quedar instalado)."""
     from zascarr.utils import peticiones
 
     original = peticiones._enviar
@@ -89,6 +90,11 @@ def instalar(limitador: Limitador, registro: Registro) -> None:
         return respuesta
 
     peticiones._enviar = _enviar
+
+    def restaurar() -> None:
+        peticiones._enviar = original
+
+    return restaurar
 
 
 def _serie(r: Any) -> dict[str, Any]:
@@ -145,7 +151,7 @@ async def capturar(textos: list[str], salida: Path, tope: int, gcd_hora: int, bu
     salida.mkdir(mode=0o700, parents=True, exist_ok=True)
     os.chmod(salida, 0o700)
     limitador, registro = Limitador(tope, gcd_hora), Registro()
-    instalar(limitador, registro)
+    restaurar = instalar(limitador, registro)
     servicio = DiscoveryService(None)
     buscar = buscar_en or servicio.buscar_en
     resultado: dict[str, Any] = {"version": 1, "tope": tope, "gcd_hora": gcd_hora, "textos": len(textos),
@@ -177,6 +183,7 @@ async def capturar(textos: list[str], salida: Path, tope: int, gcd_hora: int, bu
                                            "saltos": limitador.por_fuente.get(fuente, 0) - antes,
                                            "resultados": [], "respuestas": registro.actual})
     finally:
+        restaurar()
         resultado["saltos"] = {"total": limitador.total, **limitador.por_fuente}
         escribir_privado(ruta, resultado)
     print(f"CAPTURA total={limitador.total} por_fuente={limitador.por_fuente} parada={resultado['parada']}")
