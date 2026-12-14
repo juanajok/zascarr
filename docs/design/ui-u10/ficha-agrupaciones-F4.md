@@ -1,7 +1,9 @@
 # U10 — Prueba de «agrupaciones» (F4, lote 11 de la revisión UX)
 
-> **Estado:** propuesta, pendiente de aprobación del PO. **No se ha hecho ninguna sesión.** Esta ficha es el
-> guion y la regla de decisión; los resultados irán en `resultados-agrupaciones-F4.md`.
+> **Estado:** ejecutada el 2026-12-14 **como simulación con cinco subagentes y tres menús**, aceptada por el PO
+> como evidencia ([`decision-agrupaciones-F4-2026-12-14.md`](decision-agrupaciones-F4-2026-12-14.md)); resultado:
+> **descartar la entrada**, en [`resultados-agrupaciones-F4.md`](resultados-agrupaciones-F4.md). **Sigue sin hacerse
+> ninguna sesión con personas** (deuda visible). La §8 («la simulación no vale») queda matizada por esa decisión.
 > **Decisiones que desbloquea:** D6 (la palabra de la entrada) y el lote 11 de
 > [`revision-ux-coleccionista-2026-12-09.md`](../revision-ux-coleccionista-2026-12-09.md).
 
