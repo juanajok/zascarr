@@ -2532,7 +2532,7 @@ No añade alcance a BL-INT7 ni se programa nada con ella.
   categoría `sin_numero`, ≤ 10 casos de carpetas distintas) clasificada por el PO, sin abrir archivos. Hasta entonces no se
   decide qué hipótesis pesa más ni si hay trabajo de parser.
 - **Especificación (propuesta, sin aprobar):** `docs/design/especificacion-BL-INT7.md` — contrato de reconocimiento de la función de
-  cada número sin atribuir significado al sufijo; entrega 7a aditiva, 7b (correcciones) aparte; A1–A7 aprobadas por el PO (2026-12-14) y enmiendas F–I incorporadas; pendiente de aprobar el SHA.
+  cada número sin atribuir significado al sufijo; entrega 7a aditiva, 7b (correcciones) aparte; A1–A7 aprobadas por el PO (2026-12-14) y enmiendas F–J incorporadas; pendiente de aprobar el SHA.
 
 ## Fuera de alcance (parking lot honesto)
 
