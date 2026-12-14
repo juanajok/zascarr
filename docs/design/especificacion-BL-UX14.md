@@ -1,6 +1,6 @@
 # Especificación BL-UX14: el aviso de tareas no empuja la lista en el móvil
 
-**Estado:** propuesta, pendiente de aprobación del PO (2026-12-14). Nace de la comprobación de BL-UX10 en la Pi
+**Estado:** aprobada por el PO el 2026-12-14. Nace de la comprobación de BL-UX10 en la Pi
 ([PR #1537](https://github.com/juanajok/zascarr/pull/1537)).
 
 **Benchmark (§13 de CLAUDE.md):** no aplica. Es un arreglo de CSS de colocación, sin datos, ficheros, seguridad ni
