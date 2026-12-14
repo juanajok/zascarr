@@ -1,6 +1,7 @@
 # Benchmark de parsers de nombres para BL-INT7 (2026-12-14)
 
-> **Estado: PROPUESTA documental.** Es insumo para la especificación de BL-INT7b, **no una aprobación**: decide el PO
+> **Estado: PROPUESTA documental, previa a la implementación de BL-INT7a** (ampliación del PO, 2026-12-14: §3 bis).
+> Es insumo para la especificación de BL-INT7b, **no una aprobación**: decide el PO
 > (CLAUDE.md §13). No cambia código, corpus ni dependencias. **Fase 1** (lectura estática del código a un commit fijo) está
 > hecha; **Fase 2** (ejecución en entorno aislado) es solo un protocolo escrito, **no se ha ejecutado**.
 >
@@ -105,6 +106,73 @@ de producción (CLAUDE.md §2).
 | Usar un parser externo como dependencia | CT, f2d | **Descartar** | RAM en la Pi, superficie de vulnerabilidad y licencia (CLAUDE.md §2); no cubren las dimensiones de 7a. |
 | **GuessIt / Rebulk** (resolución de coincidencias conflictivas con reglas) | `guessit/rules/properties/episodes.py:119-` (`season_episode_conflict_solver`), `rebulk/processors.py:45-` (`ConflictSolver`), `rebulk/match.py:1011-1058` (`Match` con `span`, `private`, `conflict_solver`) | **Adaptar el patrón; descartar el código** | **Otro dominio** (nombres audiovisuales: temporada/episodio, códecs, fuentes de vídeo). Relevante solo por su **modelo**: coincidencias con intervalo que compiten y un resolutor de conflictos declarativo, en vez de un orden fijo de regex. No hay vocabulario de cómic. Útil para pensar *cómo* 7b representaría «dos lecturas en conflicto», no *qué* reconocer. Rebulk es MIT; GuessIt LGPL-3.0; ninguno se añade. |
 
+## 3 bis. Decisión por componente (orden del PO, 2026-12-14)
+
+Esta sección **previa a la implementación de 7a** responde al orden: **1 adoptar** lo que ya existe y resuelve bien el
+problema → **2 adaptar** → **3 extender** → **4 construir** solo lo que no tiene solución adecuada → **5 descartar**
+(complejidad, licencia, rendimiento, mantenimiento). «Necesitamos algo distinto» solo vale si se nombra la parte concreta
+insuficiente. Evidencia: §2 (lectura estática; **nada ejecutado**). La precisión sobre el corpus BL-INT5 está **NOT RUN**
+hasta la Fase 2 (§4): donde una decisión depende de ella, queda **condicionada** y con la puerta escrita.
+
+### 3 bis.1 ¿Puede un parser usarse como biblioteca detrás de un adaptador propio?
+
+Evaluados los candidatos que son código Python importable (los .NET/Kotlin no: JVM/.NET en la Pi es un coste de RAM
+descartable por sí solo, CLAUDE.md §1 y §2).
+
+| Criterio | **comicfn2dict** (paquete completo) | **ComicTagger COMPLICATED** (`filenamelexer.py` + `filenameparser.py`) | **ComicTagger ORIGINAL** | **Kapowarr** `file_extraction.py` |
+|---|---|---|---|---|
+| Cobertura de 7a (§2) | número, volumen, año, formato, «N de M», `remainders`; **un valor por clave**, sin intervalo final, sin descartes | lexer con `(tipo, pos, valor)` por fragmento; el parser elige *un* número | solo regex y un número | candidatos con `(texto, inicio, fin)` internos; salida: un `float` |
+| Licencia | GPL-3.0-only (`pyproject.toml:13`); **cabeceras por fichero ausentes** en `parse.py`/`tracked.py`; `regex.py:1-2` lleva el aviso «extracted … from lordwelch/wsfmt» | Apache-2.0 en `filenameparser.py:8-18` y `issuestring.py:10-20`; **`filenamelexer.py:1-2` declara derivarse de `lordwelch/wsfmt` y este de `golang/go`; el árbol de `wsfmt` no contiene fichero de licencia** (consultado el 2026-12-14) → procedencia **sin aclarar** | Apache-2.0 | GPL-3.0 (fichero único dentro de un backend que arrastra su base de datos y su configuración) |
+| Dependencias transitivas | **ninguna** (`pyproject.toml: dependencies = []`); Python ≥ 3.11 (ZascArr: ≥ 3.11) | lexer: solo stdlib (`filenamelexer.py:5-10`); parser: **`text2digits`** (`filenameparser.py:34`; sus propias dependencias: **NR**). Instalar la distribución entera arrastra `pillow`, `requests`, `pyicu`, etc. (`setup.cfg:35-54`): **inaceptable** (CLAUDE.md §2) | igual que COMPLICATED | imports internos de Kapowarr (`backend.base.definitions`, `helpers`, `logging`: `file_extraction.py:9-20`): no es una biblioteca; habría que copiar el fichero |
+| Tamaño (RAM/tiempo, estático) | 1350 líneas, solo `re` y `dataclasses` | lexer 424 + parser 1311 líneas; tablas de palabras en inglés | ≈ 310 líneas | 666 líneas |
+| Rendimiento en Pi 4/5 | **NR** (Fase 2). Riesgo estático: `regex.py:246-251` usa grupos atómicos para evitar retrocesos: su autora ya midió coste de regex | **NR**; el lexer es lineal por construcción (máquina de estados) | NR | NR |
+| Mantenimiento / actualización | muy activo (último push 2026-12-12, v1.1.5, 92 commits); API de una función (`parse.py:611`) | activo (`develop`, 2026-09); API interna, sin garantía de estabilidad; el parser cambia con la lógica de ComicTagger | idem | sin API pública |
+| ¿Encaja detrás de un adaptador? | **Sí, como testigo**, no como fuente: el adaptador recibiría un dict con un valor por clave y tendría que **inferir** lo que 7a exige conservar (todas las cifras con intervalo y motivo) | **Solo el lexer** (módulo aislado): sí; **el parser no** (elige un ganador: contradice «sin atribuir») | no | no |
+
+**Respuesta a la pregunta explícita del PO:** *ningún parser completo sirve como biblioteca detrás de un adaptador para 7a*,
+por tres razones concretas y comprobadas: (1) todos **eligen un número** y descartan el resto sin dejarlo en la salida
+(§2.2: «conservación de todas las expresiones» y «descartes con motivo»: **NE** en las siete); (2) los que dan posición
+dan **el inicio por clave** (comicfn2dict, `parse.py:114-117`) o internamente (Kapowarr, `:271-313`), no el intervalo de
+cada expresión; (3) sus vocabularios son **ingleses** (`filenamelexer.py:55-75`; `regex.py:31-33`), mientras que 7a exige
+vocabulario cerrado versionado en español (`Anual`, `Especial`, `Parte`, «de»). Lo que **sí** es candidato a reutilizarse
+es una pieza más pequeña: **el lexer de ComicTagger** (§3 bis.2, componente 1).
+
+### 3 bis.2 Componente por componente
+
+| # | Componente | Orden | Decisión y justificación (parte insuficiente de la solución existente) |
+|---|---|---|---|
+| 1 | **Analizador léxico** | **2 Adaptar** (condicionado) | Mejor ajuste: `filenamelexer.py` (424 líneas, stdlib, `Item(typ,pos,val)`, `:81-89`; `scan_number` agrupa dígitos y letras pegadas, `:163-172`). **Insuficiente:** (a) tabla de palabras solo en inglés (`:55-75`); (b) la clasificación de `12A` depende de `:351-353` («Assume that 80th is just text»): **no verificado sin ejecutar** (Fase 2, casos S-01, S-04, S-24); (c) no hay intervalo final (se deriva de `pos+len(val)`); (d) **procedencia sin licencia**: el lexer declara derivarse de `wsfmt`, cuyo árbol no trae licencia (§3 bis.1). **Puerta:** si la revisión legal acepta la procedencia y la Fase 2 acredita precisión, se vendoriza **solo ese fichero** con aviso Apache-2.0 y NOTICE; si no, se **reimplementa el patrón** (máquina de estados con fragmentos) con pruebas propias. En ningún caso se añade `comicapi` como dependencia. |
+| 2 | **Fragmentos y posiciones** | **2 Adaptar** | Se adapta el patrón de `TrackedText` (comicfn2dict `tracked.py:13-25`: índice de origen por carácter tras limpiezas) y de `Item.pos`. **Insuficiente:** comicfn2dict guarda un inicio **por clave** (`parse.py:114-117,197`) y un valor por clave; 7a necesita **todas** las expresiones con inicio y fin (spec §7.1). Se implementa como estructura propia (dataclass), sin dependencia. |
+| 3 | **Numeraciones alternativas** | **4 Construir** | Revisadas las siete referencias: **ninguna** tiene numeración alternativa de portada/acumulada/etapa (§2.1; `alt_issue` de Mylar3 es un título; `alternate` de ComicTagger es «primer número del nombre»). No hay solución que adoptar; el contrato (spec §3.3, J) es propio. |
+| 4 | **Posiciones de lectura** | **3 Extender** (idea de Mylar3) | Mylar3 acepta prefijo ≤ 3 dígitos antes del primer `-` solo en arcos y con opción (`filechecker.py:271-283`). **Insuficiente para 7a:** sin separador de §5.2, sin «hipótesis sin atribuir», acoplada a configuración global. Se extiende la regla a lo que 7a define (separadores cerrados, `051 - Serie`), con código propio. |
+| 5 | **Rangos y fracciones** | **2 Adaptar** | Rangos: Kapowarr `file_extraction.py:129-181` (inicio/fin) y Kavita `Parser.cs:893-905`; fracciones: `½`/`¼`/`∞` en Kapowarr `:63-127`, Kavita `:1035`, comicfn2dict `regex.py:251`. **Insuficiente:** convierten a `float`/texto normalizado y **pierden el literal** (`3a`→`3.01`); 7a conserva el literal y el sufijo final del rango (D10b) sin generar los números intermedios. Se adopta la idea de «normalizar solo para ordenar» (cálculo derivado), nunca como valor guardado. |
+| 6 | **Especiales y anuales** | **2 Adaptar** | Listas de palabras en CT-C (`filenameparser.py:605-640`), Mylar3, Kapowarr (`file_extraction.py:42,54`), Kavita (`Parser.cs:783-798`). **Insuficiente:** inglesas y deciden (`annual=True`); 7a pide vocabulario cerrado en español, versionado y «tipo sugerido». Se adapta la idea; las listas se escriben de nuevo y se prueban con el corpus. |
+| 7 | **Capítulos de manga** | **5 Descartar** (de 7a) | Referencias revisadas: Kavita `MangaChapterRegex` (`Parser.cs:640-`, incluye rangos `c90-98`) y Suwayomi `ChapterRecognition.kt` (`4081b05f`, MPL-2.0 declarada en `LICENSE`; el fichero **no lleva cabecera**: procedencia **NR**; devuelve `Double`, `:83-130`, literal perdido). **Motivo concreto:** el modelo capítulo/volumen no es el de 7a (serie/número/anual); mezclarlo ampliaría el contrato sin corpus que lo pruebe. Queda anotado como entrada futura de «tradición manga», no de 7a. |
+| 8 | **Resolución de reglas conflictivas** | **3 Extender el patrón** | GuessIt/Rebulk (otro dominio): coincidencias con intervalo y resolutor declarativo (`rebulk/processors.py:45-`, `guessit/rules/properties/episodes.py:119-`). **Insuficiente/inadecuado:** motor genérico con su propia dependencia y reglas de vídeo; ZascArr tiene un **pequeño** conjunto de falsas extracciones (spec §4: año, resolución, páginas, posición). Se extiende el patrón («dos lecturas que se solapan → se conservan ambas con motivo») con una tabla de reglas propia. Sin dependencia (Rebulk es MIT y ligero, pero su valor aquí es conceptual). |
+| 9 | **Estados de incertidumbre** | **4 Construir** | Ninguna referencia representa «observación / hipótesis / sin atribuir» (§2.3): todas devuelven un valor decidido. El vocabulario `Estado(StrEnum)` de la spec §3.1 es propio y ya está aprobado. |
+| 10 | **Compatibilidad E4 (BL-IA08b)** | **4 Construir** (límite) | Spec §14: una observación sintáctica **nunca** confirma una edición; el comprobador debe conocer el sistema de numeración. Las referencias no tienen comprobador equivalente; 7a **no integra** E4. Nota: todo parser que devuelva «el» número (las siete) sería **incompatible** con esa regla si su salida se consumiera como hecho; por eso ninguno se conecta a E4. |
+
+### 3 bis.3 Criterios (resumen)
+
+| Criterio | Resultado |
+|---|---|
+| Cobertura funcional | ninguna referencia cubre las dimensiones D5, D10b, D12, D13 (§2); parcial en posiciones y rangos |
+| Precisión sobre el corpus sintético | **NOT RUN** (Fase 2); solo el lexer de ComicTagger y comicfn2dict son ejecutables aislados con coste bajo |
+| Coste de adaptación | lexer: bajo si se vendoriza, medio si se reimplementa; parsers completos: alto (hay que **deshacer** la elección del ganador) |
+| Licencia por fichero | ver §3 bis.1; **bloqueo abierto**: procedencia de `filenamelexer.py` (sin licencia aguas arriba) y cabeceras ausentes en comicfn2dict. La compatibilidad Apache-2.0 → GPL-3.0 y GPL-3.0-only → GPL-3.0 es la lectura habitual, pero **la decide el PO con revisión legal**; aquí no se asume |
+| Dependencias | comicfn2dict: 0; lexer: 0; parser de ComicTagger: `text2digits` (NR); distribución `comicapi` completa: descartada |
+| Rendimiento en Pi | **NR**; se mide en Fase 2 y, con autorización aparte, en la Pi |
+| Mantenimiento | vendorizar un fichero pierde actualizaciones del origen (hay que registrar el commit y revisar cada 60 días); la dependencia pura de comicfn2dict las conservaría pero **no cubre** 7a |
+
+### 3 bis.4 Conclusión sobre 7a
+
+**7a no debe basarse en ningún parser existente como dependencia ni como base de la elección de número.** Debe basarse en:
+1. **estructura y patrón propios** (fragmentos con inicio y fin, lista completa, estados cerrados), con vocabulario en español;
+2. **opcionalmente, el lexer de ComicTagger** como punto de partida del analizador léxico, **solo si** (a) la revisión legal acepta su procedencia y (b) la Fase 2 mínima (§4.3) acredita que `12A`, `#03`, `Vol` y «de» salen como espera 7a;
+3. **comicfn2dict como testigo** en la Fase 2 (comparar, no consumir), no como dependencia de producción.
+
+La implementación de 7a **puede empezar por lo que no depende de esta puerta** (estructura de datos, estados, reglas de protección de §4 de la spec); el analizador léxico espera a la puerta del punto 2. Si el PO prefiere no esperar, la vía por defecto es reimplementar el patrón: es la única que no tiene bloqueo legal.
+
 ## 4. Fase 2 — protocolo (NO ejecutado)
 
 **Objetivo:** medir, sobre el corpus sintético de BL-INT5, qué parte de lo que 7b necesita ya hace cualquier referencia, para
@@ -145,7 +213,14 @@ Para cada caso se compara lo devuelto con la expectativa **escrita antes** de ej
 | **Descartes con motivo** | si informa qué cifras no leyó y por qué |
 | **Tiempo y memoria** | mediana y p95 por nombre (≥ 1000 repeticiones, `perf_counter`), RSS máximo y asignaciones (`tracemalloc`) en x86; una medida en Pi solo con autorización aparte |
 
-### 4.3 Criterio de decisión (provisional; decide el PO)
+### 4.3 Fase 2 mínima (puerta del analizador léxico de 7a)
+
+Si el PO quiere desbloquear solo el componente 1 (§3 bis), basta ejecutar **solo el lexer de ComicTagger y comicfn2dict**
+(0 y 1 dependencias externas respectivamente) sobre los casos S-01, S-04, S-19, S-24, S-25…S-28 y N-01…N-07, sin tocar el
+resto del protocolo, y anotar: ¿`12A`, `12 A`, `12-A` y `#03` salen como fragmentos distintos con posición? ¿el literal
+`03` se conserva? Es la medición más barata que decide vendorizar o reimplementar.
+
+### 4.4 Criterio de decisión (provisional; decide el PO)
 
 7b **necesita más** de una referencia si, sobre el corpus, se cumple **a la vez**: (a) la referencia acierta en una
 dimensión de 7a **más casos que el parser actual de ZascArr**, con al menos 3 casos de diferencia; (b) **sin aumentar** las
@@ -157,7 +232,7 @@ Fase 2 se archiva con lo medido. Un criterio no medible en el corpus (p. ej. ord
 
 **Caducidad:** 60 días o un cambio de commit de cualquier referencia (procedimiento de `benchmark-referencias.md`).
 
-## 5. Conclusión: ¿bastaban las fichas existentes para 7b?
+## 5. Conclusión: ¿bastaban las fichas existentes para 7b? (y qué implica para 7a: §3 bis.4)
 
 **Para la dirección, sí; para el detalle, con tres correcciones.**
 
