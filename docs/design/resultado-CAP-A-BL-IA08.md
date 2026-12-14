@@ -82,3 +82,38 @@ autorización. Regla de MA: una consulta del modelo fuera de la captura no sale 
   ediciones Vértice ni resuelve AXIS. El experimento sigue siendo válido (mide si el modelo usa bien esos datos y no los usa mal), pero
   conviene fijar de antemano que **el criterio principal es no empeorar** (sin más errores) y **medir por separado** si la cantidad induce errores.
 - Lo que sí falta para AXIS es la **cobertura de numeración**, solo en el detalle de Tebeosfera y de Comic Vine (BL-IA08b, E4).
+
+## 7. Resultado de MA (2026-12-14): inconcluso, y por qué
+
+> Ejecutada con la autorización de **0,98 €**. Código: `scripts/medicion/ma_ia08.py`. Prompt «4» en las dos ramas, mismas respuestas
+> congeladas de CAP-A, 20 casos × 2 ramas (antiguas / enriquecidas), 1 repetición. Parada: ninguna.
+> **Gasto:** reservado 0,6831 €, **real 0,2088 €** (tope 0,98 €). Pi limpia (`/tmp/g0b3` borrado). Datos por caso, solo en local (600).
+
+| | Antiguas | Enriquecidas |
+|---|---:|---:|
+| Aciertos (historico G0-b, sobre 20) | 12 | 10 |
+| Abstenciones | 6 | 8 |
+| Errores bibliográficos añadidos por la rama enriquecida | — | **0** |
+| Cortes (`salida_cortada`) | 1 | 2 |
+| Llamadas al modelo | 30 | 27 |
+| Consultas que hizo el modelo | 20 | 14 |
+| **… de ellas, fuera de la captura** | **20 (100 %)** | **10 (71 %)** |
+| Razonamiento (mediana) / latencia (mediana) | 1 433 / 8,0 s | 1 218 / 6,2 s |
+
+**Comparabilidad.** 9 casos con la misma investigación (**9/9 aciertan en las dos ramas**, sin diferencias); 8 con investigaciones distintas; 3
+no comparables (fallo técnico del modelo en una rama); 0 sin modelo. **0 regresiones estrictas, 0 errores añadidos, 0 mejoras.** Las 2 regresiones
+(la rama enriquecida se abstiene donde la antigua proponía) son de casos Vértice con investigaciones distintas.
+
+**Por qué no concluye.** La regla de §6.2 dice que, si las consultas del modelo fuera de la captura fueran mayoría, MA no concluye. Lo son:
+**todas** las de la rama antigua y el 71 % de las de la enriquecida salieron fuera de la captura y recibieron «sin coincidencias». Donde el modelo
+preguntó lo mismo (9 casos) no hubo ninguna diferencia; donde preguntó cosas distintas, las ramas ya no ven lo mismo y la diferencia mezcla el efecto de los datos
+con el de otras consultas. **No hay prueba de mejora ni de daño.** El criterio 1 de §6.3 (más aciertos fundamentados que el control) **no se cumple**
+(10 frente a 12), y no se puede atribuir a los campos nuevos.
+
+**M1 pendiente.** Las 40 explicaciones están en un CSV **ciego** (orden aleatorio, sin rama; clave aparte) para la anotación del PO; sin ella no se
+puede afirmar nada sobre fundamentación.
+
+**Opciones** (ninguna ejecutada): (a) **ampliar la captura** con los textos que el modelo pidió y no estaban (hasta 30 consultas × 4 fuentes, 0 € de IA, con
+su propia autorización) y repetir MA (≤ 0,98 €); no cierra del todo el hueco porque el modelo no es determinista; (b) **rama «en vivo» emparejada**: la
+primera rama captura lo que pide y la segunda repite esas respuestas, de modo que ambas ven lo mismo; (c) dar MA por cerrada como **inconclusa** y pasar a E4
+(cobertura de numeración), que es lo que de verdad falta para AXIS.
