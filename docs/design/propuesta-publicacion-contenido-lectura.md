@@ -69,6 +69,7 @@ solo para la misma publicación concreta. Una aparición bibliográfica jamás c
   con numeración propia tiene su serie. Se respeta `issue_number` textual, incluido un sufijo oficial,
   y el contrato de [publicaciones sin número](../adr/0016-publicacion-sin-numero.md). Un anual real puede
   ser una publicación independiente aunque el nombre local lo inserte entre dos grapas.
+- **Varias numeraciones editoriales.** Estudio aparte, sin comprometer entidades: [numeraciones alternativas](propuesta-numeraciones-alternativas.md).
 - **Referencia bibliográfica.** UUID estable, título de publicación, número textual opcional, volumen,
   fecha, editorial e identificadores por fuente si constan. Puede existir fuera del catálogo. La conexión
   opcional y única a un `Issue` se elimina si este desaparece, preservando la referencia. Coincidir en
