@@ -108,3 +108,24 @@ async def test_la_captura_no_deja_cambiado_el_umask_del_proceso(tmp_path):
         assert stat.S_IMODE((tmp_path / "cap" / "cap-a.json").stat().st_mode) == 0o600
     finally:
         os.umask(antes)
+
+
+@pytest.mark.asyncio
+async def test_la_captura_restaura_el_envio_http_al_terminar(tmp_path):
+    """Regresión de #1533: el envoltorio de saltos quedaba instalado y cortaba con `tope_total` las pruebas siguientes."""
+    from zascarr.services.discovery import Busqueda
+    from zascarr.utils import peticiones
+
+    original = peticiones._enviar
+
+    async def buscar(fuente, texto, limit=10):
+        return Busqueda([], [], {fuente.value: "consultada_sin_coincidencia"}, {})
+
+    await cap.capturar(["a"], tmp_path / "cap", tope=5, gcd_hora=25, buscar_en=buscar, fuentes=("anilist",))
+    assert peticiones._enviar is original
+
+    async def corta(fuente, texto, limit=10):                  # y también si la captura se corta por el tope
+        await peticiones._enviar(None, "GET", "https://x.example", fuente=fuente.value)
+
+    codigo = await cap.capturar(["a"], tmp_path / "cap2", tope=0, gcd_hora=25, buscar_en=corta, fuentes=("anilist",))
+    assert codigo == cap.CODIGO_TOPE and peticiones._enviar is original
