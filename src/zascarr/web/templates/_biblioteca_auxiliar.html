@@ -9,7 +9,10 @@
             aria-describedby="actualizar-garantia">Actualizar la biblioteca</button>
   </form>
   <a class="btn sm biblioteca-accion" href="/ui/mejoras">Mejoras</a>
-  <a class="btn sm biblioteca-accion" href="/ui/arcos">Sagas en orden</a>
+  <div class="biblioteca-accion-ayuda">
+    <a class="btn sm biblioteca-accion" href="/ui/arcos" aria-describedby="ayuda-sagas">Sagas en orden</a>
+    <span id="ayuda-sagas" class="caption">{{ FRASES_AGRUPACIONES["sagas"] }}</span>
+  </div>
   <a class="btn sm biblioteca-accion" href="/ui/biblioteca/comicinfo">Leer la información de mis archivos</a>
 </div>
 

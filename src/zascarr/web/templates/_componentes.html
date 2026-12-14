@@ -127,8 +127,8 @@
 {% macro menu(ruta) -%}
 {%- set activa = entrada_activa(ruta) -%}
 {%- set en_biblioteca = (ruta or "").split("?", 1)[0].rstrip("/") == "/ui/biblioteca" -%}
-{%- macro enlace(e, extra="", con_contador=true) -%}
-<a href="{{ e.url }}" class="nav-enlace{{ extra }}"{% if e.clave == activa %} aria-current="page"{% endif %}><span class="ico" aria-hidden="true">{{ icono(e.icono) }}</span><span class="nav-texto">{% if e.corta %}<span class="nav-largo">{{ e.etiqueta }}</span><span class="nav-corto" aria-hidden="true">{{ e.corta }}</span>{% else %}{{ e.etiqueta }}{% endif %}</span>{% if not con_contador %}{% elif e.contador == "estado" %}<span id="cnt-estado" class="dot" hidden></span>{% elif e.contador %}<span id="cnt-{{ e.contador }}" class="badge{% if e.contador == "pendientes" %} hot{% endif %}" hidden></span>{% endif %}</a>
+{%- macro enlace(e, extra="", con_contador=true, sufijo="") -%}
+<a href="{{ e.url }}" class="nav-enlace{{ extra }}"{% if e.clave == activa %} aria-current="page"{% endif %}{% if e.ayuda %} aria-describedby="ayuda-{{ e.clave }}{{ sufijo }}"{% endif %}><span class="ico" aria-hidden="true">{{ icono(e.icono) }}</span><span class="nav-texto">{% if e.corta %}<span class="nav-largo">{{ e.etiqueta }}</span><span class="nav-corto" aria-hidden="true">{{ e.corta }}</span>{% else %}{{ e.etiqueta }}{% endif %}{% if e.ayuda %}<span id="ayuda-{{ e.clave }}{{ sufijo }}" class="nav-ayuda" aria-hidden="true">{{ e.ayuda }}</span>{% endif %}</span>{% if not con_contador %}{% elif e.contador == "estado" %}<span id="cnt-estado" class="dot" hidden></span>{% elif e.contador %}<span id="cnt-{{ e.contador }}" class="badge{% if e.contador == "pendientes" %} hot{% endif %}" hidden></span>{% endif %}</a>
 {%- endmacro -%}
 <nav class="nav" aria-label="Navegación principal">
   {%- if not en_biblioteca %}
@@ -150,7 +150,7 @@
       {%- endif %}
       {#- Sin contador: la entrada ya sale con él en la barra/lateral y un `id` repetido no es válido. -#}
       {%- for e in ENTRADAS if not e.movil_principal %}
-      {{ enlace(e, "", false) }}
+      {{ enlace(e, "", false, "-mas") }}
       {%- endfor %}
     </div>
   </details>
