@@ -175,3 +175,26 @@ arrastraría SQLAlchemy a un núcleo puro; no son valores persistidos). **No se 
 **Vocabulario cerrado de `fundamento`:** `presencia_en_lista`, `enumeracion_exhaustiva`, `limites_editoriales`, `evidencias_contradictorias`, `funcion_no_confirmada`, `numero_no_canonico`, `sin_evidencia_suficiente`.
 
 **Pruebas E4-1** (`tests/test_compatibilidad_numerica.py`): las 10 filas de §10.2, E4-C1…E4-C6, las reglas 1–3 (función, número canónico, ámbito), `test_comprobador_puro` (análisis de imports) y que un resultado no contiene cadenas libres de la fuente.
+
+### 11.1 Enmiendas del PO tras la revisión de #1533 (2026-12-14; prevalecen sobre §11)
+
+Revisión de SHA `64b38c27`: tres defectos reproducibles, corregidos por SDD + TDD (pruebas en rojo antes del arreglo).
+
+1. **Enumeración vacía.** Una evidencia `exhaustiva` **sin números** (el valor por defecto) no descarta nunca: una respuesta vacía puede ser un fallo de extracción. Solo una exhaustiva **no vacía** puede dar `incompatible`; una `parcial` vacía sigue sin aportar.
+2. **Independencia del orden.** El resultado completo (veredicto, fundamento, cobertura, fuentes y diagnóstico) es el mismo para cualquier permutación de las evidencias. Precedencia explícita:
+   1) contradicción acreditada → `indeterminada`; 2) enumeración exhaustiva; 3) presencia en lista parcial; 4) límites editoriales; 5) evidencia insuficiente.
+   El fundamento y la cobertura son los de la **mayor precedencia dentro del veredicto ganador**; `fuentes` conserva **todas** las que sostienen ese veredicto, sin duplicados y **ordenadas alfabéticamente**.
+   En una contradicción, el diagnóstico es `contradiccion:<fuentes en contra, ordenadas y separadas por coma>|<fuentes a favor, ídem>`; `fuentes` queda vacía.
+3. **Número excesivamente largo.** La longitud significativa (sin ceros a la izquierda) se comprueba **antes** de convertir a entero: más de 6 cifras significativas → `numero_no_canonico`, sin excepciones. Vale para el número pedido y para los de las evidencias.
+4. **Ámbito.** Un `ambito` vacío o solo espacios, en la petición, no permite confirmar ni descartar: `indeterminada`, fundamento nuevo `ambito_no_identificado` (se evalúa tras función y número). Una evidencia con ámbito vacío nunca coincide.
+5. **Cero.** Se mantiene `indeterminada` (`numero_no_canonico`); BL-INT7 deberá conservar «#0» como literal válido, aunque E4-1 aún no sepa contrastarlo.
+
+**Vocabulario de `fundamento`:** se añade `ambito_no_identificado`.
+
+| Criterio | Comportamiento | Prueba |
+|---|---|---|
+| E4-C7 | Una enumeración exhaustiva vacía nunca descarta | `test_enumeracion_exhaustiva_vacia_nunca_descarta` |
+| E4-C8 | Permutar las evidencias conserva íntegramente el resultado | `test_permutar_las_evidencias_conserva_el_resultado` |
+| E4-C9 | Las fuentes coincidentes quedan registradas de forma estable | `test_fuentes_coincidentes_registradas_de_forma_estable` |
+| E4-C10 | Una cadena numérica excesivamente larga no provoca excepciones | `test_cadena_numerica_excesivamente_larga_no_provoca_excepciones` |
+| E4-C11 | Un ámbito vacío o desconocido no permite confirmar ni descartar | `test_ambito_vacio_no_confirma_ni_descarta` |
