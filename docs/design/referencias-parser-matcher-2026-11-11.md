@@ -1,5 +1,8 @@
 # Parser y matcher: qué adoptar de otros proyectos (2026-11-11)
 
+> **Ampliación (2026-12-14):** la verificación por capacidad, con commits, rutas y líneas, de ComicTagger (sus tres parsers),
+> comicfn2dict, Mylar3, Kapowarr y Kavita está en [`benchmark-parsers-nombres-BL-INT7.md`](benchmark-parsers-nombres-BL-INT7.md).
+
 > Revisión estática de código y documentación. **No se ha ejecutado** ningún
 > proyecto externo en este análisis: sus dependencias no están instaladas y no
 > se han levantado sus servidores. No se copia código; se comparan decisiones.
