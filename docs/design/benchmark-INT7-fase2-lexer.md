@@ -81,7 +81,7 @@ derivadas, y a dejar escrito qué se sabe de `wsfmt`.
   literales de cadena en `tests/test_numeracion_observada.py` de la PR 1538 (congelada, solo lectura).
 - **Referencia comparativa C:** `src/zascarr/core/numeracion.py` del commit `0d0f13e6` de la rama local `impl-int7a-local`
   (copiado a la carpeta temporal; **no se ha empujado ni se ha tocado la PR 1538**). Los «71 criterios pasan» son la
-  afirmación de la sesión que la escribió: **aquí no se han reejecutado** (no hay `pytest` instalado y no se instalan
+  afirmación de la sesión que la escribió: **esta sesión no las reejecutó; el PO sí, §9.1** (no hay `pytest` instalado y no se instalan
   dependencias); aquí solo se llama a `observar_numeracion` sobre los 125 nombres.
 - **Alternativas** (el PO las pidió así):
   **A** = lexer de ComicTagger **tal cual** tras un adaptador (que solo lee `(inicio, valor, tipo)` de sus elementos);
