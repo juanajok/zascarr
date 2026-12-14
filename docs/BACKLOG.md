@@ -2508,9 +2508,18 @@ BL-INT7 («función semántica de los números») está descrita, sin especifica
 inventario BL-PARC0A (`docs/design/especificacion-BL-PARC0A.md`; contexto en `docs/design/etapa0-contenido-parcial.md`).
 No añade alcance a BL-INT7 ni se programa nada con ella.
 
-- **Origen de las cifras.** Una ejecución concreta del inventario (solo lectura) el 2026-12-14, huella de población
-  `a1f2d8fa37b94d25d1de7151fcf49c054bdd5f4f576ed285c7a5f7d9f6fea3e4`, herramienta en `main` 65d2471d. Pueden variar si cambia la población.
-  Solo agregados: el repo no recoge nombres, rutas ni datos de la biblioteca real.
+- **Origen de las cifras.** Una ejecución concreta del inventario (solo lectura) el 2026-12-14. Pueden variar si cambia la
+  población. Solo agregados: el repo no recoge nombres, rutas ni datos de la biblioteca real. Se dejan constancia por separado
+  de cuatro cosas, que no son una sola «versión»:
+  1. **Aplicación desplegada en la Pi:** `b458a434` (es lo que ambos informes JSON registran como `sha_version`).
+  2. **Código de medición usado:** el script y el núcleo de `95f6267a` (merge de la PR 1520, head `5b9bafd9`), ejecutados
+     dentro del contenedor sin estar en la imagen desplegada.
+  3. **Commit posterior de integración en `main`:** `65d2471d` (PR 1525; solo corrige la URL de BD por defecto y no altera los
+     resultados, que se obtuvieron con `--url`).
+  4. **Huella de población:** `a1f2d8fa37b94d25d1de7151fcf49c054bdd5f4f576ed285c7a5f7d9f6fea3e4`.
+
+  `sha_version` del informe **no identifica la herramienta usada**, solo la aplicación desplegada. La repetición tras BL-INT7
+  debe registrar las cuatro.
 - **Cifras.** 6004 archivos analizados en 482 carpetas (933 contextos). Patrón `sin_numero`: **468 archivos (≈ 7,8 %)**.
   **123 de 482 carpetas** tienen al menos el 80 % de sus archivos sin número reconocido (homogeneidad 0,80). Para contexto,
   los demás patrones: `N` 5370, `rango` 75, `N_sufijo` 50, `numero_otro` 41.
