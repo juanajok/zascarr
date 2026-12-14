@@ -18,9 +18,6 @@ from typing import Any
 from zascarr.core.interpretaciones import Origen
 from zascarr.utils.naming import FILE_EXT_PATTERN, parse_comic_filename
 
-#: Versión de las listas cerradas de este módulo (vocabulario, unidades, alternativas).
-VERSION_VOCABULARIO = "v1"
-
 
 class Estado(StrEnum):
     """Estado epistémico (§3.1): lo que el parser se atreve a afirmar."""
@@ -209,6 +206,10 @@ class _Observador:
             self.reclamado.append((a, b))
         return e
 
+    def anotar(self, a: int, b: int, funcion: str, estado: Estado, regla: str, detalle: dict[str, Any] | None = None) -> None:
+        """Añade una expresión derivada de un tramo ya reclamado (no reclama de nuevo)."""
+        self.salida.append(Expresion(self.t[a:b], a, b, self.origen, funcion, estado, regla, detalle or {}))
+
     def descartar(self, a: int, b: int, motivo: str, regla: str) -> None:
         self.emitir(a, b, "descartado", Estado.OBSERVACION, regla, {"motivo": motivo})
 
@@ -246,14 +247,11 @@ class _Observador:
         if suf:
             fin = suf[1]
         self.emitir(a, fin, "numero_escrito", Estado.OBSERVACION, regla, {"marca": marca})
-        self.salida.append(Expresion(self.t[a:b], a, b, self.origen, "base", Estado.OBSERVACION, regla,
-                                     {"entero": int(self.t[a:b])}))
+        self.anotar(a, b, "base", Estado.OBSERVACION, regla, {"entero": int(self.t[a:b])})
         if decimal:
-            self.salida.append(Expresion(self.t[decimal[0]:decimal[1]], decimal[0], decimal[1], self.origen, "decimal",
-                                         Estado.SIN_ATRIBUIR, "DEC-ALMOHADILLA", {"marca": marca}))
+            self.anotar(decimal[0], decimal[1], "decimal", Estado.SIN_ATRIBUIR, "DEC-ALMOHADILLA", {"marca": marca})
         if suf:
-            self.salida.append(Expresion(self.t[suf[0]:suf[1]], suf[0], suf[1], self.origen, "sufijo",
-                                         Estado.SIN_ATRIBUIR, "SUF-" + suf[2].upper(), {"union": suf[2]}))
+            self.anotar(suf[0], suf[1], "sufijo", Estado.SIN_ATRIBUIR, "SUF-" + suf[2].upper(), {"union": suf[2]})
 
     # ── pasos ───────────────────────────────────────────────────────────────────────────────────
     def protecciones(self) -> None:
@@ -355,7 +353,7 @@ class _Observador:
     def prefijo(self) -> tuple[int, int, str | None] | None:
         """Prefijo numérico del nombre: reclama su tramo y devuelve (inicio, fin, separador) para decidir luego."""
         m = _RE_PREFIJO_DECIMAL.match(self.t)
-        if m and self.origen == Origen.NOMBRE:
+        if m:
             self.emitir(m.start(1), m.end(1), "decimal", Estado.SIN_ATRIBUIR, "POS-DECIMAL", {"marca": "prefijo"})
             return None
         m = _RE_PREFIJO.match(self.t) or _RE_PREFIJO_SIN_SEP.match(self.t)
