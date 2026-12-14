@@ -117,3 +117,17 @@ puede afirmar nada sobre fundamentación.
 su propia autorización) y repetir MA (≤ 0,98 €); no cierra del todo el hueco porque el modelo no es determinista; (b) **rama «en vivo» emparejada**: la
 primera rama captura lo que pide y la segunda repite esas respuestas, de modo que ambas ven lo mismo; (c) dar MA por cerrada como **inconclusa** y pasar a E4
 (cobertura de numeración), que es lo que de verdad falta para AXIS.
+
+## 8. Cierre de MA (decisión del PO, 2026-12-14)
+
+**MA se cierra como inconclusa por insuficiencia de la captura.** Se conservan todos los resultados y limitaciones de §7: la Fase A **permanece en `main`**
+(recuperar metadatos estructurados bien identificados tiene valor bibliográfico por sí mismo), con constancia de que **su beneficio sobre la precisión del
+agente sigue sin demostrar** y de que **no se acredita causalidad** en el descenso 12 → 10 (investigaciones distintas, 100 % / 71 % de consultas fuera de captura).
+
+- **M1 sigue pendiente**, para anotación ciega del PO. La clave (`explicaciones-ma-clave.json`) **no se abre ni se identifican las ramas** hasta terminar la anotación.
+  Cuando se anote se comprobará si la Fase A mejoró la fundamentación de las explicaciones.
+- **Mejora metodológica futura, sin implementar — investigación en vivo emparejada.** La primera rama consulta las fuentes de verdad y registra cada
+  respuesta; la segunda reproduce exactamente esas respuestas (y las pedidas por la primera), de modo que ambas ven lo mismo aunque pregunten distinto. Requiere
+  consultas externas con su autorización y no elimina que investigaciones distintas produzcan evidencias distintas. Se descartó **ampliar la captura** (el
+  modelo puede generar consultas nuevas indefinidamente).
+- **Siguiente línea:** BL-IA08b centrada en E4 (cobertura de numeración): [especificacion-BL-IA08b.md](especificacion-BL-IA08b.md).
