@@ -72,7 +72,7 @@ jerarquía, coherencia o accesibilidad; **B** pulido.
 - **D5. Buscador global.** Propuesta: sí, en la barra lateral, solo sobre la biblioteca; las fuentes
   siguen en Descubrir. Cambia el Inicio (su buscador pasa a segundo plano).
 - **D6. Agrupaciones.** Si se reúnen, ¿bajo qué palabra? «Colección» está tomada (§14), así que no
-  puede ser «Colecciones». Se decide tras la prueba de U10, no antes.
+  puede ser «Colecciones». Se decide tras la prueba de U10, no antes. **Cerrada el 2026-12-14:** la prueba (simulada, aceptada por el PO) descarta la entrada; no hay palabra que elegir ([decisión](ui-u10/decision-agrupaciones-F4-2026-12-14.md)).
 - **D7. ¿Es principal la acción del estado vacío?** Cloudscape dice que sea siempre secundaria; nuestra
   regla dice que el principal es la acción que hace avanzar la tarea, y en una pantalla vacía no hay
   otra. `ui.estado_vacio` admite las dos (`principal`). Propuesta: principal en el vacío, porque no
