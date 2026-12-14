@@ -9,8 +9,10 @@
 > modelo, etapa 1A/1B, de [`propuesta-publicacion-contenido-lectura.md`](propuesta-publicacion-contenido-lectura.md) §5 y §8.
 > **Datos:** todos los nombres son **sintéticos** (`Zorvak`, `Quendel`, `Tavira`, `Olmeque`). Ninguna serie, archivo ni ruta
 > reales. De la biblioteca real solo se citan las cifras agregadas de la medición 0A ya publicada en `docs/BACKLOG.md`.
-> **Lo que decide el PO y aquí no se inventa:** la adjudicación de 0B y las seis preguntas abiertas. Lo que depende de ellas va
-> como **«abierto»** (§11) y las pruebas que dependen, como **«pendientes de acreditación 0B»** (§10.2).
+> **Resoluciones del PO incorporadas (2026-12-14):** A1–A7 aprobadas (§11) y cuatro enmiendas, F (conservar todas las expresiones
+> numéricas, §7.1), G (cifras entre paréntesis, P7/D13), H (C-17/C-19 con la misma regla) e I (la observación sintáctica no acredita
+> la numeración editorial, §14). **Pendiente de aprobación del SHA definitivo antes de programar.** La adjudicación de 0B sigue siendo
+> del PO: lo que depende de ella va como «pendiente de acreditación 0B» (§10.2) y **no bloquea 7a**.
 
 ## 0. Qué es y qué no es
 
@@ -81,19 +83,22 @@ una regla de vocabulario cerrado la sugiere) o «sin atribuir». Cada valor llev
 
 | # | Dimensión | Qué guarda (literal, sin normalizar salvo lo dicho) | Estado | Casos BL-INT5 |
 |---|---|---|---|---|
-| D1 | **posición de lectura** | Texto del prefijo numérico con separador (`051`, `51`); el entero aparte | **hipótesis** (con separador); **sin atribuir** (sin separador, p. ej. `051 Zorvak …`) | S-25, S-26, S-27, S-28 |
+| D1 | **posición de lectura** | Texto del prefijo numérico (`051`, `51`); el entero aparte | **hipótesis** con separador de §5.2 (` - `, `. `, `.- `, ` _ `); **sin atribuir** sin separador (`051 Zorvak …`, `051_Zorvak_34`) o sin otro número (`051 - Serie`) | S-25…S-28 |
 | D2 | **serie** | La serie **sin** prefijo de posición, sin sufijo ni palabra de tipo | observación (la del parser, ver §7) | todos |
 | D3 | **número escrito** | El texto exacto tras `#` o espacio: ceros, mayúsculas, decimal, **y** la forma de unión del sufijo | observación | S-01, S-19, N-05, N-06 |
 | D4 | **base** | El entero de D3 (`12` de `12A`, de `012a`, de `12.5`) | observación | S-17, S-19 |
 | D5 | **sufijo** | Cola de letras pegada, con espacio o con guion, **conservada íntegra** (`A`, `ab`, ` A`, `-A`) y su **unión** (`pegado`/`espacio`/`guion`) | **observación** de la forma; su **función**, **sin atribuir** | S-01, S-04, S-24, N-05, N-06 |
-| D6 | **tipo de publicación sugerido** | Palabra de vocabulario cerrado hallada (`anual`, `especial`, `avance`, `variante`, `recopilacion`) y su literal | **hipótesis** (solo sugerencia) | S-02, S-07…S-13, S-20, S-23 |
+| D6 | **tipo de publicación sugerido** | Palabra del vocabulario cerrado de §4.1 (`anual`, `especial`, `avance`, `variante`, `recopilacion`, `parte`, `contenido_adicional`) y su **literal original** | **hipótesis** (solo sugerencia); «Bonus Book» = `contenido_adicional`, **no** historia complementaria | S-02, S-07…S-13, S-20, S-23 |
 | D7 | **número propio del especial** | El número que sigue a la palabra de tipo («Anual **2**», «Especial Olmeque **2**») | **hipótesis** (que es propio y no de la serie) | S-07, S-08, S-10, S-11, S-12 |
 | D8 | **volumen** | `Vol N` (el actual `volume`), nunca posición ni número | observación | S-18, N-07 |
 | D9 | **año / fecha editorial** | El año con su origen (`parentesis`, `suelto`, `carpeta`); **separado** del número y de la posición | observación (que hay 4 cifras 1900–2099); «editorial» **sin atribuir** | N-03 |
 | D10 | **rango** | `inicio` y `fin` escritos, el separador (`-`/`a`) y la **parte final** (D10b) | observación (forma de rango) | S-21, S-22, N-04 |
-| D10b | **sufijo final del rango** | Letra tras el extremo final (`#12-14A`); entrega partida | **sin atribuir** | — (nuevo; ver abierto A4) |
+| D10b | **sufijo final del rango** | Letra unida al extremo final (`049-051a`): `inicio:"049"`, `fin:"051a"`, `base_inicio:49`, `base_fin:51`, `sufijo_fin:"a"`, `funcion_sufijo:"sin_atribuir"`. **No** genera los números 49, 50 y 51 | **sin atribuir** | — (A4, resuelta) |
 | D11 | **entrega** | `parte`/`total` de «1 de 2», «Parte 2» | observación | S-14, S-15, S-16 |
+| D13 | **numeración secundaria** | Cifras entre paréntesis que no son año, «N de M», `Vol` ni resolución/páginas (`Zorvak #03 (122)` → `numero_secundario="122"`); fuera del número editorial principal pero disponible | **sin atribuir** | — (G) |
 | D12 | **números descartados con motivo** | `(texto, motivo)` de cada cifra que **no** se leyó como número (§4) | observación | N-01…N-03, §4 |
+
+Todas las dimensiones son **vistas** sobre la lista completa de expresiones de §7.1 (enmienda F).
 
 Nota sobre D3/D4/D5: el parser actual devuelve `numero` normalizado. El contrato exige **añadir** el literal; no sustituir el
 campo vigente (§7).
@@ -111,13 +116,30 @@ palabras de cada regla son una **lista cerrada versionada** (como `vocabulario-v
 | P4 | **Número en la carpeta** | Una cifra del nombre de la **carpeta** nunca rellena D3/D4 del archivo; solo puede aparecer como pista con `origen=carpeta`, estado **sin atribuir** | carpeta `Zorvak Quendel 12` + archivo `Tavira.cbz` | D3 vacío; pista carpeta 12 sin atribuir (ver A6) |
 | P5 | **Cifra+letra o letra suelta del título** | `3D`, `2000AD`, una `A` aislada **antes** del `#` pertenecen al título, no son base+sufijo | `Zorvak Quendel 3D #07` · `Zorvak Quendel A Tavira #07` | N-01, N-02: base 7 |
 | P6 | **Volumen ≠ posición ≠ número** | `Vol N` va solo a D8 | `Zorvak Quendel Vol 2 #12` | N-07 |
-| P7 | **Contenido de corchetes/paréntesis ajeno** | Cifras dentro de `[...]`/`(...)` que no sean «N de M», año o `Vol` no son número (resolución, páginas, etiqueta) | `Zorvak Quendel #12 [Tavira 2023]` | base 12; 2023 → D9 |
+| P7 | **Corchetes y paréntesis** | (a) Cifras de **resolución, páginas o etiqueta** reconocidas (`1080p`, `32 pág`, `[…]` de etiqueta) no son número: D12. (b) Una cifra **desnuda** entre paréntesis que no sea año, «N de M» o `Vol` **no se descarta**: D13 `numero_secundario`, sin atribuir y fuera de D3/D4 (G) | `Zorvak Quendel #12 [Tavira 2023]` · `Zorvak #03 (122)` | base 12; 2023 → D9 · base 3, secundario `122` |
 | P8 | **La `a` de un rango no es sufijo** | `12 a 14` es rango; no `12a` | S-22, N-04 | D10 |
 | P9 | **`12 A` ≠ `12A`** | La unión (`espacio` vs `pegado`) se conserva y **nunca** las hace iguales por defecto | N-05 | misma base, uniones distintas |
 | P10 | **Truncado silencioso** | `12ab` se conserva como `ab` (D5), no como `a` | N-06 | sufijo `ab` |
 
 Si dos reglas chocan (p. ej. P1 y P5), gana la **protección** (no extraer) y se anota el motivo en D12. Una cifra protegida
 **se nombra**, no desaparece: eso es lo que permite medir luego cuántas falsas extracciones evitó la regla.
+
+### 4.1 Vocabulario cerrado (A2, aprobado)
+
+Palabras **completas**, insensibles a mayúsculas y acentos, español e inglés; **siempre se conserva el literal original** (`Annual`,
+`ANUAL`). Versionado como `vocabulario` (revisable en el diff). Una expresión que pueda formar parte del título y cuya función sea
+ambigua **se conserva como parte del título** (D2), sin D6.
+
+| Tipo (D6) | Palabras |
+|---|---|
+| `anual` | anual, annual |
+| `especial` | especial, special |
+| `avance` | avance, adelanto, preview, sneak peek |
+| `variante` | variante, variant |
+| `recopilacion` | recopilación, recopilatorio, pack, compilation |
+| `parte` | parte, part |
+| `aniversario` (P2) | aniversario, aniv, aniv., anniversary |
+| `contenido_adicional` | «Bonus Book» — indicador de contenido adicional; **no** se equipara a historia complementaria |
 
 ## 5. Decimales con `#` y números que parecen posición personal
 
@@ -129,17 +151,26 @@ Si dos reglas chocan (p. ej. P1 y P5), gana la **protección** (no extraer) y se
   `decimal-sin-almohadilla`. *Verificar el comportamiento actual en la fase roja; el contrato no lo adivina.*
 - Un decimal nunca altera D4: la base de `12.5` es `12`, y **no** funde `12.5` con `12` ni con `13`.
 
-### 5.2 Posición de lectura
+### 5.2 Posición de lectura (A3, aprobada; A5)
 
-- **Hipótesis (D1)** solo si: (a) prefijo de 1–4 cifras al principio del nombre, (b) separado por ` - `, `. `, ` _ ` u otro
-  separador de la lista cerrada, **y** (c) tras él aparece una serie y otro marcador de número (`#N` o cifra tras la serie).
-  Se conserva el literal (`051`) y el entero (`51`). **Los ceros iniciales no son prueba** de posición.
-- **Sin atribuir** si falta el separador (`051 Zorvak Quendel #34`, S-27): se guarda como pista, no se quita de `serie` por la
-  fuerza (no se cambia el comportamiento de D2 en 7a).
-- Un único número al principio sin más marcador (`34 - Zorvak Quendel`) **no** se promueve a posición: se queda como lo lee hoy
-  el parser (abierto A5).
-- La posición **nunca** se escribe en D3/D4 y **nunca** se usa para ordenar la numeración editorial. Es dato de la lista
-  personal (etapa 1A/1B del modelo).
+Prefijo de 1–4 cifras al principio del nombre. **Siempre hipótesis, nunca hecho.** Los ceros iniciales no son prueba.
+
+| Forma sintética | Resultado |
+|---|---|
+| `051 - Zorvak #34` | posición `051`: **hipótesis** |
+| `051. Zorvak #34` | posición `051`: **hipótesis** |
+| `051.- Zorvak #34` | posición `051`: **hipótesis** (la forma `.-` entra desde el principio: hay evidencia en 0B) |
+| `051 _ Zorvak #34` | posición `051`: **hipótesis** |
+| `051 Zorvak #34` | pista **sin atribuir** (sin separador); no se quita de `serie` en 7a |
+| `051_Zorvak_34` | pista **sin atribuir** |
+| `051 - Zorvak` (sin otro número) | pista **sin atribuir** (A5: candidato sin función) |
+| `051.5 Zorvak #34` | **decimal protegido** (§5.1) y **sin atribuir**; no es posición |
+
+- Se conserva el literal (`051`) y el entero (`51`); nunca se escribe en D3/D4 ni se usa para ordenar la numeración editorial.
+- Un número inicial aislado (`34 - Zorvak`) es **candidato sin función atribuida** (A5): no se promueve a posición ni a número.
+- Un número solo en la **carpeta** es únicamente una pista independiente con `origen=carpeta` (A6, P4).
+- La misma regla vale con más marcadores: `51 Serie #34B Anual 2` (sin separador) → 51 **sin atribuir**; `51 - Serie #34B Anual 2`
+  → 51 **hipótesis** (enmienda H).
 
 ## 6. Qué NO hace (R-NEG, cada punto con prueba)
 
@@ -153,18 +184,53 @@ Si dos reglas chocan (p. ej. P1 y P5), gana la **protección** (no extraer) y se
 7. **No infiere totales** (`12-14` no implica «tres números»; ver D10).
 8. **No envía nada a un proveedor de IA** ni lo prepara; es independiente de los ADR 0031/0032.
 9. **No propone ni muestra nada al coleccionista** en esta historia (§8).
-10. **No persiste** nada: sin migración, sin columna nueva, sin `metadata_`.
+10. **No acredita** la numeración editorial: que aparezca `#34B` es una observación sintáctica (§14).
+11. **No persiste** nada: sin migración, sin columna nueva, sin `metadata_`.
 
 ## 7. Salidas y compatibilidad
 
-### 7.1 Forma de la salida
+### 7.1 Forma de la salida: lista completa de expresiones (enmienda F)
 
-`NumeracionObservada` (frozen): una tupla de `Observacion(dimension, texto, origen, estado, regla)` más campos tipados cómodos
-(`posicion`, `numero_escrito`, `base`, `sufijo`, `union_sufijo`, `tipo_sugerido`, `numero_propio`, `volumen`, `anio`,
-`rango`, `entrega`, `descartados`). Todo con valor `None`/vacío por defecto; nada se infiere para rellenarlo. **Serializable**
-a JSON de listas y cadenas (para el corpus y los informes sin rutas).
+La representación **completa** es una tupla ordenada de `Expresion` (frozen), una por **cada** expresión numérica o
+numérica-con-letra del nombre. Los campos individuales (`posicion`, `numero_escrito`, `base`, `sufijo`, `union_sufijo`,
+`tipo_sugerido`, `numero_propio`, `numero_secundario`, `volumen`, `anio`, `rango`, `entrega`, `descartados`) son **accesos de
+conveniencia derivados** de esa tupla: nunca una fuente distinta. Cada `Expresion` guarda:
 
-### 7.2 Compatibilidad en dos entregas (D1 de §11)
+| Campo | Contenido |
+|---|---|
+| `literal` | texto exacto del nombre |
+| `inicio`, `fin` | posición en el nombre recibido (puntos de código, intervalo `[inicio, fin)`) |
+| `origen` | `nombre` / `carpeta` / `carpeta_superior` |
+| `funcion_candidata` | valor de un conjunto cerrado (`posicion_lectura`, `numero_escrito`, `base`, `sufijo`, `numero_propio`, `numero_secundario`, `volumen`, `anio`, `rango`, `entrega`, `tipo`, `descartado`) |
+| `estado` | observación / hipótesis / sin atribuir |
+| `regla` | id de la regla que la reconoce (`P1…P10`, `POS-SEP`, `POS-SIN-SEP`, `VOC-ANUAL`…) |
+
+Ejemplo sintético completo, `051 Zorvak #34B - Anual 2 (1998)`:
+
+| literal | inicio–fin | función candidata | estado |
+|---|---|---|---|
+| `051` | 0–3 | posición de lectura | **sin atribuir** (sin separador entre `051` y la serie) |
+| `34B` | 12–15 | número escrito | **observación** de forma |
+| `34` | 12–14 | base | observación de forma |
+| `B` | 14–15 | sufijo | función **sin atribuir** (la forma, observación) |
+| `Anual` | 18–23 | tipo `anual` | **hipótesis** |
+| `2` | 24–25 | número propio del anual | **hipótesis** |
+| `1998` | 27–31 | año | **observación** de forma |
+
+Debe poder alimentar después a BL-IA08b **sin reconstruir el nombre**: cada fragmento se localiza por sus posiciones y se conoce
+la regla que lo reconoció. Más ejemplos sintéticos (todos con la misma estructura de salida):
+
+| Nombre | Resultado destacable |
+|---|---|
+| `Zorvak #03 (122)` | base 3; `122` → D13 `numero_secundario`, **sin atribuir** |
+| `Zorvak #12 - Bonus Book` | base 12; `Bonus Book` → tipo `contenido_adicional` (hipótesis), **no** complementaria |
+| `051.- Zorvak #34` | posición `051` **hipótesis** (separador `.-`) |
+| `Zorvak #049-051a` | rango `{inicio:"049", fin:"051a", base_inicio:49, base_fin:51, sufijo_fin:"a", funcion_sufijo:"sin_atribuir"}`; no genera 49, 50, 51 |
+| `51 Zorvak #34B Anual 2` / `51 - Zorvak #34B Anual 2` | 51 **sin atribuir** / 51 **hipótesis**; mismo `34B` y mismo `Anual 2` |
+
+La salida es **serializable** a JSON (listas y cadenas), sin rutas.
+
+### 7.2 Compatibilidad en dos entregas (A1 de §11, aprobada)
 
 - **Entrega 7a (aditiva, el contrato de esta especificación).** `observar_numeracion` es **nueva y opt-in**. `parse_comic_filename`,
   `ParsedComicName` y sus 12 consumidores **no cambian**: ni campos, ni valores, ni orden. Invariante **I1:** para todo nombre
@@ -174,7 +240,7 @@ a JSON de listas y cadenas (para el corpus y los informes sin rutas).
 - **Entrega 7b (correcciones de campos vigentes, solo si el PO las aprueba caso a caso).** Los defectos que hoy contaminan
   `serie` o pierden número (`S-07`, `S-08`, `S-09`, `S-16`, `S-21`, `S-22`, `S-24`, `S-25`, `S-26`, `S-27`) cambian
   `parse_comic_filename` **después** de su propio rojo. Cada uno exige su historia y su revisión de los 12 consumidores
-  (vinculación, seguimiento y revisión por carpeta se ven afectados). **No se hace en 7a.**
+  (vinculación, seguimiento y revisión por carpeta se ven afectados). **No se hace en 7a.** 7a y 7b son historias independientes. Antes de 7b se revisará si las fichas de benchmark reutilizadas siguen siendo suficientes (§13 de CLAUDE.md).
 
 ### 7.3 Corpus BL-INT5
 
@@ -226,19 +292,20 @@ función no existe) y el rojo se acredita en la PR (§9 de CLAUDE.md).
 | C-13 | `test_numeracion_especial_con_numero_propio` | `#12 - Especial Olmeque 2` → tipo `especial`, propio `2` | S-11 (forma) |
 | C-14 | `test_numeracion_entrega_n_de_m_y_parte` | `(1 de 2)` y `Parte 2` se conservan | S-14, S-16 |
 | C-15 | `test_numeracion_volumen_no_es_posicion` | `Vol 2 #12` → volumen 2, base 12, sin posición | N-07, P6 |
-| C-16 | `test_numeracion_posicion_con_separador_es_hipotesis` | `051 - Serie #34` → posición `051` (hipótesis), base 34 | S-25, S-28 |
-| C-17 | `test_numeracion_posicion_sin_separador_queda_sin_atribuir` | `051 Serie #34` → pista sin atribuir; no se quita de `serie` | S-27 |
+| C-16 | `test_numeracion_posicion_con_separador_es_hipotesis` | `051 - `, `051. `, `051.- `, `051 _ ` → posición `051` hipótesis, base 34 | S-25, S-28 |
+| C-17 | `test_numeracion_posicion_sin_separador_queda_sin_atribuir` | `051 Serie #34`, `051_Serie_34` → pista **sin atribuir**; no se quita de `serie` | S-27 |
 | C-18 | `test_numeracion_posicion_no_toca_el_numero_editorial` | D3/D4 no contienen la posición; sin ceros-como-prueba | §5.2 |
-| C-19 | `test_numeracion_posicion_y_sufijo_y_anual_a_la_vez` | `51 Serie #34B Anual 2` → posición 51, escrito `34B`, propio 2, **sin** afirmar relación entre `B` y `Anual 2` | S-26 (forma) |
+| C-19a | `test_numeracion_sin_separador_posicion_sin_atribuir_con_sufijo_y_anual` | `51 Serie #34B Anual 2` → 51 **sin atribuir** (misma regla que C-17), escrito `34B`, propio 2, **sin** relación entre `B` y `Anual 2` | S-26 (forma) |
+| C-19b | `test_numeracion_con_separador_posicion_hipotesis_con_sufijo_y_anual` | `51 - Serie #34B Anual 2` → 51 **hipótesis**; resto idéntico a C-19a | S-26 (forma) |
 | C-20 | `test_numeracion_decimal_con_almohadilla` | `#12.5` → escrito `12.5`, base 12, `.5` sin atribuir | S-06 |
 | C-21 | `test_numeracion_decimal_sin_almohadilla_no_es_numero` | `Serie 12.5` → `D12 decimal-sin-almohadilla` | §5.1 |
 | C-22 | `test_numeracion_proteccion_anio_no_es_numero` | `(2011)` → D9, no base | P1 |
 | C-23 | `test_numeracion_proteccion_anio_pegado_al_titulo` | `Serie 2099 #12` → título, base 12 | P1, N-03 |
 | C-24 | `test_numeracion_proteccion_aniversario` | `30 Aniversario #5` → base 5, D12 `aniversario` | P2 |
 | C-25 | `test_numeracion_proteccion_token_con_mas` | `X+66 #3` → base 3, `X+66` no se parte | P3 |
-| C-26 | `test_numeracion_proteccion_numero_de_la_carpeta` | carpeta `… 12` + nombre sin número → D3 vacío; pista `origen=carpeta` sin atribuir | P4 |
+| C-26 | `test_numeracion_proteccion_numero_de_la_carpeta` | carpeta `… 12` + nombre sin número → D3 vacío; solo pista independiente `origen=carpeta` sin atribuir (A6) | P4 |
 | C-27 | `test_numeracion_proteccion_cifra_letra_y_letra_suelta` | `3D`, `A Tavira` no son sufijo | P5, N-01, N-02 |
-| C-28 | `test_numeracion_proteccion_corchetes_ajenos` | cifras de `[…]` no son número | P7 |
+| C-28 | `test_numeracion_proteccion_corchetes_ajenos` | resolución, páginas y etiquetas `[…]` → D12, no número | P7a |
 | C-29 | `test_numeracion_conflicto_de_protecciones_gana_no_extraer` | P1+P5 a la vez no extrae | §4 |
 | C-30 | `test_numeracion_descartados_con_motivo` | toda cifra protegida aparece en D12 con motivo | §4 |
 | C-31 | `test_numeracion_estado_y_fragmento_en_cada_observacion` | cada valor trae `estado`, `texto` literal y `origen` | §3.1 |
@@ -250,6 +317,24 @@ función no existe) y el rojo se acredita en la PR (§9 de CLAUDE.md).
 | C-37 | `test_numeracion_no_vincula_ni_crea_ni_persiste` | no importa `models`; sin llamadas a sesión (estática) | §6.1–6.3, 6.10 |
 | C-38 | `test_numeracion_nombres_del_corpus_son_sinteticos` | ningún caso contiene nombre fuera del vocabulario (reutiliza la guarda del corpus) | §0 |
 | C-39 | `test_numeracion_nunca_atribuye_en_la_carpeta` | un número solo en la carpeta no llega a `numero_escrito` | §6.6 |
+| C-41 | `test_numeracion_tupla_completa_es_la_fuente` | los campos de conveniencia son derivables de la tupla; ninguno aporta algo ausente de ella | F |
+| C-42 | `test_numeracion_expresion_lleva_literal_posiciones_origen_funcion_estado_regla` | cada `Expresion` trae los seis datos de §7.1 | F |
+| C-43 | `test_numeracion_posiciones_coinciden_con_el_nombre` | `nombre[inicio:fin] == literal` para todas las expresiones | F |
+| C-44 | `test_numeracion_ejemplo_completo_051_34b_anual_2_1998` | la tabla de §7.1 exacta | F |
+| C-45 | `test_numeracion_cifra_entre_parentesis_es_secundaria` | `Zorvak #03 (122)` → base 3, `numero_secundario` `122` sin atribuir | G |
+| C-46 | `test_numeracion_secundario_no_entra_en_el_numero_editorial` | `122` ausente de D3/D4 | G |
+| C-47 | `test_numeracion_parentesis_con_anio_o_n_de_m_no_es_secundario` | `(1998)`→D9, `(1 de 2)`→D11 | G, P7 |
+| C-48 | `test_numeracion_bonus_book_es_contenido_adicional_no_complementaria` | tipo `contenido_adicional`, hipótesis | A2 |
+| C-49 | `test_numeracion_vocabulario_palabras_completas_insensible_y_literal` | `ANNUAL`/`Preview`/`sneak peek` reconocidas y literal conservado; `Anualidad`, `Specialty` **no** | A2 |
+| C-50 | `test_numeracion_expresion_ambigua_queda_en_el_titulo` | una palabra del vocabulario que forma parte del título no genera D6 | A2 |
+| C-51 | `test_numeracion_separador_punto_guion_es_hipotesis` | `051.- Serie #34` → hipótesis | A3 |
+| C-52 | `test_numeracion_prefijo_sin_separador_y_sin_otro_numero_son_pistas` | `051_Serie_34` y `051 - Serie` → sin atribuir | A3, A5 |
+| C-53 | `test_numeracion_prefijo_decimal_es_decimal_protegido` | `051.5 Serie #34` → decimal sin atribuir, no posición | A3 |
+| C-54 | `test_numeracion_numero_inicial_aislado_candidato_sin_funcion` | `34 - Serie` → candidato sin función, no número ni posición | A5 |
+| C-55 | `test_numeracion_rango_con_sufijo_final_unido_al_extremo` | `049-051a` → el objeto de §7.1 | A4 |
+| C-56 | `test_numeracion_rango_no_genera_numeros_intermedios` | no aparecen 49, 50, 51 como números ni publicaciones | A4 |
+| C-57 | `test_numeracion_observacion_sintactica_no_acredita_numero_editorial` | ninguna `Expresion` lleva estado/valor de acreditación editorial; no existe tal campo | I |
+| C-58 | `test_numeracion_no_depende_de_ningun_pendiente_0b` | el módulo no importa nada de 0B y C-01…C-58 no usan adjudicaciones | §11 |
 | C-40 | `test_numeracion_sin_atribuir_no_se_resuelve_por_defecto` | para la lista de §10.2, `estado ∈ {hipótesis, sin atribuir}` y ninguna lleva `observación` de función | V1 |
 
 ### 10.2 Pendientes de acreditación 0B
@@ -269,20 +354,33 @@ Lo único que se prueba hoy es C-40 (se abstiene). Cuando 0B los adjudique, se p
 | E-07 | S-27 | cuándo un prefijo sin separador es posición | `test_numeracion_0b_prefijo_sin_separador_...` |
 | E-08 | D10b | qué significa un sufijo final de rango (entrega partida) | `test_numeracion_0b_rango_con_sufijo_...` |
 
-## 11. Abiertos (dependen del PO; no se inventan)
+## 11. Resoluciones del PO y lo que queda abierto
 
-| Id | Pregunta | Efecto si cambia |
+### 11.1 Resueltas (2026-12-14)
+
+| Id | Resolución | Dónde |
 |---|---|---|
-| A1 | ¿Se aprueba la entrega **7a** aditiva y la **7b** (corregir campos vigentes) como dos historias? | Sin 7b, `serie` sigue contaminada por «Anual» y el 1B depende de `observar_numeracion` |
-| A2 | Lista cerrada de palabras de tipo (D6) y de aniversario (P2): ¿cuáles, y en qué idiomas? | Cambia C-11…C-13 y C-24; se versiona como `vocabulario` |
-| A3 | Separadores válidos para posición de lectura (D1 hipótesis): ¿solo ` - `? ¿también `.` `_`? | Cambia C-16/C-17; una medición contra la muestra 0B lo decidiría (feedback «medir antes de automatizar») |
-| A4 | Un rango con sufijo final (`#12-14A`) y las «entregas partidas»: ¿sufijo del rango o de la entrega? | D10b queda siempre «sin atribuir» hasta entonces |
-| A5 | Un único número antes del separador sin más marcador (`34 - Serie`): ¿posición o número? | Hoy se deja como el parser lo lee; no se promueve |
-| A6 | ¿Algún día se propondrá el número desde la carpeta (hipótesis 3 de la línea BL-INT7 del backlog)? | P4 lo prohíbe en 7a; proponerlo es otra historia con su medición (tanda 3 de 0B, categoría `sin_numero`) |
-| A7 | Nombre del campo de posición en superficie (¿«posición en tu lista»?) y su alta en el glosario §14 | Solo cuando haya pantalla (§8) |
+| A1 | 7a y 7b: dos historias independientes | §7.2 |
+| A2 | Vocabulario cerrado es/en, palabras completas, insensible, literal conservado; «Bonus Book» = contenido adicional; ambigua → título | §4.1 |
+| A3 | Separadores ` - `, `. `, `.- `, ` _ ` = hipótesis; sin separador, `051_Serie_34`, `051 - Serie` = sin atribuir; `051.5` = decimal protegido | §5.2 |
+| A4 | Sufijo final unido al extremo; función sin atribuir; no genera números | D10b, §7.1 |
+| A5 | Número inicial aislado: candidato sin función | §5.2 |
+| A6 | Número desde la carpeta: solo pista independiente | P4 |
+| A7 | «posición en tu lista» aprobado; al glosario §14 cuando exista interfaz | §8 |
 
-Estas siete son lo que **esta** especificación necesita; no se identifican con las seis preguntas de 0B (cuyo texto no consta
-en `main`): el coordinador las cruza.
+### 11.2 Abiertos (ninguno bloquea 7a)
+
+Lo que depende de la adjudicación 0B sigue en §10.2 (E-01…E-08) como `sin_acreditar`. Las seis preguntas privadas de 0B **no se
+reproducen**; su correspondencia es **conceptual** y está cubierta por 7a sin esperar:
+
+| Concepto | Cubierto por |
+|---|---|
+| Separar posición, número escrito, sufijo y número propio | D1, D3, D5, D7; C-19a/b, C-44 |
+| Conservar sufijos y extremos de rango sin interpretar la división | D5, D10b; C-55, C-56 |
+| Varias numeraciones independientes en un mismo nombre | §7.1 tupla; C-41…C-44 |
+| Etiqueta adicional con posible número propio | D6/D7, «Bonus Book»; C-48 |
+| Numeraciones secundarias entre paréntesis | D13; C-45…C-47 |
+| Prefijo numérico aislado sin decidir función | §5.2; C-52, C-54 |
 
 ## 12. Riesgos y límites
 
@@ -298,6 +396,18 @@ en `main`): el coordinador las cruza.
 
 ## 13. Definición de hecho (de la implementación futura, no de esta PR)
 
-Esta PR se da por hecha con la especificación fusionada tras revisión del PO. La implementación (7a) lo estará cuando: C-01…C-40
+Esta PR se da por hecha con la especificación fusionada tras revisión del PO. La implementación (7a) lo estará cuando: C-01…C-58
 en verde, rojo previo acreditado en la PR, `parse_comic_filename` intacto (C-34), corpus ampliado con su huella regenerada y
 revisada, y `docs/BACKLOG.md` con la nota «cómo se cerró» (CLAUDE.md §9).
+
+## 14. Integración con BL-IA08b / E4 (límite explícito, enmienda I)
+
+Reconocer que aparece `#34B` es una **observación sintáctica**: dice qué está escrito, no que sea el número editorial. La
+acreditación editorial necesita evidencia adicional (catálogo, fuente, decisión de la persona). Queda escrito como regla de
+diseño:
+
+> **El futuro comprobador de compatibilidad numérica de BL-IA08b NUNCA debe tomar una observación sintáctica de 7a como
+> confirmación editorial suficiente para descartar una edición.**
+
+7a no incluye esa integración, ni la modificación de consumidores, ni 7b, ni ningún cambio de comportamiento en producción: están
+**fuera** (C-34, C-37 y C-57 lo protegen). Ninguna función semántica pendiente de 0B se convierte en hecho.
