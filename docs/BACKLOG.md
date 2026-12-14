@@ -2501,6 +2501,37 @@ La épica #1297 se sigue en el Project; aquí solo lo decidido al cerrar BL-IA07
 - **BL-IA08 — Calidad y procedencia de las evidencias del agente (propuesta).** `docs/design/propuesta-BL-IA08.md`.
   Depende de BL-INT6/7, de una enmienda del ADR 0032 y del dictamen de SecOps. Sin especificación aprobada todavía.
 
+### Línea BL-INT7 — archivos sin número reconocido (línea de investigación, 2026-12-14)
+
+BL-INT7 («función semántica de los números») está descrita, sin especificación aprobada y con numeración provisional, en
+`docs/design/especificacion-corpus-regresion-parser.md` §6. Aquí solo se registra una línea de investigación que sale del
+inventario BL-PARC0A (`docs/design/especificacion-BL-PARC0A.md`; contexto en `docs/design/etapa0-contenido-parcial.md`).
+No añade alcance a BL-INT7 ni se programa nada con ella.
+
+- **Origen de las cifras.** Una ejecución concreta del inventario (solo lectura) el 2026-12-14. Pueden variar si cambia la
+  población. Solo agregados: el repo no recoge nombres, rutas ni datos de la biblioteca real. Se dejan constancia por separado
+  de cuatro cosas, que no son una sola «versión»:
+  1. **Aplicación desplegada en la Pi:** `b458a434` (es lo que ambos informes JSON registran como `sha_version`).
+  2. **Código de medición usado:** el script y el núcleo de `95f6267a` (merge de la PR 1520, head `5b9bafd9`), ejecutados
+     dentro del contenedor sin estar en la imagen desplegada.
+  3. **Commit posterior de integración en `main`:** `65d2471d` (PR 1525; solo corrige la URL de BD por defecto y no altera los
+     resultados, que se obtuvieron con `--url`).
+  4. **Huella de población:** `a1f2d8fa37b94d25d1de7151fcf49c054bdd5f4f576ed285c7a5f7d9f6fea3e4`.
+
+  `sha_version` del informe **no identifica la herramienta usada**, solo la aplicación desplegada. La repetición tras BL-INT7
+  debe registrar las cuatro.
+- **Cifras.** 6004 archivos analizados en 482 carpetas (933 contextos). Patrón `sin_numero`: **468 archivos (≈ 7,8 %)**.
+  **123 de 482 carpetas** tienen al menos el 80 % de sus archivos sin número reconocido (homogeneidad 0,80). Para contexto,
+  los demás patrones: `N` 5370, `rango` 75, `N_sufijo` 50, `numero_otro` 41.
+- **Hipótesis a contrastar (no son hechos).**
+  1. Hay obras únicas o publicaciones legítimamente sin numeración.
+  2. Hay títulos cuya numeración está en una forma que el parser no reconoce.
+  3. Hay carpetas de contexto con el número en el nombre de la carpeta y no en el del archivo.
+- **Oportunidad.** Mejorar el parser determinista podría rendir más que las complementarias; está por medir, no afirmado.
+- **Datos que faltan y cómo se medirán.** La tanda 3 de la validación 0B (muestra congelada, semilla 2026121401,
+  categoría `sin_numero`, ≤ 10 casos de carpetas distintas) clasificada por el PO, sin abrir archivos. Hasta entonces no se
+  decide qué hipótesis pesa más ni si hay trabajo de parser.
+
 ## Fuera de alcance (parking lot honesto)
 
 Multiusuario con perfiles, sincronización de lectura entre dispositivos (es de
