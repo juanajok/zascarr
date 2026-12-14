@@ -20,7 +20,6 @@ from zascarr.web.componentes import registrar as registrar_componentes
 from zascarr.web.contexto_carpetas import ContextoCarpetas
 from zascarr.web.descubrir_texto import etiqueta_procedencia, pista_de_tradicion
 from zascarr.web.iconos import icono
-from zascarr.web.menu import FRASES_AGRUPACIONES
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 
@@ -60,7 +59,6 @@ def crear_templates() -> Jinja2Templates:
     templates = Jinja2Templates(
         directory=str(TEMPLATES_DIR), context_processors=[_contexto_de_carpetas]
     )
-    templates.env.globals["FRASES_AGRUPACIONES"] = FRASES_AGRUPACIONES
     templates.env.globals["auth_activo"] = lambda: get_settings().auth_mode != "none"
     # #276: la pista de tradición se atribuye según su procedencia y se usa en Descubrir y en el
     # asistente. Se registran como filtros (no como globales) para no ampliar el contexto de todas

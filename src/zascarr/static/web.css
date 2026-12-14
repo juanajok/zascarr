@@ -353,7 +353,7 @@ h1, h2, h3 {
 .nav-texto { min-width: 0; }
 .nav-ayuda {
   display: block; margin-top: 2px;
-  font-size: var(--text-secundario); font-weight: 400; line-height: 1.3; color: var(--ink-soft);
+  font-size: var(--text-secundario); font-weight: 400; line-height: 1.3; color: inherit;
   overflow-wrap: anywhere;
 }
 .nav-enlace:has(.nav-ayuda) { align-items: flex-start; }

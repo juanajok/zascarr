@@ -4,8 +4,8 @@
 <header class="biblioteca-cabecera">
   <h1>Listas</h1>
   <p class="subtitle">Agrupa números concretos en el orden en que quieres leerlos.</p>
-  <p class="caption">¿Buscas una historia que ya viene ordenada? <a href="/ui/arcos">Mira Sagas en orden</a>.</p>
 </header>
+<p class="caption">¿Buscas una historia que ya viene ordenada? <a href="/ui/arcos">Mira Sagas en orden</a>.</p>
 {% if aviso %}{{ ui.aviso("ok", aviso) }}{% endif %}
 {% if error %}{{ ui.aviso("amber", error) }}{% endif %}
 {% set alta_abierta = abrir == "nueva" or valores %}
