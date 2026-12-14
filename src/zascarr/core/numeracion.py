@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
@@ -25,6 +26,43 @@ class Estado(StrEnum):
     OBSERVACION = "observacion"
     HIPOTESIS = "hipotesis"
     SIN_ATRIBUIR = "sin_atribuir"
+
+
+#: Tipos de fragmento (§3.6): conjunto cerrado.
+TIPOS_FRAGMENTO = frozenset({"digitos", "letras", "espacio", "simbolo"})
+
+
+@dataclass(frozen=True)
+class Fragmento:
+    """Trozo del texto devuelto por un lexer: lo único que la capa de reglas sabe de quién lo produce (§3.6)."""
+
+    literal: str
+    inicio: int
+    fin: int
+    tipo: str
+
+
+_RE_FRAGMENTO = re.compile(r"(?P<digitos>\d+)|(?P<letras>[^\W\d_]+)|(?P<espacio>\s+)|(?P<simbolo>.)", re.DOTALL)
+
+
+def fragmentar(texto: str) -> tuple[Fragmento, ...]:
+    """Lexer por defecto de 7a: cifras, letras, espacios y un símbolo por carácter; cada cifra es un fragmento propio."""
+    return tuple(Fragmento(m.group(), m.start(), m.end(), m.lastgroup or "simbolo") for m in _RE_FRAGMENTO.finditer(texto))
+
+
+Lexer = Callable[[str], Sequence[Fragmento]]
+
+
+def _validar(texto: str, fragmentos: Sequence[Fragmento]) -> tuple[Fragmento, ...]:
+    """La capa de reglas rechaza lo que no cumpla el contrato, venga de quien venga."""
+    pos = 0
+    for f in fragmentos:
+        if f.tipo not in TIPOS_FRAGMENTO or f.inicio != pos or f.fin <= f.inicio or texto[f.inicio:f.fin] != f.literal:
+            raise ValueError("fragmento fuera del contrato")
+        pos = f.fin
+    if pos != len(texto):
+        raise ValueError("los fragmentos no cubren el texto")
+    return tuple(fragmentos)
 
 
 @dataclass(frozen=True)
@@ -154,7 +192,6 @@ _RE_PARTE = re.compile(r"\b(parte|part)\s+(\d+)\b")
 _RE_ALMOHADILLA = re.compile(r"#\s*(\d+)(?:([.,])(\d+))?")
 _RE_ANIO = re.compile(r"(?<![\w.,])(?:19|20)\d{2}(?![\w.,])")
 _RE_CIFRA_LETRA = re.compile(r"(?<![\w#.,])\d+[A-Za-z]+(?![\w])")
-_RE_DIGITOS = re.compile(r"\d+(?:[.,]\d+)?")
 _RE_PREFIJO = re.compile(r"^(\d{1,4})(?P<sep> - | _ |\. |\.- )(?=\S)")
 _RE_PREFIJO_DECIMAL = re.compile(r"^(\d{1,4}[.,]\d+)(?=[ _])")
 _RE_PREFIJO_SIN_SEP = re.compile(r"^(\d{1,4})(?=[ _])")
@@ -179,8 +216,9 @@ def _es_anio(digitos: str) -> bool:
 class _Observador:
     """Recorre un texto (el nombre sin extensión) reclamando tramos en orden de prioridad."""
 
-    def __init__(self, texto: str, origen: Origen) -> None:
+    def __init__(self, texto: str, origen: Origen, fragmentos: Sequence[Fragmento]) -> None:
         self.t = texto
+        self.fr = _validar(texto, fragmentos)
         self.w = texto.replace("_", " ")  # el guion bajo es separador de facto (igual que el parser)
         self.f = _plegar(self.w)
         self.origen = origen
@@ -189,6 +227,37 @@ class _Observador:
         self.grupos = [(m.start(), m.end(), "(" if m.group(1) is not None else "[") for m in _RE_GRUPO.finditer(self.w)]
 
     # utilidades
+    def cifras(self, desde: int = 0, hasta: int | None = None) -> list[tuple[int, int]]:
+        """Cifras como tramos `(inicio, fin)`; «12.5» y «12,5» (cifra, `.` o `,`, cifra) cuentan como una."""
+        salida: list[tuple[int, int]] = []
+        i, n = 0, len(self.fr)
+        while i < n:
+            f = self.fr[i]
+            if f.tipo == "digitos":
+                fin = f.fin
+                if i + 2 < n and self.fr[i + 1].tipo == "simbolo" and self.fr[i + 1].literal in ".," and self.fr[i + 2].tipo == "digitos":
+                    fin = self.fr[i + 2].fin
+                    i += 2
+                if f.inicio >= desde and (hasta is None or fin <= hasta):
+                    salida.append((f.inicio, fin))
+            i += 1
+        return salida
+
+    def digitos_sueltos(self, maximo: int | None) -> list[tuple[int, int]]:
+        """Fragmentos de cifras no pegados a letras ni a `.`, `,` o `#` antes, ni a letras después (y de ≤ `maximo` cifras)."""
+        salida = []
+        for i, f in enumerate(self.fr):
+            if f.tipo != "digitos" or (maximo is not None and len(f.literal) > maximo):
+                continue
+            previo = self.fr[i - 1] if i else None
+            siguiente = self.fr[i + 1] if i + 1 < len(self.fr) else None
+            if previo and (previo.tipo == "letras" or previo.literal[-1] in ".,#"):
+                continue
+            if siguiente and siguiente.tipo == "letras":
+                continue
+            salida.append((f.inicio, f.fin))
+        return salida
+
     def libre(self, a: int, b: int) -> bool:
         return not any(a < e and s < b for s, e in self.reclamado)
 
@@ -385,8 +454,7 @@ class _Observador:
     def numero_suelto(self, arranques: list[int]) -> Expresion | None:
         """Número sin `#`: el último que cierra el nombre o precede a un paréntesis, corchete, guion o palabra de tipo."""
         candidatos = []
-        for m in re.finditer(r"(?<![\w.,#])(\d{1,4})(?![\w])", self.w):
-            a, b = m.start(1), m.end(1)
+        for a, b in self.digitos_sueltos(4):
             if not self.libre(a, b) or self.en_grupo(a):
                 continue
             if re.match(r"[.,]\d", self.w[b:b + 2]):
@@ -406,13 +474,12 @@ class _Observador:
 
     def secundarias(self) -> None:
         for s, e, tipo in self.grupos:
-            for m in _RE_DIGITOS.finditer(self.w, s + 1, e - 1):
-                a, b = m.start(), m.end()
+            for a, b in self.cifras(s + 1, e - 1):
                 if not self.libre(a, b):
                     continue
                 if a > 0 and self.w[a - 1].isalpha():
                     self.descartar(a, b, "cifra-pegada-a-letra", "P5")
-                elif "." in m.group() or "," in m.group():
+                elif "." in self.t[a:b] or "," in self.t[a:b]:
                     self.descartar(a, b, "decimal-sin-almohadilla" if tipo == "(" else "etiqueta-con-cifra", "P7-DEC")
                 elif tipo == "(":
                     self.emitir(a, b, "numeraciones_secundarias", Estado.SIN_ATRIBUIR, "D13-PAR")
@@ -420,10 +487,10 @@ class _Observador:
                     self.descartar(a, b, "etiqueta-con-cifra", "P7A-ETIQUETA")
 
     def restantes(self) -> None:
-        for m in _RE_DIGITOS.finditer(self.w):
-            if self.libre(m.start(), m.end()):
-                dec = "." in m.group() or "," in m.group()
-                self.descartar(m.start(), m.end(), "decimal-sin-almohadilla" if dec else "cifra-en-titulo",
+        for a, b in self.cifras():
+            if self.libre(a, b):
+                dec = "." in self.t[a:b] or "," in self.t[a:b]
+                self.descartar(a, b, "decimal-sin-almohadilla" if dec else "cifra-en-titulo",
                                "DEC-SIN-ALMOHADILLA" if dec else "P-TITULO")
 
     # ── orquestación ────────────────────────────────────────────────────────────────────────────
@@ -476,9 +543,9 @@ class _Observador:
         """P4/A6: una cifra de la carpeta es solo una pista independiente, sin atribuir."""
         for m in _RE_ANIO.finditer(self.w):
             self.emitir(m.start(), m.end(), "anio", Estado.OBSERVACION, "P1-CARPETA", {"valor": int(m.group())})
-        for m in re.finditer(r"(?<![\w.,])\d+(?![\w])", self.w):
-            if self.libre(m.start(), m.end()):
-                self.emitir(m.start(), m.end(), "candidato", Estado.SIN_ATRIBUIR, "P4-CARPETA")
+        for a, b in self.digitos_sueltos(None):
+            if self.libre(a, b):
+                self.emitir(a, b, "candidato", Estado.SIN_ATRIBUIR, "P4-CARPETA")
         return self.salida
 
 
@@ -486,17 +553,17 @@ def _orden(e: Expresion) -> tuple[int, int, int]:
     return list(Origen).index(e.origen), e.inicio, -e.fin
 
 
-def observar_numeracion(nombre: str, *, carpeta: str | None = None) -> NumeracionObservada:
+def observar_numeracion(nombre: str, *, carpeta: str | None = None, lexer: Lexer = fragmentar) -> NumeracionObservada:
     """Conserva cada expresión numérica de `nombre` (y las pistas de `carpeta`), sin interpretar el sufijo."""
     ext = FILE_EXT_PATTERN.search(nombre)
     texto = nombre[: ext.start()] if ext else nombre
-    expresiones = _Observador(texto, Origen.NOMBRE).observar_nombre()
+    expresiones = _Observador(texto, Origen.NOMBRE, lexer(texto)).observar_nombre()
     if carpeta:
         segmentos = carpeta.split("/")
         inicio = 0
         for i, seg in enumerate(segmentos):
             origen = Origen.CARPETA if i == len(segmentos) - 1 else Origen.CARPETA_SUPERIOR
-            for e in _Observador(seg, origen).observar_carpeta():
+            for e in _Observador(seg, origen, lexer(seg)).observar_carpeta():
                 expresiones.append(Expresion(e.literal, e.inicio + inicio, e.fin + inicio, e.origen, e.funcion_candidata,
                                              e.estado, e.regla, e.detalle))
             inicio += len(seg) + 1
