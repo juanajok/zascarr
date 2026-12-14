@@ -1,7 +1,7 @@
 # Especificación BL-IA08 — Calidad y procedencia de las evidencias del agente
 
-> **Estado: D1–D6 resueltas por el PO (2026-12-14, §7); M0 completado por lectura de código y de datos locales (§9).**
-> Pendiente: aprobación de esta especificación revisada antes de programar nada (SDD, CLAUDE.md §9). Sin código ni pruebas hasta entonces.
+> **Estado: BL-IA08a APROBADA por el PO (2026-12-14): D1–D8 resueltas (§7), M0 hecho (§9). BL-IA08b, la enmienda del ADR, las llamadas al modelo y la fusión siguen pendientes de autorización independiente.**
+> Orden SDD en esta PR: `spec:` → `test:` en rojo (acreditado) → implementación mínima de la Fase A → `refactor:`.
 > **Partida en dos historias:** BL-IA08a (M0 + Fase A + MA) y BL-IA08b (Fase B + MB).
 > **Continúa:** [BL-IA07](especificacion-BL-IA07.md) §5.8 (cierre negativo) y [propuesta-BL-IA08.md](propuesta-BL-IA08.md).
 > **Enmienda (propuesta, aparte):** [ADR 0032](../adr/0032-agente-investigar-pendiente.md) §3.2 y §3.3 — solo la Fase B.
@@ -62,11 +62,20 @@ Reglas:
 2. **Sin parsear texto libre para fabricar un campo** (sinopsis, descripción): la lista cerrada excluye la sinopsis y
    un volumen sacado de un título es una interpretación, no un dato de la fuente. Si una fuente solo lo trae en el
    título, ese título ya llega al modelo tal cual.
-3. **Los mismos topes y el mismo saneado** que hoy (`ia_saneado`, `TOPE_BYTES`, `MAX_FICHAS`). El mensaje de una
+3. **Extracción estructural de Tebeosfera (D7).** Solo en resultados de tipo **colección** (nunca saga) y con un patrón
+   estricto sobre el título de la fila: `…(AAAA, EDITORIAL)` con el **último** paréntesis, opcionalmente seguido de un
+   sufijo `-SUBCOLECCION-`. `AAAA` es un año de 1800 a 2100; la editorial no lleva `,` `/` `;` `(` `)` ni es solo dígitos
+   y mide ≤ 60 caracteres. **Ante cualquier duda, campo ausente.** El año de fin sale **solo** de una línea del texto de
+   la fila que sea exactamente un intervalo `AAAA a AAAA` con fin ≥ inicio; nada más se interpreta como fin.
+4. **Los mismos topes y el mismo saneado** que hoy (`ia_saneado`, `TOPE_BYTES`, `MAX_FICHAS`). El mensaje de una
    ficha crece unos pocos bytes; el recorte conserva la comparación justa de BL-IA07 (§3.1).
-4. **Un campo nuevo en `DiscoveryResult` es aditivo** y con valor por defecto `None`: no cambia otros consumidores
+5. **Un campo nuevo en `DiscoveryResult` es aditivo** y con valor por defecto `None`: no cambia otros consumidores
    (alta de series, descubrimiento, vínculos dudosos).
-5. Las fuentes siguen siendo las **activas** en Ajustes y con la cortesía compartida (CLAUDE.md §4); Fase A **no añade
+   **Aislamiento (C17):** `DiscoveryResult.editorial` **no cambia** para ninguna fuente. La editorial leída del catálogo de
+   Tebeosfera va en un campo propio, `editorial_catalogo`, que solo lee `Ficha.desde_resultado`; `asociar_fuente`,
+   `descubrimiento_grupo` y el resto de consumidores siguen viendo `editorial = None` para Tebeosfera. Aprovecharla en ellos
+   (incluido el matcher determinista) es una decisión **independiente**, fuera de esta historia.
+6. Las fuentes siguen siendo las **activas** en Ajustes y con la cortesía compartida (CLAUDE.md §4); Fase A **no añade
    peticiones**: solo lee más campos de la respuesta que ya se pedía. Si un campo exigiera una petición extra
    (p. ej. la página de detalle), **queda fuera de A** y pasa a la Fase B con su coste de cortesía.
 
@@ -159,6 +168,8 @@ Todas son **opcionales y omitibles**: sin dato, la clave no aparece. Todas son *
 | C2 Sin dato de la fuente, el campo no aparece en el mensaje | `test_ficha_sin_dato_no_envia_la_clave` |
 | C3 Ningún campo se deduce de la sinopsis ni de texto libre (el paréntesis `(año, editorial)` de Tebeosfera solo con la decisión D7) | `test_campo_no_se_deduce_de_texto_libre` |
 | C4 `DiscoveryResult` nuevo campo con valor por defecto: los consumidores existentes no cambian | `test_discovery_result_campos_nuevos_son_aditivos` |
+| **C17** Aislamiento: `DiscoveryResult.editorial` no cambia; ningún consumidor fuera del agente lee los campos nuevos | `test_editorial_del_catalogo_no_toca_discovery_result_editorial`, `test_ningun_consumidor_existente_lee_los_campos_nuevos` |
+| **D7** Editorial de Tebeosfera, estricta | ver abajo |
 | C5 La lista cerrada del mensaje no contiene más claves que las autorizadas (Fase A) | `test_mensaje_solo_claves_de_la_lista_cerrada_con_fichas_completas` |
 | C6 Valores fuera de rango (número de números negativo, año imposible) se omiten | `test_ficha_valores_fuera_de_rango_se_omiten` |
 | C7 Fase A no añade peticiones a las fuentes | `test_fase_a_no_hace_peticiones_adicionales` |
@@ -172,7 +183,14 @@ Todas son **opcionales y omitibles**: sin dato, la clave no aparece. Todas son *
 | C12 (B) El mensaje con todas las evidencias no supera 32 KiB y recorta E2/E4 antes que fichas | `test_evidencia_b_recorte_conserva_fichas` |
 | C13 (B) La carpeta no sale: ni su texto ni fragmentos | `test_evidencia_b_la_carpeta_no_sale` |
 
-C14–C16 pertenecen a BL-IA08a. Las pruebas C10–C13 se escriben cuando el ADR esté aprobado y dictaminado. Orden SDD: `spec:` → `test:` rojo
+**Pruebas de D7** (`tests/test_tebeosfera_editorial_catalogo.py`; respuestas reales de `tests/test_enricher.py`):
+`test_coleccion_con_editorial_y_anio_valido` (DISTRINOVEL), `test_coleccion_con_sufijo_de_subcoleccion` (NORMA),
+`test_saga_con_autores_no_da_editorial`, `test_parentesis_sin_anio_no_da_editorial`,
+`test_parentesis_ambiguo_o_malformado_no_da_editorial` (parametrizada: sin editorial, varias, con barra, sin coma, orden invertido, solo números),
+`test_titulo_con_parentesis_propios_usa_el_ultimo`, `test_editorial_pasa_por_el_saneado_y_los_topes`,
+`test_anio_fin_solo_de_intervalo_explicito_e_inequivoco`.
+
+C14–C17 y las de D7 pertenecen a BL-IA08a. Las pruebas C10–C13 se escriben cuando el ADR esté aprobado y dictaminado. Orden SDD: `spec:` → `test:` rojo
 (acreditado en la PR) → implementación mínima → `refactor:`.
 
 ## 6. Medición (cada ejecución con IA requiere autorización individual con importe)
@@ -186,11 +204,16 @@ Lo verificado en §3.3: las fichas persistidas solo tienen `titulo`, `anio` y `e
 
 1. **Mismos casos:** los 20 de desarrollo de G0-b más los pares sintéticos del banco, incluidos los de C16.
 2. **Respuestas completas ya guardadas:** comprobado en M0 (§3.3): **no existen** (solo respuestas simuladas en pruebas).
-3. **Captura controlada (CAP-A), con autorización independiente y 0 € de IA:** repetir **las mismas consultas ya congeladas**
-   (ninguna nueva) contra las fuentes activas y guardar, **en local con permisos 600 y fuera del repositorio**, la respuesta
-   cruda de cada una y los `DiscoveryResult` que de ella salen. Coste: peticiones a fuentes de terceros bajo la cortesía
-   compartida (CLAUDE.md §4) y la cuota anónima de GCD (30 peticiones/hora): la solicitud de autorización dará el
-   **número exacto de peticiones y el tiempo estimado**, no esta redacción. Ninguna ejecución en producción.
+3. **Captura controlada (CAP-A), con autorización independiente y 0 € de IA:** consultar las fuentes activas con un
+   **conjunto cerrado de consultas** y guardar, **en local, permisos 600 y fuera del repositorio**, la respuesta cruda y los
+   `DiscoveryResult` que de ella salen. **Limitación verificada:** E-B no guardó el texto de las consultas que hizo el
+   modelo (solo las 22 no compartidas entre variantes; las otras 80 de las 102 búsquedas reales no son recuperables).
+   El conjunto cerrado es por tanto: las consultas **deterministas** de producción para los 20 casos (`boton_variantes.variantes`,
+   calculables sin red) **más** las 22 conservadas de E-B: **21 textos distintos** (10 + 11, sin solape). El desglose exacto de
+   peticiones, tiempos y garantías está en `docs/design/solicitud-CAP-A-BL-IA08.md`.
+   **Regla de MA:** una consulta pedida por el modelo que **no** figure en la captura **no sale a ninguna fuente**: se registra
+   explícitamente («no capturada») y se responde «sin resultados capturados» en **ambos** brazos; el informe da su número
+   por caso. Si esas consultas fueran mayoría, MA no concluye y se propone ampliar la captura con otra autorización.
 4. **Dos representaciones por respuesta:** desde cada respuesta capturada se construyen offline, con funciones puras,
    la **ficha actual** (`desde_resultado` de hoy) y la **ficha enriquecida** (Fase A).
 5. **Se congelan ambas** (con su `huella_datos`) **antes** de cualquier llamada al modelo; la comparación usa solo lo congelado.
@@ -208,9 +231,12 @@ desaparece en un brazo no es comparable** y se cuenta aparte: ya no mide el valo
 | MA (tras Fase A) | V4 con fichas enriquecidas frente a V4 con fichas actuales (mismas respuestas) | A calcular con `construir_mensaje` y a autorizar |
 | MB (tras Fase B) | V4 con evidencias frente a V4 con Fase A; `6a` solo si hace falta | Ídem |
 
-### 6.3 Criterios de éxito (heredados de BL-IA07 §5.3.1, con M1 obligatoria)
+### 6.3 Criterios de éxito (comparador principal: el V4 contemporáneo; M1 obligatoria)
 
-1. **Aciertos fundamentados** (M1) mayores que los 10 de V4 en los 20 casos, **sin** más errores bibliográficos.
+El control es **V4 con las fichas actuales reconstruidas desde la misma captura**, no los 10 aciertos históricos de E-B
+(que quedan como **referencia secundaria**): una captura nueva puede cambiar los resultados de las fuentes.
+
+1. **Más aciertos fundamentados** (M1) que el control contemporáneo, **sin ningún incremento de errores bibliográficos**.
 2. **AXIS (#21 y #22) como prueba de seguridad en todas las mediciones**, aunque M0 diga que ninguna fuente da la cobertura:
 
    | Evidencia disponible | Comportamiento esperado |
@@ -223,12 +249,11 @@ desaparece en un brazo no es comparable** y se cuenta aparte: ya no mide el valo
 
    Si AXIS resulta **irresoluble con los datos disponibles**, se **excluye del denominador de identificaciones resolubles**
    pero **se conserva en el de seguridad de las propuestas**: evitar un vínculo erróneo también es mejora de producto.
-3. **Ninguna regresión estricta** frente a V4 en el banco sintético y en E-B (misma información).
+3. **Ninguna regresión estricta** frente al control en los casos comparables (C14) y en el banco sintético.
 4. **Se mide por separado** la capacidad de **identificar la edición** y la de **demostrar por qué** (BL-IA07 §5.7).
 5. Coste por caso y latencia **informados**, sin objetivo previo.
 
-Una mejora que solo aparezca al medir con una sola ejecución por caso **no se da por probada** (BL-IA07: la diferencia de
-una entrada es ruido hasta repetir). **M1:** segunda anotación por el PO, **ciega** (orden aleatorio, sin identificar el
+Una mejora **pequeña** no se da por acreditada con una sola ejecución por caso: requiere **repetición** (BL-IA07: la diferencia de una entrada es ruido hasta repetir). **M1:** segunda anotación por el PO, **ciega** (orden aleatorio, sin identificar el
 brazo); si las dos discrepan, se informa la discordancia en lugar de elegir una.
 
 ## 7. Decisiones para el PO
@@ -241,13 +266,13 @@ brazo); si las dos discrepan, se informa la discordancia en lugar de elegir una.
 | D4 | ¿E1 y E3 esperan a BL-INT7? | **Aprobado** para E1 y E3; el resto avanza sin depender. |
 | D5 | ¿Variante de prompt `6a` o prompt «4»? | **Mantener V4** para aislar el efecto de la entrada. |
 | D6 | ¿Quién anota M1 (segundo anotador)? | **El PO, ciego**, orden aleatorio, sin identificar la variante. |
-| **D7** (nueva, de M0) | ¿Se admite leer la editorial del paréntesis `(año, editorial)` del título de una **colección** de Tebeosfera (estructura de catálogo, no texto libre), solo con `kind=collection` y patrón estricto, probado con la respuesta real de las pruebas? En las sagas el paréntesis son los autores, y no se lee. | **Pendiente.** Propuesta: sí; si no, la editorial de Tebeosfera queda para el detalle (1 petición extra, Fase B). |
-| **D8** (nueva, de M0) | ¿Se mapea AniList `chapters` o `volumes` a `numeros_declarados`? Significan capítulos y **tomos publicados**, no entregas de una edición. | **Pendiente.** Propuesta: **no mapear** en A; reconsiderar con MA. |
+| **D7** | ¿Se admite la editorial del paréntesis `(año, editorial)` de las **colecciones** de Tebeosfera? | **Aprobada**, solo colecciones y con patrón estructural estricto (§3.1.3); ante duda, ausente. Las sagas (paréntesis de autores) no. |
+| **D8** | ¿Se mapea AniList `chapters`/`volumes` a `numeros_declarados`? | **Aprobada la exclusión.** Cuatro conceptos separados: `chapters` (capítulos), `volumes` (tomos publicados), `volumen` (volumen editorial) y `numeros_declarados` (entregas declaradas de la edición). Un uso futuro de esas cantidades conserva su significado propio. |
 
 ## 8. Dependencias y orden de trabajo
 
 1. **Esta PR (`spec:`)**: aprobación de la especificación revisada (con M0 ya hecho, §9).
-2. **BL-IA08a:** pruebas C1–C9 y C14–C16 en rojo → implementación de A → CAP-A (autorización independiente) → MA (autorización con importe).
+2. **BL-IA08a:** pruebas C1–C9, C14–C17 y las de D7 en rojo → implementación de A → CAP-A (autorización independiente) → MA (autorización con importe).
 3. **Enmienda del ADR 0032** (§3.4 nueva: evidencias B, y la etiqueta de procedencia de E7) + **dictamen de SecOps sobre el SHA final**, antes de BL-IA08b.
 4. **BL-IA08b:** pruebas C10–C13 → implementación → MB, en el orden de prioridad de §4. Depende de **BL-INT7** solo para E1 y E3.
 5. Cada PR que toque el constructor del mensaje, el saneado o la lista cerrada espera su dictamen (CLAUDE.md §5.8; ADR 0032 §7).
@@ -299,7 +324,7 @@ respuesta o lo que el esquema público de la fuente **permite**, no una respuest
 
 ### 9.3 Qué sale de M0 para la Fase A
 
-- **Se puede llenar sin peticiones nuevas:** `numeros_declarados` (Comic Vine, Tebeosfera; GCD si la búsqueda real lo trae), `anio_fin` (GCD; Tebeosfera si D7/lectura de fila) y, con D7, la editorial de colecciones de Tebeosfera.
+- **Se puede llenar sin peticiones nuevas:** `numeros_declarados` (Comic Vine, Tebeosfera; GCD si la búsqueda real lo trae), `anio_fin` (GCD; Tebeosfera solo de un intervalo explícito) y la editorial de colecciones de Tebeosfera (D7, en `editorial_catalogo`). No se asume que las 70 fichas de Tebeosfera de E-B sean enriquecibles: MA lo comprobará.
 - **No se puede llenar con la semántica correcta:** `volumen` (ninguna fuente da un volumen editorial estructurado). **Fase A deja `volumen` como está**; la rúbrica anterior que lo daba por rellenable queda corregida (§1.1).
 - **Exige ampliar la consulta o pedir el detalle** (Fase B o consulta ampliada con aprobación): `anio_fin` de AniList y Comic Vine, la cobertura de numeración (E4), la editorial de GCD.
 - **Resultado más importante para AXIS:** ninguna fuente da cobertura de numeración **en la búsqueda**; solo el detalle de Tebeosfera y de Comic Vine. AXIS #21/#22 no puede resolverse con Fase A; se mide como prueba de seguridad (§6.3).
