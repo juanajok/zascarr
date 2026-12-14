@@ -2,7 +2,7 @@
 
 **Propuesta para el ADR de contenido parcial · 14 de diciembre de 2026 · base `65d2471d`.**
 Diseño para debatir con el coleccionista. La validación humana 0B sigue abierta. Los ejemplos son sintéticos.
-Las relaciones y nombres técnicos son candidatos. **Solo la etapa 1 de §8 es candidata a comprometerse**; `Ciclo`, `Segmento` y la composición de versiones son opciones futuras que el diagrama muestra para dar contexto. Quedan fuera la aprobación del ADR, las migraciones y la implementación.
+Las relaciones y nombres técnicos son candidatos. **Solo la etapa 1A de §8 es candidata a comprometerse**; `Ciclo`, `Segmento` y la composición de versiones son opciones futuras que el diagrama muestra para dar contexto. Quedan fuera la aprobación del ADR, las migraciones y la implementación.
 
 ## 1. La decisión que importa
 
@@ -51,6 +51,14 @@ erDiagram
     ISSUE o|--o{ ENTRADA : "destino A"
     CONTENIDO o|--o{ ENTRADA : "destino B"
 ```
+
+**Qué existe y qué se propone** (el diagrama mezcla las tres cosas para dar contexto):
+
+| Estado | Entidades |
+|---|---|
+| **Existe hoy** | `SERIES`, `ISSUE`, `FILE`, `LISTA` (`ReadingList`), `ENTRADA` (`ReadingListItem`, con destino solo `ISSUE`) |
+| **Candidata a la etapa 1A** | Etiqueta local opcional en `ENTRADA`; nada más |
+| **Posibilidad arquitectónica, sin comprometer** | `REFERENCIA`, `APARICION`, `CONTENIDO`, `CICLO`, `VERSION`, `SEGMENTO`, destino de contenido en `ENTRADA` |
 
 Cada entrada tiene **exactamente un destino**. La correspondencia entre referencia e `Issue` se establece
 solo para la misma publicación concreta. Una aparición bibliográfica jamás crea un vínculo de colección.
@@ -296,8 +304,13 @@ el sufijo, qué publicación se puede acreditar y si hay orden personal. Registr
 En patrones de grupo revisar todos los miembros efectivos, aunque el archivo sorteado sea el principal.
 Contar selecciones, archivos y contextos por separado. Sin adjudicación humana, no derivar prevalencias.
 
-1. **Primero, resolver orden local (etapa 1).** Requiere el parser (BL-INT7: separar número escrito, base, sufijo y tipo de publicación) y vincular el archivo a su `Issue` real; la etiqueta local en la lista es el único cambio de modelo previsible, sin entidades de contenido. Si un caso se resuelve con una publicación ya existente y una posición
+1. **Primero, resolver orden local (etapa 1), en dos partes.** Si un caso se resuelve con una publicación ya existente y una posición
    en lista, probar ese recorrido sin crear entidades de contenido. Incluir etiquetas locales y anual intercalado.
+   - **1A, orden personal sobre publicaciones identificadas.** Hoy `services/listas_lectura.py` ya permite añadir números
+     existentes a una lista y cambiar su posición sin el parser. Lo único previsible es una etiqueta local opcional en la entrada.
+     Dependencia: el modelo actual de listas.
+   - **1B, reconocimiento y propuesta automática del orden a partir de nombres.** Depende de BL-INT7 (separar número escrito,
+     base, sufijo y tipo de publicación) y de vincular el archivo a su `Issue` real. Puede llegar después de 1A.
 2. **Probar el mínimo independiente.** Con datos sintéticos, comparar C-bis-1 y C-bis-2 en tres recorridos:
    historia sin revista, dos versiones con marcadores independientes y lista mixta. Medir componentes modificados,
    excepciones independientes, consultas y regresiones. Sin escribir en una biblioteca real.
