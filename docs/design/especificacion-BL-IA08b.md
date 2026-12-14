@@ -1,6 +1,6 @@
 # Especificación BL-IA08b — compatibilidad de numeración (E4)
 
-> **Estado: borrador para aprobación del PO (2026-12-14).** Sin código, sin llamadas al modelo, sin consultas externas, sin gasto, sin cambios en producción.
+> **Estado: orientación aprobada por el PO (2026-12-14) con las enmiendas de §10, que prevalecen sobre §2, §4 y §7. Autorizado solo E4-0; E4-1 pendiente del inventario.** Sin código, sin llamadas al modelo, sin consultas externas, sin gasto, sin cambios en producción.
 > Origen: cierre de MA ([resultado-CAP-A-BL-IA08.md](resultado-CAP-A-BL-IA08.md) §8) y especificación madre [especificacion-BL-IA08.md](especificacion-BL-IA08.md).
 
 ## 1. Problema
@@ -97,3 +97,49 @@ entrega, año, posición, volumen, total o parte del título. **La regla 2 de §
 ## 9. Fuera de alcance
 
 Llamadas al modelo, consultas externas, gasto, cambios en producción, enmienda del ADR (solo estudiada), editorial y año de fin (08a), investigación en vivo emparejada.
+
+## 10. Enmiendas del PO (2026-12-14; prevalecen sobre §2, §4 y §7)
+
+### 10.1 Dos dimensiones del contrato
+- **Dimensión A — qué representa el número del archivo** (`funcion`): entrega editorial, posición de lectura, volumen, tomo, año, total, parte del título, desconocida.
+  `orden_lectura` **sale** de la lista de evidencias de §2 y pasa aquí.
+- **Dimensión B — qué conoce la fuente** (`evidencia`): cantidad declarada, extremos, enumeración parcial, enumeración exhaustiva, cobertura desconocida.
+  Una fuente puede dar varias a la vez: **se combinan conservando procedencia y contradicciones**.
+
+### 10.2 Tabla de decisión (supuesto: la evidencia corresponde a la edición, volumen y tipo de publicación adecuados)
+| Evidencia | Número solicitado | Resultado |
+|---|---|---|
+| Cantidad declarada de 12 | 7 | Indeterminada |
+| Cantidad declarada de 12 | 21 | Indeterminada |
+| Lista parcial [1, 2, 4, 7] | 7 | **Compatible** |
+| Lista parcial [1, 2, 4, 7] | 3 | Indeterminada |
+| Lista exhaustiva [1…12] | 7 | **Compatible** |
+| Lista exhaustiva [1…12] | 21 | **Incompatible** |
+| Extremos acreditados 1–12, sin continuidad acreditada | 7 | Indeterminada |
+| Límites editoriales acreditados 1–12 | 21 | **Incompatible** |
+| Orden de lectura confirmado | 21 | Indeterminada |
+| Función numérica desconocida | cualquiera | Indeterminada |
+
+Una compatibilidad positiva **no identifica la edición**: es una evidencia más para el matcher.
+
+### 10.3 Extremos: prudencia reforzada
+`first_issue`/`last_issue` de Comic Vine **no demuestran** mínimo y máximo numéricos (renumeraciones, numeración heredada, ceros, decimales, sufijos, especiales y anuales,
+reinicios de volumen); que no se declare una renumeración tampoco prueba que no la hubo. **Ningún descarte basado solo en extremos de Comic Vine** hasta acreditar su semántica.
+Mismo criterio en Tebeosfera: se distingue un **rango editorial explícito** de una mera enumeración de fichas. Se distingue «límites editoriales acreditados» (descartan) de «extremos observados» (no).
+
+### 10.4 Criterios de prueba añadidos (numeración propia E4, para no chocar con C1–C17 de BL-IA08)
+| Criterio | Comportamiento | Prueba |
+|---|---|---|
+| E4-C1 | Presencia explícita en lista parcial → compatible | `test_presencia_en_lista_parcial_es_compatible` |
+| E4-C2 | Ausencia en lista parcial → indeterminada | `test_ausencia_en_lista_parcial_es_indeterminada` |
+| E4-C3 | Evidencias contradictorias entre fuentes → indeterminada y diagnóstico | `test_contradiccion_entre_fuentes_es_indeterminada_con_diagnostico` |
+| E4-C4 | Cantidad igual a la longitud de la lista **no** acredita exhaustividad | `test_cantidad_igual_a_longitud_no_acredita_exhaustividad` |
+| E4-C5 | Evidencia de otro volumen o edición nunca descarta | `test_evidencia_de_otra_edicion_nunca_descarta` |
+| E4-C6 | Posición de lectura y entrega editorial del mismo nombre se evalúan por separado (enlaza con BL-INT7) | `test_posicion_de_lectura_y_entrega_independientes` |
+
+### 10.5 Matriz de capacidades de E4-0 y capacidad general
+El entregable de E4-0 es la matriz de [inventario-E4-0-numeracion.md](inventario-E4-0-numeracion.md), con la procedencia de cada celda (**comprobado en respuesta real / simulado en pruebas / deducido del código**).
+El comprobador se diseña como **servicio de dominio del núcleo**, independiente del proveedor de IA (parser, matcher, agente y revisión manual); BL-IA08b es solo dónde nace.
+
+### 10.6 Decisiones de ejecución
+E4-0 autorizado; E4-1 pendiente del inventario; E4-2 (peticiones adicionales) sin autorizar; E4-3 pendiente de BL-INT7; enmienda del ADR 0032 pendiente; M1 ciega de MA pendiente; nuevas llamadas al modelo sin autorizar.
