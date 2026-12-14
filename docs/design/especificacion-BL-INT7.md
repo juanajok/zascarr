@@ -131,6 +131,15 @@ Ejemplos sintéticos:
 | `Zorvak #122` y `Zorvak #03 (122)` | portada `122` frente a portada `03` con secundaria `122`: **no se igualan** (acumulada y portada pueden representar las mismas publicaciones con valores distintos) |
 | `Quendel #01 (etapa 2)` y `Quendel #24 (etapa 1)` | reinicio de etapa: dos observaciones con base 1 y 24; el parser **no** deduce orden ni equivalencia |
 
+### 3.6 Contrato de fragmento (aprobado por el PO tras la puerta de ComicTagger)
+
+La capa de reglas no lee el texto directamente: recibe **fragmentos** de una capa de lectura (lexer) intercambiable. Un `Fragmento` es
+`literal` (texto exacto), `inicio` y `fin` (`[inicio, fin)` en el texto recibido) y `tipo` (conjunto cerrado: `digitos`, `letras`,
+`espacio`, `simbolo`). Los fragmentos cubren el texto sin huecos ni solapes. `observar_numeracion` acepta el lexer como parámetro
+opcional (por defecto, el propio de 7a); la capa de reglas **no sabe quién produce los fragmentos** y rechaza (`ValueError`) los que no
+cumplan el contrato. Así se podrá enchufar otro lexer en 7b sin tocar las reglas. Cada cifra es un fragmento propio, aunque la
+expresión resultante (un rango, «N de M») la agrupe (C-72).
+
 ### 3.4 Cifra con texto dentro del paréntesis (enmienda K, decidida por el PO)
 
 D13 no se limita a la cifra sola: una cifra **dentro de un paréntesis con texto** se decide por la **forma de la cifra** y por una
@@ -421,7 +430,7 @@ función no existe) y el rojo se acredita en la PR (§9 de CLAUDE.md).
 | C-55 | `test_numeracion_rango_con_sufijo_final_unido_al_extremo` | `049-051a` → el objeto de §7.1 | A4 |
 | C-56 | `test_numeracion_rango_no_genera_numeros_intermedios` | no aparecen 49, 50, 51 como números ni publicaciones | A4 |
 | C-57 | `test_numeracion_observacion_sintactica_no_acredita_numero_editorial` | ninguna `Expresion` lleva estado/valor de acreditación editorial; no existe tal campo | I |
-| C-58 | `test_numeracion_no_depende_de_ningun_pendiente_0b` | el módulo no importa nada de 0B y C-01…C-69 no usan adjudicaciones | §11 |
+| C-58 | `test_numeracion_no_depende_de_ningun_pendiente_0b` | el módulo no importa nada de 0B y C-01…C-72 no usan adjudicaciones | §11 |
 | C-59 | `test_numeracion_secundarias_son_lista_sin_atribuir_con_origen_nombre` | `Zorvak #03 (99)` → `numeraciones_secundarias=["99"]`, `funcion` `sin_atribuir`, origen `nombre` | J |
 | C-60 | `test_numeracion_mismo_numero_distinto_secundario_son_observaciones_distintas` | `#03 (99)` y `#03 (122)`: misma base y escrito, observaciones **no iguales** | J |
 | C-61 | `test_numeracion_no_sugiere_copias_por_compartir_numero_escrito` | ninguna salida lleva campo, estado ni texto de «copia/duplicado/mismo» entre dos nombres con igual número escrito | J |
@@ -433,6 +442,9 @@ función no existe) y el rojo se acredita en la PR (§9 de CLAUDE.md).
 | C-67 | `test_numeracion_anio_con_texto_en_parentesis_es_anio_candidato` | `Zorvak #03 (1999 Tavira)` → año, no secundaria | K, P1 |
 | C-68 | `test_numeracion_paginas_en_parentesis_se_descarta` | `Zorvak #03 (99 páginas)` → D12 `paginas`, sin secundaria | K, P7a |
 | C-69 | `test_numeracion_resolucion_en_parentesis_se_descarta` | `Zorvak #03 (300 dpi)` → D12 `resolucion`, sin secundaria | K, P7a |
+| C-70 | `test_numeracion_fragmento_contrato_literal_inicio_fin_tipo` | `Fragmento(literal, inicio, fin, tipo)`: `texto[inicio:fin] == literal`, `tipo` ∈ {`digitos`, `letras`, `espacio`, `simbolo`}, y `fragmentar` cubre el texto sin huecos ni solapes | §3.6 |
+| C-71 | `test_numeracion_capa_de_reglas_no_conoce_al_productor_de_fragmentos` | un lexer alternativo que dé los mismos fragmentos produce la misma observación; uno inconsistente se rechaza (`ValueError`); la capa de reglas solo recibe fragmentos | §3.6 |
+| C-72 | `test_numeracion_fragmentos_individuales_exactos` | `#12-14` y `1 de 2` conservan cada cifra como fragmento propio (`12`, `14`; `1`, `2`), aunque la expresión de rango o de entrega sea una | §3.6 |
 | C-40 | `test_numeracion_sin_atribuir_no_se_resuelve_por_defecto` | para la lista de §10.2, `estado ∈ {hipótesis, sin atribuir}` y ninguna lleva `observación` de función | V1 |
 
 ### 10.2 Pendientes de acreditación 0B
@@ -494,9 +506,17 @@ reproducen**; su correspondencia es **conceptual** y está cubierta por 7a sin e
 
 ## 13. Definición de hecho (de la implementación futura, no de esta PR)
 
-Esta PR se da por hecha con la especificación fusionada tras revisión del PO. La implementación (7a) lo estará cuando: C-01…C-69
+Esta PR se da por hecha con la especificación fusionada tras revisión del PO. La implementación (7a) lo estará cuando: C-01…C-72
 en verde, rojo previo acreditado en la PR, `parse_comic_filename` intacto (C-34), corpus ampliado con su huella regenerada y
 revisada, y `docs/BACKLOG.md` con la nota «cómo se cerró» (CLAUDE.md §9).
+
+## 15. Referencia de diseño para 7b (anotada, **sin comprometer**)
+
+Decisión del PO: ComicTagger **no** se incorpora como dependencia y su procedencia legal no se resuelve. La alternativa elegida para
+7a es la implementación propia (C). Como referencia para un posible 7b, y solo si salta un disparador: el lexer adaptado de
+ComicTagger conserva **200 fragmentos individuales exactos** frente a los **162** de la implementación propia (C), que devuelve
+rangos y «N de M» como una expresión única. El contrato de fragmento de §3.6 deja ese lexer enchufable sin cambiar las reglas.
+Esto no autoriza ni planifica ningún cambio.
 
 ## 14. Integración con BL-IA08b / E4 (límite explícito, enmienda I)
 
