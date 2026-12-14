@@ -1,6 +1,6 @@
 # BL-INT7: puerta del lexer de ComicTagger — procedencia, Fase 2 mínima y recomendación (2026-12-14)
 
-> **Estado: PROPUESTA documental.** Cierra la «puerta» de [`benchmark-parsers-nombres-BL-INT7.md`](benchmark-parsers-nombres-BL-INT7.md)
+> **Estado: DECIDIDO por el PO (2026-12-14): alternativa C aprobada; ComicTagger no se incorpora** (§9). Cierra la «puerta» de [`benchmark-parsers-nombres-BL-INT7.md`](benchmark-parsers-nombres-BL-INT7.md)
 > (§3 bis.4). **No decide el PO por sí misma:** la conclusión legal es suya y es **requisito de elegibilidad, no puntúa**.
 > No cambia código ni dependencias del repo. Los guiones de medición y los resultados en bruto viven **fuera del repo**
 > (carpeta de notas de la sesión); aquí solo se describen y se enlazan sus huellas. **Solo datos sintéticos.**
@@ -14,9 +14,9 @@
    ~500 líneas de reglas sobre expresiones regulares. De los 71 criterios de 7a, un lexer **cubre directamente 7**; para **46** da
    solo la materia prima y las reglas hay que escribirlas igual; **18** no dependen de cómo se trocee el nombre (§5). Adoptar el
    lexer **añade** una capa y no quita ninguna regla.
-3. **Puntuación (pesos del PO): C 4,4 · B 2,7 · A 2,4** sobre 5; C gana en 6 de 7 escenarios de pesos; solo gana B si se
+3. **Puntuación (pesos del PO): C 4,4 · B 2,7 · A 2,4** sobre 5; C gana en 7 de 8 escenarios de pesos; solo gana B si se
    puntúan **únicamente** literales y rendimiento (§6).
-4. **Recomendación:** **no mantener un lexer propio *ni* adoptar el de ComicTagger para 7a**; seguir con C y fijar el contrato de
+4. **Recomendación (aprobada, §9):** **no mantener un lexer propio *ni* adoptar el de ComicTagger para 7a**; seguir con C y fijar el contrato de
    «fragmento» (`literal`, `inicio`, `fin`, `tipo`) para poder enchufar un lexer **si un disparador medible lo pide** (§7).
    Elegibilidad legal del lexer de ComicTagger: **no resuelta** (§1); no hace falta resolverla si el PO acepta la recomendación.
 
@@ -148,7 +148,7 @@ fichero de un tercero a mantener o vigilar.
 
 | Criterio (peso PO) | A | B | C | Justificación (medida o hecho) |
 |---|---:|---:|---:|---|
-| Cobertura del contrato 7a (30 %) | 1 | 2 | 5 | A cubre 7 de 71 de forma directa (§5); B añade vocabulario (5→40 de 44) y clasificación (193→200); C cubre los 71 según la sesión que la escribió (**no reejecutado aquí**) |
+| Cobertura del contrato 7a (30 %) | 1 | 2 | 5 | A cubre 7 de 71 de forma directa (§5); B añade vocabulario (5→40 de 44) y clasificación (193→200); C cubre los 71 según la sesión que la escribió (71 pruebas repetidas por el PO, §9.1) |
 | Conservación de literales y posiciones (20 %) | 4 | 5 | 4 | A: 199/200 (falla la coma final); B: 200/200; C: 200/200 cubiertas, 162 como fragmento propio (rangos y «N de M» como expresión única) |
 | Coste de mantenimiento (20 %) | 2 | 2 | 4 | A/B: ≈ 424 líneas ajenas + adaptador + reglas nuestras sobre fragmentos (≥ lo mismo que C); B suma además rebasar el parche. C: ≈ 500 líneas, todas propias |
 | Complejidad de adaptación (15 %) | 3 | 2 | 5 | A: adaptador + puerta legal; B: además parche marcado (Apache §4b) y vocabulario nuestro; C: ninguna (**sesgo a favor de C**: ya existe; ver sensibilidad) |
@@ -184,11 +184,7 @@ de ComicTagger.
    interpretación 7a (reglas, vocabulario cerrado, estados) → expresiones con estado, regla y procedencia`. Lo que hoy es
    «fragmentos» se obtiene con las regex de C; el **contrato del fragmento** se escribe y se prueba **ya**, de modo que la
    capa de reglas no sepa quién los produce.
-3. **Disparadores medibles para introducir un lexer** (propio o ajeno), a revisar en 7b: (a) una regla de 7a que no se pueda
-   expresar con una regex sin ambigüedad (paréntesis anidados, recuperación de error); (b) una tasa de falsas extracciones sobre
-   el corpus que las regex no bajen del umbral que fije el PO; (c) que el módulo de reglas supere un tamaño que el PO considere
-   inmantenible (propuesta: > 800 líneas). Si ocurre, la opción es **B tras la revisión legal de §1** (con NOTICE y aviso BSD-3
-   si procede) o **un lexer propio mínimo** (la máquina de estados es corta: el de ComicTagger tiene 424 líneas).
+3. **Disparadores aprobados** para reabrir la cuestión del lexer, con las precisiones del PO en §9.2.
 4. **comicfn2dict**: se queda como **testigo** de pruebas (comparar), **no** como dependencia: 125/200 cifras cubiertas y 23/29
    sufijos íntegros (§4), sin vocabulario ni descartes.
 5. **Qué no se debe hacer:** vendorizar el lexer sin cerrar §1; añadir `comicapi` completo (arrastra `pillow`, `requests`,
@@ -197,7 +193,7 @@ de ComicTagger.
 ## 8. Límites (NOT RUN)
 
 - Rendimiento y memoria **en Raspberry Pi 4/5: no medidos** (no se toca la Pi). Las cifras x86 son relativas.
-- «71/71» de C, **no reejecutado** aquí; las medidas de §4 sobre C son de `observar_numeracion`, no de la suite.
+- «71/71» de C: **no reejecutado por esta sesión**, pero **sí por el PO** en un entorno aislado (§9.1). Las medidas de §4 sobre C son de `observar_numeracion`, no de la suite.
 - El oráculo es **léxico**; mide si se conserva cada cifra, no si se atribuye bien su función. La precisión **semántica** de A
   y B no existe (no la tienen) y la de C es la de su suite.
 - `filenameparser.py` de ComicTagger **no se ejecutó** (necesita `text2digits`, no instalado ni evaluado); se evaluó **solo el
@@ -206,3 +202,28 @@ de ComicTagger.
 - Identidad `lordwelch` = `Timmy Welch`: inferida por alias, correo y dominio; no confirmada.
 - Puntuaciones y clasificación de §5: mías y orientativas; los pesos son los del PO.
 - Datos: solo cadenas sintéticas del corpus BL-INT5 y de la PR 1538; no se usó ni envió nada de la biblioteca real.
+
+## 9. Decisión del PO y comprobación independiente (2026-12-14)
+
+### 9.1 Comprobación independiente de C
+
+El PO repitió, en un entorno aislado, las pruebas del commit `0d0f13e6` (alternativa C): **71 pruebas de numeración observada
+aprobadas, 53 del corpus de regresión aprobadas, 9 `xfail` de defectos conocidos y 0 fallos inesperados**.
+
+Alcance: esa repetición respalda la nota de C en «cobertura del contrato» (§6). **No repitió el benchmark de los componentes
+externos** (A, B y comicfn2dict): esas medidas, y el resto de las de §4 y §6, **siguen siendo medición de esta sesión**.
+
+### 9.2 Decisiones
+
+1. **C aprobada** como base de BL-INT7a. **ComicTagger no se incorpora** (ni el lexer tal cual ni adaptado).
+2. **La procedencia legal del lexer de ComicTagger no se resuelve mientras no se incorpore.** Queda como **requisito de
+   elegibilidad** si 7b reconsidera la opción (§1).
+3. **Contrato de fragmento aprobado:** `literal`, `inicio`, `fin`, `tipo`.
+4. **Referencia de diseño para 7b:** la ventaja del lexer adaptado (B) —**200 fragmentos individuales frente a los 162 de C**
+   (§4, nota 1)— se conserva como referencia, no como decisión.
+5. **Disparadores aprobados, con estas precisiones:**
+   - **Ambigüedad estructural:** una regla que **requiera reconstruir a mano la secuencia de fragmentos** para interpretarla.
+   - **Falsas extracciones:** umbral **provisional del 1 %** sobre una **muestra independiente de al menos 200 expresiones
+     acreditadas**; **cualquier pérdida de información reproducible se revisa de inmediato**, sin esperar al umbral.
+   - **Complejidad:** **800 líneas de reglas** activan una **revisión arquitectónica**, **no una sustitución automática**; en
+     esa revisión se **vuelven a evaluar los componentes existentes antes de construir un lexer propio**.
