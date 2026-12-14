@@ -732,6 +732,6 @@ def _parse_results(html_fragment: str, kind: str) -> list[TebeosferaResult]:
             cover_url=thumb[0] if thumb else None,
             site_url=f"{_BASE_URL}{href}",
             editorial=_editorial_de_coleccion(raw_title) if kind == "collection" else None,
-            end_year=_anio_fin_de_intervalo(row_text),
+            end_year=_anio_fin_de_intervalo(row_text) if kind == "collection" else None,
         ))
     return results

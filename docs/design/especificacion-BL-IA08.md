@@ -62,7 +62,7 @@ Reglas:
 2. **Sin parsear texto libre para fabricar un campo** (sinopsis, descripción): la lista cerrada excluye la sinopsis y
    un volumen sacado de un título es una interpretación, no un dato de la fuente. Si una fuente solo lo trae en el
    título, ese título ya llega al modelo tal cual.
-3. **Extracción estructural de Tebeosfera (D7).** Solo en resultados de tipo **colección** (nunca saga) y con un patrón
+3. **Extracción estructural de Tebeosfera (D7).** Tanto la editorial como el año de fin, solo en resultados de tipo **colección** (nunca saga) y con un patrón
    estricto sobre el título de la fila: `…(AAAA, EDITORIAL)` con el **último** paréntesis, opcionalmente seguido de un
    sufijo `-SUBCOLECCION-`. `AAAA` es un año de 1800 a 2100; la editorial no lleva `,` `/` `;` `(` `)` ni es solo dígitos
    y mide ≤ 60 caracteres. **Ante cualquier duda, campo ausente.** El año de fin sale **solo** de una línea del texto de

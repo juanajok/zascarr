@@ -261,16 +261,23 @@ def test_editorial_del_catalogo_no_toca_discovery_result_editorial():
 
 
 def test_ningun_consumidor_existente_lee_los_campos_nuevos():
+    """Recorre TODO `src/zascarr` con el AST: solo el agente y la capa de fuentes tocan los campos nuevos.
+
+    `editorial_catalogo` es un nombre único: ninguna otra lectura vale. `anio_fin` y `numeros_declarados` también
+    existen en otras clases (`Ficha`, `TebeosferaColeccion`), así que se vigilan los ficheros que además
+    nombran `DiscoveryResult`.
+    """
     permitidos = {"services/ia_mensaje.py", "services/discovery.py"}
-    nuevos = ("editorial_catalogo", ".numeros_declarados", ".anio_fin")
     ofensores = []
     for ruta in RAIZ.rglob("*.py"):
         rel = ruta.relative_to(RAIZ).as_posix()
-        if rel in permitidos or rel.startswith(("models/", "alembic")):
+        if rel in permitidos:
             continue
         txt = ruta.read_text(encoding="utf-8")
-        if "DiscoveryResult" in txt and any(n in txt for n in ("editorial_catalogo",)):
+        accesos = {n.attr for n in ast.walk(ast.parse(txt)) if isinstance(n, ast.Attribute)}
+        if "editorial_catalogo" in accesos or (
+                "DiscoveryResult" in txt and accesos & {"anio_fin", "numeros_declarados"}):
             ofensores.append(rel)
-        if rel in {"services/asociar_fuente.py", "services/descubrimiento_grupo.py"} and any(n in txt for n in nuevos):
-            ofensores.append(rel)
-    assert not ofensores
+    assert ofensores == [], ofensores
+    # El vigilante ve de verdad: en los ficheros permitidos sí aparecen.
+    assert "editorial_catalogo" in (RAIZ / "services" / "discovery.py").read_text(encoding="utf-8")

@@ -95,3 +95,9 @@ def test_anio_fin_solo_de_intervalo_explicito_e_inequivoco():
     assert _una("X (1986, NORMA)", cuerpo="1990 a 1988<br>4 números").end_year is None      # fin < inicio
     assert _una("X (1986, NORMA)", cuerpo="Publicado de 1986 a 1988 en España<br>4 números").end_year is None
     assert _una("X (1986, NORMA)", cuerpo="1986 a 1988 y 1990 a 1992<br>4 números").end_year is None
+
+
+def test_saga_no_da_anio_fin_aunque_su_fila_tenga_un_intervalo():
+    saga = _parse_results(_fila("THORGAL (1977, VAN HAMME)", cuerpo="1977 a 1990<br>", tipo="sagas"), "saga")
+    assert saga[0].end_year is None
+    assert _una("THORGAL (1977, NORMA)", cuerpo="1977 a 1990<br>3 números").end_year == 1990
