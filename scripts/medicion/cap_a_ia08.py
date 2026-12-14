@@ -100,6 +100,7 @@ def _serie(r: Any) -> dict[str, Any]:
 
 def escribir_privado(ruta: Path, datos: Any) -> None:
     descriptor = os.open(ruta, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    os.fchmod(descriptor, 0o600)        # también si el fichero ya existía con otros permisos; sin tocar el umask global
     with os.fdopen(descriptor, "w", encoding="utf-8") as f:
         json.dump(datos, f, ensure_ascii=False, indent=1, default=lambda o: o.value if isinstance(o, Enum)
                   else asdict(o) if is_dataclass(o) else str(o))
@@ -139,7 +140,6 @@ async def capturar(textos: list[str], salida: Path, tope: int, gcd_hora: int, bu
     from zascarr.models import MetadataSource
     from zascarr.services.discovery import DiscoveryService
 
-    os.umask(0o077)
     if recargar is not None:
         print("FUENTES_ACTIVAS", await recargar())
     salida.mkdir(mode=0o700, parents=True, exist_ok=True)
