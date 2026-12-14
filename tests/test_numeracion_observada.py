@@ -14,6 +14,8 @@ import re
 from dataclasses import asdict, fields
 from pathlib import Path
 
+import pytest
+
 from tests import _corpus_parser as cp
 from tests._banco_interpretaciones import PALABRAS_FICTICIAS
 from zascarr.utils.naming import parse_comic_filename
