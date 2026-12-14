@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import dataclasses
+import itertools
 from pathlib import Path
 
 import pytest
@@ -159,7 +160,7 @@ def test_el_resultado_solo_lleva_vocabulario_cerrado_y_valores_normalizados():
     assert dataclasses.is_dataclass(res)
     assert res.fundamento in {"presencia_en_lista", "enumeracion_exhaustiva", "limites_editoriales",
                               "evidencias_contradictorias", "funcion_no_confirmada", "numero_no_canonico",
-                              "sin_evidencia_suficiente"}
+                              "sin_evidencia_suficiente", "ambito_no_identificado"}
     with pytest.raises(dataclasses.FrozenInstanceError):
         res.numero = "1"  # type: ignore[misc]
 
@@ -173,3 +174,59 @@ def test_comprobador_puro():
         elif isinstance(nodo, ast.ImportFrom):
             importados.add((nodo.module or "").split(".")[0])
     assert importados <= {"__future__", "dataclasses", "enum", "re", "collections"}
+
+
+# ── E4-C7…E4-C11 (revisión de #1533) ─────────────────────────────────────────────────────────
+
+def test_enumeracion_exhaustiva_vacia_nunca_descarta():                            # E4-C7
+    vacia = r("3", [exhaustiva([])])
+    assert (vacia.compatibilidad, vacia.fundamento, vacia.cobertura_completa) == (C.INDETERMINADA, "sin_evidencia_suficiente", False)
+    assert r("3", [exhaustiva(["1", "2"])]).compatibilidad is C.INCOMPATIBLE
+    assert r("3", [parcial([])]).compatibilidad is C.INDETERMINADA
+    assert r("3", [exhaustiva([]), extremos("1", "12", limites=True)]).compatibilidad is C.INDETERMINADA
+
+
+ESCENARIOS = {
+    "descarte_doble": ("21", [exhaustiva(DOCE, fuente="gcd"), extremos("1", "12", limites=True, fuente="comic_vine")]),
+    "compatible_doble": ("7", [exhaustiva(DOCE, fuente="gcd"), parcial(["7"], fuente="tebeosfera"), extremos("1", "12", limites=True, fuente="comic_vine")]),
+    "contradiccion": ("21", [exhaustiva(DOCE, fuente="gcd"), parcial(["21"], fuente="comic_vine"), extremos("1", "12", limites=True, fuente="tebeosfera")]),
+    "con_ajenas": ("7", [parcial(["7"], fuente="gcd"), exhaustiva(DOCE, ambito="otro", fuente="x"), cantidad(12, fuente="y")]),
+}
+
+
+@pytest.mark.parametrize("nombre", list(ESCENARIOS))
+def test_permutar_las_evidencias_conserva_el_resultado(nombre):                    # E4-C8
+    numero, evidencias = ESCENARIOS[nombre]
+    resultados = {r(numero, list(p)) for p in itertools.permutations(evidencias)}
+    assert len(resultados) == 1
+
+
+def test_fuentes_coincidentes_registradas_de_forma_estable():                      # E4-C9
+    res = r("21", [extremos("1", "12", limites=True, fuente="comic_vine"), exhaustiva(DOCE, fuente="gcd")])
+    assert (res.fundamento, res.cobertura_completa, res.fuentes) == ("enumeracion_exhaustiva", True, ("comic_vine", "gcd"))
+    sola = r("21", [extremos("1", "12", limites=True, fuente="comic_vine")])
+    assert (sola.fundamento, sola.cobertura_completa, sola.fuentes) == ("limites_editoriales", False, ("comic_vine",))
+    a_favor = r("7", [parcial(["7"], fuente="tebeosfera"), exhaustiva(DOCE, fuente="gcd"), parcial(["7"], fuente="gcd")])
+    assert (a_favor.fundamento, a_favor.fuentes) == ("enumeracion_exhaustiva", ("gcd", "tebeosfera"))
+    contra = r("21", [exhaustiva(DOCE, fuente="gcd"), parcial(["21"], fuente="tebeosfera"), parcial(["21"], fuente="comic_vine")])
+    assert contra.diagnostico == ("contradiccion:gcd|comic_vine,tebeosfera",) and contra.fuentes == ()
+
+
+def test_cadena_numerica_excesivamente_larga_no_provoca_excepciones():            # E4-C10
+    for largo in ("9" * 5000, "1" * 5000, "1" + "0" * 5000, "1000000"):
+        res = r(largo, [exhaustiva(DOCE)])
+        assert (res.compatibilidad, res.fundamento) == (C.INDETERMINADA, "numero_no_canonico")
+    con_ceros = r("0" * 5000 + "7", [parcial(["7"])])
+    assert con_ceros.compatibilidad is C.COMPATIBLE
+    assert r("999999", [parcial(["999999"])]).compatibilidad is C.COMPATIBLE
+    sucia = exhaustiva([*DOCE, "9" * 5000])
+    assert r("21", [sucia]).compatibilidad is C.INDETERMINADA and r("7", [sucia]).compatibilidad is C.COMPATIBLE
+    assert r("21", [extremos("1", "9" * 5000, limites=True)]).compatibilidad is C.INDETERMINADA
+
+
+@pytest.mark.parametrize("vacio", ["", "   ", "\t"])
+def test_ambito_vacio_no_confirma_ni_descarta(vacio):                              # E4-C11
+    for numero in ("7", "21"):
+        res = comprobar(numero, E, [exhaustiva(DOCE, ambito=vacio)], ambito=vacio)
+        assert (res.compatibilidad, res.fundamento) == (C.INDETERMINADA, "ambito_no_identificado")
+    assert r("21", [exhaustiva(DOCE, ambito=vacio)]).compatibilidad is C.INDETERMINADA
