@@ -3279,6 +3279,7 @@ body:has(.lector-escena) .skip { display: none; }
 .lector-barra .lector-contador { flex: 0 0 auto; }
 .lector-barra .lector-zoom { flex: 0 0 auto; }
 #lector-menu-boton { min-width: 44px; min-height: 44px; }
+#lector-pantalla-completa[hidden] { display: none; }
 /* UATP-03 D-1: asa 44×44, visible solo con la barra oculta y fuera de #fin.
    Revisión 2026-11-23: el rótulo «Controles» (UATP-09 P1) dejaba la lengüeta en 117×44 en el
    centro del borde superior, encima del dibujo. Pasa a la esquina superior derecha: con una
