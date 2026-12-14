@@ -113,8 +113,9 @@ _COUNT_RE = re.compile(r"(\d{1,4})\s*n[uú]meros?", re.IGNORECASE)
 _TITLE_SUFFIX_RE = re.compile(r"\s*\([^)]*\).*$")
 
 
-# Título de fila de una COLECCIÓN: «…(AAAA, EDITORIAL)» con el último paréntesis y, a lo sumo, un sufijo
-# «-SUBCOLECCION-». Sin coma, con barra, anidado o con más de una editorial no hay editorial (ante la duda, nada).
+# Título de fila de una COLECCIÓN: «…(AAAA, EDITORIAL)» con el último paréntesis y, a lo
+# sumo, un sufijo «-SUBCOLECCION-». Sin coma, con barra, anidado o con varias editoriales
+# no hay editorial (ante la duda, nada).
 _EDITORIAL_CATALOGO_RE = re.compile(
     r"\((\d{4}),\s*([^(),/;]{1,60}?)\)(?:\s+-[^-()]+-)?\s*$")
 # Una línea de la fila que sea EXACTAMENTE un intervalo «AAAA a AAAA».

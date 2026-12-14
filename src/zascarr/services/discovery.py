@@ -200,9 +200,9 @@ class DiscoveryResult:
     editorial: str | None = None
     pais: str | None = None
     idioma: str | None = None
-    # BL-IA08a: solo los lee el agente (`Ficha.desde_resultado`). `editorial` NO cambia para ninguna fuente
-    # (C17): la editorial leída del catálogo de Tebeosfera va aparte. `numeros_declarados` es una CANTIDAD,
-    # no numeración (C16).
+    # BL-IA08a: solo los lee el agente (`Ficha.desde_resultado`). `editorial` NO cambia para
+    # ninguna fuente (C17): la editorial leída del catálogo de Tebeosfera va aparte.
+    # `numeros_declarados` es una CANTIDAD, no numeración (C16).
     anio_fin: int | None = None
     numeros_declarados: int | None = None
     editorial_catalogo: str | None = None
