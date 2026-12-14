@@ -1,6 +1,6 @@
 # Especificación BL-UX12: distinguir colecciones, listas, sagas y búsquedas guardadas (F4, lote 11)
 
-**Estado:** propuesta, pendiente de aprobación del PO (2026-12-14). Parte de la
+**Estado:** aprobada por el PO el 2026-12-14. Parte de la
 [decisión F4](ui-u10/decision-agrupaciones-F4-2026-12-14.md): la prueba descartó la entrada «Agrupaciones» y
 recomendó el menú actual **con frases** ([resultados](ui-u10/resultados-agrupaciones-F4.md)).
 
