@@ -1,6 +1,6 @@
 # Propuesta BL-IA08 — Calidad y procedencia de las evidencias del agente
 
-> **Estado: propuesta documental (2026-12-13).** No es una especificación aprobada ni lleva código. Nace del cierre
+> **Estado: propuesta documental (2026-12-13).** La especificación está en [especificacion-BL-IA08.md](especificacion-BL-IA08.md) (pendiente de aprobación). Nace del cierre
 > negativo de BL-IA07 ([§5.8](especificacion-BL-IA07.md)). Cualquier implementación exige antes una especificación
 > `especificacion-BL-IA08.md` aprobada (SDD + TDD, CLAUDE.md §9).
 
