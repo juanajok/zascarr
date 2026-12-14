@@ -31,7 +31,7 @@ MOVIL = _bloques("@media (max-width: 860px)")
 def _regla(css: str, selector: str) -> str:
     """Declaraciones de la regla cuyo selector es exactamente `selector`."""
     hallado = [m.group(1) for m in re.finditer(
-        r"(?:^|\})\s*" + re.escape(selector) + r"\s*\{([^}]*)\}", css)]
+        r"(?:^|\}|\*/)\s*" + re.escape(selector) + r"\s*\{([^}]*)\}", css)]
     assert hallado, f"no hay regla «{selector}»"
     return " ".join(hallado)
 
