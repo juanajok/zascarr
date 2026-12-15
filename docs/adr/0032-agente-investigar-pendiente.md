@@ -74,6 +74,33 @@ Cambia el punto 2 de §3.2 y, solo para estos dos valores, la exclusión de la c
 
 Motivo: en la medición de G0-b el modelo no podía saber que un `Superman #01.cbr` era del «Vol. 3».
 
+### 3.4 Enmienda propuesta del 2026-12-15: veredicto de numeración (BL-IA08b, E4-3)
+
+**Estado: PROPUESTA, redactada por orden del PO (2026-12-15). Pendiente del dictamen de SecOps sobre el SHA final y de la aprobación definitiva del PO. No entra en vigor ni se programa nada con ella.**
+Se apoya en el comprobador determinista `core/compatibilidad_numerica.py` (E4-1) y en su integración con BL-INT7
+([`especificacion-BL-IA08b-integracion-INT7.md`](../design/especificacion-BL-IA08b-integracion-INT7.md)).
+
+**Principio: minimización.** El código decide qué sabe, qué contradice y qué desconoce; al proveedor solo llega **el resultado**, nunca los datos de los que sale.
+
+Añade **un punto** a «De cada ficha recuperada por el código» (§3.2), el **13**, y **solo** para la tarea «identificar número»:
+
+13. **Veredicto de numeración** de esa ficha para el número del archivo, con cuatro campos de **vocabulario cerrado**, validados por el código antes de salir:
+    - `compatibilidad`: `compatible`, `incompatible` o `indeterminada`.
+    - `funcion` del número del archivo: `entrega`, `posicion_lectura`, `anio`, `volumen`, `parte_titulo` o `desconocida` (la **función semántica**, de BL-INT7; solo `entrega` acreditada puede dar `incompatible`).
+    - `fundamento`: uno de los valores cerrados del comprobador (`presencia_en_lista`, `enumeracion_exhaustiva`, `limites_editoriales`, `evidencias_contradictorias`, `funcion_no_confirmada`, `numero_no_canonico`, `sistema_no_identificado`, `sin_evidencia_suficiente`, `ambito_no_identificado`).
+    - `cobertura`: `completa`, `parcial`, `desconocida` (cuánto de la numeración de la edición conoce la fuente).
+    - **Extremos**: dos enteros (mínimo y máximo, de 1 a 999 999) **solo si** el fundamento es `limites_editoriales` y la evidencia de la fuente está **acreditada** como límite editorial, y únicamente cuando explican el veredicto. Hoy ninguna fuente lo acredita: **no sale ningún extremo** hasta que una medición lo establezca y el PO lo apruebe.
+
+**Lo que no sale nunca por este punto:** listas de números de la fuente, **rutas, carpetas ni contexto de carpetas**, cantidades declaradas convertidas en rangos, texto libre de la fuente, identificadores internos ni la evidencia en bruto. Un valor fuera de vocabulario **omite el campo** (falla cerrado); sin función acreditada **no se envía el veredicto**. El veredicto no es una identificación: es una **evidencia** que el modelo puede citar, y la regla del prompt lo dirá.
+
+**Tamaño.** Unas decenas de bytes por ficha; el tope de 32 KiB y el orden de recorte **no cambian**. Se medirá el efecto con la captura antes de programar.
+
+**Validador del lado del servidor (§4.3, descrito aparte).** Una propuesta que contradice un `incompatible` acreditado (función `entrega` acreditada, fundamento exhaustivo o límites editoriales acreditados) se convierte en **abstención con motivo visible**; nunca descarta nada por sí solo, nunca actúa con `indeterminada`, y **queda apagado** (ajuste en `false`) hasta su especificación, pruebas y dictamen. Es una restricción del código, no un dato hacia el proveedor.
+
+**Pruebas que la acompañan** (añaden a las 11 de §7): (12) el mensaje contiene el veredicto solo con los campos y vocabularios de este punto, y nunca la lista de números de la fuente, extremos sin acreditar ni ruta o carpeta; (13) un valor fuera de vocabulario omite el campo; (14) con función no acreditada no se envía veredicto; (15) un veredicto no cambia el tope de 32 KiB ni el orden de recorte; (16) con la IA apagada no sale tráfico; (17) el veredicto es independiente del orden de las fuentes (E4-C8/C9).
+
+**Riesgos.** Un falso `incompatible` (cerrado por E4-1: solo con exhaustiva no vacía o límites acreditados; hoy el validador casi no actuaría); el modelo trata `compatible` como identidad (la regla del prompt y la medición MB); extremos mal fundados (no salen hasta acreditarse).
+
 ## 4. Cómo trabaja el agente
 
 ### 4.1 Recorrido
