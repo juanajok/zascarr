@@ -101,10 +101,10 @@ async def test_un_fallo_de_una_peticion_no_detiene_las_demas(tmp_path):
     async def volumen(vid):
         if vid == 1:
             raise httpx.ConnectError("fallo")
-        return {"id": vid}
+        return {"volumen": {"cantidad": 3}}
 
     async def coleccion(slug):
-        return {"slug": slug}
+        return {"coleccion": {"numeracion_inicio": 1}}
 
     salida = tmp_path / "e42"
     assert await e4.ejecutar({"comic_vine": [1, 2], "tebeosfera": ["a"]}, salida, tope=30, volumen=volumen, coleccion=coleccion) == 0

@@ -7,8 +7,8 @@
 
 | Concepto | Valor |
 |---|---|
-| Fuentes | Comic Vine y Tebeosfera (GCD, AniList y el modelo, **no**) |
-| Tope absoluto | **30 peticiones HTTP**, incluidos reintentos y redirecciones; se comprueba **antes de cada salto** |
+| Fuentes | Comic Vine y Tebeosfera (GCD, AniList y el modelo, **no**). Si una de las pedidas está **apagada en Ajustes** (ADR 0013), el ejecutor para sin enviar nada |
+| Tope absoluto | **30 peticiones HTTP, máximo no ampliable por parámetro**, incluidos reintentos y redirecciones; se comprueba **antes de cada salto** |
 | Gasto en IA | 0 € |
 | Se transmite | solo identificadores públicos de serie/colección (id de volumen de Comic Vine, slug de colección de Tebeosfera). **Nunca** nombres de archivo, rutas ni carpetas |
 | Cortesía | la de cada proveedor, compartida por proceso (`utils/cortesia.py`): Comic Vine 1,0 s, Tebeosfera ≥ 2,5 s; un solo proceso |
@@ -37,13 +37,13 @@ Prioridad: **AXIS, Vértice, casos de control**. Los objetivos salen de la captu
 
 ## 4. Datos que se conservan
 
-- **Respuestas crudas**: solo en local (`~/zascarr-g0b/cap-a/e4-2/`, 0700/0600), **máximo 30 días**, **sin URL, claves ni cabeceras**.
+- **Respuestas crudas**: solo en local (`~/zascarr-g0b/cap-a/e4-2/`, 0700/0600), **máximo 30 días**, **sin la URL de la petición, claves ni cabeceras** (el cuerpo crudo puede contener URL propias de la fuente).
 - **Condiciones de las fuentes** (CLAUDE.md §5.3, LEGAL.md): uso privado; Tebeosfera tiene derecho sui generis. **No se copian respuestas reales al repositorio.** Las pruebas reproducibles usan **fixtures sintéticos** con la misma estructura (E4-1 y siguientes). El informe del repo lleva **solo cifras agregadas**.
 - Sin telemetría ni redistribución.
 
 ## 5. Errores y parada
 
-Un fallo de una petición se anota y se continúa con la siguiente; se registra el estado (`ok`, `sin_resultados`, `error`). Si se alcanza el tope, se **para** y se guarda lo recibido (código 75). No se amplía el tope ni se reintenta fuera de él.
+La carpeta de salida debe ser **nueva** (no se reutiliza ni se le cambian los permisos). Una ficha ausente (404, HTML sin ficha) se anota `sin_datos`, no `ok`. Un fallo de una petición se anota y se continúa con la siguiente; se registra el estado (`ok`, `sin_resultados`, `error`). Si se alcanza el tope, se **para** y se guarda lo recibido (código 75). No se amplía el tope ni se reintenta fuera de él.
 
 ## 6. Limpieza
 

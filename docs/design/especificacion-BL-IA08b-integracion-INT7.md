@@ -82,9 +82,15 @@ El fundamento y las fuentes ya existían (E4-1); con esto, de un veredicto se ll
 
 ## 8. Reutilización (condición 5)
 
-Una sola función pública, `veredicto_para_archivo(nombre, evidencias, *, ambito, acreditacion=Acreditacion.NINGUNA) -> Resultado | None`, usada **sin cambios** por:
+Una sola función pública, `veredicto_para_archivo(nombre, evidencias, *, ambito, acreditacion=Acreditacion.NINGUNA, numero_confirmado=None, sistema=Sistema.DESCONOCIDO) -> Resultado | None`, usada **sin cambios** por:
 - **el matcher**, que podrá usarla como evidencia adicional (nunca como descarte único; fuera de esta especificación);
 - **el agente**, que solo recibe el **veredicto** (valores de vocabulario cerrado; sin listas, rutas ni carpeta), sujeto a la **enmienda del ADR 0032** (§10) y al dictamen de SecOps.
+
+**Número confirmado (SecOps B1).** `confirmada_por_persona` acredita el vínculo del archivo con **un número del catálogo**, no **qué cifra del nombre** es ese número. Por eso la función recibe `numero_confirmado` (el número vinculado) y solo trata como `entrega` la cifra de 7a **cuya base coincide** con él. Si el nombre trae varias cifras y ninguna o más de una coincide, el resultado es `indeterminada` (`funcion_no_confirmada`). Prueba **I16** `test_cifra_que_no_coincide_con_el_numero_confirmado_da_indeterminada`.
+
+**Sistema del archivo (B2).** El parámetro `sistema` lo fija **solo** la persona (al confirmar el vínculo) o una clase adjudicada en 0B; nunca el parser. Por defecto `desconocido`, que impide descartar (§5). Prueba **I17** `test_el_sistema_del_archivo_no_sale_del_parser`.
+
+**Funciones no listadas (B3).** `numero_escrito` (la función principal de 7a) y `base` son el candidato a `entrega` y solo lo son con acreditación y coincidencia con `numero_confirmado`; `total` (de «1 de 2») es `parte_titulo`. **Toda función de 7a no listada en §4 da `desconocida`** y por tanto `indeterminada`. Prueba **I18** `test_funcion_no_listada_da_desconocida`.
 
 ## 9. Lo que NO hace esta especificación
 

@@ -4,7 +4,8 @@
 
 Solicitud autorizada: `docs/design/solicitud-E4-2-piloto-BL-IA08b.md` (0 € de IA; sin BD ni biblioteca).
 Solo se transmiten identificadores públicos (id de volumen, slug de colección): nunca nombres de archivo ni rutas.
-Cada salto HTTP pasa por `_enviar`, donde se comprueba el TOPE antes de enviar. No guarda URLs ni cabeceras.
+Cada salto HTTP pasa por `_enviar`, donde se comprueba el TOPE (máximo 30) antes de enviar. Respeta los interruptores de Ajustes (ADR 0013).
+No guarda la URL de la petición, claves ni cabeceras (el cuerpo crudo de la respuesta puede contener URL propias de la fuente).
 
     python e4_2_ia08b.py --objetivos objetivos.json --salida DIR [--tope 30]
 """
@@ -30,8 +31,9 @@ from cap_a_ia08 import (  # noqa: E402
     recargar_ajustes,
 )
 
-TOPE_PILOTO = 30
-_SLUG = re.compile(r"^[a-z0-9][a-z0-9_.\-]{0,150}$")
+TOPE_PILOTO = 30                      # también el máximo: el PO autorizó 30 peticiones en total
+_SLUG = re.compile(r"[a-z0-9][a-z0-9_.\-]{0,150}")
+_EXTENSIONES = (".cbz", ".cbr", ".cb7", ".cbt", ".pdf", ".epub", ".zip", ".rar", ".7z", ".tar", ".mobi")
 _FUENTES = ("comic_vine", "tebeosfera")
 __all__ = ["CODIGO_TOPE", "CODIGO_SIN_ACCION"]
 
@@ -48,8 +50,10 @@ def validar_objetivos(objetivos: Any) -> dict[str, list]:
             if fuente == "comic_vine":
                 if isinstance(valor, bool) or not isinstance(valor, int) or valor <= 0:
                     raise ValueError("comic_vine: solo ids enteros positivos")
-            elif not isinstance(valor, str) or not _SLUG.match(valor) or ".." in valor or valor.endswith((".cbz", ".cbr")):
+            elif not isinstance(valor, str) or not _SLUG.fullmatch(valor) or ".." in valor or valor.endswith(_EXTENSIONES):
                 raise ValueError("tebeosfera: solo slugs públicos")
+        if len(set(lista)) != len(lista):
+            raise ValueError(f"objetivos.{fuente}: duplicados")
         limpio[fuente] = list(lista)
     return limpio
 
@@ -60,15 +64,21 @@ def peticiones_previstas(objetivos: dict[str, list]) -> int:
 
 
 def comprobar_plan(objetivos: dict[str, list], tope: int) -> None:
+    if tope > TOPE_PILOTO:
+        raise ValueError(f"el tope máximo autorizado es {TOPE_PILOTO}")
     if peticiones_previstas(objetivos) > tope:
         raise ValueError(f"el plan ({peticiones_previstas(objetivos)}) supera el tope ({tope})")
 
 
-async def ejecutar(objetivos: dict[str, list], salida: Path, tope: int = TOPE_PILOTO, *, volumen, coleccion) -> int:
+async def ejecutar(objetivos: dict[str, list], salida: Path, tope: int = TOPE_PILOTO, *, volumen, coleccion,
+                   activas: dict[str, bool] | None = None) -> int:
     objetivos = validar_objetivos(objetivos)
     comprobar_plan(objetivos, tope)
+    if activas is not None and any(not activas.get(f, False) for f in objetivos):
+        print("Hay una fuente pedida apagada en Ajustes: no se envía nada.", file=sys.stderr)
+        return CODIGO_SIN_ACCION
     import os
-    salida.mkdir(mode=0o700, parents=True, exist_ok=True)
+    salida.mkdir(mode=0o700, parents=True, exist_ok=False)     # una carpeta nueva; nunca se reutiliza ni se cambian sus permisos
     os.chmod(salida, 0o700)
     limitador, registro = Limitador(tope, gcd_hora=25), Registro()
     restaurar = instalar(limitador, registro)
@@ -83,7 +93,8 @@ async def ejecutar(objetivos: dict[str, list], salida: Path, tope: int = TOPE_PI
                 antes = limitador.por_fuente.get(fuente, 0)
                 try:
                     datos = await (volumen(clave) if fuente == "comic_vine" else coleccion(clave))
-                    estado = "ok"
+                    vacio = isinstance(datos, dict) and not any(datos.get(k) for k in ("volumen", "coleccion"))
+                    estado = "sin_datos" if vacio else "ok"        # una ficha ausente (404, HTML sin ficha) no es «ok»
                 except TopeAlcanzado:
                     raise
                 except Exception as exc:                          # un fallo de una petición no detiene las demás
@@ -112,7 +123,11 @@ async def _real(objetivos: dict[str, list], salida: Path, tope: int) -> int:
     from zascarr.services.comic_vine import ComicVineClient
     from zascarr.services.tebeosfera import TebeosferaClient
 
-    print("FUENTES_ACTIVAS", await recargar_ajustes())
+    activas = await recargar_ajustes()
+    print("FUENTES_ACTIVAS", activas)
+    if any(not activas.get(f, False) for f in objetivos):
+        print("Hay una fuente pedida apagada en Ajustes: no se envía nada.", file=sys.stderr)
+        return CODIGO_SIN_ACCION
     async with ComicVineClient() as cv, TebeosferaClient() as teb:
         async def volumen(vid: int) -> dict[str, Any]:
             detalle = await cv.get_volume(vid)
