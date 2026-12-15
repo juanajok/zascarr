@@ -25,7 +25,7 @@ anual o especial, año…), con **la evidencia que respalda cada lectura** y **l
 **Prioridad:** ganar información semántica **sin perder la capacidad de identificación que ya tiene ZascArr**. Sustituir el parser
 actual **no** es objeto de esta historia: se decide **después** de medir la combinación (§9).
 
-**Arquitectura aprobada por el PO**
+**Arquitectura: HIPÓTESIS a contrastar, no decisión** (aviso del PO, 2026-12-15; antes figuraba como aprobada). El diagrama es la hipótesis de trabajo; el benchmark semántico de 7b (`int7b-bench`, rama `docs/benchmark-int7b-fase2-semantica`) la contrasta y puede cambiarla. Esta especificación **deja abierta la arquitectura**: lo que sí fija es el contrato de salida y los requisitos R1–R9, que valen para cualquier arquitectura.
 
 ```
 nombre + contexto (carpeta)
@@ -78,7 +78,7 @@ dirección («construir sobre lo propio»). Lo que **faltaba** para 7b y se comp
 |---|---|---|---|
 | 1 | Lexer / fragmentos / expresiones | **Adoptar lo propio ya hecho** (7a: `Fragmento`, `Expresion`) | Ya existe y está fusionado; 7b **no** vuelve a trocear el nombre: consume `NumeracionObservada.expresiones` |
 | 2 | Exclusión por solape (un tramo reclamado no vuelve a leerse como número) | **Adaptar** (Kapowarr `check_overlapping_pos`) | 7a ya lo aplica (`reclamado`). Insuficiente: se aplica **antes** de conocer las demás lecturas; 7b lo hace **conjuntamente** (§5.2) |
-| 3 | Varias lecturas competidoras con intervalo | **Extender el patrón** de Rebulk (`Match.span`, resolutor declarativo) y de `interpretaciones` | Mismo problema; 7b no usa motor externo: tabla de reglas propia (§5) |
+| 3 | Varias lecturas competidoras con intervalo y **resolución de conflictos** | **RESERVADA al benchmark** (§1.1): adoptar / adaptar / implementar parcialmente Rebulk, o construir | Esta especificación **no decide** si el motor es propio. El catálogo `RS-*` (§6) se redacta como **reglas declarativas independientes del motor** para poder alojarlas en cualquiera |
 | 4 | Elegir **un** número «ganador» | **Descartar** (todas las referencias, L1) | Contradice R2/R7: 7b elige solo cuando una regla nombrada lo justifica; si no, **indeterminada** |
 | 5 | «Sin número ⇒ asumir tomo único» (Kapowarr, L1) | **Descartar como regla; adoptar como alternativa nombrada** | Asumir no es evidencia; 7b lo ofrece como lectura candidata `tomo_unico` **sin atribuir** (§4.3) |
 | 6 | Parser actual como fuente | **Construir sobre lo propio** | Entra como **hipótesis** de origen `parser_actual` (§5.1), no como verdad |
@@ -86,6 +86,20 @@ dirección («construir sobre lo propio»). Lo que **faltaba** para 7b y se comp
 | 8 | Comparador numérico | **Adoptar lo propio** (E4: `core/compatibilidad_numerica.py`) | 7b no compara con fuentes; le da a E4 entradas con función y sistema (§8) |
 | 9 | Numeraciones alternativas (portada/acumulada/etapa) | **Construir sobre lo propio** | Ninguna referencia (benchmark §2.1); se apoya en `propuesta-numeraciones-alternativas.md` |
 | 10 | Modo sombra | **Adaptar lo propio** (L4) | §9 |
+
+**Principio rector (PO):** adoptar, adaptar y extender **antes** de construir. La ventaja diferencial de ZascArr debe concentrarse en **tebeo español, coexistencia de numeraciones, conservación de la incertidumbre e identificación bibliográfica de ediciones**; lo genérico (motor de conflictos, lexer) se adquiere, no se construye, salvo que el benchmark lo desaconseje. Por eso las filas 1, 2, 4, 5, 6 y 9 son decisiones de *contenido* (vocabulario, estados, alternativas) y no prejuzgan el motor.
+
+### 1.1 Decisión de componente pendiente del benchmark
+
+**Componente:** resolución de conflictos entre lecturas numéricas (§5.2 pasos 2–6). **Estado: PENDIENTE; la decide el PO con el benchmark `int7b-bench`**, que compara parser actual, 7a, ComicTagger, comicfn2dict, Kapowarr, Mylar3, Kavita y evalúa **Rebulk** (motor de GuessIt) como componente a adoptar, adaptar o implementar parcialmente. No se especifica un motor propio antes de ese resultado.
+
+| Opción | Lo que implicaría en 7b | Qué se conserva en cualquier caso |
+|---|---|---|
+| Adoptar/adaptar Rebulk | `RS-*` se traducen a reglas del motor; se revisan licencia (MIT), RAM en la Pi (CLAUDE.md §1, §2) y dependencia nueva con justificación | contrato de salida (§3–§4), estados, I-1…I-7, R1–R9, modo sombra |
+| Implementar parcialmente | solo el patrón de conflicto con intervalo (`span`) y resolutor declarativo | idem |
+| Construir propio | tabla de reglas en Python puro (hipótesis de trabajo de esta redacción) | idem |
+
+Criterios que deberá aportar el benchmark (CLAUDE.md §13, no inferir por UI): versión/commit, licencia por fichero, coste de RAM y tiempo en Pi (S-9), si expresa «varias lecturas conservadas» y no solo «un ganador» (R7), y la capacidad de cubrir el catálogo `RS-*` sin atribuir función. **Hasta entonces la sección §5 y el `core/numeracion_resuelta.py` de §16 son un diseño de referencia, no un compromiso de construcción.**
 
 **Barrera legal:** no se copia código ni expresiones de ninguna referencia (CLAUDE.md §13); solo la idea. No se añade dependencia.
 
@@ -634,6 +648,7 @@ H-01…H-06 se verificaron ejecutando; H-07…H-10 proceden de la 2.ª medición
 | Q-8 | **`tomo_unico`** como alternativa sin atribuir para archivos sin número (idea de Kapowarr, convertida en hipótesis): ¿se admite? | Sí, como alternativa sin atribuir; **nunca** como `principal` | no |
 | Q-9 | **Orden de historias:** 7b-1 módulo puro y corpus → 7b-2 sombra S0/S1 → 7b-3 decisión de consumo (matcher/E4). ¿Conforme? | Sí | plan |
 | Q-11 | **«Tomo»** (H-08): ¿entra «tomo» en el vocabulario cerrado de 7a (enmienda A2, otra historia) o 7b lo trata solo como alternativa revisable? | 7b solo como alternativa; el vocabulario se enmienda en 7a si el PO lo decide | corpus |
+| Q-13 | **Arquitectura y motor de resolución** (§0, §1.1): decidir tras el benchmark `int7b-bench` si 7b es capa propia, adaptación de Rebulk u otra | esperar al benchmark | 7b-1 |
 | Q-12 | **Protecciones revisables** (§5.2 paso 2): ¿se acepta que `cifra-en-titulo` y similares sean hipótesis revisables y no veredictos? (petición de la 2.ª medición) | Sí | diseño |
 | Q-10 | **Glosario:** «posición de lectura» y los nombres de sistemas de numeración no están en CLAUDE.md §14 | añadirlos antes de cualquier pantalla | superficie |
 
@@ -641,8 +656,8 @@ H-01…H-06 se verificaron ejecutando; H-07…H-10 proceden de la 2.ª medición
 
 **Fases** (SDD + TDD; una PR por historia):
 
-1. **7b-0 (esta PR):** especificación en borrador. Diseño avanzable; **cierre retenido** (§13).
-2. **7b-1:** `test:` en rojo (C7b-01…56) → `core/numeracion_resuelta.py` mínimo → `refactor:`. Sin conectar a nada.
+1. **7b-0 (esta PR):** especificación en borrador. Diseño avanzable; **cierre retenido** (§13) y **arquitectura y componente de resolución abiertos** (§0, §1.1).
+2. **7b-1 (condicionada a §1.1):** `test:` en rojo (C7b-01…56) → `core/numeracion_resuelta.py` mínimo → `refactor:`. Sin conectar a nada.
 3. **7b-2:** herramienta de **sombra** S0 (banco sintético) y, con autorización, S1 (agregados). Salida: informe con S-1…S-10.
 4. **7b-3:** decisión del PO sobre el consumo (matcher/E4) y su especificación.
 
