@@ -2,8 +2,10 @@
 
 > **Estado: BORRADOR para revisión del PO. Solo documento:** sin código, sin pruebas, sin migraciones, sin tocar importador,
 > matcher ni producción. Orden SDD (CLAUDE.md §9): `spec:` (esta PR) → `test:` en rojo → implementación mínima → `refactor:`.
-> **Diseño avanzable; CIERRE retenido** hasta la segunda medición diagnóstica (decisión del PO, 2026-12-15): todo lo marcado
-> **«PENDIENTE DE MEDICIÓN»** (§13) **no se cierra** en esta PR ni se infiere de los números de 7a.
+> **Diseño avanzable; CIERRE retenido** (decisión del PO, 2026-12-15). La **segunda medición diagnóstica** (2026-12-15, Pi, solo
+> lectura, build `f8643cf6`, `numeracion.py` SHA-256 `e42ab767…`) ya está incorporada como **dato sin validación humana** (§13.1): fija
+> el reparto de las clases C y E y obliga a un cambio de diseño (protecciones «revisables», §5.2 paso 2). Lo que sigue marcado
+> **«PENDIENTE DE MEDICIÓN»** (§13) **no se cierra**: requiere adjudicación humana o una medición posterior.
 > **Base verificada:** `origin/main` = `f8643cf6` (2026-12-15). `core/numeracion.py` = `05ca5a6a` (BL-INT7a, PR 1538);
 > `core/compatibilidad_numerica.py` y `especificacion-BL-IA08b.md` (E4-1) en `origin/main` (`8a04d2b4`).
 > **Datos:** todos los nombres son **sintéticos** (`Zorvak`, `Quendel`, `Tavira`, `Olmeque`). De la biblioteca real solo se citan las
@@ -227,9 +229,13 @@ Se aplica en este orden; cada paso deja `Razon`:
 
 1. **Reunir.** `lecturas` = todas las expresiones de 7a (cada una con su función candidata) + hipótesis del parser (R1). Ninguna
    se borra: las que no llegan al resultado quedan en `lecturas` y en `razones` como `descartada`/`conservada`.
-2. **Proteger (estructural).** Reglas `RS-P*`: lo que 7a ya clasificó como descartado/protegido (año, aniversario, resolución, `X+66`…)
-   **no** puede volver a ser número editorial. Una lectura del parser actual que coincida con una cifra protegida pasa a
-   `descartada` con motivo (`es_anio`…).
+2. **Proteger, distinguiendo firmes de revisables** (cambio tras la 2.ª medición, §13.1). **Protecciones firmes** `RS-P*`: año,
+   aniversario, resolución, páginas y token con `+` (`P1`, `P2`, `P3`, `P7a`): **no** pueden volver a ser número editorial; una lectura
+   del parser actual que coincida con una cifra así pasa a `descartada` con motivo (`es_anio`…). **Protecciones revisables** `RS-V*`: los
+   descartes de 7a por **inferencia de forma** (`cifra-en-titulo`, `cifra-pegada-a-letra`, `cifra-letra-en-titulo`,
+   `decimal-sin-almohadilla`, `etiqueta-con-cifra`) son **hipótesis revisables, no veredictos**: la lectura queda `funcion=descartada`
+   con `revisable=True`, y si la cifra coincide con la del parser actual, **vuelve a la competencia como alternativa** (`cifra_revisable`),
+   nunca como principal salvo regla `RS-D*` aprobada.
 3. **Separar funciones (estructural, R3).** Una cifra con función `volumen`, `parte`, `posicion_lectura` o `numero_propio` **no**
    es candidata a `numero_editorial` por el mero hecho de ser la única cifra: se conserva con su función. (Esto es lo que explica
    la mayor parte de los 520: «Vol 02», «Parte 1», «Annual #01».)
@@ -254,9 +260,9 @@ ocurre cada subcaso y qué regla de desempate corresponde NO se cierra** (§13).
 |---|---|---|---|
 | **A. Iguales** (el mismo número) | 7a `numero_escrito` = parser | `unica`; ambas lecturas se conservan; `RS-C1` «dos observadores coinciden» (**no** son independientes: no se trata como acreditación) | cerrado |
 | **B. Sin número en ambos** | ninguna lectura numérica | `indeterminada`, `sin_numero`; alternativa `tomo_unico` **sin atribuir** | cerrado (la frecuencia de cada subcausa: pendiente) |
-| **C. Solo parser** (520) | el parser da número y 7a no tiene `numero_escrito` | **Subcaso C1:** la cifra del parser coincide con una lectura de 7a de **otra función** (volumen, parte, número propio): la lectura del parser pasa a **alternativa** `parser_actual_sin_respaldo` con motivo `es_volumen`/`es_parte`/`es_numero_propio`; resolución `indeterminada` con `numero_o_volumen`/`numero_propio_o_serie` (**no** se descarta el número: sigue en `alternativas`). **Subcaso C2:** la cifra no coincide con ninguna lectura de 7a (7a la protegió o la dejó en el título) → alternativa con `solo_parser_actual`. **Subcaso C3:** 7a conserva la cifra como rango → `RS-R4` (el parser no puede «elegir» un extremo) | **diseño cerrado en forma; reparto C1/C2/C3 y reglas de preferencia: PENDIENTE DE MEDICIÓN** |
+| **C. Solo parser** (520) | el parser da número y 7a no tiene `numero_escrito` | **Subcaso C1:** la cifra del parser coincide con una lectura de 7a de **otra función** (volumen, parte, número propio): la lectura del parser pasa a **alternativa** `parser_actual_sin_respaldo` con motivo `es_volumen`/`es_parte`/`es_numero_propio`; resolución `indeterminada` con `numero_o_volumen`/`numero_propio_o_serie` (**no** se descarta el número: sigue en `alternativas`). **Subcaso C2:** la cifra no coincide con ninguna lectura de función numérica (7a la descartó por forma o la dejó como candidato) → alternativa `cifra_revisable` (§5.2 paso 2) con `solo_parser_actual`. **Subcaso C3:** 7a conserva la cifra como rango → `RS-R4` (el parser no puede «elegir» un extremo) | **forma cerrada. Reparto medido (§13.1, sin validación humana):** C2 ≈ 316 (descartado) + 36 (candidato) + 22 (perdido) + 14 (año); C1 = 90 + 31 + 11; C3 = 0 exclusivos. **Reglas de preferencia: PENDIENTE** |
 | **D. Solo 7a** (9) | 7a tiene `numero_escrito`, el parser no | `unica` con `principal` de 7a, incertidumbre `discrepancia_con_parser_actual` | forma cerrada; número de casos: 9 (dato de 7a) |
-| **E. Distintos** (43) | ambos dan número y difieren | `indeterminada` con **ambos** como alternativas, salvo regla aprobada | **PENDIENTE DE MEDICIÓN** (qué regla, si alguna, desempata; cuántos son el mismo número con otra forma — p. ej. normalizado frente a literal — frente a lecturas realmente distintas) |
+| **E. Distintos** (43) | ambos dan número y difieren | `indeterminada` con **ambos** como alternativas, salvo regla aprobada | **Origen medido:** los 43 los produce **la regla `D3-SUELTO`** (§13.1, H-07). Qué regla de desempate, si alguna, corresponde: **PENDIENTE** (necesita adjudicación) |
 
 **Principio de no pérdida (I-4):** el `issue_number` del parser actual aparece **siempre** en `lecturas` y, si es numérico, en
 `principal` o en `alternativas` (o en `descartada` solo con motivo estructural `RS-P*`). Es la garantía de «no perder la capacidad
@@ -401,6 +407,13 @@ Por archivo, **clasificación** (nunca el nombre):
 | Casos «indeterminada» | por incertidumbre y por subclase |
 | Tiempo | mediana y p95 por nombre (≥ 1000 repeticiones, `perf_counter`), en x86; en Pi solo con autorización |
 
+**Corpus fijado por identificador (cambio tras la 2.ª medición):** cada ejecución de sombra declara de entrada la **huella de la población**
+(huella de la lista de ids de archivo, no solo recuentos) y la **versión del módulo** (SHA-256 de `numeracion.py`). Entre el 14 y el
+15 de diciembre las huellas de población y de resultados de 0A **difirieron** (vinculados 4698 → 4699, histograma de tamaño de carpeta
+en 3 casillas, tramo candidato 4402 → 4397) y, como el informe previo no guardó identificadores, **solo se puede afirmar «casi la misma
+población»**. Dos ejecuciones solo son comparables si coinciden las huellas de ids; si no, se informa como poblaciones distintas
+(criterio S-11).
+
 Y, para **adjudicación**, una **muestra estratificada** por clase (tamaño y semilla **PENDIENTES DE MEDICIÓN**): para cada elemento la
 salida de 7b y la del parser actual **anonimizadas a la forma** (nunca el texto real), que adjudica el PO o, si no hay humanos
 disponibles, una **simulación con subagentes** (decisión del PO del 2026-12-14: vale como evidencia si la decisión y la deuda
@@ -418,6 +431,7 @@ Los criterios **duros** no dependen de la medición; los **umbrales** sí.
 | S-4 | En la **muestra adjudicada**, cada vez que el parser actual acertó el número, ese número está en `principal ∪ alternativas` | duro |
 | S-5 | `principal` **solo** cuando `resolucion` ∈ {`unica`, `preferida`}; `preferida` solo con regla `RS-D*` aprobada (I-2) | duro |
 | S-6 | Proporción de `indeterminada` en la clase **A** (iguales) = 0 salvo motivo documentado | duro |
+| S-11 | Toda comparación declara la huella de ids y el SHA del módulo; sin ellas, no se compara | duro |
 | S-7 | Tasa de acierto de `principal` en la muestra adjudicada ≥ **umbral** | **PENDIENTE DE MEDICIÓN** |
 | S-8 | Proporción máxima de `indeterminada` global | **PENDIENTE DE MEDICIÓN** |
 | S-9 | Presupuesto de tiempo/RAM en Pi (no peor que ×2 del parser actual, criterio del benchmark §4.4) | **PENDIENTE DE MEDICIÓN** (en Pi con autorización) |
@@ -447,7 +461,7 @@ prudencia de `propuesta-numeraciones-alternativas.md` §5). **Sustituir el parse
 | I-1 | Ninguna salida expresa «acreditado» o «confirmado» editorialmente |
 | I-2 | `preferida` requiere regla `RS-D*` aprobada y medida; sin ellas, solo `unica` o `indeterminada` |
 | I-3 | `parse_comic_filename` y `observar_numeracion` devuelven lo mismo antes y después de añadir 7b (instantánea, como C-34 de 7a) |
-| I-4 | El `issue_number` del parser actual aparece siempre en la salida (principal, alternativa o descartada con motivo `RS-P*`) |
+| I-4 | El `issue_number` del parser actual aparece siempre en la salida (principal, alternativa o descartada **solo** por protección **firme** `RS-P*`; una protección revisable `RS-V*` nunca lo retira) |
 | I-5 | Toda cifra del nombre aparece en `lecturas` con su procedencia (R1); la unión de `lecturas` ⊇ expresiones de 7a |
 | I-6 | La resolución es **determinista** y no depende del orden de las expresiones |
 | I-7 | La salida es serializable a JSON sin nombre, carpeta ni ruta |
@@ -526,6 +540,10 @@ Las pruebas `C7b-10` (H-01), `C7b-50` (H-02), `C7b-51` (H-03) y `C7b-52` (H-04) 
 | C7b-50 | `test_resolucion_cifra_letra_pegada_sin_almohadilla_se_conserva_como_alternativa` | H-02 (`Zorvak 12B`) |
 | C7b-51 | `test_resolucion_anio_argumental_no_se_pierde` | H-03 (`Año 2`) |
 | C7b-52 | `test_resolucion_prefijo_vs_numero_equivalente_sintetico` | H-04 (**solo** cuando exista el equivalente sintético fiel) |
+| C7b-53 | `test_resolucion_descarte_por_forma_es_revisable` | `Zorvak.02`: `cifra-en-titulo` → lectura `descartada` con `revisable=True`; la cifra del parser vuelve como alternativa `cifra_revisable` (§5.2 paso 2) |
+| C7b-54 | `test_resolucion_proteccion_firme_no_es_revisable` | año, aniversario, resolución, páginas y `X+66` nunca vuelven a competir |
+| C7b-55 | `test_resolucion_prefijo_como_numero_del_parser_se_conserva` | `12 Zorvak Vol 02` (parser `12`, 7a candidato + volumen): `12` en alternativas, `numero_o_posicion`, `numero_o_volumen` (H-04/H-06) |
+| C7b-56 | `test_sombra_exige_huella_de_ids_y_sha_del_modulo` | S-11: sin ambas la comparación se rechaza |
 
 ## 13. PENDIENTE DE MEDICIÓN (no se cierra en esta PR)
 
@@ -533,9 +551,9 @@ Retenido por decisión del PO hasta la segunda medición diagnóstica. **Ninguno
 
 | Id | Pendiente | Qué decide | Dónde |
 |---|---|---|---|
-| PM-1 | Reparto de los **520** «solo parser» en C1 (otra función), C2 (cifra sin lectura) y C3 (rango) | si hay reglas de preferencia o basta `indeterminada` con alternativas | §5.3 |
-| PM-2 | Qué fracción de los **43** «distintos» son el mismo número escrito de otra forma y cuántos son lecturas realmente distintas | si `RS-D*` ha de existir | §5.3 |
-| PM-3 | **¿Gana el prefijo de posición al número editorial en algún caso real?** El PO observó que un prefijo de posición «puede ganar» al número editorial. **No se reproduce con un equivalente sintético fiel** (§6, H-04), así que **no se atribuye a ninguna regla** | si hace falta una regla `RS-D1` o es un defecto de 7a | §6, `RS-F3/F4` |
+| PM-1 | ~~Reparto de los 520~~ **MEDIDO** (§13.1, sin validación humana). **Sigue pendiente:** cuántos de los 316 «descartado» son realmente el número (adjudicación) y si basta `indeterminada` con alternativas | reglas de preferencia | §5.3 |
+| PM-2 | ~~Origen de los 43~~ **MEDIDO**: todos por `D3-SUELTO` (10 donde el parser había tomado un año; 32 con el número del parser descartado como `cifra-en-titulo`). **Sigue pendiente:** en cuántos acierta cada lado | si `RS-D*` ha de existir | §5.3, §13.1 |
+| PM-3 | **¿Gana el prefijo de posición al número editorial en algún caso real?** La medición lo cita **dentro de los 32** de `D3-SUELTO` (sin desglosar cuántos). **Sigue sin equivalente sintético fiel** (§14, H-04), así que **no se atribuye a ninguna regla** hasta tenerlo | si hace falta una regla `RS-D1` o es un defecto de 7a | §6, `RS-F3/F4` |
 | PM-4 | Tasa de acierto de `principal` en la muestra adjudicada (S-7), proporción máxima de `indeterminada` (S-8), coste (S-9) | criterios de salida | §9.3 |
 | PM-5 | Umbral de «función confirmada» que E4 admitirá (D-7) | si E4 puede descartar con 7b | §8.3 |
 | PM-6 | Tratamiento de `Año N` argumental (`RS-A1`) y de las 350 «letras sin atribuir» | si se promueven a lectura propia | §6 |
@@ -543,9 +561,48 @@ Retenido por decisión del PO hasta la segunda medición diagnóstica. **Ninguno
 | PM-8 | Si la sombra S1 se hace sobre la Pi y con qué tanda de autorización | | §9.1 |
 | PM-9 | Prevalencia de dobles numeraciones, rangos con sufijo y posiciones intercaladas (de las evidencias cualitativas 0B) | si merecen regla propia o se quedan en `indeterminada` | §6 |
 
+### 13.1 Segunda medición diagnóstica (2026-12-15; Pi, solo lectura; **sin validación humana**)
+
+Agregados aportados por el PO; no se reproducen aquí. Build `f8643cf6`, `numeracion.py` SHA-256 `e42ab767…`. Son **datos descriptivos**, no
+adjudicación: no dicen cuál de las dos lecturas es la correcta.
+
+**Reparto de los 520 «solo parser»** (384 vinculados, 136 pendientes; 84 carpetas; 143 formas de nombre distintas). Reparto
+**exclusivo** por prioridad volumen > entrega > número propio > rango > secundaria > candidato > posición > año > decimal > descartado > perdido:
+
+| Función de 7a que contiene la cifra del parser | Exclusivo | Solape (aparece aunque haya otra) |
+|---|---|---|
+| descartado | 316 | 320 |
+| número propio | 90 | 91 |
+| candidato sin atribuir | 36 | 37 |
+| volumen | 31 | 31 |
+| perdido (ninguna expresión la contiene) | 22 | — |
+| año | 14 | 14 |
+| entrega | 11 | 11 |
+| rango / secundaria / posición | 0 / 0 / 0 | 1 (rango) / — / — |
+| decimal | — | 1 |
+
+De los 316 «descartado»: 296 por `cifra-en-titulo`, 26 por `cifra-pegada-a-letra`, 2 por `cifra-letra-en-titulo`, 1 por aniversario (hay solape).
+**Consecuencias para el diseño:** (a) casi todo el grupo C es **C2** (la cifra existe pero 7a la descartó por forma): de ahí las protecciones
+**revisables** (§5.2 paso 2); (b) C1 (otra función: número propio 90, volumen 31, entrega 11 = 132) es lo que 7b separa por `RS-F*`/`RS-R5`;
+(c) **C3 es 0 exclusivos**: el parser actual no «elige un extremo» en este grupo.
+
+**Los 43 «distintos»** (29 vinculados, 14 pendientes): **todos** los produce la regla `D3-SUELTO`; en **10** el parser actual había tomado un
+año; en **32** el número del parser queda descartado como `cifra-en-titulo` (dos números separados por el título: gana el último; prefijo de
+posición que gana al número editorial; rango con espacios `164 - 169` → 169, **viola R4**). → H-01, H-07.
+**Los 9 exclusivos de 7a** (5 eran «pack/rango» en el parser): `Año N #25 - Anual` → 25 + tipo; `(#0)` → 0; `#1-5 USA` → 1 con el 5 descartado (R4). → H-10.
+**Sufijos:** de 50 `N_sufijo` de 0A, 30 reconocidos y 20 descartados (13 con volumen); ningún sufijo exclusivo de 7a. → H-09.
+**Sin número:** 468 (0A, no pack, patrón `sin_numero`) + 25 packs que 0A clasifica «rango» = 493.
+
+**Límite de población:** las huellas de población y resultados de 0A **difieren** de las del 2026-12-14 (vinculados 4698 → 4699; tamaño de
+carpeta, 3 casillas; tramo candidato 4402 → 4397; iguales 6007/6004/482/933/5231). Solo se puede decir «casi la misma población»; el informe
+previo no guardó identificadores (§9.2, S-11).
+
+**Qué sigue pendiente tras esta medición:** acierto real de cada lado (adjudicación humana de la hoja de 92 archivos que prepara el PO fuera
+del repo), reglas `RS-D*`, umbrales S-7…S-10, prevalencia de rangos con sufijo y posiciones intercaladas (PM-9), `Año N` (PM-6).
+
 ## 14. Hallazgos de 7a (registrados como historia/hallazgo; **no se corrigen en esta PR**)
 
-Verificados ejecutando `observar_numeracion` y `parse_comic_filename` de `origin/main` (`f8643cf6`) sobre nombres **sintéticos**.
+H-01…H-06 se verificaron ejecutando; H-07…H-10 proceden de la 2.ª medición (§13.1). De sus patrones se **reprodujeron** `Zorvak.02`, `02a (Tavira 3)`, `Vol 02 12a` y `12 Zorvak Vol 02` (7a: `12` candidato + volumen; **el parser da `12`**, o sea el prefijo como número); **no** se reprodujeron `Tomo N` ni `#1-5 USA` con equivalentes mínimos (se anota, no se afirma). Verificados ejecutando `observar_numeracion` y `parse_comic_filename` de `origin/main` (`f8643cf6`) sobre nombres **sintéticos**.
 `numero_escrito` = vista de 7a; «parser» = `issue_number` actual.
 
 | Id | Hallazgo | Caso sintético (reproducido) | 7a | Parser | Causa | Qué viola | Propuesta |
@@ -557,6 +614,10 @@ Verificados ejecutando `observar_numeracion` y `parse_comic_filename` de `origin
 | **H-03** | «**Año N**» argumental se descarta | `Zorvak #03 Año 2` | `2` → `cifra-en-titulo` | `3` | no hay regla de «Año N»; `_RE_ANIO` solo reconoce 1900–2099 | información | `RS-A1` (§13, PM-6) |
 | **H-04** | **Prefijo de posición vs número editorial**: no reproducido como defecto | `12 - Zorvak 2` → 12 posición, 2 número; `12 - Zorvak Vol 2` → 12 `candidato` **sin** número editorial (el parser da `2`, que es el volumen) | ver caso | | `POS-CANDIDATO` cuando no hay otro número editorial | ¿el prefijo era el número? **no se sabe** | **no atribuido a regla** (PM-3). Se necesita un equivalente sintético fiel de la observación del PO antes de abrir historia |
 | **H-05** | El parser **contamina `serie`** con la palabra de tipo | `Zorvak Parte 1` → `serie='Zorvak Parte'`; `Zorvak Annual #01` → `serie='Zorvak Annual'`; `Zorvak #12 (1998) Annual 2` → `serie='Zorvak #12 Annual'` | `serie` heredada | idem | defecto del **parser vigente** (7a no lo corrige, §3.5.12) | | **BL-INT7c** (§0.1) |
+| **H-07** | **`D3-SUELTO` produce los 43 «distintos»** (2.ª medición, §13.1): el número suelto «el último que cierra el nombre» gana a otros candidatos | `Zorvak 164 - 169` (extremo inicial descartado = R4, ver H-01); «dos números separados por título: gana el último»; «prefijo de posición que gana al número editorial»; en 10 el parser había tomado un año | `numero_suelto` (`numeracion.py:454-473`) | **R4** y la prioridad de la forma sobre la función | historia propia sobre `D3-SUELTO`; 7b lo neutraliza con `RS-V*` y la competencia conjunta |
+| **H-08** | **Número suelto tras el título o tras «Tomo»** se descarta como `cifra-en-titulo` (296 de los 316 descartados) | `Zorvak.02` (reproducido: 7a descarta `cifra-en-titulo`; parser `2`). `Zorvak Tomo 3` **no** reproduce la pérdida (7a da `3` por `D3-SUELTO`): el patrón de la medición con «Tomo N» necesita otro equivalente sintético | descartado `cifra-en-titulo` | `2` | «tomo» **no está en el vocabulario cerrado** (A1–A7) y `numero_suelto` exige cierre o paréntesis/guion/tipo | información; **no se recupera como número** | ¿laguna de 7a o la cubre 7b? Propuesta: 7b lo conserva como alternativa revisable (`RS-V*`) y propone `tomo` al vocabulario como **pregunta del PO** (Q-11) |
+| **H-09** | **Sufijos con letra descartados:** de 50 `N_sufijo` de 0A, 7a reconoce 30 y descarta 20 como `cifra-letra-en-titulo` (13 además con volumen); **ningún sufijo exclusivo** de 7a | `Zorvak Vol 02 12a` (reproducido: `12a` → `cifra-letra-en-titulo`, volumen 2; parser `12a`); `Zorvak 02a (Tavira 3)` (reproducido: `02a` descartado, `3` secundaria; parser `2a`) | descartado + secundaria | sufijo | P5 aplicado sin `#`; el número del subtítulo pasa a secundaria | pérdida de **identificación** respecto a 0A | 7b conserva la cifra como alternativa revisable; ver H-02 |
+| **H-10** | **Formas con `R4` y cero** (los 9 exclusivos de 7a) | `#1-5 USA` → `1` con el `5` descartado (**R4**; patrón de la medición: el sintético `Zorvak #1-5 USA` **no** lo reproduce, 7a da rango, parser `''`); `Zorvak (#0)` → `0` (correcto, E4 lo conserva); `Año N #25 - Anual` → 25 + tipo | | | extremo de rango convertido en número | **R4** | `RS-R4` |
 | **H-06** | **Vista parcial**: `numero_escrito` es `None` donde hay información | `Zorvak Vol 02`, `Zorvak Parte 1`, `Zorvak Annual #01` | volumen / parte / propio **sin** número editorial | `2`, `1`, `1` | no es defecto: es la separación de funciones | | La resuelve 7b (`RS-F1/F2/R5`) |
 
 ## 15. Preguntas abiertas para el PO
@@ -572,6 +633,8 @@ Verificados ejecutando `observar_numeracion` y `parse_comic_filename` de `origin
 | Q-7 | **Adjudicación** de la muestra: ¿humana, simulada con subagentes (deuda visible) o mixta? | mixta: subagentes para escala, humana para el 10 % | S-7 |
 | Q-8 | **`tomo_unico`** como alternativa sin atribuir para archivos sin número (idea de Kapowarr, convertida en hipótesis): ¿se admite? | Sí, como alternativa sin atribuir; **nunca** como `principal` | no |
 | Q-9 | **Orden de historias:** 7b-1 módulo puro y corpus → 7b-2 sombra S0/S1 → 7b-3 decisión de consumo (matcher/E4). ¿Conforme? | Sí | plan |
+| Q-11 | **«Tomo»** (H-08): ¿entra «tomo» en el vocabulario cerrado de 7a (enmienda A2, otra historia) o 7b lo trata solo como alternativa revisable? | 7b solo como alternativa; el vocabulario se enmienda en 7a si el PO lo decide | corpus |
+| Q-12 | **Protecciones revisables** (§5.2 paso 2): ¿se acepta que `cifra-en-titulo` y similares sean hipótesis revisables y no veredictos? (petición de la 2.ª medición) | Sí | diseño |
 | Q-10 | **Glosario:** «posición de lectura» y los nombres de sistemas de numeración no están en CLAUDE.md §14 | añadirlos antes de cualquier pantalla | superficie |
 
 ## 16. Plan y definición de hecho
@@ -579,12 +642,12 @@ Verificados ejecutando `observar_numeracion` y `parse_comic_filename` de `origin
 **Fases** (SDD + TDD; una PR por historia):
 
 1. **7b-0 (esta PR):** especificación en borrador. Diseño avanzable; **cierre retenido** (§13).
-2. **7b-1:** `test:` en rojo (C7b-01…52) → `core/numeracion_resuelta.py` mínimo → `refactor:`. Sin conectar a nada.
+2. **7b-1:** `test:` en rojo (C7b-01…56) → `core/numeracion_resuelta.py` mínimo → `refactor:`. Sin conectar a nada.
 3. **7b-2:** herramienta de **sombra** S0 (banco sintético) y, con autorización, S1 (agregados). Salida: informe con S-1…S-10.
 4. **7b-3:** decisión del PO sobre el consumo (matcher/E4) y su especificación.
 
 **Definición de hecho de 7b-0:** esta especificación fusionada tras revisión del PO **con** §13 resuelto por la segunda medición y las
-preguntas de §15 respondidas. **7b-1** estará hecha cuando C7b-01…52 estén en verde, el rojo previo acreditado en la PR, I-3 comprobada
+preguntas de §15 respondidas. **7b-1** estará hecha cuando C7b-01…56 estén en verde, el rojo previo acreditado en la PR, I-3 comprobada
 y `docs/BACKLOG.md` con la nota «cómo se cerró» (CLAUDE.md §9).
 
 ## 17. Riesgos y límites
