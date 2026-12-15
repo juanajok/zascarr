@@ -35,6 +35,7 @@ TOPE_PILOTO = 30                      # también el máximo: el PO autorizó 30 
 _SLUG = re.compile(r"[a-z0-9][a-z0-9_.\-]{0,150}")
 _EXTENSIONES = (".cbz", ".cbr", ".cb7", ".cbt", ".pdf", ".epub", ".zip", ".rar", ".7z", ".tar", ".mobi")
 _FUENTES = ("comic_vine", "tebeosfera")
+_NOMBRE_HTTP = {"comic_vine": "comicvine", "tebeosfera": "tebeosfera"}      # cómo las cuenta el limitador
 __all__ = ["CODIGO_TOPE", "CODIGO_SIN_ACCION"]
 
 
@@ -90,18 +91,20 @@ async def ejecutar(objetivos: dict[str, list], salida: Path, tope: int = TOPE_PI
         for fuente in _FUENTES:
             for clave in objetivos.get(fuente, []):
                 registro.actual = []
-                antes = limitador.por_fuente.get(fuente, 0)
+                antes = limitador.por_fuente.get(_NOMBRE_HTTP[fuente], 0)
                 try:
                     datos = await (volumen(clave) if fuente == "comic_vine" else coleccion(clave))
                     vacio = isinstance(datos, dict) and not any(datos.get(k) for k in ("volumen", "coleccion"))
                     estado = "sin_datos" if vacio else "ok"        # una ficha ausente (404, HTML sin ficha) no es «ok»
+                    if vacio and any((r.get("codigo") or 0) >= 400 and r.get("codigo") != 404 for r in registro.actual):
+                        estado = "error_http"                       # un fallo HTTP no es una ficha ausente
                 except TopeAlcanzado:
                     raise
                 except Exception as exc:                          # un fallo de una petición no detiene las demás
                     datos, estado = None, "error"
                     registro.actual.append({"codigo": None, "cuerpo": type(exc).__name__})
                 resultado["objetivos"].append({"fuente": fuente, "objetivo": clave, "estado": estado,
-                                               "saltos": limitador.por_fuente.get(fuente, 0) - antes,
+                                               "saltos": limitador.por_fuente.get(_NOMBRE_HTTP[fuente], 0) - antes,
                                                "parseado": datos, "respuestas": registro.actual})
                 registro.actual = None
                 escribir_privado(ruta, resultado)

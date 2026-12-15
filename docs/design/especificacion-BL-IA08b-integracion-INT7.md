@@ -99,7 +99,7 @@ Activar el validador, tocar el matcher, el agente o el prompt, cambiar `parse_co
 ## 10. Coordinación con BL-INT7b y con la enmienda del ADR 0032
 
 - **De BL-INT7b se necesita (no bloquea la integración):** que `numeracion_editorial_alternativa` y los sufijos mantengan `sin_atribuir`; que cualquier nueva función quede en el vocabulario de §4; que 0B publique la lista de clases adjudicadas (`clase_adjudicada_0b`).
-- **De la enmienda del ADR 0032** ([borrador](borrador-enmienda-adr-0032-numeracion.md)): el agente solo recibirá `compatibilidad` + `fundamento` + `cobertura_completa` + `funcion` del número, y extremos únicamente si están acreditados. Esta especificación **no** cambia lo que sale al proveedor.
+- **De la enmienda del ADR 0032** ([borrador](borrador-enmienda-adr-0032-numeracion.md)): el agente solo recibirá `compatibilidad` + `fundamento` + `cobertura_completa` + `funcion` del número, sin extremos (el ADR 0032 §3.4 los excluye). Esta especificación **no** cambia lo que sale al proveedor.
 
 ## 11. Pruebas (una por criterio; pendientes de aprobación)
 

@@ -45,6 +45,8 @@ Prioridad: **AXIS, Vértice, casos de control**. Los objetivos salen de la captu
 
 La carpeta de salida debe ser **nueva** (no se reutiliza ni se le cambian los permisos). Una ficha ausente (404, HTML sin ficha) se anota `sin_datos`, no `ok`. Un fallo de una petición se anota y se continúa con la siguiente; se registra el estado (`ok`, `sin_resultados`, `error`). Si se alcanza el tope, se **para** y se guarda lo recibido (código 75). No se amplía el tope ni se reintenta fuera de él.
 
+El tope de 30 es **por ejecución**: si el piloto se repite, se descuentan las peticiones ya hechas (hoy se ejecuta una sola vez).
+
 ## 6. Limpieza
 
 Al terminar: copiar la captura a local, **borrar `/tmp/g0b3` en la Pi y comprobarlo**, y comunicarlo.
