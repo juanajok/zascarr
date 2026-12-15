@@ -1,0 +1,600 @@
+# Especificación BL-INT7b — Resolver qué representa cada número, con qué evidencia y qué incertidumbre queda
+
+> **Estado: BORRADOR para revisión del PO. Solo documento:** sin código, sin pruebas, sin migraciones, sin tocar importador,
+> matcher ni producción. Orden SDD (CLAUDE.md §9): `spec:` (esta PR) → `test:` en rojo → implementación mínima → `refactor:`.
+> **Diseño avanzable; CIERRE retenido** hasta la segunda medición diagnóstica (decisión del PO, 2026-12-15): todo lo marcado
+> **«PENDIENTE DE MEDICIÓN»** (§13) **no se cierra** en esta PR ni se infiere de los números de 7a.
+> **Base verificada:** `origin/main` = `f8643cf6` (2026-12-15). `core/numeracion.py` = `05ca5a6a` (BL-INT7a, PR 1538);
+> `core/compatibilidad_numerica.py` y `especificacion-BL-IA08b.md` (E4-1) en `origin/main` (`8a04d2b4`).
+> **Datos:** todos los nombres son **sintéticos** (`Zorvak`, `Quendel`, `Tavira`, `Olmeque`). De la biblioteca real solo se citan las
+> cifras agregadas de la medición de 7a que aportó el PO (6004 archivos); ninguna serie, archivo ni ruta reales.
+> **Relacionada:** [`especificacion-BL-INT7.md`](especificacion-BL-INT7.md) (7a), [`propuesta-numeraciones-alternativas.md`](propuesta-numeraciones-alternativas.md),
+> [`propuesta-publicacion-contenido-lectura.md`](propuesta-publicacion-contenido-lectura.md), [`especificacion-BL-IA08b.md`](especificacion-BL-IA08b.md) (E4),
+> [`benchmark-parsers-nombres-BL-INT7.md`](benchmark-parsers-nombres-BL-INT7.md), [`benchmark-INT7-fase2-lexer.md`](benchmark-INT7-fase2-lexer.md).
+
+## 0. Qué es y qué no es
+
+**Qué es.** La capa que, **sobre lo que 7a observa y conserva**, resuelve de forma **conjunta** qué representa cada expresión
+numérica de un nombre (número editorial, volumen, parte, posición de lectura, rango, numeración alternativa, número propio de un
+anual o especial, año…), con **la evidencia que respalda cada lectura** y **la incertidumbre que queda**. Su salida es
+`{número, alternativas, incertidumbre}` más una explicación por candidato (por qué se elige o se descarta).
+
+**Objetivo de 7b (del PO):** explicar *qué representa cada número, qué evidencia lo respalda y qué incertidumbre conserva*.
+**Prioridad:** ganar información semántica **sin perder la capacidad de identificación que ya tiene ZascArr**. Sustituir el parser
+actual **no** es objeto de esta historia: se decide **después** de medir la combinación (§9).
+
+**Arquitectura aprobada por el PO**
+
+```
+nombre + contexto (carpeta)
+   ├─► parse_comic_filename (parser actual) ─► HIPÓTESIS adicional (nunca verdad automática, solo en transición)
+   └─► observar_numeracion (BL-INT7a)       ─► expresiones con literal, posición, origen, función candidata, estado, regla
+                       │
+                       ▼
+        resolución semántica 7b  (esta especificación)
+                       │
+                       ▼
+        {número, alternativas, incertidumbre} + razones
+                       │
+          ┌────────────┴─────────────┐
+          ▼                          ▼
+   matcher (futuro, por decidir)   E4 / compatibilidad_numerica (BL-IA08b)
+```
+
+**Qué NO es** (límites duros, §10): no vincula, no crea publicaciones, no cambia `parse_comic_filename` ni sus consumidores, no
+persiste nada, no mira la carpeta para inventar un número, no consulta fuentes externas, **no usa un modelo de lenguaje**, no
+acredita la numeración editorial (enmienda I de 7a: una observación sintáctica no es confirmación editorial; 7b la **ordena**, no la
+**acredita**), no muestra nada al coleccionista.
+
+### 0.1 Aviso de nomenclatura (a resolver por el PO; **no se resuelve en silencio**)
+
+La especificación de 7a (§7.2) usó **«7b»** para otra cosa: *«Entrega 7b (correcciones de campos vigentes, solo si el PO las aprueba
+caso a caso)»*, es decir, cambiar `parse_comic_filename` para los defectos `S-07…S-27`. La orden del PO para esta historia define
+**7b = capa semántica de resolución**. Son dos historias distintas. **Propuesta de esta especificación:** 7b = resolución semántica
+(este documento); las correcciones del parser vigente pasan a llamarse **BL-INT7c** (nombre provisional, pendiente de que el PO lo
+acepte), y **no** forman parte de 7b: 7b no cambia `parse_comic_filename` (R8, I-3). Si el PO prefiere otro reparto, cambia el nombre,
+no el contrato. Hasta entonces, «7b» en este documento es siempre la capa semántica.
+
+## 1. Benchmark (CLAUDE.md §13): solo las lagunas relevantes
+
+No se repite lo hecho. ComicTagger **no se reabre** (decisión del PO; evaluación cerrada en `benchmark-INT7-fase2-lexer.md` §9).
+El benchmark vigente ya dice (`benchmark-parsers-nombres-BL-INT7.md` §2.3, §3 bis.2): **ninguna referencia** conserva todas las
+expresiones, registra descartes con motivo ni separa observación de función atribuida; **todas eligen *el* número**. Eso decide la
+dirección («construir sobre lo propio»). Lo que **faltaba** para 7b y se completa aquí:
+
+| # | Laguna del benchmark vigente | Qué se hizo | Resultado |
+|---|---|---|---|
+| L1 | Cómo **eligen entre candidatos** las referencias (el benchmark dijo «eligen uno» pero no *con qué criterio*) | Lectura estática de Kapowarr `c191dda66179` (el mismo commit del benchmark), `backend/base/file_extraction.py:271-315` y `:495-545` | Orden **fijo** de siete expresiones regulares (`issue_regex`…`issue_regex_7`), dentro de cada una «el último» (`sorted(..., reverse=True)`), una preferencia (`"part"` no primero) y **exclusión por solape de posición** con años, volumen y «especial» ya reclamados (`check_overlapping_pos`, `:521-526`). Sin lista de alternativas ni motivo. Si no hay número y no hay especial, **asume** tomo único (`SpecialVersion.TPB`, `:557-559`) |
+| L2 | Cómo representar **dos lecturas en conflicto** sin elegir | Ya cubierto: GuessIt/Rebulk (`ConflictSolver`, `Match.span`) en el benchmark §3 ítem 8 | Sin cambios; se reutiliza esa decisión |
+| L3 | Precedente propio de **varias lecturas** con fragmento y origen | `core/interpretaciones.py` (BL-INT1; `Origen`, `K_MAXIMO`, `MARGEN_EMPATE`) en `origin/main` | Se reutiliza el patrón y el `Origen`; **no** se reutilizan sus puntuaciones (7b no puntúa: §5.4) |
+| L4 | Precedente propio de **ejecución comparativa sin efecto** | `cli/interpretar.py` (BL-INT1, «solo lectura, la salida son contadores»), `scripts/medicion/*` y `medicion-BL-INT4-2026-12-13.md` | Se reutiliza la **forma** (transacción de solo lectura que acaba en `ROLLBACK`, salida agregada) para el modo sombra (§9) |
+| L5 | Mylar3 `possible_issuenumbers` / `mod_position`: criterio de desempate | **No revisado (NR).** Se anota; no bloquea porque L1 ya muestra el patrón dominante (orden fijo + solape de posición) | NR |
+
+**Decisión por componente** (orden del PO: adoptar → adaptar → extender → construir → descartar; la parte insuficiente se nombra):
+
+| # | Componente de 7b | Decisión | Qué se toma y qué es insuficiente |
+|---|---|---|---|
+| 1 | Lexer / fragmentos / expresiones | **Adoptar lo propio ya hecho** (7a: `Fragmento`, `Expresion`) | Ya existe y está fusionado; 7b **no** vuelve a trocear el nombre: consume `NumeracionObservada.expresiones` |
+| 2 | Exclusión por solape (un tramo reclamado no vuelve a leerse como número) | **Adaptar** (Kapowarr `check_overlapping_pos`) | 7a ya lo aplica (`reclamado`). Insuficiente: se aplica **antes** de conocer las demás lecturas; 7b lo hace **conjuntamente** (§5.2) |
+| 3 | Varias lecturas competidoras con intervalo | **Extender el patrón** de Rebulk (`Match.span`, resolutor declarativo) y de `interpretaciones` | Mismo problema; 7b no usa motor externo: tabla de reglas propia (§5) |
+| 4 | Elegir **un** número «ganador» | **Descartar** (todas las referencias, L1) | Contradice R2/R7: 7b elige solo cuando una regla nombrada lo justifica; si no, **indeterminada** |
+| 5 | «Sin número ⇒ asumir tomo único» (Kapowarr, L1) | **Descartar como regla; adoptar como alternativa nombrada** | Asumir no es evidencia; 7b lo ofrece como lectura candidata `tomo_unico` **sin atribuir** (§4.3) |
+| 6 | Parser actual como fuente | **Construir sobre lo propio** | Entra como **hipótesis** de origen `parser_actual` (§5.1), no como verdad |
+| 7 | Estados epistémicos | **Adoptar el vocabulario de 7a** (`Estado`: observación / hipótesis / sin atribuir) y **extender** con la **resolución** (§4.4) | Ninguna referencia lo tiene (benchmark §3 bis.2 #9) |
+| 8 | Comparador numérico | **Adoptar lo propio** (E4: `core/compatibilidad_numerica.py`) | 7b no compara con fuentes; le da a E4 entradas con función y sistema (§8) |
+| 9 | Numeraciones alternativas (portada/acumulada/etapa) | **Construir sobre lo propio** | Ninguna referencia (benchmark §2.1); se apoya en `propuesta-numeraciones-alternativas.md` |
+| 10 | Modo sombra | **Adaptar lo propio** (L4) | §9 |
+
+**Barrera legal:** no se copia código ni expresiones de ninguna referencia (CLAUDE.md §13); solo la idea. No se añade dependencia.
+
+## 2. Problema, con lo medido en 7a
+
+Medición de 7a (6004 archivos, solo lectura, agregados; aportada por el PO): **4948** iguales al parser actual (82 %), **484** sin
+número en ambos, **520** solo con número en el parser actual, **9** solo en 7a, **43** con número distinto; **1419** (23,6 %) con
+información adicional en 7a (397 volúmenes, 210 años, 85 entregas, 672 posiciones de lectura, 190 numeraciones secundarias, 93
+números propios, 117 tipos, 42 rangos, 350 candidatos con letra sin atribuir, 5 numeraciones alternativas explícitas, 1565 cifras
+protegidas o descartadas).
+
+**Lectura (del PO, incorporada):** los 520 **no** son regresiones sin más: `numero_escrito` de 7a es una **vista parcial** de las
+expresiones conservadas. «Vol 02», «Parte 1» o «Annual #01» conservan volumen, entrega, tipo y número propio **sin**
+`numero_escrito`, mientras que el parser actual los convierte en `issue_number`. Es decir: 7a **separa** funciones, pero **nadie
+decide aún** cuál es el número del archivo. Esa decisión conjunta es 7b.
+
+**Defectos reproducibles de 7a** (§6; cada uno es hallazgo registrado, **no se corrige aquí**). Ejemplo: `Zorvak 164-169` →
+rango sin `numero_escrito`, pero `Zorvak 164 - 169` → `numero_escrito` 169 y el primer extremo descartado: viola R4.
+
+## 3. Entradas y salidas (contrato exacto)
+
+Función **pura** `resolver_numeracion(nombre, *, carpeta=None, observada=None, parser=None) -> NumeracionResuelta`
+(`core/numeracion_resuelta.py`, nuevo; sin BD, red, disco ni modelo de lenguaje; `dataclass(frozen=True)`, `from __future__ import annotations`).
+
+**Entradas**
+
+| Parámetro | Tipo | Obligatorio | Notas |
+|---|---|---|---|
+| `nombre` | `str` | sí | nombre de archivo; con o sin extensión (igual que 7a) |
+| `carpeta` | `str \| None` | no | solo para **pistas** con `origen=carpeta` (P4/A6 de 7a): **nunca** rellena el número del archivo |
+| `observada` | `NumeracionObservada \| None` | no | si falta, se obtiene de `observar_numeracion(nombre, carpeta=carpeta)`. Permite inyectar un lexer alternativo y probar con fixtures |
+| `parser` | `ParsedComicName \| None` | no | si falta, se obtiene de `parse_comic_filename(nombre)`. La resolución **no modifica** ninguno de los dos |
+
+**Salida `NumeracionResuelta`** (frozen, serializable a JSON con `a_dict()`; sin el nombre ni la carpeta, igual que 7a C-36)
+
+| Campo | Contenido |
+|---|---|
+| `serie` | la de 7a/parser (7b no corrige la serie: §10.4) |
+| `lecturas` | tupla completa de `Lectura` (§4.1): **todas** las expresiones de 7a **más** la hipótesis del parser actual (R1) |
+| `principal` | `Lectura \| None`: el número editorial elegido, **solo** si `resolucion` = `unica` o `preferida` |
+| `alternativas` | tupla de `Lectura` de función **numérica** (número editorial, tomo único, numeración alternativa…) que **compiten** o **acompañan** al principal; **nunca** vacía si `resolucion` = `indeterminada` y hay candidatos |
+| `resolucion` | `Resolucion` (§4.4): `unica` / `preferida` / `indeterminada` |
+| `incertidumbres` | tupla de `Incertidumbre` (§4.5), vocabulario cerrado; vacía solo con `unica` |
+| `razones` | tupla de `Razon` (§4.6): una por candidato **elegido o descartado** (R6) |
+
+**Errores:** `ValueError` si `observada` no corresponde al `nombre` (los literales no coinciden con `nombre[inicio:fin]` para
+`origen=nombre`); `TypeError` por tipos. **No hay otros errores:** cualquier nombre produce una resolución (a lo sumo
+`indeterminada` con `sin_numero`).
+
+**Datos que toca: ninguno persistente.** Sin migración, sin columna nueva, sin `metadata_`, sin ficheros, sin red. Ningún texto visible.
+
+## 4. Modelo semántico
+
+### 4.1 `Lectura`
+
+Una **lectura** es *una* interpretación de *una* expresión (o de un grupo de expresiones, como un rango) con su evidencia.
+
+| Campo | Contenido |
+|---|---|
+| `id` | ordinal estable dentro de la resolución (`L1`, `L2`…); orden = posición, luego función |
+| `literal`, `inicio`, `fin`, `origen` | procedencia exacta (R1). Para `origen=parser_actual`: `inicio=fin=None` (el parser vigente no da posición) y `literal` = su `issue_number` |
+| `fuente` | `observada` (7a) / `parser_actual` / `pista_carpeta` |
+| `funcion` | valor de `Funcion` (§4.2) |
+| `sistema` | `Sistema` (§4.3); `no_aplica` salvo para número editorial y numeraciones alternativas |
+| `estado` | el `Estado` de 7a **sin promover** (observación / hipótesis / sin atribuir) |
+| `evidencias` | tupla de `Evidencia` (§4.6): `(regla, tipo, a_favor/en_contra, fragmento)` |
+| `detalle` | los datos propios (base, sufijo y unión, extremos del rango, parte/total…) tal cual los conserva 7a |
+
+### 4.2 `Funcion` (R3; vocabulario cerrado)
+
+| Función | Qué representa | Procede de (7a `funcion_candidata`) | Equivalente E4 (§8) |
+|---|---|---|---|
+| `numero_editorial` | número que identifica la publicación dentro de su serie y sistema | `numero_escrito` (+ `base`, `sufijo`, `decimal`) y `parser_actual` | `entrega` |
+| `numero_propio` | número de un anual o especial (`Anual 2`), separado del de la serie | `numero_propio` + `tipo` | `entrega` **solo si** el ámbito es el del anual/especial; si no, `desconocida` |
+| `volumen` | `Vol N` | `volumen` | `volumen` |
+| `parte` | división de una entrega: «1 de 2», «Parte 2» | `entrega` | `parte_titulo` |
+| `posicion_lectura` | prefijo de posición personal | `posicion_lectura` | `posicion_lectura` |
+| `rango` | `a`–`b` de una publicación agrupada | `rango` | `desconocida` (§8.3) |
+| `numeracion_alternativa` | cifra secundaria con `sistema` candidato | `numeraciones_secundarias` + `numeracion_editorial_alternativa` | `entrega` en **otro sistema** (§8.2) |
+| `anio` | año o fecha | `anio` | `anio` |
+| `tomo_unico` | **lectura candidata** de un archivo sin número (§4.3) | — (ausencia) | `tomo` |
+| `descartada` | cifra que no es número (aniversario, resolución, token…) | `descartado` | — |
+| `candidato` | cifra con función no atribuida (A5, pista de carpeta) | `candidato` | `desconocida` |
+
+Atributos, no funciones: **sufijo** (letras tras el número: forma observada, **función sin atribuir**, V1 de 7a), **decimal**,
+**ceros a la izquierda** (literal). Viajan en `detalle` de la lectura de `numero_editorial`.
+
+### 4.3 `Sistema` de numeración (de `propuesta-numeraciones-alternativas.md` §2)
+
+`portada`, `acumulada`, `de_etapa`, `desconocido`, `no_aplica`. Un número editorial **sin** palabra de sistema es `desconocido`,
+**no** `portada` (no se supone). El sistema solo pasa de `desconocido` a otro valor por **regla de vocabulario cerrado** (hereda
+`ALT-ACUMULADA`/`ALT-DE_ETAPA`/`ALT-DE_PORTADA` de 7a) y siempre como **hipótesis**, nunca como hecho. Mismo `numero_escrito` con
+distinta secundaria **≠ copias** (J de 7a): 7b **no** produce ninguna relación entre dos nombres (la función es por nombre).
+
+### 4.4 `Resolucion` (estados de la **resolución**, distintos de los `Estado` de cada lectura)
+
+| Valor | Significa | Quién puede usarlo |
+|---|---|---|
+| `unica` | Hay **un** único conjunto coherente de lecturas | el matcher puede usar `principal` como pista; **nunca** como acreditación editorial |
+| `preferida` | Hay varias lecturas coherentes y una **regla de desempate nombrada y medida** elige una; el resto va a `alternativas` | el matcher **debe** poder ver las alternativas; E4 **no** puede descartar usando solo `principal` (§8.4) |
+| `indeterminada` | Hay lecturas incompatibles **sin** regla de desempate (R7), o no hay ninguna lectura numérica | nadie la reduce a un número; se conservan todas |
+
+**Invariante I-1:** ningún valor de `Resolucion` equivale a «acreditado». No existe campo, estado ni texto de acreditación editorial
+(hereda C-57 de 7a). **Invariante I-2:** `preferida` solo existe para reglas de desempate **aprobadas tras la medición** (§13); mientras
+tanto la resolución solo puede ser `unica` o `indeterminada`.
+
+### 4.5 `Incertidumbre` (vocabulario cerrado; qué queda sin saber)
+
+| Valor | Cuándo |
+|---|---|
+| `numero_o_posicion` | un prefijo de posición compite con un número editorial posible |
+| `numero_o_volumen` | un `Vol N` (o un número tras «Vol») podría ser el número del tomo |
+| `rango_sin_extremo_individual` | hay rango y **ningún** extremo es número individual (R4) |
+| `sufijo_sin_funcion` | hay sufijo cuya función no se atribuye |
+| `sistema_desconocido` | hay más de una cifra numérica editorial posible y no se sabe el sistema |
+| `discrepancia_con_parser_actual` | el parser actual y 7a no coinciden |
+| `numero_propio_o_serie` | el número de un anual podría ser el de la serie (S-07…S-12) |
+| `sin_numero` | no hay ninguna lectura numérica |
+| `solo_parser_actual` | la única lectura numérica procede del parser actual (sin respaldo de 7a) |
+
+### 4.6 `Razon` y `Evidencia` (R6)
+
+`Razon(lectura_id, decision, regla, motivo)`; `decision` ∈ {`elegida`, `alternativa`, `descartada`, `conservada`}; `motivo` ∈ vocabulario
+cerrado (`unica_candidata`, `extremo_de_rango`, `es_volumen`, `es_posicion`, `es_anio`, `es_aniversario`, `es_numero_propio`,
+`es_parte`, `otra_numeracion`, `parser_actual_sin_respaldo`, `desacuerdo_sin_regla`, `protegida`…). Cada `Razon` cita la regla (`RS-nn`,
+§5) y el id de la lectura; **no** lleva texto libre del nombre (el literal ya está en la lectura). `Evidencia(regla, tipo, sentido,
+fragmento)` con `sentido` ∈ {`a_favor`, `en_contra`}: por qué una lectura se sostiene o se debilita.
+
+## 5. Resolución conjunta
+
+### 5.1 Hipótesis del parser actual
+
+Se añade **una** lectura `fuente=parser_actual`, `funcion=numero_editorial`, `estado=hipotesis`, `regla=PA-ISSUE`, con
+`literal = issue_number` (normalizado, como hoy; el literal escrito **no** existe en el parser) **solo si** `issue_number != ""`.
+Además, si el parser marca `is_annual`, `is_special` o `is_pack`, esos flags viajan en `detalle` (no crean lecturas nuevas). **La
+hipótesis del parser nunca es verdad automática** (orden del PO): compite con las de 7a y su peso lo fija §5.3, no su origen.
+
+### 5.2 Procedimiento (determinista, sin puntuación numérica)
+
+Se aplica en este orden; cada paso deja `Razon`:
+
+1. **Reunir.** `lecturas` = todas las expresiones de 7a (cada una con su función candidata) + hipótesis del parser (R1). Ninguna
+   se borra: las que no llegan al resultado quedan en `lecturas` y en `razones` como `descartada`/`conservada`.
+2. **Proteger (estructural).** Reglas `RS-P*`: lo que 7a ya clasificó como descartado/protegido (año, aniversario, resolución, `X+66`…)
+   **no** puede volver a ser número editorial. Una lectura del parser actual que coincida con una cifra protegida pasa a
+   `descartada` con motivo (`es_anio`…).
+3. **Separar funciones (estructural, R3).** Una cifra con función `volumen`, `parte`, `posicion_lectura` o `numero_propio` **no**
+   es candidata a `numero_editorial` por el mero hecho de ser la única cifra: se conserva con su función. (Esto es lo que explica
+   la mayor parte de los 520: «Vol 02», «Parte 1», «Annual #01».)
+4. **Rangos (R4).** Una lectura `rango` **no** genera lecturas individuales de ninguno de sus extremos. Los extremos son
+   `detalle` del rango. Una lectura numérica individual **solo** puede coexistir con el rango si procede de una expresión **distinta**
+   y no solapada. Consecuencia: ninguna regla puede «ascender» un extremo a `numero_editorial`.
+5. **Anuales y especiales (R5).** Si hay `tipo` anual/especial con `numero_propio`, ese número es **propio** (`numero_propio`) y
+   **no** compite con el número de la serie. Si además hay un número editorial de serie (`#12 Anual 2`), ambos se conservan por
+   separado. Un anual sin número propio (`Annual` sin cifra) **no** inventa uno. La palabra de tipo que forma parte del título
+   (`Special Forces #3`) no activa R5 (hereda C-50 de 7a).
+6. **Competencia entre candidatos a número editorial.** Los candidatos son: lecturas `numero_editorial` de 7a, la del parser actual y,
+   si no hay ninguna, `tomo_unico` (sin atribuir). Se evalúan **conjuntamente** (R2) con la matriz de §5.3. Si queda **uno** →
+   `unica`; si hay conflicto sin regla aprobada → `indeterminada` (R7).
+7. **Incertidumbres y razones.** Se rellenan según §4.5 y §4.6.
+
+### 5.3 Matriz de comparación 7a ↔ parser actual (qué ocurre en cada clase de la medición)
+
+Las **clases** son las de la medición de 7a (4948 / 484 / 520 / 9 / 43). Lo que hace 7b en cada una **es el diseño**; **cuántas veces
+ocurre cada subcaso y qué regla de desempate corresponde NO se cierra** (§13).
+
+| Clase | Situación | Resolución diseñada (estructural) | Estado del diseño |
+|---|---|---|---|
+| **A. Iguales** (el mismo número) | 7a `numero_escrito` = parser | `unica`; ambas lecturas se conservan; `RS-C1` «dos observadores coinciden» (**no** son independientes: no se trata como acreditación) | cerrado |
+| **B. Sin número en ambos** | ninguna lectura numérica | `indeterminada`, `sin_numero`; alternativa `tomo_unico` **sin atribuir** | cerrado (la frecuencia de cada subcausa: pendiente) |
+| **C. Solo parser** (520) | el parser da número y 7a no tiene `numero_escrito` | **Subcaso C1:** la cifra del parser coincide con una lectura de 7a de **otra función** (volumen, parte, número propio): la lectura del parser pasa a **alternativa** `parser_actual_sin_respaldo` con motivo `es_volumen`/`es_parte`/`es_numero_propio`; resolución `indeterminada` con `numero_o_volumen`/`numero_propio_o_serie` (**no** se descarta el número: sigue en `alternativas`). **Subcaso C2:** la cifra no coincide con ninguna lectura de 7a (7a la protegió o la dejó en el título) → alternativa con `solo_parser_actual`. **Subcaso C3:** 7a conserva la cifra como rango → `RS-R4` (el parser no puede «elegir» un extremo) | **diseño cerrado en forma; reparto C1/C2/C3 y reglas de preferencia: PENDIENTE DE MEDICIÓN** |
+| **D. Solo 7a** (9) | 7a tiene `numero_escrito`, el parser no | `unica` con `principal` de 7a, incertidumbre `discrepancia_con_parser_actual` | forma cerrada; número de casos: 9 (dato de 7a) |
+| **E. Distintos** (43) | ambos dan número y difieren | `indeterminada` con **ambos** como alternativas, salvo regla aprobada | **PENDIENTE DE MEDICIÓN** (qué regla, si alguna, desempata; cuántos son el mismo número con otra forma — p. ej. normalizado frente a literal — frente a lecturas realmente distintas) |
+
+**Principio de no pérdida (I-4):** el `issue_number` del parser actual aparece **siempre** en `lecturas` y, si es numérico, en
+`principal` o en `alternativas` (o en `descartada` solo con motivo estructural `RS-P*`). Es la garantía de «no perder la capacidad
+de identificación» en la salida de 7b; el modo sombra (§9) la **mide** en datos reales.
+
+### 5.4 Qué NO hace la resolución
+
+- **No puntúa** ni usa pesos numéricos: hay reglas con nombre y motivo, o `indeterminada`. (Un puntaje esconde por qué; R6 exige razón.)
+- **No desempata por posición, por ceros ni por «ser el último»** salvo regla medida (§13). Los ceros a la izquierda y el orden no son prueba (heredado de 7a §5.2).
+- **No usa la carpeta** para fijar un número del archivo (P4): `candidato` con `origen=carpeta`, sin atribuir.
+
+## 6. Reglas de resolución (catálogo; cada una con caso sintético)
+
+Las `RS-nn` son las reglas **estructurales cerradas** (no dependen de la medición). Las de desempate (`RS-D*`) están **reservadas**
+y **sin contenido** hasta §13.
+
+| Regla | Qué decide | Caso sintético | Resultado |
+|---|---|---|---|
+| `RS-P1` | año/aniversario/resolución protegidos no son número editorial | `Zorvak 30 Aniversario #5` | principal 5; «30» `descartada` `es_aniversario` |
+| `RS-F1` | `Vol N` es volumen, no número editorial | `Zorvak Vol 02` (el parser dice 2) | `indeterminada`: alternativas = volumen 2 (7a) + número 2 (parser, `es_volumen`); incertidumbre `numero_o_volumen`, `solo_parser_actual` |
+| `RS-F2` | «Parte N» / «N de M» es parte | `Zorvak Parte 1` | alternativa parte 1; sin número editorial; `solo_parser_actual` |
+| `RS-F3` | prefijo con separador es **posición hipótesis**; no compite si hay número editorial con `#` | `051 - Zorvak #34` | principal 34; posición 51 (hipótesis) conservada |
+| `RS-F4` | prefijo sin otro número editorial: no se promueve | `051 - Zorvak` | `indeterminada` `sin_numero`; `candidato` 51; incertidumbre `numero_o_posicion` |
+| `RS-R4` | un extremo de rango no es número individual | `Zorvak 164 - 169`, `Zorvak 164-169` | **ambas** formas: rango (164, 169), **sin** principal; `rango_sin_extremo_individual` |
+| `RS-R5a` | anual/especial con número propio | `Zorvak #12 Annual 2` | principal 12 (serie); propio 2 (anual); ninguno sustituye al otro |
+| `RS-R5b` | anual sin número de serie | `Zorvak Annual 2` | número propio 2; **sin** principal de serie; `numero_propio_o_serie` |
+| `RS-S1` | sufijo: forma conservada, función sin atribuir | `Zorvak #34B` | principal `34B` (literal), `sufijo_sin_funcion`; **no** se funde con `34` |
+| `RS-S2` | rango con sufijo final (entrega partida) | `Zorvak #049-051a` | rango; `sufijo_fin` sin atribuir; **no** genera 49, 50, 51 |
+| `RS-N1` | doble numeración editorial | `Zorvak #03 (acumulado 122)` | principal `03` (`sistema` desconocido); alternativa 122 `numeracion_alternativa` hipótesis `acumulada`; `sistema_desconocido` |
+| `RS-N2` | mismo número, distinta secundaria: **no** copias | `Zorvak #03 (99)` y `Zorvak #03 (122)` | dos resoluciones independientes; ninguna menciona la otra |
+| `RS-N3` | decimal | `Zorvak #12.5` | principal `12.5` (base 12, decimal sin atribuir); no se funde con 12 ni con 13 |
+| `RS-A1` | «Año N» argumental no es año calendario ni número | `Zorvak #03 Año 2` | principal 03; «2» **sin atribuir** (hoy 7a lo descarta `cifra-en-titulo`; 7b lo conserva como `candidato` con `incertidumbre`: diseño en §13, **PENDIENTE DE MEDICIÓN** si se promueve) |
+| `RS-T1` | sin ninguna lectura numérica | `Zorvak Quendel` | `indeterminada`, `sin_numero`; alternativa `tomo_unico` sin atribuir |
+| `RS-C1` | coincidencia con el parser actual | `Zorvak #34` | `unica`; evidencias de ambas fuentes; no se trata como acreditación |
+| `RS-D*` | desempates (posición vs editorial, 7a vs parser) | — | **reservadas; PENDIENTE DE MEDICIÓN** |
+
+## 7. Vocabulario de superficie (conforme al glosario CLAUDE.md §14)
+
+**Ninguno en esta historia:** 7b no pinta nada. Cuando un consumidor lo muestre, usará el glosario:
+
+- «**número**» (unidad bibliográfica); «**volumen**»; «**posición en tu lista**» (A7 de 7a); «**anual**»/«**especial**» solo como sugerencia
+  («parece un anual»); «**parte**» para «1 de 3»;
+- **«entrega» no entra en superficie.** En E4 `entrega` significa «número editorial» y en 7a «parte de una entrega» (§8.1): el término
+  está sobrecargado y **no está en el glosario**. En código se usan `numero_editorial` y `parte`;
+- nunca: «hipótesis», «sin atribuir», «lectura», «resolución», «principal», «alternativa» (excepto «otra posibilidad»), «sufijo»,
+  «base», «token» ni los ids de regla. «**Indeterminada**» se dirá «no se puede saber con seguridad cuál es el número»;
+- el literal se muestra tal cual (`012a`), nunca «corregido» (hereda 7a §8);
+- «posición de lectura», «numeración acumulada/de etapa/de portada» **no están en el glosario**: se añadirían allí con su regla antes
+  de usarse en pantalla (CLAUDE.md §14).
+
+## 8. Contrato compartido con E4 (R9) — sin modelo de lenguaje
+
+E4 (`core/compatibilidad_numerica.py`, `8a04d2b4`) es un comparador puro. 7b le proporciona **entradas estructuradas** y E4 **no depende**
+de ningún proveedor de IA ni de texto libre. Se define el **adaptador** `a_numeros_de_archivo(resolucion) -> tuple[NumeroDeArchivo, ...]`
+(en 7b, **no** en E4; E4 no importa 7b: no hay dependencia circular).
+
+### 8.1 Correspondencia de vocabularios
+
+| 7b `Funcion` | E4 `FuncionNumero` | Nota |
+|---|---|---|
+| `numero_editorial` | `entrega` | solo si `sistema` es compatible con el de la evidencia (§8.2) |
+| `numero_propio` | `entrega` en el ámbito del anual/especial; si no, `desconocida` | el `ambito` de E4 debe identificar el anual/especial |
+| `volumen` | `volumen` | |
+| `parte` | `parte_titulo` | E4 no tiene «parte de una entrega»; se mapea al más cercano. **Divergencia** (D-3) |
+| `posicion_lectura` | `posicion_lectura` | |
+| `rango` | `desconocida` | E4 no sabe de rangos (D-4) |
+| `numeracion_alternativa` | `entrega` **en otro sistema**, o `desconocida` | D-1 |
+| `anio` | `anio` | |
+| `tomo_unico`, `candidato` | `tomo` / `desconocida` | `tomo_unico` es hipótesis: **no** se pasa como `tomo` confirmado |
+| `descartada` | — (no se pasa) | |
+
+**Nomenclatura (D-2):** la palabra `entrega` significa en E4 «número editorial» y en 7a «parte N de M». 7b usa `numero_editorial` y `parte`;
+el adaptador traduce. Si el PO prefiere unificar el nombre, es un cambio de 7a o de E4: **se expone, no se resuelve aquí**.
+
+### 8.2 Divergencias con la especificación de E4 (expuestas, **no resueltas**)
+
+| Id | Divergencia | Efecto | Propuesta (para decidir) |
+|---|---|---|---|
+| **D-1** | E4 no tiene **sistema de numeración**: el `ambito` es una cadena opaca «edición+volumen+tipo». 7a §14 exige que el comprobador «conozca el sistema usado antes de comparar» | E4 podría dar `incompatible` a `#03` contra una lista exhaustiva en numeración **acumulada** (1…150) o al revés | Opción A: el sistema entra en el `ambito` (cadena), sin cambiar E4. Opción B: `Evidencia.sistema` y `NumeroDeArchivo.sistema` explícitos y regla «sistemas distintos o desconocido → `indeterminada`, `sistema_no_comparable`». **Recomendación: B** (la A oculta una regla de seguridad en una cadena); requiere enmienda de E4-1 con revisión. **Decide el PO.** |
+| **D-2** | `entrega` (E4) ≠ `entrega` (7a) | confusión de contrato | §8.1 |
+| **D-3** | E4 no tiene `parte` | `1 de 3` se mapea a `parte_titulo`; no se contrasta, correcto | Añadir `parte` a `FuncionNumero` es opcional; no cambia ningún veredicto |
+| **D-4** | E4 sólo contrasta **un** número canónico (`_canonico`): `0`, decimales, sufijos e intervalos → `numero_no_canonico` | `12A`, `12.5`, `#0` (S-02) y rangos **nunca** descartan: coherente con prudencia | 7b entrega el **literal**; la prudencia de E4 se mantiene (E4 §11.1 punto 5 pide que BL-INT7 conserve «#0»: 7a lo conserva y 7b también) |
+| **D-5** | E4 evalúa **cada número por separado** (E4-C6); 7b entrega **varias lecturas** para un mismo archivo | hace falta una regla para combinarlas | §8.4 |
+| **D-6** | 7a §14 dice que la compatibilidad de E4 «debe conocer el sistema»; E4 §6 dice que depende de «la función» de BL-INT7. Ambas se cumplen solo si 7b da función **y** sistema | — | §8.3 |
+
+### 8.3 Reglas del adaptador (propuestas; cierre sujeto a D-1)
+
+1. **Solo `numero_editorial`** (y `numero_propio` con ámbito de anual) se pasan como `entrega`; cualquier otra función se pasa con su
+   función E4 y E4 las deja `indeterminada` (regla 1 de E4).
+2. **Una lectura con `estado ≠ observacion`** de forma (hipótesis o sin atribuir) se pasa como `entrega` **solo** si la **forma**
+   (literal numérico canónico) es observación; si la **función** es hipótesis, el adaptador la marca (`funcion_confirmada=False`) y E4
+   la trata como no confirmada (`funcion_no_confirmada`). **Hoy E4 no tiene ese bit**: ver D-7.
+3. Un `rango`, un sufijo, un decimal o un `0` se pasan como el literal y E4 responde `numero_no_canonico`: **7b no los «canonicaliza»**.
+
+**D-7:** E4 recibe `funcion` ya decidida («confirmada»). Con 7b, la función de un número es casi siempre **hipótesis**. Para respetar
+la regla 1 de E4 («función sin confirmar → indeterminada») el adaptador pasa `FuncionNumero.DESCONOCIDA` cuando la función es
+hipótesis y `ENTREGA` solo cuando lo es **la única lectura coherente y observada** (`unica` + `numero_escrito` de 7a con `#`). **Qué
+umbral de «confirmada» se admite es PENDIENTE DE MEDICIÓN y decisión del PO**; por defecto (hasta entonces) el adaptador pasa siempre
+`DESCONOCIDA`, es decir, **E4 no puede descartar nada con 7b** (la opción prudente).
+
+### 8.4 Varias lecturas → un veredicto E4 (propuesta conservadora)
+
+`comprobar_numeros` evalúa cada lectura por separado. Para un archivo con alternativas, el veredicto agregado es:
+
+- `incompatible` **solo si todas** las lecturas numéricas candidatas (principal **y** alternativas, incluida la del parser actual) son
+  `incompatible` con la misma evidencia y del mismo ámbito y sistema;
+- `compatible` si **alguna** lo es (una compatibilidad positiva no identifica la edición: E4 §10.2);
+- en cualquier otro caso, `indeterminada` (con `diagnostico` de las lecturas discrepantes).
+
+Esto es **función de 7b** (agregador puro en `core/numeracion_resuelta.py`), no de E4. Un `principal` aislado **nunca** basta para
+descartar si hay alternativas (R7). Se prueba con `C7b-34…36` (§12).
+
+## 9. Ejecución comparativa en paralelo (R8): modo sombra
+
+**Definición.** El **modo sombra** ejecuta la resolución 7b **junto al** comportamiento vigente sobre los mismos nombres, **sin
+alterar ni un byte del resultado productivo**: el importador, el matcher y la revisión **siguen usando solo** `parse_comic_filename`.
+7b se evalúa **fuera de la ruta de producción**. **Esta especificación solo lo define; no lo implementa.**
+
+### 9.1 Dónde corre (sin tocar producción)
+
+- **Fase S0 (offline, sin Pi):** sobre el corpus sintético de BL-INT5 y un banco sintético ampliado (§12). Es la única que cierra esta
+  PR como diseño.
+- **Fase S1 (biblioteca real, solo lectura, agregada):** como `zascarr-interpretar` (BL-INT1): lectura de nombres en una transacción de
+  solo lectura que termina en `ROLLBACK`, **salida de contadores** (sin rutas, sin nombres, sin títulos). Requiere **autorización
+  expresa por tanda** (memoria del proyecto: acceso a la Pi solo lectura). No hay opción para aplicar ni deshacer.
+- **Fase S2 (sombra en línea):** **no se define** como parte de 7b. Si el PO la quisiera (7b calculado junto al parser en el ciclo del
+  importador, solo registrando), exige su propia especificación, flag apagado por defecto y análisis de coste en la Pi.
+
+### 9.2 Qué se registra (solo agregados, sin datos de la biblioteca)
+
+Por archivo, **clasificación** (nunca el nombre):
+
+| Eje | Valores |
+|---|---|
+| Clase de acuerdo (§5.3) | A / B / C1 / C2 / C3 / D / E |
+| `resolucion` de 7b | `unica` / `preferida` / `indeterminada` |
+| `incertidumbres` | las de §4.5 |
+| Reglas disparadas | ids `RS-*` y `PA-*` (conteo) |
+| Pérdida de identificación | el número del parser actual **no** está en `principal ∪ alternativas` (I-4) → **debe ser 0 sin motivo `RS-P*`** |
+| Ganancia semántica | cifras que el parser actual llamaba número y 7b reasigna a otra función (volumen, parte, propio, rango, posición) |
+| Violaciones de R4 | extremo de rango como principal |
+| Casos «indeterminada» | por incertidumbre y por subclase |
+| Tiempo | mediana y p95 por nombre (≥ 1000 repeticiones, `perf_counter`), en x86; en Pi solo con autorización |
+
+Y, para **adjudicación**, una **muestra estratificada** por clase (tamaño y semilla **PENDIENTES DE MEDICIÓN**): para cada elemento la
+salida de 7b y la del parser actual **anonimizadas a la forma** (nunca el texto real), que adjudica el PO o, si no hay humanos
+disponibles, una **simulación con subagentes** (decisión del PO del 2026-12-14: vale como evidencia si la decisión y la deuda
+quedan escritas y visibles; la adjudicación humana sigue siendo la referencia).
+
+### 9.3 Criterios de salida (de la sombra a la decisión de producción)
+
+Los criterios **duros** no dependen de la medición; los **umbrales** sí.
+
+| Id | Criterio | Tipo |
+|---|---|---|
+| S-1 | **Cero** violaciones de R4 en el corpus y en S1 | duro |
+| S-2 | **Cero** pérdidas de identificación sin motivo estructural `RS-P*` (I-4) | duro |
+| S-3 | **Cero** salidas que contengan nombre, carpeta o ruta reales (agregados) | duro |
+| S-4 | En la **muestra adjudicada**, cada vez que el parser actual acertó el número, ese número está en `principal ∪ alternativas` | duro |
+| S-5 | `principal` **solo** cuando `resolucion` ∈ {`unica`, `preferida`}; `preferida` solo con regla `RS-D*` aprobada (I-2) | duro |
+| S-6 | Proporción de `indeterminada` en la clase **A** (iguales) = 0 salvo motivo documentado | duro |
+| S-7 | Tasa de acierto de `principal` en la muestra adjudicada ≥ **umbral** | **PENDIENTE DE MEDICIÓN** |
+| S-8 | Proporción máxima de `indeterminada` global | **PENDIENTE DE MEDICIÓN** |
+| S-9 | Presupuesto de tiempo/RAM en Pi (no peor que ×2 del parser actual, criterio del benchmark §4.4) | **PENDIENTE DE MEDICIÓN** (en Pi con autorización) |
+| S-10 | Coste de la adjudicación y del subconjunto «Solo parser» (520): cuántos son C1/C2/C3 | **PENDIENTE DE MEDICIÓN** |
+
+**Salida de la historia:** se cumplen S-1…S-6 y los umbrales S-7…S-10 que fije el PO. Entonces —y solo entonces— se especifica **aparte** si
+el matcher consume `principal ∪ alternativas` (nueva historia, con comparación antes/después sobre el catálogo, regla de
+prudencia de `propuesta-numeraciones-alternativas.md` §5). **Sustituir el parser actual se decide después de medir la combinación.**
+
+## 10. Qué NO hace (cada punto con prueba)
+
+1. No vincula, no crea publicaciones ni toca `files.issue_id`, `Issue.issue_number` ni `sort_order`.
+2. No modifica `parse_comic_filename`, `ParsedComicName`, `observar_numeracion` ni sus consumidores (I-3).
+3. No persiste: sin migración, sin columna, sin `metadata_`.
+4. No corrige `serie` (la de 7a/parser); las contaminaciones de `serie` son BL-INT7c (§0.1).
+5. No importa `models`, `sqlalchemy`, `httpx`, ni abre ficheros; no usa modelo de lenguaje.
+6. No lee la carpeta para rellenar un número del archivo.
+7. No relaciona dos nombres entre sí (ni «copias» ni «mismo número»): la unidad es **un nombre**.
+8. No infiere totales de un rango ni genera los números intermedios.
+9. No acredita ni «confirma» numeración editorial (I-1).
+10. No muestra nada al coleccionista.
+
+## 11. Invariantes
+
+| Id | Invariante |
+|---|---|
+| I-1 | Ninguna salida expresa «acreditado» o «confirmado» editorialmente |
+| I-2 | `preferida` requiere regla `RS-D*` aprobada y medida; sin ellas, solo `unica` o `indeterminada` |
+| I-3 | `parse_comic_filename` y `observar_numeracion` devuelven lo mismo antes y después de añadir 7b (instantánea, como C-34 de 7a) |
+| I-4 | El `issue_number` del parser actual aparece siempre en la salida (principal, alternativa o descartada con motivo `RS-P*`) |
+| I-5 | Toda cifra del nombre aparece en `lecturas` con su procedencia (R1); la unión de `lecturas` ⊇ expresiones de 7a |
+| I-6 | La resolución es **determinista** y no depende del orden de las expresiones |
+| I-7 | La salida es serializable a JSON sin nombre, carpeta ni ruta |
+
+## 12. Criterios y pruebas (una por criterio; SDD + TDD)
+
+Convención: `tests/test_numeracion_resuelta.py`; ids `C7b-nn`. Cada prueba debe **fallar hoy** por la razón esperada (el módulo no
+existe) y el rojo se acredita en la PR de implementación. Los casos son **sintéticos**.
+
+### 12.1 Requisitos del PO (R1–R9)
+
+| Req. | Id | Prueba | Qué comprueba |
+|---|---|---|---|
+| R1 | C7b-01 | `test_resolucion_conserva_todas_las_expresiones_y_su_procedencia` | `lecturas` ⊇ expresiones de 7a; cada una con literal, `inicio`, `fin`, `origen`, función, estado, regla (I-5) |
+| R1 | C7b-02 | `test_resolucion_incluye_la_hipotesis_del_parser_actual` | con `issue_number != ""` hay una lectura `fuente=parser_actual`, estado hipótesis, `PA-ISSUE` |
+| R1 | C7b-03 | `test_resolucion_hipotesis_del_parser_no_es_verdad_automatica` | la del parser nunca produce `unica` por sí sola sin evidencia de 7a; con solo ella: `solo_parser_actual` |
+| R2 | C7b-04 | `test_resolucion_es_conjunta_y_no_depende_del_orden` | permutar las expresiones de entrada produce la misma resolución (I-6) |
+| R2 | C7b-05 | `test_resolucion_no_elige_numero_con_una_expresion_aislada` | `Vol 02 #12`, `051 - Zorvak #34 (1998)`: el principal sale de la evaluación conjunta |
+| R3 | C7b-06 | `test_resolucion_distingue_las_funciones` | un nombre sintético por función (editorial, volumen, parte, posición, rango, alternativa, propio): cada cifra con su `funcion` |
+| R3 | C7b-07 | `test_resolucion_vol_no_es_numero_editorial_pero_no_se_pierde` | `Zorvak Vol 02`: `indeterminada`; volumen 2 y número 2 (parser) en alternativas (`RS-F1`) |
+| R3 | C7b-08 | `test_resolucion_parte_no_es_numero_editorial` | `Zorvak Parte 1` (`RS-F2`) |
+| R4 | C7b-09 | `test_resolucion_extremo_de_rango_no_es_numero_individual` | `Zorvak #164-169`: sin principal; `rango_sin_extremo_individual` |
+| R4 | C7b-10 | `test_resolucion_rango_con_y_sin_espacios_se_trata_igual` | `Zorvak 164-169`, `Zorvak 164 - 169`, `Zorvak #164 - 169` → **misma** resolución (cierra H-01) |
+| R4 | C7b-11 | `test_resolucion_rango_con_sufijo_final_no_genera_intermedios` | `Zorvak #049-051a` (`RS-S2`) |
+| R4 | C7b-12 | `test_resolucion_ninguna_regla_asciende_un_extremo` | análisis: ninguna `Razon` con `decision=elegida` apunta a una lectura cuyo literal sea extremo de rango |
+| R5 | C7b-13 | `test_resolucion_numero_propio_del_anual_no_es_el_de_la_serie` | `Zorvak #12 Annual 2`: principal 12; propio 2 |
+| R5 | C7b-14 | `test_resolucion_anual_sin_serie_no_inventa_numero` | `Zorvak Annual 2`: propio 2, sin principal, `numero_propio_o_serie` |
+| R5 | C7b-15 | `test_resolucion_especial_con_palabra_intermedia` | `#12 - Especial Olmeque 2` |
+| R5 | C7b-16 | `test_resolucion_palabra_de_tipo_del_titulo_no_activa_numero_propio` | `Special Forces #3` |
+| R6 | C7b-17 | `test_resolucion_cada_candidato_tiene_razon` | cada lectura numérica aparece en `razones` con decisión, regla y motivo del vocabulario cerrado |
+| R6 | C7b-18 | `test_resolucion_razones_citan_regla_existente` | todo `RS-*` citado existe en el catálogo de §6 |
+| R6 | C7b-19 | `test_resolucion_razon_sin_texto_libre` | `Razon` no contiene cadenas del nombre fuera del literal de la lectura |
+| R7 | C7b-20 | `test_resolucion_indeterminada_con_hipotesis_incompatibles` | dos candidatos numéricos distintos sin regla `RS-D*` → `indeterminada` con ambos |
+| R7 | C7b-21 | `test_resolucion_indeterminada_conserva_todas_las_alternativas` | ninguna alternativa se pierde |
+| R7 | C7b-22 | `test_resolucion_preferida_exige_regla_aprobada` | mientras `RS-D*` esté vacío, `resolucion` nunca es `preferida` (I-2) |
+| R8 | C7b-23 | `test_resolucion_no_cambia_parse_comic_filename_ni_observar` | instantánea sobre los 41 casos del corpus BL-INT5 (I-3) |
+| R8 | C7b-24 | `test_resolucion_no_pierde_el_numero_del_parser_actual` | I-4 sobre el corpus y el banco sintético |
+| R8 | C7b-25 | `test_sombra_clasifica_las_clases_de_acuerdo` | clases A/B/C1/C2/C3/D/E calculadas por función pura (la herramienta de sombra no se implementa en esta PR; se prueba la función de clasificación) |
+| R8 | C7b-26 | `test_sombra_salida_solo_agregados` | la salida de la clasificación no contiene nombre, carpeta ni ruta (S-3) |
+| R9 | C7b-27 | `test_adaptador_e4_traduce_funciones_segun_tabla` | §8.1 |
+| R9 | C7b-28 | `test_adaptador_e4_no_pasa_hipotesis_como_entrega_confirmada` | D-7: por defecto `DESCONOCIDA` |
+| R9 | C7b-29 | `test_adaptador_e4_conserva_el_literal_de_sufijos_decimales_y_cero` | E4 los deja `numero_no_canonico` |
+| R9 | C7b-30 | `test_adaptador_e4_rango_es_desconocida` | D-4 |
+| R9 | C7b-31 | `test_e4_no_importa_numeracion_resuelta` | análisis de imports: sin ciclo |
+| R9 | C7b-32 | `test_resolucion_y_adaptador_son_puros_sin_modelo` | sin red, BD, ficheros ni cliente de IA |
+| R9 | C7b-33 | `test_resolucion_sin_sistema_no_se_supone_portada` | número editorial sin palabra de sistema → `desconocido` |
+| R9 | C7b-34 | `test_agregador_incompatible_solo_si_todas_las_lecturas_lo_son` | §8.4 |
+| R9 | C7b-35 | `test_agregador_compatible_si_alguna_lo_es` | §8.4 |
+| R9 | C7b-36 | `test_agregador_principal_solo_no_basta_si_hay_alternativas` | R7 |
+
+### 12.2 Numeraciones alternativas y observación ≠ acreditación
+
+| Id | Prueba | Qué comprueba |
+|---|---|---|
+| C7b-37 | `test_resolucion_doble_numeracion_acumulada_y_portada` | `#03 (acumulado 122)` y `#122`: dos resoluciones; ninguna iguala la otra |
+| C7b-38 | `test_resolucion_mismo_numero_distinta_secundaria_no_son_copias` | `#03 (99)` / `#03 (122)`: ninguna salida relaciona los nombres (`RS-N2`; hereda C-60/C-61) |
+| C7b-39 | `test_resolucion_reinicio_de_etapa_no_deduce_orden` | `#01 (etapa 2)` / `#24 (etapa 1)` |
+| C7b-40 | `test_resolucion_alternativa_es_hipotesis_nunca_hecho` | `sistema` ≠ `desconocido` solo con regla `ALT-*` y estado hipótesis |
+| C7b-41 | `test_resolucion_no_expresa_acreditacion_editorial` | no existe campo ni estado de acreditación (I-1; hereda C-57) |
+| C7b-42 | `test_resolucion_prefijo_sin_otro_numero_no_se_promueve` | `051 - Zorvak` (`RS-F4`) |
+| C7b-43 | `test_resolucion_posicion_no_ocupa_el_numero_editorial` | `051 - Zorvak #34`: 51 sigue siendo posición |
+| C7b-44 | `test_resolucion_decimal_no_se_funde` | `#12.5` ≠ `12` ≠ `13` |
+| C7b-45 | `test_resolucion_sufijo_se_conserva_sin_atribuir_funcion` | `#34B`, `#12 A`, `#12-A` |
+| C7b-46 | `test_resolucion_anio_y_aniversario_protegidos` | `(1998)`, `30 Aniversario` |
+| C7b-47 | `test_resolucion_carpeta_nunca_rellena_el_numero` | P4/A6 |
+| C7b-48 | `test_resolucion_sin_numero_ofrece_tomo_unico_sin_atribuir` | `RS-T1` |
+| C7b-49 | `test_resolucion_serializa_a_json_sin_nombre_ni_carpeta` | I-7 |
+
+### 12.3 Pruebas de los hallazgos de 7a (§6)
+
+Las pruebas `C7b-10` (H-01), `C7b-50` (H-02), `C7b-51` (H-03) y `C7b-52` (H-04) **no corrigen 7a**: comprueban que la **salida de
+7b** no hereda el defecto. Los hallazgos se corrigen, si procede, en **historias propias** (§6).
+
+| Id | Prueba | Hallazgo |
+|---|---|---|
+| C7b-50 | `test_resolucion_cifra_letra_pegada_sin_almohadilla_se_conserva_como_alternativa` | H-02 (`Zorvak 12B`) |
+| C7b-51 | `test_resolucion_anio_argumental_no_se_pierde` | H-03 (`Año 2`) |
+| C7b-52 | `test_resolucion_prefijo_vs_numero_equivalente_sintetico` | H-04 (**solo** cuando exista el equivalente sintético fiel) |
+
+## 13. PENDIENTE DE MEDICIÓN (no se cierra en esta PR)
+
+Retenido por decisión del PO hasta la segunda medición diagnóstica. **Ninguno de estos puntos se infiere de la primera medición.**
+
+| Id | Pendiente | Qué decide | Dónde |
+|---|---|---|---|
+| PM-1 | Reparto de los **520** «solo parser» en C1 (otra función), C2 (cifra sin lectura) y C3 (rango) | si hay reglas de preferencia o basta `indeterminada` con alternativas | §5.3 |
+| PM-2 | Qué fracción de los **43** «distintos» son el mismo número escrito de otra forma y cuántos son lecturas realmente distintas | si `RS-D*` ha de existir | §5.3 |
+| PM-3 | **¿Gana el prefijo de posición al número editorial en algún caso real?** El PO observó que un prefijo de posición «puede ganar» al número editorial. **No se reproduce con un equivalente sintético fiel** (§6, H-04), así que **no se atribuye a ninguna regla** | si hace falta una regla `RS-D1` o es un defecto de 7a | §6, `RS-F3/F4` |
+| PM-4 | Tasa de acierto de `principal` en la muestra adjudicada (S-7), proporción máxima de `indeterminada` (S-8), coste (S-9) | criterios de salida | §9.3 |
+| PM-5 | Umbral de «función confirmada» que E4 admitirá (D-7) | si E4 puede descartar con 7b | §8.3 |
+| PM-6 | Tratamiento de `Año N` argumental (`RS-A1`) y de las 350 «letras sin atribuir» | si se promueven a lectura propia | §6 |
+| PM-7 | Tamaño y semilla de la muestra estratificada; quién adjudica | | §9.2 |
+| PM-8 | Si la sombra S1 se hace sobre la Pi y con qué tanda de autorización | | §9.1 |
+| PM-9 | Prevalencia de dobles numeraciones, rangos con sufijo y posiciones intercaladas (de las evidencias cualitativas 0B) | si merecen regla propia o se quedan en `indeterminada` | §6 |
+
+## 14. Hallazgos de 7a (registrados como historia/hallazgo; **no se corrigen en esta PR**)
+
+Verificados ejecutando `observar_numeracion` y `parse_comic_filename` de `origin/main` (`f8643cf6`) sobre nombres **sintéticos**.
+`numero_escrito` = vista de 7a; «parser» = `issue_number` actual.
+
+| Id | Hallazgo | Caso sintético (reproducido) | 7a | Parser | Causa | Qué viola | Propuesta |
+|---|---|---|---|---|---|---|---|
+| **H-01** | El tratamiento de un rango **depende de los espacios** | `Zorvak 164-169` | rango, sin `numero_escrito` | `''` | `_RE_RANGO_SIN` exige el guion pegado (§3.5 L.16 de 7a) | — (consistente con L.16) | — |
+| | | `Zorvak 164 - 169` | `164` descartado (`cifra-en-titulo`); `numero_escrito` **169** | `164` | con espacios, no es rango (L.16); `numero_suelto` elige «el último» (`numeracion.py:454-473`) | **R4**: un extremo se vuelve número | historia propia (BL-INT7a-fix1): decisión del PO sobre L.16; 7b la **neutraliza** (C7b-10) |
+| | | `Zorvak #164 - 169` | rango (con `#` se admiten espacios) | `164` | L.16 | — | contraste: con `#` es rango |
+| **H-02** | Cifra+letra pegada **sin `#`** se descarta como título | `Zorvak 12B` | `12B` → `cifra-letra-en-titulo` | `12B` | P5/§3.5.14 (diseño: `3D`, `2000AD`) | pérdida de **identificación** respecto al parser | 7b conserva la del parser como alternativa (`PA-ISSUE`) y la marca `solo_parser_actual` |
+| **H-03** | «**Año N**» argumental se descarta | `Zorvak #03 Año 2` | `2` → `cifra-en-titulo` | `3` | no hay regla de «Año N»; `_RE_ANIO` solo reconoce 1900–2099 | información | `RS-A1` (§13, PM-6) |
+| **H-04** | **Prefijo de posición vs número editorial**: no reproducido como defecto | `12 - Zorvak 2` → 12 posición, 2 número; `12 - Zorvak Vol 2` → 12 `candidato` **sin** número editorial (el parser da `2`, que es el volumen) | ver caso | | `POS-CANDIDATO` cuando no hay otro número editorial | ¿el prefijo era el número? **no se sabe** | **no atribuido a regla** (PM-3). Se necesita un equivalente sintético fiel de la observación del PO antes de abrir historia |
+| **H-05** | El parser **contamina `serie`** con la palabra de tipo | `Zorvak Parte 1` → `serie='Zorvak Parte'`; `Zorvak Annual #01` → `serie='Zorvak Annual'`; `Zorvak #12 (1998) Annual 2` → `serie='Zorvak #12 Annual'` | `serie` heredada | idem | defecto del **parser vigente** (7a no lo corrige, §3.5.12) | | **BL-INT7c** (§0.1) |
+| **H-06** | **Vista parcial**: `numero_escrito` es `None` donde hay información | `Zorvak Vol 02`, `Zorvak Parte 1`, `Zorvak Annual #01` | volumen / parte / propio **sin** número editorial | `2`, `1`, `1` | no es defecto: es la separación de funciones | | La resuelve 7b (`RS-F1/F2/R5`) |
+
+## 15. Preguntas abiertas para el PO
+
+| Id | Pregunta | Recomendación | Bloquea |
+|---|---|---|---|
+| Q-1 | **Nombre:** «7b» = resolución semántica; correcciones del parser vigente → «BL-INT7c» (§0.1). ¿Se acepta? | Sí | el nombre del backlog |
+| Q-2 | **D-1:** ¿el sistema de numeración entra en E4 como campo propio (B) o en el `ambito` (A)? | **B**, con enmienda de E4-1 y revisión | E4-3 |
+| Q-3 | **D-2:** ¿se unifica el nombre `entrega`? (E4 = número editorial; 7a = parte de una entrega) | usar `numero_editorial`/`parte` en 7b y en superficie; no tocar E4 ni 7a ya fusionados | no |
+| Q-4 | **D-7:** hasta la medición, el adaptador pasa siempre `DESCONOCIDA` a E4 (E4 no descarta con 7b). ¿Conforme? | Sí (prudencia) | uso de 7b en E4 |
+| Q-5 | **H-01:** ¿es intencionado que `164 - 169` (con espacios, sin `#`) no sea rango (L.16)? Si no, ¿se abre BL-INT7a-fix1? | Revisar L.16: con dos cifras de ≤ 4 dígitos separadas por ` - ` el riesgo de «no ser rango» es mayor que el de serlo | corpus |
+| Q-6 | **R8:** ¿se autoriza la fase S1 (Pi, solo lectura, agregados) tras el cierre de la segunda medición? | por tanda, como hasta ahora | sombra |
+| Q-7 | **Adjudicación** de la muestra: ¿humana, simulada con subagentes (deuda visible) o mixta? | mixta: subagentes para escala, humana para el 10 % | S-7 |
+| Q-8 | **`tomo_unico`** como alternativa sin atribuir para archivos sin número (idea de Kapowarr, convertida en hipótesis): ¿se admite? | Sí, como alternativa sin atribuir; **nunca** como `principal` | no |
+| Q-9 | **Orden de historias:** 7b-1 módulo puro y corpus → 7b-2 sombra S0/S1 → 7b-3 decisión de consumo (matcher/E4). ¿Conforme? | Sí | plan |
+| Q-10 | **Glosario:** «posición de lectura» y los nombres de sistemas de numeración no están en CLAUDE.md §14 | añadirlos antes de cualquier pantalla | superficie |
+
+## 16. Plan y definición de hecho
+
+**Fases** (SDD + TDD; una PR por historia):
+
+1. **7b-0 (esta PR):** especificación en borrador. Diseño avanzable; **cierre retenido** (§13).
+2. **7b-1:** `test:` en rojo (C7b-01…52) → `core/numeracion_resuelta.py` mínimo → `refactor:`. Sin conectar a nada.
+3. **7b-2:** herramienta de **sombra** S0 (banco sintético) y, con autorización, S1 (agregados). Salida: informe con S-1…S-10.
+4. **7b-3:** decisión del PO sobre el consumo (matcher/E4) y su especificación.
+
+**Definición de hecho de 7b-0:** esta especificación fusionada tras revisión del PO **con** §13 resuelto por la segunda medición y las
+preguntas de §15 respondidas. **7b-1** estará hecha cuando C7b-01…52 estén en verde, el rojo previo acreditado en la PR, I-3 comprobada
+y `docs/BACKLOG.md` con la nota «cómo se cerró» (CLAUDE.md §9).
+
+## 17. Riesgos y límites
+
+- **Sobrediseño:** 7b añade una capa; si la medición muestra que casi todo es clase A, la capa es pequeña y su valor es la
+  **explicación** (R6), no el cambio de número. Por eso la prioridad del PO es información sin perder identificación.
+- **«Indeterminada» demasiado frecuente** vuelve inútil la salida: S-8 lo acota (pendiente).
+- **Coincidir no es acreditar:** el parser actual y 7a no son observadores independientes (7a llama al parser para `serie`; ambos leen la
+  misma cadena). `RS-C1` lo dice y I-1 lo protege.
+- **Reglas de desempate sin datos son apuestas:** por eso están **vacías** hasta §13 (I-2).
+- Las cifras de 7a son las que aportó el PO; no se han reproducido aquí (sin acceso a la biblioteca). Los casos de §14 son **sintéticos**
+  y se ejecutaron en `origin/main` `f8643cf6`.
+- No cierra ni sustituye decisión alguna del PO ni autoriza ejecutar nada en la Pi.
