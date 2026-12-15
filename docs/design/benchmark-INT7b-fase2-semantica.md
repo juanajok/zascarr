@@ -1,6 +1,7 @@
 # BL-INT7b: Fase 2 semántica del benchmark — qué representa cada número, con qué evidencia y qué incertidumbre queda (2026-12-15)
 
-> **Estado: PROPUESTA documental para decisión del PO** (CLAUDE.md §13: la ficha es insumo, no aprobación). Sin código de producción,
+> **Estado: recomendación técnica APROBADA por el PO (2026-12-15):** adaptar el modelo de Rebulk y construir el componente mínimo propio; **ninguna dependencia nueva en esta fase** (§10 bis). El presupuesto de §8 es **provisional**; la medición definitiva será en una Pi 4 real.
+> Documento de propuesta y evidencia (CLAUDE.md §13: la ficha es insumo). Sin código de producción,
 > sin dependencias, sin tocar la especificación de 7b (`especificacion-BL-INT7b.md`, PR 1547, rama `claude/spec-bl-int7b-8ec1af`,
 > `9298c686`): las consecuencias para esa especificación están en §12 para que su autor las incorpore.
 > **Complementa, no repite:** [`benchmark-parsers-nombres-BL-INT7.md`](benchmark-parsers-nombres-BL-INT7.md) (matriz de capacidades, §3 bis.2
@@ -20,12 +21,13 @@
 2. **Lo que falta no es léxico ni de motor: es política de resolución, y la ventaja diferencial está donde nadie compite.** Numeraciones
    simultáneas (familia h): 7a 7/7, **todas las demás 0/7**. Prefijos de lectura (e): ninguna otra referencia separa el prefijo. Varios números sueltos
    (j): **ninguna** conserva las alternativas sin imponer un ganador (§3). Es lo que 7b debe construir.
-3. **Rebulk** (motor de GuessIt) **puede alojar** las reglas (un prototipo propio de 106 líneas acierta 89/95 y 32/34 en el contraste) pero
+3. **Aviso (PO):** los 89/95 del prototipo y los 32/34 del contraste **justifican explorar ese modelo; no acreditan el rendimiento semántico de nuestra implementación**.
+4. **Rebulk** (motor de GuessIt) **puede alojar** las reglas (un prototipo propio de 106 líneas acierta 89/95 y 32/34 en el contraste) pero
    **no se recomienda adoptarlo como dependencia**: su comportamiento por defecto **elimina** al perdedor de un conflicto sin dejar rastro (justo lo
-   que R7 prohíbe), la conservación y los motivos de descarte los pone el código propio, tiene un único mantenedor, su coste medido (231–366 µs por nombre,
-   6 MiB al importar) **excede el presupuesto absoluto propuesto** (§8) y no sustituye ninguna regla. Recomendación: **adaptar su modelo** (coincidencia con
+   que R7 prohíbe), la conservación y los motivos de descarte los pone el código propio, tiene un único mantenedor, su coste medido (231–366 µs por nombre;
+   ≈ 6 MiB es el coste **de importación**, no por nombre) **excede el presupuesto absoluto propuesto** (§8) y no sustituye ninguna regla. Recomendación: **adaptar su modelo** (coincidencia con
    intervalo, etiquetas de procedencia, reglas con prioridad, solver enchufable) a una estructura propia mínima (§7, §10). La decisión es del PO.
-4. **Lo que este banco no puede decir** (§11): el acierto real sobre la biblioteca depende de la hoja de revisión del PO, aún sin responder. Mide **capacidad**, no acierto.
+5. **Lo que este banco no puede decir** (§11): el acierto real sobre la biblioteca depende de la hoja de revisión del PO, aún sin responder. Mide **capacidad**, no acierto.
    Además, **el prototipo de Rebulk lo escribió quien conocía el banco**: su 89/95 es un techo de capacidad, no una predicción (§2.3).
 
 ## 1. Qué se ejecutó y cómo
@@ -65,7 +67,7 @@ Kapowarr `2cff7444…d0be`, Mylar3 `f2d2bdac…09c0`, Rebulk `b5c42e2b…01d5` (
 - **Corpus de regresión** (`tests/corpus/parser-v1.json`): 41 casos, 25 con `correcto.parseo.numero` (solo se puntúa el número: §5).
 - **Casos «PO»** (se informan aparte y no cuentan en los totales): aquellos cuyo esperado depende de una decisión pendiente (`Tomo N` como número, `38b`/`22.1` sin `#`, `Zorvak.02`,
   `Año N #25 - Anual`, y **«N de M»**: el corpus espera `numero=N`, mientras el borrador de 7b (`RS-F2`) lo trata como **parte** sin número editorial → **contradicción entre
-  dos decisiones ya fijadas; se expone y no se resuelve**).
+  dos decisiones ya fijadas**). **Resuelta por el PO (2026-12-15):** se mantienen las expectativas del corpus (C-004, C-009, C-012) y `RS-F2` se divide en reglas por marcador (lo edita la sesión de la spec 7b; aquí no se reescribe). Con esa expectativa (`numero=N`), los dos casos de «N de M» del banco dan: prototipo C/C; 7a y ComicTagger P/P; comicfn2dict P/I; parser actual, Kapowarr y Mylar3 I/I; **no se han sumado a los totales** de §3, que no se rehacen.
 
 ### 2.2 Puntuación
 
@@ -192,26 +194,30 @@ Pregunta del PO: ¿**adoptar**, **adaptar su modelo** o **implementar solo lo qu
 | **Mantenimiento** | v6.0.4 (2026-12-07); 361 commits, **95 en los últimos seis meses**; **un solo autor** (≈ 336 de 361: `Toilal` y `Rémi Alvergnat` son la misma persona; el resto, bots) | Activo pero **factor autobús 1** |
 | **Qué haría falta para adoptarlo** | Un adaptador 7a → `Match` (inyección), reglas `RS-*` como `Rule`, un solver «conservar» global, etiquetas de motivo y su traducción a `Razon`; mantener el contrato de salida independiente del motor | Trabajo **del mismo orden** que implementar la tabla de reglas propia, más la dependencia |
 
-**Veredicto técnico (a decidir por el PO):** *adoptar el paquete*: **no** recomendable hoy (comportamiento por defecto opuesto a R7, coste fuera de presupuesto, un solo mantenedor, sin ahorro de reglas).
+**Argumento decisivo (PO):** para conservar las interpretaciones descartadas habría que **desactivar su resolución predeterminada de conflictos** y aportar nuestras propias reglas.
+
+**Veredicto técnico (aprobado por el PO el 2026-12-15):** *adoptar el paquete*: **no** (decidido) (comportamiento por defecto opuesto a R7, coste fuera de presupuesto, un solo mantenedor, sin ahorro de reglas).
 *Adaptar su modelo*: **sí** — coincidencia con intervalo + etiquetas de procedencia + reglas con prioridad explícita + solver enchufable que por defecto **conserva**. *Implementar solo lo mínimo*: ≈ una dataclass `Lectura`, una tabla ordenada de reglas `RS-*` sobre lecturas que
 ya traen `inicio/fin` (7a las trae), y una comprobación de solape (la que 7a ya hace con `reclamado`). Es reversible: **el contrato de salida de 7b no depende del motor** (spec §1.1).
 Disparadores para reabrirlo: (1) más de ≈ 25 reglas que interactúen o necesidad de reordenarlas declarativamente (**umbral provisional**, sin medir); (2) una variante integrada que mida **≤ 150 µs en la Pi**; (3) un segundo mantenedor.
 
 ## 8. Presupuesto absoluto de rendimiento y memoria (propuesta; decide el PO)
 
-Sustituye el criterio relativo «no peor que 2×» del §4.4. **Pi 4: NOT RUN**; se supone un factor 5× entre el x86 de medición y una Pi 4 (cifra de la ficha del lexer: 3–5×, tomada por el extremo conservador); **supuesto, no medido**.
+Sustituye el criterio relativo «no peor que 2×» del §4.4. **Provisional; medición definitiva en Pi 4 real (aquí NOT RUN).** **No se aplica ningún factor de conversión x86→Pi:** la versión anterior de esta ficha suponía 5× y el PO la corrigió: la medición real de 7a en la Pi 4 fue ≈ **182 µs/nombre (con carpeta)** frente a ≈ 165 µs en este banco x86 (condiciones no idénticas), cifras que **no respaldan** ese factor.
 
-Medido en x86 (174 nombres; media por nombre): parser actual **63 µs**; 7a **165 µs**; ambos **236 µs** (6004 nombres ≈ 1,4 s x86). Pico `tracemalloc` de los dos juntos ≈ 0,3 MiB para los 174.
+Medido en x86 (174 nombres; media por nombre): parser actual **63 µs**; 7a **165 µs**; ambos **236 µs** (6004 nombres ≈ 1,4 s). Pico `tracemalloc` de los dos juntos ≈ 0,3 MiB para los 174.
 
-| Magnitud | Presupuesto propuesto | Equivale en Pi 4 (×5, supuesto) | Justificación |
-|---|---|---|---|
-| Tiempo **añadido por 7b** por nombre, sobre lecturas ya observadas | **≤ 150 µs** (x86) | ≈ 0,75 ms | Mantiene la cadena `parser + 7a + 7b` **≤ 400 µs** (el 7a actual ya cuesta 165): una pasada de 6004 nombres (modo sombra, spec 9) **≤ 2,4 s** x86, **≈ 12 s** Pi, una fracción de un ciclo del importador; una petición de un solo archivo sigue en el orden de 2 ms |
-| Tiempo de la **cadena completa** por nombre | **≤ 400 µs** (x86) | ≈ 2 ms | idem |
-| **Memoria residente añadida** por 7b (incluida la importación) | **≤ 8 MiB** | ≈ 8 MiB | ≈ 1,6 % del límite de 512 MiB del contenedor (CLAUDE.md §1), compartido con otros procesos de la Pi; el sombra no debe crecer con el nº de nombres (se procesa por lotes) |
-| Pico transitorio por nombre | **≤ 1 MiB** | ≈ 1 MiB | evita fragmentación en una Pi con memoria compartida |
-| Dependencias de producción nuevas | **0** (o una pura-Python sin dependencias propias, justificada) | — | CLAUDE.md §2 |
+| Magnitud | Presupuesto provisional | Justificación |
+|---|---|---|
+| Tiempo **añadido por 7b** por nombre, sobre lecturas ya observadas | **≤ 150 µs** (x86) | Mantiene la cadena `parser + 7a + 7b` **≤ 400 µs** (7a ya cuesta 165); una pasada de 6004 nombres (modo sombra, spec 9) quedaría ≤ 2,4 s en x86 |
+| Tiempo de la **cadena completa** por nombre | **≤ 400 µs** (x86) | idem |
+| **Memoria residente añadida** por 7b (incluida la importación) | **≤ 8 MiB** | ≈ 1,6 % del límite de 512 MiB del contenedor (CLAUDE.md §1), compartido con otros procesos de la Pi |
+| Memoria **transitoria** por nombre | **≤ 1 MiB** | evita fragmentación en una Pi con memoria compartida |
+| Dependencias de producción nuevas | **0** en esta fase | decisión del PO; CLAUDE.md §2 |
 
-**Aplicado a las opciones:** Rebulk (prototipo completo 366 µs, solo-reglas inyectadas 231 µs, 6 MiB de import) **no cumple el tiempo** ni deja margen de memoria;
+Las cifras de Pi (tiempo y memoria) se fijan midiendo en Pi 4 real, con autorización aparte.
+
+**Aplicado a las opciones:** Rebulk (prototipo completo 366 µs, solo-reglas inyectadas 231 µs, ≈ 6 MiB **de importación**) **no cumple el tiempo** ni deja margen de memoria;
 una tabla de reglas en Python puro sobre lecturas ya observadas **debe medirse al implementarse** (no se midió aquí: NOT RUN). 7a (165 µs) ya cuesta por sí sola más que lo que se concede a 7b: es el motivo por el que la resolución **no debe volver a trocear el nombre**.
 
 ## 9. Criterio de adopción de componentes (§4.4, aplicado)
@@ -243,6 +249,20 @@ Provisional del §4.4: (a) ≥ 3 casos adicionales correctos en una dimensión f
 | 9 | Hipótesis del parser actual | **Adoptar lo propio** como lectura de origen `parser_actual` | 21/25 en el corpus; 12 falsas extracciones: por eso es **hipótesis** |
 | 10 | Referencias externas (ComicTagger, comicfn2dict, Kapowarr, Mylar3, Kavita) | **Descartar** como componente de 7b; **ComicTagger como testigo de pruebas** y f2d idem | §9; Kavita **NOT RUN** |
 
+## 10 bis. Decisión del PO por referencia (2026-12-15)
+
+| Referencia | Decisión | Qué se adapta (idea, no código) |
+|---|---|---|
+| **Rebulk** | **Adaptar** | representación de coincidencias, intervalos, relaciones y reglas de conflicto; sin la dependencia |
+| **GuessIt** | **Adaptar** | resolución contextual de interpretaciones competidoras |
+| **Kapowarr** | **Adaptar** | detección de solapamientos, rangos y exclusiones |
+| **Mylar3** | **Adaptar** | tratamiento contextual de prefijos y marcadores de volumen |
+| **ComicTagger** | **Aprovechar** | reconocimiento de formatos y expresiones «N de M» (sin incorporar su lexer, §0 del benchmark del lexer) |
+| **comicfn2dict** | **Mantener el principio** | trazabilidad hasta el texto original |
+| **Kavita** | **Referencia documental** | pendiente de evaluación ejecutable (**NOT RUN**) |
+
+Esto matiza el «descartar» de la fila 10 de §10: se descarta como **dependencia o componente ejecutable**, no como fuente de ideas. Las ideas se reimplementan con pruebas propias (§11).
+
 ## 11. Riesgos legales
 
 - **Rebulk (MIT):** sin barrera; si se adoptara como dependencia habría que listar su aviso. **No se copia código** (solo se estudió; el prototipo es propio y vive fuera del repo).
@@ -254,7 +274,7 @@ Provisional del §4.4: (a) ≥ 3 casos adicionales correctos en una dimensión f
 
 **No decidible aquí (depende de la hoja de revisión del PO, aún sin responder):**
 1. **El acierto real** de cualquier combinación sobre la biblioteca: este banco mide **capacidad** con esperados escritos por especificación, no la prevalencia ni el acierto en 6004 archivos.
-2. Los casos «PO»: **«N de M»** (corpus: número; 7b `RS-F2`: parte), `Tomo N`, `38b`/`22.1` sin `#` (H-02), `Zorvak.02`, `Año N #25 - Anual` (PM-6).
+2. Los casos «PO» aún abiertos: `Tomo N`, `38b`/`22.1` sin `#` (H-02), `Zorvak.02`, `Año N #25 - Anual` (PM-6).
 3. Qué `RS-D*` aprobar para (j) y (e) (¿gana el prefijo? ¿el último? ¿ninguno?): el banco muestra que **ninguna referencia** responde, no cuál es la correcta.
 4. El factor real Pi/x86 y el presupuesto definitivo.
 
@@ -265,7 +285,7 @@ Otros límites: el prototipo de Rebulk está **ajustado al banco** (§2.3); los 
 **Consecuencias sugeridas para `especificacion-BL-INT7b.md` (para su autor; esta ficha no la toca):**
 - §1.1: decisión del motor = **«adaptar el modelo, implementar lo mínimo propio»** (a confirmar por el PO), con los disparadores del §7 y el presupuesto de §8; sin dependencia nueva.
 - Añadir como lagunas de 7a (hallazgos nuevos, para BL-INT7a, **no** de 7b): `v2` sin «Vol» se descarta; `Special #N` / `Anual 2008 #N` no emiten tipo; `N- ` sin espacio no es prefijo; `164 al 169` y `164 - 169` violan R4 (H-01 ampliado); `Vol 02 12a` pierde `12a` (H-02).
-- Resolver la contradicción «N de M»: número (corpus) frente a parte (`RS-F2`) antes de congelar los casos `C7b-08`.
+- «N de M»: **resuelto por el PO** (corpus manda; `RS-F2` dividida por marcador); incorporarlo al congelar `C7b-08`.
 - Criterio S-9: sustituir «no peor que 2×» por las magnitudes de §8.
 
 ## 13. Reproducción
