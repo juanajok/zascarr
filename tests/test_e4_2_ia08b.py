@@ -56,6 +56,7 @@ async def test_el_tope_corta_antes_de_enviar_y_guarda_lo_recibido(tmp_path, monk
     async def volumen(vid):
         await peticiones._enviar(None, "GET", "https://x.example/v", fuente="comic_vine")
         await peticiones._enviar(None, "GET", "https://x.example/i", fuente="comic_vine")
+        await peticiones._enviar(None, "GET", "https://x.example/reintento", fuente="comic_vine")   # un reintento no previsto
         return {"id": vid}
 
     async def coleccion(slug):
@@ -63,7 +64,7 @@ async def test_el_tope_corta_antes_de_enviar_y_guarda_lo_recibido(tmp_path, monk
         return {"slug": slug}
 
     salida = tmp_path / "e42"
-    codigo = await e4.ejecutar({"comic_vine": [1, 2, 3], "tebeosfera": ["a"]}, salida, tope=5,
+    codigo = await e4.ejecutar({"comic_vine": [1, 2], "tebeosfera": ["a"]}, salida, tope=5,
                                volumen=volumen, coleccion=coleccion)
     assert codigo == e4.CODIGO_TOPE and len(enviados) == 5
     datos = json.loads((salida / "e4-2.json").read_text(encoding="utf-8"))
