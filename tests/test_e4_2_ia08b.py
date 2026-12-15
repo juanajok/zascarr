@@ -131,3 +131,68 @@ def test_el_ejecutor_no_llama_al_modelo_ni_usa_el_mensaje_del_agente():
     texto = RUTA.read_text(encoding="utf-8")
     for prohibido in ("construir_mensaje", "llamar_con_reserva", "llamar(", "proveedor"):
         assert prohibido not in texto
+
+
+def test_el_tope_maximo_es_30_en_ejecutar_y_en_main(tmp_path):                      # SecOps C2
+    grande = {"comic_vine": list(range(1, 101))}
+    with pytest.raises(ValueError, match="30"):
+        e4.comprobar_plan(grande, tope=500)
+    objetivos = tmp_path / "o.json"
+    objetivos.write_text(json.dumps({"comic_vine": [1]}), encoding="utf-8")
+    assert e4.main(["--objetivos", str(objetivos), "--salida", str(tmp_path / "s"), "--tope", "500"]) == e4.CODIGO_SIN_ACCION
+
+
+@pytest.mark.asyncio
+async def test_una_fuente_apagada_en_ajustes_para_sin_enviar_nada(tmp_path):         # SecOps C1 (ADR 0013)
+    llamadas = []
+
+    async def volumen(vid):
+        llamadas.append(vid)
+        return {}
+
+    async def coleccion(slug):
+        llamadas.append(slug)
+        return {}
+
+    codigo = await e4.ejecutar({"comic_vine": [1], "tebeosfera": ["a"]}, tmp_path / "e42", tope=30, volumen=volumen,
+                               coleccion=coleccion, activas={"comic_vine": True, "tebeosfera": False})
+    assert codigo == e4.CODIGO_SIN_ACCION and llamadas == [] and not (tmp_path / "e42").exists()
+
+
+@pytest.mark.parametrize("slug", ["batman_01.pdf", "superman_01.cb7", "x.epub", "batman.cbz\n", "a.cbr", "a.cbt", "a.zip", "a b", "A"])
+def test_los_slugs_con_extension_de_tebeo_o_saltos_de_linea_se_rechazan(slug):      # SecOps C3
+    with pytest.raises(ValueError):
+        e4.validar_objetivos({"tebeosfera": [slug]})
+
+
+def test_los_objetivos_duplicados_se_rechazan():
+    with pytest.raises(ValueError):
+        e4.validar_objetivos({"comic_vine": [1, 1]})
+    with pytest.raises(ValueError):
+        e4.validar_objetivos({"tebeosfera": ["a", "a"]})
+
+
+@pytest.mark.asyncio
+async def test_no_se_reutiliza_una_carpeta_de_salida_existente(tmp_path):            # SecOps C4
+    (tmp_path / "e42").mkdir(mode=0o755)
+
+    async def nada(x):
+        return {}
+
+    with pytest.raises(FileExistsError):
+        await e4.ejecutar({"comic_vine": [1]}, tmp_path / "e42", tope=30, volumen=nada, coleccion=nada)
+    assert stat.S_IMODE((tmp_path / "e42").stat().st_mode) == 0o755
+
+
+@pytest.mark.asyncio
+async def test_una_ficha_ausente_no_se_anota_como_ok(tmp_path):                     # SecOps C5
+    async def volumen(vid):
+        return {"volumen": None, "lista_total": None, "lista_numeros": []}
+
+    async def coleccion(slug):
+        return {"coleccion": None}
+
+    salida = tmp_path / "e42"
+    await e4.ejecutar({"comic_vine": [1], "tebeosfera": ["a"]}, salida, tope=30, volumen=volumen, coleccion=coleccion)
+    estados = [o["estado"] for o in json.loads((salida / "e4-2.json").read_text(encoding="utf-8"))["objetivos"]]
+    assert estados == ["sin_datos", "sin_datos"]
