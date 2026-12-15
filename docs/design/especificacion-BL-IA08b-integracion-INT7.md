@@ -1,0 +1,120 @@
+# Especificación — integración BL-INT7 → comprobador de E4 (BL-IA08b)
+
+> **Estado: PROPUESTA para revisión del PO (2026-12-15).** Solo documento: sin código, sin pruebas, sin llamadas al modelo, sin consultas externas, sin tocar producción.
+> Autorizada por el PO el 2026-12-15 (prioridad 1), **coordinada con BL-INT7b**. **El validador NO se activa en producción.**
+> Orden SDD (CLAUDE.md §9): `spec:` (esta) → `test:` en rojo → implementación mínima → `refactor:`; nada se programa hasta la aprobación.
+> Parte de: [`especificacion-BL-INT7.md`](especificacion-BL-INT7.md) (7a, ya en `main`: `core/numeracion.py`) y §14 (enmienda I: una observación sintáctica
+> no acredita numeración editorial); de [`especificacion-BL-IA08b.md`](especificacion-BL-IA08b.md) §10–§11.1 (`core/compatibilidad_numerica.py`, E4-1).
+
+## 1. Qué debe garantizar (las cinco condiciones del PO)
+
+1. **Solo una entrega editorial suficientemente acreditada** puede provocar una incompatibilidad.
+2. **Una posición de lectura, un año, un volumen, un aniversario o una numeración secundaria ambigua nunca descartan** una edición.
+3. **Una cantidad declarada nunca se convierte en un rango.**
+4. Se conserva la **trazabilidad** de la evidencia y de la regla aplicada.
+5. El comprobador es **reutilizable** por el matcher determinista y por el agente de IA.
+
+## 2. Dos entradas, un solo comprobador
+
+| Entrada | Procede de | Qué aporta |
+|---|---|---|
+| **El número del archivo** | `observar_numeracion(nombre)` (BL-INT7 7a): tupla de `Expresion` con función candidata, estado y regla | Qué cifras hay, **no** qué significan |
+| **La numeración de la fuente** | Ficha / detalle (`Evidencia`, E4-1) | Qué sabe la fuente de la edición candidata |
+
+El comprobador de E4-1 no cambia de nombre ni de lugar: se **añade un adaptador puro** entre ambos, `core/numeracion_a_comprobador.py` (sin red, BD ni disco; solo dataclasses, enums y `re`).
+
+## 3. Acreditación de la entrega (condición 1)
+
+La salida de 7a es **observación sintáctica**: dice qué está escrito, no que sea el número editorial (§14). Por eso el adaptador **no produce `entrega` por defecto**.
+`FuncionNumero.ENTREGA` solo sale si la persona o la evidencia acreditan la función, con un valor de **`Acreditacion`** (vocabulario cerrado):
+
+| Valor | Cuándo | Estado |
+|---|---|---|
+| `ninguna` | solo observación sintáctica (el caso general) | **por defecto; nunca basta** |
+| `confirmada_por_persona` | la persona asignó o confirmó el vínculo de ese archivo con un número del catálogo | disponible |
+| `clase_adjudicada_0b` | el patrón de nombre pertenece a una clase que el PO adjudicó como entrega editorial en la validación 0B | **lista vacía hasta que 0B lo adjudique** |
+
+Con `ninguna`, toda cifra sale como `FuncionNumero.DESCONOCIDA` y el comprobador devuelve `indeterminada` (`funcion_no_confirmada`). **Es la regla R0 de seguridad.**
+
+## 4. Qué nunca alimenta una incompatibilidad (condición 2)
+
+Aunque la acreditación sea suficiente, el adaptador solo emite `entrega` para **una** cifra. Cualquiera de estas circunstancias la convierte en no-entrega (el comprobador da `indeterminada`):
+
+| Expresión de 7a (`funcion_candidata`) | Función que recibe el comprobador |
+|---|---|
+| `posicion_lectura` (hipótesis o sin atribuir) | `posicion_lectura` |
+| `anio` | `anio` |
+| `volumen` | `volumen` |
+| `numero_propio` de un anual o especial | `parte_titulo` (no es de la serie) |
+| `entrega` («1 de 2», «Parte 2») | `parte_titulo` |
+| `rango` | no se emite número (rango → `numero_no_canonico`) |
+| `numeraciones_secundarias`, `numeracion_editorial_alternativa` | no se emite número; **su presencia anula `entrega`** del mismo nombre (ambigüedad: R2) |
+| `descartado` (resolución, páginas, aniversario…) | no se emite |
+| `sufijo` con función `sin_atribuir` | el número con sufijo no es canónico: `indeterminada` |
+
+**R2:** si el nombre trae una numeración secundaria, **ninguna** cifra del nombre es `entrega` (no se sabe cuál es la de portada, la acumulada o la de etapa).
+**Aniversarios y fechas:** nunca son número (7a ya los descarta con motivo).
+
+## 5. Sistema de numeración (enmienda J, §14 de BL-INT7)
+
+Acumulada y portada pueden representar **las mismas publicaciones con valores distintos**. `Evidencia` gana un campo **`sistema`** (`portada`, `acumulada`, `de_etapa`, `desconocido`; por defecto `desconocido`) y `comprobar` recibe el `sistema` del número del archivo.
+
+- Un **descarte** o una **confirmación por presencia** exige `sistema` conocido e **igual** en el archivo y en la evidencia. Si no, `indeterminada`, fundamento nuevo **`sistema_no_identificado`** (si alguno es `desconocido`) o diagnóstico `evidencia_de_otro_sistema:<n>` (si ambos son conocidos y distintos).
+- El sistema del archivo sale de `numeracion_editorial_alternativa` (candidata, sin atribuir): **mientras sea candidata, el sistema es `desconocido`**. Solo `confirmada_por_persona` puede fijarlo.
+- Las fuentes se etiquetan con su sistema: Comic Vine, Tebeosfera y GCD → `portada` **solo** cuando el inventario E4-2 lo acredite; hasta entonces, `desconocido` (y por tanto sin descarte).
+
+## 6. Cantidad y rangos (condición 3)
+
+El constructor de evidencias desde una ficha (`evidencias_de_ficha`) es la **única** puerta, y se fija:
+
+- `numeros_declarados` → **solo** `TipoEvidencia.CANTIDAD`. **Nunca** `EXTREMOS`, `PARCIAL` ni `EXHAUSTIVA`; no se deriva «1 a N».
+- Lista de números de la fuente (p. ej. `issue_descriptors` de GCD) → `PARCIAL` (nunca `EXHAUSTIVA` sin declaración de la fuente).
+- `primero`/`ultimo` de la fuente → `EXTREMOS` con `limites_editoriales=False` (observados), salvo que el piloto E4-2 acredite su fiabilidad para esa fuente (decisión del PO).
+
+## 7. Trazabilidad (condición 4)
+
+`Resultado` (E4-1) gana dos campos y se sigue serializando a JSON **sin rutas ni nombres**:
+
+- `regla`: id de la regla del comprobador que decidió (`E4-R0` acreditación, `E4-R1` exhaustiva, `E4-R2` secundarias, `E4-R3` presencia, `E4-R4` límites, `E4-R5` sistema, `E4-R6` contradicción, `E4-R9` sin evidencia).
+- `origen_archivo`: `(regla_int7, inicio, fin)` de la `Expresion` usada (posiciones y regla de BL-INT7, **sin el texto del nombre**) o `None`.
+
+El fundamento y las fuentes ya existían (E4-1); con esto, de un veredicto se llega a la expresión del nombre y a la evidencia de la fuente.
+
+## 8. Reutilización (condición 5)
+
+Una sola función pública, `veredicto_para_archivo(nombre, evidencias, *, ambito, acreditacion=Acreditacion.NINGUNA) -> Resultado | None`, usada **sin cambios** por:
+- **el matcher**, que podrá usarla como evidencia adicional (nunca como descarte único; fuera de esta especificación);
+- **el agente**, que solo recibe el **veredicto** (valores de vocabulario cerrado; sin listas, rutas ni carpeta), sujeto a la **enmienda del ADR 0032** (§10) y al dictamen de SecOps.
+
+## 9. Lo que NO hace esta especificación
+
+Activar el validador, tocar el matcher, el agente o el prompt, cambiar `parse_comic_filename`, cambiar 7a o 7b, hacer consultas externas o llamadas al modelo. **El validador queda apagado**: cuando se especifique (E4-3c), irá detrás de un ajuste de producción en `false`.
+
+## 10. Coordinación con BL-INT7b y con la enmienda del ADR 0032
+
+- **De BL-INT7b se necesita (no bloquea la integración):** que `numeracion_editorial_alternativa` y los sufijos mantengan `sin_atribuir`; que cualquier nueva función quede en el vocabulario de §4; que 0B publique la lista de clases adjudicadas (`clase_adjudicada_0b`).
+- **De la enmienda del ADR 0032** ([borrador](borrador-enmienda-adr-0032-numeracion.md)): el agente solo recibirá `compatibilidad` + `fundamento` + `cobertura_completa` + `funcion` del número, y extremos únicamente si están acreditados. Esta especificación **no** cambia lo que sale al proveedor.
+
+## 11. Pruebas (una por criterio; pendientes de aprobación)
+
+| ID | Prueba | Qué fija |
+|---|---|---|
+| I1 | `test_sin_acreditacion_nada_es_entrega` | R0: observación sintáctica sola → `indeterminada` |
+| I2 | `test_confirmada_por_persona_permite_entrega` | única vía hoy hacia `incompatible` |
+| I3 | `test_clase_0b_vacia_no_acredita` | la lista de clases adjudicadas empieza vacía |
+| I4 | `test_posicion_lectura_nunca_descarta` | también con acreditación |
+| I5 | `test_anio_volumen_aniversario_nunca_descartan` | tabla de §4 |
+| I6 | `test_numero_propio_de_anual_no_es_entrega_de_la_serie` | §4 |
+| I7 | `test_rango_y_sufijo_dan_indeterminada` | §4 |
+| I8 | `test_secundaria_anula_la_entrega_del_nombre` | R2 |
+| I9 | `test_sistema_desconocido_no_descarta` y `test_sistema_distinto_no_descarta` | §5 |
+| I10 | `test_cantidad_nunca_se_convierte_en_rango` | §6, también con `numeros_declarados` igual a 12, 1 o 999999 |
+| I11 | `test_lista_de_gcd_es_parcial_nunca_exhaustiva` | §6 |
+| I12 | `test_extremos_observados_no_descartan` | §6 |
+| I13 | `test_resultado_serializa_sin_rutas_ni_nombres_y_con_traza` | §7 |
+| I14 | `test_matcher_y_agente_usan_la_misma_funcion` | §8 |
+| I15 | `test_adaptador_puro` | solo `dataclasses`, `enum`, `re`, `collections` y los módulos de `core/` |
+
+## 12. Fases
+
+E4-3a adaptador y pruebas (puro, sin conectar); E4-3b veredicto en el mensaje del agente (tras la enmienda del ADR 0032 y SecOps); E4-3c validador (apagado por defecto, con su especificación). Cada una, con su autorización.
