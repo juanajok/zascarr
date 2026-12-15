@@ -196,3 +196,50 @@ async def test_una_ficha_ausente_no_se_anota_como_ok(tmp_path):                 
     await e4.ejecutar({"comic_vine": [1], "tebeosfera": ["a"]}, salida, tope=30, volumen=volumen, coleccion=coleccion)
     estados = [o["estado"] for o in json.loads((salida / "e4-2.json").read_text(encoding="utf-8"))["objetivos"]]
     assert estados == ["sin_datos", "sin_datos"]
+
+
+@pytest.mark.asyncio
+async def test_los_saltos_de_comic_vine_se_cuentan_con_su_nombre_real(tmp_path, monkeypatch):   # SecOps O1
+    from zascarr.utils import peticiones
+
+    async def falso(cliente, metodo, url, *, fuente="", **kw):
+        return httpx.Response(200, content=b"{}", request=httpx.Request("GET", "https://x.example"))
+
+    monkeypatch.setattr(peticiones, "_enviar", falso)
+
+    async def volumen(vid):
+        await peticiones._enviar(None, "GET", "u", fuente="comicvine")
+        await peticiones._enviar(None, "GET", "u", fuente="comicvine")
+        return {"volumen": {"cantidad": 3}}
+
+    async def coleccion(slug):
+        await peticiones._enviar(None, "GET", "u", fuente="tebeosfera")
+        return {"coleccion": {"numeracion_inicio": 1}}
+
+    salida = tmp_path / "e42"
+    await e4.ejecutar({"comic_vine": [1], "tebeosfera": ["a"]}, salida, tope=30, volumen=volumen, coleccion=coleccion)
+    saltos = [o["saltos"] for o in json.loads((salida / "e4-2.json").read_text(encoding="utf-8"))["objetivos"]]
+    assert saltos == [2, 1]
+
+
+@pytest.mark.asyncio
+async def test_un_fallo_http_se_distingue_de_una_ficha_ausente(tmp_path, monkeypatch):          # SecOps O3
+    from zascarr.utils import peticiones
+    codigos = iter([503, 404])
+
+    async def falso(cliente, metodo, url, *, fuente="", **kw):
+        return httpx.Response(next(codigos), content=b"x", request=httpx.Request("GET", "https://x.example"))
+
+    monkeypatch.setattr(peticiones, "_enviar", falso)
+
+    async def coleccion(slug):
+        await peticiones._enviar(None, "GET", "u", fuente="tebeosfera")
+        return {"coleccion": None}
+
+    async def nada(x):
+        return {}
+
+    salida = tmp_path / "e42"
+    await e4.ejecutar({"tebeosfera": ["a", "b"]}, salida, tope=30, volumen=nada, coleccion=coleccion)
+    estados = [o["estado"] for o in json.loads((salida / "e4-2.json").read_text(encoding="utf-8"))["objetivos"]]
+    assert estados == ["error_http", "sin_datos"]
