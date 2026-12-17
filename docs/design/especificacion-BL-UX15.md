@@ -1,6 +1,6 @@
 # Especificación BL-UX15: Inicio no miente sobre el disco (lote 12 de la revisión del 2026-12-17)
 
-**Estado:** propuesta, pendiente de aprobación del PO (2026-12-17). Origen: hallazgo H1 de la
+**Estado:** aprobada por el PO el 2026-12-17. Origen: hallazgo H1 de la
 [revisión UX del 2026-12-17](revision-ux-coleccionista-2026-12-17.md).
 
 **Benchmark (§13 de CLAUDE.md):** no aplica. Corrige qué informe se enseña y cuándo se guarda; sin modelo de
