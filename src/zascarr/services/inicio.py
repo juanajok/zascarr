@@ -132,11 +132,12 @@ async def ultimo_informe(db: AsyncSession) -> InformeDisco | None:
             ImportRun.files_scanned,
             ImportRun.details["files_hashed"].astext,
         )
-        .where(ImportRun.details["kind"].astext == "audit")
+        .where(ImportRun.details["kind"].astext == "audit", ImportRun.files_scanned > 0)
         .order_by(ImportRun.started_at.desc())
         .limit(1)
     )).first()
-    if fila is None:
+    # BL-UX15: una revisión de 0 archivos (disco sin montar) no es un informe, esté o no guardada.
+    if fila is None or not fila[1]:
         return None
     fecha, leidos, comparados = fila
     return InformeDisco(

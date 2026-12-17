@@ -105,8 +105,9 @@ class TestCargarInicio:
                                                                           sin_fuente):
         adopcion(EstadoAdopcion.HECHA)
         fecha = datetime(2026, 9, 1, tzinfo=UTC)
-        v = await inicio.cargar_inicio(FakeSession(_cola(informe=(fecha, None, None))))
-        assert (v.informe.archivos_leidos, v.informe.archivos_comparados) == (0, 0)
+        v = await inicio.cargar_inicio(FakeSession(_cola(informe=(fecha, 1542, None))))
+        # BL-UX15: el informe con 0 archivos ya no existe para Inicio; aquí lo que falta es `files_hashed`.
+        assert (v.informe.archivos_leidos, v.informe.archivos_comparados) == (1542, 0)
 
     async def test_dice_cuanto_hace_que_se_miro_el_disco(self, adopcion, sin_fuente):
         """Fecha muy anterior a cualquier ejecución de la suite: siempre es vieja."""
