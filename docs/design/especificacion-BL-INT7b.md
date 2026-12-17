@@ -273,14 +273,14 @@ fragmento)` con `sentido` ∈ {`a_favor`, `en_contra`}: por qué una lectura se 
 | 5 | **Sin puntuaciones arbitrarias:** precedencias semánticas explícitas y **abstención** ante conflictos irresolubles | no hay campo ni cálculo numérico de confianza; las precedencias son una tabla nombrada (firme > función estructural > desempate aprobado); un conflicto sin regla → `indeterminada` | C7b-67 `test_sin_puntuaciones_precedencias_explicitas_y_abstencion` |
 | 6 | **Implementación mínima:** sin framework genérico de reglas ni reproducción de Rebulk | sin dependencia nueva (`pyproject.toml` intacto); sin importar `rebulk`/`guessit`; sin clase de motor genérico (solo la tabla de reglas y una función que la aplica); tamaño provisional ≤ 400 líneas | C7b-68 `test_implementacion_minima_sin_framework_ni_dependencia_nueva` |
 
-### 5.0 bis Independencia de evidencias (PO, 2026-12-17)
+### 5.0 bis Independencia de evidencias (PO, 2026-12-17; definición de «mismo fragmento» aprobada)
 
 **Varias representaciones de un mismo fragmento del nombre nunca cuentan como evidencias independientes.** Ejemplo: en `Zorvak.02`, el
 descarte original de 7a (`cifra-en-titulo`), el candidato `CAND-PUNTO` de BL-INT7a.1 y la hipótesis `PA-ISSUE` del parser actual son **tres
 representaciones del mismo `02`**: forman **una sola** evidencia. Añadir representaciones de la misma evidencia **no aumenta su fuerza ni
 cambia por sí solo la resolución**. Generaliza la condición 1 de Q-12 (coincidencia de ambos parsers).
 
-- **Definición:** dos evidencias son **la misma** si sus lecturas se refieren a fragmentos del nombre que **se solapan** (`[inicio, fin)`;
+- **Definición (APROBADA por el PO, 2026-12-17):** dos evidencias son **la misma** si sus lecturas se refieren a fragmentos del nombre que **se solapan** (`[inicio, fin)`;
   para `parser_actual`, sin posición: el fragmento que contiene su literal, o el único si es ambiguo, marcado `posicion_inferida`).
 - **Fuerza** = número de **fragmentos independientes** (grupos disjuntos) que respaldan la lectura, nunca el número de representaciones.
 - Invariante **I-8:** la resolución es función de los fragmentos independientes, no del recuento de lecturas.
@@ -786,14 +786,30 @@ Se numera **M** por seguir a L en 7a.
 | C-77 | `test_numeracion_tomo_sin_numero_no_genera_expresion` | `Zorvak Tomo` |
 | C-78 | `test_numeracion_tomo_titulo_ambiguo_queda_en_el_titulo` | `Tomo Rojo` (sin número) sigue siendo título |
 | C-79 | `test_numeracion_tomo_no_cambia_parse_comic_filename` | I1/I2 de 7a intactos |
-| C-80 | `test_numeracion_tomo_3_con_numero_explicito` | `Zorvak Tomo 3 #12` → Tomo 3 **+** número explícito 12 (dos expresiones; el 12 no pasa a tomo) |
-| C-81 | `test_numeracion_tomo_3_de_5_total_declarado` | `Zorvak Tomo 3 de 5` → Tomo 3 + total declarado 5 (el total no prueba entrega ni exhaustividad) |
-| C-82 | `test_numeracion_volumen_y_tomo_son_expresiones_distintas` | `Zorvak Vol 2 Tomo 3` → volumen 2 y tomo 3, sin fundirse |
-| C-83 | `test_numeracion_tomo_conserva_literal_y_anio` | `Zorvak Tomo 03 (1998)` → Tomo `03` (literal conservado) + año 1998 |
 
-**Contrato «Tomo» (PO, 2026-12-17):** `Zorvak Tomo 3` → Tomo 3 candidato; `Zorvak Tomo 3 #12` → Tomo 3 + número explícito 12; `Zorvak Tomo 3 de 5`
-→ Tomo 3 + total declarado 5; `Zorvak Vol 2 Tomo 3` → volumen 2 y tomo 3 expresiones distintas; `Zorvak Tomo 03 (1998)` → Tomo 03 + año 1998.
-En 7b, `RS-TOMO` los resuelve sin elegir cuál es el número editorial (el `12` explícito sí lo es; el tomo conserva `posibles`).
+**Propiedad de los criterios (PO, 2026-12-17).** La **implementación** de «Tomo» y sus criterios de reconocimiento son **de BL-INT7a.1**
+(PR 1549, `docs/design/especificacion-BL-INT7a1.md`): **C-A1-39…43** (más C-A1-14, que ejecuta C-73…C-79 sin copiarlos y C-A1-15). Aquí **no se
+duplican**; esta tabla solo da la correspondencia con los casos del contrato «Tomo» (sin tabla paralela divergente: la 1549 lleva la misma):
+
+| Caso (contrato «Tomo») | Criterio de 7b (Anexo A) | Criterio de 7a.1 (propietario) |
+|---|---|---|
+| `Zorvak Tomo 3` → Tomo 3 candidato | C-73 | C-A1-39 |
+| `Zorvak Tomo 3 #12` → Tomo 3 + número explícito 12 | (contrato) | C-A1-40 |
+| `Zorvak Tomo 3 de 5` → Tomo 3 + total declarado 5 | (contrato) | C-A1-41 |
+| `Zorvak Vol 2 Tomo 3` → volumen 2 y tomo 3 distintos | (contrato) | C-A1-42 |
+| `Zorvak Tomo 03 (1998)` → Tomo `03` + año 1998 | (contrato) | C-A1-43 |
+| C-74…C-79 (posibles, no es volumen, palabra completa, sin número, título, `parse` intacto) | C-74…C-79 | C-A1-14 (los ejecuta) |
+
+**Lo que se conserva en 7b es solo la parte de resolución:** `RS-TOMO` (§6) y estas pruebas de **resolución** (no de reconocimiento), que
+parten de la salida de 7a.1 ya con `tomo`:
+
+| Id | Prueba | Qué comprueba |
+|---|---|---|
+| C7b-85 | `test_resolucion_tomo_3_es_candidato_sin_elegir_funcion` | `Zorvak Tomo 3`: función `tomo`, `posibles` intactos, sin `numero_editorial` ni `volumen` |
+| C7b-86 | `test_resolucion_tomo_3_con_numero_explicito_12_principal_12` | `Zorvak Tomo 3 #12`: principal 12 (explícito); el tomo conservado aparte |
+| C7b-87 | `test_resolucion_tomo_3_de_5_total_no_prueba_entrega` | `Zorvak Tomo 3 de 5`: total declarado 5, sin exhaustividad (`RS-F2`) |
+| C7b-88 | `test_resolucion_volumen_2_y_tomo_3_no_se_funden` | `Zorvak Vol 2 Tomo 3` |
+| C7b-89 | `test_resolucion_tomo_03_conserva_literal_y_anio` | `Zorvak Tomo 03 (1998)`: literal `03`, año aparte |
 
 ## 15. Preguntas abiertas para el PO
 
@@ -808,7 +824,7 @@ En 7b, `RS-TOMO` los resuelve sin elegir cuál es el número editorial (el `12` 
 | Q-7 | **Adjudicación** de la muestra: ¿humana, simulada con subagentes (deuda visible) o mixta? | mixta: subagentes para escala, humana para el 10 % | S-7 |
 | Q-8 | **`tomo_unico`** como alternativa sin atribuir para archivos sin número (idea de Kapowarr, convertida en hipótesis): ¿se admite? | Sí, como alternativa sin atribuir; **nunca** como `principal` | no |
 | Q-9 | **Orden de historias:** 7b-1 módulo puro y corpus → 7b-2 sombra S0/S1 → 7b-3 decisión de consumo (matcher/E4). ¿Conforme? | Sí | plan |
-| Q-11 | **«Tomo»** (H-08) | **RESUELTA (PO, 2026-12-15): SÍ**, mediante la **enmienda M** al vocabulario de 7a (Anexo A de este documento); implementación en historia aparte | — |
+| Q-11 | **«Tomo»** (H-08) | **RESUELTA (PO): SÍ**, enmienda **M** (Anexo A); se implementa en **BL-INT7a.1**, que posee sus criterios (C-A1-39…43). **A5/C-52 se mantiene** (prefijo sin otro número = candidato sin atribuir) | — |
 | Q-13 | **Arquitectura y motor de resolución** (§0, §1.1) | **RESUELTA (PO, 2026-12-15):** arquitectura aprobada; se adapta el modelo de Rebulk y se construye el componente mínimo propio; sin dependencia nueva | — |
 | Q-12 | **Protecciones revisables** (§5.2 paso 2): ¿se acepta que `cifra-en-titulo` y similares sean hipótesis revisables y no veredictos? | **RESUELTA (PO, 2026-12-15): SÍ, con tres condiciones** (§5.2 paso 2) | — |
 | Q-10 | **Glosario:** «posición de lectura» y los nombres de sistemas de numeración no están en CLAUDE.md §14 | añadirlos antes de cualquier pantalla | superficie |
@@ -818,12 +834,12 @@ En 7b, `RS-TOMO` los resuelve sin elegir cuál es el número editorial (el `12` 
 **Fases** (SDD + TDD; una PR por historia):
 
 1. **7b-0 (esta PR):** especificación en borrador. Diseño avanzable; **cierre retenido** (§13); arquitectura y componente de resolución **decididos** (§0, §1.1).
-2. **7b-1 (depende de BL-INT7a.1 solo para recuperar sin «revisables»):** `test:` en rojo (C7b-01…84) → `core/numeracion_resuelta.py` mínimo → `refactor:`. Sin conectar a nada.
+2. **7b-1 (depende de BL-INT7a.1 solo para recuperar sin «revisables»):** `test:` en rojo (C7b-01…89) → `core/numeracion_resuelta.py` mínimo → `refactor:`. Sin conectar a nada.
 3. **7b-2:** herramienta de **sombra** S0 (banco sintético) y, con autorización, S1 (agregados). Salida: informe con S-1…S-10.
 4. **7b-3:** decisión del PO sobre el consumo (matcher/E4) y su especificación.
 
 **Definición de hecho de 7b-0:** esta especificación fusionada tras revisión del PO **con** §13 resuelto por la segunda medición y las
-preguntas de §15 respondidas. **7b-1** estará hecha cuando C7b-01…84 estén en verde, el rojo previo acreditado en la PR, I-3 comprobada
+preguntas de §15 respondidas. **7b-1** estará hecha cuando C7b-01…89 estén en verde, el rojo previo acreditado en la PR, I-3 comprobada
 y `docs/BACKLOG.md` con la nota «cómo se cerró» (CLAUDE.md §9).
 
 ## 17. Riesgos y límites
