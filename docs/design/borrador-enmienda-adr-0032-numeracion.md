@@ -1,3 +1,5 @@
+> **SUPERADO (2026-12-15):** la enmienda propuesta está redactada en [ADR 0032 §3.4](../adr/0032-agente-investigar-pendiente.md). Este borrador se conserva por el razonamiento.
+
 # Borrador de enmienda del ADR 0032 — veredicto de numeración (BL-IA08b)
 
 > **BORRADOR DOCUMENTAL (2026-12-14). No modifica el ADR 0032 ni el contrato de producción.** Requiere aprobación del PO y dictamen de SecOps sobre el SHA final
