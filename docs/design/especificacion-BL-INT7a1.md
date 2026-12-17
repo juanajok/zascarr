@@ -1,6 +1,6 @@
 # Especificación BL-INT7a.1 — Ampliación del reconocimiento numérico de `observar_numeracion`
 
-> **Estado: PROPUESTA para revisión del PO. Solo documento:** sin código, sin pruebas, sin migraciones, sin tocar la Pi ni la
+> **Estado: PROPUESTA con las resoluciones del PO incorporadas (2026-12-17), pendiente de aprobación final del SHA. Solo documento:** sin código, sin pruebas, sin migraciones, sin tocar la Pi ni la
 > biblioteca. Orden SDD (CLAUDE.md §9): `spec:` (esta PR) → `test:` en rojo → implementación mínima → `refactor:`.
 > **ID:** BL-INT7a.1. **Es enmienda de reconocimiento sobre BL-INT7a**
 > ([`especificacion-BL-INT7.md`](especificacion-BL-INT7.md), criterios C-01…C-72, enmiendas A–L) y **conserva su carácter aditivo**.
@@ -8,6 +8,8 @@
 > **Fuentes de los casos (solo lectura):** `docs/design/benchmark-INT7b-fase2-semantica.md` (PR 1548, rama
 > `claude/benchmark-int7b-fase2-semantica-39f9d1`, `38b22758`) y `docs/design/especificacion-BL-INT7b.md` (PR 1547, rama
 > `claude/spec-bl-int7b-8ec1af`, `bac6b102`), §14 y Anexo A. **No se edita ninguno de los dos.**
+> **Resoluciones del PO (2026-12-17):** Q-1…Q-10 resueltas (§8); enmiendas **N** (rangos ambiguos, §3.1) y **O** (codificación URL, §3.8);
+> contrato «Tomo» ampliado (§3.4). **Denominación única: BL-INT7a.1.**
 > **Datos:** todos los nombres son **sintéticos** (`Zorvak`, `Quendel`, `Tavira`). Ningún nombre ni ruta de la biblioteca real.
 
 ## 0. Qué es y qué no es
@@ -30,7 +32,7 @@ posición, origen, función candidata, estado y regla.
 
 | Qué | Ya especificado en | Cómo se usa aquí |
 |---|---|---|
-| Enmienda M «Tomo» (C-73…C-79) | Spec 7b, Anexo A | **Origen, no se duplica.** 7a.1 es la historia que la implementa (Q-8). Sus siete pruebas se ejecutan tal cual (C-A1-14). |
+| Enmienda M «Tomo» (C-73…C-79) | Spec 7b, Anexo A | **Origen, no se duplica.** 7a.1 es la historia que la implementa (Q-8, resuelta). Sus siete pruebas se ejecutan tal cual (C-A1-14). |
 | Rangos, `v2`, `243-`, año antes del número, `Special #` | Benchmark 7b §0, §6 (a–e), §10 | Origen de los casos P0 y de P1-5. |
 | `Zorvak.02`, `38b`, `22.1` | Spec 7b H-02, H-08, H-09 | Origen de P1-6 y P1-7. |
 | Protecciones P1, P5, P7, L.14, L.16, C-21, C-27 | Spec 7a | **Se respetan**: P1-6 y P1-7 son aditivas (Q-1) y no revierten ninguna. |
@@ -39,7 +41,7 @@ posición, origen, función candidata, estado y regla.
 
 | # | Documento A | Documento B | Realidad en `f8643cf6` |
 |---|---|---|---|
-| D-1 | Spec 7b H-01: el arreglo es «BL-INT7a-fix1» | Anexo A de 7b: la enmienda M es «BL-INT7a-fix»; la tarea de esta PR la llama BL-INT7a.1 | Un solo nombre desde aquí: **BL-INT7a.1** (Q-8). |
+| D-1 | Spec 7b (H-01 y Anexo A) usa dos nombres provisionales para la historia de reconocimiento | El encargo de esta PR | Denominación única: **BL-INT7a.1**; la spec 7b debería actualizar sus dos referencias (no se edita aquí). |
 | D-2 | Spec 7b H-01/H-07: «7b neutraliza el defecto (C7b-10)» | Benchmark §6a: «es una laguna de reglas de 7a, no de la capa semántica» | Se corrige en origen (P0-1); C7b-10 queda como defensa en profundidad. |
 | D-3 | Spec 7b H-08 y M.4: «el número de `Tomo N` se descarta como `cifra-en-titulo`» | Spec 7b, nota de H-08: «`Zorvak Tomo 3` **no** reproduce la pérdida» | Correcto lo segundo: hoy `Zorvak Tomo 3` da `numero_escrito` `3` (`D3-SUELTO`). Lo que **cambia** con M es que deja de ser `numero_escrito` (M.3). Efecto anotado en C-A1-15. |
 | D-4 | Spec 7b H-10: el patrón `#1-5 USA` pierde el 5 | La misma H-10: «el sintético no lo reproduce» | Confirmado: `#1-5 USA` ya da rango. **Sí** falla `#1 al 5 USA` (el 5 queda `cifra-en-titulo`, viola R4). |
@@ -88,9 +90,26 @@ Convención: ids `C-A1-nn`; prueba en `tests/test_numeracion_reconocimiento_a1.p
 | `Zorvak 164-169` · `#12 - 14` · `12 a 14` · `049-051a` | **idénticos a hoy** (C-08, C-09, C-55) |
 | `Zorvak 049 - 051a` | `rango` con `sufijo_fin` `a`, `funcion_sufijo` `sin_atribuir` (D10b) |
 
-**Negativos (siguen sin ser rango; resultado idéntico a hoy):** `Zorvak 1 - 2008` y `12 - 2008` (año, L.11); `Zorvak 2000 - 2005`;
-`Zorvak 169 - 164` y `3 al 3` (fin ≤ inicio); `Zorvak 12 - Tavira 14` (palabra entre extremos); `Zorvak [164 - 169]` (corchete, L.16);
-`Zorvak 12 - 14 - 16` (tres extremos: no se elige ninguno como rango; sin cambio); `051 - 052 Zorvak` (extremo en la posición 0: prefijo, Q-3).
+**Negativos que se mantienen (no son rango; el resultado deseado coincide con el actual):** `Zorvak 1 - 2008` y `12 - 2008` (año, L.11); `Zorvak 2000 - 2005`;
+`3 al 3` (fin = inicio); `Zorvak 12 - Tavira 14` (palabra entre extremos); `Zorvak [164 - 169]` (corchete: **resultado deseado aprobado**, ya medido: sin número, ambas cifras
+protegidas como `etiqueta-con-cifra`).
+
+#### Enmienda N — rangos ambiguos (PO, 2026-12-17)
+
+No se consolida con pruebas de regresión un comportamiento potencialmente incorrecto. Cada caso se rotula: **A** = «comportamiento actual conocido» (medido en `f8643cf6`; **no** es contrato, se cambia);
+**D** = «resultado deseado ya aprobado» (es el contrato).
+
+| Entrada | A — comportamiento actual conocido | D — resultado deseado aprobado |
+|---|---|---|
+| `Zorvak 164-169` | `rango` | `rango` (referencia) |
+| `Zorvak 164- 169` · `Zorvak 164 -169` | `164` descartado `cifra-en-titulo`; `numero_escrito` `169` | **el mismo `rango`** que `164-169` (`D10-RANGO`, 164–169), con el literal del tramo y su separador tal como se escribió; sin extremo individual |
+| `Zorvak 169 - 164` | `169` descartado; `numero_escrito` `164` | extremos **conservados como ambiguos**: dos `candidato` `sin_atribuir`, regla **`AMB-RANGO-DECRECIENTE`** (`169`, `164`, detalle `{"orden": "decreciente"}`); **no** hay `rango` ni `numero_escrito`; el 164 **no** se promueve |
+| `Zorvak 12 - 14 - 16` | `12` y `14` descartados; `numero_escrito` `16` | las **tres** cifras conservadas, tres `candidato` `sin_atribuir`, regla **`AMB-CIFRAS-GUION`**; no se selecciona la última; sin `numero_escrito` ni `rango` |
+| `Zorvak [164 - 169]` | ambas cifras `descartado` `etiqueta-con-cifra` | **igual** (protección de corchetes; D = A) |
+| `051 - 052 Zorvak` | `051` `candidato` `POS-CANDIDATO` (A5); `052` `descartado` `cifra-en-titulo` | prefijo según A3 (`051`, separador ` - `); **ambas cifras conservadas** y la ambigüedad visible: `052` además `candidato` `sin_atribuir` `AMB-RANGO-INICIAL`; sin `rango` ni `numero_escrito` (ver Q-11) |
+| `Zorvak 164 - 169`, `164 al 169`… (tabla anterior) | `169` `numero_escrito`, `164` descartado | **D**: `rango` (R4) |
+
+Los casos **A** **no** se convierten en pruebas de regresión: la prueba exige el resultado **D**. Las pruebas de «comportamiento vigente» (C-A1-05, 12, 17, 22) solo cubren formas que hoy ya son correctas.
 
 **Cambia:** `Zorvak 164 - 169` deja de dar `numero_escrito` `169`. Es la corrección de R4, no una pérdida.
 **Orden:** el rango espaciado se reclama **antes** de `D3-SUELTO`, como el pegado.
@@ -107,7 +126,7 @@ Se reconoce solo si: la `v` va al principio o tras espacio/`_`/`-`; **no** va en
 | `Zorvak Vol 2` · `Vol. 2 #05` | **idénticos a hoy** (`D8-VOL`, `observacion`) |
 | `Zorvak v2 Vol 3` | las dos expresiones se **conservan** (ninguna sustituye a la otra) |
 
-**Negativos:** `v2.0` y `v1.2.3` (versión); `(v2)` y `[v2]` (siguen como hoy: `cifra-pegada-a-letra` / `etiqueta-con-cifra`, L.16); `v2b`; `dv2`;
+**Negativos:** `v2.0` y `v1.2.3` (versión); `(v2)` y `[v2]` (se **mantiene la protección actual**: `cifra-pegada-a-letra` / `etiqueta-con-cifra`; no se acredita que sean versiones de escaneo, Q-4); `v2b`; `dv2`;
 `Zorvak-v2` (letra antes del guion); `Zorvak 3v2`.
 **Cambia:** la vista `.volumen` pasa de `None` a `2` para `v2` (coincide con `parse_comic_filename`, que ya da `volume=2`). `v2` **no** genera `numero_escrito` ni `base`.
 
@@ -130,12 +149,23 @@ Se reconoce solo si: la `v` va al principio o tras espacio/`_`/`-`; **no** va en
 `Anual 2008 3` (sin `#`: fuera de alcance).
 **Cambia:** `numero_escrito` `3` desaparece en las entradas A y B (pasa a `numero_propio`, como ya ocurre con `Annual #01`).
 
-### 3.4 P1-4 — «Tomo» (y «Special»)
+### 3.4 P1-4 — «Tomo» (enmienda M) y «Special»
 
-- **«Tomo»:** se implementa la **enmienda M** de la spec 7b (Anexo A) **sin cambios y sin duplicarla**: tipo `tomo`, función candidata propia, `VOC-TOMO`,
-  `hipotesis`, C-73…C-79 tal cual están allí. No se redefine nada. Si 7b modifica la redacción, manda 7b y esta spec se actualiza primero.
-- **Consecuencia que hay que ver (D-3):** `Zorvak Tomo 3` deja de dar `numero_escrito` `3` (M.3). Es el único cambio de vista fuera de P0.
-- **«Special»:** ya está en el vocabulario (D-5); su mejora es 3.3-B. No hay más cambio de vocabulario.
+- **Origen:** la **enmienda M** de la spec 7b (Anexo A: vocabulario `tomo`, función candidata propia, `VOC-TOMO`, `hipotesis`, C-73…C-79). **No se duplica ni se redefine**; se implementa aquí (Q-8, resuelta).
+  Si 7b cambia su redacción, manda 7b y esta spec se actualiza primero.
+- **Condición del PO (Q-8):** `Zorvak Tomo 3` puede perder `numero_escrito` **siempre que se conserve íntegro el literal y la función candidata `tomo`**. Los criterios de abajo lo comprueban.
+- **Forma de la salida** (a confirmar contra el Anexo A): `tipo` `tomo` sobre la palabra (`VOC-TOMO`, `hipotesis`) y `tomo` sobre el número (literal conservado: `3`, `03`; detalle `{"entero": n}`; `VOC-TOMO`, `hipotesis`). Ninguno es `numero_escrito` ni `volumen`.
+- **«Special»:** ya está en el vocabulario (D-5); su mejora es 3.3-B.
+
+| Entrada | A — actual conocido (`f8643cf6`) | D — resultado deseado aprobado |
+|---|---|---|
+| `Zorvak Tomo 3` | `numero_escrito` `3` (`D3-SUELTO`) | `tomo` `3` candidato; **sin** `numero_escrito` |
+| `Zorvak Tomo 3 #12` | `3` descartado `cifra-en-titulo`; `numero_escrito` `12` | `tomo` `3` **y** `numero_escrito` `12` (explícito, `D3-ALMOHADILLA`); el `3` ya no se descarta |
+| `Zorvak Tomo 3 de 5` | `entrega` `3 de 5` (`D11-N-DE-M`, parte 3, total 5) | `tomo` `3` **y** total declarado `5` (la `entrega` `D11-N-DE-M` se conserva con `total` 5; `tomo` se anota sobre el mismo tramo sin reclamarlo de nuevo); sin `numero_escrito` |
+| `Zorvak Vol 2 Tomo 3` | `volumen` `2`; `numero_escrito` `3` | `volumen` `2` (`D8-VOL`) y `tomo` `3` como **expresiones distintas**; sin `numero_escrito` |
+| `Zorvak Tomo 03 (1998)` | `numero_escrito` `03`; `anio` 1998 | `tomo` con literal **`03`** (ceros conservados, entero 3) y `anio` 1998 (`P1-PAR`); sin `numero_escrito` |
+
+Nada de esto elige entre «número de la serie», «recopilatorio» o «volumen» (M.3); lo resuelve 7b.
 
 ### 3.5 P1-5 — Prefijo numérico con separador sin espacio previo
 
@@ -154,11 +184,11 @@ el defecto se reparte en **dos reglas**: el separador `- ` (esta sección) y `v2
 
 **Negativos (idénticos a hoy):** `243-Zorvak 216` y `243 -Zorvak 216` (sin espacio tras el guion: sin cambio); `164-169` (rango, no prefijo);
 `2011- Zorvak 5` (año de 4 cifras 1900–2099: `P1-PREFIJO`); `12.5- Zorvak` (decimal prefijo).
-**Fuera (Q-7):** `243 – Zorvak` (raya) y `243-Zorvak`: A3 fijó una lista cerrada; ampliarla requiere decisión.
+**Aplazado (Q-7, resuelta):** `243 – Zorvak` (raya) y `243-Zorvak`: no se amplían los separadores hasta medir frecuencia y falsos positivos.
 
 ### 3.6 P1-6 — Sufijos y decimales descartados por forma
 
-**Principio (Q-1, recomendado B): aditivo.** El tramo **sigue** apareciendo como `descartado` con su motivo (P5, `DEC-SIN-ALMOHADILLA`: C-21, C-27, C-30 intactos), y **además** se anota
+**Principio (Q-1, resuelta por el PO): aditivo.** El tramo **sigue** apareciendo como `descartado` con su motivo (P5, `DEC-SIN-ALMOHADILLA`: C-21, C-27, C-30 intactos), y **además** se anota
 como **`candidato`**, estado `sin_atribuir`, sobre el mismo tramo (`anotar`, sin reclamar de nuevo). Nada de lo vigente se retira; 7b decide si lo promueve.
 
 **Regla A — cifra+letra pegada sin `#`.** Candidato `CAND-CIFRA-LETRA` si: 1–4 cifras (no año) + 1–2 letras ASCII pegadas; **cierra** el nombre o lo sigue ` (`, ` [`, guion o palabra de tipo (el mismo cierre que `D3-SUELTO`);
@@ -180,7 +210,7 @@ Literal **íntegro** (`38b`), detalle `{"entero": 38, "sufijo": "b", "union": "p
 ### 3.7 P1-7 — Punto como separador entre título y número
 
 **Regla.** Una cifra de 1–3 dígitos (ceros iniciales permitidos), **precedida por `.` y por letras** (`Zorvak.02`, `Zorvak.Quendel.02`), que **cierra** el nombre (sin extensión) o lo sigue ` (`, ` [`, guion:
-`descartado` `cifra-en-titulo` **se conserva** y se anota `candidato`, `sin_atribuir`, regla **`CAND-PUNTO`**, literal `02`, detalle `{"entero": 2, "marca": "punto"}`. No promueve a `numero_escrito` (Q-1/Q-2).
+`descartado` `cifra-en-titulo` **se conserva** y se anota `candidato`, `sin_atribuir`, regla **`CAND-PUNTO`**, literal `02`, detalle `{"entero": 2, "marca": "punto"}`. No promueve a `numero_escrito` (Q-1, Q-2: resueltas).
 Solo si no hay ya `numero_escrito` principal, rango ni volumen que la reclame.
 
 | Entrada | Salida |
@@ -190,19 +220,26 @@ Solo si no hay ya `numero_escrito` principal, rango ni volumen que la reclame.
 **Negativos (sin candidato; resultado idéntico a hoy):** `Zorvak.2.0` (decimal) · `Zorvak.5.1` · `Zorvak.2021` y `Zorvak.Quendel.2021` (año) · `Zorvak.cbz.001` y `Zorvak.zip.002` (extensión técnica: token anterior
 ∈ `cbz cbr cb7 pdf epub zip rar 7z`) · `Zorvak.part1` (cifra pegada a letra) · `Zorvak.02 #5` (hay número principal) · `Zorvak.1080p` · `Zorvak.v2` (lo reclama 3.2) · `Zorvak.3D`.
 
-### 3.8 Negativo nuevo — codificación URL `%20` NO es el número 20
+### 3.8 Enmienda O — codificación URL: `%XX` es una unidad protegida
 
-**Hallazgo de la medición.** `%20` (espacio codificado) se lee hoy como número: `Zorvak%20Quendel%20` da `numero_escrito` `20` (`D3-SUELTO`); `Zorvak%20Quendel%2012` da el año `2012`.
-**Regla.** `%` + dos cifras hexadecimales es **una unidad**: `descartado`, motivo **`codificacion-url`**, regla **`P7A-URL`**, literal `%20` (con el `%`). Se reclama **primero** (antes de resolución y páginas). **No se decodifica**: `%23` no es `#`.
+**Hallazgo de la medición.** `%20` se lee hoy como número: `Zorvak%20Quendel%20` da `numero_escrito` `20`; `Zorvak%2012` da el año `2012`; `Zorvak%2312` da `numero_escrito` `2312`.
+**Regla.** `%` + dos cifras hexadecimales es **una unidad protegida**: `descartado`, motivo **`codificacion-url`**, regla **`P7A-URL`**; **conserva el texto original** (literal `%20`, con el `%`) y sus posiciones en el nombre. Se reclama **antes** que resolución, páginas, años y cifras.
+**Doble codificación:** `%25` + dos hexadecimales (`%2520`) es **una sola** unidad de cinco caracteres, motivo `codificacion-url-doble`. **No se decodifica nada**: `%23` no es `#`, `%2D` no es un guion, `%2520` no es `%20`.
+Las unidades contiguas se reclaman de izquierda a derecha sin solaparse; **lo que sobra no se reinterpreta**: tras `%20` + `12` queda `12`, nunca `2012` ni `20`.
 
-| Entrada | Salida |
-|---|---|
-| `Zorvak%20Quendel%20` | dos `descartado` `%20`; sin `numero_escrito`; sin `20Quendel` |
-| `Zorvak%20Quendel%2012` | `12` = `numero_escrito` (`D3-SUELTO`); **sin** `anio` 2012 |
-| `Zorvak%20Quendel%20#5` | `5` = `numero_escrito` (`D3-ALMOHADILLA`); sin `descartado` `20Quendel` |
-| `Zorvak%2312` | `12` suelto; **no** hay almohadilla (no se decodifica) |
+| Entrada | A — actual conocido | D — resultado deseado |
+|---|---|---|
+| `Zorvak%20Quendel%20` | `20` `numero_escrito`; `20Quendel` descartado `P5` | dos `descartado` `%20`; sin `numero_escrito` ni `20Quendel` |
+| `Zorvak%2012` · `Zorvak%20Quendel%2012` | año `2012` | `%20` protegido y `12` = `numero_escrito` (`D3-SUELTO`); sin `anio` |
+| `Zorvak%20Quendel%20#5` | `20Quendel` descartado `P5`; `5` `numero_escrito` | `%20` ×2 protegidos; `5` = `numero_escrito` (`D3-ALMOHADILLA`); sin `20Quendel` |
+| `Zorvak%2312` | `numero_escrito` `2312` | `%23` protegido; `12` = `numero_escrito`; **no hay almohadilla** |
+| `Zorvak%2D12` | `2` y `12` descartados `cifra-en-titulo` | `%2D` protegido; `12` = `numero_escrito`; **no hay rango, prefijo ni guion** |
+| `Zorvak%2520Quendel` | `2520Quendel` descartado `P5` | `%2520` = una unidad (`codificacion-url-doble`); sin `20` ni `2520` |
+| `Zorvak%20%2012` | `20` descartado; año `2012` | `%20`, `%20` protegidos y `12` = `numero_escrito`; sin `anio` |
 
-**Negativos:** `Zorvak 100%` (sin hexadecimales detrás); `Zorvak 50% 20` (espacio tras `%`).
+**Porcentajes literales y secuencias mal formadas (sin unidad; A = D, se fija porque no deben crear números artificiales):** `Zorvak 100% 12` (`%` seguido de espacio) · `Zorvak 100%` (final) ·
+`Zorvak%2` (un solo dígito) · `Zorvak%ZZ12` (no hexadecimal) · `Zorvak%2G12` (segundo carácter no hexadecimal). En ninguno se protege nada ni se decodifica: se clasifican como hoy (`Zorvak%2` conserva su `2` como hoy; la ambigüedad es de la persona, no del parser).
+**Invariante:** ninguna secuencia `%XX` ni `%25XX` aporta una cifra a `numero_escrito`, `base`, `anio`, `rango`, `candidato` ni `posicion_lectura`; las cifras vecinas **no** se funden con las del código.
 
 ## 4. Pruebas metamórficas
 
@@ -230,7 +267,7 @@ Una propiedad **compara dos nombres** y exige la misma clasificación. «Clasifi
 
 ## 6. Procedimiento de comparación antes/después (la medición real es otra historia)
 
-**Esta historia no ejecuta nada sobre la biblioteca ni la Pi.** Define el método; correrlo requiere autorización aparte (Q-9).
+**Esta historia no ejecuta nada sobre la biblioteca ni la Pi.** Define el método; correrlo requiere autorización independiente, después de las pruebas en verde (Q-9).
 
 1. **Población fija.** Los mismos archivos antes y después; huella de población = SHA-256 de la lista ordenada de **ids de BD** (no de nombres) + n. Si la huella difiere, la comparación no vale.
 2. **Salida por archivo, solo agregados y ids:** por id, la tupla ordenada `(funcion_candidata, estado, regla)` (sin literal ni nombre). Guion y resultados en bruto **fuera del repo** (como en 7b §13).
@@ -246,7 +283,7 @@ Una propiedad **compara dos nombres** y exige la misma clasificación. «Clasifi
 | C-A1-01 | `test_a1_rango_con_espacios_y_con_al_es_rango` | las siete entradas de 3.1 → un `rango` `D10-RANGO` con extremos y `separador` | 3.1 |
 | C-A1-02 | `test_a1_rango_no_elige_ningun_extremo_r4` | sin `numero_escrito`/`base`/`descartado` de extremo | 3.1 |
 | C-A1-03 | `test_a1_rango_conserva_literal_posicion_y_separador_al` | `164 al 169`: literal íntegro, `inicio`/`fin`, `separador` `al` | 3.1 |
-| C-A1-04 | `test_a1_rango_negativos_no_cambian` | año, decreciente, palabra entre, corchete, tres extremos, posición 0 | 3.1 |
+| C-A1-04 | `test_a1_rango_negativos_no_cambian` | año, igual extremos, palabra entre (los de 3.1; el resto, en C-A1-44…48) | 3.1 |
 | C-A1-05 | `test_a1_rango_formas_vigentes_identicas` | `164-169`, `#12 - 14`, `12 a 14`, `049-051a` = hoy; `049 - 051a` con `sufijo_fin` | 3.1 |
 | C-A1-06 | `test_a1_v_corta_es_candidato_a_volumen` | `v2`, `V2`, `v.2`, `v2` solo → `volumen` `hipotesis` `D8-V-CORTO` | 3.2 |
 | C-A1-07 | `test_a1_v_corta_negativos` | `v2.0`, `v1.2.3`, `(v2)`, `[v2]`, `v2b`, `dv2`, `Zorvak-v2`, `3v2` | 3.2 |
@@ -257,7 +294,7 @@ Una propiedad **compara dos nombres** y exige la misma clasificación. «Clasifi
 | C-A1-12 | `test_a1_anual_formas_vigentes_identicas` | `Annual 05 (1995)`, `Anual 2`, `2008 Annual #3` = hoy | 3.3 |
 | C-A1-13 | `test_a1_anual_pasa_de_numero_escrito_a_propio` | `Annual 2008 #3` y `Special #3`: `numero_escrito` `None` | 3.3 |
 | C-A1-14 | `test_a1_enmienda_m_tomo_cumple_c73_a_c79` | ejecuta C-73…C-79 de 7b Anexo A **sin copiarlos** (se importan o se citan por id) | 3.4 |
-| C-A1-15 | `test_a1_tomo_ya_no_es_numero_escrito` | `Zorvak Tomo 3`: `numero_escrito` `None` (hoy `3`, D-3) | 3.4 |
+| C-A1-15 | `test_a1_tomo_ya_no_es_numero_escrito` | `Zorvak Tomo 3`: `numero_escrito` `None` y `tomo` conservado (hoy `3`, D-3) | 3.4 |
 | C-A1-16 | `test_a1_prefijo_guion_pegado_es_posicion_hipotesis` | `243- Zorvak 216` → `POS-SEP`; `243- Zorvak` → candidato | 3.5 |
 | C-A1-17 | `test_a1_prefijo_formas_vigentes_identicas` | `199.- Zorvak 216`, `243 - Zorvak 216`, `051. Zorvak #34` = hoy | 3.5 |
 | C-A1-18 | `test_a1_prefijo_negativos` | `243-Zorvak 216`, `243 -Zorvak 216`, `164-169`, `2011- Zorvak 5`, `12.5- Zorvak` | 3.5 |
@@ -272,7 +309,22 @@ Una propiedad **compara dos nombres** y exige la misma clasificación. «Clasifi
 | C-A1-27 | `test_a1_punto_negativos` | `.2.0`, `.5.1`, `.2021`, `.Quendel.2021`, `.cbz.001`, `.zip.002`, `.part1`, `.02 #5`, `.1080p`, `.v2`, `.3D` | 3.7 |
 | C-A1-28 | `test_a1_codificacion_url_no_es_numero` | `Zorvak%20Quendel%20` → `%20` descartado `codificacion-url`, sin `numero_escrito` | 3.8 |
 | C-A1-29 | `test_a1_codificacion_url_no_crea_anio_ni_p5` | `%2012` → `12` número, sin `anio` 2012; `%20#5` sin `20Quendel` | 3.8 |
-| C-A1-30 | `test_a1_codificacion_url_no_se_decodifica` | `%23` no es `#`; `100%` y `50% 20` no se protegen | 3.8 |
+| C-A1-30 | `test_a1_codificacion_url_no_se_decodifica` | `%23` no es `#` (`%2312` → `12`, sin almohadilla); `%2D` no es guion (`%2D12` → `12`) | 3.8 |
+| C-A1-30b | `test_a1_codificacion_url_doble_es_una_unidad` | `%2520` una unidad `codificacion-url-doble`; sin `20` ni `2520` | 3.8 |
+| C-A1-30c | `test_a1_codificacion_url_conserva_texto_y_posiciones` | literal `%20` con `%`; `nombre[inicio:fin] == literal`; unidades contiguas sin solaparse | 3.8 |
+| C-A1-30d | `test_a1_porcentaje_literal_y_secuencia_mal_formada_no_crean_numeros` | `100% 12`, `100%`, `%2`, `%ZZ12`, `%2G12`: nada protegido; ninguna cifra inventada | 3.8 |
+| C-A1-30e | `test_a1_codificacion_url_contigua_no_introduce_numeros_artificiales` | `%20%2012`, `%20%20`: sin `20`, sin `2012`; `12` solo | 3.8 |
+| C-A1-39 | `test_a1_tomo_3_conserva_literal_y_funcion_tomo` | `Zorvak Tomo 3` → `tomo` `3`; sin `numero_escrito` | 3.4 |
+| C-A1-40 | `test_a1_tomo_con_numero_explicito_conserva_ambos` | `Tomo 3 #12` → `tomo` 3 y `numero_escrito` 12 | 3.4 |
+| C-A1-41 | `test_a1_tomo_de_m_conserva_total_declarado` | `Tomo 3 de 5` → `tomo` 3 y total 5 | 3.4 |
+| C-A1-42 | `test_a1_volumen_y_tomo_son_expresiones_distintas` | `Vol 2 Tomo 3` → `volumen` 2 y `tomo` 3 | 3.4 |
+| C-A1-43 | `test_a1_tomo_con_ceros_conserva_literal_y_anio` | `Tomo 03 (1998)` → `tomo` literal `03` y `anio` 1998 | 3.4 |
+| C-A1-44 | `test_a1_rango_asimetrico_es_el_mismo_rango` | `164- 169` y `164 -169` ≡ `164-169` (enmienda N) | 3.1 |
+| C-A1-45 | `test_a1_rango_decreciente_se_conserva_ambiguo_sin_promover` | `169 - 164` → dos `AMB-RANGO-DECRECIENTE`; sin `numero_escrito` | 3.1 |
+| C-A1-46 | `test_a1_tres_cifras_con_guion_no_selecciona_la_ultima` | `12 - 14 - 16` → tres `AMB-CIFRAS-GUION`; sin `numero_escrito` | 3.1 |
+| C-A1-47 | `test_a1_rango_entre_corchetes_mantiene_la_proteccion` | `[164 - 169]` → dos `etiqueta-con-cifra` | 3.1 |
+| C-A1-48 | `test_a1_rango_al_principio_conserva_prefijo_y_ambas_cifras` | `051 - 052 Zorvak` → prefijo A3 + `AMB-RANGO-INICIAL` | 3.1 |
+| C-A1-49 | `test_a1_comportamiento_actual_conocido_no_se_consolida` | guarda: ninguna prueba de 7a.1 afirma un resultado marcado **A** en las tablas de N y de «Tomo» | 3.1 |
 | C-A1-31 | `test_a1_no_cambia_parse_comic_filename` | para los 41 casos de la instantánea y todos los nombres de §3: salida del parser idéntica (C-34) | 0 |
 | C-A1-32 | `test_a1_suite_de_7a_intacta` | `tests/test_numeracion_observada.py` no se edita (guarda estática por huella del fichero) | 0 |
 | C-A1-33 | `test_a1_posiciones_literal_y_json_de_las_nuevas` | `nombre[inicio:fin] == literal`, `a_dict()` serializable, sin nombre ni carpeta (C-36, C-43) | 0 |
@@ -283,34 +335,41 @@ Una propiedad **compara dos nombres** y exige la misma clasificación. «Clasifi
 | C-A1-38 | `test_a1_instantanea_de_salida_de_7a_solo_cambia_donde_se_dijo` | huella de `observar_numeracion` sobre los 41 nombres idéntica a la previa al cambio | 5 |
 | C-A1-M1…M8 | `test_a1_metamorfica_espacios_y_guiones_del_rango` · `…_al_y_mayusculas` · `…_permutar_mayusculas` · `…_sufijo_de_grupo_no_cambia_lo_observado` · `…_guion_bajo_equivale_a_espacio` · `…_extension` · `…_titulo_distinto` · `…_negativos_estables` | M-1…M-8 de §4 | 4 |
 
-## 8. Preguntas abiertas para el PO
+## 8. Resoluciones del PO (2026-12-17) y lo que sigue abierto
+
+| Id | Resolución | Dónde se aplica |
+|---|---|---|
+| Q-1 | **Aditivo**: se conserva el descarte original y se añade el candidato sin atribuir | 3.6, 3.7 |
+| Q-2 | Solo **observar**; la resolución es de 7b; no se promueve a `numero_escrito` | 3.6, 3.7 |
+| Q-3 | Rango al principio del nombre: se mantiene el prefijo como hipótesis (A3); se conservan ambas cifras y la posible ambigüedad | enmienda N (3.1) |
+| Q-4 | `(v2)` y `[v2]`: se mantiene la protección actual; no se acredita que sean versiones de escaneo | 3.2 |
+| Q-5 | `Zorvak v2` → `volumen` candidato en `hipotesis` | 3.2 |
+| Q-6 | `Special #3` y `Especial #3` → número propio candidato, por simetría con los anuales | 3.3 |
+| Q-7 | Nuevos separadores de posición: **aplazado** hasta medir frecuencia y falsos positivos | 3.5, §9 |
+| Q-8 | La enmienda M (Tomo) se implementa en BL-INT7a.1; `Zorvak Tomo 3` pierde `numero_escrito` **siempre que** conserve el literal íntegro y la función `tomo` | 3.4 |
+| Q-9 | Medición real: tras las pruebas en verde, en una tanda de solo lectura con autorización independiente | §6 |
+| Q-10 | `Zorvak.02`: 7a.1 observa `CAND-PUNTO`; 7b resuelve | 3.7 |
+
+**Abiertas (no bloquean la aprobación del SHA):**
 
 | Id | Pregunta | Recomendación |
 |---|---|---|
-| Q-1 | P1-6/P1-7: ¿**aditivo** (el tramo sigue `descartado` **y** se anota `candidato`) o **sustituir** el `descartado` por `candidato`? Sustituir contradice C-21, C-27 y L.14. | **Aditivo**: cero pruebas de 7a editadas; 7b elige. |
-| Q-2 | ¿Alguna de estas formas (`38b`, `22.1`, `.02`) debe promoverse a `numero_escrito` en 7a.1, o solo observarse? | Solo observar; promover es resolver, y eso es 7b. |
-| Q-3 | Rango espaciado en la posición 0 (`051 - 052 Zorvak`): ¿rango o prefijo? | Prefijo (se excluye del rango): A3 ya fija ` - ` como separador de posición. |
-| Q-4 | `(v2)` y `[v2]`: ¿se reconocen como volumen? | No (se mantiene L.16: son versión/etiqueta de escaneo). |
-| Q-5 | `Zorvak v2` sin otro número: ¿volumen `hipotesis` igualmente? | Sí; el parser ya da `vol=2` y es hipótesis. |
-| Q-6 | `Special #3` / `Especial #3` sin palabra intermedia: ¿número propio (como `Anual #3`) o número de la serie? | Propio, `hipotesis` (simetría con `anual`); C-50 queda para la palabra intermedia. |
-| Q-7 | ¿Ampliar la lista cerrada de separadores de posición de A3 a `243 – Zorvak` (raya) y `243-Zorvak`? | No en esta historia; medir primero. |
-| Q-8 | ¿BL-INT7a.1 es la «historia aparte» que implementa la enmienda M (hoy «BL-INT7a-fix» en 7b)? ¿Se acepta que `Zorvak Tomo 3` pierda `numero_escrito`? | Sí a ambas; un solo nombre. |
-| Q-9 | Medición real antes/después (§6): ¿cuándo y con qué autorización? ¿N de la muestra? | Historia aparte, tras el verde de 7a.1. |
-| Q-10 | `Zorvak.02`: ¿7a.1 observa y 7b resuelve (D-7), o 7b lo conserva por su cuenta? | 7a.1 observa; 7b consume `CAND-PUNTO`. |
+| Q-11 | `051 - 052 Zorvak`: la resolución pide prefijo «hipótesis» según A3, pero A5/C-52 dicen que un prefijo **sin otro número** es `candidato` sin atribuir (como hoy). ¿Cuál manda? | Mantener A5 (`051` `candidato`) y conservar `052` como `AMB-RANGO-INICIAL`; si se quiere `hipotesis`, se enmienda A5 primero. |
+| Q-12 | `%25` + dos cifras (`%2512`) se protege entero por ser doble codificación; también podría ser «25 %» seguido de «12». ¿Se acepta? | Sí; se mide en la tanda real. |
 
 ## 9. Qué queda fuera
 
-- Resolución semántica y elección entre lecturas (BL-INT7b: `RS-*`, `tomo_unico`, «N de M» como parte, «Año N»).
+- Resolución semántica y elección entre lecturas (BL-INT7b: `RS-*`, `tomo_unico`; «N de M» ya lo resuelven las reglas contextuales `RS-F2a…g` de la spec 7b, PR 1547; «Año N»).
 - `serie` contaminada por la palabra de tipo (H-05; BL-INT7c).
 - «Año N» argumental (H-03, PM-6); `Año N #25 - Anual`.
 - Cambios en `parse_comic_filename`, matcher, importador, vínculos, `Issue`, interfaz y textos visibles.
-- Separadores de posición adicionales (Q-7) y `Anual 2008 3` sin `#`.
+- Separadores de posición adicionales (Q-7, aplazado) y `Anual 2008 3` sin `#`.
 - Cualquier medición sobre la biblioteca real o la Pi (§6, historia aparte).
 - Modificar `especificacion-BL-INT7.md` o los ficheros de 7b: si hace falta enmendar 7a, se hace en una enmienda propia con su revisión.
 
 ## 10. Definición de hecho (de la implementación futura)
 
-C-A1-01…C-A1-38 y las ocho metamórficas en verde; rojo previo acreditado en la PR; suite de 7a sin editar; `parser-v1.sha256` sin cambios; los 9 `xfail` intactos;
+C-A1-01…C-A1-49 (con sus variantes b–e) y las ocho metamórficas en verde; rojo previo acreditado en la PR; suite de 7a sin editar; `parser-v1.sha256` sin cambios; los 9 `xfail` intactos;
 `docs/BACKLOG.md` con la nota «cómo se cerró» (CLAUDE.md §9); esta spec actualizada **antes** de cualquier divergencia de código.
 
 ## Apéndice A — Cómo se reprodujo §2
