@@ -291,6 +291,11 @@ cambia por sí solo la resolución**. Generaliza la condición 1 de Q-12 (coinci
 | C7b-83 | `test_metamorfica_duplicar_la_representacion_no_cambia_el_resultado` | añadir una copia (otra representación del mismo fragmento) a las lecturas de entrada produce **resolución idéntica** (`resolucion`, `principal`, `alternativas`, `incertidumbres`) |
 | C7b-84 | `test_fuerza_cuenta_fragmentos_independientes` | dos fragmentos disjuntos respaldan más que tres representaciones de uno |
 
+**Total declarado y `parte` de D11 (PO, 2026-12-17; resolución de la 1549).** 7a.1 **conserva** la `entrega` de D11; 7b interpreta su total
+como **«total declarado»**: **no** prueba que exista una entrega ni exhaustividad y **no** genera una segunda evidencia independiente (el total
+y el ordinal son la misma expresión textual: una sola fuerza, I-8). El `parte` interno de D11 es **estructura sintáctica**: 7b **no** lo
+interpreta como fragmento de una publicación salvo marcador explícito (`Parte N`, `RS-F2b`). Pruebas: C7b-87, C7b-90, C7b-91, C7b-92.
+
 ### 5.1 Hipótesis del parser actual
 
 Se añade **una** lectura `fuente=parser_actual`, `funcion=numero_editorial`, `estado=hipotesis`, `regla=PA-ISSUE`, con
@@ -377,7 +382,7 @@ y **sin contenido** hasta §13.
 | `RS-T1` | sin ninguna lectura numérica | `Zorvak Quendel` | `indeterminada`, `sin_numero`; alternativa `tomo_unico` sin atribuir |
 | `RS-C1` | coincidencia con el parser actual | `Zorvak #34` | `unica`; **una** evidencia textual con ambas fuentes; no se suma ni se trata como acreditación (condición 1 de Q-12) |
 | `RS-V1` | descarte por forma recuperable | `Zorvak.02` | lectura `descartada` revisable; la cifra del parser compite como alternativa `cifra_revisable`; **no** principal (condición 2) |
-| `RS-TOMO` | «Tomo N» (enmienda M) | `Zorvak Tomo 3` | función candidata propia `tomo`; `posibles` = {publicación numerada, recopilatorio, volumen}; **no** es `numero_editorial` ni `volumen` por sí sola |
+| `RS-TOMO` | «Tomo N» (enmienda M) | `Zorvak Tomo 3`; `Zorvak Tomo 3 de 5` | función candidata propia `tomo`; `posibles` = {publicación numerada, recopilatorio, volumen}; **no** es `numero_editorial` ni `volumen` por sí sola. **Precedencia:** `RS-TOMO` **prevalece sobre** la interpretación genérica de «N de M» sin marcador (`RS-F2a…g`): con `Tomo 3 de 5` **no** se aplica `RS-F2a` (no hay «número candidato 3 + total 5») sino «Tomo candidato 3 de un total declarado de 5» |
 | `RS-D*` | desempates (posición vs editorial, 7a vs parser) | — | **reservadas; PENDIENTE DE MEDICIÓN** |
 
 ### 6.1 «N de M» (PO, 2026-12-15): reglas por marcador y expresiones competidoras
@@ -807,7 +812,10 @@ parten de la salida de 7a.1 ya con `tomo`:
 |---|---|---|
 | C7b-85 | `test_resolucion_tomo_3_es_candidato_sin_elegir_funcion` | `Zorvak Tomo 3`: función `tomo`, `posibles` intactos, sin `numero_editorial` ni `volumen` |
 | C7b-86 | `test_resolucion_tomo_3_con_numero_explicito_12_principal_12` | `Zorvak Tomo 3 #12`: principal 12 (explícito); el tomo conservado aparte |
-| C7b-87 | `test_resolucion_tomo_3_de_5_total_no_prueba_entrega` | `Zorvak Tomo 3 de 5`: total declarado 5, sin exhaustividad (`RS-F2`) |
+| C7b-87 | `test_resolucion_tomo_3_de_5_total_no_prueba_entrega` | `Zorvak Tomo 3 de 5`: **consume** la `entrega` de D11 de 7a.1 (`parte=3`, `total=5`) y `tomo`=3, y produce «Tomo candidato 3 de un total declarado de 5». **Matcher:** sin número editorial confirmado por esta expresión. **E4:** sin evidencia de exhaustividad ni de existencia de una entrega concreta (`DESCONOCIDA`, D-7) |
+| C7b-90 | `test_rs_tomo_prevalece_sobre_nde_m_sin_marcador` | `Zorvak Tomo 3 de 5` no dispara `RS-F2a` (ni `numero_editorial` candidato 3); `Zorvak 3 de 5` sí |
+| C7b-91 | `test_total_declarado_no_es_segunda_evidencia_independiente` | el total 5 de `Tomo 3 de 5` y el `tomo`=3 proceden de la **misma** expresión textual: una sola fuerza (§5.0 bis, I-8); duplicar la representación no cambia el resultado |
+| C7b-92 | `test_parte_interna_de_d11_no_es_fragmento_de_publicacion` | el `parte=3` de la `entrega` D11 es **estructura sintáctica**: 7b no lo interpreta automáticamente como fragmento de una publicación (solo con marcador `Parte`, `RS-F2b`) |
 | C7b-88 | `test_resolucion_volumen_2_y_tomo_3_no_se_funden` | `Zorvak Vol 2 Tomo 3` |
 | C7b-89 | `test_resolucion_tomo_03_conserva_literal_y_anio` | `Zorvak Tomo 03 (1998)`: literal `03`, año aparte |
 
@@ -834,12 +842,12 @@ parten de la salida de 7a.1 ya con `tomo`:
 **Fases** (SDD + TDD; una PR por historia):
 
 1. **7b-0 (esta PR):** especificación en borrador. Diseño avanzable; **cierre retenido** (§13); arquitectura y componente de resolución **decididos** (§0, §1.1).
-2. **7b-1 (depende de BL-INT7a.1 solo para recuperar sin «revisables»):** `test:` en rojo (C7b-01…89) → `core/numeracion_resuelta.py` mínimo → `refactor:`. Sin conectar a nada.
+2. **7b-1 (depende de BL-INT7a.1 solo para recuperar sin «revisables»):** `test:` en rojo (C7b-01…92) → `core/numeracion_resuelta.py` mínimo → `refactor:`. Sin conectar a nada.
 3. **7b-2:** herramienta de **sombra** S0 (banco sintético) y, con autorización, S1 (agregados). Salida: informe con S-1…S-10.
 4. **7b-3:** decisión del PO sobre el consumo (matcher/E4) y su especificación.
 
 **Definición de hecho de 7b-0:** esta especificación fusionada tras revisión del PO **con** §13 resuelto por la segunda medición y las
-preguntas de §15 respondidas. **7b-1** estará hecha cuando C7b-01…89 estén en verde, el rojo previo acreditado en la PR, I-3 comprobada
+preguntas de §15 respondidas. **7b-1** estará hecha cuando C7b-01…92 estén en verde, el rojo previo acreditado en la PR, I-3 comprobada
 y `docs/BACKLOG.md` con la nota «cómo se cerró» (CLAUDE.md §9).
 
 ## 17. Riesgos y límites
