@@ -47,23 +47,26 @@ Numeración continuada desde las revisiones anteriores. Ninguna historia está e
 | Lote | Contenido | Resuelve | Talla | Condiciones |
 |---|---|---|---|---|
 | 12. Inicio no miente sobre el disco | Comprobar el último `import_run` `audit` de la Pi y arreglar de modo que Inicio use el último **informe completo** (o no enseñe la línea si su cifra es 0). Prueba de regresión con un `audit` incremental posterior. | H1 | XS–S | Primero el diagnóstico (consulta de solo lectura a la Pi con permiso) |
-| 13. Novedades: lo mío primero | Por defecto solo lo que sigue o está en la biblioteca; «Ver todo» como enlace; «Editorial sin dato» no se pinta. | H2 | S | **D8** |
-| 14. Insignias que piden algo | Una insignia solo cuenta lo accionable (p. ej. «por revisar» sin tope en la barra móvil y sin cifra de deseos); «999+» deja de aparecer. | H4 | S | **D9** |
+| 13. Novedades: lo mío primero | Por defecto solo lo que sigue o está en la biblioteca; «Ver todo» como enlace; «Editorial sin dato» no se pinta. | H2 | S | D8 aceptada |
+| 14. Insignias que piden algo | Una insignia solo cuenta lo accionable (p. ej. «por revisar» sin tope en la barra móvil y sin cifra de deseos); «999+» deja de aparecer. | H4 | S | D9 aceptada |
 | 15. Ficha de serie: cifras y cabecera móvil | Una sola cifra por concepto (o la diferencia, explicada); sin solape; objetivos de 44 px en los números; el listado «tienes» plegado por defecto. | H3, H5 | M | Comprobar en la Pi a 375 px |
-| 16. Deseados: la acción primero | El aviso legal pasa a una línea con enlace tras haberlo aceptado una vez; filas más cortas (una línea de estado y «Buscar ahora»); explicar «hasta 8». | H6 | M | **D10**, y que Legal/SecOps vean el texto |
+| 16. Deseados: la acción primero | El aviso legal pasa a una línea con enlace tras haberlo aceptado una vez; filas más cortas (una línea de estado y «Buscar ahora»); explicar «hasta 8». | H6 | M | D10 aceptada; falta el visto bueno del texto legal |
 | 17. Tarjetas del móvil sin ruido | «% leído» solo si hay lectura; enlaces de 44 px; nombre accesible sin repetir. | H8 | S | — |
-| 18. Metadatos: un paso | En Inicio o Estado, **un** paso («Enciende una fuente», «Lee la información de tus archivos») cuando haya pocos datos. | H7 | S | **D11** (ADR 0013 se respeta: no se enciende solo) |
+| 18. Metadatos: un paso | En Inicio o Estado, **un** paso («Enciende una fuente», «Lee la información de tus archivos») cuando haya pocos datos. | H7 | S | D11 aceptada (ADR 0013 se respeta: no se enciende solo) |
 
 Lo que queda **sin historia** hasta que haya datos: H9 y H10 (pulido), el escritorio entero y la sesión real
 con coleccionistas de la prueba F4.
 
 ### Decisiones del PO
 
-- **D8. Novedades por defecto.** Propuesta: solo lo que sigue o tiene en la biblioteca, con «Ver todo».
-- **D9. Qué cuenta la insignia.** Propuesta: lo que exige acción y baja al hacerla (pendientes, avisos), no totales.
-- **D10. El aviso de Deseados tras aceptarlo.** Propuesta: una línea con enlace; el texto completo queda en «Aviso
+**Aceptadas el 2026-12-17: el PO acepta las cuatro propuestas tal como están escritas.** Los lotes 13, 14 y 18
+quedan listos para especificar; el 16 también, con la condición de D10 (visto bueno del texto legal antes de tocarlo).
+
+- **D8. Novedades por defecto. Aceptada.** Propuesta: solo lo que sigue o tiene en la biblioteca, con «Ver todo».
+- **D9. Qué cuenta la insignia. Aceptada.** Propuesta: lo que exige acción y baja al hacerla (pendientes, avisos), no totales.
+- **D10. El aviso de Deseados tras aceptarlo. Aceptada.** Propuesta: una línea con enlace; el texto completo queda en «Aviso
   legal». Es contenido legal: requiere visto bueno antes de tocarlo.
-- **D11. Paso de metadatos.** Propuesta: un aviso en Inicio solo si hay menos de la mitad de series con sinopsis.
+- **D11. Paso de metadatos. Aceptada.** Propuesta: un aviso en Inicio solo si hay menos de la mitad de series con sinopsis.
 
 ## Cómo saber que ha mejorado
 
