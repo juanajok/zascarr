@@ -164,7 +164,7 @@ Se leyó el Anexo A completo; lo que coincide se adopta, lo que difiere se **exp
    Ninguna es `numero_escrito`, `base` ni `volumen`; el número **no** se descarta como `cifra-en-titulo`. Se reclama el tramo `Tomo N` (la palabra y el número).
 3. **Sin número** (`Zorvak Tomo`, `Tomo Rojo`): **ninguna** expresión, ni `tipo`; queda en el título.
 4. **Con `#N` posterior:** el `#12` sigue siendo `numero_escrito` (`D3-ALMOHADILLA`); no pasa a `tomo`.
-5. **Con «de M»:** la `entrega` `D11-N-DE-M` vigente **se conserva sin cambio** (`parte` 3, `total` 5) y `tomo` se anota **sobre el tramo del número sin reclamarlo de nuevo**; no se emite `numero_escrito`. El total es declarado: no prueba exhaustividad ni entrega.
+5. **Con «de M»:** 7a.1 emite la `entrega` `D11-N-DE-M` **vigente, sin modificar su contrato** (`parte` 3, `total` 5) y la función candidata `tomo` = 3, anotada **sobre el tramo del número sin reclamarlo de nuevo**; no se emite `numero_escrito`. El `parte` interno de D11 **describe la estructura sintáctica** («3 de 5»); **7b no debe interpretarlo automáticamente como fragmento de una publicación**. El `total` es declarado: no prueba exhaustividad. 7b lo consume como «total declarado».
 6. **Con `Vol N`:** `volumen` (`D8-VOL`) y `tomo` son expresiones distintas; ninguna sustituye a la otra.
 7. **Ceros y año:** `Tomo 03` conserva `03` (entero 3); un `(1998)` posterior es `anio` `P1-PAR`.
 
@@ -182,7 +182,7 @@ Se leyó el Anexo A completo; lo que coincide se adopta, lo que difiere se **exp
 |---|---|---|---|
 | T-1 | M.2: «función candidata propia `tomo` con su número (`Tomo 3` → `tomo`, `3`)»; C-73: «tipo `tomo` hipótesis + número 3» | Dos expresiones (`tipo` sobre la palabra y `tomo` sobre el número), regla `VOC-TOMO` | **Compatibles** (las dos lecturas de M producen estas dos expresiones). Se fija aquí la forma exacta. |
 | T-2 | M.3: `detalle["posibles"]` sin decir en qué expresión | `posibles` va en la expresión `tomo` del **número**, no en `tipo` | Precisión; 7b la adopta. |
-| T-3 | C-81: «total declarado 5 (el total no prueba entrega ni exhaustividad)» | Se **conserva** la `entrega` `D11-N-DE-M` vigente (`total` 5; es observación de forma, C-14) y no se interpreta | **Divergencia de forma**: 7b habla de «total declarado», aquí es el `total` de una `entrega` ya existente. Recomendación: la de esta spec (no cambia 7a). Pendiente de confirmación (Q-13). |
+| T-3 | C-81: «total declarado 5 (el total no prueba entrega ni exhaustividad)» | Se **conserva** la `entrega` `D11-N-DE-M` vigente, sin modificar su contrato (parte 3, total 5), y `tomo` 3 se anota sobre el número | **Resuelta (PO, 2026-12-17, Q-13).** 7b consume el `total` de D11 como «total declarado». |
 | T-4 | M.4: «cierra la parte de H-08 que afecta a la palabra Tomo» | `Zorvak Tomo 3` no pierde el número hoy (D-3); lo que cambia es que deja de ser `numero_escrito` | Aclaración; sin conflicto. |
 | T-5 | M.5/C-77: `tomo` sin número no genera expresión numérica | Tampoco `tipo` | Coincide (se explicita). |
 
@@ -399,11 +399,11 @@ Una propiedad **compara dos nombres** y exige la misma clasificación. «Clasifi
 | Q-11 | **Resuelta (PO, 2026-12-17):** se mantiene A5/C-52: un prefijo **sin otro número a su lado** es `candidato` sin atribuir; la hipótesis de A3 aplica solo cuando hay otra cifra con la que competir (`051 - 052 Zorvak`). | 3.1 (enmienda N) |
 | Q-12 | **Resuelta (PO, 2026-12-17):** se acepta proteger `%2512` entero por doble codificación y medirlo en la tanda real. | 3.8, §6 |
 
-**Abierta (no bloquea la aprobación del SHA):**
+**Resuelta (2026-12-17):**
 
 | Id | Pregunta | Recomendación |
 |---|---|---|
-| Q-13 | T-3 (§3.4.2): en `Zorvak Tomo 3 de 5`, ¿se conserva la `entrega` `D11-N-DE-M` vigente (esta spec) o se emite un «total declarado» propio (formulación literal de 7b C-81)? | Conservar la `entrega` (no cambia 7a); 7b interpreta el total sin tocar 7a. |
+| Q-13 | **Resuelta (PO, 2026-12-17):** en `Zorvak Tomo 3 de 5` se conserva la `entrega` de D11 sin modificar su contrato (parte 3, total 5) y `tomo` = 3; 7b consume el total como «total declarado» y no interpreta `parte` como fragmento de publicación. | 3.4 |
 
 ## 9. Qué queda fuera
 
