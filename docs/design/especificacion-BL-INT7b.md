@@ -66,7 +66,10 @@ no el contrato. Hasta entonces, «7b» en este documento es siempre la capa sem�
 Las lagunas de 7a que 7b **no corrige** —rangos con espacios y «al»; `v2`/`V2`/`v.2`; anual con año intercalado; `Special`/`Tomo`; prefijo
 sin espacio; sufijos y decimales descartados; separador punto— van a **BL-INT7a.1**. 7b la referencia solo como **dependencia**: mientras no
 se implemente, 7b recupera lo descartado como lectura revisable (Q-12) y **no** modifica `numeracion.py`. Los hallazgos H-01…H-10 de §14 se
-derivan a esa historia.
+derivan a esa historia. **La PR 1549 (spec de BL-INT7a.1)** incorpora sus propias decisiones (Q-1 aditivo, Q-8 «Tomo» se implementa en 7a.1…)
+y las enmiendas **N** (rangos ambiguos) y **O** (URL `%20`): se **referencian, no se duplican aquí**. Los «Q-n» de 1549 son suyos y **no** los
+de §15 de esta spec. La enmienda **M** (Anexo A) se redacta aquí por haberla resuelto el PO en 7b, y se implementa en 7a.1; su numeración
+de criterios (C-73…) es provisional y debe **coordinarse con 1549** para evitar colisiones.
 
 ## 1. Benchmark (CLAUDE.md §13): solo las lagunas relevantes
 
@@ -169,6 +172,18 @@ Función **pura** `resolver_numeracion(nombre, *, carpeta=None, observada=None, 
 
 ## 4. Modelo semántico
 
+### 4.0 Cuatro niveles (PO, 2026-12-15; se mantienen en toda la especificación)
+
+| Nivel | Qué es | Ejemplo (`Zorvak 3 de 12`) | Dónde vive |
+|---|---|---|---|
+| 1. **Expresión observada** | hay un `3` escrito, con su posición | `3` en [7, 8) | 7a (`Expresion`) |
+| 2. **Función candidata** | el `3` *podría ser* el número editorial | `funcion=numero_editorial`, `estado=hipotesis` (= «**número candidato**», **confirmado por el PO**) | `Lectura.funcion` + `Lectura.estado` |
+| 3. **Interpretación preferida** | la lectura mejor respaldada (`principal`) | `principal` = ese 3 si `resolucion` ∈ {`unica`, `preferida`} | `NumeracionResuelta.principal` |
+| 4. **Identificación acreditada** | evidencia suficiente para identificar la entrega | **no existe en 7b** (I-1) | fuera: catálogo, fuente o decisión de la persona |
+
+Una interpretación preferida **puede seguir siendo hipótesis**: elegirla como `principal` **no** la convierte en entrega confirmada para E4. Se
+mantiene la prudencia de **D-7**: hasta validar los criterios de confirmación, **E4 recibe `DESCONOCIDA`**.
+
 ### 4.1 `Lectura`
 
 Una **lectura** es *una* interpretación de *una* expresión (o de un grupo de expresiones, como un rango) con su evidencia.
@@ -257,6 +272,24 @@ fragmento)` con `sentido` ∈ {`a_favor`, `en_contra`}: por qué una lectura se 
 | 4 | **Determinismo:** el orden accidental de registro de reglas nunca decide | permutar el orden de **registro de las reglas** da la misma resolución; y, **metamórfica:** permutar el orden de **entrada de los candidatos** da resolución idéntica | C7b-65 `test_orden_de_registro_de_reglas_no_decide`; C7b-66 `test_metamorfica_permutar_candidatos_resolucion_identica` |
 | 5 | **Sin puntuaciones arbitrarias:** precedencias semánticas explícitas y **abstención** ante conflictos irresolubles | no hay campo ni cálculo numérico de confianza; las precedencias son una tabla nombrada (firme > función estructural > desempate aprobado); un conflicto sin regla → `indeterminada` | C7b-67 `test_sin_puntuaciones_precedencias_explicitas_y_abstencion` |
 | 6 | **Implementación mínima:** sin framework genérico de reglas ni reproducción de Rebulk | sin dependencia nueva (`pyproject.toml` intacto); sin importar `rebulk`/`guessit`; sin clase de motor genérico (solo la tabla de reglas y una función que la aplica); tamaño provisional ≤ 400 líneas | C7b-68 `test_implementacion_minima_sin_framework_ni_dependencia_nueva` |
+
+### 5.0 bis Independencia de evidencias (PO, 2026-12-17)
+
+**Varias representaciones de un mismo fragmento del nombre nunca cuentan como evidencias independientes.** Ejemplo: en `Zorvak.02`, el
+descarte original de 7a (`cifra-en-titulo`), el candidato `CAND-PUNTO` de BL-INT7a.1 y la hipótesis `PA-ISSUE` del parser actual son **tres
+representaciones del mismo `02`**: forman **una sola** evidencia. Añadir representaciones de la misma evidencia **no aumenta su fuerza ni
+cambia por sí solo la resolución**. Generaliza la condición 1 de Q-12 (coincidencia de ambos parsers).
+
+- **Definición:** dos evidencias son **la misma** si sus lecturas se refieren a fragmentos del nombre que **se solapan** (`[inicio, fin)`;
+  para `parser_actual`, sin posición: el fragmento que contiene su literal, o el único si es ambiguo, marcado `posicion_inferida`).
+- **Fuerza** = número de **fragmentos independientes** (grupos disjuntos) que respaldan la lectura, nunca el número de representaciones.
+- Invariante **I-8:** la resolución es función de los fragmentos independientes, no del recuento de lecturas.
+
+| Id | Prueba | Qué comprueba |
+|---|---|---|
+| C7b-82 | `test_representaciones_del_mismo_fragmento_no_son_evidencias_independientes` | `Zorvak.02`: descarte 7a + `CAND-PUNTO` + parser actual = **1** evidencia |
+| C7b-83 | `test_metamorfica_duplicar_la_representacion_no_cambia_el_resultado` | añadir una copia (otra representación del mismo fragmento) a las lecturas de entrada produce **resolución idéntica** (`resolucion`, `principal`, `alternativas`, `incertidumbres`) |
+| C7b-84 | `test_fuerza_cuenta_fragmentos_independientes` | dos fragmentos disjuntos respaldan más que tres representaciones de uno |
 
 ### 5.1 Hipótesis del parser actual
 
@@ -549,6 +582,8 @@ prudencia de `propuesta-numeraciones-alternativas.md` §5). **Sustituir el parse
 | I-5 | Toda cifra del nombre aparece en `lecturas` con su procedencia (R1); la unión de `lecturas` ⊇ expresiones de 7a |
 | I-6 | La resolución es **determinista** y no depende del orden de las expresiones |
 | I-7 | La salida es serializable a JSON sin nombre, carpeta ni ruta |
+| I-8 | La resolución depende de los **fragmentos independientes**, no del número de representaciones de un mismo fragmento (§5.0 bis) |
+| I-9 | Se distinguen los cuatro niveles de §4.0: ninguna salida de 7b equivale a «identificación acreditada» |
 
 ## 12. Criterios y pruebas (una por criterio; SDD + TDD)
 
@@ -659,7 +694,7 @@ Retenido por decisión del PO hasta la segunda medición diagnóstica. **Ninguno
 | PM-4 | Tasa de acierto de `principal` en la muestra adjudicada (S-7), proporción máxima de `indeterminada` (S-8), coste (S-9) | criterios de salida | §9.3 |
 | PM-5 | Umbral de «función confirmada» que E4 admitirá (D-7) | si E4 puede descartar con 7b | §8.3 |
 | PM-6 | Tratamiento de `Año N` argumental (`RS-A1`) y de las 350 «letras sin atribuir» | si se promueven a lectura propia | §6 |
-| PM-7 | Tamaño y semilla de la muestra estratificada; quién adjudica | | §9.2 |
+| PM-7 | **El cierre de la spec sigue pendiente de la adjudicación de la muestra (hoja de 92 archivos)**; tamaño/semilla de la muestra estratificada y quién adjudica | | §9.2 |
 | PM-8 | Si la sombra S1 se hace sobre la Pi y con qué tanda de autorización | | §9.1 |
 | PM-9 | Prevalencia de dobles numeraciones, rangos con sufijo y posiciones intercaladas (de las evidencias cualitativas 0B) | si merecen regla propia o se quedan en `indeterminada` | §6 |
 
@@ -726,7 +761,7 @@ H-01…H-06 se verificaron ejecutando; H-07…H-10 proceden de la 2.ª medición
 
 ## 14 bis. Anexo A — Enmienda M a la especificación de 7a (vocabulario: «Tomo»)
 
-**Resolución del PO (2026-12-15):** «Tomo» entra en el vocabulario de 7a mediante **enmienda numerada**. Esta es su redacción; **no modifica**
+**Resolución del PO (2026-12-15; contrato ampliado 2026-12-17):** «Tomo» entra en el vocabulario de 7a mediante **enmienda numerada**. Esta es su redacción; **no modifica**
 `especificacion-BL-INT7.md` ni `core/numeracion.py` en esta PR: **la implementación es una historia aparte** (**BL-INT7a.1**, con su `test:` en rojo).
 Se numera **M** por seguir a L en 7a.
 
@@ -751,6 +786,14 @@ Se numera **M** por seguir a L en 7a.
 | C-77 | `test_numeracion_tomo_sin_numero_no_genera_expresion` | `Zorvak Tomo` |
 | C-78 | `test_numeracion_tomo_titulo_ambiguo_queda_en_el_titulo` | `Tomo Rojo` (sin número) sigue siendo título |
 | C-79 | `test_numeracion_tomo_no_cambia_parse_comic_filename` | I1/I2 de 7a intactos |
+| C-80 | `test_numeracion_tomo_3_con_numero_explicito` | `Zorvak Tomo 3 #12` → Tomo 3 **+** número explícito 12 (dos expresiones; el 12 no pasa a tomo) |
+| C-81 | `test_numeracion_tomo_3_de_5_total_declarado` | `Zorvak Tomo 3 de 5` → Tomo 3 + total declarado 5 (el total no prueba entrega ni exhaustividad) |
+| C-82 | `test_numeracion_volumen_y_tomo_son_expresiones_distintas` | `Zorvak Vol 2 Tomo 3` → volumen 2 y tomo 3, sin fundirse |
+| C-83 | `test_numeracion_tomo_conserva_literal_y_anio` | `Zorvak Tomo 03 (1998)` → Tomo `03` (literal conservado) + año 1998 |
+
+**Contrato «Tomo» (PO, 2026-12-17):** `Zorvak Tomo 3` → Tomo 3 candidato; `Zorvak Tomo 3 #12` → Tomo 3 + número explícito 12; `Zorvak Tomo 3 de 5`
+→ Tomo 3 + total declarado 5; `Zorvak Vol 2 Tomo 3` → volumen 2 y tomo 3 expresiones distintas; `Zorvak Tomo 03 (1998)` → Tomo 03 + año 1998.
+En 7b, `RS-TOMO` los resuelve sin elegir cuál es el número editorial (el `12` explícito sí lo es; el tomo conserva `posibles`).
 
 ## 15. Preguntas abiertas para el PO
 
@@ -775,12 +818,12 @@ Se numera **M** por seguir a L en 7a.
 **Fases** (SDD + TDD; una PR por historia):
 
 1. **7b-0 (esta PR):** especificación en borrador. Diseño avanzable; **cierre retenido** (§13); arquitectura y componente de resolución **decididos** (§0, §1.1).
-2. **7b-1 (depende de BL-INT7a.1 solo para recuperar sin «revisables»):** `test:` en rojo (C7b-01…81) → `core/numeracion_resuelta.py` mínimo → `refactor:`. Sin conectar a nada.
+2. **7b-1 (depende de BL-INT7a.1 solo para recuperar sin «revisables»):** `test:` en rojo (C7b-01…84) → `core/numeracion_resuelta.py` mínimo → `refactor:`. Sin conectar a nada.
 3. **7b-2:** herramienta de **sombra** S0 (banco sintético) y, con autorización, S1 (agregados). Salida: informe con S-1…S-10.
 4. **7b-3:** decisión del PO sobre el consumo (matcher/E4) y su especificación.
 
 **Definición de hecho de 7b-0:** esta especificación fusionada tras revisión del PO **con** §13 resuelto por la segunda medición y las
-preguntas de §15 respondidas. **7b-1** estará hecha cuando C7b-01…81 estén en verde, el rojo previo acreditado en la PR, I-3 comprobada
+preguntas de §15 respondidas. **7b-1** estará hecha cuando C7b-01…84 estén en verde, el rojo previo acreditado en la PR, I-3 comprobada
 y `docs/BACKLOG.md` con la nota «cómo se cerró» (CLAUDE.md §9).
 
 ## 17. Riesgos y límites
