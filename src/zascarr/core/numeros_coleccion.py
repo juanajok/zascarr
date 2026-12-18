@@ -149,7 +149,7 @@ def _adoptar_por_acuerdo(ajenos: list[str], declarado: Declarado | None, conocid
         literales = sorted((lit for _, lit in miembros), key=_clave_num)
         tokens = set(prefijo.split("_"))
         parecido = len(tokens & tokens_col) / len(tokens | tokens_col) if tokens | tokens_col else 0.0
-        numericos_iguales = {t for t in tokens if t.isdigit()} == {t for t in tokens_col if t.isdigit()}     # C2: el año o el volumen no cambian
+        numericos_iguales = {t for t in tokens if any(c.isdigit() for c in t)} == {t for t in tokens_col if any(c.isdigit() for c in t)}     # C2: el año o el volumen no cambian
         cantidad_ok = declarado.cantidad is None or declarado.cantidad == len(miembros)                      # C3
         if (literales[0] == declarado.inicio and literales[-1] == declarado.fin and parecido >= _PARECIDO_MINIMO
                 and numericos_iguales and cantidad_ok):

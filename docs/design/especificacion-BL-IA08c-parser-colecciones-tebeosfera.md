@@ -204,6 +204,6 @@ Pruebas nuevas: P28 adopción por acuerdo; P29 sin declarado no se adopta; P30 e
 ## 11. Condiciones del dictamen de SecOps sobre la pertenencia por acuerdo (2026-12-20)
 Casos sintéticos en los que la regla del §10 aceptaba enlaces que **no** son de la colección. Tres condiciones, cada una con prueba en rojo:
 - **C1.** No se adopta nada si ya hay algún número ordinario propio (caso B: se mezclarían los números 1 y 2 de dos colecciones).
-- **C2.** Los fragmentos **numéricos** del slug de la colección (año, volumen) deben ser **idénticos** en el prefijo del grupo; solo pueden cambiar los no numéricos, como el editor (caso A: otro año es otra edición, ADR 0020).
+- **C2.** Los fragmentos **con alguna cifra** (año, volumen, `v2`) del slug de la colección (año, volumen) deben ser **idénticos** en el prefijo del grupo; solo pueden cambiar los no numéricos, como el editor (caso A: otro año es otra edición, ADR 0020).
 - **C3.** No se adopta si la ficha declara una **cantidad** distinta del tamaño del grupo (caso F). Un grupo adoptado no da una cobertura mejor que `PARCIAL`, salvo que sus literales sean enteros consecutivos de principio a fin (caso D: dos enlaces con extremos 1 y 50 no acreditan nada intermedio).
 Pruebas: P34 (A), P35 (B), P36 (D), P37 (F) y P38 (el caso legítimo sigue adoptándose).
