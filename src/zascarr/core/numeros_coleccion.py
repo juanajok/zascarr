@@ -28,8 +28,8 @@ _CANTIDAD = re.compile(r"\((\d+)\s+n[úu]meros\)", re.IGNORECASE)
 
 
 class Cobertura(StrEnum):
-    """Describe la lista RECIBIDA; no acredita exhaustividad editorial."""
-    COMPLETA = "completa"
+    """Describe la PÁGINA recibida; no acredita exhaustividad editorial ni conocer toda la numeración."""
+    SIN_INDICIOS_DE_RECORTE = "sin_indicios_de_recorte"
     PARCIAL = "parcial"
     INDETERMINADA = "indeterminada"
 
@@ -65,7 +65,8 @@ class Incidencia:
 class ObservacionColeccion:
     numeros: tuple[NumeroObservado, ...] = ()
     declarado: Declarado | None = None
-    consistencia_recuento: Consistencia = Consistencia.SIN_DECLARACION
+    consistencia_extremos: Consistencia = Consistencia.SIN_DECLARACION   # extremos declarados presentes entre los observados
+    consistencia_recuento: Consistencia = Consistencia.SIN_DECLARACION   # solo frente a una cantidad EXPLÍCITA
     incidencias: tuple[Incidencia, ...] = ()
     cobertura: Cobertura = Cobertura.INDETERMINADA
 
@@ -157,14 +158,17 @@ def _analizar(html: str, ficha, slug_coleccion: str) -> ObservacionColeccion:
     literales = {n.literal for n in numeros}
 
     declarado = _declarado(ficha)
-    consistencia = Consistencia.SIN_DECLARACION
+    extremos = recuento = Consistencia.SIN_DECLARACION
     if declarado is not None:
         faltan = {v for v in (declarado.inicio, declarado.fin) if v is not None} - literales
-        distinta = declarado.cantidad is not None and declarado.cantidad != len(numeros)
-        consistencia = Consistencia.DISCREPA if faltan or distinta else Consistencia.COINCIDE
+        extremos = Consistencia.DISCREPA if faltan else Consistencia.COINCIDE
+        if declarado.cantidad is not None:
+            recuento = Consistencia.COINCIDE if declarado.cantidad == len(numeros) else Consistencia.DISCREPA
 
     incidencias: list[Incidencia] = []
-    if consistencia is Consistencia.DISCREPA:
+    if extremos is Consistencia.DISCREPA:
+        incidencias.append(Incidencia("extremos_discrepantes"))
+    if recuento is Consistencia.DISCREPA:
         incidencias.append(Incidencia("recuento_discrepante"))
     for codigo, n in (("enlaces_ajenos_descartados", ajenos), ("duplicados_descartados", duplicados), ("slug_dudoso", dudosos)):
         if n:
@@ -178,12 +182,12 @@ def _analizar(html: str, ficha, slug_coleccion: str) -> ObservacionColeccion:
 
     if truncado or dudosos:
         cobertura = Cobertura.INDETERMINADA
-    elif paginacion or (consistencia is Consistencia.DISCREPA and declarado is not None
-                        and (declarado.cantidad or 0) > len(numeros) or (consistencia is Consistencia.DISCREPA and not numeros)):
+    elif paginacion or extremos is Consistencia.DISCREPA or (
+            declarado is not None and declarado.cantidad is not None and declarado.cantidad > len(numeros)):
         cobertura = Cobertura.PARCIAL
     else:
-        cobertura = Cobertura.COMPLETA
-    return ObservacionColeccion(numeros, declarado, consistencia, tuple(incidencias), cobertura)
+        cobertura = Cobertura.SIN_INDICIOS_DE_RECORTE
+    return ObservacionColeccion(numeros, declarado, extremos, recuento, tuple(incidencias), cobertura)
 
 
 def a_evidencia(obs: ObservacionColeccion, fuente: str, ambito: str) -> Evidencia:
