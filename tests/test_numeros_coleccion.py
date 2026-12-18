@@ -348,3 +348,37 @@ def test_si_dos_grupos_cumplen_no_se_adopta_ninguno():
 def test_un_prefijo_poco_parecido_no_se_adopta_aunque_los_extremos_cuadren():
     obs = analizar_numeros_coleccion(pagina(["0", "1", "2", "3"], slug="otra-obra_1999_distinta", numeracion="0 a 3"), COL)
     assert lit(obs) == () and len(obs.ajenos) == 4
+
+
+# P34 (SecOps C2, caso A)
+def test_otro_anio_es_otra_edicion_y_no_se_adopta():
+    hermana = "mi-coleccion_1970_vertice"
+    obs = analizar_numeros_coleccion(pagina(["1", "2", "3"], slug=hermana, numeracion="1 a 3"), "mi-coleccion_1969_vertice")
+    assert lit(obs) == () and len(obs.ajenos) == 3 and "pertenencia_por_acuerdo_con_declarado" not in codigos(obs)
+
+
+# P35 (SecOps C1, caso B)
+def test_con_numeros_propios_reconocidos_no_se_adopta_nada():
+    html = pagina(["1", "2"], numeracion="1 a 3", extra="".join(f'<a href="/numeros/{DIV}_{n}.html">x</a>' for n in (1, 2, 3)))
+    obs = analizar_numeros_coleccion(html, SLUG)
+    assert lit(obs) == ("1", "2") and len(obs.ajenos) == 3 and "pertenencia_por_acuerdo_con_declarado" not in codigos(obs)
+
+
+# P36 (SecOps C3, caso D)
+def test_un_grupo_adoptado_no_consecutivo_no_da_mejor_cobertura_que_parcial():
+    obs = analizar_numeros_coleccion(pagina(["1", "50"], slug=DIV, numeracion="1 a 50"), COL)
+    assert lit(obs) == ("1", "50") and obs.cobertura is Cobertura.PARCIAL
+    consecutivo = analizar_numeros_coleccion(pagina(["1", "2", "3"], slug=DIV, numeracion="1 a 3"), COL)
+    assert consecutivo.cobertura is Cobertura.SIN_INDICIOS_DE_RECORTE
+
+
+# P37 (SecOps C3, caso F)
+def test_una_cantidad_declarada_distinta_del_grupo_impide_adoptar():
+    obs = analizar_numeros_coleccion(pagina(["0", "1", "2", "3"], slug=DIV, numeracion="0 a 3 (3 números)"), COL)
+    assert lit(obs) == () and len(obs.ajenos) == 4
+
+
+# P38
+def test_con_cantidad_igual_al_grupo_si_se_adopta():
+    obs = analizar_numeros_coleccion(pagina(["0", "1", "2", "3"], slug=DIV, numeracion="0 a 3 (4 números)"), COL)
+    assert lit(obs) == ("0", "1", "2", "3") and obs.consistencia_recuento is Consistencia.COINCIDE

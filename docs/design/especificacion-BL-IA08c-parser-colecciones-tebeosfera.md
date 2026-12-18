@@ -200,3 +200,10 @@ Si dos grupos cumplen, **no se adopta ninguno** (incidencia `pertenencia_ambigua
 Pruebas nuevas: P28 adopción por acuerdo; P29 sin declarado no se adopta; P30 extremos distintos no se adopta; P31 dos grupos no se adopta ninguno; P32 prefijo poco parecido no se adopta; P33 la pérdida conocida (P27) pasa a verde; X26 R-b y R-c no concluyentes con registros sin literal, compuestos o desconocidos.
 
 **Hallazgo sobre Comic Vine**: en 2 de 5 volúmenes con enumeración completa (103 de 103 y 158 de 158), `first_issue` y `last_issue` **no** son el menor y el mayor número de su propia enumeración (declarados 31 a 100 frente a observados 1 a 103; declarados 114 a 158 frente a 1 a 158). Los extremos de esa fuente no deben usarse como límites editoriales (`limites_editoriales=False`), y menos para descartar números.
+
+## 11. Condiciones del dictamen de SecOps sobre la pertenencia por acuerdo (2026-12-20)
+Casos sintéticos en los que la regla del §10 aceptaba enlaces que **no** son de la colección. Tres condiciones, cada una con prueba en rojo:
+- **C1.** No se adopta nada si ya hay algún número ordinario propio (caso B: se mezclarían los números 1 y 2 de dos colecciones).
+- **C2.** Los fragmentos **numéricos** del slug de la colección (año, volumen) deben ser **idénticos** en el prefijo del grupo; solo pueden cambiar los no numéricos, como el editor (caso A: otro año es otra edición, ADR 0020).
+- **C3.** No se adopta si la ficha declara una **cantidad** distinta del tamaño del grupo (caso F). Un grupo adoptado no da una cobertura mejor que `PARCIAL`, salvo que sus literales sean enteros consecutivos de principio a fin (caso D: dos enlaces con extremos 1 y 50 no acreditan nada intermedio).
+Pruebas: P34 (A), P35 (B), P36 (D), P37 (F) y P38 (el caso legítimo sigue adoptándose).
