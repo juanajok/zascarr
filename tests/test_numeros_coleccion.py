@@ -359,8 +359,8 @@ def test_otro_anio_es_otra_edicion_y_no_se_adopta():
 
 # P35 (SecOps C1, caso B)
 def test_con_numeros_propios_reconocidos_no_se_adopta_nada():
-    html = pagina(["1", "2"], numeracion="1 a 3", extra="".join(f'<a href="/numeros/{DIV}_{n}.html">x</a>' for n in (1, 2, 3)))
-    obs = analizar_numeros_coleccion(html, SLUG)
+    html = pagina(["1", "2"], slug=COL, numeracion="1 a 3", extra="".join(f'<a href="/numeros/{DIV}_{n}.html">x</a>' for n in (1, 2, 3)))
+    obs = analizar_numeros_coleccion(html, COL)
     assert lit(obs) == ("1", "2") and len(obs.ajenos) == 3 and "pertenencia_por_acuerdo_con_declarado" not in codigos(obs)
 
 

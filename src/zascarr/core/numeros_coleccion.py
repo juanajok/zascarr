@@ -134,7 +134,7 @@ def _adoptar_por_acuerdo(ajenos: list[str], declarado: Declarado | None, conocid
     Exige: inicio y fin declarados que aún no figuran; mismo prefijo; ≥ 2 enlaces ordinarios; menor y mayor literal iguales a lo
     declarado; y prefijo parecido (Jaccard ≥ 0.6) al slug de la colección. Con dos grupos válidos no se adopta ninguno.
     """
-    if declarado is None or declarado.inicio is None or declarado.fin is None or {declarado.inicio, declarado.fin} <= conocidos:
+    if declarado is None or declarado.inicio is None or declarado.fin is None or conocidos:      # C1: con números propios no se mezcla nada
         return [], False
     grupos: dict[str, list[tuple[str, str]]] = {}
     for slug in ajenos:
@@ -149,11 +149,22 @@ def _adoptar_por_acuerdo(ajenos: list[str], declarado: Declarado | None, conocid
         literales = sorted((lit for _, lit in miembros), key=_clave_num)
         tokens = set(prefijo.split("_"))
         parecido = len(tokens & tokens_col) / len(tokens | tokens_col) if tokens | tokens_col else 0.0
-        if literales[0] == declarado.inicio and literales[-1] == declarado.fin and parecido >= _PARECIDO_MINIMO:
+        numericos_iguales = {t for t in tokens if t.isdigit()} == {t for t in tokens_col if t.isdigit()}     # C2: el año o el volumen no cambian
+        cantidad_ok = declarado.cantidad is None or declarado.cantidad == len(miembros)                      # C3
+        if (literales[0] == declarado.inicio and literales[-1] == declarado.fin and parecido >= _PARECIDO_MINIMO
+                and numericos_iguales and cantidad_ok):
             validos.append(miembros)
     if len(validos) == 1:
         return validos[0], False
     return [], len(validos) > 1
+
+
+def _es_consecutivo(literales: list[str]) -> bool:
+    """Enteros consecutivos de principio a fin (C3: solo así un grupo adoptado puede acreditar la lista completa)."""
+    if not literales or not all(re.fullmatch(r"\d+", x) for x in literales):
+        return False
+    n = sorted(int(x) for x in literales)
+    return n == list(range(n[0], n[-1] + 1))
 
 
 def _sin_ficha() -> ObservacionColeccion:
@@ -286,9 +297,10 @@ def _analizar(html: str, ficha, slug_coleccion: str) -> ObservacionColeccion:
     if paginacion:
         incidencias.append(Incidencia("posible_paginacion"))
 
+    consecutivo = _es_consecutivo([lit for _, lit in adoptados]) if adoptados else True
     if truncado or conteo[Clase.DESCONOCIDA] or conteo[Clase.COMPUESTO] or conteo[Clase.SIN_LITERAL]:
         cobertura = Cobertura.INDETERMINADA
-    elif paginacion or extremos is Consistencia.DISCREPA or (
+    elif paginacion or not consecutivo or extremos is Consistencia.DISCREPA or (
             declarado is not None and declarado.cantidad is not None and declarado.cantidad > len(numeros)):
         cobertura = Cobertura.PARCIAL
     else:
