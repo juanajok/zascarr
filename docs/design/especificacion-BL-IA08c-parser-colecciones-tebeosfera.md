@@ -157,3 +157,28 @@ Distinción bibliográfica que se conserva para el modelo futuro (no se implemen
 bibliográficos**, **números editoriales distintos** y **variantes/extras** son cantidades distintas; una
 variante puede compartir número con otra publicación y un extra puede tener numeración propia. Hoy el parser
 los trata como `slug_dudoso` (degradación segura); clasificarlos exige su propia especificación.
+
+## 9. Enmienda del PO tras el piloto 2 (2026-12-20)
+El piloto 2 mostró que 5 de 12 colecciones nuevas no se leían bien y que «1 al 32» se interpretaba mal.
+
+**Clases de registro** (`Clase`). Cada enlace propio se clasifica por el resto del slug tras el prefijo de colección; solo `ORDINARIO` entra en `numeros` y en la evidencia hacia el comprobador. El resto va a `otros` con su literal **conservado** y sus cifras, sin atribuir significado:
+
+| Resto del slug | Clase | Notas |
+|---|---|---|
+| `\d+(\.\d+)?[a-z]{0,2}` | `ORDINARIO` | como hasta ahora |
+| vacío, o el slug es el de la colección | `SIN_LITERAL` | **no** acredita que carezca de número editorial: puede ser una limitación del identificador; cobertura `INDETERMINADA` |
+| empieza por `variante` | `VARIANTE` | posible variante, separada de la numeración ordinaria |
+| empieza por `extra` | `EXTRA` | posible extra o suplemento |
+| empieza por `especial` | `ESPECIAL` | marcador de especial; cifras conservadas |
+| `\d+([-_.]\d+)+` | `COMPUESTO` | `N_N`, `N_N-N`: estructura conservada, **sin generar números intermedios**; cobertura `INDETERMINADA` |
+| otro | `DESCONOCIDA` | `slug_dudoso` y `formas_dudosas` como antes; cobertura `INDETERMINADA` |
+
+`VARIANTE`/`EXTRA`/`ESPECIAL` no bajan la cobertura por sí solos (no ocultan números ordinarios); sí quedan como incidencias con su recuento.
+
+**«1 al 32»**: el separador del rango admite «a», «al», «–» y «-»; ambos extremos se reconocen.
+
+**Diagnóstico para revisar la pertenencia** (el piloto 2 perdió 14 números de una colección por prefijo divergente): la observación conserva `enlaces` (todos los slugs de número únicos, como los veía el parser anterior) y `ajenos` (los descartados). Con ellos, fuera de la red, se revisa el criterio de «propio» **sin aceptar enlaces ajenos de forma indiscriminada**. El criterio no cambia hasta ver esos datos.
+
+**Regresión de `propuestas_comicinfo`** (prioritaria): pruebas comparativas del parser anterior (todos los enlaces `/numeros/` únicos) y del nuevo sobre los mismos HTML sintéticos, que acreditan (a) qué números legítimos dejan de resolverse (prefijo divergente: pérdida conocida, prueba `xfail(strict)` hasta corregir el criterio) y (b) qué resoluciones antiguas eran coincidencias incorrectas (variante, extra o enlace ajeno con el mismo sufijo).
+
+Pruebas nuevas: P18 (reescrita: `formas_dudosas` solo de clase desconocida), P20 «al», P21 clases, P22 literal vacío no acredita ausencia de número, P23 compuesto sin números intermedios, P24 especial con cifras, P25 `enlaces`/`ajenos`, P26 comparativa anterior/nueva, P27 pérdida conocida (`xfail`).

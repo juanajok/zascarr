@@ -40,3 +40,24 @@ X1 el tope máximo es 60 y un plan > tope se rechaza sin enviar · X2 el plan cu
 
 ## 4. Revisión y lanzamiento
 Dictamen de SecOps sobre el SHA final del ejecutor; después lista de comandos para la Pi y «sí» expreso; `/tmp/g0b3` se borra al terminar; resultado en `docs/design/resultado-E4-2b-BL-IA08b.md` con agregados. Las consultas externas esperan al dictamen y a la autorización final. Las familias sin candidatos locales (decimales, sufijos de portada, huecos documentados, numeración acumulada documentada) quedan como **lagunas de cobertura** para una investigación posterior.
+
+## 5. Enmienda del PO tras el piloto 2 (2026-12-20): repetición dirigida (E4-2b-R)
+Autorizada con **14 peticiones** (acumulado previsto 40; reserva 20; tope absoluto acumulado 60) y **condicionada a un dictamen favorable de SecOps sobre el SHA definitivo del ejecutor y del parser**.
+
+| Objetivos | Pet. |
+|---|---:|
+| 3 especiales con literal vacío | 3 |
+| 2.ª época de Tebeosfera | 1 |
+| Informe de Tebeosfera | 1 |
+| 3 colecciones con «al» mal interpretado | 3 |
+| Comic Vine 58174 (detalle + 2 páginas) | 3 |
+| Comic Vine 47347 (detalle + 2 páginas) | 3 |
+
+**Cambios de contrato**
+- `--ya-consumidas N`: el tope solicitado más lo ya consumido no puede superar 60 (X21).
+- **Extremos de Comic Vine sin `float`**: se comparan por clave numérica exacta (`Decimal` y sufijo), no por coma flotante; coincidencia exacta de literal y, aparte, equivalencia numérica (X22).
+- Se conservan los literales originales y los identificadores públicos de **cuatro extremos**: primer y último declarados por la fuente, menor y mayor número observados; y además primero y último **en el orden recibido** y primero y último **por fecha de portada** (`cover_date`), para separar orden de publicación y orden de numeración (X23).
+- Tebeosfera conserva, por colección, `enlaces` y `ajenos` (slugs públicos) y los registros no ordinarios con clase, literal y cifras (X24). Sin HTML, URL, credenciales ni cabeceras.
+- R-a: contradicción directa solo con `VARIANTE`/`EXTRA`/`ESPECIAL`; `SIN_LITERAL` y `COMPUESTO` no refutan R-a y vuelven `no_concluyente` R-d1 y R-d2 (X25). Una variante o extra no prueba por sí sola que una enumeración ordinaria esté incompleta.
+
+**Dictámenes provisionales aceptados por el PO**: R-a refutada en los controles de variante y extra; R-b inconclusa; R-c inconclusa; R-d1 sin contraejemplo acreditado en los casos evaluables; R-d2 refutada.
