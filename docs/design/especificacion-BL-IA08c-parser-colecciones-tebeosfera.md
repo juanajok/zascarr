@@ -63,13 +63,22 @@ Si la comparación no puede decidir (slug de colección vacío o inusual), el en
 - Si el slug no contiene un literal reconocible, `literal=None` y entra como observado sin
   número (cuenta para el recuento, **nunca** para presencia).
 
-### 3.3 Cantidad declarada frente a números observados
+### 3.3 Declarado frente a observado
+El campo «Numeración» da un **rango** («1 a 32») o un valor, no una cantidad; solo hay `cantidad`
+si la ficha la dice explícitamente. `declarado.inicio/fin` son **cadenas literales** (admiten
+`0`, `12a`); **nunca** se deduce una cantidad de `fin − inicio + 1`.
 `consistencia_recuento`:
-`COINCIDE` (cantidad declarada = nº de observados propios) · `DISCREPA` (distintos) ·
-`SIN_DECLARACION` (no hay campo «Numeración» o no da cantidad). Con `DISCREPA` se añade la
-incidencia `recuento_discrepante` con ambas cifras. `declarado` se conserva como texto y,
-si es «a a b», `inicio/fin` como **cadenas literales** (no enteros: admite `0`, `12a`).
-La cantidad **no** se infiere de `fin − inicio + 1`.
+- `SIN_DECLARACION`: no hay campo «Numeración».
+- `COINCIDE`: `inicio` y `fin` figuran entre los literales observados **y**, si hay `cantidad` explícita, es igual al nº de observados propios.
+- `DISCREPA`: falta `inicio` o `fin` entre los observados, o la `cantidad` explícita difiere. Incidencia `recuento_discrepante`.
+Que COINCIDA **no** acredita que no falten números intermedios (§2).
+
+### 3.1bis Regla de «propio» (cierra A2)
+Slug de número propio = prefijo de colección normalizado + separador + **literal**. Normalizar =
+minúsculas, sin acentos, cada tramo de `-`, `_` o `.` colapsado, **separadores de los extremos
+recortados** (los slugs de colección terminan a veces en `-`). El literal debe encajar en
+`\d+(?:\.\d+)?[a-z]{0,2}` sobre el resto **sin normalizar**; si no encaja (p. ej. otra
+colección que comparte raíz, `raiz_otra_3`) el enlace es `dudoso` y la cobertura baja a `INDETERMINADA`.
 
 ### 3.4 Incidencias (todas locales, sin datos de usuario)
 `recuento_discrepante`, `enlaces_ajenos_descartados(n)`, `duplicados_descartados(n)`,
@@ -82,10 +91,10 @@ Señales de que la lista puede estar incompleta → `cobertura = PARCIAL` o `IND
 - documento sin cierre (`</html>` ausente) o con el contenedor de la ficha vacío;
 - `DISCREPA` con menos observados que declarados.
 Sin señal alguna, `cobertura = COMPLETA` **solo describe la lista recibida**: no acredita
-exhaustividad editorial (§2). Las capturas de los pilotos muestran texto «página» en la
-ficha de todas las colecciones (probable cabecera); la prueba de regresión fija qué
-coincidencias cuentan como paginación real tras revisar las capturas **antes** de programar
-(punto abierto A1).
+exhaustividad editorial (§2). Revisadas las capturas (cierra A1): la palabra «paginación/páginas» de las fichas es el campo
+de páginas del libro, **no** paginación de lista; no hay parámetros de página. Cuenta como
+paginación solo un **enlace** (`<a>`) con `rel="next"`, con parámetro `pag|pagina|page|p` en el
+`href`, o con texto «siguiente», «ver más» o «más resultados».
 
 ### 3.6 Degradación segura
 Cualquier excepción o HTML ilegible ⇒ `ObservacionColeccion` con `numeros=()`,
@@ -127,7 +136,5 @@ cambios en prompts; escritura en BD.
 Los fixtures son **sintéticos** (nada de HTML de Tebeosfera en el repo: derechos sui generis).
 
 ## 7. Puntos abiertos para revisión
-- **A1.** Qué marcas de paginación existen realmente: revisar las capturas locales (sin red)
-  antes de fijar P8.
-- **A2.** Regla exacta de «propio» (prefijo normalizado) frente a series que comparten raíz.
+- A1 y A2 cerrados (§3.5, §3.1bis).
 - **A3.** Si `ObservacionColeccion` debe exponerse en `/estado` o solo en diagnóstico.
