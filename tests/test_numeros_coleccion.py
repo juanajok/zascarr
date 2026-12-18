@@ -84,15 +84,19 @@ def test_literal_no_reconocible_no_cuenta_como_presencia():
 
 
 # P6
-@pytest.mark.parametrize("numeracion, literales, esperado", [
-    (None, ["1", "2", "3"], Consistencia.SIN_DECLARACION),
-    ("1 a 3", ["1", "2", "3"], Consistencia.COINCIDE),
-    ("1 a 5", ["1", "2", "3"], Consistencia.DISCREPA),
+@pytest.mark.parametrize("numeracion, literales, extremos, recuento", [
+    (None, ["1", "2", "3"], Consistencia.SIN_DECLARACION, Consistencia.SIN_DECLARACION),
+    ("1 a 3", ["1", "2", "3"], Consistencia.COINCIDE, Consistencia.SIN_DECLARACION),
+    ("1 a 5", ["1", "2", "3"], Consistencia.DISCREPA, Consistencia.SIN_DECLARACION),
+    ("1 a 5", ["1", "5"], Consistencia.COINCIDE, Consistencia.SIN_DECLARACION),      # los extremos no prueban el recuento
+    ("1 a 3 (3 números)", ["1", "2", "3"], Consistencia.COINCIDE, Consistencia.COINCIDE),
+    ("1 a 3 (4 números)", ["1", "2", "3"], Consistencia.COINCIDE, Consistencia.DISCREPA),
 ])
-def test_consistencia_del_recuento(numeracion, literales, esperado):
+def test_extremos_y_recuento_son_indicadores_distintos(numeracion, literales, extremos, recuento):
     obs = analizar_numeros_coleccion(pagina(literales, numeracion=numeracion), SLUG)
-    assert obs.consistencia_recuento is esperado
-    assert ("recuento_discrepante" in codigos(obs)) == (esperado is Consistencia.DISCREPA)
+    assert (obs.consistencia_extremos, obs.consistencia_recuento) == (extremos, recuento)
+    assert ("extremos_discrepantes" in codigos(obs)) == (extremos is Consistencia.DISCREPA)
+    assert ("recuento_discrepante" in codigos(obs)) == (recuento is Consistencia.DISCREPA)
 
 
 # P7
@@ -100,13 +104,14 @@ def test_inicio_y_fin_son_cadenas_y_la_cantidad_no_se_deduce_del_rango():
     obs = analizar_numeros_coleccion(pagina(["0", "1", "3"], numeracion="0 a 3"), SLUG)
     assert obs.declarado is not None
     assert (obs.declarado.inicio, obs.declarado.fin) == ("0", "3") and obs.declarado.cantidad is None
-    assert obs.consistencia_recuento is Consistencia.COINCIDE          # los extremos figuran; faltar el 2 no se detecta
+    assert obs.consistencia_extremos is Consistencia.COINCIDE          # faltar el 2 no se detecta ni se afirma
+    assert obs.consistencia_recuento is Consistencia.SIN_DECLARACION
 
 
 # P8
 def test_paginacion_real_baja_la_cobertura_y_el_campo_paginacion_no():
     sin = analizar_numeros_coleccion(pagina(["1", "2"]), SLUG)
-    assert sin.cobertura is Cobertura.COMPLETA and "posible_paginacion" not in codigos(sin)
+    assert sin.cobertura is Cobertura.SIN_INDICIOS_DE_RECORTE and "posible_paginacion" not in codigos(sin)
     for enlace in ('<a rel="next" href="/x">·</a>', '<a href="/colecciones/c.html?pagina=2">2</a>', '<a href="/y">Siguiente</a>', '<a href="/y">Ver más</a>'):
         obs = analizar_numeros_coleccion(pagina(["1", "2"], extra=enlace), SLUG)
         assert obs.cobertura is Cobertura.PARCIAL and "posible_paginacion" in codigos(obs), enlace
@@ -160,7 +165,7 @@ def test_regresion_forma_de_las_diez_colecciones_del_piloto_1():
         html = pagina(literales, slug=slug.upper(), duplicar=True, ajenos=["foraneo_1", "foraneo_2"], numeracion=numeracion)
         obs = analizar_numeros_coleccion(html, slug)
         assert len(obs.numeros) == n, slug
-        assert obs.consistencia_recuento is (Consistencia.SIN_DECLARACION if numeracion is None else Consistencia.COINCIDE), slug
+        assert obs.consistencia_extremos is (Consistencia.SIN_DECLARACION if numeracion is None else Consistencia.COINCIDE), slug
 
 
 # P14
@@ -182,3 +187,23 @@ def test_el_modulo_es_puro():
         nombres = [a.name for a in nodo.names] if isinstance(nodo, ast.Import) else [nodo.module or ""] if isinstance(nodo, ast.ImportFrom) else []
         for nombre in nombres:
             assert not any(nombre == p or nombre.startswith(p + ".") for p in prohibidos), nombre
+
+
+# P16
+def test_consumidores_de_numeros_slugs_no_confunden_variantes_con_el_numero():
+    """Regresión: la lista antes sin filtrar dejaba que `..._variante_1` resolviera el número 1."""
+    import re
+
+    from zascarr.services.propuestas_comicinfo import _slug_de_numero
+    from zascarr.services.tebeosfera import _parse_collection
+
+    col = _parse_collection(pagina(["variante_1", "1", "2"], ajenos=["otra_1"]), SLUG)
+    assert col is not None
+    assert _slug_de_numero(col.numeros_slugs, 1) == f"{SLUG}_1"
+    assert all(re.search(r"(?:^|[-_])1$", x) is None or x == f"{SLUG}_1" for x in col.numeros_slugs)
+
+
+# P17
+def test_la_cobertura_no_se_llama_completa():
+    assert not hasattr(Cobertura, "COMPLETA")
+    assert Cobertura.SIN_INDICIOS_DE_RECORTE.value == "sin_indicios_de_recorte"
