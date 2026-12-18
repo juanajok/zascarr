@@ -461,25 +461,34 @@ vez, §5.0 bis e I-8).
   conservadas, incertidumbre nueva `titulo_o_rango`). Sin hermanos ni catálogo → `indeterminada`.
 - **Precedencia:** firme > estructural > `RS-TIT1`. Una **protección firme** (año, aniversario…) nunca se anula por esta regla. `RS-TOMO` y `RS-F2*`
   (`N de M`) no se ven afectadas.
-- **Sin puntuaciones:** ni «puntos» ni umbral de confianza; **umbrales discretos** (mínimo de hermanos, unanimidad) **PENDIENTES DE MEDICIÓN**.
+- **Sin puntuaciones:** ni «puntos» ni umbral de confianza; solo **umbrales discretos**.
+- **Umbrales discretos (PO, 2026-12-18; APROBADOS como PROVISIONALES hasta medirlos, PM-10):** el **grupo comparable** son los nombres
+  hermanos de la misma carpeta con la misma forma `[título] N - M`. `A` se prefiere solo si **todas** se cumplen:
+  (1) **≥ 4 archivos distintos** en el grupo y **≥ 4 valores diferentes** de la segunda cifra;
+  (2) **unanimidad** del título normalizado y de la primera cifra `N` dentro del grupo;
+  (3) **≥ 3 números consecutivos** entre los valores de la segunda cifra (la continuidad se evalúa **sobre el valor numérico**, así que cruzar `99 → 100` no rompe la secuencia ni se confunde con un rango);
+  (4) **las copias no refuerzan:** nombres idénticos o archivos con el mismo contenido cuentan **una vez** (§5.0 bis, I-8);
+  (5) **abstención ante contradicciones** (hermanos con extremos distintos o marcador de rango explícito) → `indeterminada`;
+  (6) **E4 recibe `DESCONOCIDA`** (D-7), y la lectura sigue siendo hipótesis (I-1).
+  Si no se cumplen, el resultado es `indeterminada` con ambas lecturas conservadas. Son umbrales de partida, no de producción: no se endurecen ni se relajan sin medición.
 - **Sin excepciones por título concreto:** la regla no conoce ningún título, serie ni lista; solo la **forma** (`[palabras de título] N - M`).
 
 **Resultados sintéticos** (nombres siempre sintéticos; **«actual conocido»** = comportamiento verificado en `main` `ac7e1a2f`, 2026-12-18;
-**«deseado»** = propuesta de esta especificación, **pendiente de aprobación del PO** y de la adjudicación de la muestra):
+**«deseado aprobado»** = resultado aprobado por el PO el 2026-12-18 con los umbrales provisionales de arriba; su aplicación sigue condicionada a la adjudicación de la muestra de 92 y a la medición PM-10, y **no hay implementación**):
 
-| Caso | Actual conocido (parser / 7a / 7a.1) | Deseado propuesto |
+| Caso | Actual conocido (parser / 7a / 7a.1) | Deseado aprobado |
 |---|---|---|
 | `Zorvak 99 - 04` (nombre solo) | parser: serie `Zorvak 99`, número `4`; 7a.1: dos candidatos `AMB-RANGO-DECRECIENTE`, sin `numero_escrito` | **`indeterminada`**: A (título «Zorvak 99» + número 04) y B (rango decreciente) conservadas; `titulo_o_rango` |
-| `Zorvak 99 - 01 … Zorvak 99 - 27` (27 hermanos, una carpeta) | parser: serie `Zorvak 99`, número 1…27; 7a.1: `AMB-RANGO-DECRECIENTE` en todos | **`preferida` A** para cada uno: título «Zorvak 99», número 01…27 (patrón: `99` fijo, segunda cifra correlativa), hipótesis, **no** acreditada (I-1); E4 recibe `DESCONOCIDA` (D-7) |
+| `Zorvak 99 - 01 … Zorvak 99 - 27` (27 hermanos, una carpeta) | parser: serie `Zorvak 99`, número 1…27; 7a.1: `AMB-RANGO-DECRECIENTE` en todos | **`preferida` A** para cada uno: título «Zorvak 99», número 01…27 (patrón: `99` fijo, segunda cifra correlativa; cumple los umbrales: 27 archivos, 27 valores, 27 consecutivos), hipótesis, **no** acreditada (I-1); E4 recibe `DESCONOCIDA` (D-7) |
 | `Zorvak 99 - 99` | parser: serie `Zorvak 99`, número `99`; 7a/7a.1: `numero_escrito` 99 | **número 99** (observación estructural; `RS-TIT1` no se activa: no hay ambigüedad de orden) |
-| `Zorvak 99 - 100` | parser: serie `Zorvak 99`, número `100`; 7a.1: rango `99–100` | **`indeterminada`**: rango 99–100 (B) y título + número 100 (A) conservados; el `100` del parser queda en `alternativas` (I-4). Con patrón de carpeta correlativo (`Zorvak 99 - 100`, `- 101`…) → `preferida` A |
+| `Zorvak 99 - 100` | parser: serie `Zorvak 99`, número `100`; 7a.1: rango `99–100` | **`indeterminada`**: rango 99–100 (B) y título + número 100 (A) conservados; el `100` del parser queda en `alternativas` (I-4). Con patrón de carpeta que cumple los umbrales (p. ej. `Zorvak 99 - 097…101`, que cruza 99 → 100) → `preferida` A para todos, sin leer rango |
 
 **Pruebas negativas** (la regla **no** convierte un rango auténtico en título de serie):
 - carpeta con **rangos de extremos distintos** cada vez (`Zorvak 01 - 05`, `Zorvak 06 - 10`, `Zorvak 11 - 15`…): la cifra «fija» no existe → B;
 - **carpetas heterogéneas** (títulos distintos con cifras terminales, p. ej. `Quendel 3 - 01`, `Tavira 7 - 02`): sin patrón común → `indeterminada`;
 - **sagas** (la cifra fija es número de saga y la segunda cifra **no** es correlativa o se repite: `Zorvak 99 - 04`, `Zorvak 99 - 04`): sin correlación → no se activa;
 - **órdenes personales de lectura** (prefijo de posición `051 - Zorvak #12`): la cifra fija debe ir **tras palabra de título**, no como prefijo de posición → `RS-F3`/`RS-F4`, no `RS-TIT1`;
-- **pocos hermanos** (menos que el mínimo) o **hermanos de otra carpeta**: sin patrón → `indeterminada`.
+- **pocos hermanos** (menos de 4 archivos o de 4 valores, o menos de 3 consecutivos), **copias** que no suman, o **hermanos de otra carpeta**: sin patrón → `indeterminada`.
 
 **Reutilizar antes de construir (PO).** Se **adopta** lo ya aprobado: las lecturas A/B ya vienen de 7a/7a.1 (no se retokeniza, condición 1); el
 modelo de **reglas declarativas y conflicto con relaciones** de Rebulk, **adaptado** (§1.1); la **resolución contextual** de GuessIt, **adaptada**;
@@ -775,6 +784,9 @@ Las pruebas `C7b-10` (H-01), `C7b-50` (H-02), `C7b-51` (H-03) y `C7b-52` (H-04) 
 | C7b-106 | `test_tit1_sin_excepciones_por_titulo_concreto` | análisis estático: el módulo no contiene nombres de series ni listas de títulos |
 | C7b-107 | `test_tit1_preferida_sigue_siendo_hipotesis_y_e4_recibe_desconocida` | I-1, I-9, D-7 |
 | C7b-108 | `test_tit1_la_carpeta_no_sale_hacia_ningun_proveedor` | la entrada de hermanos no se serializa ni se envía (ADR 0032) |
+| C7b-109 | `test_tit1_continuidad_097_a_101_cruza_99_100_sin_confundir_rango` | `Zorvak 99 - 097…101` (5 archivos, primera cifra fija, segunda cruzando 99 → 100): `preferida` A para los cinco; el `99 - 100` no se lee como rango |
+| C7b-110 | `test_tit1_umbrales_minimos_4_archivos_4_valores_3_consecutivos` | con 3 archivos, 3 valores o sin 3 consecutivos → `indeterminada` (una prueba por umbral, parametrizada) |
+| C7b-111 | `test_tit1_copias_identicas_no_refuerzan` | duplicar nombres o contenido no alcanza el umbral |
 
 ## 13. PENDIENTE DE MEDICIÓN (no se cierra en esta PR)
 
@@ -790,7 +802,7 @@ Retenido por decisión del PO hasta la segunda medición diagnóstica. **Ninguno
 | PM-6 | Tratamiento de `Año N` argumental (`RS-A1`) y de las 350 «letras sin atribuir» | si se promueven a lectura propia | §6 |
 | PM-7 | **El cierre de la spec sigue pendiente de la adjudicación de la muestra (hoja de 92 archivos)**; tamaño/semilla de la muestra estratificada y quién adjudica | | §9.2 |
 | PM-8 | Si la sombra S1 se hace sobre la Pi y con qué tanda de autorización | | §9.1 |
-| PM-10 | **`RS-TIT1`:** umbrales discretos (mínimo de hermanos, unanimidad o proporción, definición de «correlativa»), qué parte del 52,9 % se recupera con la regla, y confirmación de los resultados «deseados» de §6.3 (hoy **propuestos**, no aprobados) | si `RS-TIT1` pasa de diseño a regla `RS-D*` aprobada (I-2) | §6.3 |
+| PM-10 | **`RS-TIT1`:** umbrales **aprobados como provisionales** (PO, 2026-12-18: ≥ 4 archivos, ≥ 4 valores, ≥ 3 consecutivos, unanimidad de título y primera cifra, copias no refuerzan, abstención); **sigue pendiente medirlos**: qué parte del 52,9 % se recupera, falsos positivos sobre rangos auténticos y si el umbral de 3 consecutivos es el adecuado | pasar de provisional a definitivo / regla `RS-D*` (I-2) | §6.3 |
 | PM-9 | Prevalencia de dobles numeraciones, rangos con sufijo y posiciones intercaladas (de las evidencias cualitativas 0B) | si merecen regla propia o se quedan en `indeterminada` | §6 |
 
 ### 13.1 Segunda medición diagnóstica (2026-12-15; Pi, solo lectura; **sin validación humana**)
@@ -932,12 +944,12 @@ parten de la salida de 7a.1 ya con `tomo`:
 **Fases** (SDD + TDD; una PR por historia):
 
 1. **7b-0 (esta PR):** especificación en borrador. Diseño avanzable; **cierre retenido** (§13); arquitectura y componente de resolución **decididos** (§0, §1.1).
-2. **7b-1 (depende de BL-INT7a.1 solo para recuperar sin «revisables»):** `test:` en rojo (C7b-01…108) → `core/numeracion_resuelta.py` mínimo → `refactor:`. Sin conectar a nada.
+2. **7b-1 (depende de BL-INT7a.1 solo para recuperar sin «revisables»):** `test:` en rojo (C7b-01…111) → `core/numeracion_resuelta.py` mínimo → `refactor:`. Sin conectar a nada.
 3. **7b-2:** herramienta de **sombra** S0 (banco sintético) y, con autorización, S1 (agregados). Salida: informe con S-1…S-10.
 4. **7b-3:** decisión del PO sobre el consumo (matcher/E4) y su especificación.
 
 **Definición de hecho de 7b-0:** esta especificación fusionada tras revisión del PO **con** §13 resuelto por la segunda medición y las
-preguntas de §15 respondidas. **7b-1** estará hecha cuando C7b-01…108 estén en verde, el rojo previo acreditado en la PR, I-3 comprobada
+preguntas de §15 respondidas. **7b-1** estará hecha cuando C7b-01…111 estén en verde, el rojo previo acreditado en la PR, I-3 comprobada
 y `docs/BACKLOG.md` con la nota «cómo se cerró» (CLAUDE.md §9).
 
 ## 17. Riesgos y límites
