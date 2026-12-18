@@ -82,6 +82,21 @@ def comprobar_plan(objetivos: dict[str, Any], tope: int) -> None:
         raise ValueError(f"el plan ({peticiones_previstas(objetivos)}) supera el tope ({tope})")
 
 
+def extremo_de_comic_vine(valor: Any) -> str | None:
+    """`first_issue`/`last_issue` llegan como diccionarios: solo se conserva su `issue_number` (nada de `name` ni URL)."""
+    if isinstance(valor, dict):
+        valor = valor.get("issue_number")
+    return None if valor is None else str(valor)
+
+
+def cargar_objetivos(ruta: Path, esperado: str) -> dict[str, Any]:
+    """Hash y contenido salen de los MISMOS bytes: lo aprobado es lo que se ejecuta."""
+    datos = Path(ruta).read_bytes()
+    if hashlib.sha256(datos).hexdigest() != (esperado or "").lower():
+        raise ValueError("el fichero de objetivos no es el aprobado (SHA-256 distinto)")
+    return validar_objetivos(json.loads(datos.decode("utf-8")))
+
+
 def verificar_hash(ruta: Path, esperado: str) -> None:
     """La aprobación del PO está ligada al contenido exacto del fichero de objetivos."""
     if hashlib.sha256(ruta.read_bytes()).hexdigest() != (esperado or "").lower():
@@ -256,8 +271,11 @@ async def ejecutar(objetivos: dict[str, Any], salida: Path, tope: int = TOPE_PIL
     if activas is not None and any(not activas.get(f, False) for f in pedidas):
         print("Hay una fuente pedida apagada en Ajustes: no se envía nada.", file=sys.stderr)
         return CODIGO_SIN_ACCION
-    if objetivos.get("reanalizar_sin_red") and capturas is None:
-        raise ValueError("falta la captura local para el reanálisis sin red")
+    reanalisis: list[dict[str, Any]] = []
+    if objetivos.get("reanalizar_sin_red"):
+        if capturas is None:
+            raise ValueError("falta la captura local para el reanálisis sin red")
+        reanalisis = reanalizar(objetivos["reanalizar_sin_red"], capturas)      # antes de enviar nada: si falta una captura, no se pierde la ejecución
     salida.mkdir(mode=0o700, parents=True, exist_ok=False)     # carpeta nueva; nunca se reutiliza
     os.chmod(salida, 0o700)
     limitador, registro = Limitador(tope, gcd_hora=25), Registro()
@@ -295,8 +313,7 @@ async def ejecutar(objetivos: dict[str, Any], salida: Path, tope: int = TOPE_PIL
                                                "saltos": limitador.por_fuente.get(_NOMBRE_HTTP[fuente], 0) - antes, **extra})
                 registro.actual = None
                 escribir_privado(ruta, resultado)
-        if objetivos.get("reanalizar_sin_red"):
-            resultado["objetivos"].extend(reanalizar(objetivos["reanalizar_sin_red"], capturas))
+        resultado["objetivos"].extend(reanalisis)
     except TopeAlcanzado as tope_alcanzado:
         resultado["parada"] = tope_alcanzado.motivo
         codigo = CODIGO_TOPE
@@ -328,7 +345,8 @@ async def _real(objetivos: dict[str, Any], salida: Path, tope: int, capturas: Pa
             detalle = await cv.get_volume(vid)
             lista = await _lista(vid, 0)
             return {"volumen": None if detalle is None else {
-                        "cantidad": detalle.count_of_issues, "primero": detalle.first_issue, "ultimo": detalle.last_issue},
+                        "cantidad": detalle.count_of_issues, "primero": extremo_de_comic_vine(detalle.first_issue),
+                        "ultimo": extremo_de_comic_vine(detalle.last_issue)},
                     "lista_total": lista.get("number_of_total_results"),
                     "lista": [{"id": i.get("id"), "issue_number": i.get("issue_number")} for i in (lista.get("results") or [])]}
 
@@ -354,8 +372,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--tope", type=int, default=TOPE_PILOTO)
     a = p.parse_args(argv)
     try:
-        verificar_hash(a.objetivos, a.aprobado_sha256)
-        objetivos = validar_objetivos(json.loads(a.objetivos.read_text(encoding="utf-8")))
+        objetivos = cargar_objetivos(a.objetivos, a.aprobado_sha256)
         comprobar_plan(objetivos, a.tope)
         if objetivos.get("reanalizar_sin_red") and a.capturas is None:
             raise ValueError("falta --capturas para el reanálisis sin red")
