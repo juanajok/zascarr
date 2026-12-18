@@ -368,3 +368,19 @@ def test_solo_variante_extra_o_especial_refutan_r_a_y_sin_literal_o_compuesto_no
         assert r["reglas"]["R-d1"]["dictamen"] == "no_concluyente" and r["reglas"]["R-d2"]["dictamen"] == "no_concluyente"
     limpio = e4b.clasificar(hechos(literales=["1", "2", "3"], clases_no_ordinarias=["variante"]))
     assert limpio["reglas"]["R-d1"]["dictamen"] == "sin_contraejemplo"
+
+
+# SecOps C1
+@pytest.mark.parametrize("tope, consumidas", [(160, -100), (10, -1), (0, 0), (-5, 0)])
+def test_las_consumidas_negativas_y_los_topes_no_positivos_se_rechazan(tope, consumidas):
+    with pytest.raises(ValueError):
+        e4b.comprobar_plan({"comic_vine": [1]}, tope, consumidas)
+
+
+def test_main_rechaza_consumidas_negativas_sin_enviar_nada(tmp_path):
+    ruta = tmp_path / "o.json"
+    ruta.write_text(json.dumps({"comic_vine": [1]}), encoding="utf-8")
+    bueno = hashlib.sha256(ruta.read_bytes()).hexdigest()
+    assert e4b.main(["--objetivos", str(ruta), "--aprobado-sha256", bueno, "--salida", str(tmp_path / "s"), "--tope", "160",
+                     "--ya-consumidas", "-100"]) == e4b.CODIGO_SIN_ACCION
+    assert not (tmp_path / "s").exists()
