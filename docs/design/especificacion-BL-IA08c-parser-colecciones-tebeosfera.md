@@ -184,3 +184,19 @@ El piloto 2 mostró que 5 de 12 colecciones nuevas no se leían bien y que «1 a
 Pruebas nuevas: P18 (reescrita: `formas_dudosas` solo de clase desconocida), P20 «al», P21 clases, P22 literal vacío no acredita ausencia de número, P23 compuesto sin números intermedios, P24 especial con cifras, P25 `enlaces`/`ajenos`, P26 comparativa anterior/nueva, P27 pérdida conocida (`xfail`).
 
 **Comparativa real (local, sin red, solo agregados).** Sobre las 10 capturas del piloto 1, para los números 0 a 59 de cada colección, `_slug_de_numero` con la lista del parser anterior (enlaces `/numeros/` únicos **dentro de la ficha**) y con la nueva da el mismo resultado en 600 de 600 casos (143 resueltos iguales, 457 sin resolver en ambas): ni se pierde ningún número legítimo ni se corrige ninguna coincidencia incorrecta. La pérdida conocida está en las colecciones del piloto 2 (prefijo divergente), que se estudiarán con la repetición dirigida. Nota: una comparación que cuente enlaces de **toda la página** (menús, destacados) da falsas diferencias; el parser siempre ha mirado solo la ficha.
+
+## 10. Resultado de la repetición dirigida y criterio de pertenencia (2026-12-20)
+La repetición (14 peticiones; acumulado 40) mostró que la pérdida de la 2.ª época no era un enlace ajeno: el slug de colección usa un editor (`…_acyt_-2_epoca-`) y los de número otro (`…_tebeosfera_-2_epoca-_N`), con los 14 números 0 a 13 que declara «Numeración: 0 a 13».
+
+**Pertenencia por acuerdo con lo declarado** (nuevo; **no** acepta ajenos de forma indiscriminada). Se aplica solo si «Numeración» declara inicio y fin y estos no figuran entre los ordinarios ya reconocidos. Un grupo de enlaces descartados se adopta como propio **solo si cumple las cuatro condiciones**:
+1. comparten el mismo prefijo (slug sin su último tramo numérico);
+2. son al menos 2 y todos sus literales son ordinarios;
+3. el menor y el mayor literal (comparación exacta con `Decimal`) **son** el inicio y el fin declarados;
+4. el prefijo y el slug de la colección comparten al menos el 60 % de sus fragmentos (índice de Jaccard sobre los tramos normalizados).
+Si dos grupos cumplen, **no se adopta ninguno** (incidencia `pertenencia_ambigua`). Un grupo adoptado deja la incidencia `pertenencia_por_acuerdo_con_declarado` con su tamaño. Es una segunda señal independiente de la primera (la estructura del slug frente al campo declarado).
+
+**Registros sin literal, compuestos o desconocidos y los extremos**: si hay alguno, el contraste de extremos y el de cierre se vuelven `no_concluyente` (en `E4-2b`, R-b y R-c): el extremo declarado puede ser justamente ese registro sin literal (tres especiales de una sola publicación).
+
+Pruebas nuevas: P28 adopción por acuerdo; P29 sin declarado no se adopta; P30 extremos distintos no se adopta; P31 dos grupos no se adopta ninguno; P32 prefijo poco parecido no se adopta; P33 la pérdida conocida (P27) pasa a verde; X26 R-b y R-c no concluyentes con registros sin literal, compuestos o desconocidos.
+
+**Hallazgo sobre Comic Vine**: en 2 de 5 volúmenes con enumeración completa (103 de 103 y 158 de 158), `first_issue` y `last_issue` **no** son el menor y el mayor número de su propia enumeración (declarados 31 a 100 frente a observados 1 a 103; declarados 114 a 158 frente a 1 a 158). Los extremos de esa fuente no deben usarse como límites editoriales (`limites_editoriales=False`), y menos para descartar números.
