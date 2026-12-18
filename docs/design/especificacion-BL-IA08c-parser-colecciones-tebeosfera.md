@@ -60,8 +60,11 @@ Si la comparación no puede decidir (slug de colección vacío o inusual), el en
 - `literal`: el sufijo final del slug tras el último separador de colección, **sin normalizar
   valor**: `007` ≠ `7`, `12a` ≠ `12`, `22.1` ≠ `22`, `0` se conserva. `clave_biblio` es la
   clave única de dedupe; `literal` es lo que verá el comprobador.
-- Si el slug no contiene un literal reconocible, `literal=None` y entra como observado sin
-  número (cuenta para el recuento, **nunca** para presencia).
+- Si el resto del slug no encaja en el literal reconocible, el enlace **no** entra en `numeros`: es
+  `slug_dudoso` y la cobertura baja a `INDETERMINADA` (§3.1bis). Sin `literal=None` (aclarado al implementar).
+- Comprobación local sobre las capturas reales del piloto 1 (sin red, solo agregados): 8 de 10
+  colecciones quedan `COMPLETA` y 2 `INDETERMINADA` por un único enlace de literal no reconocido;
+  las 3 con «Numeración» salen `COINCIDE`.
 
 ### 3.3 Declarado frente a observado
 El campo «Numeración» da un **rango** («1 a 32») o un valor, no una cantidad; solo hay `cantidad`
@@ -121,7 +124,7 @@ cambios en prompts; escritura en BD.
 | P2 | Enlaces ajenos se descartan y se cuentan; no entran en `numeros` |
 | P3 | Slug de colección con otro formato (guion/subrayado/acentos) sigue casando |
 | P4 | Literal conservado: `007`, `0`, `12a`, `22.1` sin normalizar |
-| P5 | Literal no reconocible ⇒ observado sin presencia |
+| P5 | Literal no reconocible ⇒ `slug_dudoso`, fuera de `numeros`, cobertura `INDETERMINADA` |
 | P6 | `COINCIDE`/`DISCREPA`/`SIN_DECLARACION` y su incidencia |
 | P7 | `inicio/fin` como cadenas; la cantidad no se deduce del rango |
 | P8 | Señal de paginación real ⇒ `PARCIAL`; texto «página» de cabecera no |

@@ -1,0 +1,193 @@
+# ruff: noqa: E501
+"""Números observados en la ficha de una colección de Tebeosfera (BL-IA08c).
+
+Módulo PURO (sin red, BD ni ficheros). Especificación: `docs/design/especificacion-BL-IA08c-parser-colecciones-tebeosfera.md`.
+
+Separa tres conceptos que no se mezclan: colección cerrada, enumeración internamente consistente y enumeración
+exhaustiva acreditada. Este módulo solo observa lo primero y lo segundo; NUNCA acredita lo tercero, así que su
+salida máxima hacia el comprobador es evidencia parcial.
+"""
+from __future__ import annotations
+
+import re
+import unicodedata
+from dataclasses import dataclass
+from enum import StrEnum
+
+from lxml import html as lxml_html
+
+from zascarr.core.compatibilidad_numerica import Evidencia, TipoEvidencia
+
+_SEP = r"[-_.]+"
+_LITERAL = re.compile(r"\d+(?:\.\d+)?[A-Za-z]{0,2}")
+_PAGINA_HREF = re.compile(r"[?&](?:pag|pagina|page|p)=", re.IGNORECASE)
+_PAGINA_TEXTO = {"siguiente", "ver mas", "mas resultados"}
+_RANGO = re.compile(r"Numeración:\s*([\w.]+)\s*(?:a|–|-)\s*([\w.]+)", re.IGNORECASE)
+_UNO = re.compile(r"Numeración:\s*([\w.]+)", re.IGNORECASE)
+_CANTIDAD = re.compile(r"\((\d+)\s+n[úu]meros\)", re.IGNORECASE)
+
+
+class Cobertura(StrEnum):
+    """Describe la lista RECIBIDA; no acredita exhaustividad editorial."""
+    COMPLETA = "completa"
+    PARCIAL = "parcial"
+    INDETERMINADA = "indeterminada"
+
+
+class Consistencia(StrEnum):
+    COINCIDE = "coincide"
+    DISCREPA = "discrepa"
+    SIN_DECLARACION = "sin_declaracion"
+
+
+@dataclass(frozen=True)
+class NumeroObservado:
+    slug: str            # el del enlace, tal cual
+    literal: str         # número literal: ceros, letras y decimales conservados
+    clave_biblio: str    # identificador bibliográfico normalizado (clave de deduplicación)
+
+
+@dataclass(frozen=True)
+class Declarado:
+    texto: str
+    inicio: str | None
+    fin: str | None
+    cantidad: int | None     # solo si la ficha la dice explícitamente; nunca deducida del rango
+
+
+@dataclass(frozen=True)
+class Incidencia:
+    codigo: str
+    cantidad: int = 1
+
+
+@dataclass(frozen=True)
+class ObservacionColeccion:
+    numeros: tuple[NumeroObservado, ...] = ()
+    declarado: Declarado | None = None
+    consistencia_recuento: Consistencia = Consistencia.SIN_DECLARACION
+    incidencias: tuple[Incidencia, ...] = ()
+    cobertura: Cobertura = Cobertura.INDETERMINADA
+
+
+def _plano(texto: str) -> str:
+    """Minúsculas y sin acentos, carácter a carácter (conserva las posiciones)."""
+    salida = []
+    for c in texto:
+        base = unicodedata.normalize("NFKD", c)[:1] or c
+        salida.append(base.lower())
+    return "".join(salida)
+
+
+def _sin_ficha() -> ObservacionColeccion:
+    return ObservacionColeccion(incidencias=(Incidencia("sin_ficha"),))
+
+
+def _patron_coleccion(slug: str) -> re.Pattern[str] | None:
+    tokens = [t for t in re.split(_SEP, _plano(slug)) if t]
+    if not tokens:
+        return None
+    return re.compile("^" + "[-_.]*" + _SEP.join(re.escape(t) for t in tokens) + _SEP)
+
+
+def _clave(slug: str) -> str:
+    return re.sub(_SEP, "_", _plano(slug)).strip("_")
+
+
+def _declarado(ficha) -> Declarado | None:
+    for nodo in ficha.xpath('.//*[contains(text(),"Numeración:")]'):
+        texto = " ".join((nodo.getparent().text_content() if nodo.getparent() is not None else nodo.text_content()).split())
+        cantidad = _CANTIDAD.search(texto)
+        cant = int(cantidad.group(1)) if cantidad else None
+        rango = _RANGO.search(texto)
+        if rango:
+            return Declarado(f"{rango.group(1)} a {rango.group(2)}", rango.group(1), rango.group(2), cant)
+        uno = _UNO.search(texto)
+        if uno:
+            return Declarado(uno.group(1), uno.group(1), uno.group(1), cant)
+    return None
+
+
+def _hay_paginacion(ficha) -> bool:
+    for a in ficha.xpath(".//a"):
+        if (a.get("rel") or "").lower() == "next" or _PAGINA_HREF.search(a.get("href") or ""):
+            return True
+        texto = re.sub(r"[^\w\s]", "", _plano(" ".join((a.text_content() or "").split()))).strip()
+        if texto in _PAGINA_TEXTO:
+            return True
+    return False
+
+
+def analizar_numeros_coleccion(html: str | None, slug_coleccion: str) -> ObservacionColeccion:
+    """Observa los números de una ficha de colección; nunca lanza ni acredita exhaustividad."""
+    try:
+        if not isinstance(html, str) or not html.strip():
+            return _sin_ficha()
+        arbol = lxml_html.fromstring(html)
+        fichas = arbol.xpath('//div[@id="div_ficha"]') or arbol.xpath('//div[@id="cuerpo2_ficha"]')
+        if not fichas:
+            return _sin_ficha()
+        return _analizar(html, fichas[0], slug_coleccion)
+    except Exception:  # noqa: BLE001 — degradación segura: HTML ilegible
+        return _sin_ficha()
+
+
+def _analizar(html: str, ficha, slug_coleccion: str) -> ObservacionColeccion:
+    patron = _patron_coleccion(slug_coleccion)
+    vistos: dict[str, NumeroObservado] = {}
+    ajenos = duplicados = dudosos = 0
+    for a in ficha.xpath('.//a[contains(@href,"/numeros/")]'):
+        slug = (a.get("href") or "").split("/numeros/", 1)[-1].split(".html", 1)[0].strip("/")
+        if not slug:
+            continue
+        m = patron.match(_plano(slug)) if patron else None
+        if not m:
+            ajenos += 1
+            continue
+        literal = slug[m.end():]
+        if not _LITERAL.fullmatch(literal):
+            dudosos += 1
+            continue
+        clave = _clave(slug)
+        if clave in vistos:
+            duplicados += 1
+        else:
+            vistos[clave] = NumeroObservado(slug=slug, literal=literal, clave_biblio=clave)
+    numeros = tuple(vistos.values())
+    literales = {n.literal for n in numeros}
+
+    declarado = _declarado(ficha)
+    consistencia = Consistencia.SIN_DECLARACION
+    if declarado is not None:
+        faltan = {v for v in (declarado.inicio, declarado.fin) if v is not None} - literales
+        distinta = declarado.cantidad is not None and declarado.cantidad != len(numeros)
+        consistencia = Consistencia.DISCREPA if faltan or distinta else Consistencia.COINCIDE
+
+    incidencias: list[Incidencia] = []
+    if consistencia is Consistencia.DISCREPA:
+        incidencias.append(Incidencia("recuento_discrepante"))
+    for codigo, n in (("enlaces_ajenos_descartados", ajenos), ("duplicados_descartados", duplicados), ("slug_dudoso", dudosos)):
+        if n:
+            incidencias.append(Incidencia(codigo, n))
+    truncado = "</html>" not in html.lower()
+    paginacion = _hay_paginacion(ficha)
+    if truncado:
+        incidencias.append(Incidencia("posible_truncamiento"))
+    if paginacion:
+        incidencias.append(Incidencia("posible_paginacion"))
+
+    if truncado or dudosos:
+        cobertura = Cobertura.INDETERMINADA
+    elif paginacion or (consistencia is Consistencia.DISCREPA and declarado is not None
+                        and (declarado.cantidad or 0) > len(numeros) or (consistencia is Consistencia.DISCREPA and not numeros)):
+        cobertura = Cobertura.PARCIAL
+    else:
+        cobertura = Cobertura.COMPLETA
+    return ObservacionColeccion(numeros, declarado, consistencia, tuple(incidencias), cobertura)
+
+
+def a_evidencia(obs: ObservacionColeccion, fuente: str, ambito: str) -> Evidencia:
+    """Evidencia hacia el comprobador E4: como mucho PARCIAL; sin cobertura fiable, desconocida."""
+    if obs.cobertura is Cobertura.INDETERMINADA or not obs.numeros:
+        return Evidencia(tipo=TipoEvidencia.DESCONOCIDA, fuente=fuente, ambito=ambito)
+    return Evidencia(tipo=TipoEvidencia.PARCIAL, fuente=fuente, ambito=ambito, numeros=tuple(n.literal for n in obs.numeros))
