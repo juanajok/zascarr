@@ -77,7 +77,7 @@ def test_literal_conservado_sin_normalizar():
 
 # P5
 def test_literal_no_reconocible_no_cuenta_como_presencia():
-    obs = analizar_numeros_coleccion(pagina(["1", "especial_navidad_x"]), SLUG)
+    obs = analizar_numeros_coleccion(pagina(["1", "zzz_navidad"]), SLUG)
     assert lit(obs) == ("1",)
     assert "slug_dudoso" in codigos(obs)
     assert obs.cobertura is Cobertura.INDETERMINADA
@@ -211,10 +211,10 @@ def test_la_cobertura_no_se_llama_completa():
 
 
 # P18
-def test_las_formas_dudosas_se_conservan_sin_el_numero_ni_el_slug():
-    obs = analizar_numeros_coleccion(pagina(["1", "variante_1", "extra_12", "extra_3"]), SLUG)
-    assert obs.formas_dudosas == ("extra_N", "variante_N")
-    assert lit(obs) == ("1",)
+def test_las_formas_dudosas_son_solo_las_de_clase_desconocida():
+    obs = analizar_numeros_coleccion(pagina(["1", "zzz_navidad", "q7x_9"]), SLUG)
+    assert obs.formas_dudosas == ("q7x_N", "zzz_navidad")
+    assert lit(obs) == ("1",) and obs.cobertura is Cobertura.INDETERMINADA
 
 
 # P19
@@ -224,3 +224,90 @@ def test_un_valor_unico_en_numeracion_no_declara_el_ultimo_extremo():
     assert presente.consistencia_extremos is Consistencia.SIN_DECLARACION
     ausente = analizar_numeros_coleccion(pagina(["1", "2"], numeracion="0"), SLUG)
     assert ausente.consistencia_extremos is Consistencia.DISCREPA
+
+
+# P20
+@pytest.mark.parametrize("texto, inicio, fin", [("1 al 32", "1", "32"), ("1 a 32", "1", "32"), ("1-32", "1", "32"), ("0 al 13", "0", "13"), ("1 – 5", "1", "5")])
+def test_el_rango_de_numeracion_admite_a_al_y_guiones(texto, inicio, fin):
+    obs = analizar_numeros_coleccion(pagina(["1"], numeracion=texto), SLUG)
+    assert obs.declarado is not None and (obs.declarado.inicio, obs.declarado.fin) == (inicio, fin)
+
+
+# P21
+def test_los_registros_no_ordinarios_se_clasifican_y_no_entran_en_numeros():
+    obs = analizar_numeros_coleccion(pagina(["1", "2", "variante_1", "extra_3", "especial_2_4", "5_2", "7_1-3"]), SLUG)
+    assert lit(obs) == ("1", "2")
+    clases = {o.literal: (o.clase.value, o.cifras) for o in obs.otros}
+    assert clases == {"variante_1": ("variante", ("1",)), "extra_3": ("extra", ("3",)), "especial_2_4": ("especial", ("2", "4")),
+                      "5_2": ("compuesto", ("5", "2")), "7_1-3": ("compuesto", ("7", "1", "3"))}
+    assert {"registros_variante", "registros_extra", "registros_especial", "registros_compuestos"} <= codigos(obs)
+
+
+# P22
+def test_un_literal_vacio_no_acredita_que_falte_el_numero_editorial():
+    obs = analizar_numeros_coleccion(pagina(["1"], extra=f'<a href="/numeros/{SLUG}.html">u</a>'), SLUG)
+    assert [o.clase.value for o in obs.otros] == ["sin_literal"] and "registros_sin_literal" in codigos(obs)
+    assert obs.cobertura is Cobertura.INDETERMINADA          # no se concluye nada de un identificador sin literal
+    ev = a_evidencia(obs, "tebeosfera", "teb:1")
+    assert ev.tipo is TipoEvidencia.DESCONOCIDA
+
+
+# P23
+def test_un_compuesto_no_genera_numeros_intermedios():
+    obs = analizar_numeros_coleccion(pagina(["1_3", "1_5-9"]), SLUG)
+    assert lit(obs) == () and sorted(o.literal for o in obs.otros) == ["1_3", "1_5-9"]
+    assert all(o.clase.value == "compuesto" for o in obs.otros) and obs.cobertura is Cobertura.INDETERMINADA
+
+
+# P24
+def test_variante_extra_y_especial_no_bajan_la_cobertura_ni_son_numeros_ordinarios():
+    obs = analizar_numeros_coleccion(pagina(["1", "2", "variante_1", "extra_1", "especial_1"]), SLUG)
+    assert obs.cobertura is Cobertura.SIN_INDICIOS_DE_RECORTE and lit(obs) == ("1", "2")
+    ev = a_evidencia(obs, "tebeosfera", "teb:1")
+    assert ev.tipo is TipoEvidencia.PARCIAL and ev.numeros == ("1", "2")
+
+
+# P25
+def test_enlaces_y_ajenos_se_conservan_para_revisar_la_pertenencia():
+    obs = analizar_numeros_coleccion(pagina(["1", "2"], duplicar=True, ajenos=["otra_9", "otra_9", "raro_3"]), SLUG)
+    assert obs.enlaces == (f"{SLUG}_1", f"{SLUG}_2", "otra_9", "raro_3")
+    assert obs.ajenos == ("otra_9", "raro_3")
+
+
+def antiguo(html):
+    """Comportamiento anterior de `numeros_slugs`: todos los enlaces `/numeros/` únicos, en orden."""
+    import re
+    vistos = []
+    for m in re.finditer(r'href="[^"]*?/numeros/([^"#?]+?)(?:\.html)?"', html):
+        if m.group(1) not in vistos:
+            vistos.append(m.group(1))
+    return tuple(vistos)
+
+
+# P26
+def test_comparativa_del_parser_anterior_y_el_nuevo_en_propuestas_comicinfo():
+    """Qué resoluciones antiguas eran coincidencias incorrectas y cuáles se conservan."""
+    from zascarr.services.propuestas_comicinfo import _slug_de_numero
+    from zascarr.services.tebeosfera import _parse_collection
+
+    html = pagina(["variante_1", "extra_2", "1", "2"], ajenos=["otra_serie_1", "otra_serie_2"])
+    nuevo = _parse_collection(html, SLUG).numeros_slugs
+    anterior = antiguo(html)
+    # el anterior se equivocaba: la variante, el extra o el enlace ajeno ganaban al número ordinario
+    assert _slug_de_numero(anterior, 1) == f"{SLUG}_variante_1"
+    assert _slug_de_numero(anterior, 2) == f"{SLUG}_extra_2"
+    assert _slug_de_numero(nuevo, 1) == f"{SLUG}_1" and _slug_de_numero(nuevo, 2) == f"{SLUG}_2"
+    # todo lo que el nuevo resuelve existía en el anterior (no inventa números)
+    assert set(nuevo) <= set(anterior)
+
+
+# P27
+@pytest.mark.xfail(strict=True, reason="pérdida conocida del piloto 2: slugs de número con prefijo divergente; el criterio se revisa con los datos de la repetición")
+def test_un_numero_legitimo_con_prefijo_divergente_deberia_resolverse():
+    from zascarr.services.propuestas_comicinfo import _slug_de_numero
+    from zascarr.services.tebeosfera import _parse_collection
+
+    coleccion = "tebeosfera_2008_acyt_-2_epoca-"
+    html = pagina(["1", "2", "3"], slug="tebeosfera_2_epoca_2008_acyt")        # los números no empiezan por el slug de la colección
+    assert _slug_de_numero(antiguo(html), 2) is not None                       # el parser anterior sí lo resolvía
+    assert _slug_de_numero(_parse_collection(html, coleccion).numeros_slugs, 2) is not None
