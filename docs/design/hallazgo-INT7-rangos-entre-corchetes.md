@@ -32,9 +32,8 @@ El defecto no lo introdujo 7a.1: 7a ya daba el mismo resultado para los dos prim
 ## 3. Alcance medido (solo agregados)
 
 Medición de solo lectura del 2026-12-18 sobre la población presente en ese momento: **4 archivos**
-cuyo nombre lleva un rango dentro de corchetes (3 vinculados). En ninguno 7a.1 emite `rango`; en 2 el
-`numero_escrito` coincide con una de las dos cifras del rango y en los otros 2 el parser vigente
-no da número. Formas: `[a #a-a a]` (3) y `[a-a #a-a a]` (1).
+cuyo nombre lleva un rango dentro de corchetes (3 vinculados). En ninguno 7a.1 emite `rango` y en los 4 da
+`numero_escrito`; el parser vigente da ese mismo número en 2 y ninguno en los otros 2. Formas: `[a #a-a a]` (3) y `[a-a #a-a a]` (1).
 
 Es un caso marginal, pero es el primer ejemplo medido de que 7a.1 conserva una promoción de
 extremo; conviene cerrarlo antes de que 7b lo trate como evidencia.
