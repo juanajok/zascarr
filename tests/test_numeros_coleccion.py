@@ -301,13 +301,50 @@ def test_comparativa_del_parser_anterior_y_el_nuevo_en_propuestas_comicinfo():
     assert set(nuevo) <= set(anterior)
 
 
-# P27
-@pytest.mark.xfail(strict=True, reason="pérdida conocida del piloto 2: slugs de número con prefijo divergente; el criterio se revisa con los datos de la repetición")
-def test_un_numero_legitimo_con_prefijo_divergente_deberia_resolverse():
+COL = "mi-coleccion_2008_acyt_-2_epoca-"
+DIV = "mi-coleccion_2008_otro_-2_epoca-"          # los números llevan otro editor en el slug
+
+
+# P27 y P33
+def test_un_numero_legitimo_con_prefijo_divergente_se_resuelve_por_acuerdo_con_lo_declarado():
     from zascarr.services.propuestas_comicinfo import _slug_de_numero
     from zascarr.services.tebeosfera import _parse_collection
 
-    coleccion = "tebeosfera_2008_acyt_-2_epoca-"
-    html = pagina(["1", "2", "3"], slug="tebeosfera_2_epoca_2008_acyt")        # los números no empiezan por el slug de la colección
+    html = pagina(["0", "1", "2", "3"], slug=DIV, numeracion="0 a 3")
     assert _slug_de_numero(antiguo(html), 2) is not None                       # el parser anterior sí lo resolvía
-    assert _slug_de_numero(_parse_collection(html, coleccion).numeros_slugs, 2) is not None
+    col = _parse_collection(html, COL)
+    assert _slug_de_numero(col.numeros_slugs, 2) == f"{DIV}_2" and len(col.numeros_slugs) == 4
+    assert "pertenencia_por_acuerdo_con_declarado" in codigos(col.observacion) and col.observacion.ajenos == ()
+
+
+# P28
+def test_la_adopcion_por_acuerdo_deja_numeros_extremos_coincidentes_e_incidencia():
+    obs = analizar_numeros_coleccion(pagina(["0", "1", "2", "3"], slug=DIV, numeracion="0 a 3"), COL)
+    assert lit(obs) == ("0", "1", "2", "3") and obs.consistencia_extremos is Consistencia.COINCIDE
+    assert next(i for i in obs.incidencias if i.codigo == "pertenencia_por_acuerdo_con_declarado").cantidad == 4
+
+
+# P29
+def test_sin_numeracion_declarada_no_se_adopta_nada():
+    obs = analizar_numeros_coleccion(pagina(["0", "1", "2", "3"], slug=DIV), COL)
+    assert lit(obs) == () and len(obs.ajenos) == 4 and "pertenencia_por_acuerdo_con_declarado" not in codigos(obs)
+
+
+# P30
+def test_si_los_extremos_no_coinciden_con_lo_declarado_no_se_adopta():
+    obs = analizar_numeros_coleccion(pagina(["0", "1", "2"], slug=DIV, numeracion="0 a 3"), COL)
+    assert lit(obs) == () and len(obs.ajenos) == 3
+
+
+# P31
+def test_si_dos_grupos_cumplen_no_se_adopta_ninguno():
+    html = pagina(["0", "1", "2", "3"], slug=DIV, numeracion="0 a 3", extra="".join(
+        f'<a href="/numeros/mi-coleccion_2008_acyt_-2_epoca-v2_{n}.html">x</a>' for n in range(4)))
+    obs = analizar_numeros_coleccion(html, COL)
+    assert "pertenencia_ambigua" in codigos(obs) and "pertenencia_por_acuerdo_con_declarado" not in codigos(obs)
+
+
+# P32
+def test_un_prefijo_poco_parecido_no_se_adopta_aunque_los_extremos_cuadren():
+    obs = analizar_numeros_coleccion(pagina(["0", "1", "2", "3"], slug="otra-obra_1999_distinta", numeracion="0 a 3"), COL)
+    assert lit(obs) == () and len(obs.ajenos) == 4

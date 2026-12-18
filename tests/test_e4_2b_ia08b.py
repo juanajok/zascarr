@@ -384,3 +384,12 @@ def test_main_rechaza_consumidas_negativas_sin_enviar_nada(tmp_path):
     assert e4b.main(["--objetivos", str(ruta), "--aprobado-sha256", bueno, "--salida", str(tmp_path / "s"), "--tope", "160",
                      "--ya-consumidas", "-100"]) == e4b.CODIGO_SIN_ACCION
     assert not (tmp_path / "s").exists()
+
+
+# X26
+def test_con_registros_sin_literal_compuestos_o_desconocidos_los_extremos_no_concluyen():
+    for clase in ("sin_literal", "compuesto", "desconocida"):
+        r = e4b.clasificar(hechos(literales=[], clases_no_ordinarias=[clase], extremos_coinciden=False, cierre=True, recuento_coincide=False))
+        assert r["reglas"]["R-b"]["dictamen"] == "no_concluyente" and r["reglas"]["R-c"]["dictamen"] == "no_concluyente"
+    r = e4b.clasificar(hechos(literales=["1", "2"], clases_no_ordinarias=["extra"], extremos_coinciden=False, cierre=True))
+    assert r["reglas"]["R-b"]["dictamen"] == "contraejemplo_acreditado"          # un extra no impide comparar extremos ordinarios
