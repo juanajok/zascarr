@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass
+from decimal import Decimal
 from enum import StrEnum
 
 from lxml import html as lxml_html
@@ -20,6 +21,8 @@ from zascarr.core.compatibilidad_numerica import Evidencia, TipoEvidencia
 
 _SEP = r"[-_.]+"
 _LITERAL = re.compile(r"\d+(?:\.\d+)?[A-Za-z]{0,2}")
+_TRAMO_NUMERICO = re.compile(r"^(.*?)[-_]+(\d+(?:\.\d+)?[A-Za-z]{0,2})$")
+_PARECIDO_MINIMO = 0.6
 _COMPUESTO = re.compile(r"\d+(?:[-_.]\d+)+")
 _PAGINA_HREF = re.compile(r"[?&](?:pag|pagina|page|p)=", re.IGNORECASE)
 _PAGINA_TEXTO = {"siguiente", "ver mas", "mas resultados"}
@@ -120,6 +123,39 @@ def _clasificar(literal: str) -> Clase:
     return Clase.DESCONOCIDA
 
 
+def _clave_num(literal: str) -> tuple[Decimal, str]:
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)([A-Za-z]*)", literal)
+    return (Decimal(m.group(1)), m.group(2).lower()) if m else (Decimal(-1), literal)
+
+
+def _adoptar_por_acuerdo(ajenos: list[str], declarado: Declarado | None, conocidos: set[str], clave_coleccion: str) -> tuple[list[tuple[str, str]], bool]:
+    """Grupos de enlaces descartados que SÍ son de la colección porque coinciden con lo que declara «Numeración».
+
+    Exige: inicio y fin declarados que aún no figuran; mismo prefijo; ≥ 2 enlaces ordinarios; menor y mayor literal iguales a lo
+    declarado; y prefijo parecido (Jaccard ≥ 0.6) al slug de la colección. Con dos grupos válidos no se adopta ninguno.
+    """
+    if declarado is None or declarado.inicio is None or declarado.fin is None or {declarado.inicio, declarado.fin} <= conocidos:
+        return [], False
+    grupos: dict[str, list[tuple[str, str]]] = {}
+    for slug in ajenos:
+        m = _TRAMO_NUMERICO.match(slug)
+        if m:
+            grupos.setdefault(_clave(m.group(1)), []).append((slug, m.group(2)))
+    tokens_col = set(clave_coleccion.split("_"))
+    validos = []
+    for prefijo, miembros in grupos.items():
+        if len(miembros) < 2:
+            continue
+        literales = sorted((lit for _, lit in miembros), key=_clave_num)
+        tokens = set(prefijo.split("_"))
+        parecido = len(tokens & tokens_col) / len(tokens | tokens_col) if tokens | tokens_col else 0.0
+        if literales[0] == declarado.inicio and literales[-1] == declarado.fin and parecido >= _PARECIDO_MINIMO:
+            validos.append(miembros)
+    if len(validos) == 1:
+        return validos[0], False
+    return [], len(validos) > 1
+
+
 def _sin_ficha() -> ObservacionColeccion:
     return ObservacionColeccion(incidencias=(Incidencia("sin_ficha"),))
 
@@ -209,11 +245,15 @@ def _analizar(html: str, ficha, slug_coleccion: str) -> ObservacionColeccion:
             if clase is Clase.DESCONOCIDA:
                 formas.add(re.sub(r"\d+", "N", literal))
             otros[clave] = RegistroNoOrdinario(slug, literal, clase, tuple(re.findall(r"\d+", literal)), clave)
+    conteo = {c: sum(1 for o in otros.values() if o.clase is c) for c in Clase}
+    declarado = _declarado(ficha)
+    adoptados, ambiguo = _adoptar_por_acuerdo(ajenos, declarado, {n.literal for n in vistos.values()}, clave_coleccion)
+    for slug, literal in adoptados:
+        vistos[_clave(slug)] = NumeroObservado(slug=slug, literal=literal, clave_biblio=_clave(slug))
+        ajenos.remove(slug)
     numeros = tuple(vistos.values())
     literales = {n.literal for n in numeros}
-    conteo = {c: sum(1 for o in otros.values() if o.clase is c) for c in Clase}
 
-    declarado = _declarado(ficha)
     extremos = recuento = Consistencia.SIN_DECLARACION
     if declarado is not None:
         faltan = {v for v in (declarado.inicio, declarado.fin) if v is not None} - literales
@@ -235,6 +275,10 @@ def _analizar(html: str, ficha, slug_coleccion: str) -> ObservacionColeccion:
                       ("registros_compuestos", conteo[Clase.COMPUESTO]), ("registros_sin_literal", conteo[Clase.SIN_LITERAL])):
         if n:
             incidencias.append(Incidencia(codigo, n))
+    if adoptados:
+        incidencias.append(Incidencia("pertenencia_por_acuerdo_con_declarado", len(adoptados)))
+    if ambiguo:
+        incidencias.append(Incidencia("pertenencia_ambigua"))
     truncado = "</html>" not in html.lower()
     paginacion = _hay_paginacion(ficha)
     if truncado:

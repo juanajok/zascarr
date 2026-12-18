@@ -339,7 +339,7 @@ def test_si_los_extremos_no_coinciden_con_lo_declarado_no_se_adopta():
 # P31
 def test_si_dos_grupos_cumplen_no_se_adopta_ninguno():
     html = pagina(["0", "1", "2", "3"], slug=DIV, numeracion="0 a 3", extra="".join(
-        f'<a href="/numeros/mi-coleccion_2008_acyt_-2_epoca-v2_{n}.html">x</a>' for n in range(4)))
+        f'<a href="/numeros/mi-coleccion_2008_otro2_-2_epoca-_{n}.html">x</a>' for n in range(4)))
     obs = analizar_numeros_coleccion(html, COL)
     assert "pertenencia_ambigua" in codigos(obs) and "pertenencia_por_acuerdo_con_declarado" not in codigos(obs)
 

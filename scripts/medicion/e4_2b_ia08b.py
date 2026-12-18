@@ -192,10 +192,14 @@ def clasificar(h: dict[str, Any]) -> dict[str, Any]:
         reglas["R-a"] = _regla("no_concluyente")
 
     ext = h.get("extremos_coinciden")
+    if clases & {"sin_literal", "compuesto", "desconocida"}:         # el extremo declarado puede ser justo un registro sin literal
+        ext = None
     reglas["R-b"] = (_regla("contraejemplo_acreditado", "dos_senales", ("extremos_declarados", "extremos_enumerados")) if ext is False
                      else _regla("sin_contraejemplo") if ext is True else _regla("no_concluyente"))
 
     rec = h.get("recuento_coincide")
+    if clases & {"sin_literal", "compuesto", "desconocida"}:
+        rec = None
     if h.get("cierre") is True and (ext is False or rec is False):
         reglas["R-c"] = _regla("contraejemplo_acreditado", "dos_senales", ("coleccion_cerrada", "discrepancia_de_recuento_o_extremos"))
     elif h.get("cierre") is True and (ext is True or rec is True):
