@@ -1,0 +1,133 @@
+# Especificación BL-IA08c — Parser de números de una colección de Tebeosfera
+
+> Estado: **PROPUESTA para revisión (SDD paso 1)**. No se programa nada hasta su aprobación.
+> Origen: decisión del PO del 2026-12-18 (autoriza redactarla con las capturas de los pilotos).
+> Entrada de apoyo: `docs/design/resultado-E4-2-BL-IA08b.md`. Sin llamadas al modelo.
+
+## 1. Problema
+
+`services/tebeosfera.py::_parse_collection` lee solo el campo «Numeración» (presente en 3 de 10
+colecciones del piloto 1) y guarda `numeros_slugs` sin filtrar. En las capturas:
+
+- cada enlace `/numeros/…` aparece **duplicado** (p. ej. 67 enlaces, 35 distintos);
+- hay 1–3 enlaces **ajenos** a la colección (otras colecciones, destacados);
+- el número literal (ceros, letras, decimales) va **dentro del slug**, sin campo propio;
+- no hay campo «Numeración» en 7 de 10 colecciones; el recuento de enlaces propios es la
+  única señal, y procede **del mismo conjunto de registros** que el recuento declarado.
+
+## 2. Principio rector (decisión del PO)
+
+Tres conceptos distintos, que el parser **no mezcla**:
+
+| Concepto | Qué acredita | ¿Lo emite el parser? |
+|---|---|---|
+| Colección cerrada | Ha terminado su publicación (año de fin) | Solo como dato observado (`anio_fin`) |
+| Enumeración internamente consistente | El recuento declarado coincide con los registros recuperados | Sí: `consistencia_recuento` (diagnóstico local) |
+| Enumeración exhaustiva acreditada | Evidencia suficiente para excluir números ausentes | **No.** Nunca |
+
+Consecuencia: el parser **no produce `EXHAUSTIVA`**. Su salida máxima hacia el comprobador E4
+es `PARCIAL` (presencia ⇒ compatible; ausencia ⇒ indeterminada). La consistencia del recuento
+se queda en el diagnóstico local y **no se envía** al proveedor de IA (ADR 0032 §3.4).
+
+## 3. Contrato
+
+Función pura nueva `core/numeros_coleccion.py::analizar_numeros_coleccion(html: str, slug_coleccion: str) -> ObservacionColeccion`
+(sin red, sin I/O; `_parse_collection` la usa y rellena `numeros_slugs` con los números propios y deduplicados).
+
+```
+ObservacionColeccion
+  numeros: tuple[NumeroObservado, ...]     # propios, deduplicados, orden de aparición
+  declarado: Declarado | None              # lo que dice el campo «Numeración», si existe
+  consistencia_recuento: Consistencia      # ver §3.3
+  incidencias: tuple[Incidencia, ...]      # discrepancias y degradaciones (§3.4)
+  cobertura: Cobertura                     # COMPLETA | PARCIAL | INDETERMINADA (§3.5)
+
+NumeroObservado: slug (str), literal (str | None), clave_biblio (str)
+Declarado: texto (str), inicio (str | None), fin (str | None), cantidad (int | None)
+```
+
+### 3.1 Filtrado de enlaces ajenos
+Un enlace `/numeros/<slug>.html` es **propio** si el slug de número empieza por el identificador
+de la colección tras normalizar ambos con la misma función (minúsculas, sin acentos; `-`, `_` y
+`.` equivalentes). La comparación es **insensible al formato del slug** (el piloto 1 exigió esto
+en 3 de 10 colecciones). Un enlace ajeno se descarta y se cuenta (`ajenos`), nunca se mezcla.
+Si la comparación no puede decidir (slug de colección vacío o inusual), el enlace va a
+`dudosos`, no a `numeros`, y `cobertura` baja a `INDETERMINADA`.
+
+### 3.2 Deduplicación y número literal
+- Dedupe por **identificador bibliográfico** = slug de número normalizado (§3.1); se cuenta
+  `duplicados_descartados`.
+- `literal`: el sufijo final del slug tras el último separador de colección, **sin normalizar
+  valor**: `007` ≠ `7`, `12a` ≠ `12`, `22.1` ≠ `22`, `0` se conserva. `clave_biblio` es la
+  clave única de dedupe; `literal` es lo que verá el comprobador.
+- Si el slug no contiene un literal reconocible, `literal=None` y entra como observado sin
+  número (cuenta para el recuento, **nunca** para presencia).
+
+### 3.3 Cantidad declarada frente a números observados
+`consistencia_recuento`:
+`COINCIDE` (cantidad declarada = nº de observados propios) · `DISCREPA` (distintos) ·
+`SIN_DECLARACION` (no hay campo «Numeración» o no da cantidad). Con `DISCREPA` se añade la
+incidencia `recuento_discrepante` con ambas cifras. `declarado` se conserva como texto y,
+si es «a a b», `inicio/fin` como **cadenas literales** (no enteros: admite `0`, `12a`).
+La cantidad **no** se infiere de `fin − inicio + 1`.
+
+### 3.4 Incidencias (todas locales, sin datos de usuario)
+`recuento_discrepante`, `enlaces_ajenos_descartados(n)`, `duplicados_descartados(n)`,
+`literal_no_reconocido(n)`, `slug_dudoso(n)`, `posible_paginacion`, `posible_truncamiento`,
+`sin_ficha`.
+
+### 3.5 Paginación, truncamiento y resultados incompletos
+Señales de que la lista puede estar incompleta → `cobertura = PARCIAL` o `INDETERMINADA`:
+- enlace/control de paginación, «ver más», o parámetro de página dentro de la ficha;
+- documento sin cierre (`</html>` ausente) o con el contenedor de la ficha vacío;
+- `DISCREPA` con menos observados que declarados.
+Sin señal alguna, `cobertura = COMPLETA` **solo describe la lista recibida**: no acredita
+exhaustividad editorial (§2). Las capturas de los pilotos muestran texto «página» en la
+ficha de todas las colecciones (probable cabecera); la prueba de regresión fija qué
+coincidencias cuentan como paginación real tras revisar las capturas **antes** de programar
+(punto abierto A1).
+
+### 3.6 Degradación segura
+Cualquier excepción o HTML ilegible ⇒ `ObservacionColeccion` con `numeros=()`,
+`cobertura=INDETERMINADA`, incidencia `sin_ficha`. Nunca se lanza al llamador. El adaptador al
+comprobador E4 convierte `PARCIAL` solo si `cobertura != INDETERMINADA`; si no, evidencia
+`desconocida`.
+
+## 4. Reutilización (matcher determinista y agente)
+El módulo vive en `core/` (sin dependencias de red ni de BD); `services/tebeosfera.py` solo
+lo invoca. El mismo `ObservacionColeccion` alimenta el adaptador de BL-IA08b
+(`numeracion_a_comprobador`) para ambas vías, de modo que **una incompatibilidad acreditada
+significa lo mismo** pida quien la pida. Cambios en `TebeosferaColeccion`: campos nuevos con
+valor por defecto; `numeros_slugs` conserva su tipo (tupla de str), ahora filtrado y sin duplicados.
+
+## 5. Fuera de alcance
+Fetch de fichas individuales de número; cualquier regla de exhaustividad; envío al agente;
+cambios en prompts; escritura en BD.
+
+## 6. Pruebas (una por criterio; nombres definitivos en el commit `test:`)
+
+| ID | Criterio |
+|---|---|
+| P1 | Enlaces duplicados ⇒ un solo número por identificador |
+| P2 | Enlaces ajenos se descartan y se cuentan; no entran en `numeros` |
+| P3 | Slug de colección con otro formato (guion/subrayado/acentos) sigue casando |
+| P4 | Literal conservado: `007`, `0`, `12a`, `22.1` sin normalizar |
+| P5 | Literal no reconocible ⇒ observado sin presencia |
+| P6 | `COINCIDE`/`DISCREPA`/`SIN_DECLARACION` y su incidencia |
+| P7 | `inicio/fin` como cadenas; la cantidad no se deduce del rango |
+| P8 | Señal de paginación real ⇒ `PARCIAL`; texto «página» de cabecera no |
+| P9 | HTML truncado o ficha vacía ⇒ `INDETERMINADA`, sin excepción |
+| P10 | HTML ilegible o vacío ⇒ `sin_ficha`, sin excepción |
+| P11 | **Nunca** se produce exhaustividad: ninguna entrada hace que el resultado sea `EXHAUSTIVA` |
+| P12 | Colección cerrada con 32 del 1 al 32: 21 compatible por presencia; 33, 0, 12.1, 24b indeterminadas (vía comprobador E4) |
+| P13 | Regresión piloto 1: fixtures sintéticos con la forma de las 10 colecciones (duplicado ×2, 1–3 ajenos, 3 con slug de otro formato, 3 con «Numeración», 7 sin) |
+| P14 | `numeros_slugs` de `_parse_collection` filtrado y deduplicado; resto de campos intactos |
+| P15 | Pureza: el módulo no importa red, BD ni `services` |
+
+Los fixtures son **sintéticos** (nada de HTML de Tebeosfera en el repo: derechos sui generis).
+
+## 7. Puntos abiertos para revisión
+- **A1.** Qué marcas de paginación existen realmente: revisar las capturas locales (sin red)
+  antes de fijar P8.
+- **A2.** Regla exacta de «propio» (prefijo normalizado) frente a series que comparten raíz.
+- **A3.** Si `ObservacionColeccion` debe exponerse en `/estado` o solo en diagnóstico.
