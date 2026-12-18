@@ -207,3 +207,10 @@ def test_consumidores_de_numeros_slugs_no_confunden_variantes_con_el_numero():
 def test_la_cobertura_no_se_llama_completa():
     assert not hasattr(Cobertura, "COMPLETA")
     assert Cobertura.SIN_INDICIOS_DE_RECORTE.value == "sin_indicios_de_recorte"
+
+
+# P18
+def test_las_formas_dudosas_se_conservan_sin_el_numero_ni_el_slug():
+    obs = analizar_numeros_coleccion(pagina(["1", "variante_1", "extra_12", "extra_3"]), SLUG)
+    assert obs.formas_dudosas == ("extra_N", "variante_N")
+    assert lit(obs) == ("1",)
