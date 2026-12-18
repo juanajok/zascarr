@@ -38,9 +38,10 @@ Función pura nueva `core/numeros_coleccion.py::analizar_numeros_coleccion(html:
 ObservacionColeccion
   numeros: tuple[NumeroObservado, ...]     # propios, deduplicados, orden de aparición
   declarado: Declarado | None              # lo que dice el campo «Numeración», si existe
-  consistencia_recuento: Consistencia      # ver §3.3
+  consistencia_extremos: Consistencia      # §3.3: extremos declarados presentes entre los observados
+  consistencia_recuento: Consistencia      # §3.3: solo frente a una cantidad EXPLÍCITA
   incidencias: tuple[Incidencia, ...]      # discrepancias y degradaciones (§3.4)
-  cobertura: Cobertura                     # COMPLETA | PARCIAL | INDETERMINADA (§3.5)
+  cobertura: Cobertura                     # SIN_INDICIOS_DE_RECORTE | PARCIAL | INDETERMINADA (§3.5)
 
 NumeroObservado: slug (str), literal (str | None), clave_biblio (str)
 Declarado: texto (str), inicio (str | None), fin (str | None), cantidad (int | None)
@@ -66,15 +67,19 @@ Si la comparación no puede decidir (slug de colección vacío o inusual), el en
   colecciones quedan `COMPLETA` y 2 `INDETERMINADA` por un único enlace de literal no reconocido;
   las 3 con «Numeración» salen `COINCIDE`.
 
-### 3.3 Declarado frente a observado
+### 3.3 Declarado frente a observado (enmienda del PO, 2026-12-19: extremos y recuento son indicadores distintos)
 El campo «Numeración» da un **rango** («1 a 32») o un valor, no una cantidad; solo hay `cantidad`
 si la ficha la dice explícitamente. `declarado.inicio/fin` son **cadenas literales** (admiten
 `0`, `12a`); **nunca** se deduce una cantidad de `fin − inicio + 1`.
-`consistencia_recuento`:
-- `SIN_DECLARACION`: no hay campo «Numeración».
-- `COINCIDE`: `inicio` y `fin` figuran entre los literales observados **y**, si hay `cantidad` explícita, es igual al nº de observados propios.
-- `DISCREPA`: falta `inicio` o `fin` entre los observados, o la `cantidad` explícita difiere. Incidencia `recuento_discrepante`.
-Que COINCIDA **no** acredita que no falten números intermedios (§2).
+
+- `consistencia_extremos` (`COINCIDE` / `DISCREPA` / `SIN_DECLARACION`): los dos extremos declarados
+  figuran entre los literales observados. Sin campo «Numeración» ⇒ `SIN_DECLARACION`. Incidencia
+  `extremos_discrepantes` si falta alguno.
+- `consistencia_recuento` (`COINCIDE` / `DISCREPA` / `SIN_DECLARACION`): compara **solo** una `cantidad`
+  declarada de forma explícita con el nº de observados propios. Sin cantidad explícita ⇒ `SIN_DECLARACION`
+  (aunque haya extremos). Incidencia `recuento_discrepante` si difiere.
+Ninguno acredita que no falten números intermedios: la ausencia del 2, 3 y 4 entre un 1 y un 5
+tampoco prueba que falten publicaciones (puede haber una discontinuidad editorial) (§2).
 
 ### 3.1bis Regla de «propio» (cierra A2)
 Slug de número propio = prefijo de colección normalizado + separador + **literal**. Normalizar =
@@ -93,8 +98,9 @@ Señales de que la lista puede estar incompleta → `cobertura = PARCIAL` o `IND
 - enlace/control de paginación, «ver más», o parámetro de página dentro de la ficha;
 - documento sin cierre (`</html>` ausente) o con el contenedor de la ficha vacío;
 - `DISCREPA` con menos observados que declarados.
-Sin señal alguna, `cobertura = COMPLETA` **solo describe la lista recibida**: no acredita
-exhaustividad editorial (§2). Revisadas las capturas (cierra A1): la palabra «paginación/páginas» de las fichas es el campo
+Sin señal alguna, `cobertura = SIN_INDICIOS_DE_RECORTE` (antes «completa»; enmienda del PO) **solo describe
+la página recibida**: no acredita exhaustividad editorial ni que conozcamos toda la numeración (§2). Pasa a `PARCIAL` si
+los extremos discrepan o la cantidad explícita es mayor que los observados. Revisadas las capturas (cierra A1): la palabra «paginación/páginas» de las fichas es el campo
 de páginas del libro, **no** paginación de lista; no hay parámetros de página. Cuenta como
 paginación solo un **enlace** (`<a>`) con `rel="next"`, con parámetro `pag|pagina|page|p` en el
 `href`, o con texto «siguiente», «ver más» o «más resultados».
@@ -125,7 +131,7 @@ cambios en prompts; escritura en BD.
 | P3 | Slug de colección con otro formato (guion/subrayado/acentos) sigue casando |
 | P4 | Literal conservado: `007`, `0`, `12a`, `22.1` sin normalizar |
 | P5 | Literal no reconocible ⇒ `slug_dudoso`, fuera de `numeros`, cobertura `INDETERMINADA` |
-| P6 | `COINCIDE`/`DISCREPA`/`SIN_DECLARACION` y su incidencia |
+| P6 | `consistencia_extremos` y `consistencia_recuento` independientes, con su incidencia; extremos 1 y 5 sin cantidad ⇒ extremos `COINCIDE`, recuento `SIN_DECLARACION` |
 | P7 | `inicio/fin` como cadenas; la cantidad no se deduce del rango |
 | P8 | Señal de paginación real ⇒ `PARCIAL`; texto «página» de cabecera no |
 | P9 | HTML truncado o ficha vacía ⇒ `INDETERMINADA`, sin excepción |
@@ -135,9 +141,18 @@ cambios en prompts; escritura en BD.
 | P13 | Regresión piloto 1: fixtures sintéticos con la forma de las 10 colecciones (duplicado ×2, 1–3 ajenos, 3 con slug de otro formato, 3 con «Numeración», 7 sin) |
 | P14 | `numeros_slugs` de `_parse_collection` filtrado y deduplicado; resto de campos intactos |
 | P15 | Pureza: el módulo no importa red, BD ni `services` |
+| P16 | Regresión de consumidores de `numeros_slugs` (`tebeosfera.get_numero_de_coleccion`, `propuestas_comicinfo._slug_de_numero`): una variante o extra (`…_variante_1`) ya no se confunde con el número 1 |
+| P17 | La cobertura se llama `SIN_INDICIOS_DE_RECORTE`; no existe `COMPLETA` |
 
 Los fixtures son **sintéticos** (nada de HTML de Tebeosfera en el repo: derechos sui generis).
 
 ## 7. Puntos abiertos para revisión
 - A1 y A2 cerrados (§3.5, §3.1bis).
 - **A3.** Si `ObservacionColeccion` debe exponerse en `/estado` o solo en diagnóstico.
+
+## 8. Casos reales de la revisión del PO (2026-12-19)
+Dos de las diez capturas dan `INDETERMINADA` por un literal rechazado: `variante_1` y `extra_1`.
+Distinción bibliográfica que se conserva para el modelo futuro (no se implementa aquí): **registros
+bibliográficos**, **números editoriales distintos** y **variantes/extras** son cantidades distintas; una
+variante puede compartir número con otra publicación y un extra puede tener numeración propia. Hoy el parser
+los trata como `slug_dudoso` (degradación segura); clasificarlos exige su propia especificación.
