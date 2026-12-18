@@ -483,8 +483,9 @@ class _Observador:
                 if int(y) <= int(x):
                     if er is _RE_RANGO_SIN and espaciado and int(y) < int(x) and not m.group(4):
                         # enmienda N: `169 - 164` queda ambiguo; ninguna cifra se promueve
-                        self.emitir(m.start(2), m.end(2), "candidato", Estado.SIN_ATRIBUIR, "AMB-RANGO-DECRECIENTE", {"orden": "decreciente"})
-                        self.emitir(m.start(3), m.end(3), "candidato", Estado.SIN_ATRIBUIR, "AMB-RANGO-DECRECIENTE", {"orden": "decreciente"})
+                        for g in (2, 3):
+                            self.emitir(m.start(g), m.end(g), "candidato", Estado.SIN_ATRIBUIR, "AMB-RANGO-DECRECIENTE",
+                                        {"orden": "decreciente"})
                     continue
                 if er is _RE_RANGO_SIN and a == 0 and espaciado and re.search(r"[-–]", union):
                     continue  # `051 - 052 Zorvak`: el prefijo manda (A3); se conserva como ambigüedad en `prefijo`
