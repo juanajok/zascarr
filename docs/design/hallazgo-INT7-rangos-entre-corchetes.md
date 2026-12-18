@@ -1,4 +1,4 @@
-# Hallazgo: un rango entre corchetes no se reconoce como rango (BL-INT7a / BL-INT7a.1)
+# Hallazgos de la medición de 7a.1: rangos entre corchetes y títulos que terminan en cifra (BL-INT7a / BL-INT7a.1)
 
 > Estado: **defecto reproducido, sin corregir**. Este documento solo lo registra; la corrección
 > necesita especificación aprobada (SDD + TDD) y decisión del PO sobre dónde se hace.
@@ -50,3 +50,50 @@ extremo; conviene cerrarlo antes de que 7b lo trate como evidencia.
 
 Dónde se corrige (una ampliación `BL-INT7a.2` o dentro de 7b) lo decide el PO. Hasta entonces, el
 comportamiento actual queda como **conocido y no deseado**, distinto de «resultado aprobado».
+
+---
+
+# Segundo hallazgo: un título que termina en cifra se lee como rango decreciente
+
+> Estado: **comportamiento actual conocido, no deseado en este caso**. Lo resuelve BL-INT7b con
+> evidencia de carpeta; BL-INT7a.2 solo añade las pruebas de reconocimiento. Nombres sintéticos.
+
+## 5. Qué pasa
+
+Medición real de solo lectura (2026-12-18): de los 51 archivos que 7a daba con `numero_escrito` y 7a.1
+no, **27 (el 52,9 %) pertenecen a una sola carpeta** y siguen el patrón `Zorvak 99 - 01`,
+`Zorvak 99 - 02` … `Zorvak 99 - 27`. Los 27 están vinculados y el parser vigente coincide con 7a en todos.
+
+7a.1 los lee como rango decreciente ambiguo (`AMB-RANGO-DECRECIENTE`, Enmienda N de la
+especificación de BL-INT7a.1): conserva las dos cifras como `candidato` y no da `numero_escrito`.
+La hipótesis más sólida es otra: «Zorvak 99» es el título, el guion separa título y número, y
+01…27 es la numeración.
+
+| Nombre sintético | Resultado actual de 7a.1 (`main`, `ac7e1a2f`) | Serie reconocida |
+|---|---|---|
+| `Zorvak 99 - 04` | dos `candidato` (`AMB-RANGO-DECRECIENTE`), sin `numero_escrito` | «Zorvak 99» |
+| `Zorvak 99 - 99` | `numero_escrito` 99 | «Zorvak 99» |
+| `Zorvak 99 - 100` | `rango` 99–100 | «Zorvak 99» |
+
+El reconocimiento del título y el de los rangos pueden dar lecturas incompatibles entre sí. El módulo
+devuelve la misma serie en los tres casos, lo que ya contradice las lecturas de rango.
+
+## 6. Por qué no se corrige mirando solo el nombre
+
+Un nombre aislado no distingue `[Título 99] - [Número 04]` de `[Título] [Rango 99 - 04]`. Lo que sí
+distingue es el conjunto: en la carpeta, la primera cifra permanece constante y la segunda progresa
+de forma correlativa. Esa es una pista de contexto, y el contexto lo resuelve 7b.
+
+## 7. Qué se decidió (2026-12-18)
+
+- 7a.1 **no se revierte**.
+- Los otros 24 cambios de los 51 (14 «Tomo», 4 número propio de especial, 3 rango, 2 prefijo
+  candidato, 1 codificación de URL) se aceptan como cambios de representación, pendientes de resolución
+  semántica en 7b.
+- La regla de cifras terminales del título (contraste con título reconocido, título del catálogo,
+  repetición de la cifra fija en la carpeta, variación de la segunda cifra y marcadores editoriales
+  explícitos) se incorpora a la especificación de BL-INT7b, con pruebas negativas para que un rango
+  auténtico no se convierta en título de serie. **Sin excepciones para ningún título concreto.**
+- La corrección de los corchetes y las pruebas de regresión de títulos terminados en cifra van en
+  BL-INT7a.2 (solo reconocimiento).
+- La aceptación definitiva de los 27 casos queda pendiente de la resolución contextual.
