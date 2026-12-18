@@ -78,6 +78,8 @@ def peticiones_previstas(objetivos: dict[str, Any]) -> int:
 
 def comprobar_plan(objetivos: dict[str, Any], tope: int, ya_consumidas: int = 0) -> None:
     """El tope pedido más lo ya consumido en ejecuciones anteriores no puede superar el máximo autorizado."""
+    if isinstance(tope, bool) or isinstance(ya_consumidas, bool) or tope < 1 or ya_consumidas < 0:
+        raise ValueError("el tope debe ser positivo y las peticiones ya consumidas no pueden ser negativas")
     if tope + ya_consumidas > TOPE_PILOTO:
         raise ValueError(f"el máximo autorizado es {TOPE_PILOTO} en total (tope {tope} + ya consumidas {ya_consumidas})")
     if peticiones_previstas(objetivos) > tope:
