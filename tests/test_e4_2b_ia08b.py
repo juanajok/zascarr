@@ -269,3 +269,40 @@ def test_el_ejecutor_no_llama_al_modelo():
 def test_el_fichero_de_objetivos_aprobado_cabe_en_el_plan_sin_leerlo_aqui():
     """El plan real (26) cabe: no se lee el fichero local, solo se fija su forma."""
     assert e4b.TOPE_PILOTO == 60 and e4b.peticiones_previstas(PLAN) <= e4b.TOPE_PILOTO
+
+
+# SecOps O1
+def test_los_extremos_de_comic_vine_se_leen_del_numero_y_no_del_diccionario():
+    assert e4b.extremo_de_comic_vine({"issue_number": "159", "name": "x", "api_detail_url": "https://x"}) == "159"
+    assert e4b.extremo_de_comic_vine("7") == "7" and e4b.extremo_de_comic_vine(None) is None
+    assert e4b.extremo_de_comic_vine({"name": "sin número"}) is None
+
+
+# SecOps O2
+def test_el_hash_y_el_json_salen_de_los_mismos_bytes(tmp_path):
+    ruta = tmp_path / "o.json"
+    ruta.write_text(json.dumps({"comic_vine": [1]}), encoding="utf-8")
+    bueno = hashlib.sha256(ruta.read_bytes()).hexdigest()
+    assert e4b.cargar_objetivos(ruta, bueno) == {"comic_vine": [1]}
+    with pytest.raises(ValueError, match="aprobad"):
+        e4b.cargar_objetivos(ruta, "0" * 64)
+
+
+# SecOps O3
+@pytest.mark.asyncio
+async def test_las_capturas_se_validan_antes_de_enviar_nada(tmp_path):
+    llamadas = []
+
+    async def volumen(vid):
+        llamadas.append(vid)
+        return {}
+
+    async def nada(*a):
+        return {}
+
+    capturas = tmp_path / "e4-2.json"
+    capturas.write_text(json.dumps({"objetivos": []}), encoding="utf-8")
+    with pytest.raises(ValueError, match="captura"):
+        await e4b.ejecutar({"comic_vine": [1], "reanalizar_sin_red": ["falta_1"]}, tmp_path / "s", tope=60, volumen=volumen, pagina=nada,
+                           coleccion=nada, capturas=capturas)
+    assert llamadas == [] and not (tmp_path / "s").exists()
