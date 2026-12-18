@@ -30,7 +30,7 @@ def pag(ids, numeros=None):
 
 
 def hechos(**kw):
-    base = {"literales": [], "formas_dudosas": [], "cantidad_declarada": None, "cierre": None,
+    base = {"literales": [], "formas_dudosas": [], "clases_no_ordinarias": [], "cantidad_declarada": None, "cierre": None,
             "extremos_coinciden": None, "recuento_coincide": None}
     return {**base, **kw}
 
@@ -110,7 +110,7 @@ def test_una_secuencia_desde_cero_niega_empezar_en_1_pero_es_consecutiva():
 
 # X18
 def test_una_variante_o_extra_niega_la_equivalencia_de_registros_sin_probar_que_falten_entregas():
-    r = e4b.clasificar(hechos(literales=["1", "2", "3"], formas_dudosas=["variante_N"], cantidad_declarada=3))
+    r = e4b.clasificar(hechos(literales=["1", "2", "3"], clases_no_ordinarias=["variante"], cantidad_declarada=3))
     assert r["reglas"]["R-a"]["dictamen"] == "contraejemplo_acreditado"
     assert r["reglas"]["R-a"]["via"] == "contradiccion_directa"
     assert r["reglas"]["R-d1"]["dictamen"] == "sin_contraejemplo"      # no demuestra que falten entregas
@@ -178,7 +178,8 @@ async def test_el_reanalisis_sin_red_no_cuenta_peticiones_y_falla_si_falta_la_ca
     capturas = tmp_path / "e4-2.json"
     capturas.write_text(json.dumps({"objetivos": [{"fuente": "tebeosfera", "objetivo": "mi_2000", "respuestas": [{"cuerpo": cuerpo}]}]}), encoding="utf-8")
     res = e4b.reanalizar(["mi_2000"], capturas)
-    assert res[0]["resumen_observacion"]["literales"] == ["1"] and res[0]["resumen_observacion"]["formas_dudosas"] == ["variante_N"]
+    assert res[0]["resumen_observacion"]["literales"] == ["1"]
+    assert [(o["clase"], o["literal"]) for o in res[0]["resumen_observacion"]["otros"]] == [("variante", "variante_1")]
     with pytest.raises(ValueError, match="captura"):
         e4b.reanalizar(["otro_1999"], capturas)
 
@@ -197,9 +198,9 @@ def test_el_resumen_de_tebeosfera_guarda_la_observacion_y_no_el_html():
 
     html = '<html><body><div id="div_ficha"><a href="/numeros/mi_2000_1.html">1</a><a href="/numeros/mi_2000_extra_7.html">e</a>Secreto</div></body></html>'
     resumen = e4b.resumen_observacion(analizar_numeros_coleccion(html, "mi_2000"))
-    assert resumen["literales"] == ["1"] and resumen["formas_dudosas"] == ["extra_N"]
+    assert resumen["literales"] == ["1"] and resumen["otros"] == [{"clase": "extra", "literal": "extra_7", "cifras": ["7"]}]
     texto = json.dumps(resumen)
-    assert "Secreto" not in texto and "mi_2000" not in texto and "<" not in texto
+    assert "Secreto" not in texto and "<" not in texto and "href" not in texto
 
 
 # X7
@@ -306,3 +307,64 @@ async def test_las_capturas_se_validan_antes_de_enviar_nada(tmp_path):
         await e4b.ejecutar({"comic_vine": [1], "reanalizar_sin_red": ["falta_1"]}, tmp_path / "s", tope=60, volumen=volumen, pagina=nada,
                            coleccion=nada, capturas=capturas)
     assert llamadas == [] and not (tmp_path / "s").exists()
+
+
+# X21
+def test_el_tope_mas_lo_ya_consumido_no_supera_60():
+    e4b.comprobar_plan(PLAN, tope=34, ya_consumidas=26)
+    with pytest.raises(ValueError, match="60"):
+        e4b.comprobar_plan(PLAN, tope=35, ya_consumidas=26)
+    with pytest.raises(ValueError, match="plan"):
+        e4b.comprobar_plan(PLAN, tope=25, ya_consumidas=0)
+
+
+# X22
+def test_los_extremos_se_comparan_sin_float():
+    from decimal import Decimal
+
+    assert e4b.clave_numerica("1") == e4b.clave_numerica("1.0") == (Decimal(1), "")
+    assert e4b.clave_numerica("22.1") > e4b.clave_numerica("22") and e4b.clave_numerica("12a") == (Decimal(12), "a")
+    assert e4b.clave_numerica("0.1") + () != e4b.clave_numerica("0.10000000000000001")      # Decimal exacto: 0.1 ≠ 0.10000000000000001
+    assert e4b.clave_numerica("x") is None and e4b.clave_numerica(None) is None
+
+
+# X23
+def test_se_conservan_literales_e_ids_de_los_cuatro_extremos_y_los_ordenes():
+    p1 = [{"id": 11, "issue_number": "2", "cover_date": "2013-02-01"}, {"id": 10, "issue_number": "1", "cover_date": "2013-01-01"}]
+    p2 = [{"id": 13, "issue_number": "10", "cover_date": "2013-10-01"}, {"id": 12, "issue_number": "3", "cover_date": "2012-12-01"}]
+    r = e4b.evaluar_paginacion(total_declarado=4, paginas=[p1, p2], primero={"id": 900, "literal": "1"}, ultimo={"id": 901, "literal": "11"})
+    ex = r["extremos"]
+    assert ex["declarados"] == {"primero": {"id": 900, "literal": "1"}, "ultimo": {"id": 901, "literal": "11"}}
+    assert ex["observados"] == {"menor": {"id": 10, "literal": "1"}, "mayor": {"id": 13, "literal": "10"}}
+    assert ex["recibidos"] == {"primero": {"id": 11, "literal": "2"}, "ultimo": {"id": 12, "literal": "3"}}
+    assert ex["por_fecha"] == {"primero": {"id": 12, "literal": "3", "fecha": "2012-12-01"}, "ultimo": {"id": 13, "literal": "10", "fecha": "2013-10-01"}}
+    assert r["extremos_coinciden"] is False and r["extremos_equivalencia_numerica"] is False
+    igual = e4b.evaluar_paginacion(total_declarado=2, paginas=[p1], primero={"id": 5, "literal": "1.0"}, ultimo={"id": 6, "literal": "2"})
+    assert igual["extremos_coinciden"] is False and igual["extremos_equivalencia_numerica"] is True       # literal distinto, mismo valor
+    assert "literales" in r and r["literales"] == ["2", "1", "10", "3"]
+
+
+# X24
+def test_tebeosfera_conserva_enlaces_ajenos_y_no_ordinarios_sin_html():
+    from zascarr.core.numeros_coleccion import analizar_numeros_coleccion
+
+    html = ('<html><body><div id="div_ficha"><a href="/numeros/mi_2000_1.html">1</a><a href="/numeros/otra_9.html">x</a>'
+            '<a href="/numeros/mi_2000_especial_2_3.html">e</a><a href="/numeros/mi_2000.html">u</a></div></body></html>')
+    r = e4b.resumen_observacion(analizar_numeros_coleccion(html, "mi_2000"))
+    assert r["enlaces"] == ["mi_2000_1", "otra_9", "mi_2000_especial_2_3", "mi_2000"] and r["ajenos"] == ["otra_9"]
+    assert {(o["clase"], o["literal"]) for o in r["otros"]} == {("especial", "especial_2_3"), ("sin_literal", "")}
+    assert "<" not in json.dumps(r)
+
+
+# X25
+def test_solo_variante_extra_o_especial_refutan_r_a_y_sin_literal_o_compuesto_no_concluyen():
+    for clase in ("variante", "extra", "especial"):
+        assert e4b.clasificar(hechos(literales=["1", "2"], clases_no_ordinarias=[clase]))["reglas"]["R-a"]["dictamen"] == "contraejemplo_acreditado"
+    for clase in ("sin_literal", "compuesto", "desconocida"):
+        r = e4b.clasificar(hechos(literales=["1", "2"], clases_no_ordinarias=[clase], cantidad_declarada=2))
+        assert r["reglas"]["R-a"]["dictamen"] == "no_concluyente"
+    for clase in ("sin_literal", "compuesto"):
+        r = e4b.clasificar(hechos(literales=["1", "2", "3"], clases_no_ordinarias=[clase]))
+        assert r["reglas"]["R-d1"]["dictamen"] == "no_concluyente" and r["reglas"]["R-d2"]["dictamen"] == "no_concluyente"
+    limpio = e4b.clasificar(hechos(literales=["1", "2", "3"], clases_no_ordinarias=["variante"]))
+    assert limpio["reglas"]["R-d1"]["dictamen"] == "sin_contraejemplo"
