@@ -382,3 +382,11 @@ def test_una_cantidad_declarada_distinta_del_grupo_impide_adoptar():
 def test_con_cantidad_igual_al_grupo_si_se_adopta():
     obs = analizar_numeros_coleccion(pagina(["0", "1", "2", "3"], slug=DIV, numeracion="0 a 3 (4 números)"), COL)
     assert lit(obs) == ("0", "1", "2", "3") and obs.consistencia_recuento is Consistencia.COINCIDE
+
+
+# P39 (SecOps C2b)
+def test_un_volumen_con_letras_y_cifras_tampoco_puede_cambiar():
+    obs = analizar_numeros_coleccion(pagina(["1", "2", "3"], slug="spiderman_v3_1999_forum", numeracion="1 a 3"), "spiderman_v2_1999_forum")
+    assert lit(obs) == () and len(obs.ajenos) == 3 and "pertenencia_por_acuerdo_con_declarado" not in codigos(obs)
+    igual = analizar_numeros_coleccion(pagina(["1", "2", "3"], slug="spiderman_v2_1999_otro", numeracion="1 a 3"), "spiderman_v2_1999_forum")
+    assert lit(igual) == ("1", "2", "3")             # cambiar solo el fragmento no numérico sigue permitido
