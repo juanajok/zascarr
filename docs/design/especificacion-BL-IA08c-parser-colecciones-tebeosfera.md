@@ -72,6 +72,7 @@ El campo «Numeración» da un **rango** («1 a 32») o un valor, no una cantida
 si la ficha la dice explícitamente. `declarado.inicio/fin` son **cadenas literales** (admiten
 `0`, `12a`); **nunca** se deduce una cantidad de `fin − inicio + 1`.
 
+- Con **un solo valor** en «Numeración» (p. ej. «0») solo hay `inicio`; `fin=None` y los extremos solo pueden ser `SIN_DECLARACION` o `DISCREPA` (si el valor no figura). Encontrado al reanalizar la 3.ª época: «0» con 32 números no es un rango.
 - `consistencia_extremos` (`COINCIDE` / `DISCREPA` / `SIN_DECLARACION`): los dos extremos declarados
   figuran entre los literales observados. Sin campo «Numeración» ⇒ `SIN_DECLARACION`. Incidencia
   `extremos_discrepantes` si falta alguno.

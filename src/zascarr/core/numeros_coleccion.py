@@ -107,7 +107,7 @@ def _declarado(ficha) -> Declarado | None:
             return Declarado(f"{rango.group(1)} a {rango.group(2)}", rango.group(1), rango.group(2), cant)
         uno = _UNO.search(texto)
         if uno:
-            return Declarado(uno.group(1), uno.group(1), uno.group(1), cant)
+            return Declarado(uno.group(1), uno.group(1), None, cant)      # un valor solo no declara el último extremo
     return None
 
 
@@ -165,7 +165,10 @@ def _analizar(html: str, ficha, slug_coleccion: str) -> ObservacionColeccion:
     extremos = recuento = Consistencia.SIN_DECLARACION
     if declarado is not None:
         faltan = {v for v in (declarado.inicio, declarado.fin) if v is not None} - literales
-        extremos = Consistencia.DISCREPA if faltan else Consistencia.COINCIDE
+        if faltan:
+            extremos = Consistencia.DISCREPA
+        elif declarado.fin is not None:
+            extremos = Consistencia.COINCIDE           # con un solo valor declarado no hay dos extremos que contrastar
         if declarado.cantidad is not None:
             recuento = Consistencia.COINCIDE if declarado.cantidad == len(numeros) else Consistencia.DISCREPA
 
