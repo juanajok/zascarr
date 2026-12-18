@@ -20,11 +20,23 @@ from zascarr.core.compatibilidad_numerica import Evidencia, TipoEvidencia
 
 _SEP = r"[-_.]+"
 _LITERAL = re.compile(r"\d+(?:\.\d+)?[A-Za-z]{0,2}")
+_COMPUESTO = re.compile(r"\d+(?:[-_.]\d+)+")
 _PAGINA_HREF = re.compile(r"[?&](?:pag|pagina|page|p)=", re.IGNORECASE)
 _PAGINA_TEXTO = {"siguiente", "ver mas", "mas resultados"}
-_RANGO = re.compile(r"Numeración:\s*([\w.]+)\s*(?:a|–|-)\s*([\w.]+)", re.IGNORECASE)
+_RANGO = re.compile(r"Numeración:\s*([\w.]+)(?:\s+al?\s+|\s*[–-]\s*)([\w.]+)", re.IGNORECASE)
 _UNO = re.compile(r"Numeración:\s*([\w.]+)", re.IGNORECASE)
 _CANTIDAD = re.compile(r"\((\d+)\s+n[úu]meros\)", re.IGNORECASE)
+
+
+class Clase(StrEnum):
+    """Clase de un registro bibliográfico según el resto de su slug; solo `ORDINARIO` es numeración ordinaria."""
+    ORDINARIO = "ordinario"
+    VARIANTE = "variante"
+    EXTRA = "extra"
+    ESPECIAL = "especial"
+    COMPUESTO = "compuesto"
+    SIN_LITERAL = "sin_literal"       # no acredita que carezca de número editorial
+    DESCONOCIDA = "desconocida"
 
 
 class Cobertura(StrEnum):
@@ -45,6 +57,15 @@ class NumeroObservado:
     slug: str            # el del enlace, tal cual
     literal: str         # número literal: ceros, letras y decimales conservados
     clave_biblio: str    # identificador bibliográfico normalizado (clave de deduplicación)
+
+
+@dataclass(frozen=True)
+class RegistroNoOrdinario:
+    slug: str
+    literal: str                 # el resto del slug, conservado tal cual (sin atribuirle significado)
+    clase: Clase
+    cifras: tuple[str, ...]      # las cifras que contiene, en orden
+    clave_biblio: str
 
 
 @dataclass(frozen=True)
@@ -71,6 +92,9 @@ class ObservacionColeccion:
     cobertura: Cobertura = Cobertura.INDETERMINADA
     #: Forma (dígitos → N) de los literales rechazados, p. ej. `variante_N`; sin números ni slugs (diagnóstico).
     formas_dudosas: tuple[str, ...] = ()
+    otros: tuple[RegistroNoOrdinario, ...] = ()      # variantes, extras, especiales, compuestos, sin literal y desconocidos
+    enlaces: tuple[str, ...] = ()                    # todos los slugs de número únicos (como los veía el parser anterior)
+    ajenos: tuple[str, ...] = ()                     # los descartados por no pertenecer a la colección
 
 
 def _plano(texto: str) -> str:
@@ -80,6 +104,20 @@ def _plano(texto: str) -> str:
         base = unicodedata.normalize("NFKD", c)[:1] or c
         salida.append(base.lower())
     return "".join(salida)
+
+
+def _clasificar(literal: str) -> Clase:
+    if literal == "":
+        return Clase.SIN_LITERAL
+    if _LITERAL.fullmatch(literal):
+        return Clase.ORDINARIO
+    bajo = literal.lower()
+    for prefijo, clase in (("variante", Clase.VARIANTE), ("extra", Clase.EXTRA), ("especial", Clase.ESPECIAL)):
+        if bajo.startswith(prefijo):
+            return clase
+    if _COMPUESTO.fullmatch(literal):
+        return Clase.COMPUESTO
+    return Clase.DESCONOCIDA
 
 
 def _sin_ficha() -> ObservacionColeccion:
@@ -137,29 +175,43 @@ def analizar_numeros_coleccion(html: str | None, slug_coleccion: str) -> Observa
 
 def _analizar(html: str, ficha, slug_coleccion: str) -> ObservacionColeccion:
     patron = _patron_coleccion(slug_coleccion)
+    clave_coleccion = _clave(slug_coleccion)
     vistos: dict[str, NumeroObservado] = {}
-    ajenos = duplicados = dudosos = 0
+    otros: dict[str, RegistroNoOrdinario] = {}
+    enlaces: list[str] = []
+    ajenos: list[str] = []
+    duplicados = 0
     formas: set[str] = set()
     for a in ficha.xpath('.//a[contains(@href,"/numeros/")]'):
         slug = (a.get("href") or "").split("/numeros/", 1)[-1].split(".html", 1)[0].strip("/")
         if not slug:
             continue
-        m = patron.match(_plano(slug)) if patron else None
-        if not m:
-            ajenos += 1
-            continue
-        literal = slug[m.end():]
-        if not _LITERAL.fullmatch(literal):
-            dudosos += 1
-            formas.add(re.sub(r"\d+", "N", literal))
-            continue
         clave = _clave(slug)
-        if clave in vistos:
-            duplicados += 1
+        repetido = clave in vistos or clave in otros
+        if slug not in enlaces:
+            enlaces.append(slug)
+        m = patron.match(_plano(slug)) if patron else None
+        if clave == clave_coleccion:
+            literal = ""                                    # el slug es el de la propia colección
+        elif m:
+            literal = slug[m.end():]
         else:
+            if slug not in ajenos:
+                ajenos.append(slug)
+            continue
+        if repetido:
+            duplicados += 1
+            continue
+        clase = _clasificar(literal)
+        if clase is Clase.ORDINARIO:
             vistos[clave] = NumeroObservado(slug=slug, literal=literal, clave_biblio=clave)
+        else:
+            if clase is Clase.DESCONOCIDA:
+                formas.add(re.sub(r"\d+", "N", literal))
+            otros[clave] = RegistroNoOrdinario(slug, literal, clase, tuple(re.findall(r"\d+", literal)), clave)
     numeros = tuple(vistos.values())
     literales = {n.literal for n in numeros}
+    conteo = {c: sum(1 for o in otros.values() if o.clase is c) for c in Clase}
 
     declarado = _declarado(ficha)
     extremos = recuento = Consistencia.SIN_DECLARACION
@@ -177,7 +229,10 @@ def _analizar(html: str, ficha, slug_coleccion: str) -> ObservacionColeccion:
         incidencias.append(Incidencia("extremos_discrepantes"))
     if recuento is Consistencia.DISCREPA:
         incidencias.append(Incidencia("recuento_discrepante"))
-    for codigo, n in (("enlaces_ajenos_descartados", ajenos), ("duplicados_descartados", duplicados), ("slug_dudoso", dudosos)):
+    for codigo, n in (("enlaces_ajenos_descartados", len(ajenos)), ("duplicados_descartados", duplicados),
+                      ("slug_dudoso", conteo[Clase.DESCONOCIDA]), ("registros_variante", conteo[Clase.VARIANTE]),
+                      ("registros_extra", conteo[Clase.EXTRA]), ("registros_especial", conteo[Clase.ESPECIAL]),
+                      ("registros_compuestos", conteo[Clase.COMPUESTO]), ("registros_sin_literal", conteo[Clase.SIN_LITERAL])):
         if n:
             incidencias.append(Incidencia(codigo, n))
     truncado = "</html>" not in html.lower()
@@ -187,14 +242,15 @@ def _analizar(html: str, ficha, slug_coleccion: str) -> ObservacionColeccion:
     if paginacion:
         incidencias.append(Incidencia("posible_paginacion"))
 
-    if truncado or dudosos:
+    if truncado or conteo[Clase.DESCONOCIDA] or conteo[Clase.COMPUESTO] or conteo[Clase.SIN_LITERAL]:
         cobertura = Cobertura.INDETERMINADA
     elif paginacion or extremos is Consistencia.DISCREPA or (
             declarado is not None and declarado.cantidad is not None and declarado.cantidad > len(numeros)):
         cobertura = Cobertura.PARCIAL
     else:
         cobertura = Cobertura.SIN_INDICIOS_DE_RECORTE
-    return ObservacionColeccion(numeros, declarado, extremos, recuento, tuple(incidencias), cobertura, tuple(sorted(formas)))
+    return ObservacionColeccion(numeros, declarado, extremos, recuento, tuple(incidencias), cobertura, tuple(sorted(formas)),
+                              tuple(otros.values()), tuple(enlaces), tuple(ajenos))
 
 
 def a_evidencia(obs: ObservacionColeccion, fuente: str, ambito: str) -> Evidencia:

@@ -213,7 +213,7 @@ def test_la_cobertura_no_se_llama_completa():
 # P18
 def test_las_formas_dudosas_son_solo_las_de_clase_desconocida():
     obs = analizar_numeros_coleccion(pagina(["1", "zzz_navidad", "q7x_9"]), SLUG)
-    assert obs.formas_dudosas == ("q7x_N", "zzz_navidad")
+    assert obs.formas_dudosas == ("qNx_N", "zzz_navidad")
     assert lit(obs) == ("1",) and obs.cobertura is Cobertura.INDETERMINADA
 
 
