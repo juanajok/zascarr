@@ -71,6 +71,15 @@ y las enmiendas **N** (rangos ambiguos) y **O** (URL `%20`): se **referencian, n
 de §15 de esta spec. La enmienda **M** (Anexo A) se redacta aquí por haberla resuelto el PO en 7b, y se implementa en 7a.1; su numeración
 de criterios (C-73…) es provisional y debe **coordinarse con 1549** para evitar colisiones.
 
+### 0.3 Línea prioritaria de 7b: resolución contextual por carpeta (PO, 2026-12-18)
+
+Una **medición real de 7a.1** (anonimizada) mostró que el conflicto entre «título con cifra terminal» y «rango ambiguo» **no se resuelve
+mirando un solo nombre**: 27 archivos vinculados de **una** carpeta con el patrón `Zorvak 99 - 01 … Zorvak 99 - 27` pasan, con 7a.1, a
+`AMB-RANGO-DECRECIENTE` (Enmienda N) y pierden `numero_escrito`, aunque el parser vigente y 7a daban el número correcto (la segunda cifra); es
+el **52,9 %** de las pérdidas de `numero_escrito` entre 7a y 7a.1. La **resolución contextual por carpeta** (regla `RS-TIT1`, §6.3) pasa a ser
+**línea prioritaria**, siempre con las protecciones para **carpetas heterogéneas, sagas y órdenes personales de lectura**, coherente con la
+independencia de evidencias (C7b-82…84) y con el principio de **no usar puntuaciones arbitrarias y abstenerse ante conflictos irresolubles**.
+
 ## 1. Benchmark (CLAUDE.md §13): solo las lagunas relevantes
 
 No se repite lo hecho. ComicTagger **no se reabre** (decisión del PO; evaluación cerrada en `benchmark-INT7-fase2-lexer.md` §9).
@@ -168,6 +177,11 @@ Función **pura** `resolver_numeracion(nombre, *, carpeta=None, observada=None, 
 `origen=nombre`); `TypeError` por tipos. **No hay otros errores:** cualquier nombre produce una resolución (a lo sumo
 `indeterminada` con `sin_numero`).
 
+**Entrada contextual de carpeta (PO, 2026-12-18).** Además de la función por nombre, `resolver_carpeta(nombres: Sequence[str], *, titulo_catalogo: str | None = None) -> tuple[NumeracionResuelta, ...]`
+resuelve **los nombres hermanos de una carpeta** juntos (mismo orden de entrada y de salida). `titulo_catalogo` es opcional (título de la serie en el
+catálogo, si lo hay). Es **pura**: solo recibe cadenas (nombres anonimizables); **la carpeta y sus nombres no salen hacia ningún proveedor de IA**
+(ADR 0032: la carpeta nunca). Sin `nombres` de hermanos, equivale a `resolver_numeracion` por nombre.
+
 **Datos que toca: ninguno persistente.** Sin migración, sin columna nueva, sin `metadata_`, sin ficheros, sin red. Ningún texto visible.
 
 ## 4. Modelo semántico
@@ -249,6 +263,7 @@ tanto la resolución solo puede ser `unica` o `indeterminada`.
 | `sistema_desconocido` | hay más de una cifra numérica editorial posible y no se sabe el sistema |
 | `discrepancia_con_parser_actual` | el parser actual y 7a no coinciden |
 | `numero_propio_o_serie` | el número de un anual podría ser el de la serie (S-07…S-12) |
+| `titulo_o_rango` | una cifra terminal del título podría ser parte del título o extremo de un rango (`RS-TIT1`) |
 | `sin_numero` | no hay ninguna lectura numérica |
 | `solo_parser_actual` | la única lectura numérica procede del parser actual (sin respaldo de 7a) |
 
@@ -420,6 +435,59 @@ exhaustividad** (coherencia con BL-IA08/E4: la `cantidad` sola jamás descarta, 
 **Dependencia:** hoy 7a **descarta** `38b`, `22.1` y `Zorvak.02` (hallazgos H-02, H-08, H-09). Hasta que **BL-INT7a.1** los reconozca, 7b los
 **recupera como lectura revisable** (Q-12, condiciones 1–3); no corrige 7a. Las reglas `RS-S3`, `RS-N4` y `RS-T2` leen lo que 7a emita en
 cualquiera de los dos casos (reconocido o revisable).
+
+### 6.3 `RS-TIT1`: cifra terminal del título frente a rango ambiguo (resolución contextual por carpeta)
+
+**Conflicto.** Una expresión `[Título] N - M` admite a la vez la lectura **A** «`[Título N]` - `[Número M]`» y la lectura **B** «`[Título]` + rango
+ambiguo `N - M`». 7a.1 conserva B como `AMB-RANGO-DECRECIENTE` (rango decreciente, Enmienda N) y 7a/parser vigente dan A. 7b **conserva ambas
+lecturas** y las contrasta con cinco evidencias; **ningún nombre aislado decide**.
+
+| # | Evidencia | A (título con cifra + número) | B (rango) | Si falta |
+|---|---|---|---|---|
+| 1 | **Título reconocido** (la `serie` del parser incluye `N`) | a favor | — | neutral (y **no** independiente del parser: misma representación, §5.0 bis) |
+| 2 | **Título de la serie en el catálogo**, si está disponible | a favor si existe un título con la cifra | a favor si existe el título sin cifra y **no** el titulado con cifra | **neutral; su ausencia nunca es evidencia en contra** |
+| 3 | **Repetición de la cifra fija** `N` en los nombres hermanos | a favor | en contra | neutral |
+| 4 | **Variación de la segunda cifra** `M`: correlativa (valores distintos, en secuencia) frente a constante | correlativa → a favor | extremos distintos cada vez (también `N` varía) → a favor | neutral |
+| 5 | **Marcadores editoriales explícitos** (`#M`, `n.º M`, `Vol`, `Parte`, marcador de rango `a`/`al`) | `#M` / `n.º` tras el guion → a favor | marcador de rango explícito → a favor | neutral |
+
+**Cifra fija repetida frente a otra que varía de forma correlativa = pista contextual fuerte** (evidencias 3 y 4 forman **una sola** evidencia
+«patrón de la carpeta», no dos: observan los mismos nombres; y **no** suma fuerza por tener más hermanos: una vez superado el umbral cuenta una
+vez, §5.0 bis e I-8). 
+
+**Regla (declarativa: id `RS-TIT1`).**
+- **Condición:** un nombre con ambas lecturas (A y B) **y** `resolver_carpeta` con hermanos de la misma carpeta.
+- **Efecto:** `preferida` A solo si el **patrón de la carpeta** (3∧4) **o** la evidencia 2 respaldan A **y no hay** evidencia fuerte en contra
+  (evidencia 5 hacia B, o hermanos con extremos distintos). Si hay evidencias fuertes opuestas → **abstención** (`indeterminada`, ambas lecturas
+  conservadas, incertidumbre nueva `titulo_o_rango`). Sin hermanos ni catálogo → `indeterminada`.
+- **Precedencia:** firme > estructural > `RS-TIT1`. Una **protección firme** (año, aniversario…) nunca se anula por esta regla. `RS-TOMO` y `RS-F2*`
+  (`N de M`) no se ven afectadas.
+- **Sin puntuaciones:** ni «puntos» ni umbral de confianza; **umbrales discretos** (mínimo de hermanos, unanimidad) **PENDIENTES DE MEDICIÓN**.
+- **Sin excepciones por título concreto:** la regla no conoce ningún título, serie ni lista; solo la **forma** (`[palabras de título] N - M`).
+
+**Resultados sintéticos** (nombres siempre sintéticos; **«actual conocido»** = comportamiento verificado en `main` `ac7e1a2f`, 2026-12-18;
+**«deseado»** = propuesta de esta especificación, **pendiente de aprobación del PO** y de la adjudicación de la muestra):
+
+| Caso | Actual conocido (parser / 7a / 7a.1) | Deseado propuesto |
+|---|---|---|
+| `Zorvak 99 - 04` (nombre solo) | parser: serie `Zorvak 99`, número `4`; 7a.1: dos candidatos `AMB-RANGO-DECRECIENTE`, sin `numero_escrito` | **`indeterminada`**: A (título «Zorvak 99» + número 04) y B (rango decreciente) conservadas; `titulo_o_rango` |
+| `Zorvak 99 - 01 … Zorvak 99 - 27` (27 hermanos, una carpeta) | parser: serie `Zorvak 99`, número 1…27; 7a.1: `AMB-RANGO-DECRECIENTE` en todos | **`preferida` A** para cada uno: título «Zorvak 99», número 01…27 (patrón: `99` fijo, segunda cifra correlativa), hipótesis, **no** acreditada (I-1); E4 recibe `DESCONOCIDA` (D-7) |
+| `Zorvak 99 - 99` | parser: serie `Zorvak 99`, número `99`; 7a/7a.1: `numero_escrito` 99 | **número 99** (observación estructural; `RS-TIT1` no se activa: no hay ambigüedad de orden) |
+| `Zorvak 99 - 100` | parser: serie `Zorvak 99`, número `100`; 7a.1: rango `99–100` | **`indeterminada`**: rango 99–100 (B) y título + número 100 (A) conservados; el `100` del parser queda en `alternativas` (I-4). Con patrón de carpeta correlativo (`Zorvak 99 - 100`, `- 101`…) → `preferida` A |
+
+**Pruebas negativas** (la regla **no** convierte un rango auténtico en título de serie):
+- carpeta con **rangos de extremos distintos** cada vez (`Zorvak 01 - 05`, `Zorvak 06 - 10`, `Zorvak 11 - 15`…): la cifra «fija» no existe → B;
+- **carpetas heterogéneas** (títulos distintos con cifras terminales, p. ej. `Quendel 3 - 01`, `Tavira 7 - 02`): sin patrón común → `indeterminada`;
+- **sagas** (la cifra fija es número de saga y la segunda cifra **no** es correlativa o se repite: `Zorvak 99 - 04`, `Zorvak 99 - 04`): sin correlación → no se activa;
+- **órdenes personales de lectura** (prefijo de posición `051 - Zorvak #12`): la cifra fija debe ir **tras palabra de título**, no como prefijo de posición → `RS-F3`/`RS-F4`, no `RS-TIT1`;
+- **pocos hermanos** (menos que el mínimo) o **hermanos de otra carpeta**: sin patrón → `indeterminada`.
+
+**Reutilizar antes de construir (PO).** Se **adopta** lo ya aprobado: las lecturas A/B ya vienen de 7a/7a.1 (no se retokeniza, condición 1); el
+modelo de **reglas declarativas y conflicto con relaciones** de Rebulk, **adaptado** (§1.1); la **resolución contextual** de GuessIt, **adaptada**;
+Kapowarr (exclusión por solape) y comicfn2dict (trazabilidad al texto) como ya anotado. Del repositorio se **reutiliza** la lección de
+`core/interpretaciones.py` (cohorte de carpeta: `HUECO_MIN_ARCHIVOS = 5`, `HUECO_MIN_NUMERADOS = 0.80`) **solo como punto de partida** de los umbrales
+**provisionales**, y de la señal de hermanos de BL-INT4: sugerir solo con **unanimidad** de los hermanos y con **≥ 3**, **guarda de anual**, y que
+usarla como *peso* es circular (por eso aquí es una **condición de regla**, no una puntuación). **Se construye** solo lo que nadie resuelve: el
+contraste A/B por carpeta, con abstención.
 
 ## 7. Vocabulario de superficie (conforme al glosario CLAUDE.md §14)
 
@@ -687,6 +755,27 @@ Las pruebas `C7b-10` (H-01), `C7b-50` (H-02), `C7b-51` (H-03) y `C7b-52` (H-04) 
 | C7b-81 | `test_caso_anio_n_25_anual_sin_atribuir` | `RS-A2` |
 | C7b-56 | `test_sombra_exige_huella_de_ids_y_sha_del_modulo` | S-11: sin ambas la comparación se rechaza |
 
+### 12.4 `RS-TIT1`: resolución contextual por carpeta
+
+| Id | Prueba | Qué comprueba |
+|---|---|---|
+| C7b-93 | `test_tit1_carpeta_correlativa_prefiere_titulo_con_cifra_y_numero` | 27 hermanos `Zorvak 99 - 01…27`: cada uno `preferida` A; serie «Zorvak 99»; número 01…27 |
+| C7b-94 | `test_tit1_nombre_solo_zorvak_99_04_es_indeterminada_con_ambas_lecturas` | sin hermanos ni catálogo: `indeterminada`, A y B conservadas, `titulo_o_rango` |
+| C7b-95 | `test_tit1_zorvak_99_99_es_numero_99` | `RS-TIT1` no se activa |
+| C7b-96 | `test_tit1_zorvak_99_100_conserva_rango_y_alternativa` | `indeterminada`; el `100` del parser en `alternativas` (I-4) |
+| C7b-97 | `test_tit1_rangos_autenticos_de_extremos_distintos_no_se_convierten_en_titulo` | negativa: `01 - 05`, `06 - 10`… → B |
+| C7b-98 | `test_tit1_carpeta_heterogenea_no_activa_la_regla` | negativa: títulos distintos con cifra terminal |
+| C7b-99 | `test_tit1_saga_con_segunda_cifra_constante_no_activa_la_regla` | negativa |
+| C7b-100 | `test_tit1_prefijo_de_posicion_no_es_cifra_terminal_de_titulo` | negativa: orden personal de lectura |
+| C7b-101 | `test_tit1_pocos_hermanos_o_de_otra_carpeta_no_activan_la_regla` | negativa |
+| C7b-102 | `test_tit1_marcador_explicito_de_rango_contra_patron_abstiene` | evidencias fuertes opuestas → `indeterminada` |
+| C7b-103 | `test_tit1_ausencia_de_titulo_en_catalogo_no_es_evidencia_en_contra` | catálogo ausente = neutral |
+| C7b-104 | `test_tit1_patron_de_carpeta_es_una_sola_evidencia_con_cualquier_numero_de_hermanos` | coherencia con I-8 y C7b-82…84; duplicar hermanos no cambia el resultado (metamórfica) |
+| C7b-105 | `test_tit1_permutar_los_nombres_de_la_carpeta_no_cambia_el_resultado` | determinismo (condición 4, metamórfica) |
+| C7b-106 | `test_tit1_sin_excepciones_por_titulo_concreto` | análisis estático: el módulo no contiene nombres de series ni listas de títulos |
+| C7b-107 | `test_tit1_preferida_sigue_siendo_hipotesis_y_e4_recibe_desconocida` | I-1, I-9, D-7 |
+| C7b-108 | `test_tit1_la_carpeta_no_sale_hacia_ningun_proveedor` | la entrada de hermanos no se serializa ni se envía (ADR 0032) |
+
 ## 13. PENDIENTE DE MEDICIÓN (no se cierra en esta PR)
 
 Retenido por decisión del PO hasta la segunda medición diagnóstica. **Ninguno de estos puntos se infiere de la primera medición.**
@@ -701,6 +790,7 @@ Retenido por decisión del PO hasta la segunda medición diagnóstica. **Ninguno
 | PM-6 | Tratamiento de `Año N` argumental (`RS-A1`) y de las 350 «letras sin atribuir» | si se promueven a lectura propia | §6 |
 | PM-7 | **El cierre de la spec sigue pendiente de la adjudicación de la muestra (hoja de 92 archivos)**; tamaño/semilla de la muestra estratificada y quién adjudica | | §9.2 |
 | PM-8 | Si la sombra S1 se hace sobre la Pi y con qué tanda de autorización | | §9.1 |
+| PM-10 | **`RS-TIT1`:** umbrales discretos (mínimo de hermanos, unanimidad o proporción, definición de «correlativa»), qué parte del 52,9 % se recupera con la regla, y confirmación de los resultados «deseados» de §6.3 (hoy **propuestos**, no aprobados) | si `RS-TIT1` pasa de diseño a regla `RS-D*` aprobada (I-2) | §6.3 |
 | PM-9 | Prevalencia de dobles numeraciones, rangos con sufijo y posiciones intercaladas (de las evidencias cualitativas 0B) | si merecen regla propia o se quedan en `indeterminada` | §6 |
 
 ### 13.1 Segunda medición diagnóstica (2026-12-15; Pi, solo lectura; **sin validación humana**)
@@ -842,12 +932,12 @@ parten de la salida de 7a.1 ya con `tomo`:
 **Fases** (SDD + TDD; una PR por historia):
 
 1. **7b-0 (esta PR):** especificación en borrador. Diseño avanzable; **cierre retenido** (§13); arquitectura y componente de resolución **decididos** (§0, §1.1).
-2. **7b-1 (depende de BL-INT7a.1 solo para recuperar sin «revisables»):** `test:` en rojo (C7b-01…92) → `core/numeracion_resuelta.py` mínimo → `refactor:`. Sin conectar a nada.
+2. **7b-1 (depende de BL-INT7a.1 solo para recuperar sin «revisables»):** `test:` en rojo (C7b-01…108) → `core/numeracion_resuelta.py` mínimo → `refactor:`. Sin conectar a nada.
 3. **7b-2:** herramienta de **sombra** S0 (banco sintético) y, con autorización, S1 (agregados). Salida: informe con S-1…S-10.
 4. **7b-3:** decisión del PO sobre el consumo (matcher/E4) y su especificación.
 
 **Definición de hecho de 7b-0:** esta especificación fusionada tras revisión del PO **con** §13 resuelto por la segunda medición y las
-preguntas de §15 respondidas. **7b-1** estará hecha cuando C7b-01…92 estén en verde, el rojo previo acreditado en la PR, I-3 comprobada
+preguntas de §15 respondidas. **7b-1** estará hecha cuando C7b-01…108 estén en verde, el rojo previo acreditado en la PR, I-3 comprobada
 y `docs/BACKLOG.md` con la nota «cómo se cerró» (CLAUDE.md §9).
 
 ## 17. Riesgos y límites
