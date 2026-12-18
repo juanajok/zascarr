@@ -165,7 +165,8 @@ def test_regresion_forma_de_las_diez_colecciones_del_piloto_1():
         html = pagina(literales, slug=slug.upper(), duplicar=True, ajenos=["foraneo_1", "foraneo_2"], numeracion=numeracion)
         obs = analizar_numeros_coleccion(html, slug)
         assert len(obs.numeros) == n, slug
-        assert obs.consistencia_extremos is (Consistencia.SIN_DECLARACION if numeracion is None else Consistencia.COINCIDE), slug
+        esperado = Consistencia.SIN_DECLARACION if numeracion in (None, "0") else Consistencia.COINCIDE      # un valor solo no declara el último extremo
+        assert obs.consistencia_extremos is esperado, slug
 
 
 # P14
@@ -214,3 +215,12 @@ def test_las_formas_dudosas_se_conservan_sin_el_numero_ni_el_slug():
     obs = analizar_numeros_coleccion(pagina(["1", "variante_1", "extra_12", "extra_3"]), SLUG)
     assert obs.formas_dudosas == ("extra_N", "variante_N")
     assert lit(obs) == ("1",)
+
+
+# P19
+def test_un_valor_unico_en_numeracion_no_declara_el_ultimo_extremo():
+    presente = analizar_numeros_coleccion(pagina(["0", "1", "2"], numeracion="0"), SLUG)
+    assert presente.declarado is not None and (presente.declarado.inicio, presente.declarado.fin) == ("0", None)
+    assert presente.consistencia_extremos is Consistencia.SIN_DECLARACION
+    ausente = analizar_numeros_coleccion(pagina(["1", "2"], numeracion="0"), SLUG)
+    assert ausente.consistencia_extremos is Consistencia.DISCREPA

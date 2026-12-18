@@ -69,6 +69,8 @@ class ObservacionColeccion:
     consistencia_recuento: Consistencia = Consistencia.SIN_DECLARACION   # solo frente a una cantidad EXPLÍCITA
     incidencias: tuple[Incidencia, ...] = ()
     cobertura: Cobertura = Cobertura.INDETERMINADA
+    #: Forma (dígitos → N) de los literales rechazados, p. ej. `variante_N`; sin números ni slugs (diagnóstico).
+    formas_dudosas: tuple[str, ...] = ()
 
 
 def _plano(texto: str) -> str:
@@ -137,6 +139,7 @@ def _analizar(html: str, ficha, slug_coleccion: str) -> ObservacionColeccion:
     patron = _patron_coleccion(slug_coleccion)
     vistos: dict[str, NumeroObservado] = {}
     ajenos = duplicados = dudosos = 0
+    formas: set[str] = set()
     for a in ficha.xpath('.//a[contains(@href,"/numeros/")]'):
         slug = (a.get("href") or "").split("/numeros/", 1)[-1].split(".html", 1)[0].strip("/")
         if not slug:
@@ -148,6 +151,7 @@ def _analizar(html: str, ficha, slug_coleccion: str) -> ObservacionColeccion:
         literal = slug[m.end():]
         if not _LITERAL.fullmatch(literal):
             dudosos += 1
+            formas.add(re.sub(r"\d+", "N", literal))
             continue
         clave = _clave(slug)
         if clave in vistos:
@@ -187,7 +191,7 @@ def _analizar(html: str, ficha, slug_coleccion: str) -> ObservacionColeccion:
         cobertura = Cobertura.PARCIAL
     else:
         cobertura = Cobertura.SIN_INDICIOS_DE_RECORTE
-    return ObservacionColeccion(numeros, declarado, extremos, recuento, tuple(incidencias), cobertura)
+    return ObservacionColeccion(numeros, declarado, extremos, recuento, tuple(incidencias), cobertura, tuple(sorted(formas)))
 
 
 def a_evidencia(obs: ObservacionColeccion, fuente: str, ambito: str) -> Evidencia:
