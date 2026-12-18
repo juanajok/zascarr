@@ -1,3 +1,6 @@
+{% if sin_archivos %}
+{{ ui.aviso("warn", "No he encontrado tebeos en la carpeta de la biblioteca. ¿Está el disco conectado? No se ha guardado ningún informe nuevo.", rol="status") }}
+{% endif %}
 {% if not informe %}
 <p class="empty">Todavía no se ha revisado la biblioteca. Pulsa "Revisar mi biblioteca" para mirar qué hay en el disco.</p>
 {% else %}
