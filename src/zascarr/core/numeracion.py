@@ -6,6 +6,8 @@ consulta para `serie`. Conserva **cada** expresión numérica del nombre con su 
 origen, su función candidata, su estado epistémico y la regla que la reconoce. Anota; no vincula, no crea
 nada y no decide qué significa una letra: la persona decide.
 Especificación: `docs/design/especificacion-BL-INT7.md` (criterios C-01…C-69; enmiendas K y L).
+BL-INT7a.1 amplía el reconocimiento sin atribuir significado: `docs/design/especificacion-BL-INT7a1.md`
+(criterios C-A1-01…54; enmiendas M «Tomo», N «rangos ambiguos» y O «codificación URL»).
 """
 from __future__ import annotations
 
@@ -192,12 +194,27 @@ _RE_PARTE = re.compile(r"\b(parte|part)\s+(\d+)\b")
 _RE_ALMOHADILLA = re.compile(r"#\s*(\d+)(?:([.,])(\d+))?")
 _RE_ANIO = re.compile(r"(?<![\w.,])(?:19|20)\d{2}(?![\w.,])")
 _RE_CIFRA_LETRA = re.compile(r"(?<![\w#.,])\d+[A-Za-z]+(?![\w])")
-_RE_PREFIJO = re.compile(r"^(\d{1,4})(?P<sep> - | _ |\. |\.- )(?=\S)")
+_RE_PREFIJO = re.compile(r"^(\d{1,4})(?P<sep> - | _ |\. |\.- |- )(?=\S)")
 _RE_PREFIJO_DECIMAL = re.compile(r"^(\d{1,4}[.,]\d+)(?=[ _])")
 _RE_PREFIJO_SIN_SEP = re.compile(r"^(\d{1,4})(?=[ _])")
 _RE_GRUPO = re.compile(r"\(([^()]*)\)|\[([^\[\]]*)\]")
-_RE_RANGO_CON = re.compile(r"#\s*((\d{1,4})\s*(?:[-–]|\s+a\s+)\s*(\d{1,4})([a-z]{1,2})?)(?![\w])")
-_RE_RANGO_SIN = re.compile(r"(?<![\w.,#\-–])((\d{1,4})(?:[-–]|\s+a\s+)(\d{1,4})([a-z]{1,2})?)(?![\w])")
+_RE_RANGO_CON = re.compile(r"#\s*((\d{1,4})\s*(?:[-–]|\s+(?:a|al)\s+)\s*(\d{1,4})([a-z]{1,2})?)(?![\w])")
+_RE_RANGO_SIN = re.compile(r"(?<![\w.,#\-–])((\d{1,4})(?:\s*[-–]\s*|\s+(?:a|al)\s+)(\d{1,4})([a-z]{1,2})?)(?![\w])")
+#: Tres o más cifras unidas por guiones con espacios (`12 - 14 - 16`): se conservan sin elegir ninguna (enmienda N).
+_RE_CADENA = re.compile(r"(?<![\w.,#\-–])(\d{1,4}(?:\s+[-–]\s+\d{1,4}){2,})(?![\w])")
+_RE_URL = re.compile(r"%25[0-9A-Fa-f]{2}|%[0-9A-Fa-f]{2}")  # enmienda O: `%XX` (y la doble codificación `%25XX`) es una unidad
+_RE_V_CORTO = re.compile(r"(?:(?<!\S)|(?<=\s-))v(\.?)(\d{1,3})(?![\w]|[.,]\d)")
+_RE_TOMO = re.compile(r"\btomo\s+(\d{1,4})(?![\w]|[.,]\d)")
+_RE_PROPIO_ANIO = re.compile(r"\s+((?:19|20)\d{2})\s*#\s*(\d{1,4})\b")
+_RE_INICIAL = re.compile(r"\d{1,4}(?![\w.,])")
+_RE_CIFRA_LETRA_TOTAL = re.compile(r"(\d{1,4})([A-Za-z]{1,2})")
+_RE_DECIMAL_TOTAL = re.compile(r"(\d{1,4})([.,]\d{1,2})")
+_RE_VERSION_ANTES = re.compile(r"(?:\bv\.?|\bvol\.?\s*)$")
+#: Cifra+letra que forma parte de un título (lista cerrada versionada; 3.6): no se ofrece como candidato a número.
+_TITULO_CIFRA_LETRA = frozenset({"3d", "2d", "4k", "8k", "1st", "2nd", "3rd", "4th", "4x4"})
+#: Extensiones técnicas: `Zorvak.cbz.001` no es un número tras un punto (3.7).
+_EXTENSIONES_TECNICAS = frozenset({"cbz", "cbr", "cb7", "pdf", "epub", "zip", "rar", "7z"})
+_POSIBLES_TOMO = ["publicacion_numerada", "recopilatorio", "volumen"]
 
 
 def _plegar(texto: str) -> str:
@@ -225,6 +242,7 @@ class _Observador:
         self.reclamado: list[tuple[int, int]] = []
         self.salida: list[Expresion] = []
         self.grupos = [(m.start(), m.end(), "(" if m.group(1) is not None else "[") for m in _RE_GRUPO.finditer(self.w)]
+        self.urls: list[tuple[int, int]] = []
 
     # utilidades
     def cifras(self, desde: int = 0, hasta: int | None = None) -> list[tuple[int, int]]:
@@ -251,12 +269,29 @@ class _Observador:
                 continue
             previo = self.fr[i - 1] if i else None
             siguiente = self.fr[i + 1] if i + 1 < len(self.fr) else None
+            if previo and self.en_url(previo.inicio):
+                previo = None  # el código `%XX` es una unidad aparte: no pega la cifra a nada (enmienda O)
             if previo and (previo.tipo == "letras" or previo.literal[-1] in ".,#"):
                 continue
             if siguiente and siguiente.tipo == "letras":
                 continue
             salida.append((f.inicio, f.fin))
         return salida
+
+    def en_url(self, pos: int) -> bool:
+        return any(s <= pos < e for s, e in self.urls)
+
+    def _cortar_en_urls(self) -> None:
+        """Parte los fragmentos que cruzan el borde de un `%XX` (`%2012` → `%`, `20`, `12`); los tramos conservan su tipo."""
+        cortes = sorted({x for s, e in self.urls for x in (s, e)})
+        nuevos: list[Fragmento] = []
+        for f in self.fr:
+            puntos = [c for c in cortes if f.inicio < c < f.fin]
+            ini = f.inicio
+            for c in [*puntos, f.fin]:
+                nuevos.append(Fragmento(self.t[ini:c], ini, c, f.tipo))
+                ini = c
+        self.fr = tuple(nuevos)
 
     def libre(self, a: int, b: int) -> bool:
         return not any(a < e and s < b for s, e in self.reclamado)
@@ -324,6 +359,12 @@ class _Observador:
 
     # ── pasos ───────────────────────────────────────────────────────────────────────────────────
     def protecciones(self) -> None:
+        for m in _RE_URL.finditer(self.w):  # enmienda O: primero, antes que cualquier regla de cifras
+            self.urls.append((m.start(), m.end()))
+        if self.urls:
+            self._cortar_en_urls()
+        for a, b in self.urls:
+            self.descartar(a, b, "codificacion-url-doble" if self.w[a:a + 3] == "%25" else "codificacion-url", "P7A-URL")
         for m in _RE_RESOLUCION.finditer(self.f):
             if self.libre(m.start(), m.end()):
                 self.descartar(m.start(), m.end(), "resolucion", "P7A-RESOLUCION")
@@ -353,6 +394,26 @@ class _Observador:
                             {"valor": "parte"}, reclamar=False)
                 self.emitir(m.start(), m.end(), "entrega", Estado.OBSERVACION, "D11-PARTE",
                             {"parte": int(m.group(2)), "total": None})
+        for m in _RE_V_CORTO.finditer(self.f):  # 3.2: `v2` sin «Vol»; candidato, nunca hecho
+            if self.libre(m.start(), m.end()) and self.en_grupo(m.start()) is None:
+                self.emitir(m.start(), m.end(), "volumen", Estado.HIPOTESIS, "D8-V-CORTO",
+                            {"entero": int(m.group(2)), "forma": "v." if m.group(1) else "v"})
+
+    def tomos(self) -> None:
+        """Enmienda M: «Tomo N» es tipo `tomo` + número `tomo`; no es número escrito ni volumen (posibles sin elegir)."""
+        for m in _RE_TOMO.finditer(self.f):
+            palabra, num = (m.start(), m.start() + 4), (m.start(1), m.end(1))
+            if _es_anio(m.group(1)) or not self.libre(*palabra):
+                continue
+            entrega = next((e for e in self.salida if e.funcion_candidata == "entrega" and e.inicio == num[0]), None)
+            if not (self.libre(*num) or entrega):
+                continue
+            self.emitir(*palabra, "tipo", Estado.HIPOTESIS, "VOC-TOMO", {"valor": "tomo"})
+            detalle = {"entero": int(m.group(1)), "posibles": list(_POSIBLES_TOMO)}
+            if entrega:  # «Tomo 3 de 5»: la entrega de D11 se conserva tal cual; `tomo` se anota sobre su número
+                self.anotar(*num, "tomo", Estado.HIPOTESIS, "VOC-TOMO", detalle)
+            else:
+                self.emitir(*num, "tomo", Estado.HIPOTESIS, "VOC-TOMO", detalle)
 
     def alternativas(self) -> None:
         for m in _RE_ALT.finditer(self.f):
@@ -371,15 +432,24 @@ class _Observador:
                 continue
             valor = _TIPOS[re.sub(r"\s+", " ", m.group(1))]
             if valor in _CON_PROPIO:
-                inter = r"(?:\s+(?!(?:de|of)\b)[a-z]{2,}\b)?" if valor == "especial" else ""
-                p = re.compile(inter + r"\s*(#?)\s*(\d{1,4})\b").match(self.f, b)
-                if p and inter and p.group(1):
-                    p = None  # «Special Forces #3»: con almohadilla el número es el de la serie (C-50)
-                if p and self.libre(p.start(2), p.end(2)) and not _es_anio(p.group(2)):
+                ya = _RE_PROPIO_ANIO.match(self.f, b)
+                if ya and self.libre(ya.start(1), ya.end(1)) and self.libre(ya.start(2), ya.end(2)):
+                    # 3.3-A: «Anual 2008 #3» → tipo, año intercalado y número propio (el `#` no es de la serie)
                     self.emitir(a, b, "tipo", Estado.HIPOTESIS, "VOC-" + valor.upper(), {"valor": valor})
-                    ini = p.start(1) if p.group(1) else p.start(2)
-                    self.emitir(p.start(2), p.end(2), "numero_propio", Estado.HIPOTESIS, "D7-PROPIO", {"de": valor})
-                    self.reclamado.append((ini, p.end(2)))
+                    self.emitir(ya.start(1), ya.end(1), "anio", Estado.OBSERVACION, "P1-INTERCALADO", {"valor": int(ya.group(1))})
+                    self.emitir(ya.start(2), ya.end(2), "numero_propio", Estado.HIPOTESIS, "D7-PROPIO",
+                                {"de": valor, "con_anio": True})
+                    self.reclamado.append((self.f.index("#", ya.end(1)), ya.end(2)))
+                    continue
+                inter = r"(?P<inter>\s+(?!(?:de|of)\b)[a-z]{2,}\b)?" if valor == "especial" else ""
+                p = re.compile(inter + r"\s*(?P<almo>#?)\s*(?P<num>\d{1,4})\b").match(self.f, b)
+                if p and inter and p.group("inter") and p.group("almo"):
+                    p = None  # «Special Forces #3»: con palabra intermedia y almohadilla el número es el de la serie (C-50)
+                if p and self.libre(p.start("num"), p.end("num")) and not _es_anio(p.group("num")):
+                    self.emitir(a, b, "tipo", Estado.HIPOTESIS, "VOC-" + valor.upper(), {"valor": valor})
+                    ini = p.start("almo") if p.group("almo") else p.start("num")
+                    self.emitir(p.start("num"), p.end("num"), "numero_propio", Estado.HIPOTESIS, "D7-PROPIO", {"de": valor})
+                    self.reclamado.append((ini, p.end("num")))
                     continue
                 if re.compile(r"\s*\d+\s*(?:de|of)\s*\d+").match(self.f, b):
                     self.emitir(a, b, "tipo", Estado.HIPOTESIS, "VOC-" + valor.upper(), {"valor": valor})
@@ -387,21 +457,43 @@ class _Observador:
             pendientes.append((a, b, valor))
         return pendientes
 
+    def cadenas(self) -> None:
+        """Enmienda N: `12 - 14 - 16` conserva las tres cifras como ambiguas; ninguna es rango ni número."""
+        for m in _RE_CADENA.finditer(self.f):
+            a, b = m.start(1), m.end(1)
+            cifras = [(x.start() + a, x.end() + a) for x in re.finditer(r"\d+", self.f[a:b])]
+            if (not self.libre(a, b) or self.en_grupo(a) or any(_es_anio(self.t[x:y]) for x, y in cifras)):
+                continue
+            for x, y in cifras:
+                self.emitir(x, y, "candidato", Estado.SIN_ATRIBUIR, "AMB-CIFRAS-GUION")
+
     def rangos(self) -> None:
         for er in (_RE_RANGO_CON, _RE_RANGO_SIN):
             for m in er.finditer(self.f):
                 a, b = m.start(1), m.end(1)
                 x, y = m.group(2), m.group(3)
-                if not self.libre(m.start(), b) or int(y) <= int(x) or _es_anio(x) or _es_anio(y):
+                if not self.libre(m.start(), b) or _es_anio(x) or _es_anio(y):
                     continue
                 if self.en_grupo(a) == "[":
                     continue
+                union = self.f[m.end(2):m.start(3)]
+                espaciado = bool(re.search(r"\s", union))
+                if er is _RE_RANGO_SIN and espaciado and re.search(r"[-–]\s*$", self.f[:m.start()]):
+                    continue  # forma parte de una cadena de guiones (fecha, `1 - 12 - 3`): no es un rango
+                if int(y) <= int(x):
+                    if er is _RE_RANGO_SIN and espaciado and int(y) < int(x) and not m.group(4):
+                        # enmienda N: `169 - 164` queda ambiguo; ninguna cifra se promueve
+                        self.emitir(m.start(2), m.end(2), "candidato", Estado.SIN_ATRIBUIR, "AMB-RANGO-DECRECIENTE", {"orden": "decreciente"})
+                        self.emitir(m.start(3), m.end(3), "candidato", Estado.SIN_ATRIBUIR, "AMB-RANGO-DECRECIENTE", {"orden": "decreciente"})
+                    continue
+                if er is _RE_RANGO_SIN and a == 0 and espaciado and re.search(r"[-–]", union):
+                    continue  # `051 - 052 Zorvak`: el prefijo manda (A3); se conserva como ambigüedad en `prefijo`
                 suf = m.group(4)
                 self.emitir(a, b, "rango", Estado.OBSERVACION, "D10-RANGO", {
                     "inicio": self.t[m.start(2):m.end(2)], "fin": self.t[m.start(3):m.end(4) if suf else m.end(3)],
                     "base_inicio": int(x), "base_fin": int(y), "sufijo_fin": self.t[m.start(4):m.end(4)] if suf else None,
                     "funcion_sufijo": "sin_atribuir" if suf else None,
-                    "separador": "a" if re.search(r"\sa\s", self.f[m.end(2):m.start(3)]) else "-"})
+                    "separador": "al" if re.search(r"\sal\s", union) else "a" if re.search(r"\sa\s", union) else "-"})
                 self.reclamado.append((m.start(), m.start(1)))
 
     def numero_con_almohadilla(self) -> Expresion | None:
@@ -493,12 +585,54 @@ class _Observador:
                 self.descartar(a, b, "decimal-sin-almohadilla" if dec else "cifra-en-titulo",
                                "DEC-SIN-ALMOHADILLA" if dec else "P-TITULO")
 
+    def _cierra(self, fin: int) -> bool:
+        """El tramo cierra el nombre o precede a un grupo, un guion o una palabra de tipo (3.6/3.7)."""
+        resto = self.t[fin:]
+        if not resto.strip():
+            return True
+        if re.match(r"\s*[(\[]|\s*[-–]", resto):
+            return True
+        return bool(re.match(r"\s+(?:" + "|".join(re.escape(k) for k in _TIPOS) + r")\b", self.f[fin:]))
+
+    def candidatos_por_forma(self) -> None:
+        """BL-INT7a.1 3.6/3.7: lo descartado por forma se conserva además como candidato sin atribuir (Q-1).
+        Solo si ninguna expresión principal (número escrito, rango, tomo) ha reclamado el nombre."""
+        if any(e.funcion_candidata in ("numero_escrito", "rango", "tomo", "numero_propio") for e in self.salida):
+            return
+        for e in [x for x in self.salida if x.funcion_candidata == "descartado"]:
+            a, b = e.inicio, e.fin
+            motivo = e.detalle.get("motivo")
+            if not self._cierra(b) or self.en_grupo(a):
+                continue
+            if motivo == "cifra-letra-en-titulo":
+                m = _RE_CIFRA_LETRA_TOTAL.fullmatch(e.literal)
+                if (m and not _es_anio(m.group(1)) and e.literal.lower() not in _TITULO_CIFRA_LETRA
+                        and not (a and self.t[a - 1] == "#")):
+                    self.anotar(a, b, "candidato", Estado.SIN_ATRIBUIR, "CAND-CIFRA-LETRA",
+                                {"entero": int(m.group(1)), "sufijo": m.group(2), "union": "pegado"})
+            elif motivo == "decimal-sin-almohadilla":
+                m = _RE_DECIMAL_TOTAL.fullmatch(e.literal)
+                if m and not _RE_VERSION_ANTES.search(self.f[:a]) and not re.match(r"[.,]\d", self.t[b:b + 2]):
+                    self.anotar(a, b, "candidato", Estado.SIN_ATRIBUIR, "CAND-DECIMAL",
+                                {"entero": int(m.group(1)), "decimal": m.group(2)})
+            elif motivo == "cifra-en-titulo" and e.regla == "P-TITULO" and re.fullmatch(r"\d{1,3}", e.literal):
+                antes = self.t[:a]
+                previa = re.search(r"([A-Za-z0-9]+)\.$", antes)
+                if previa and re.search(r"[A-Za-z]$", previa.group(1)) and previa.group(1).lower() not in _EXTENSIONES_TECNICAS:
+                    anterior = re.search(r"([A-Za-z0-9]+)\.[A-Za-z0-9]*\.$", antes)
+                    if anterior and anterior.group(1).lower() in _EXTENSIONES_TECNICAS:
+                        continue
+                    self.anotar(a, b, "candidato", Estado.SIN_ATRIBUIR, "CAND-PUNTO",
+                                {"entero": int(e.literal), "marca": "punto"})
+
     # ── orquestación ────────────────────────────────────────────────────────────────────────────
     def observar_nombre(self) -> list[Expresion]:
         self.protecciones()
         self.entregas_y_volumen()
+        self.tomos()
         self.alternativas()
         pendientes = self.tipos_candidatos()
+        self.cadenas()
         self.rangos()
         prefijo = self.prefijo()
         self.cifras_con_letra()
@@ -517,9 +651,16 @@ class _Observador:
                 self.emitir(a, b, "tipo", Estado.HIPOTESIS, "VOC-" + valor.upper(), {"valor": valor}, reclamar=False)
         self.secundarias()
         self.restantes()
+        self.candidatos_por_forma()
         if prefijo:
             a, b, sep = prefijo
-            if sep and tiene_numero:
+            siguiente = _RE_INICIAL.match(self.t, b + len(sep)) if sep and sep.strip() == "-" else None
+            if siguiente and not tiene_numero and not _es_anio(siguiente.group()):
+                # enmienda N: `051 - 052 Zorvak` no es un rango; el prefijo se conserva y la segunda cifra queda ambigua
+                self.salida.append(Expresion(self.t[a:b], a, b, self.origen, "posicion_lectura", Estado.HIPOTESIS,
+                                             "POS-SEP", {"entero": int(self.t[a:b]), "separador": "-"}))
+                self.anotar(siguiente.start(), siguiente.end(), "candidato", Estado.SIN_ATRIBUIR, "AMB-RANGO-INICIAL")
+            elif sep and tiene_numero:
                 self.salida.append(Expresion(self.t[a:b], a, b, self.origen, "posicion_lectura", Estado.HIPOTESIS,
                                              "POS-SEP", {"entero": int(self.t[a:b]), "separador": sep.strip() or sep}))
             elif tiene_numero:

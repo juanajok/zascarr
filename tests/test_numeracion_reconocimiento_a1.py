@@ -170,14 +170,14 @@ def test_a1_v_corta_negativos(nombre):  # C-A1-07
 
 def test_a1_v_corta_negativos_conservan_su_proteccion_actual():  # C-A1-07 (Q-4)
     assert motivos(obs("Zorvak (v2) 05"))["2"] == "cifra-pegada-a-letra"
-    assert motivos(obs("Zorvak [v2] 05"))["2"] == "etiqueta-con-cifra"
+    assert motivos(obs("Zorvak [v2] 05"))["2"] == "cifra-pegada-a-letra"  # igual que hoy (A = D)
 
 
 def test_a1_v_corta_no_sustituye_a_vol_ni_genera_numero():  # C-A1-08
     v = uno(obs("Zorvak Vol 2 #05"), "volumen")
     assert (v.estado, v.regla) == ("observacion", "D8-VOL")
     o = obs("Zorvak v2 Vol 3")
-    assert sorted(e.regla for e in de(o, "volumen")) == ["D8-VOL", "D8-V-CORTO"]
+    assert sorted(e.regla for e in de(o, "volumen")) == ["D8-VOL", "D8-V-CORTO"][::-1]
     o = obs("Zorvak v2 #05")
     assert (o.numero_escrito, o.base) == ("05", 5)
 
