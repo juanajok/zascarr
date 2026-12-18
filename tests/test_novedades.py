@@ -154,7 +154,7 @@ def test_la_pantalla_vacia_usa_el_estado_vacio(monkeypatch):
     finally:
         app.dependency_overrides.pop(get_db, None)
     assert r.status_code == 200 and "empty-state" in r.text
-    assert "No hay novedades esta semana" in r.text
+    assert "No hay novedades disponibles esta semana" in r.text
     assert "filtro de editorial" not in r.text
 
 
@@ -216,7 +216,7 @@ def test_la_pantalla_muestra_fuente_espanola_y_sin_numero(monkeypatch):
     monkeypatch.setattr(web, "cargar_semana", _cargar)
     app.dependency_overrides[get_db] = lambda: object()
     try:
-        r = TestClient(app).get("/ui/novedades?semana=2026-11-23")
+        r = TestClient(app).get("/ui/novedades?semana=2026-11-23&todo=1")
     finally:
         app.dependency_overrides.pop(get_db, None)
     assert r.status_code == 200
@@ -321,7 +321,7 @@ def test_las_tarjetas_usan_portada_local_y_marcador_si_no_hay_serie(monkeypatch)
     monkeypatch.setattr(web, "cargar_semana", _cargar)
     app.dependency_overrides[get_db] = lambda: object()
     try:
-        r = TestClient(app).get("/ui/novedades?semana=2026-11-23")
+        r = TestClient(app).get("/ui/novedades?semana=2026-11-23&todo=1")
     finally:
         app.dependency_overrides.pop(get_db, None)
     assert r.status_code == 200
