@@ -18,6 +18,7 @@ import json
 import os
 import re
 import sys
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -38,7 +39,7 @@ TOPE_PILOTO = 60                       # máximo duro autorizado por el PO (2026
 PAGINA_CV = 100                        # tamaño de página de Comic Vine
 _NOMBRE_HTTP = {"comic_vine": "comicvine", "tebeosfera": "tebeosfera"}
 _ENTERO = re.compile(r"\d+")
-_NUMERO = re.compile(r"\d+(?:\.\d+)?")
+_NUMERO = re.compile(r"(\d+(?:\.\d+)?)(.*)")
 REGLAS = ("R-a", "R-b", "R-c", "R-d1", "R-d2")
 __all__ = ["CODIGO_TOPE", "CODIGO_SIN_ACCION"]
 
@@ -75,9 +76,10 @@ def peticiones_previstas(objetivos: dict[str, Any]) -> int:
             + len(objetivos.get("tebeosfera", [])))
 
 
-def comprobar_plan(objetivos: dict[str, Any], tope: int) -> None:
-    if tope > TOPE_PILOTO:
-        raise ValueError(f"el tope máximo autorizado es {TOPE_PILOTO}")
+def comprobar_plan(objetivos: dict[str, Any], tope: int, ya_consumidas: int = 0) -> None:
+    """El tope pedido más lo ya consumido en ejecuciones anteriores no puede superar el máximo autorizado."""
+    if tope + ya_consumidas > TOPE_PILOTO:
+        raise ValueError(f"el máximo autorizado es {TOPE_PILOTO} en total (tope {tope} + ya consumidas {ya_consumidas})")
     if peticiones_previstas(objetivos) > tope:
         raise ValueError(f"el plan ({peticiones_previstas(objetivos)}) supera el tope ({tope})")
 
@@ -87,6 +89,14 @@ def extremo_de_comic_vine(valor: Any) -> str | None:
     if isinstance(valor, dict):
         valor = valor.get("issue_number")
     return None if valor is None else str(valor)
+
+
+def extremo_completo(valor: Any) -> dict[str, Any] | None:
+    """Extremo declarado por Comic Vine: id público y literal original del número (nada de `name` ni URL)."""
+    if isinstance(valor, dict):
+        literal = valor.get("issue_number")
+        return None if literal is None else {"id": valor.get("id"), "literal": str(literal)}
+    return None if valor is None else {"id": None, "literal": str(valor)}
 
 
 def cargar_objetivos(ruta: Path, esperado: str) -> dict[str, Any]:
@@ -105,29 +115,51 @@ def verificar_hash(ruta: Path, esperado: str) -> None:
 
 # ───────────────────────────── paginación (E1) ─────────────────────────────
 
-def _numero(valor: Any) -> float | None:
-    m = _NUMERO.match(str(valor).strip()) if valor is not None else None
-    return float(m.group(0)) if m else None
+def clave_numerica(literal: Any) -> tuple[Decimal, str] | None:
+    """Clave exacta de un número literal (`Decimal` y sufijo): sin coma flotante, para decimales y sufijos."""
+    m = _NUMERO.fullmatch(str(literal).strip()) if literal is not None else None
+    return (Decimal(m.group(1)), m.group(2).strip().lower()) if m else None
+
+
+def _ext(valor: Any) -> dict[str, Any] | None:
+    return valor if isinstance(valor, dict) else extremo_completo(valor)
 
 
 def evaluar_paginacion(*, total_declarado: int | None, paginas: list[list[dict]], primero: Any, ultimo: Any) -> dict[str, Any]:
-    """Registra lo recibido por página, los únicos y los duplicados; nunca infiere exhaustividad editorial."""
-    vistos: dict[Any, str] = {}
+    """Registra lo recibido por página, los únicos, los duplicados y los extremos; nunca infiere exhaustividad editorial."""
+    vistos: dict[Any, dict[str, Any]] = {}
     recibidos = 0
     for pagina in paginas:
         for r in pagina:
             recibidos += 1
-            vistos.setdefault(r.get("id"), str(r.get("issue_number")))
+            vistos.setdefault(r.get("id"), {"id": r.get("id"), "literal": str(r.get("issue_number")), "fecha": r.get("cover_date") or None})
     unicos = len(vistos)
     pendientes = None if total_declarado is None else max(0, total_declarado - unicos)
-    numeros = [n for n in (_numero(v) for v in vistos.values()) if n is not None]
-    coinciden = None
-    if numeros and _numero(primero) is not None and _numero(ultimo) is not None:
-        coinciden = min(numeros) == _numero(primero) and max(numeros) == _numero(ultimo)
+    registros = list(vistos.values())
+    con_clave = [(clave_numerica(r["literal"]), r) for r in registros]
+    con_clave = [(k, r) for k, r in con_clave if k is not None]
+    menor = min(con_clave, key=lambda t: t[0])[1] if con_clave else None
+    mayor = max(con_clave, key=lambda t: t[0])[1] if con_clave else None
+    con_fecha = [r for r in registros if r["fecha"]]
+    corto = lambda r: None if r is None else {"id": r["id"], "literal": r["literal"]}      # noqa: E731
+    por_fecha = {"primero": None, "ultimo": None}
+    if con_fecha:
+        por_fecha = {"primero": {**corto(min(con_fecha, key=lambda r: r["fecha"])), "fecha": min(con_fecha, key=lambda r: r["fecha"])["fecha"]},
+                     "ultimo": {**corto(max(con_fecha, key=lambda r: r["fecha"])), "fecha": max(con_fecha, key=lambda r: r["fecha"])["fecha"]}}
+    dec_p, dec_u = _ext(primero), _ext(ultimo)
+    coinciden = equivalentes = None
+    if menor and mayor and dec_p and dec_u:
+        coinciden = dec_p["literal"].strip() == menor["literal"] and dec_u["literal"].strip() == mayor["literal"]
+        equivalentes = (clave_numerica(dec_p["literal"]) is not None and clave_numerica(dec_p["literal"]) == clave_numerica(menor["literal"])
+                        and clave_numerica(dec_u["literal"]) == clave_numerica(mayor["literal"]))
     return {"total_declarado": total_declarado, "por_pagina": [len(p) for p in paginas], "recibidos": recibidos, "unicos": unicos,
-            "duplicados_entre_paginas": recibidos - unicos, "pendientes": pendientes, "extremos_coinciden": coinciden,
+            "duplicados_entre_paginas": recibidos - unicos, "pendientes": pendientes,
+            "extremos_coinciden": coinciden, "extremos_equivalencia_numerica": equivalentes,
+            "extremos": {"declarados": {"primero": dec_p, "ultimo": dec_u}, "observados": {"menor": corto(menor), "mayor": corto(mayor)},
+                         "recibidos": {"primero": corto(registros[0]) if registros else None, "ultimo": corto(registros[-1]) if registros else None},
+                         "por_fecha": por_fecha},
             "cobertura": "agotada_sin_pendientes" if pendientes == 0 else "parcial",
-            "exhaustividad_editorial": False, "literales": list(vistos.values())}
+            "exhaustividad_editorial": False, "literales": [r["literal"] for r in registros]}
 
 
 # ───────────────────────── clasificación por regla (E2, E3) ─────────────────────────
@@ -147,8 +179,11 @@ def clasificar(h: dict[str, Any]) -> dict[str, Any]:
     cantidad = h.get("cantidad_declarada")
     reglas: dict[str, dict[str, Any]] = {}
 
-    if formas:                                                       # una variante o extra niega registros = números ordinarios
-        reglas["R-a"] = _regla("contraejemplo_acreditado", "contradiccion_directa", ("variante_o_extra",))
+    clases = set(h.get("clases_no_ordinarias") or []) | ({"desconocida"} if formas else set())
+    if clases & {"variante", "extra", "especial"}:                   # niega «registros = números ordinarios»; no prueba que falten entregas
+        reglas["R-a"] = _regla("contraejemplo_acreditado", "contradiccion_directa", ("variante_extra_o_especial",))
+    elif clases:                                                     # sin literal, compuesto o desconocida: no se sabe qué son
+        reglas["R-a"] = _regla("no_concluyente")
     elif cantidad is not None and lit and cantidad == len(lit):
         reglas["R-a"] = _regla("sin_contraejemplo")
     else:
@@ -169,7 +204,7 @@ def clasificar(h: dict[str, Any]) -> dict[str, Any]:
     enteros = [int(x) for x in lit if _ENTERO.fullmatch(x)]
     if any(not _ENTERO.fullmatch(x) for x in lit):
         reglas["R-d1"] = _regla("contraejemplo_acreditado", "contradiccion_directa", ("literal_no_entero",))
-    elif not enteros:
+    elif not enteros or clases & {"sin_literal", "compuesto", "desconocida"}:      # otro sistema de numeración posible
         reglas["R-d1"] = _regla("no_concluyente")
     elif set(range(min(enteros), max(enteros) + 1)) == set(enteros):
         reglas["R-d1"] = _regla("sin_contraejemplo")
@@ -178,10 +213,10 @@ def clasificar(h: dict[str, Any]) -> dict[str, Any]:
     else:
         reglas["R-d1"] = _regla("no_concluyente")
 
-    nums = [n for n in (_numero(x) for x in lit) if n is not None]
-    if not nums:
+    claves = [k for k in (clave_numerica(x) for x in lit) if k is not None]
+    if not claves or clases & {"sin_literal", "compuesto", "desconocida"}:
         reglas["R-d2"] = _regla("no_concluyente")
-    elif min(nums) != 1:
+    elif min(claves)[0] != 1:
         reglas["R-d2"] = _regla("contraejemplo_acreditado", "contradiccion_directa", ("primer_numero_distinto_de_1",))
     else:
         reglas["R-d2"] = _regla("sin_contraejemplo")
@@ -200,9 +235,11 @@ def _booleano(consistencia: Any) -> bool | None:
 
 
 def resumen_observacion(obs: Any, cerrada: bool | None = None) -> dict[str, Any]:
-    """Agregado de la observación de una colección: sin HTML, sin slugs y sin nombres."""
+    """Agregado de la observación de una colección: sin HTML ni URL; solo identificadores públicos y literales."""
     declarado = obs.declarado
     return {"literales": [n.literal for n in obs.numeros], "formas_dudosas": list(obs.formas_dudosas),
+            "otros": [{"clase": o.clase.value, "literal": o.literal, "cifras": list(o.cifras)} for o in obs.otros],
+            "enlaces": list(obs.enlaces), "ajenos": list(obs.ajenos),
             "incidencias": {i.codigo: i.cantidad for i in obs.incidencias}, "cobertura": obs.cobertura.value,
             "consistencia_extremos": obs.consistencia_extremos.value, "consistencia_recuento": obs.consistencia_recuento.value,
             "declarado": None if declarado is None else {"inicio": declarado.inicio, "fin": declarado.fin, "cantidad": declarado.cantidad},
@@ -212,6 +249,7 @@ def resumen_observacion(obs: Any, cerrada: bool | None = None) -> dict[str, Any]
 def _hechos_de_resumen(r: dict[str, Any]) -> dict[str, Any]:
     declarado = r.get("declarado") or {}
     return {"literales": r.get("literales", []), "formas_dudosas": r.get("formas_dudosas", []),
+            "clases_no_ordinarias": sorted({o["clase"] for o in r.get("otros", [])}),
             "cantidad_declarada": declarado.get("cantidad"), "cierre": r.get("cierre"),
             "extremos_coinciden": _booleano(r.get("consistencia_extremos")), "recuento_coincide": _booleano(r.get("consistencia_recuento"))}
 
@@ -256,17 +294,18 @@ async def _volumen_cv(vid: int, plan: dict[str, Any], volumen, pagina) -> dict[s
     pag = evaluar_paginacion(total_declarado=total, paginas=paginas, primero=(detalle or {}).get("primero"), ultimo=(detalle or {}).get("ultimo"))
     cantidad = (detalle or {}).get("cantidad")
     completa = pag["pendientes"] == 0
-    hechos = {"literales": pag["literales"], "formas_dudosas": [], "cantidad_declarada": cantidad, "cierre": None,
-              "extremos_coinciden": pag["extremos_coinciden"] if completa else None,
+    ext_ok = None if pag["extremos_coinciden"] is None else bool(pag["extremos_coinciden"] or pag["extremos_equivalencia_numerica"])
+    hechos = {"literales": pag["literales"], "formas_dudosas": [], "clases_no_ordinarias": [], "cantidad_declarada": cantidad, "cierre": None,
+              "extremos_coinciden": ext_ok if completa else None,
               "recuento_coincide": (pag["unicos"] == cantidad) if completa and cantidad is not None else None}
     pag.pop("literales")
     return {"volumen": detalle, "paginacion": pag, "notas": notas, "clasificacion": clasificar(hechos)}
 
 
 async def ejecutar(objetivos: dict[str, Any], salida: Path, tope: int = TOPE_PILOTO, *, volumen, pagina, coleccion,
-                   capturas: Path | None = None, activas: dict[str, bool] | None = None) -> int:
+                   capturas: Path | None = None, activas: dict[str, bool] | None = None, ya_consumidas: int = 0) -> int:
     objetivos = validar_objetivos(objetivos)
-    comprobar_plan(objetivos, tope)
+    comprobar_plan(objetivos, tope, ya_consumidas)
     pedidas = [f for f in ("comic_vine", "tebeosfera") if objetivos.get(f)]
     if activas is not None and any(not activas.get(f, False) for f in pedidas):
         print("Hay una fuente pedida apagada en Ajustes: no se envía nada.", file=sys.stderr)
@@ -280,7 +319,7 @@ async def ejecutar(objetivos: dict[str, Any], salida: Path, tope: int = TOPE_PIL
     os.chmod(salida, 0o700)
     limitador, registro = Limitador(tope, gcd_hora=25), Registro()
     restaurar = instalar(limitador, registro)
-    resultado: dict[str, Any] = {"version": 1, "tope": tope, "previstas": peticiones_previstas(objetivos), "objetivos": [], "parada": None}
+    resultado: dict[str, Any] = {"version": 1, "tope": tope, "ya_consumidas": ya_consumidas, "previstas": peticiones_previstas(objetivos), "objetivos": [], "parada": None}
     ruta = salida / "e4-2b.json"
     codigo = 0
     fuente, clave = "", None
@@ -326,7 +365,7 @@ async def ejecutar(objetivos: dict[str, Any], salida: Path, tope: int = TOPE_PIL
     return codigo
 
 
-async def _real(objetivos: dict[str, Any], salida: Path, tope: int, capturas: Path | None) -> int:
+async def _real(objetivos: dict[str, Any], salida: Path, tope: int, capturas: Path | None, ya_consumidas: int = 0) -> int:
     from zascarr.services.comic_vine import ComicVineClient
     from zascarr.services.tebeosfera import TebeosferaClient
 
@@ -338,21 +377,21 @@ async def _real(objetivos: dict[str, Any], salida: Path, tope: int, capturas: Pa
         return CODIGO_SIN_ACCION
     async with ComicVineClient() as cv, TebeosferaClient() as teb:
         async def _lista(vid: int, offset: int) -> dict[str, Any]:
-            return await cv._get("/issues/", {"filter": f"volume:{int(vid)}", "field_list": "id,issue_number",
+            return await cv._get("/issues/", {"filter": f"volume:{int(vid)}", "field_list": "id,issue_number,cover_date",
                                               "sort": "issue_number:asc", "limit": PAGINA_CV, "offset": int(offset)})
 
         async def volumen(vid: int) -> dict[str, Any]:
             detalle = await cv.get_volume(vid)
             lista = await _lista(vid, 0)
             return {"volumen": None if detalle is None else {
-                        "cantidad": detalle.count_of_issues, "primero": extremo_de_comic_vine(detalle.first_issue),
-                        "ultimo": extremo_de_comic_vine(detalle.last_issue)},
+                        "cantidad": detalle.count_of_issues, "primero": extremo_completo(detalle.first_issue),
+                        "ultimo": extremo_completo(detalle.last_issue)},
                     "lista_total": lista.get("number_of_total_results"),
-                    "lista": [{"id": i.get("id"), "issue_number": i.get("issue_number")} for i in (lista.get("results") or [])]}
+                    "lista": [{"id": i.get("id"), "issue_number": i.get("issue_number"), "cover_date": i.get("cover_date")} for i in (lista.get("results") or [])]}
 
         async def pagina(vid: int, offset: int) -> list[dict]:
             lista = await _lista(vid, offset)
-            return [{"id": i.get("id"), "issue_number": i.get("issue_number")} for i in (lista.get("results") or [])]
+            return [{"id": i.get("id"), "issue_number": i.get("issue_number"), "cover_date": i.get("cover_date")} for i in (lista.get("results") or [])]
 
         async def coleccion(slug: str) -> dict[str, Any]:
             c = await teb.get_collection(slug)
@@ -360,7 +399,7 @@ async def _real(objetivos: dict[str, Any], salida: Path, tope: int, capturas: Pa
                 return {"coleccion": None}
             return {"coleccion": resumen_observacion(c.observacion, None if c.anio is None else c.anio_fin is not None)}
 
-        return await ejecutar(objetivos, salida, tope, volumen=volumen, pagina=pagina, coleccion=coleccion, capturas=capturas, activas=activas)
+        return await ejecutar(objetivos, salida, tope, volumen=volumen, pagina=pagina, coleccion=coleccion, capturas=capturas, activas=activas, ya_consumidas=ya_consumidas)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -370,16 +409,17 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--salida", required=True, type=Path)
     p.add_argument("--capturas", type=Path)
     p.add_argument("--tope", type=int, default=TOPE_PILOTO)
+    p.add_argument("--ya-consumidas", type=int, default=0, help="peticiones ya gastadas en ejecuciones anteriores del piloto")
     a = p.parse_args(argv)
     try:
         objetivos = cargar_objetivos(a.objetivos, a.aprobado_sha256)
-        comprobar_plan(objetivos, a.tope)
+        comprobar_plan(objetivos, a.tope, a.ya_consumidas)
         if objetivos.get("reanalizar_sin_red") and a.capturas is None:
             raise ValueError("falta --capturas para el reanálisis sin red")
     except (ValueError, OSError) as exc:
         print(f"objetivos no válidos: {exc}", file=sys.stderr)
         return CODIGO_SIN_ACCION
-    return asyncio.run(_real(objetivos, a.salida, a.tope, a.capturas))
+    return asyncio.run(_real(objetivos, a.salida, a.tope, a.capturas, a.ya_consumidas))
 
 
 if __name__ == "__main__":
