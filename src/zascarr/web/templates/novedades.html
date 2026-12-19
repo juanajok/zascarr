@@ -2,13 +2,15 @@
 {% block title %}Novedades — ZascArr{% endblock %}
 {% block content %}
 <h1>Novedades</h1>
-<p class="subtitle">Lo que sale esta semana en EE. UU. y España, según Comic Vine, Norma y Panini, cruzado con las series que sigues.</p>
+<p class="subtitle">Novedades de la semana según Comic Vine, Norma y Panini, comparadas con las series de tu biblioteca.</p>
 <p class="caption">«Anunciado» todavía no ha salido; «Publicado» sale hoy o ya ha salido. Comic Vine da la fecha de portada; Norma y Panini, su fecha de venta.</p>
 
 {% if semana and semana.fuentes_fallidas %}
 {{ ui.aviso("amber", "No se pudo consultar: " ~ (semana.fuentes_fallidas | join(", ")) ~ ". El resto de la semana sí se muestra; vuelve a intentarlo más tarde.") }}
 {% endif %}
 
+{% set q_todo = "&todo=1" if ver_todo else "" %}
+{% set q_ed = ("&editorial=" ~ (editorial | urlencode)) if editorial else "" %}
 {% if error %}
   {% if apagada %}
     {% call ui.aviso("nota") %}{{ error }} <a href="/ui/ajustes#ajustes-fuentes">Revisar fuentes en Ajustes</a>.{% endcall %}
@@ -31,17 +33,25 @@
     </select>
   </label>
   {% endif %}
+  {% if ver_todo %}<input type="hidden" name="todo" value="1">{% endif %}
   <button type="submit">Ver semana</button>
 </form>
+{% if editorial %}
+<p class="muted">Editorial: <strong>{{ editorial }}</strong> · <a href="/ui/novedades?semana={{ inicio.isoformat() }}{{ q_todo }}">Quitar filtro de editorial</a></p>
+{% endif %}
 
 <div class="discovery-card-actions" role="group" aria-label="Cambiar de semana">
-  <a class="btn ghost" href="/ui/novedades?semana={{ anterior }}{% if editorial %}&editorial={{ editorial | urlencode }}{% endif %}">← Semana anterior</a>
+  <a class="btn ghost" href="/ui/novedades?semana={{ anterior }}{{ q_todo }}{{ q_ed }}">← Semana anterior</a>
   <p class="caption">Semana {{ etiqueta_semana }}</p>
-  <a class="btn ghost" href="/ui/novedades?semana={{ siguiente }}{% if editorial %}&editorial={{ editorial | urlencode }}{% endif %}">Semana siguiente →</a>
+  <a class="btn ghost" href="/ui/novedades?semana={{ siguiente }}{{ q_todo }}{{ q_ed }}">Semana siguiente →</a>
 </div>
 
 {% if semana and semana.total %}
-<p class="muted">{{ semana.total }} novedad{{ "es" if semana.total != 1 }} · {{ semana.interesantes }} de series que sigues.</p>
+{% if ver_todo %}
+<p class="muted">{{ semana.total }} novedad{{ "es" if semana.total != 1 }} · {{ semana.propias }} de tus series. <a href="/ui/novedades?semana={{ inicio.isoformat() }}{{ q_ed }}">Ver solo lo mío</a></p>
+{% else %}
+<p class="muted">{{ semana.total }} novedad{{ "es" if semana.total != 1 }} de tus series · <a href="/ui/novedades?semana={{ inicio.isoformat() }}&todo=1{{ q_ed }}">Ver las {{ total_semana }} de todas las series</a></p>
+{% endif %}
 {% for dia, novedades in semana.dias %}
 <section aria-labelledby="dia-{{ dia.isoformat() }}">
   <h2 id="dia-{{ dia.isoformat() }}" class="seccion titulo-frase">{{ etiqueta_dia(dia) }}</h2>
@@ -67,7 +77,7 @@
           {{ ui.chip("neutro", "Publicado" if n.publicado else "Anunciado") }}
         </div>
         <p class="novedad-meta">
-          {% if n.editorial %}{{ n.editorial }}{% else %}Editorial sin dato{% endif %}
+          {% if n.editorial %}{{ n.editorial }}{% endif %}
           {% if n.url %} · <a href="{{ n.url }}" target="_blank" rel="noopener noreferrer">Ver en {{ n.fuente }}<span class="sr"> (se abre en otra pestaña)</span></a>{% endif %}
         </p>
       </div>
@@ -76,8 +86,15 @@
   </ul>
 </section>
 {% endfor %}
-{% elif semana %}
-{{ ui.estado_vacio("No hay novedades esta semana", "Prueba otra semana o quita el filtro de editorial." if editorial else "Prueba otra semana.") }}
+{% elif semana is not none and not error %}
+{% if not hay_semana %}
+{{ ui.estado_vacio("No hay novedades disponibles esta semana.", "Prueba otra semana.") }}
+{% elif editorial %}
+{{ ui.estado_vacio("No hay novedades para esta editorial.", ("Hay %d novedades de esta editorial entre todas las series." % total_semana) if (not ver_todo and total_semana) else none, ("Quitar filtro de editorial", "/ui/novedades?semana=" ~ inicio.isoformat() ~ q_todo), principal=false) }}
+{% if not ver_todo and total_semana %}<p><a class="btn" href="/ui/novedades?semana={{ inicio.isoformat() }}&todo=1{{ q_ed }}">Ver todas las novedades</a></p>{% endif %}
+{% else %}
+{{ ui.estado_vacio("No hemos encontrado novedades de tus series esta semana.", "Hay %d novedades disponibles entre todas las series." % total_semana, ("Ver todas las novedades", "/ui/novedades?semana=" ~ inicio.isoformat() ~ "&todo=1")) }}
+{% endif %}
 {% endif %}
 
 <p class="caption">Datos de Comic Vine, Norma y Panini. ZascArr no descarga nada desde esta pantalla; solo muestra fechas y enlaces.</p>
