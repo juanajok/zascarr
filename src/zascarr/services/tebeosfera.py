@@ -57,6 +57,7 @@ import structlog
 from lxml import html as lxml_html
 
 from zascarr.config import get_settings
+from zascarr.core.numeros_coleccion import ObservacionColeccion, analizar_numeros_coleccion
 from zascarr.utils.cortesia import (
     CortesiaProceso,
     PoliticaFuente,
@@ -287,6 +288,8 @@ class TebeosferaColeccion:
     peticiones: int = 1
     #: Slugs de las fichas de número enlazadas desde la colección (para resolver un nº).
     numeros_slugs: tuple[str, ...] = ()
+    #: Números propios observados (BL-IA08c): filtrados, deduplicados, con cobertura (diagnóstico).
+    observacion: ObservacionColeccion | None = None
 
     @property
     def formato(self) -> str | None:
@@ -647,14 +650,8 @@ def _parse_collection(html_fragment: str, slug: str) -> TebeosferaColeccion | No
         if len(valores) == 1:
             paginas = valores.pop()
 
-    numeros_slugs: list[str] = []
-    for enlace in ficha.xpath('.//a[contains(@href,"/numeros/")]'):
-        href = enlace.get("href") or ""
-        if "/numeros/" not in href:
-            continue
-        slug_numero = href.split("/numeros/", 1)[1].split(".html", 1)[0].strip("/")
-        if slug_numero and slug_numero not in numeros_slugs:
-            numeros_slugs.append(slug_numero)
+    observacion = analizar_numeros_coleccion(html_fragment, slug)
+    numeros_slugs = [n.slug for n in observacion.numeros]
 
     return TebeosferaColeccion(
         slug=slug,
@@ -674,6 +671,7 @@ def _parse_collection(html_fragment: str, slug: str) -> TebeosferaColeccion | No
         url_ficha=f"{_BASE_URL}/colecciones/{quote(slug, safe='-_.~')}.html",
         peticiones=1,
         numeros_slugs=tuple(numeros_slugs),
+        observacion=observacion,
     )
 
 
