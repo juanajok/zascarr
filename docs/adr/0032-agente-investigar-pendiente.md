@@ -76,7 +76,7 @@ Motivo: en la medición de G0-b el modelo no podía saber que un `Superman #01.c
 
 ### 3.4 Enmienda propuesta del 2026-12-15: veredicto de numeración (BL-IA08b, E4-3)
 
-**Estado: PROPUESTA, redactada por orden del PO (2026-12-15). Pendiente del dictamen de SecOps sobre el SHA final y de la aprobación definitiva del PO. No entra en vigor ni se programa nada con ella.**
+**Estado: APROBADA por el PO (2026-12-19). SecOps dictaminó apto con las condiciones R1 y R2 incorporadas (PR #1552). Entra en vigor como contrato del veredicto; E4-3 no se programa hasta cerrar BL-INT7b.**
 Se apoya en el comprobador determinista `core/compatibilidad_numerica.py` (E4-1) y en su integración con BL-INT7
 ([`especificacion-BL-IA08b-integracion-INT7.md`](../design/especificacion-BL-IA08b-integracion-INT7.md)).
 
