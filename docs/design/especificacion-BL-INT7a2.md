@@ -1,7 +1,7 @@
 # Especificación BL-INT7a.2 — Rangos entre corchetes y regresión de títulos que terminan en cifra
 
-> **Estado: decisiones del PO incorporadas (D-A2-1 = A, D-A2-2 = b y Enmienda P de rangos invertidos/iguales, 2026-12-18); pendiente de revisión final. Solo documento:** sin código, sin pruebas, sin migraciones, sin tocar la Pi ni la
-> biblioteca. Orden SDD (CLAUDE.md §9): `spec:` (esta PR) → `test:` en rojo → implementación mínima → `refactor:`. **La implementación necesita aprobación aparte (no se fusiona ni se implementa todavía).**
+> **Estado: decisiones del PO incorporadas (D-A2-1 = A, D-A2-2 = b y Enmienda P de rangos invertidos/iguales, 2026-12-18); implementación autorizada por el PO (2026-12-21).** Sin migraciones, sin tocar la Pi ni la
+> biblioteca. Orden SDD (CLAUDE.md §9): `spec:` (esta PR) → `test:` en rojo → implementación mínima → `refactor:` (las tres últimas, en la PR de implementación).
 > **ID:** BL-INT7a.2. **Es enmienda de reconocimiento sobre BL-INT7a y BL-INT7a.1** ([`especificacion-BL-INT7.md`](especificacion-BL-INT7.md),
 > [`especificacion-BL-INT7a1.md`](especificacion-BL-INT7a1.md)) y **conserva su carácter aditivo y de solo observación**.
 > **Base verificada:** `origin/main` = `ac7e1a2f` (2026-12-18, BL-INT7a.1 ya fusionada, PR 1553); `src/zascarr/core/numeracion.py` con los pasos de 7a.1.
@@ -273,7 +273,7 @@ Misma mecánica que 7a.1 §6 (huella de población por ids de BD, tuplas `(funci
 - `[#1-5 #7]` y otras combinaciones con varias almohadillas dentro de `[ ]` (no medidas; quedan como están).
 - Mediciones sobre la biblioteca real o la Pi.
 
-## 10. Decisiones del PO (resueltas) y puntos de diseño a confirmar
+## 10. Decisiones del PO (resueltas)
 
 | Id | Decisión | Resultado |
 |---|---|---|
@@ -281,7 +281,7 @@ Misma mecánica que 7a.1 §6 (huella de población por ids de BD, tuplas `(funci
 | **D-A2-2** | Matización de la enmienda N | **b (PO, 2026-12-18)**: claves `posicion`, `par`, `lecturas` en el `detalle`; función, estado y regla intactos; c rechazada |
 | **Enmienda P** | Rangos invertidos (`[#5-1]`) e iguales (`[#1-1]`) | **PO, 2026-12-18**: expresiones ambiguas sin promover ningún extremo; también entre paréntesis |
 
-**Puntos de diseño no decididos por el PO** (la spec adopta lo más pequeño; la revisión puede ajustarlos): (1) la Enmienda P **reutiliza** `AMB-RANGO-DECRECIENTE` con `detalle.orden` `"igual"` para `1-1` (nombre ligeramente impreciso; alternativa: regla nueva `AMB-RANGO-IGUAL`); (2) los valores de `lecturas` de §3.1.4 son una lista cerrada propuesta.
+**Puntos de diseño, decididos (PO, 2026-12-21):** (1) la Enmienda P **reutiliza** `AMB-RANGO-DECRECIENTE`, con `detalle.orden` `"igual"` para `1-1` (sin regla nueva); (2) los valores de `lecturas` de §3.1.4 son la lista cerrada de la historia.
 
 ## 11. Definición de hecho (de la implementación futura)
 
