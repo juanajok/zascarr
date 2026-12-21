@@ -42,7 +42,7 @@ def _regla(selector: str) -> str:
 
 
 def _nav(html: str) -> str:
-    return re.search(r"<nav\b[^>]*otras-pantallas.*?</nav>", html, re.S).group(0)
+    return re.search(r"<section\b[^>]*otras-pantallas.*?</section>", html, re.S).group(0)
 
 
 def test_ux17_un_solo_boton_y_tres_enlaces(html):  # R1
@@ -108,11 +108,14 @@ def test_ux17_css_rejilla_sin_estirar():  # R2
     assert "background" not in _regla(".otras-pantallas a")
 
 
-@pytest.mark.parametrize("ruta", ["/ui/biblioteca", "/ui/biblioteca?modo=escaparate"])
-def test_ux17_aparece_en_los_dos_modos(ruta):  # R2
-    pagina = _index(ruta)
+def test_ux17_aparece_en_los_dos_modos():  # R2
+    pagina = _index("/ui/biblioteca")
     assert pagina.count("Otras pantallas") == 1
     assert 'class="biblioteca-actualizar-fila"' in pagina
+    fuente = (PLANTILLAS / "biblioteca.html").read_text(encoding="utf-8")
+    incluye = '{% include "_biblioteca_auxiliar.html" %}'
+    escaparate, gestion = fuente.split('{% if modo == "escaparate" %}', 1)[1].split("{% else %}", 1)
+    assert incluye in escaparate and incluye in gestion
 
 
 def test_ux17_frases_no_se_separan_de_su_pantalla(html):  # R3

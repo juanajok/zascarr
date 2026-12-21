@@ -38,9 +38,11 @@ incluyéndose en las dos ramas de `biblioteca.html` (Explorar y Escaparate).
 - Es el único botón del grupo (`.btn.sm`, neutro, no `.primary`: el principal de la pantalla sigue siendo el
   selector de modo). Texto, `aria-describedby="actualizar-garantia"` y estados («Actualizando…», `disabled`)
   **sin cambios**.
-- En anchos ≥ 640 px el estado (`#actualizar-biblioteca`: «Última vez · Próxima» y «Qué mira») va **a la derecha del
-  botón**, alineado verticalmente con él; en anchos menores, debajo. La garantía («no mueve, no renombra ni borra
-  nada») sigue junto a la acción, debajo del par botón + estado. Los avisos del resultado siguen a todo el ancho.
+- El bloque de estado (`#actualizar-biblioteca`) va **a la derecha del botón**, alineado arriba, y contiene, en
+  este orden, «Última vez · Próxima», «Qué mira», la garantía («no mueve, no renombra ni borra nada») y los avisos
+  del resultado. Cuando no cabe a la derecha (≈ 20 rem libres), baja entero debajo del botón. (Ajuste de
+  implementación del 2026-12-21: la garantía viaja dentro del bloque que htmx carga; sacarla obligaría a partir su
+  `<section>` etiquetada.)
 - Ningún elemento de la fila cambia de altura por el contenido de otro (se acaba el estirado).
 
 ## R2. Tres destinos en una rejilla de enlaces, no de botones
@@ -58,7 +60,8 @@ Bajo el bloque de R1 hay un grupo «**Otras pantallas**» con tres destinos, en 
   `.aviso`.
 - Rejilla `auto-fit` de columnas de ≥ 14 rem: los tres destinos tienen la misma anchura y se alinean arriba; en un
   móvil de 320 px, una columna. Altura táctil del enlace ≥ 44 px en pantallas estrechas (regla general).
-- Accesibilidad: el grupo es un `<nav>` etiquetado por su rótulo (`aria-labelledby`), con `<ul>`; la frase se enlaza
+- Accesibilidad: el grupo es un `<section>` etiquetado por su rótulo (`aria-labelledby`), con `<ul>` (no un `<nav>`:
+  cada página tiene uno solo, el del menú, y una prueba lo exige); la frase se enlaza
   con `aria-describedby` (el nombre del enlace sigue siendo el de la pantalla), como en BL-UX12. El rótulo
   «Otras pantallas» es un encabezado de nivel 2 visible, de ≤ 3 palabras, sin mayúsculas forzadas.
 - **«Mejoras» se queda aunque esté en el menú**: en móvil el menú está dentro de «Más» y es el único acceso rápido.
@@ -82,7 +85,7 @@ Mejoras, Sagas en orden y la lectura de ComicInfo; no es un concepto de producto
 | R1: un único botón en el grupo de acciones; los destinos no son `.btn` | `test_ux17_un_solo_boton_y_tres_enlaces` |
 | R1: botón, `aria-describedby`, ids y `hx-*` de «Actualizar» intactos | `test_ux17_actualizar_conserva_sus_contratos` |
 | R1: el estado va junto al botón en una fila que se parte en estrecho; sin `align-items: stretch` heredado | `test_ux17_boton_y_estado_comparten_fila` |
-| R2: rótulo, `<nav>` etiquetado, `<ul>` con tres destinos y orden | `test_ux17_otras_pantallas_estructura_y_orden` |
+| R2: rótulo, `<section>` etiquetada, `<ul>` con tres destinos y orden | `test_ux17_otras_pantallas_estructura_y_orden` |
 | R2: cada frase enlazada con `aria-describedby` a un id existente; no es `.caption` ni `.aviso` | `test_ux17_frases_enlazadas_y_sin_estilo_de_aviso` |
 | R2: la flecha es un SVG de `iconos.py`, no un carácter | `test_ux17_flecha_es_svg` |
 | R2: la rejilla es `auto-fit` con mínimo ≥ 14 rem y los enlaces no llevan sombra dura (CSS) | `test_ux17_css_rejilla_sin_estirar` |
@@ -94,7 +97,8 @@ Mejoras, Sagas en orden y la lectura de ComicInfo; no es un concepto de producto
 Pruebas existentes que **cambian** (se ajustan en el commit de `test:`, con su motivo):
 `tests/test_biblioteca_barra.py::test_cabecera_accion_es_boton_y_no_enlace_subrayado` (contaba 4 botones;
 pasa a 1 más los enlaces), `tests/test_agrupaciones_ux12.py::test_biblioteca_sagas_con_frase` (la frase sigue,
-la clase cambia) y `tests/test_actualizar_biblioteca_web.py` (las que miran la posición del bloque de estado).
+la clase cambia) `tests/test_franja_actualizar_cuadra.py` (dos miraban la disposición anterior) y el inventario de `font-size` de
+`tests/test_web_css_tokens.py` (+1 por el rótulo).
 
 ## Lo que no se toca
 

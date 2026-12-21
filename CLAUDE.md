@@ -514,6 +514,9 @@ comodidad, y un mismo concepto no cambia de nombre según la pantalla. La UI hab
   `web/menu.py::FRASES_AGRUPACIONES` y se ven antes de elegir: bajo «Colecciones» y «Listas» en el menú, y
   bajo «Sagas en orden» y «Búsquedas guardadas» en Biblioteca. En superficie, «lista» nunca nombra una saga.
 
+- **Otras pantallas.** **Otras pantallas** es el rótulo del grupo de enlaces de Biblioteca a Mejoras, Sagas en
+  orden y la lectura de ComicInfo (BL-UX17); no es un concepto de producto ni una entrada del menú.
+
 ### 14.3 Excepciones y términos técnicos
 
 - **Valores persistidos que no se tocan:** `tebeo` (`ComicTradition.TEBEO` y `ClaseZip.TEBEO`),
