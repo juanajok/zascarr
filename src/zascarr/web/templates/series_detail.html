@@ -411,6 +411,7 @@
 <section class="archivos-serie card ficha-bloque" id="archivos-por-numero" aria-labelledby="archivos-titulo">
   <h2 id="archivos-titulo">Archivos por número</h2>
   <p>Cada número de la serie con sus archivos.</p>
+  <p class="caption">«Revisar ComicInfo» abre una vista previa; no se guarda nada hasta confirmar.</p>
   <p class="archivos-lote">
     <button class="btn sm" type="button"
             hx-get="/ui/series/{{ series.id }}/convertir"
@@ -477,7 +478,7 @@
           {% if a.formato == "cbz" %}
           <a class="btn ghost sm" href="/ui/series/{{ series.id }}/archivos/{{ a.id }}/comicinfo"
              hx-get="/ui/series/{{ series.id }}/archivos/{{ a.id }}/comicinfo"
-             hx-target="#resultado-comicinfo-{{ a.id }}" hx-swap="innerHTML">Actualizar ComicInfo<span class="sr"> {{ a.nombre }}</span></a>
+             hx-target="#resultado-comicinfo-{{ a.id }}" hx-swap="innerHTML">Revisar ComicInfo<span class="sr"> {{ a.nombre }}</span></a>
           <div id="resultado-comicinfo-{{ a.id }}"></div>
           {% endif %}
           {% include "_discrepancias_serie.html" %}

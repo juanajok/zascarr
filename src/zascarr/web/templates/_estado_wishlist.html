@@ -45,10 +45,11 @@
     Ya lo tengo
   </button>
   {% endif %}
+  {% set estado_deseo = row.item.status.value if row.item.status else "" %}
   <button type="button" class="btn-ignorar"
           hx-post="/ui/wishlist/{{ row.item.id }}/quitar"
           hx-target="#fila-{{ row.item.id }}" hx-swap="outerHTML"
-          hx-confirm="¿Quitar de la lista de deseos?"
+          hx-confirm="¿Quitar «{{ row.referencia }}» de Deseados?{% if estado_deseo in ('wanted', 'failed') %} No se descarga ni se borra nada.{% elif estado_deseo == 'searching' %} No se cancela la búsqueda ni se borra nada.{% elif estado_deseo in ('downloading', 'downloaded') %} No se cancela la descarga ni se borra el archivo; si llega, se importará.{% elif estado_deseo == 'imported' %} El archivo de tu biblioteca no se toca.{% endif %}"
           aria-label="Quitar {{ row.referencia }} de Deseados">
     Quitar
   </button>

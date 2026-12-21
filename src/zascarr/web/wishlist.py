@@ -216,7 +216,7 @@ async def progreso(request: Request, db: AsyncSession = Depends(get_db)) -> HTML
         row = _row(item)
         backend = (item.download_backend or "").lower()
         pct: int | None = None
-        detalle = "En cola de descarga"
+        detalle = "Descargando…"
         if backend == "transmission" and item.download_ref:
             torrent = torrents.get(str(item.download_ref).lower())
             if torrent is not None:

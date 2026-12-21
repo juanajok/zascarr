@@ -130,6 +130,9 @@
   {% elif archivos_lectura | length == 1 and lector_archivo %}
   <p class="caption">«Leer» abrirá {{ lector_archivo.nombre }}.</p>
   {% endif %}
+  {% if ficha.archivos | selectattr("formato", "equalto", "cbz") | list %}
+  <p class="caption">«Revisar ComicInfo» abre una vista previa; no se guarda nada hasta confirmar.</p>
+  {% endif %}
   <ul class="archivos-lista issue-archivos">
     {% for a in ficha.archivos %}
     <li class="archivo-fila">
@@ -148,7 +151,7 @@
       {% if a.formato == "cbz" %}
       <a class="btn ghost sm" href="/ui/series/{{ series.id }}/archivos/{{ a.id }}/comicinfo"
          hx-get="/ui/series/{{ series.id }}/archivos/{{ a.id }}/comicinfo"
-         hx-target="#resultado-comicinfo-{{ a.id }}" hx-swap="innerHTML">Actualizar ComicInfo<span class="sr"> {{ a.nombre }}</span></a>
+         hx-target="#resultado-comicinfo-{{ a.id }}" hx-swap="innerHTML">Revisar ComicInfo<span class="sr"> {{ a.nombre }}</span></a>
       <div id="resultado-comicinfo-{{ a.id }}"></div>
       {% endif %}
       {% if ficha.archivos | length > 1 %}
