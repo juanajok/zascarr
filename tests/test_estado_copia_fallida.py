@@ -54,7 +54,8 @@ vm.runInThisContext(process.env.SCRIPT_PAGINA);
 setTimeout(() => {
   const g = (id) => porId[id];
   console.log(JSON.stringify({
-    etiqueta: g("summary-label")._text, detalle: g("summary-detail")._text, punto: g("summary-dot").className,
+    etiqueta: g("summary-label")._text, detalle: g("summary-detail")._text,
+    detalleHtml: g("summary-detail")._html, punto: g("summary-dot").className,
     filas: g("checks").children.map((r) => r._html),
     avisos: g("warnings-list").children.map((li) => ({
       visible: li._text,
@@ -88,6 +89,17 @@ def _sin_html(fragmento: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", fragmento)).strip()
 
 
+def _dibujar(pagina, salud) -> dict:
+    guiones = re.findall(r"<script>(.*?)</script>", pagina.text, re.S)
+    script = next(s for s in guiones if "function renderHealth" in s)
+    ejecucion = subprocess.run(
+        ["node", "-e", CONTROLADOR_NODE], capture_output=True, text=True, timeout=30, check=False,
+        env={"PATH": "/usr/bin:/bin:/usr/local/bin", "HEALTH_JSON": json.dumps(salud), "SCRIPT_PAGINA": script},
+    )
+    assert ejecucion.returncode == 0, ejecucion.stderr
+    return json.loads(ejecucion.stdout)
+
+
 def _pedir_la_pagina(tmp_path, monkeypatch, codigo: str) -> dict:
     """Lo que dibuja el script de `/estado` cuando `backup.sh` dejó `status=failed` con ese código de error."""
     fichero = tmp_path / "status.json"
@@ -119,14 +131,7 @@ def _pedir_la_pagina(tmp_path, monkeypatch, codigo: str) -> dict:
     finally:
         app.dependency_overrides.pop(get_db, None)
     assert pagina.status_code == 200
-    guiones = re.findall(r"<script>(.*?)</script>", pagina.text, re.S)
-    script = next(s for s in guiones if "function renderHealth" in s)
-    ejecucion = subprocess.run(
-        ["node", "-e", CONTROLADOR_NODE], capture_output=True, text=True, timeout=30, check=False,
-        env={"PATH": "/usr/bin:/bin:/usr/local/bin", "HEALTH_JSON": json.dumps(salud), "SCRIPT_PAGINA": script},
-    )
-    assert ejecucion.returncode == 0, ejecucion.stderr
-    return {"salud": salud, "dibujo": json.loads(ejecucion.stdout)}
+    return {"salud": salud, "dibujo": _dibujar(pagina, salud)}
 
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
@@ -173,7 +178,8 @@ def test_una_copia_fallida_se_ve_en_llano_y_lo_tecnico_va_plegado(tmp_path, monk
 
     # ...y lo que la persona ve: el resumen, la fila de copias en rojo y el resto sin tocar.
     assert dibujo["etiqueta"] == "Atención" and "estado-warn" in dibujo["punto"]
-    assert dibujo["detalle"] == "Copias de seguridad"
+    assert _sin_html(dibujo["detalleHtml"]) == "Errores: Copias de seguridad"
+    assert 'href="#check-backup"' in dibujo["detalleHtml"]
     filas = {re.search(r'estado-check-name">(.*?)<', f).group(1): f for f in dibujo["filas"]}
     copias = filas["Copias de seguridad"]
     assert "estado-bad" in copias and _sin_html(copias) == "Copias de seguridad La última copia falló"
@@ -182,11 +188,50 @@ def test_una_copia_fallida_se_ve_en_llano_y_lo_tecnico_va_plegado(tmp_path, monk
     # El aviso visible es una frase llana con qué hacer; el texto de la API, tal cual, queda plegado.
     assert len(dibujo["avisos"]) == 1
     aviso = dibujo["avisos"][0]
-    assert aviso["visible"] == "La copia de seguridad tiene un problema: revisa el aviso técnico y el disco de respaldo."
-    assert aviso["plegado"] == [{"resumen": "Detalle técnico", "detalle": salud["warnings"]["backup"]}]
+    assert aviso["visible"] == "La copia de seguridad tiene un problema: revisa el aviso de copias que está más abajo y el disco de respaldo."
+    assert aviso["plegado"] == [
+        {"resumen": "Detalle técnico: Copias de seguridad", "detalle": salud["warnings"]["backup"]}]
     assert salud["warnings"]["backup"].startswith("La última copia falló: ")
 
     # Nada técnico a la vista: resumen, filas y frase del aviso (lo plegado, «Detalle técnico», sí puede serlo).
-    a_la_vista = " ".join([dibujo["etiqueta"], dibujo["detalle"], *(_sin_html(f) for f in dibujo["filas"]), aviso["visible"]])
+    a_la_vista = " ".join([dibujo["etiqueta"], _sin_html(dibujo["detalleHtml"]),
+                           *(_sin_html(f) for f in dibujo["filas"]), aviso["visible"]])
     hallados = [j for j in JERGA if j in a_la_vista.lower()]
     assert hallados == [], f"jerga a la vista: {hallados} en «{a_la_vista}»"
+
+
+def test_el_resumen_separa_sin_datos_de_errores(tmp_path, monkeypatch):
+    """H-04: una VPN sin estado no se presenta como un fallo; enlaza a cada fila."""
+    ajustes = get_settings()
+    monkeypatch.setattr(ajustes, "backup_status_file", str(tmp_path / "no-backup.json"))
+    monkeypatch.setattr(ajustes, "restore_status_file", str(tmp_path / "no-restore.json"))
+    monkeypatch.setattr(ajustes, "vpn_state_file", str(tmp_path / "no-vpn.json"))
+    monkeypatch.setattr(ajustes, "transmission_enabled", False)
+    monkeypatch.setattr(ajustes, "amule_enabled", False)
+
+    async def _get_db():
+        yield _SesionFalsa()
+
+    app.dependency_overrides[get_db] = _get_db
+    try:
+        with (
+            patch("zascarr.api.health._check_transmission", AsyncMock(return_value=True)),
+            patch("zascarr.api.health._check_amule", AsyncMock(return_value=True)),
+            patch("zascarr.api.health._database_status", AsyncMock(return_value=("ok", "Conectada y migrada."))),
+        ):
+            cliente = TestClient(app)
+            salud = cliente.get("/api/health").json()
+            pagina = cliente.get("/estado")
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+    assert pagina.status_code == 200
+    dibujo = _dibujar(pagina, salud)
+    detalle = _sin_html(dibujo["detalleHtml"])
+    assert dibujo["etiqueta"] == "Atención"
+    assert "Sin datos:" in detalle
+    for label in ("VPN", "Copias de seguridad", "Comprobación de restauración"):
+        assert label in detalle
+    assert "Errores:" not in detalle
+    for key in ("vpn", "backup", "restore"):
+        assert f'href="#check-{key}"' in dibujo["detalleHtml"]
