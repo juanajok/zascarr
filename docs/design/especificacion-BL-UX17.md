@@ -1,6 +1,6 @@
 # Especificación BL-UX17: la fila de acciones de Biblioteca (lote 14 de la revisión del 2026-12-17)
 
-**Estado:** propuesta, pendiente de aprobación del PO. Origen: queja del PO del 2026-12-20 sobre la fila de botones
+**Estado:** aprobada por el PO el 2026-12-20. Origen: queja del PO del 2026-12-20 sobre la fila de botones
 de Biblioteca («especialmente horrible de cara a UI/UX»), con captura. Afecta a lo hecho en BL-UX12 (R2) y #1160.
 
 **Benchmark (§13 de CLAUDE.md):** no aplica. Es maquetación y jerarquía de una pantalla existente; sin modelo de
