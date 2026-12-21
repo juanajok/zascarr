@@ -2,10 +2,10 @@
 {% block title %}Ajustes — ZascArr{% endblock %}
 {% block content %}
 {% macro nota_probar() -%}
-<p class="ajustes-hint ajustes-alcance">«Guardar» aplica solo los cambios de esta tarjeta. «Probar conexión» usa lo que ves ahora en el formulario, aunque aún no lo hayas guardado; no guarda nada.</p>
+<p class="ajustes-hint ajustes-alcance">Los botones de prueba usan lo que ves ahora en el formulario, aunque aún no lo hayas guardado; no guardan nada.</p>
 {%- endmacro %}
 <h1>Ajustes</h1>
-<p class="subtitle">Conecta ZascArr con las webs de datos y tus programas de descarga. Cada cambio se aplica al guardar.</p>
+<p class="subtitle">Conecta ZascArr con las webs de datos y tus programas de descarga. Cada tarjeta se guarda por separado.</p>
 
 {#- UXA-14 (#1131): índice de secciones. Los `id` de las tarjetas son DESTINOS ESTABLES: otras pantallas enlazan a
     `/ui/ajustes#<id>` (Deseados, Inicio, el asistente); una prueba comprueba que cada uno existe. -#}
@@ -27,6 +27,16 @@
     <fieldset class="ajustes-card ajustes-card--ancha" id="ajustes-metadatos">
       <legend>Fuentes de metadatos</legend>
       <p class="ajustes-desc">Webs de las que saca portadas, números y datos de tus series. Si enciendes una, se le envían tus títulos.</p>
+      {% set fuentes_metadata = [comicvine_enabled, anilist_enabled, tebeosfera_enabled, gcd_enabled,
+        metron_enabled, open_library_enabled, fandom_dc_enabled, fandom_marvel_enabled,
+        reading_orders_enabled, continuity_guide_enabled, comic_book_herald_enabled] %}
+      <p class="ajustes-hint ajustes-resumen-fuentes" role="status">{{ fuentes_metadata | select | list | length }} de {{ fuentes_metadata | length }} fuentes de metadatos activas.</p>
+      {% if comicvine_enabled and not comicvine_api_key_configurada %}
+      <p class="ajustes-hint ajustes-aviso-fuente" role="status">Comic Vine está activa, pero le falta la clave: no se consultará hasta que la guardes. <a href="#ajustes-comic-vine">Añadir la clave</a></p>
+      {% endif %}
+      {% if metron_enabled and not metron_token_configurado %}
+      <p class="ajustes-hint ajustes-aviso-fuente" role="status">Metron está activo, pero le falta el token: no se consultará hasta que lo guardes. <a href="#ajustes-metron">Añadir el token</a></p>
+      {% endif %}
       <form hx-post="/ui/ajustes/guardar/fuentes" hx-target="#resultado-fuentes" hx-swap="innerHTML">
         <div role="group" aria-labelledby="fuentes-metadatos">
         <h3 id="fuentes-metadatos" class="ajustes-subgrupo">Metadatos</h3>
@@ -56,7 +66,7 @@
         </label>
         <label class="legal-checkbox">
           <input type="checkbox" name="fandom_dc_enabled" value="true" {% if fandom_dc_enabled %}checked{% endif %}>
-          DC Database (wikis de Fandom; serie, número y arcos; texto CC-BY-SA)
+          DC Database (wikis de Fandom; serie, número y sagas; texto CC-BY-SA)
         </label>
         <label class="legal-checkbox">
           <input type="checkbox" name="fandom_marvel_enabled" value="true" {% if fandom_marvel_enabled %}checked{% endif %}>
@@ -126,7 +136,7 @@
       <div id="prueba-comic-vine" aria-live="polite"></div>
       <details class="ajustes-mas">
         <summary>Qué hace «Probar conexión»</summary>
-        <p class="ajustes-hint">Hace una búsqueda de prueba con tu clave. No descarga nada ni cambia tu catálogo.</p>
+        <p class="ajustes-hint">Hace una búsqueda de prueba con tu clave. No descarga nada ni cambia tu biblioteca.</p>
       </details>
     </fieldset>
 
@@ -151,7 +161,7 @@
       <div id="prueba-metron" aria-live="polite"></div>
       <details class="ajustes-mas">
         <summary>Qué hace «Probar conexión»</summary>
-        <p class="ajustes-hint">Hace una búsqueda de prueba con el token del formulario o el guardado. No descarga nada ni cambia tu catálogo.</p>
+        <p class="ajustes-hint">Hace una búsqueda de prueba con el token del formulario o el guardado. No descarga nada ni cambia tu biblioteca.</p>
       </details>
     </fieldset>
 
@@ -432,7 +442,7 @@
       <form hx-post="/ui/ajustes/guardar/importacion" hx-target="#resultado-importacion" hx-swap="innerHTML">
         <label class="legal-checkbox">
           <input type="checkbox" name="import_create_missing_issue" value="true" {% if import_create_missing_issue %}checked{% endif %}>
-          Crear el número al importar si la serie aún no tiene catálogo
+          Crear el número al importar si la serie aún no está registrada
         </label>
         <label class="legal-checkbox">
           <input type="checkbox" name="import_convert_cbr" value="true" {% if import_convert_cbr %}checked{% endif %}>

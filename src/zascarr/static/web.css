@@ -1311,7 +1311,7 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
 .ajustes-indice { margin: 0 0 var(--space-3); }
 .ajustes-indice-titulo { margin: 0 0 var(--space-1); font-weight: 700; }
 .ajustes-indice ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); }
-.ajustes-indice a { display: inline-block; min-height: 24px; }
+.ajustes-indice a { display: inline-flex; align-items: center; min-height: 44px; }
 .ajustes-pagina :is(h2, fieldset)[id] { scroll-margin-top: var(--space-4); }
 .ajustes-pagina fieldset[id]:target { outline: var(--border-panel) solid var(--ink); outline-offset: 2px; }
 .ajustes-card { grid-column: span 6; }
