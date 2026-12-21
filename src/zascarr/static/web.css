@@ -413,6 +413,9 @@ html { scroll-padding-bottom: 96px; }
   .nav-mas-panel {
     position: absolute; right: 0; bottom: 100%; min-width: 220px;
     display: flex; flex-direction: column;
+    /* U23: en una ventana baja (o con zoom) el panel no puede salirse por arriba. Cabe en lo
+       que queda sobre la barra o se recorre dentro; el foco entra en un enlace visible. */
+    max-height: calc(100dvh - 80px); overflow-y: auto; overscroll-behavior: contain;
     background: var(--paper); border: var(--border-panel) solid var(--ink); box-shadow: var(--shadow-ink);
   }
   .nav-mas-panel .nav-enlace {
@@ -923,6 +926,9 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
 /* UXA-09: lectura principal junto al título; el botón es de 44 px de alto como el resto. */
 .series-leer { margin: var(--space-2) 0 0; }
 .series-leer .btn { min-height: 44px; }
+/* U22: `.subtitle` sube 6 px para pegarse al título; detrás de la acción de lectura se comía
+   la primera línea del resumen. Ese margen negativo solo vale junto al título. */
+.series-titulos > .series-leer + .subtitle { margin-top: var(--space-2); }
 .series-acciones { display: flex; flex-wrap: wrap; gap: var(--space-2) 14px; align-items: center; margin: 10px 0 0; }
 /* Fila de enlaces secundarios bajo la frase de entrada (p. ej. las otras formas de revisar). */
 .acciones-fila { display: flex; flex-wrap: wrap; gap: var(--space-1) 14px; align-items: center; margin: var(--space-1) 0 var(--space-4); }
@@ -2228,6 +2234,9 @@ progress.progress::-moz-progress-bar { background: var(--yellow); }
    UATP-05 (#1143): la tarjeta es zona de puntero —se recorre sin cerrarse y su clic la aparta
    en vez de atravesarla— y solo se pinta una a la vez, con prioridad del foco. */
 .chip-previa { position: relative; display: inline-flex; }
+/* U22: a 320 px los tres controles de un número no caben en una línea; que envuelvan dentro
+   del chip en vez de sacar la ficha por el lado derecho. */
+.chip-previa-lista { flex-wrap: wrap; max-width: 100%; }
 /* La previa fija ya no se abre por hover: su disparador es el foco o el botón «Ver portada»,
    que ahora está disponible también con puntero fino (antes solo en táctil). */
 .chip-previa-boton { display: inline-flex; align-items: center; min-height: 44px; }

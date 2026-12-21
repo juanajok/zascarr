@@ -42,3 +42,23 @@ def test_el_panel_de_filtros_no_queda_en_una_ventanita_de_40dvh():
     css = Path("src/zascarr/static/web.css").read_text(encoding="utf-8")
     assert "max-height: 40dvh" not in css
     assert "padding-bottom: calc(var(--space-3) + 52px)" in css
+
+
+def test_la_accion_de_lectura_de_la_ficha_no_se_solapa_con_el_resumen():
+    """U22: el `.subtitle` general sube 6 px; detrás de `.series-leer` se comía la primera línea."""
+    regla = _regla(".series-titulos > .series-leer + .subtitle")
+    assert regla.get("margin-top") == "var(--space-2)"
+
+
+def test_los_chips_de_numero_de_la_ficha_pueden_envolver_a_320():
+    """U22: la fila de tres controles por número no puede forzar scroll horizontal."""
+    regla = _regla(".chip-previa-lista")
+    assert regla.get("max-width") == "100%"
+    assert regla.get("flex-wrap") == "wrap"
+
+
+def test_el_panel_mas_tiene_altura_maxima_y_desplazamiento_propio():
+    """U23: a 640×400 el panel de 8 entradas se salía por arriba; debe caber o hacer scroll."""
+    regla = _regla(".nav-mas-panel")
+    assert "dvh" in regla.get("max-height", "") or "vh" in regla.get("max-height", "")
+    assert regla.get("overflow-y") == "auto"
