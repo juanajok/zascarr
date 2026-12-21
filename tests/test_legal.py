@@ -88,6 +88,29 @@ class TestTextoDelAviso:
         crudo = LEGAL_MD_PATH.read_text(encoding="utf-8")
         assert current_legal_version() == hashlib.sha256(crudo.encode("utf-8")).hexdigest()[:16]
 
+    def test_el_aviso_no_tiene_marcadores_de_plantilla(self):
+        """U29: el texto que se sirve no deja huecos que parezcan sin terminar."""
+        from zascarr.services.legal import LEGAL_MD_PATH
+        texto = LEGAL_MD_PATH.read_text(encoding="utf-8")
+        for marca in ("[tu-", "ejemplo.com", "[tu ciudad", "tu-email@"):
+            assert marca not in texto
+
+    def test_el_cuerpo_no_nombra_internos_de_implementacion(self):
+        """U29: tablas, columnas, marcas de trazabilidad y nombres de campo se quedan fuera."""
+        from zascarr.services.legal import LEGAL_MD_PATH
+        texto = LEGAL_MD_PATH.read_text(encoding="utf-8")
+        for interno in (
+            "legal_acknowledgments", "accepted_at", "legal_version", "append-only",
+            "OCTA-E3", "OCTA-E4", "OCTA-E5", "ComicInfo.xml", "metadata_source",
+            "comicinfo_propio", "File.metadata_", "CNV5-4",
+        ):
+            assert interno not in texto
+
+    def test_el_aviso_empieza_por_un_resumen_llano(self):
+        from zascarr.services.legal import LEGAL_MD_PATH
+        texto = LEGAL_MD_PATH.read_text(encoding="utf-8")
+        assert "## 0. En resumen" in texto
+
 
 class TestVersion:
 
