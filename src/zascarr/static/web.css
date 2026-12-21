@@ -932,6 +932,9 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
 .series-acciones { display: flex; flex-wrap: wrap; gap: var(--space-2) 14px; align-items: center; margin: 10px 0 0; }
 /* Fila de enlaces secundarios bajo la frase de entrada (p. ej. las otras formas de revisar). */
 .acciones-fila { display: flex; flex-wrap: wrap; gap: var(--space-1) 14px; align-items: center; margin: var(--space-1) 0 var(--space-4); }
+/* U26: el envoltorio que sustituye htmx no crea un elemento visual; sus dos botones siguen
+   siendo hijos flex de `.acciones-fila` y conservan el hueco. */
+.pend-acciones-carpetas { display: contents; }
 .series-retirar { margin-top: var(--space-2); }
 .series-fuentes, .politica-detalles { margin-top: var(--space-2); }
 .politica-detalles code { font-size: var(--text-secundario); }

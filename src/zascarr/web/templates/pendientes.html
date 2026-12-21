@@ -2,8 +2,8 @@
 {% block title %}Por revisar — ZascArr{% endblock %}
 {% block content %}
 <h1>Por revisar</h1>
-<p class="subtitle">Pendientes que el sistema no supo clasificar solo. Busca la serie correcta y confirma el número, o ignóralos si no pertenecen a tu colección.</p>
-{% if cards %}<p class="pend-recomendacion">Empieza por carpeta: resuelves varios pendientes con una sola decisión.</p>{% endif %}
+<p class="subtitle">Pendientes que el sistema no supo clasificar solo. Si hay una sugerencia, confírmala; si no, elige una serie o número, marca tomo único o ignora.</p>
+{% if cards %}<p class="pend-recomendacion">Agrupa lo que se pueda: varios pendientes en una sola decisión.</p>{% endif %}
 {#- Las otras formas de revisar, en UNA fila (antes, dos párrafos con huecos distintos). No es un `<nav>`: la
     página tiene uno solo, el menú (test_web_navegacion). -#}
 <div class="acciones-fila" role="group" aria-label="Otras formas de revisar">
@@ -11,9 +11,12 @@
   {#- Criterio 5: el acceso a las carpetas se ve como ACCIÓN, con su recuento y qué cuenta (carpetas). -#}
   {#- El recuento se pide al cargarse (agrupar todos los pendientes cuesta; no bloquea la lista). Sin él, el enlace
       funciona igual. -#}
-  <a class="btn primary pend-carpetas" href="/ui/pendientes/carpetas"
-     hx-get="/ui/pendientes/carpetas/recuento" hx-trigger="load" hx-swap="outerHTML">Revisar por carpeta</a>
-  <a class="btn ghost" href="/ui/pendientes/sueltos">Ver los pendientes sueltos</a>
+  <span id="pend-acciones-carpetas" class="pend-acciones-carpetas">
+    <a class="btn pend-carpetas" href="/ui/pendientes/carpetas"
+       hx-get="/ui/pendientes/carpetas/recuento" hx-trigger="load"
+       hx-target="#pend-acciones-carpetas" hx-swap="outerHTML">Revisar por carpeta</a>
+    <a class="btn ghost" href="/ui/pendientes/sueltos">Ver los pendientes sueltos</a>
+  </span>
   {% endif %}
   <a class="btn ghost" href="/ui/vistas">Ver las vistas de trabajo</a>
   <a class="btn ghost" href="/ui/pendientes/ignorados">Ver los ignorados</a>
@@ -21,7 +24,8 @@
 {% if cards or solo_sugerencia %}
 <div class="pend-opciones" role="group" aria-label="Filtro y tamaño de la lista">
   {% if solo_sugerencia %}
-  <a class="btn ghost sm" href="{{ url_todos }}">Ver todos los pendientes</a>
+  {{ ui.chip("info", "Solo con sugerencia") }}
+  <a class="btn ghost sm" href="{{ url_todos }}">Quitar filtro</a>
   {% else %}
   <a class="btn ghost sm" href="{{ url_solo }}">Solo con sugerencia</a>
   {% endif %}
@@ -33,7 +37,8 @@
 {% endif %}
 {% if not cards %}
 {% if solo_sugerencia %}
-{{ ui.estado_vacio("No hay pendientes con sugerencia", "Puedes quitarlo desde «Ver todos los pendientes».") }}
+{% set n_total = total_todos if total_todos is not none else 0 %}
+{{ ui.estado_vacio("0 de " ~ n_total ~ " pendientes con sugerencia", "Quita el filtro para ver todos los pendientes.") }}
 {% else %}
 {{ ui.estado_vacio("Nada pendiente", "Todo lo importado se ha podido clasificar.") }}
 {% endif %}

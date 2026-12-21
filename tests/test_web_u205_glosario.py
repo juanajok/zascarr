@@ -73,7 +73,7 @@ def test_por_revisar_usa_pendientes_y_no_archivos(monkeypatch):
     html = _get("/ui/pendientes")
     t = visible(html)
     assert "Pendientes que el sistema no supo clasificar solo." in t
-    assert "resuelves varios pendientes con una sola decisión" in t
+    assert "varios pendientes en una sola decisión" in t
     assert "Ver los pendientes sueltos" in t
     assert "Archivos que el sistema" not in t
     assert "varios archivos" not in t

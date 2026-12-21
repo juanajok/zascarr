@@ -403,9 +403,11 @@ class TestEnlaceACarpetas:
         m = re.search(r'<a class="[^"]*pend-carpetas[^"]*"([^>]*)>\s*Revisar por carpeta\s*</a>', t)
         assert m, "falta el enlace a carpetas"
         assert 'href="/ui/pendientes/carpetas"' in m.group(1)
-        assert 'class="btn primary pend-carpetas"' in t
-        assert "Empieza por carpeta: resuelves varios pendientes con una sola decisión." in t
-        assert 'hx-get="/ui/pendientes/carpetas/recuento"' in m.group(1) and 'hx-trigger="load"' in m.group(1)
+        assert 'class="btn pend-carpetas"' in t
+        assert 'class="btn primary pend-carpetas"' not in t
+        assert "Agrupa lo que se pueda: varios pendientes en una sola decisión." in t
+        assert 'hx-get="/ui/pendientes/carpetas/recuento"' in m.group(1)
+        assert 'hx-target="#pend-acciones-carpetas"' in m.group(1)
         assert "carpetas)" not in html.unescape(t)               # la lista no lo calcula
 
     async def test_el_fragmento_dice_cuantas_carpetas_y_coincide_con_la_pantalla_de_carpetas(self, entorno):
@@ -413,19 +415,30 @@ class TestEnlaceACarpetas:
             await archivos(entorno, f"{carpeta.split('/')[1]} 01.cbz", f"{carpeta.split('/')[1]} 02.cbz",
                            carpeta=carpeta, en_disco=False)
         estado, texto = await self._fragmento()
-        assert estado == 200 and texto == "Revisar por carpeta (3 carpetas)"
+        assert estado == 200
+        assert texto.startswith("Revisar por carpeta (3 carpetas)")
+        assert "Ver los pendientes sueltos" in texto
         from zascarr.services.revision_carpetas import RevisionCarpetas
         async with entorno.banco.fabrica() as s:
             assert (await RevisionCarpetas(s).carpetas(limite=1)).totales.carpetas_utiles == 3
 
     async def test_una_sola_carpeta_va_en_singular(self, entorno):
         await sembrar(entorno, 3)
-        assert await self._fragmento() == (200, "Revisar por carpeta (1 carpeta)")
+        estado, texto = await self._fragmento()
+        assert estado == 200
+        assert texto.startswith("Revisar por carpeta (1 carpeta)")
 
     async def test_sin_pendientes_no_hay_enlace_ni_fragmento(self, entorno):
         assert "pend-carpetas" not in (await pedir()).t
         estado, _ = await self._fragmento()
         assert estado == 204
+
+    async def test_sin_carpetas_prioriza_los_sueltos_con_su_total(self, entorno):
+        await archivos(entorno, "Suelto 01.cbz", "Suelto 02.cbz", carpeta="_Unsorted", en_disco=False)
+        estado, texto = await self._fragmento()
+        assert estado == 200
+        assert texto.startswith("Ver los pendientes sueltos (2)")
+        assert "Revisar por carpeta" not in texto
 
     async def test_si_el_recuento_falla_el_fragmento_es_204_y_la_bandeja_no_se_entera(self, entorno, monkeypatch):
         from zascarr.web import pendientes as web

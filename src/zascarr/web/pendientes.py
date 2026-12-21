@@ -210,10 +210,16 @@ async def index(
     pagina = await ReviewService(db).pagina_de_pendientes(
         despues=k_despues, antes=k_antes, limite=limite,
         solo_sugerencia=solo_sugerencia)
+    # U26: el filtro vacío explica cuántos hay en total. Es una sola consulta y solo aparece
+    # en ese caso; no se paga en la lista normal.
+    total_todos = None
+    if not pagina.archivos and solo_sugerencia:
+        total_todos = await ReviewService(db).count_pending()
     contexto: dict = {
         "cards": await _cards(db, pagina.archivos),
         "rango": _rango(pagina.desde, pagina.hasta, pagina.total),
         "solo_sugerencia": solo_sugerencia,
+        "total_todos": total_todos,
         "tamano": limite,
         "url_solo": _url_inicio(solo_sugerencia=True, tamano=limite),
         "url_todos": _url_inicio(solo_sugerencia=False, tamano=limite),
@@ -244,20 +250,29 @@ async def index(
 async def recuento_de_carpetas(
     request: Request, db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
-    """El enlace «Verlos por carpeta (N carpetas)», que la lista pide DESPUÉS de pintarse.
+    """La acción principal de la bandeja, que la lista pide DESPUÉS de pintarse.
 
     Contar carpetas agrupa todos los pendientes en memoria (medido: ~100 ms con 1.322, frente a
-    ~13 ms de toda la lista), así que no bloquea la carga de la bandeja. Si falla, o no hay
-    carpetas, responde 204 y el enlace se queda como estaba, sin número: es un adorno del
-    enlace, no puede romper nada."""
+    ~13 ms de toda la lista), así que no bloquea la carga de la bandeja. Con cero carpetas, el
+    principal pasa a ser la cola de sueltos: para eso solo hace falta el total de pendientes
+    (una consulta barata), no materializar los grupos. Si falla, responde 204 y la lista se
+    queda con sus dos enlaces neutros: el recuento es una mejora, no puede romper la bandeja."""
     try:
         n = await contar_carpetas(db)
     except Exception as exc:  # noqa: BLE001 — no debe afectar a la bandeja
         logger.warning("pendientes.recuento_de_carpetas_fallo", error=type(exc).__name__)
         return HTMLResponse(status_code=204)
+    contexto = {"carpetas": n, "sueltos": None}
     if not n:
-        return HTMLResponse(status_code=204)
-    resp = templates.TemplateResponse(request, "_pendientes_carpetas_enlace.html", {"carpetas": n})
+        try:
+            total = await ReviewService(db).count_pending()
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("pendientes.recuento_de_sueltos_fallo", error=type(exc).__name__)
+            return HTMLResponse(status_code=204)
+        if not total:
+            return HTMLResponse(status_code=204)
+        contexto = {"carpetas": 0, "sueltos": total}
+    resp = templates.TemplateResponse(request, "_pendientes_carpetas_enlace.html", contexto)
     resp.headers["Cache-Control"] = "no-store"
     return resp
 
