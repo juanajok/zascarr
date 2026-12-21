@@ -93,6 +93,14 @@ class TestIndex:
             r = client.get("/ui/auditoria")
         assert "no borra" in r.text and "no mueve" in r.text
 
+    def test_la_intro_no_presupone_biblioteca_sin_registrar(self):
+        """U28: la intro sirve igual con biblioteca registrada o pendiente."""
+        with use_fake_session(FakeSession([FakeExecResult(None)])) as client:
+            r = client.get("/ui/auditoria")
+        assert "Antes de meter tu colección" not in r.text
+        assert "ZascArr mira qué hay en el disco" in r.text
+        assert "La revisión no borra" in r.text
+
     def test_carpetas_repetidas_se_muestran_con_las_dos_rutas(self):
         informe = informe_falso(carpetas_repetidas=[
             {"ruta_a": "/lib/Comics/Superman (1987)",

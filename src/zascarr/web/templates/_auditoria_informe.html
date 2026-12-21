@@ -47,8 +47,8 @@
 <section class="audit-block">
   <h2 class="titulo-frase">El mismo tebeo, dos veces <span class="audit-count">{{ informe.mismo_contenido|length }}</span></h2>
   <p class="audit-why">Archivos idénticos en sitios distintos. <strong>Esto es solo la detección:
-    no se ha movido ni borrado nada.</strong> Liberar {{ informe.bytes_recuperables | tamano }}
-    exige una acción aparte; más adelante puedes revisarla antes de confirmar.</p>
+    no se ha movido ni borrado nada.</strong> Apartar copias exige una acción aparte; moverlas
+    a la cuarentena no libera espacio por sí solo. Puedes revisarlo antes de confirmar.</p>
   {% for d in informe.mismo_contenido %}
   <div class="audit-item">
     {% for r in d.rutas %}<div class="audit-path">{{ r | ruta_visible }}</div>{% endfor %}
@@ -62,7 +62,8 @@
 <section class="audit-block">
   <h2 class="titulo-frase">El mismo número, en dos ediciones <span class="audit-count">{{ informe.misma_obra|length }}</span></h2>
   <p class="audit-why">Mismo título y número, pero archivos distintos: otra calidad, otro idioma u otra
-    edición. <strong>Puede que los quieras los dos</strong> — esto es solo para que lo sepas.</p>
+    edición. No son copias idénticas y no se ofrecen para apartar.
+    <strong>Puede que los quieras los dos</strong> — esto es solo para que lo sepas.</p>
   {% for d in informe.misma_obra %}
   <div class="audit-item">
     <div class="audit-detail"><strong>{{ d.obra }}</strong></div>

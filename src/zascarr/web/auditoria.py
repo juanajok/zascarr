@@ -435,10 +435,10 @@ async def _filas_catalogo(db: AsyncSession, rutas: list[str]) -> dict[str, tuple
 
 def _texto_catalogo(fila: tuple[File, Issue | None, Series | None] | None) -> str:
     if fila is None:
-        return "No está en el catálogo"
+        return "No está en la biblioteca"
     _f, issue, series = fila
     if issue is None:
-        return "En el catálogo, sin número vinculado"
+        return "Sin número vinculado"
     numero = f"#{issue.issue_number}" if issue.issue_number else "sin número"
     if series is not None and series.title:
         return f"Vinculada a «{series.title}» {numero}"
