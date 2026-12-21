@@ -223,8 +223,8 @@
       schema_incompatible: "A la base de datos le faltan partes, seguramente por una copia de seguridad restaurada a medias. Vuelve a restaurarla o a actualizar.",
     },
     restore: {
-      warning: "La comprobación de restauración tiene un problema: revisa el aviso de restauración que está más abajo.",
-      error: "La comprobación de restauración tiene un problema: revisa el aviso de restauración que está más abajo.",
+      warning: "La comprobación de restauración tiene un problema: revisa el aviso de restauración.",
+      error: "La comprobación de restauración tiene un problema: revisa el aviso de restauración.",
     },
     disk: {
       warning: "Libera espacio o mueve la biblioteca a otro disco antes de que se llene. ZascArr no ha borrado nada.",
@@ -245,12 +245,12 @@
     if (key === "backup") {
       if (checks.backup === "no_record")
         return "Todavía no hay copias registradas: la copia nocturna no está instalada o no se ha ejecutado.";
-      return "La copia de seguridad tiene un problema: revisa el aviso de copias que está más abajo y el disco de respaldo.";
+      return "La copia de seguridad tiene un problema: revisa el aviso de copias y el disco de respaldo.";
     }
     if (key === "restore") {
       if (checks.restore === "no_record")
         return "Todavía no se ha comprobado una restauración; la comprobación periódica no está instalada o no se ha ejecutado.";
-      return "La restauración de la copia tiene un problema: revisa el aviso de restauración que está más abajo.";
+      return "La restauración de la copia tiene un problema: revisa el aviso de restauración.";
     }
     if (key === "disk") return "El disco de datos tiene poco espacio: libera espacio o mueve la biblioteca a otro disco. ZascArr no ha borrado nada.";
     return raw;

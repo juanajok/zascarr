@@ -188,7 +188,7 @@ def test_una_copia_fallida_se_ve_en_llano_y_lo_tecnico_va_plegado(tmp_path, monk
     # El aviso visible es una frase llana con qué hacer; el texto de la API, tal cual, queda plegado.
     assert len(dibujo["avisos"]) == 1
     aviso = dibujo["avisos"][0]
-    assert aviso["visible"] == "La copia de seguridad tiene un problema: revisa el aviso de copias que está más abajo y el disco de respaldo."
+    assert aviso["visible"] == "La copia de seguridad tiene un problema: revisa el aviso de copias y el disco de respaldo."
     assert aviso["plegado"] == [
         {"resumen": "Detalle técnico: Copias de seguridad", "detalle": salud["warnings"]["backup"]}]
     assert salud["warnings"]["backup"].startswith("La última copia falló: ")
