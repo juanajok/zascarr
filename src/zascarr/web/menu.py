@@ -38,6 +38,13 @@ FRASES_AGRUPACIONES: dict[str, str] = {
     "busquedas": "Filtros de la Biblioteca guardados con un nombre; se recalculan cada vez que los abres.",  # noqa: E501
 }
 
+#: BL-UX17: frases de los enlaces «Otras pantallas» de Biblioteca. Cada una es, literal, el
+#: comienzo del texto de su pantalla (una prueba lo exige para que no se separen).
+FRASES_OTRAS_PANTALLAS: dict[str, str] = {
+    "mejoras": "Mejores copias para números que ya tienes.",
+    "comicinfo": "Revisa los datos que ya traen tus CBZ vinculados y guarda solo los que falten.",
+}
+
 ENTRADAS: tuple[Entrada, ...] = (
     Entrada("inicio", "Inicio", "/ui/", "Mi colección", "inicio", movil_principal=True),
     Entrada("revisar", "Por revisar", "/ui/pendientes", "Mi colección", "revisar",

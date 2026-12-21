@@ -2553,27 +2553,28 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
 }
 .biblioteca-cabecera h1 { grid-area: titulo; margin: 0; }
 .biblioteca-cabecera .subtitle { grid-area: subtitulo; margin: 0; }
-.biblioteca-acciones {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-3);
-}
-/* BL-UX12: un botón del grupo con su frase debajo («Sagas en orden»). */
-.biblioteca-accion-ayuda { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); max-width: 22rem; }
-.biblioteca-accion-ayuda .caption { margin: 0; }
+.biblioteca-acciones { display: flex; flex-direction: column; gap: var(--space-3); margin: 0 0 var(--space-3); }
 
-/* #1160: «Actualizar la biblioteca» en Biblioteca. El botón es una acción más del grupo de acciones (mismo
-   aspecto que sus vecinos, no .primary: el principal de la pantalla es el selector de modo). Justo debajo
-   del grupo, una línea de estado: garantía, «Última vez · Próxima» y «Qué mira» mientras quepan; los avisos
-   debajo, a todo el ancho. El alto táctil de 44 px lo pone la regla general de pantallas estrechas. */
+/* BL-UX17: enlaces a otras pantallas. No son botones (no hacen nada): sin sombra ni fondo, con su frase debajo. */
+.otras-pantallas h2 { font-size: var(--text-secundario); margin: 0 0 var(--space-2); }
+.otras-pantallas ul {
+  list-style: none; margin: 0; padding: 0; max-width: 60rem;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-3); align-items: start;
+}
+.otras-pantallas a { display: inline-flex; align-items: center; gap: var(--space-1); font-weight: 700; }
+.otras-pantallas a .ico-svg { width: 1em; height: 1em; flex: none; }
+.otras-pantallas p { margin: 0; }
+@media (max-width: 640px) { .otras-pantallas a { min-height: 44px; } }
+/* #1160: (BL-UX17) el único botón del grupo y, a su lado, su estado; cuando no cabe, el estado baja entero. */
+.biblioteca-actualizar-fila { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2) var(--space-3); }
 .biblioteca-actualizar-accion { display: contents; }
 .biblioteca-actualizar {
+  flex: 1 1 20rem; min-width: 0;
   display: flex; flex-wrap: wrap; align-items: baseline;
   column-gap: var(--space-3);
-  margin: calc(-1 * var(--space-2)) 0 var(--space-3);
 }
+
 #actualizar-garantia, #actualizar-lineas { margin: 0; }
 /* Sin hueco de fila: la región viva siempre está (aunque vacía) y un hueco la separaría. */
 #actualizar-lineas { font-variant-numeric: tabular-nums; }
