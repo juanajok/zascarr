@@ -481,6 +481,21 @@ class _Observador:
                         {"orden": orden, "posicion": posicion, "par": self.t[m.start(otro):m.end(otro)],
                          "lecturas": list(lecturas)})
 
+    def _no_creciente(self, m: re.Match[str], *, con_almohadilla: bool, en_grupo: bool, espaciado: bool) -> None:
+        """Un par que no crece nunca es un rango; solo dos formas se conservan como ambiguas.
+
+        Enmienda P: con `#` dentro de un grupo, `(#5-1)` o `[#1-1]`. Enmienda N: sin `#` y con espacios,
+        `169 - 164`. El resto queda para los pasos siguientes.
+        """
+        if m.group(4):
+            return
+        orden = "igual" if int(m.group(3)) == int(m.group(2)) else "decreciente"
+        if con_almohadilla and en_grupo:
+            self._par_ambiguo(m, orden, _LECTURAS_P[orden])
+            self.reclamado.append((m.start(), m.start(1)))
+        elif not con_almohadilla and espaciado and orden == "decreciente":
+            self._par_ambiguo(m, orden, _LECTURAS_N)
+
     def rangos(self) -> None:
         for er in (_RE_RANGO_CON, _RE_RANGO_SIN):
             for m in er.finditer(self.f):
@@ -496,14 +511,7 @@ class _Observador:
                 if er is _RE_RANGO_SIN and espaciado and re.search(r"[-–]\s*$", self.f[:m.start()]):
                     continue  # forma parte de una cadena de guiones (fecha, `1 - 12 - 3`): no es un rango
                 if int(y) <= int(x):
-                    if er is _RE_RANGO_CON and grupo and not m.group(4):
-                        # enmienda P: `(#5-1)`, `[#1-1]` quedan ambiguos
-                        orden = "igual" if int(y) == int(x) else "decreciente"
-                        self._par_ambiguo(m, orden, _LECTURAS_P[orden])
-                        self.reclamado.append((m.start(), m.start(1)))
-                    elif er is _RE_RANGO_SIN and espaciado and int(y) < int(x) and not m.group(4):
-                        # enmienda N: `169 - 164` queda ambiguo; ninguna cifra se promueve
-                        self._par_ambiguo(m, "decreciente", _LECTURAS_N)
+                    self._no_creciente(m, con_almohadilla=er is _RE_RANGO_CON, en_grupo=grupo is not None, espaciado=espaciado)
                     continue
                 if er is _RE_RANGO_SIN and a == 0 and espaciado and re.search(r"[-–]", union):
                     continue  # `051 - 052 Zorvak`: el prefijo manda (A3); se conserva como ambigüedad en `prefijo`
