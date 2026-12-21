@@ -2536,6 +2536,12 @@ No añade alcance a BL-INT7 ni se programa nada con ella.
   decide qué hipótesis pesa más ni si hay trabajo de parser.
 - **Especificación (propuesta, sin aprobar):** `docs/design/especificacion-BL-INT7.md` — contrato de reconocimiento de la función de
   cada número sin atribuir significado al sufijo; entrega 7a aditiva, 7b (correcciones) aparte; A1–A7 aprobadas por el PO (2026-12-14) y enmiendas F–J incorporadas; pendiente de aprobar el SHA.
+- **BL-INT7a.2 (rangos `#` entre corchetes). Cómo se cerró (2026-12-21):** `docs/design/especificacion-BL-INT7a2.md`,
+  SDD + TDD (C-A2-01…36 y M-A2-1…4 en `tests/test_numeracion_reconocimiento_a2.py`). En `core/numeracion.py`, `rangos()`
+  deja de excluir los corchetes para los rangos con `#` (sin `#` siguen protegidos como etiqueta); los pares invertidos o
+  iguales en un grupo quedan como dos candidatos sin atribuir, sin promover ninguno (enmienda P); los pares ambiguos anotan
+  `posicion`, `par` y `lecturas`. Solo observación: el módulo sigue sin consumidores en `src/`, sin cambios en el parser ni
+  en producción. BL-INT7b no está autorizada.
 
 ## Fuera de alcance (parking lot honesto)
 
