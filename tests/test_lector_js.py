@@ -37,7 +37,7 @@ E.prototype.getAttribute = function (k) {
 E.prototype.removeAttribute = function (k) {
   if (k === "src") this._src = null; else delete this.attrs[k];
 };
-function run(conPantalla) {
+function run(conPantalla, opciones = {}) {
   const els = {};
   const root = new E("root");
   root.dataset = { total: "8", pagina: "1", sentido: "ltr",
@@ -75,6 +75,10 @@ function run(conPantalla) {
   const sandbox = {
     document: doc,
     window: { localStorage: { getItem: () => null, setItem: () => {} },
+              sessionStorage: opciones.sessionStorage
+                || { getItem: () => null, setItem: () => {} },
+              matchMedia: opciones.tactil
+                ? () => ({ matches: true }) : () => ({ matches: false }),
               location: { assign: () => {} } },
     URLSearchParams, fetch: () => Promise.resolve({ ok: true }),
     HTMLInputElement: function () {}, HTMLTextAreaElement: function () {}, console,
@@ -226,6 +230,21 @@ const brillo = get("lector-brillo");
 brillo.interactivo = true; brillo.parent = get("lector-barra");
 salida.inputEnBarraNoAvanza = !tecla("ArrowRight", brillo)
   && teclado.root.dataset.pagina === paginaInput;
+// U27: la pista de avance se muestra en tactil una vez por sesion y no tapa la pagina.
+const almacenAvance = (() => {
+  const datos = {};
+  return { getItem: (k) => (k in datos ? datos[k] : null),
+           setItem: (k, v) => { datos[k] = String(v); } };
+})();
+const primeraAyuda = run(true, { tactil: true, sessionStorage: almacenAvance });
+const ayuda = primeraAyuda.els["lector-ayuda-avance"];
+salida.ayudaTactilVisible = ayuda && ayuda.hidden === false;
+primeraAyuda.fire(primeraAyuda.root, "pointerdown", {});
+salida.ayudaTactilSeOculta = ayuda && ayuda.hidden === true;
+const segundaAyuda = run(true, { tactil: true, sessionStorage: almacenAvance });
+salida.ayudaTactilNoSeRepite = segundaAyuda.els["lector-ayuda-avance"].hidden === true;
+const ayudaEscritorio = run(true, { tactil: false });
+salida.ayudaEscritorioOculta = ayudaEscritorio.els["lector-ayuda-avance"].hidden === true;
 process.stdout.write(JSON.stringify(salida));
 '''
 
@@ -251,6 +270,8 @@ def test_lector_js_fullscreen_doble_y_teclado(tmp_path):
         "centroMuestra": True, "centroOculta": True,
         "controlesTactilesNativos": True, "clicCentralMuestra": True,
         "flechaEnBarra": True, "inputEnBarraNoAvanza": True,
+        "ayudaTactilVisible": True, "ayudaTactilSeOculta": True,
+        "ayudaTactilNoSeRepite": True, "ayudaEscritorioOculta": True,
     }
 
 

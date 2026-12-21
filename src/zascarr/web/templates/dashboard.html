@@ -163,7 +163,11 @@
         <p class="barra-lectura-texto">{{ c.current_page }} de {{ c.page_count }} páginas</p>
         {% endif %}
         <div class="continuar-acciones">
+          {% if c.archivo_id %}
+          <a class="btn" href="/ui/leer/{{ c.archivo_id }}">Seguir con este número</a>
+          {% else %}
           <a class="btn" href="/ui/series/{{ c.series_id }}/numero/{{ c.issue_id }}">Seguir con este número</a>
+          {% endif %}
           <a class="btn ghost sm" href="/ui/series/{{ c.series_id }}">Ver la serie</a>
         </div>
       </div>

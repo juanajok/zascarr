@@ -3219,18 +3219,18 @@ body:has(.lector-escena) .skip { display: none; }
   border: var(--border-chip) solid var(--ink); border-radius: var(--radius-panel);
   background: color-mix(in srgb, var(--paper) 75%, transparent); color: var(--ink);
   font-weight: 800; white-space: nowrap;
-  animation: lector-asa-rotulo 6s ease forwards;
 }
-.lector-asa:hover .lector-asa-texto,
-.lector-asa:focus-visible .lector-asa-texto { animation: none; }
-@keyframes lector-asa-rotulo {
-  0%, 75% { opacity: 1; visibility: visible; }
-  100% { opacity: 0; visibility: hidden; }
+/* U27: la lengüeta no depende de que la persona mire en los primeros 6 s; el rótulo se queda
+   mientras siga siendo la única entrada visible a los controles. */
+.lector-ayuda-avance {
+  position: absolute; left: 50%; bottom: var(--space-4); transform: translateX(-50%);
+  z-index: 3; margin: 0; max-width: calc(100vw - 2 * var(--space-4));
+  padding: var(--space-1) var(--space-3); pointer-events: none; text-align: center;
+  background: var(--paper); color: var(--ink); border: var(--border-chip) solid var(--ink);
+  border-radius: var(--radius-panel); box-shadow: var(--shadow-ink-sm);
+  font-size: var(--text-secundario);
 }
-@media (prefers-reduced-motion: reduce) {
-  /* Se desvanece igual, pero de golpe: sin fundido. */
-  .lector-asa-texto { animation-timing-function: step-end; }
-}
+.lector-ayuda-avance[hidden] { display: none; }
 @media (max-height: 420px) {
   /* UATP-09 P1/QA: a poca altura se oculta solo la identidad; el zoom se conserva. */
   .lector-identidad { display: none; }

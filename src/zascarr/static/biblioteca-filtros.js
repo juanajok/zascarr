@@ -4,6 +4,13 @@
   if (!panel) return;
   const boton = panel.querySelector("summary");
   const escritorio = window.matchMedia("(min-width: 861px)");
+  const rejilla = document.getElementById("rejilla");
+  const esDeLaRejilla = (ctx) => {
+    if (!ctx) return false;
+    const destino = typeof ctx.target === "string" ? document.querySelector(ctx.target) : ctx.target;
+    return destino === rejilla;
+  };
+  let focoEnPanel = false;
 
   function colocar() {
     // El OOB de HTMX sustituye #filtros-campos: se reconsulta en cada llamada.
@@ -32,6 +39,20 @@
     if (evento.key !== "Escape" || !panel.open) return;
     panel.open = false;
     boton.focus();
+  });
+  // H-21: al aplicar, el panel deja de tapar los resultados. Si el foco estaba dentro,
+  // pasa a la rejilla; si estaba en la búsqueda, se conserva (la persona puede seguir afinando).
+  document.addEventListener("htmx:before:swap", (evento) => {
+    const ctx = evento.detail && evento.detail.ctx;
+    if (!esDeLaRejilla(ctx)) return;
+    focoEnPanel = panel.open && panel.contains(document.activeElement);
+  });
+  document.addEventListener("htmx:after:swap", (evento) => {
+    const ctx = evento.detail && evento.detail.ctx;
+    if (!esDeLaRejilla(ctx)) { focoEnPanel = false; return; }
+    if (panel.open) panel.open = false;
+    if (focoEnPanel && rejilla) rejilla.focus();
+    focoEnPanel = false;
   });
 })();
 

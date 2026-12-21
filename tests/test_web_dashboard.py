@@ -169,6 +169,19 @@ def test_continuar_leyendo_aparece_solo_si_hay_lectura_en_curso():
     assert f"/ui/series/{c.series_id}" in html
 
 
+def test_continuar_leyendo_con_archivo_claro_abre_el_lector():
+    """U27: si el número tiene un archivo por defecto, el botón no pasa por la ficha."""
+    archivo = str(uuid4())
+    c = ContinuarLeyendo(series_id=str(uuid4()), series_title="Thorgal",
+                         issue_id=str(uuid4()), issue_number="3",
+                         issue_title=None, current_page=5, page_count=20,
+                         archivo_id=archivo)
+    html = pagina(vista(registrados=1, continuar=c))
+    assert f'href="/ui/leer/{archivo}"' in html
+    assert f'href="/ui/series/{c.series_id}/numero/{c.issue_id}"' not in html
+    assert f'href="/ui/series/{c.series_id}"' in html
+
+
 def test_sin_lectura_en_curso_no_pinta_la_tarjeta():
     html = pagina(vista(registrados=1))
     assert "Continuar leyendo" not in html

@@ -181,6 +181,18 @@ def test_la_ficha_tiene_el_enlace_de_leer_sin_escribir():
     assert "Continuar (pág." in t
 
 
+def test_la_leyenda_de_archivos_anuncia_la_misma_accion_que_el_boton():
+    """U27: no se anuncia «Leer» si el botón real dice «Continuar (pág. N)»."""
+    from pathlib import Path
+    t = (Path(__file__).resolve().parents[1] / "src" / "zascarr" / "web"
+         / "templates" / "issue_detail.html").read_text(encoding="utf-8")
+    assert '{% set accion_lectura = "Continuar" if lector_pagina > 1 else "Leer" %}' in t
+    assert "El botón «{{ accion_lectura }}» abrirá" in t
+    assert "Ahora «{{ accion_lectura }}» abrirá" in t
+    assert "«{{ accion_lectura }}» abrirá {{ lector_archivo.nombre }}" in t
+    assert "El botón «Leer» abrirá" not in t
+
+
 def test_comicinfo_lee_manga():
     info = parse_comic_info(b'<ComicInfo><Manga>YesAndRightToLeft</Manga></ComicInfo>')
     assert info.manga == "YesAndRightToLeft"
@@ -872,11 +884,9 @@ class TestUatp03AsaYFoco:
         assert "body:has(.lector-escena) .skip" in css
         assert "[data-chrome=\"oculto\"] .lector-asa" in css
 
-    def test_el_asa_sale_del_centro_y_el_rotulo_se_recoge(self):
-        """Regresión 2026-11-23: el rótulo «Controles» dejaba una caja de 117×44 sobre la
-        viñeta, en el centro del borde. La lengüeta va a la esquina y el rótulo —etiqueta
-        aparte, sin cambiar el tamaño del botón— se recoge; el control de 44×44 sigue visible
-        y el rótulo vuelve al pasar el ratón o al enfocar."""
+    def test_el_asa_sale_del_centro_y_el_rotulo_no_caduca_por_tiempo(self):
+        """U27: «Controles» dejaba de verse a los 6 s aunque nadie hubiera interactuado. El
+        control de 44×44 sigue en la esquina y el rótulo no se oculta por tiempo."""
         from pathlib import Path
 
         css = Path("src/zascarr/static/web.css").read_text(encoding="utf-8")
@@ -889,13 +899,23 @@ class TestUatp03AsaYFoco:
         assert "position: absolute" in rotulo
         assert "right: calc(100% + 6px)" in rotulo
         assert "color-mix(in srgb, var(--paper) 75%, transparent)" in rotulo
-        assert "animation: lector-asa-rotulo 6s" in rotulo
-        assert "@keyframes lector-asa-rotulo" in css
-        assert ".lector-asa:hover .lector-asa-texto" in css
-        assert ".lector-asa:focus-visible .lector-asa-texto" in css
-        cierre = css.split("@keyframes lector-asa-rotulo {", 1)[1].split("@media", 1)[0]
-        assert "opacity: 0" in cierre and "visibility: hidden" in cierre
-        assert "animation-timing-function: step-end" in css
+        assert "animation" not in rotulo
+        assert "lector-asa-rotulo" not in css
+
+
+    def test_el_lector_tiene_la_pista_de_avance_tactil_sin_tapar_la_pagina(self):
+        from pathlib import Path
+
+        html = (Path(__file__).resolve().parents[1] / "src" / "zascarr" / "web"
+                / "templates" / "lector.html").read_text(encoding="utf-8")
+        css = (Path(__file__).resolve().parents[1] / "src" / "zascarr" / "static"
+               / "web.css").read_text(encoding="utf-8")
+        assert 'id="lector-ayuda-avance"' in html
+        assert "Toca los lados o desliza para pasar de página." in html
+        assert 'id="lector-ayuda-avance" hidden' in html
+        regla = css.split(".lector-ayuda-avance {", 1)[1].split("}", 1)[0]
+        assert "pointer-events: none" in regla
+        assert "position: absolute" in regla
 
     @pytest.mark.parametrize(("guardada", "esperada"), [
         (None, "1"), (2, "2"), (99, "3"), (0, "1"), (-5, "1"),

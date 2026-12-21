@@ -178,7 +178,7 @@ class TestCargarInicio:
 
 @pytest.mark.asyncio
 async def test_continuar_leyendo_usa_el_ultimo_numero_en_lectura():
-    progreso = SimpleNamespace(current_page=7)
+    progreso = SimpleNamespace(current_page=7, file_id="f1")
     issue = SimpleNamespace(id="i1", series_id="s1", issue_number="3",
                             title="El país Qâ", page_count=48)
     serie = SimpleNamespace(id="s1", title="Thorgal")
@@ -186,6 +186,33 @@ async def test_continuar_leyendo_usa_el_ultimo_numero_en_lectura():
     assert v is not None
     assert (v.series_title, v.issue_number, v.current_page, v.page_count) == (
         "Thorgal", "3", 7, 48)
+    assert v.archivo_id == "f1"
+
+
+@pytest.mark.asyncio
+async def test_continuar_leyendo_sin_file_id_usa_el_unico_archivo(monkeypatch):
+    progreso = SimpleNamespace(current_page=7, file_id=None)
+    issue = SimpleNamespace(id="i1", series_id="s1", issue_number="3",
+                            title="El país Qâ", page_count=48)
+    serie = SimpleNamespace(id="s1", title="Thorgal")
+    monkeypatch.setattr(inicio, "archivos_legibles",
+                        AsyncMock(return_value=[SimpleNamespace(id="f1")]))
+    monkeypatch.setattr(inicio, "preferido_guardado", lambda _issue: None)
+    v = await inicio.continuar_leyendo(FakeSession([_Fila(first=(progreso, issue, serie))]))
+    assert v is not None and v.archivo_id == "f1"
+
+
+@pytest.mark.asyncio
+async def test_continuar_leyendo_sin_file_id_ni_preferencia_es_ambiguo(monkeypatch):
+    progreso = SimpleNamespace(current_page=7, file_id=None)
+    issue = SimpleNamespace(id="i1", series_id="s1", issue_number="3",
+                            title="El país Qâ", page_count=48)
+    serie = SimpleNamespace(id="s1", title="Thorgal")
+    monkeypatch.setattr(inicio, "archivos_legibles",
+                        AsyncMock(return_value=[SimpleNamespace(id="f1"), SimpleNamespace(id="f2")]))
+    monkeypatch.setattr(inicio, "preferido_guardado", lambda _issue: None)
+    v = await inicio.continuar_leyendo(FakeSession([_Fila(first=(progreso, issue, serie))]))
+    assert v is not None and v.archivo_id is None
 
 
 class TestFuenteDeBusqueda:

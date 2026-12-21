@@ -36,6 +36,7 @@ from zascarr.models import (
     Series,
 )
 from zascarr.services.legal import is_acknowledged
+from zascarr.services.lector import archivos_legibles, preferido_guardado
 from zascarr.services.library_adopter import LibraryAdopter
 from zascarr.services.orchestrator import hay_fuente_de_busqueda
 from zascarr.services.primeros_pasos import (
@@ -101,6 +102,9 @@ class ContinuarLeyendo:
     issue_title: str | None
     current_page: int = 0
     page_count: int | None = None
+    #: Archivo que abrirá «Seguir con este número»; None si hay que pasar por la ficha
+    #: (varias ediciones sin preferencia ni progreso, o ninguna legible).
+    archivo_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -169,7 +173,12 @@ async def copias_descartadas(db: AsyncSession) -> int:
 
 
 async def continuar_leyendo(db: AsyncSession) -> ContinuarLeyendo | None:
-    """Una sola consulta: el número en «Leyendo» más reciente, con serie y número."""
+    """El número en «Leyendo» más reciente, con serie, número y archivo si es inequívoco.
+
+    La consulta principal es una; solo si el progreso no recuerda el archivo se mira qué
+    archivos legibles tiene el número. Varias ediciones sin preferencia ni progreso son
+    ambiguas: el Inicio no elige por la persona y deja el camino por la ficha del número.
+    """
     fila = (await db.execute(
         select(ReadingProgress, Issue, Series)
         .join(Issue, Issue.id == ReadingProgress.issue_id)
@@ -182,11 +191,21 @@ async def continuar_leyendo(db: AsyncSession) -> ContinuarLeyendo | None:
     if fila is None:
         return None
     progreso, issue, serie = fila
+    archivo_id = getattr(progreso, "file_id", None)
+    if not archivo_id:
+        legibles = await archivos_legibles(db, issue.id)
+        preferido = preferido_guardado(issue)
+        ids = {str(a.id) for a in legibles}
+        if preferido and str(preferido) in ids:
+            archivo_id = str(preferido)
+        elif len(legibles) == 1:
+            archivo_id = str(legibles[0].id)
     return ContinuarLeyendo(
         series_id=str(serie.id), series_title=serie.title,
         issue_id=str(issue.id), issue_number=issue.issue_number or "Sin número",
         issue_title=issue.title, current_page=int(progreso.current_page or 0),
-        page_count=issue.page_count)
+        page_count=issue.page_count,
+        archivo_id=str(archivo_id) if archivo_id else None)
 
 
 async def _copias_registradas() -> bool:
