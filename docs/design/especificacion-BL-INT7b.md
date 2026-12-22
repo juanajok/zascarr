@@ -307,7 +307,7 @@ fragmento)` con `sentido` ∈ {`a_favor`, `en_contra`}: por qué una lectura se 
 | 3 | **Conservación de alternativas:** los descartes mantienen evidencia y motivo | cada lectura `descartada` conserva su `Evidencia` y su `motivo` del vocabulario cerrado | C7b-64 `test_descartes_conservan_evidencia_y_motivo` |
 | 4 | **Determinismo:** el orden accidental de registro de reglas nunca decide | permutar el orden de **registro de las reglas** da la misma resolución; y, **metamórfica:** permutar el orden de **entrada de los candidatos** da resolución idéntica | C7b-65 `test_orden_de_registro_de_reglas_no_decide`; C7b-66 `test_metamorfica_permutar_candidatos_resolucion_identica` |
 | 5 | **Sin puntuaciones arbitrarias:** precedencias semánticas explícitas y **abstención** ante conflictos irresolubles | no hay campo ni cálculo numérico de confianza; las precedencias son una tabla nombrada (firme > función estructural > desempate aprobado); un conflicto sin regla → `indeterminada` | C7b-67 `test_sin_puntuaciones_precedencias_explicitas_y_abstencion` |
-| 6 | **Implementación mínima:** sin framework genérico de reglas ni reproducción de Rebulk | sin dependencia nueva (`pyproject.toml` intacto); sin importar `rebulk`/`guessit`; sin clase de motor genérico (solo la tabla de reglas y una función que la aplica); tamaño provisional ≤ 400 líneas | C7b-68 `test_implementacion_minima_sin_framework_ni_dependencia_nueva` |
+| 6 | **Implementación mínima:** sin framework genérico de reglas ni reproducción de Rebulk | sin dependencia nueva (`pyproject.toml` intacto); sin importar `rebulk`/`guessit`; sin clase de motor genérico (solo la tabla de reglas y una función que la aplica); tamaño provisional ≤ **600** líneas (PO, 2026-12-22; antes 400, estimación anterior a las ampliaciones del contrato). Si vuelve a crecer, estudiar extraer la resolución de carpetas y el adaptador E4 | C7b-68 `test_implementacion_minima_sin_framework_ni_dependencia_nueva` |
 
 ### 5.0 bis Independencia de evidencias (PO, 2026-12-17; definición de «mismo fragmento» aprobada)
 
@@ -425,6 +425,7 @@ y **sin contenido** hasta §13.
 | `RS-C1` | coincidencia con el parser actual | `Zorvak #34` | `unica`; **una** evidencia textual con ambas fuentes; no se suma ni se trata como acreditación (condición 1 de Q-12) |
 | `RS-V1` | descarte por forma recuperable | `Zorvak.02` | lectura `descartada` revisable; la cifra del parser compite como alternativa `cifra_revisable`; **no** principal (condición 2) |
 | `RS-TOMO` | «Tomo N» (enmienda M) | `Zorvak Tomo 3`; `Zorvak Tomo 3 de 5` | función candidata propia `tomo`; `posibles` = {publicación numerada, recopilatorio, volumen}; **no** es `numero_editorial` ni `volumen` por sí sola. **Precedencia:** `RS-TOMO` **prevalece sobre** la interpretación genérica de «N de M» sin marcador (`RS-F2a…g`): con `Tomo 3 de 5` **no** se aplica `RS-F2a` (no hay «número candidato 3 + total 5») sino «Tomo candidato 3 de un total declarado de 5» |
+| `RS-ANIO-N` | una cifra suelta pegada a un año del título no se elige si el parser vigente no la lee como número (PO, 2026-12-22; §12.8) | `061.- Zorvak_2001_07(Quendel)` | `indeterminada`; `candidato` 07 sin atribuir en `alternativas`; año descartado; `numero_o_posicion`, `sin_numero` |
 | `RS-D*` | desempates (posición vs editorial, 7a vs parser) | — | **reservadas; PENDIENTE DE MEDICIÓN** |
 
 ### 6.1 «N de M» (PO, 2026-12-15): reglas por marcador y expresiones competidoras
@@ -543,7 +544,22 @@ arco tras su título) lo aceptó así. Ejemplos **siempre sintéticos**; nada de
 3. al menos **3 valores consecutivos** entre ellos;
 4. **título de serie normalizado común**;
 5. **evidencia de una segunda estructura independiente**: numeración interna que **se reinicia al cambiar de arco**, **subtítulos diferentes** o **respaldo bibliográfico**;
-6. **ausencia de marcadores contradictorios**.
+6. **ausencia de marcadores contradictorios** (enmienda siguiente).
+
+**Enmienda a la condición 6 (PO, 2026-12-22).** La primera implementación bloqueaba toda la colección si **cualquier** hermano llevaba «Tomo»,
+volumen, parte o rango; en una colección real, dos archivos «Tomo NN» que solo repetían un tomo impedían 21 preferencias. Ahora:
+
+| Situación | Tratamiento |
+|---|---|
+| **Marcador contradictorio en el propio archivo** (tomo, volumen, parte, rango o `#` con otro número que N) | ese archivo no se prefiere **ni cuenta** para el patrón; los demás no cambian |
+| **Marcador compatible en otro archivo** | neutral: ni bloquea ni suma. Lo son un tomo o volumen que no choca, una parte y **un** rango aislado |
+| **Un solo N en conflicto** | se abstienen los archivos de ese N y no cuentan; el resto se prefiere si por sí mismo cumple las condiciones |
+| **Dos o más N en conflicto** | hay dos sistemas que no se pueden separar: se abstiene **todo el grupo** |
+
+Un N está **en conflicto** si: (a) otro archivo declara tomo o volumen N con **otro subtítulo**; (b) otro archivo declara, con el **mismo**
+subtítulo, un tomo que coincide con el orden interno y no con ningún N de ese arco; (c) otro archivo escribe `#N`; (d) dos archivos dan a N
+subtítulos distintos; o (e) **dos o más** rangos distintos abarcan N de la colección. Sin subtítulo no hay conflicto en (a) ni en (b). El corte
+«uno / dos o más» es **provisional** (PM-11), como los umbrales 1–3, que no cambian.
 
 Las copias no refuerzan la evidencia (I-8); la ausencia de catálogo es neutral; E4 recibe `DESCONOCIDA` en **todas** las hipótesis contextuales (D-7). Sin las condiciones → `indeterminada` con las alternativas conservadas.
 Sin excepciones por título concreto (§6.3): la regla ve solo la **forma**.
@@ -914,7 +930,14 @@ Las pruebas `C7b-10` (H-01), `C7b-50` (H-02), `C7b-51` (H-03) y `C7b-52` (H-04) 
 | C7b-127 | `test_col_una_observacion_contextual_no_se_cuenta_dos_veces_via_tit1_y_col1` | una única observación no suma en `RS-TIT1` y `RS-COL1` (I-8, C7b-82…84) | — |
 | C7b-128 | `test_col_dos_colecciones_mezcladas_en_una_carpeta_no_se_refuerzan` | los grupos comparables no se mezclan (título normalizado distinto) | — |
 | C7b-129 | `test_col_carpeta_de_recopilatorios_con_rangos_sucesivos_conserva_los_intervalos` | rangos sucesivos (`01-04`, `05-08`…) no se convierten en título ni en tomo | — |
-| C7b-130 | `test_col1_condiciones_provisionales_una_prueba_por_umbral` | con 3 archivos, 3 valores, sin 3 consecutivos, título no común, sin segunda estructura o con marcador contradictorio → solo candidato (parametrizada, 6 casos) | `Zorvak 17…22` |
+| C7b-130 | `test_col1_condiciones_provisionales_una_prueba_por_umbral` | con 3 archivos, 3 valores, sin 3 consecutivos, título no común, sin segunda estructura o con dos marcadores contradictorios → solo candidato (parametrizada, 6 casos; el sexto, enmendado: antes bastaba un «Tomo 23») | `Zorvak 17…22` |
+| C7b-134 | `test_col1_hermano_con_tomo_compatible_no_cambia_las_preferencias` | añadir un «Tomo» compatible deja idénticas las resoluciones de los demás | `Zorvak Tomo 8`, `Zorvak Tomo 18 - El Reino Perdido` |
+| C7b-135 | `test_col1_recopilatorio_aislado_no_invalida_la_coleccion` | ídem con un rango, un volumen o una parte | `Zorvak 17-20`, `Zorvak Vol 2` |
+| C7b-136 | `test_col1_marcador_contradictorio_propio_solo_protege_ese_archivo` | el archivo se abstiene; los demás no cambian; no cuenta para los umbrales | `Zorvak 23 - El Reino Perdido 07 (Tomo 5)` |
+| C7b-137 | `test_col1_un_solo_numero_en_conflicto_se_protege_sin_bloquear_el_resto` | condiciones (a)–(d), un N cada vez | `Zorvak Tomo 18 - La Torre Hueca`, `Zorvak #18` |
+| C7b-138 | `test_col1_dos_sistemas_incompatibles_impiden_la_preferencia` | (a)–(e) con dos o más N: abstención de todo el grupo | `Zorvak #17`, `Zorvak #18` |
+| C7b-139 | `test_col1_orden_y_duplicados_no_cambian_el_resultado_con_hermanos_marcados` | permutar o duplicar no cambia nada | — |
+| C7b-140 | `test_col1_lo_protegido_no_completa_los_umbrales` | si sin lo protegido quedan < 4 valores, nadie se prefiere | `Zorvak 17…20` |
 
 **Trazabilidad** (criterio → prueba → ejemplo sintético):
 
@@ -927,6 +950,7 @@ Las pruebas `C7b-10` (H-01), `C7b-50` (H-02), `C7b-51` (H-03) y `C7b-52` (H-04) 
 | Q-15b: condiciones para preferir `RS-COL1`; independencia frente a `RS-TOMO` | C7b-123, C7b-124, C7b-127, C7b-130 | B, C |
 | Q-15c: patrón «99» frente a colección | C7b-119, C7b-122, C7b-123, C7b-124, C7b-125 | A, B, C, D |
 | Robustez (mezcla, recopilatorios) | C7b-128, C7b-129 | — |
+| Condición 6 enmendada: contradicción propia, compatible o de sistemas | C7b-130, C7b-134…140 | — |
 
 ### 12.6 Integración de edición original y contenidos recopilados (adjudicación 84/85)
 
@@ -943,6 +967,55 @@ Los casos reales 84 y 85 de la hoja privada son el origen de estas pruebas; los 
 sintéticos y conservan la estructura (`ZVv2`/`#1-12 USA`, `#1-5 USA`).
 
 C7b-133 comprueba además el encaje de §6.5: marcador en otro grupo sin efecto, `v2` recuperado solo como hipótesis e hipótesis del parser con el `ambito` heredado.
+
+### 12.7 Precisiones para poder probar 7b-1 (2026-12-22; coordinación, a revisar por el PO en la PR de implementación)
+
+Al escribir las pruebas, estos puntos admitían más de una lectura. Se fija la más prudente; ninguno cambia un resultado aprobado.
+
+| # | Punto | Se fija |
+|---|---|---|
+| 1 | `Zorvak 99 - 100` (§6.3) y `Zorvak 164 - 169` (C7b-10) tienen la misma forma | la lectura «título + número» solo existe si la `serie` del parser termina en la primera cifra y su número es la segunda (evidencia 1). Si no, es solo rango. Sigue sin decidir por sí sola |
+| 2 | Función del **orden interno** (`RS-COL2`): no está en el vocabulario de §4.2 | `candidato` con `detalle.papel = "orden_interno"`; no se amplía el vocabulario |
+| 3 | `principal` cuando se prefiere `RS-COL1` | es la lectura `tomo` de la colección, con `ambito=publicacion`, en estado hipótesis. En ningún otro caso `principal` es un tomo |
+| 4 | I-2 y C7b-22 exigen `RS-D*` para `preferida`; `RS-TIT1` y `RS-COL1` la producen con umbrales aprobados | `resolver_numeracion` nunca da `preferida`; `resolver_carpeta` solo por esas dos reglas |
+| 5 | Evidencia 2 (catálogo) frente a «solo si todas» los umbrales (§6.3) | los umbrales definen el patrón de carpeta; un `titulo_catalogo` igual a «título + cifra» también basta si no hay evidencia fuerte en contra. Un título distinto es neutral |
+| 6 | Palabras sin cifra que observa 7a (`Annual`, `acumulado`…) | se conservan en `contexto`, campo nuevo de `NumeracionResuelta`; no son lecturas |
+| 7 | `base`, `sufijo` y `decimal` de 7a | viajan en `detalle.componentes` de la lectura de su número, con literal, posición, regla y estado |
+| 8 | Número de «N de M» | `literal` conserva la expresión entera; el ordinal va en `detalle.numero` y el total en `detalle.total_declarado` |
+| 9 | «Tomo N» sin otra lectura | incertidumbre `numero_o_volumen`: no se sabe si es publicación, recopilatorio o volumen |
+| 10 | Candidatos sin atribuir y ningún número editorial (`Zorvak 22.1`) | `sin_numero`, como en `RS-F4`; el candidato va a `alternativas` |
+| 11 | Clasificación de sombra (C7b-25, 26, 56, 60) | módulo aparte, `core/numeracion_sombra.py`: funciones puras, sin herramienta ni acceso a datos |
+| 12 | C7b-52 (H-04) | sigue sin equivalente fiel; la prueba solo fija que `12 - Zorvak 2` conserva la posición y no la promueve |
+| 13 | `RS-COL1`/`RS-COL2` cuando el parser y 7a coinciden en la última cifra | no se aplican: la clase A nunca queda indeterminada (S-6) |
+| 14 | Identificadores internos que faltaban en §6 | `RS-NUM` (número escrito sin más), `RS-P2` (aniversario, resolución, páginas, `X+66`), `RS-EDICION-V` (el `v2` de §6.5), `RS-TOMO-TOTAL` (el «N de M» de un tomo) y `RS-SIN` (lo que ninguna regla reconoce se conserva sin atribuir) |
+| 15 | Tamaño provisional del módulo (§5.0, condición 6: ≤ 400 líneas) | **≤ 600, aprobado por el PO (2026-12-22)** como límite provisional de revisión arquitectónica. Con §12.8 está en **600 justas**: lo siguiente que crezca exige separar antes la resolución por carpeta o el adaptador de E4 |
+| 16 | Anual con número propio marcado y otra cifra suelta detrás (`Zorvak Anual #19 Quendel 5`), hallado al medir la muestra | `indeterminada` con ambos: si el parser da el número propio y el «número de serie» es solo una cifra suelta sin `#`, `RS-R5a` no basta para elegirla |
+
+### 12.8 `RS-ANIO-N`: cifra suelta pegada a un año del título (PO, 2026-12-22)
+
+**Problema.** En `061.- Zorvak_2001_07(Quendel)`, 7b-1 elegía `07` como resolución `unica`. El nombre no lo justifica: `2001_07` admite, al
+menos, título con año + número, título + fecha (año y mes) y título con año + posición dentro de un evento.
+
+**Condición** (las tres a la vez):
+
+1. la cifra es un número **suelto** de 7a (`D3-SUELTO`): sin `#` ni otro marcador;
+2. va **pegada** a un año del título (`anio-en-titulo`): entre ambos solo hay separadores, ninguna palabra ni paréntesis;
+3. el parser vigente **no** da esa cifra como número.
+
+**Efecto.** La cifra se conserva como `candidato` sin atribuir, no hay `principal`, la resolución es `indeterminada` y E4 la recibiría como
+`DESCONOCIDA`. El año sigue descartado y la posición `061`, conservada.
+
+**Límites.** La condición 3 es la guarda de S-6 (la clase A nunca queda indeterminada), **no una prueba** de que el número sea correcto: que el
+parser y 7a coincidan es una sola evidencia. Por eso `Zorvak 2001 07` sigue `unica`, como hasta ahora. Con palabras entre el año y la cifra
+(`Zorvak 2001 Quendel 07`) tampoco se aplica: no hay lectura de fecha ni caso medido.
+
+| Id | Prueba | Aserción | Ejemplo |
+|---|---|---|---|
+| C7b-141 | `test_anio_en_titulo_y_cifra_suelta_se_abstiene` | sin `principal`; 07 `candidato` en `alternativas`; año y posición no compiten; a E4, `DESCONOCIDA` | `061.- Zorvak_2001_07(Quendel)` |
+| C7b-142 | `test_anio_en_titulo_misma_forma_misma_abstencion` | no depende del separador, del prefijo, del año ni del tamaño de la cifra | `Zorvak_2001_07(Quendel)`, `Zorvak 2001 - 07` |
+| C7b-143 | `test_anio_en_titulo_no_penaliza_numeros_legitimos` | siguen `unica` con su número | `Zorvak 1976 02 [Quendel]`, `Zorvak (2001) 07`, `Zorvak - 01 - Editorial - 2021` |
+| C7b-144 | `test_anio_en_titulo_un_marcador_devuelve_el_numero` | metamórfica: añadir `#` o quitar el año basta para que vuelva a ser `unica` | `061.- Zorvak_2001_#07(Quendel)` |
+| C7b-145 | `test_anio_en_titulo_en_carpeta_tampoco_se_prefiere` | ni una serie de hermanos correlativos lo convierte en `preferida` | `…_2001_01` a `…_2001_06` |
 
 ## 13. PENDIENTE DE MEDICIÓN (no se cierra en esta PR)
 
@@ -1033,6 +1106,58 @@ Los 50 casos sin coincidencia de 7a.2 **no** los cubren solo `RS-COL1`/`RS-COL2`
 | | volumen | 2 |
 
 PM-10 y PM-11 siguen siendo umbrales **experimentales**: este cruce no los mide, porque 7b no está implementada.
+
+### 13.3 Medición de 7b-1 implementada (2026-12-22; en local, sobre la medición del 2026-12-21)
+
+Sin tocar la Pi, sin escrituras y sin abrir archivos. Los mismos 97 archivos para el resolutor y para el parser vigente. **Los dictámenes
+técnicos y las adjudicaciones del PO van por separado**: los técnicos no son verdad humana.
+
+| Resultado | PO (28): 7b-1 | PO (28): vigente | Técnico (69): 7b-1 | Técnico (69): vigente |
+|---|---|---|---|---|
+| Selección coincidente con el dictamen | 26 | 23 | 7 | 31 |
+| Número conservado como alternativa, sin elegir | 0 | — | 34 | — |
+| Selección discrepante | 0 | 3 | 0 | 10 |
+| Abstención con candidato conocido (el número no aparece) | 0 | 0 | 1 (H-11) | 1 |
+| Sin número dictaminado y se abstiene | 2 | 2 | 27 | 6 |
+| Sin número dictaminado y aun así da uno | 0 | 0 | 0 | 21 |
+
+Sobre los 68 con número dictaminado: el parser vigente coincide en 54, discrepa en 13 y falta en 1; 7b-1 selecciona 33, no discrepa en ninguno,
+conserva 34 como alternativa y falta en 1. **Antes de la enmienda de `RS-COL1`** (§6.4) seleccionaba 12 y conservaba 55: los 21 de diferencia son
+una sola colección, bloqueada por dos hermanos con «Tomo». Ninguna otra resolución de la población cambió. Los 21 son de una única colección: la mejora no demuestra que la regla
+generalice.
+
+La muestra **no es ciega**: sirvió para escribir las reglas, y tanto la única selección discrepante (§12.7, punto 16) como el bloqueo se corrigieron
+tras verla. Estas cifras no acreditan precisión real.
+
+**Las 34 alternativas pendientes, por causa** (ninguna se resuelve sin regla y aprobación): 11 en que 7a descarta por forma la cifra que da el
+parser; 8 anuales y especiales (número propio o de serie); 6 en que el número es la cifra inicial, posible posición; 3 volúmenes; 3 con cifra
+inicial del número y orden interno al final, con prefijo de posición; y 3 de una saga con dos numeraciones de colección.
+
+**Población completa (6182):** `unica` 5066 (81,9 %), `preferida` 48 (27 `RS-TIT1`, 21 `RS-COL1`), `indeterminada` 1068 (17,3 %); violaciones de
+R4: 0; números del parser perdidos: 0; clase A siempre `unica` (5050 de 5050). De 28 archivos con forma `RS-COL1`, 7 siguen indeterminados.
+Sobrecoste mediano ~0,1 ms por nombre en un PC de desarrollo (sin medir en la Pi). PM-11 **sigue abierta**: hay una sola colección real que la activa.
+`RS-ANIO-N` (§12.8) cambió **una** resolución de toda la población. Otros 10 archivos tienen un año del título pegado a una cifra suelta: en
+todos el parser vigente lee esa misma cifra y siguen `unica`.
+
+**Umbral de conflictos de `RS-COL1`: aceptado por el PO para el módulo experimental (2026-12-22), con PM-11 abierta.** Es conservador, pero
+discontinuo. Carpetas sintéticas con dos arcos y ningún, uno o dos `#N` contradictorios (archivos preferidos):
+
+| Archivos de la colección | Sin conflicto | Un conflicto | Dos conflictos |
+|---|---:|---:|---:|
+| 4 | 4 | 0 | 0 |
+| 8 | 8 | 7 | 0 |
+| 40 | 40 | 39 | 0 |
+
+Dos conflictos bloquean 38 archivos coherentes de 40. No se sustituye por un porcentaje hasta tener más colecciones independientes.
+
+**Las `unica` de clase E** (7b elige en contra del parser), revisadas una a una. En la primera medición eran **8**; tras §12.7 (punto 16), **7**;
+tras §12.8 **quedan 6**:
+
+| Forma (sintética) | Casos | Diagnóstico |
+|---|---|---|
+| `Zorvak - 01 - Editorial - 2021` | 6 (las que quedan) | el parser toma el año; el dictamen técnico coincide con 7b en el número, pero lo llama **tomo** y 7b `numero_editorial`: la función sigue sin acreditar |
+| `061.- Zorvak_2001_07(Quendel)` | 1 | descartar el año era correcto; **elegir `07` no estaba justificado**. **Corregida**: ahora se abstiene con 07 como candidato (§12.8) |
+| `Zorvak Anual #19 Quendel 5` | 1 | selección errónea, **ya corregida**: ahora se abstiene (§12.7, punto 16) |
 
 ## 14. Hallazgos de 7a (registrados como historia/hallazgo; **no se corrigen en esta PR**)
 
@@ -1140,7 +1265,7 @@ parten de la salida de 7a.1 ya con `tomo`:
 | Q-6 | **R8:** ¿se autoriza la fase S1 (Pi, solo lectura, agregados) tras el cierre de la segunda medición? | por tanda, como hasta ahora | sombra |
 | Q-7 | **Adjudicación** de la muestra: ¿humana, simulada con subagentes (deuda visible) o mixta? | mixta: subagentes para escala, humana para el 10 % | S-7 |
 | Q-8 | **`tomo_unico`** como alternativa sin atribuir para archivos sin número (idea de Kapowarr, convertida en hipótesis): ¿se admite? | Sí, como alternativa sin atribuir; **nunca** como `principal` | no |
-| Q-9 | **Orden de historias:** 7b-1 módulo puro y corpus → 7b-2 sombra S0/S1 → 7b-3 decisión de consumo (matcher/E4). ¿Conforme? | Sí | plan |
+| Q-9 | **Orden de historias:** 7b-1 módulo puro y corpus → sombra S0/S1 → decisión de consumo (matcher/E4); numeración vigente en §16. ¿Conforme? | Sí | plan |
 | Q-11 | **«Tomo»** (H-08) | **RESUELTA (PO): SÍ**, enmienda **M** (Anexo A); se implementa en **BL-INT7a.1**, que posee sus criterios (C-A1-39…43). **A5/C-52 se mantiene** (prefijo sin otro número = candidato sin atribuir) | — |
 | Q-13 | **Arquitectura y motor de resolución** (§0, §1.1) | **RESUELTA (PO, 2026-12-15):** arquitectura aprobada; se adapta el modelo de Rebulk y se construye el componente mínimo propio; sin dependencia nueva | — |
 | Q-12 | **Protecciones revisables** (§5.2 paso 2): ¿se acepta que `cifra-en-titulo` y similares sean hipótesis revisables y no veredictos? | **RESUELTA (PO, 2026-12-15): SÍ, con tres condiciones** (§5.2 paso 2) | — |
@@ -1154,16 +1279,17 @@ parten de la salida de 7a.1 ya con `tomo`:
 **Fases** (SDD + TDD; una PR por historia):
 
 1. **7b-0 (esta PR):** especificación en borrador. Diseño avanzable; **cierre retenido** (§13); arquitectura y componente de resolución **decididos** (§0, §1.1).
-2. **7b-1 (depende de BL-INT7a.1 solo para recuperar sin «revisables»):** `test:` en rojo (C7b-01…133) → `core/numeracion_resuelta.py` mínimo → `refactor:`. Sin conectar a nada.
+2. **7b-1 (depende de BL-INT7a.1 solo para recuperar sin «revisables»):** `test:` en rojo (C7b-01…145) → `core/numeracion_resuelta.py` mínimo → `refactor:`. Sin conectar a nada.
    **Condiciones (PO, 2026-12-22): implementación experimental.** Módulo puro, sin matcher, importador ni E4 y sin escrituras en la biblioteca. Se compara con
    el parser vigente sobre los mismos 97 archivos de la muestra y se cuentan **por separado** selección correcta, alternativa conservada, resolución
    incorrecta y abstención. Los dictámenes técnicos y las adjudicaciones humanas se informan en columnas distintas. La validación humana sigue siendo
    necesaria para decidir su paso a producción.
-3. **7b-2:** herramienta de **sombra** S0 (banco sintético) y, con autorización, S1 (agregados). Salida: informe con S-1…S-10.
-4. **7b-3:** decisión del PO sobre el consumo (matcher/E4) y su especificación.
+3. **7b-2 (PO, 2026-12-22):** recuperar las 11 alternativas que 7a descarta por forma; historia y especificación propias (BL-INT7b-2).
+4. **7b-3 (antes 7b-2):** herramienta de **sombra** S0 (banco sintético) y, con autorización, S1 (agregados). Salida: informe con S-1…S-10.
+5. **7b-4 (antes 7b-3):** decisión del PO sobre el consumo (matcher/E4) y su especificación.
 
 **Definición de hecho de 7b-0:** esta especificación fusionada tras revisión del PO **con** §13 resuelto por la segunda medición y las
-preguntas de §15 respondidas. **7b-1** estará hecha cuando C7b-01…133 estén en verde, el rojo previo acreditado en la PR, I-3 comprobada
+preguntas de §15 respondidas. **7b-1** estará hecha cuando C7b-01…145 estén en verde, el rojo previo acreditado en la PR, I-3 comprobada
 y `docs/BACKLOG.md` con la nota «cómo se cerró» (CLAUDE.md §9).
 
 ## 17. Riesgos y límites
