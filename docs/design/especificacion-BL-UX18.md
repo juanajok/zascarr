@@ -17,17 +17,20 @@ números que tienes/faltan», como si fuera el total. Una frase que parece contr
 **H5, la cabecera en el móvil** (medida en la Pi a 375 px, Batman Vol 1, 716 números):
 
 1. **Solape.** El botón «Continuar el #428» (326–370 px) pisa 6 px la línea «716 números en total» (empieza en 364).
-   Causa probable, **por verificar en el navegador antes de tocar el CSS**: `.series-leer` es un `<p>` con un botón en
-   línea de `min-height: 44px`; la línea del párrafo es más baja que el botón y este se sale por abajo.
-2. **Objetivos táctiles.** Los números del listado son chips de 29 px de alto (< 44 px, la regla del proyecto en
-   pantallas estrechas). El índice «Números · Sagas · Datos…» (`.ficha-nav .btn`) fija 40 px.
+   **Causa verificada en local a 375 px (2026-12-22):** el párrafo del botón mide bien (44 px, de 240 a 284), pero la
+   línea de totales es un `.subtitle`, cuya regla global lleva `margin-top: -6px` (pensada para pegarlo bajo un `h1`);
+   al ir tras el botón, empieza en 278 y lo pisa 6 px. (La hipótesis inicial, un párrafo más bajo que el botón, era
+   falsa.)
+2. **Objetivos táctiles.** Los números del listado son chips de 29–30 px de alto (< 44 px, la regla del proyecto en
+   pantallas estrechas; 30 px medidos en local). El índice «Números · Sagas · Datos…» **ya mide 44 px a 375 px**
+   (comprobado en local: otra regla lo sube en pantalla estrecha), así que no se toca.
 3. **Demasiado antes del índice.** Una acción principal, cuatro botones y dos desplegables preceden al índice.
 4. **Peso.** 10 777 px de página y 2 557 controles, casi todos chips de números: 407 «tienes» + 310 «faltan» + el resto.
 
 ## Alcance
 
 `series_detail.html` (títulos y desplegables de «Números de la serie», el `<p class="series-leer">`) y `web.css`
-(`.series-leer`, `.chip-enlace`, `.ficha-nav .btn`, reglas de pantalla estrecha). **Sin** URL nuevas ni cambiadas, sin
+(`.series-leer + .subtitle`, `.chip-enlace`, reglas de pantalla estrecha). **Sin** URL nuevas ni cambiadas, sin
 cambios en los contratos HTMX de las previas de número (`hx-get` de `numero_presente`), sin modelo ni migración, sin
 tocar la cabecera de escritorio.
 
@@ -51,10 +54,11 @@ tocar la cabecera de escritorio.
   «Publicaciones sin número» y «Tomos y especiales» ya dicen «más» y no cambian.
 - Cuando se pliega todo (R3), el desplegable lleva el total: «**Ver los 407 números que tienes**».
 
-## R2. El botón principal no se solapa (H5.1)
+## R2. La línea de totales no pisa el botón principal (H5.1)
 
-- `.series-leer` pasa a `display: flex` (el botón fija la altura de su fila); sin alturas fijas en el párrafo.
-- La causa se confirma primero en el navegador a 375 px; si es otra, se corrige esta sección antes de programar.
+- `.series-leer + .subtitle { margin-top: var(--space-2); }`: tras el botón principal, la línea de totales se separa en
+  vez de subir 6 px. La regla global `.subtitle` (`margin-top: -6px`) no cambia (la usan otras pantallas).
+- Sin `.series-leer` (no hay nada que leer) el margen es el de siempre.
 
 ## R3. «En tu biblioteca» plegado por defecto (decisión A)
 
@@ -67,7 +71,6 @@ tocar la cabecera de escritorio.
 
 - En `max-width: 640px` o `pointer: coarse`, `.chip-enlace` mide **al menos 44 × 44 px** (la zona pulsable, no el
   dibujo del chip) y el hueco entre chips no baja de 7 px.
-- En esas mismas condiciones, `.ficha-nav .btn` pasa de 40 a **44 px**.
 
 ## Pruebas (una por criterio, escritas antes que el código)
 
@@ -76,12 +79,11 @@ tocar la cabecera de escritorio.
 | R1: los encabezados llevan el total y coincide con la cabecera | `test_ux18_los_titulos_llevan_el_total_y_cuadran_con_la_cabecera` |
 | R1: los desplegables dicen «restantes» y su cifra es total − límite | `test_ux18_los_desplegables_dicen_restantes` |
 | R1: nunca «que tienes/que faltan» con la cifra de lo que queda | `test_ux18_ningun_desplegable_llama_total_a_lo_que_queda` |
-| R2: `.series-leer` es flex y no fija altura | `test_ux18_el_boton_principal_no_se_sale_de_su_parrafo` |
+| R2: la línea de totales que sigue al botón principal no sube sobre él | `test_ux18_los_totales_no_pisan_el_boton_principal` |
 | R3: con más de 30 números, «En tu biblioteca» va plegado y con el total | `test_ux18_en_tu_biblioteca_va_plegado_si_hay_mas_de_treinta` |
 | R3: con 30 o menos se enseña entero, sin desplegable | `test_ux18_con_treinta_o_menos_se_enseña_entero` |
 | R3: «Te faltan» sigue visible (30 primeros) | `test_ux18_te_faltan_sigue_a_la_vista` |
 | R4: chips de 44 px en estrecho/táctil y no en escritorio | `test_ux18_chips_de_numero_44px_solo_en_estrecho_o_tactil` |
-| R4: índice de la ficha a 44 px en estrecho/táctil | `test_ux18_el_indice_mide_44px_en_estrecho` |
 | Sin regresión: previa de número (`hx-get`) y chips «leído»/«leyendo» | `test_ux18_los_chips_conservan_la_previa_y_el_estado_de_lectura` |
 
 Pruebas existentes que **cambian** (se ajustan en el commit `test:`, con su motivo): `tests/test_web_series.py`
