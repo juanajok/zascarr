@@ -2577,6 +2577,9 @@ No añade alcance a BL-INT7 ni se programa nada con ella.
   nombres). Consume lo que observa 7a y la hipótesis del parser vigente, da `unica`, `preferida` (solo viendo la carpeta) o `indeterminada`, y
   conserva siempre las alternativas. **Módulo puro y experimental, sin conectar** al matcher, al importador ni a E4. En la muestra de 97 no
   discrepa de ningún dictamen, pero selecciona 33 de 68 frente a 54 del parser vigente (§13.3): todavía no lo sustituye. Decidir su uso exige validación humana.
+- **BL-INT7b-2 (números que 7a descarta por su forma, respaldados por la carpeta). En revisión (2026-12-22):**
+  `docs/design/especificacion-BL-INT7b-2.md`, `core/numeracion_carpeta.py` (`RS-D1`…`RS-D5`). Experimental y sin conectar. **Pendiente:**
+  validación humana ciega de 28 archivos (D-5); no se fusiona antes.
 
 ## Fuera de alcance (parking lot honesto)
 
