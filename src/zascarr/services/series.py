@@ -210,7 +210,7 @@ class SeriesService:
         )).scalar() or 0
 
         pagina = pagina_efectiva(page, total, page_size) if corregir_pagina else page
-        # BL-INF10: progreso de lectura sin una consulta por tarjeta. Dos subconsultas correladas
+        # BL-INF10: progreso de lectura sin una consulta por tarjeta. Tres subconsultas correladas
         # en la misma SELECT de la página; se guardan como atributos transitorios de la serie.
         leidos_lectura = (
             select(func.count(ReadingProgress.id))
@@ -223,6 +223,15 @@ class SeriesService:
         total_numeros = (
             select(func.count(Issue.id))
             .where(Issue.series_id == Series.id)
+            .correlate(Series)
+            .scalar_subquery()
+        )
+        # U27: una lectura en curso no es «0 % leído» sin más; la tarjeta la nombra.
+        en_curso_lectura = (
+            select(func.count(ReadingProgress.id))
+            .join(Issue, Issue.id == ReadingProgress.issue_id)
+            .where(Issue.series_id == Series.id,
+                   ReadingProgress.status == ReadingStatus.READING)
             .correlate(Series)
             .scalar_subquery()
         )
@@ -270,7 +279,8 @@ class SeriesService:
                        Series.id.asc())
         query = query.order_by(*ordenes)
         query = query.add_columns(leidos_lectura.label("lectura_leidos"),
-                                  total_numeros.label("lectura_total"))
+                                  total_numeros.label("lectura_total"),
+                                  en_curso_lectura.label("lectura_en_curso"))
         query = query.offset((pagina - 1) * page_size).limit(page_size)
         resultado = await self.db.execute(query)
         # Los dobles de prueba antiguos solo implementan `.scalars()`.
@@ -280,11 +290,13 @@ class SeriesService:
         for fila in filas:
             if isinstance(fila, Series):
                 # Dobles de prueba que devuelven la serie suelta: sin agregado.
-                serie, leidos_n, total_n = fila, 0, 0
+                serie, leidos_n, total_n, en_curso_n = fila, 0, 0, 0
             else:
                 serie, leidos_n, total_n = fila[0], fila[1], fila[2]
+                en_curso_n = fila[3] if len(fila) > 3 else 0
             serie.lectura_leidos = int(leidos_n or 0)
             serie.lectura_total = int(total_n or 0)
+            serie.lectura_en_curso = bool(en_curso_n)
             items.append(serie)
         return items, total, pagina
 

@@ -1163,6 +1163,64 @@ Las fichas §13 de U12, U14, U19 y U20 están en `docs/design/benchmark-U*.md`; 
 
 **Regla de la épica:** ninguna historia de la U cambia la lógica de negocio. Reutilizan los servicios existentes (`ReviewService`, `Orchestrator`, `RuntimeSettingsService`, `LibraryAudit`); si una necesita lógica nueva, se registra aparte.
 
+#### Ampliación de la Épica U: ronda masiva con subagentes (2026-12-19)
+
+**Origen:** 11 perfiles sintéticos × 5–6 tareas (62 recorridos) en un UX Lab aislado, con
+catálogo inventado y sin datos de la Pi. El informe completo, el método, las capturas mínimas y
+los descartes están en [auditoria-ux-masiva-2026-12-19](design/auditoria-ux-masiva-2026-12-19.md).
+**No es una prueba con personas** y no sustituye U10. La base es el árbol de trabajo `feat/bl-rd1`
+en `fa260894` con los cambios locales de tema y lector; no es `main` ni la instalación real.
+Las sesiones compartieron BD y varias leían a la vez: los cambios de progreso y las
+contradicciones de página que informaron se comprobaron aparte y no se cuentan (ver §3 del
+informe). Tampoco se cuentan como defectos del producto las direcciones del laboratorio ni una
+supuesta falta de confirmación que después resultó ser una vista previa.
+
+**Cómo se trabaja: SDD + TDD.** Cada tarjeta nace con su especificación en `docs/design/` con
+el contrato y una prueba prevista por criterio. Antes de programar se aprueba la spec; después
+se acredita el rojo por el motivo esperado, se implementa lo mínimo y se refactoriza en verde.
+Las pruebas de navegador de layout se ejecutan con el patrón de UX Lab; no añaden dependencias
+al runtime. Las tarjetas U22–U29 se implementaron en la corrección del 2026-12-20 y tienen
+pruebas en verde. Las medidas de layout de U22/U23 se verificaron en Chrome headless el
+2026-12-20; queda la revisión del PO.
+
+| ID | Historia | Aceptación | P | Est |
+|---|---|---|---|---|
+| U22 | Como coleccionista que abre una serie en el móvil, quiero que la acción de lectura y la lista de números no se pisen ni desborden, para leer la ficha sin perder texto ni mover la página de lado | A 320–390 px la acción de lectura no tapa el resumen y no hay scroll horizontal; los chips de número caben; sin cambios de textos, destinos ni datos ([especificación](design/especificacion-U22-ficha-serie-sin-solape.md)) | P1 | S |
+| U23 | Como coleccionista con la ventana baja o el zoom alto, quiero que el panel «Más» quepa y se pueda recorrer, para no tabular a enlaces que no veo | A 640×400 el panel queda dentro del área visible o tiene desplazamiento propio; todas las entradas son alcanzables y el foco no cae en un enlace fuera de pantalla; sin JS nuevo ([especificación](design/especificacion-U23-menu-mas-visible.md)) | P1 | S |
+| U24 | Como administrador, quiero que Estado distinga «no hay copias registradas» de «la última falló» y no me prometa copias que no constan, para saber si estoy protegido | `no_record` propio para copia y restauración; la UI dice «Sin copias registradas / sin comprobación» y no «falló»; el bloque no afirma que las copias nocturnas sigan funcionando; sin tocar scripts ni temporizadores ([especificación](design/especificacion-U24-copias-sin-registro.md)) | P1 | S |
+| U25 | Como coleccionista cauteloso, quiero que las acciones de archivo y deseo digan si abren una vista previa, qué efecto tienen y qué no hacen, para decidir con información | «Actualizar ComicInfo» pasa a «Revisar ComicInfo» y anuncia la vista previa; «Quitar» en Deseados confirma según el estado y no promete cancelar una descarga; una sola etiqueta de estado; sin cambios de escritura ([especificación](design/especificacion-U25-acciones-con-efecto.md)) | P2 | S |
+| U26 | Como coleccionista con pendientes sin sugerencia, quiero que la acción principal de Por revisar sirva para lo que hay, para no entrar en una vista vacía | Sin carpetas con contexto, el principal es «Ver los pendientes sueltos (N)»; el texto de entrada no promete confirmar un número que no existe; el filtro de sugerencia vacío muestra «0 de N» y «Quitar filtro» ([especificación](design/especificacion-U26-por-revisar-accion-principal.md)) | P2 | M |
+| U27 | Como lector, quiero continuar desde Inicio en el mismo punto, entender la acción de la ficha y descubrir cómo se pasa de página en el móvil, sin cifras ambiguas | «Seguir con este número» abre el lector si hay archivo por defecto; la leyenda usa la acción real; «Controles» y la pista táctil no se pierden; Biblioteca marca «En curso» y «X de Y terminados»; no se reordena el Inicio ([especificación](design/especificacion-U27-leer-y-continuar.md)) | P2 | M |
+| U28 | Como coleccionista, quiero entender si estoy registrando o actualizando la biblioteca, para no pulsar dos cosas que prometen lo mismo | La intro no presupone una biblioteca sin registrar; la acción de primer nivel que registra es «Actualizar la biblioteca» y la búsqueda manual queda como paso previo de solo lectura; actualización, disponibilidad y duplicados no se llaman igual; sin cambios en los servicios ([especificación](design/especificacion-U28-registrar-o-actualizar.md)) | P2 | M |
+| U29 | Como coleccionista, quiero leer un aviso legal terminado y sin jerga interna, para decidir con confianza | Sin marcadores `[tu-…]`, `ejemplo.com` ni nombres de tablas/columnas/marcas internas en el cuerpo; se conserva el marco legal y la aceptación; el hash versiona el cambio; revisión del PO/legal antes de fusionar ([especificación](design/especificacion-U29-aviso-legal.md)) | P2 | S |
+
+**Hallazgos que refuerzan historias ya abiertas (sin duplicar tarjeta):**
+
+| Hallazgo de la ronda | Historia | Qué incorporar a su aceptación |
+|---|---|---|
+| H-04: «Atención» mezcla VPN desconocida con fallos y no enlaza al detalle; tres «Detalle técnico» iguales | V9 | Cada elemento del resumen enlaza a su aviso; el detalle técnico lleva el nombre de la comprobación; «sin datos» y error no se presentan igual. |
+| H-14: no hay resumen de fuentes activas; activar Comic Vine exige dos tarjetas; cada tarjeta guarda por separado; índice de secciones de ~19 px | V10 | El objetivo «Portadas y datos» muestra cuántas fuentes están activas y qué clave/token falta; el guardado por tarjeta se hace explícito; el índice de secciones es operable en táctil. |
+| H-15: «se liberarían X bytes» cuando la cuarentena no se vacía; «misma obra» sin explicar; «solo mira» no acota que apartar mueve | V11 | Nombrar la diferencia entre apartar y vaciar la cuarentena; explicar mismo tebeo/misma obra; acotar «solo mira» a «Revisar mi biblioteca». |
+| H-17: «catálogo», «colección», «listas de lectura» para sagas, «revisar» para tres tareas, cola con cuatro sustantivos | U18 | Aplicar el glosario de CLAUDE.md §14 y cerrar los usos de «catálogo»/«colección»/«arco» en superficie. |
+| H-20/H-21: dos saltos a resultados, nombres accesibles largos con hasta cinco paradas, panel de filtros abierto tras aplicar | U11/U12 | Un solo salto a resultados; nombre accesible por título de serie; el panel de filtros se cierra o devuelve el foco a los resultados. |
+
+**Observaciones de prioridad baja sin tarjeta:** H-18 («Más» no se cierra al tocar fuera; el
+disparador no se expone como botón en el árbol), H-22 (rótulos de orden y coincidencia sin
+resaltar), H-23 (Listas pone los formularios antes de «Tus listas») y H-24 (Inicio no define el
+producto en una frase). Se retoman si se tocan esas pantallas; no se convierten en trabajo nuevo
+sin una decisión de producto. #1205 ya cubre que «Biblioteca» no esté en la barra inferior.
+H-19 (selector de tema sin la palabra «Tema») queda corregido en el árbol local de tema, fuera
+de esta serie de commits, porque era condición previa a fusionar esa rama.
+
+**Corrección de la ronda (2026-12-20).** U22–U29 implementadas con sus specs y pruebas. También
+se cerraron H-04 (resumen de Estado por categorías, enlaces a cada fila y «Detalle técnico» con
+el nombre de la comprobación), H-15 (apartar no libera el disco y no es «solo mirar»),
+H-20/H-21 (un salto, nombre accesible por título, cierre del panel y foco en resultados) y la
+parte de H-14 y H-17 que no exige rediseño (resumen de fuentes activas, credenciales que faltan,
+guardado por tarjeta explícito, objetivos táctiles del índice y cierre de «catálogo»/«arco» en
+superficie). Queda fuera de esta ronda H-18, H-22, H-23 y H-24, y la unificación de las dos
+tarjetas de activación y credencial de Comic Vine/Metron, que pertenece a V10.
+
 ### Épica V — "La UI nueva llega a casa" (migración a la maqueta)
 
 **Origen:** la maqueta `zascarr_maqueta_ui.html` (propuesta de UI del 2026-10-01, derivada de la revisión de UX que originó la Épica U). Esta épica es el **plan de migración** desde la UI actual (Jinja2 + HTMX + `web.css`) hasta esa propuesta, **sin big-bang**: cada historia es una PR que deja `main` desplegable y reversible.

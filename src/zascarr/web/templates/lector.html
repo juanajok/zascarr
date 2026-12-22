@@ -102,6 +102,7 @@
           aria-label="Mostrar los controles" aria-controls="lector-barra" hidden>
     {{ "chevron_down"|icono }}<span class="lector-asa-texto">Controles</span>
   </button>
+  <p class="lector-ayuda-avance" id="lector-ayuda-avance" hidden>Toca los lados o desliza para pasar de página.</p>
   <div class="lector-lienzo" id="lector-lienzo" tabindex="0" role="group" aria-label="Zona de lectura">
     <button type="button" class="lector-flecha lector-flecha-anterior" id="lector-anterior"
             aria-label="{{ etiqueta_avance if not avanza_derecha else 'Página anterior' }}"

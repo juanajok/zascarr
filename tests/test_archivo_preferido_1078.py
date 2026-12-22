@@ -177,3 +177,5 @@ async def test_un_solo_archivo_no_muestra_control(entorno):
     assert r.status_code == 200
     assert 'class="archivo-preferido"' not in r.text
     assert "«Leer» abrirá unico.cbz" in r.text
+    assert "Revisar ComicInfo" in r.text
+    assert "abre una vista previa; no se guarda nada hasta confirmar." in r.text

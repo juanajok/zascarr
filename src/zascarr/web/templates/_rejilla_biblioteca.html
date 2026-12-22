@@ -113,7 +113,8 @@
       <th scope="col">Título</th>
       <th scope="col">Año</th>
       <th scope="col">Tradición</th>
-      <th scope="col">Números</th>
+      <th scope="col">Números (fuente)</th>
+      <th scope="col">En tu biblioteca</th>
     </tr>
   </thead>
   <tbody>
@@ -138,7 +139,8 @@
       </td>
       <td data-label="Año">{% if series.start_year is not none %}{{ series.start_year }}{% else %}No consta{% endif %}</td>
       <td data-label="Tradición">{{ (series.tradition|tradicion) or "No consta" }}</td>
-      <td data-label="Números">{% if series.total_issues is not none %}{{ series.total_issues }}{% else %}No consta{% endif %}</td>
+      <td data-label="Números (fuente)">{% if series.total_issues is not none %}{{ series.total_issues }}{% else %}No consta{% endif %}</td>
+      <td data-label="En tu biblioteca">{% if series.lectura_total is defined and series.lectura_total is not none %}{{ series.lectura_total }}{% else %}No consta{% endif %}</td>
     </tr>
     {% endfor %}
   </tbody>
@@ -147,20 +149,21 @@
 <div class="library-grid library-grid-{{ densidad }}">
   {% for series in items %}
   <div class="library-card-wrap">
-  <a class="library-card" id="serie-{{ series.id }}" href="{{ url_serie(series.id) }}"{% if foco_objetivo and foco_objetivo == series.id|string %} autofocus{% endif %}>
+  <a class="library-card" id="serie-{{ series.id }}" href="{{ url_serie(series.id) }}" aria-label="{{ series.title }}"{% if foco_objetivo and foco_objetivo == series.id|string %} autofocus{% endif %}>
     {#- Carga diferida salvo las dos primeras filas (benchmark-calidad-front, hallazgo 6): una página de
         200 series pedía 200 portadas a la Pi de golpe. -#}
     {{ ui.portada(series.title, series.id, "/ui/series/%s/portada?v=2" % series.id, carga="lazy" if loop.index > 12 else none) }}
     {% set leidos = series.lectura_leidos|default(0, true) %}
     {% set total_lectura = series.lectura_total|default(0, true) %}
+    {% set en_curso = series.lectura_en_curso|default(false, true) %}
     {% if total_lectura %}
     {% set pct = (leidos * 100 / total_lectura)|round|int %}
     <div class="library-card-progreso">
       <div class="barra-lectura" role="progressbar" aria-valuemin="0" aria-valuemax="100"
-           aria-valuenow="{{ pct }}" aria-label="Leído: {{ pct }}% ({{ leidos }} de {{ total_lectura }} números)">
+           aria-valuenow="{{ pct }}" aria-label="Leído: {{ pct }}% ({{ leidos }} de {{ total_lectura }} números terminados)">
         <span class="barra-lectura-relleno" style="width: {{ pct }}%"></span>
       </div>
-      <p class="barra-lectura-texto">{{ pct }}% leído · {{ leidos }} de {{ total_lectura }}</p>
+      <p class="barra-lectura-texto">{% if en_curso %}En curso · {% endif %}{{ pct }}% leído · {{ leidos }} de {{ total_lectura }} terminados</p>
     </div>
     {% endif %}
     <div class="library-card-body">

@@ -3,7 +3,7 @@
 {% block content %}
 <p><a class="back-link" href="/ui/arcos">← Volver a sagas</a></p>
 <h1>Buscar sagas en fuentes</h1>
-<p class="subtitle">Busca un arco en DC Database y revisa qué números tienes antes de importarlo.</p>
+<p class="subtitle">Busca una saga en DC Database y revisa qué números tienes antes de importarla.</p>
 {% macro salidas() %}
 <p class="arcos-acciones-secundarias">Sin fuentes también puedes <a href="/ui/arcos/nueva">crear una saga a mano</a> o <a href="/ui/arcos/importar-guia">importar una guía</a>.</p>
 {% endmacro %}
@@ -15,7 +15,7 @@
 {% if estado == "espera" %}{{ ui.aviso("info", "DC Database pide espaciar las consultas. No se ha perdido nada: vuelve a buscar en unos segundos.", foco=true) }}
 {% elif estado == "fallo" %}{{ ui.aviso("warn", "DC Database no ha respondido bien. Prueba de nuevo; si sigue igual, puede ser un fallo de la fuente.", foco=true) }}{% endif %}
 <form method="get" action="/ui/arcos/buscar" class="arcos-buscar-form">
-  <label for="buscar-arco-q">Título del arco o de la serie</label>
+  <label for="buscar-arco-q">Título de la saga o de la serie</label>
   <input id="buscar-arco-q" type="search" name="q" value="{{ q }}" maxlength="200"
          placeholder="Por ejemplo: Batman: Year One" required>
   <button class="btn primary" type="submit">{% if estado in ("espera", "fallo") %}Volver a buscar{% else %}Buscar{% endif %}</button>

@@ -144,7 +144,7 @@ def test_biblioteca_busquedas_con_frase_y_sin_hueco(env):
 # ── R3. Listas y sagas ────────────────────────────────────────────────────────────────────
 def test_sagas_subtitulo_sin_la_palabra_lista():
     html = _pedir("/ui/arcos")
-    assert _subtitulo(html) == "La historia de un arco, en el orden en que ocurre; puede cruzar series."
+    assert _subtitulo(html) == "Sagas que cruzan series, en su orden de lectura."
     assert "Listas de lectura que cruzan series" not in html
     assert "lista" not in _subtitulo(html).lower()
 

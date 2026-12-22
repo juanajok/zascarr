@@ -132,7 +132,7 @@ class TestListaDeArchivos:
         t = (await get(f"/ui/series/{serie}")).text
         assert f'href="{ruta(serie, ids[F1])}"' in t and "Quizá no esté en el disco" in visible(t)
         p = await get(ruta(serie, ids[F1]))
-        assert "aún no está confirmado" in visible(p.text) and "última revisión de la biblioteca" in visible(p.text) and 'name="token"' in p.text
+        assert "aún no está confirmado" in visible(p.text) and "última comprobación de archivos" in visible(p.text) and 'name="token"' in p.text
 
     async def test_la_lista_no_hace_una_consulta_por_archivo(self, ent):
         pocos, _ = await vinculado(ent, *(f"Flash {i:02d} (1987).cbz" for i in range(1, 3)))

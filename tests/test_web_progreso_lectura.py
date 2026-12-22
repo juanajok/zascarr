@@ -29,3 +29,15 @@ def test_los_colores_usan_los_tokens_de_la_app():
     assert ".chip-falta" in CSS and "border-style: dashed" in CSS
     assert not re.search(r"\.issue-chip[\s.:{]", CSS)
     assert ".barra-lectura-relleno" in CSS and "background: var(--ok-solid)" in CSS
+
+
+def test_la_tarjeta_dice_terminados_y_marca_lectura_en_curso():
+    """U27: no se presenta «0% leído» si hay un número en estado Leyendo."""
+    assert "lectura_en_curso" in REJILLA
+    assert "En curso" in REJILLA
+    assert "terminados" in REJILLA
+
+
+def test_la_lista_dice_que_el_total_es_de_la_fuente():
+    """U27: «Números» en la tabla es el total de la fuente, no los presentes en disco."""
+    assert "Números (fuente)" in REJILLA

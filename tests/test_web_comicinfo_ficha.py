@@ -112,7 +112,7 @@ def test_resultado_guardado(monkeypatch):
     assert "Cuidado: este archivo parece compartido" not in r.text
 
 
-def test_ficha_de_serie_muestra_actualizar_comicinfo_en_cbz():
+def test_ficha_de_serie_muestra_revisar_comicinfo_en_cbz():
     from tests.test_web_series import (
         FakeExecResult,
         FakeSession,
@@ -132,7 +132,8 @@ def test_ficha_de_serie_muestra_actualizar_comicinfo_en_cbz():
                            FakeExecResult([archivo]), FakeExecResult([])], series=serie)
     with use_fake_session(session) as c:
         r = c.get(f"/ui/series/{serie.id}")
-    assert "Actualizar ComicInfo" in r.text
+    assert "Revisar ComicInfo" in r.text
+    assert "abre una vista previa; no se guarda nada hasta confirmar." in r.text
     assert f"/archivos/{archivo.id}/comicinfo" in r.text
 
 

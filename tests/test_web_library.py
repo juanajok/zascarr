@@ -98,7 +98,7 @@ class TestIndex:
             r = client.get("/ui/biblioteca")
         assert r.status_code == 200
         assert '<a class="skip" href="#rejilla">Saltar a los resultados</a>' in r.text
-        assert '<a class="enlace-resultados" href="#rejilla">Ir a los resultados</a>' in r.text
+        assert '<a class="enlace-resultados" href="#rejilla">Ir a los resultados</a>' not in r.text
         assert re.search(r'<div id="rejilla" tabindex="-1"\s+role="region"', r.text)
 
     def test_lista_lleva_chip_previa(self):
@@ -640,7 +640,7 @@ class TestVistaLista:
     def test_encabezados_y_estado_actual(self):
         r, _ = self._index(make_series("Batman"), params="?vista=lista")
         assert "<caption class=\"sr\">Series de la biblioteca</caption>" in r.text
-        for cabecera in ("Título", "Año", "Tradición", "Números"):
+        for cabecera in ("Título", "Año", "Tradición", "Números (fuente)", "En tu biblioteca"):
             assert f'<th scope="col">{cabecera}</th>' in r.text
         assert 'id="control-vista" class="barra-vista barra-vista-grupo" role="group"' in r.text
         assert '<span class="barra-vista-texto">Tarjetas</span>' in r.text
@@ -654,9 +654,22 @@ class TestVistaLista:
         series.start_year = None
         series.total_issues = None
         r, _ = self._index(series, params="?vista=lista")
-        assert '<td data-label="Números">No consta</td>' in r.text
+        assert '<td data-label="Números (fuente)">No consta</td>' in r.text
         assert '<td data-label="Año">No consta</td>' in r.text
-        assert ">0</td>" not in r.text
+        assert '<td data-label="Números (fuente)">0</td>' not in r.text
+
+    def test_lista_separa_el_total_de_la_fuente_del_que_hay_en_la_biblioteca(self):
+        series = make_series("Thorgal")
+        series.total_issues = 3
+        session = FakeSession([
+            FakeExecResult([]),          # editoriales
+            FakeExecResult(1),           # total
+            FakeExecResult([(series, 0, 2, 1)]),   # fila agregada: leídos, en biblioteca, en curso
+        ])
+        with use_fake_session(session) as client:
+            r = client.get("/ui/biblioteca?vista=lista")
+        assert '<td data-label="Números (fuente)">3</td>' in r.text
+        assert '<td data-label="En tu biblioteca">2</td>' in r.text
 
     def test_misma_serie_y_misma_pagina_al_cambiar_de_vista(self):
         series = make_series("Batman")
@@ -803,6 +816,16 @@ def test_endpoint_previa_generica_200_404_y_fallback(monkeypatch):
             assert r.headers["cache-control"] == "no-store"
         r404 = client.get(f"/ui/series/{uuid4()}/previa")
         assert r404.status_code == 404
+
+
+def test_la_tarjeta_se_anuncia_solo_por_el_titulo():
+    """H-20: el enlace de la tarjeta no suma portada, progreso y metadatos a su nombre."""
+    serie = make_series("Thorgal")
+    session = FakeSession([FakeExecResult([]), FakeExecResult(1), FakeExecResult([serie])])
+    with use_fake_session(session) as client:
+        r = client.get("/ui/biblioteca")
+    tarjeta = re.search(r'<a class="library-card"[^>]*>', r.text).group(0)
+    assert 'aria-label="Thorgal"' in tarjeta
 
 
 def test_tarjeta_tebeo_etiqueta_y_sin_valor_interno():

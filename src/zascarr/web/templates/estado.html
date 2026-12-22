@@ -151,7 +151,7 @@
   <h2 id="disponibilidad-titulo" class="seccion">Tu biblioteca en disco</h2>
   {% if disponibilidad_error %}
     {% call ui.aviso("warn") %}
-      <strong>No se ha podido leer el resultado de la última revisión de la biblioteca.</strong>
+      <strong>No se ha podido leer el resultado de la última comprobación de archivos.</strong>
       Esto no significa que todo esté disponible: solo que ZascArr no ha conseguido consultar sus datos.
     {% endcall %}
   {% else %}
@@ -210,8 +210,8 @@
     transmission: { ok: "Conectado",  unreachable: "No responde", disabled: "Desactivado" },
     amule:        { ok: "Conectado",  unreachable: "No responde", disabled: "Desactivado" },
     vpn:          { ok: "Activa", warning: "No protege", unknown: "Sin datos" },
-    backup:       { ok: "Copia reciente verificada", warning: "Copia atrasada o incompleta", error: "La última copia falló" },
-    restore:      { ok: "Comprobación de restauración reciente verificada", warning: "Comprobación de restauración atrasada o con aviso", error: "La última comprobación de restauración falló" },
+    backup:       { ok: "Copia reciente verificada", warning: "Copia atrasada o incompleta", error: "La última copia falló", no_record: "Sin copias registradas" },
+    restore:      { ok: "Comprobación de restauración reciente verificada", warning: "Comprobación de restauración atrasada o con aviso", error: "La última comprobación de restauración falló", no_record: "Sin comprobación de restauración" },
     disk:         { ok: "Espacio suficiente", warning: "Queda poco espacio", error: "Sin espacio suficiente", disabled: "Sin dato" },
   };
 
@@ -223,8 +223,8 @@
       schema_incompatible: "A la base de datos le faltan partes, seguramente por una copia de seguridad restaurada a medias. Vuelve a restaurarla o a actualizar.",
     },
     restore: {
-      warning: "La comprobación de restauración tiene un problema: revisa el aviso técnico.",
-      error: "La comprobación de restauración tiene un problema: revisa el aviso técnico.",
+      warning: "La comprobación de restauración tiene un problema: revisa el aviso de restauración.",
+      error: "La comprobación de restauración tiene un problema: revisa el aviso de restauración.",
     },
     disk: {
       warning: "Libera espacio o mueve la biblioteca a otro disco antes de que se llene. ZascArr no ha borrado nada.",
@@ -242,8 +242,16 @@
   function warningText(key, checks, raw) {
     if (key === "vpn") return VPN_TEXT[checks.vpn] || raw;
     if (key === "database") return "La base de datos tiene un problema: mira qué hacer en su fila, «Base de datos».";
-    if (key === "backup") return "La copia de seguridad tiene un problema: revisa el aviso técnico y el disco de respaldo.";
-    if (key === "restore") return "La restauración de la copia tiene un problema: revisa el aviso técnico.";
+    if (key === "backup") {
+      if (checks.backup === "no_record")
+        return "Todavía no hay copias registradas: la copia nocturna no está instalada o no se ha ejecutado.";
+      return "La copia de seguridad tiene un problema: revisa el aviso de copias y el disco de respaldo.";
+    }
+    if (key === "restore") {
+      if (checks.restore === "no_record")
+        return "Todavía no se ha comprobado una restauración; la comprobación periódica no está instalada o no se ha ejecutado.";
+      return "La restauración de la copia tiene un problema: revisa el aviso de restauración.";
+    }
     if (key === "disk") return "El disco de datos tiene poco espacio: libera espacio o mueve la biblioteca a otro disco. ZascArr no ha borrado nada.";
     return raw;
   }
@@ -252,6 +260,8 @@
     ok: "ok", error: "bad", unreachable: "bad",
     migration_required: "bad", schema_incompatible: "bad",
     warning: "warn", unknown: "warn",
+    // U24: ausencia de registro es un paso de puesta en marcha, no un error de la copia.
+    no_record: "warn",
     // Apagado en Ajustes: gris y fuera del resumen; no es un fallo.
     disabled: "neutral",
   };
@@ -278,16 +288,23 @@
     const checksEl = document.getElementById("checks");
     checksEl.innerHTML = "";
     const checks = (data && data.checks) || {};
-    const detailParts = [];
+    // H-04: el resumen separa fallos, avisos y ausencia de dato; cada uno enlaza a su fila.
+    const detailGroups = { bad: [], warn: [], missing: [] };
 
     for (const key of Object.keys(CHECK_LABELS)) {
       const raw = checks[key];
       const level = CHECK_LEVEL[raw] || "neutral";
       const text = (CHECK_TEXT[key] && CHECK_TEXT[key][raw]) || "Sin datos";
       const action = (CHECK_ACTION[key] && CHECK_ACTION[key][raw]) || "";
-      if (level === "warn" || level === "bad") detailParts.push(CHECK_LABELS[key]);
+      if (level === "bad") {
+        detailGroups.bad.push({ key, label: CHECK_LABELS[key] });
+      } else if (level === "warn") {
+        (raw === "unknown" || raw === "no_record" ? detailGroups.missing : detailGroups.warn)
+          .push({ key, label: CHECK_LABELS[key] });
+      }
 
       const row = document.createElement("div");
+      row.id = "check-" + key;
       row.className = "estado-check-row";
       row.innerHTML =
         '<div class="estado-dot estado-dot-sm estado-' + level + '"></div>' +
@@ -297,8 +314,16 @@
       checksEl.appendChild(row);
     }
 
-    document.getElementById("summary-detail").textContent =
-      meta.level === "ok" ? "" : detailParts.join(", ");
+    const enlace = (item) => '<a href="#check-' + item.key + '">' + item.label + "</a>";
+    const grupo = (nombre, items) => items.length
+      ? "<span><strong>" + nombre + ":</strong> " + items.map(enlace).join(", ") + "</span>" : "";
+    const resumen = [
+      grupo("Errores", detailGroups.bad),
+      grupo("Avisos", detailGroups.warn),
+      grupo("Sin datos", detailGroups.missing),
+    ].filter(Boolean).join(" · ");
+    document.getElementById("summary-detail").innerHTML =
+      meta.level === "ok" ? "" : resumen;
 
     const warnings = (data && data.warnings) || {};
     const warningKeys = Object.keys(warnings);
@@ -314,7 +339,7 @@
           // textContent, nunca innerHTML: el detalle puede llevar rutas o mensajes de error.
           const det = document.createElement("details");
           const sum = document.createElement("summary");
-          sum.textContent = "Detalle técnico";
+          sum.textContent = "Detalle técnico: " + (CHECK_LABELS[key] || key);
           const pre = document.createElement("div");
           pre.className = "estado-detalle";
           pre.textContent = raw;

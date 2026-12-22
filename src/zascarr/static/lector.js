@@ -93,6 +93,7 @@
   const menu = document.getElementById("lector-menu");
   const barra = document.getElementById("lector-barra");
   const asa = document.getElementById("lector-asa");
+  const ayudaAvance = document.getElementById("lector-ayuda-avance");
   const resultado = document.getElementById("lector-resultado");
   const fin = document.getElementById("fin");
   const accionesFin = document.getElementById("fin-acciones");
@@ -555,6 +556,30 @@
       if (raiz.dataset.chrome !== "oculto" || finAbierto) return;
       revelarYEnfocarPrimero();
     });
+  }
+  // U27: en táctil, la primera apertura de la sesión explica el gesto que no tiene flechas
+  // visibles. No se repite en esa sesión del navegador y no intercepta el toque.
+  if (ayudaAvance) {
+    let tactil = false;
+    try {
+      tactil = typeof window.matchMedia === "function"
+        && window.matchMedia("(pointer: coarse)").matches;
+    } catch (_) { /* sin matchMedia no se muestra */ }
+    let visto = false;
+    try {
+      visto = !!(window.sessionStorage
+        && window.sessionStorage.getItem("zascarr.lector.avance.visto") === "1");
+    } catch (_) { /* sin almacenamiento: se muestra en cada carga */ }
+    if (tactil && !visto) {
+      ayudaAvance.hidden = false;
+      try { window.sessionStorage.setItem("zascarr.lector.avance.visto", "1"); } catch (_) {}
+      const quitarAyuda = () => { ayudaAvance.hidden = true; };
+      raiz.addEventListener("pointerdown", quitarAyuda, { once: true });
+      raiz.addEventListener("touchstart", quitarAyuda, { once: true });
+      document.addEventListener("keydown", quitarAyuda, { once: true });
+    } else {
+      ayudaAvance.hidden = true;
+    }
   }
   const cambiarModo = (nuevo) => {
     if (nuevo !== "ancho" && nuevo !== "pantalla" && nuevo !== "doble") return;

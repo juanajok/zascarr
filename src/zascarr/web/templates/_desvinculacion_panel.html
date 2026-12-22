@@ -62,7 +62,7 @@
 
     {% else %}
     {% if p.aviso_procedencia %}{{ ui.aviso("info", p.aviso_procedencia) }}{% endif %}
-    {% if p.archivo.falta_en_disco %}{{ ui.aviso("amber", "Puede que este archivo ya no esté en el disco: ZascArr no lo encontró en su última revisión de la biblioteca y aún no está confirmado. Puedes desvincularlo igualmente.") }}{% endif %}
+    {% if p.archivo.falta_en_disco %}{{ ui.aviso("amber", "Puede que este archivo ya no esté en el disco: ZascArr no lo encontró en su última comprobación de archivos y aún no está confirmado. Puedes desvincularlo igualmente.") }}{% endif %}
     <h3 class="titulo-frase">Qué pasará</h3>
     <ul class="desv-lista">
       <li>El archivo <strong>no se toca</strong>: no se mueve, no se renombra ni se borra.</li>
