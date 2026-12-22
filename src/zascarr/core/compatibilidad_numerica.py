@@ -36,6 +36,14 @@ class TipoEvidencia(StrEnum):
     DESCONOCIDA = "desconocida"
 
 
+class Sistema(StrEnum):
+    """Sistema de numeración (integración §13). Solo se comparan números del mismo sistema conocido."""
+    PORTADA = "portada"
+    ACUMULADA = "acumulada"
+    DE_ETAPA = "de_etapa"
+    DESCONOCIDO = "desconocido"
+
+
 class Compatibilidad(StrEnum):
     COMPATIBLE = "compatible"
     INCOMPATIBLE = "incompatible"
@@ -54,12 +62,14 @@ class Evidencia:
     maximo: str | None = None
     #: Los extremos están acreditados como límites editoriales; si no, son solo observados y no descartan.
     limites_editoriales: bool = False
+    sistema: Sistema = Sistema.DESCONOCIDO
 
 
 @dataclass(frozen=True)
 class NumeroDeArchivo:
     valor: str
     funcion: FuncionNumero
+    sistema: Sistema = Sistema.DESCONOCIDO
 
 
 @dataclass(frozen=True)
@@ -76,6 +86,7 @@ class Resultado:
 FUNDAMENTOS = frozenset({
     "presencia_en_lista", "enumeracion_exhaustiva", "limites_editoriales", "evidencias_contradictorias",
     "funcion_no_confirmada", "numero_no_canonico", "sin_evidencia_suficiente", "ambito_no_identificado",
+    "sistema_no_identificado",
 })
 
 _CANONICO = re.compile(r"[0-9]+")
@@ -95,6 +106,11 @@ def _canonico(valor: str | None) -> int | None:
     if not significativo or len(significativo) > _CIFRAS_MAXIMAS:
         return None
     return int(significativo)
+
+
+def _sistema(valor: object) -> Sistema:
+    """Cualquier valor que no sea un sistema válido (texto suelto, None…) es `desconocido`: ni error ni sistema conocido."""
+    return next((s for s in Sistema if isinstance(valor, str) and valor == s.value), Sistema.DESCONOCIDO)
 
 
 def _veredicto(n: int, e: Evidencia) -> tuple[Compatibilidad, str, bool] | None:
@@ -128,8 +144,9 @@ def _fuentes(grupo: Sequence[tuple[tuple[Compatibilidad, str, bool], Evidencia]]
     return tuple(sorted({e.fuente for _, e in grupo}))
 
 
-def comprobar(numero: str, funcion: FuncionNumero, evidencias: Sequence[Evidencia], *, ambito: str) -> Resultado:
-    """¿Es `numero` compatible con la numeración que acreditan `evidencias` para `ambito`?"""
+def comprobar(numero: str, funcion: FuncionNumero, evidencias: Sequence[Evidencia], *, ambito: str,
+              sistema: Sistema = Sistema.DESCONOCIDO) -> Resultado:
+    """¿Es `numero` compatible con la numeración que acreditan `evidencias` para `ambito` en su `sistema`?"""
     if funcion is not FuncionNumero.ENTREGA:
         return _indeterminada(numero, funcion, "funcion_no_confirmada")
     n = _canonico(numero)
@@ -137,10 +154,17 @@ def comprobar(numero: str, funcion: FuncionNumero, evidencias: Sequence[Evidenci
         return _indeterminada(numero, funcion, "numero_no_canonico")
     if not ambito.strip():
         return _indeterminada(numero, funcion, "ambito_no_identificado")
+    propio = _sistema(sistema)
+    if propio is Sistema.DESCONOCIDO:
+        return _indeterminada(numero, funcion, "sistema_no_identificado")
     propias = [e for e in evidencias if e.ambito == ambito]
     ajenas = len(evidencias) - len(propias)
     diag = (f"evidencia_de_otro_ambito:{ajenas}",) if ajenas else ()
-    vistos = [(v, e) for e in propias if (v := _veredicto(n, e)) is not None]
+    comparables = [e for e in propias if _sistema(e.sistema) is propio]
+    sin_sistema = [e for e in propias if _sistema(e.sistema) is Sistema.DESCONOCIDO]
+    if de_otro := len(propias) - len(comparables) - len(sin_sistema):
+        diag = (*diag, f"evidencia_de_otro_sistema:{de_otro}")
+    vistos = [(v, e) for e in comparables if (v := _veredicto(n, e)) is not None]
     en_contra = [x for x in vistos if x[0][0] is Compatibilidad.INCOMPATIBLE]
     a_favor = [x for x in vistos if x[0][0] is Compatibilidad.COMPATIBLE]
     if en_contra and a_favor:
@@ -148,7 +172,11 @@ def comprobar(numero: str, funcion: FuncionNumero, evidencias: Sequence[Evidenci
         return _indeterminada(numero, funcion, "evidencias_contradictorias", (*diag, pareja))
     grupo = en_contra or a_favor
     if not grupo:
-        return _indeterminada(numero, funcion, "sin_evidencia_suficiente", diag)
+        fundamento = "sistema_no_identificado" if sin_sistema and not comparables else "sin_evidencia_suficiente"
+        return _indeterminada(numero, funcion, fundamento, diag)
+    # Freno al descarte: una fuente sin sistema que sí contiene el número puede ser del mismo y desmentirlo.
+    if en_contra and any(_canonico(x) == n for e in sin_sistema for x in e.numeros):
+        return _indeterminada(numero, funcion, "sistema_no_identificado", diag)
     (compat, fundamento, cobertura), _ = min(grupo, key=lambda x: _PRECEDENCIA[x[0][1]])
     return Resultado(numero, funcion, compat, fundamento, cobertura, _fuentes(grupo), diag)
 
@@ -156,4 +184,4 @@ def comprobar(numero: str, funcion: FuncionNumero, evidencias: Sequence[Evidenci
 def comprobar_numeros(numeros: Sequence[NumeroDeArchivo], evidencias: Sequence[Evidencia], *,
                       ambito: str) -> tuple[Resultado, ...]:
     """Un resultado por número, en orden y cada uno por separado (la posición de lectura no afecta a la entrega)."""
-    return tuple(comprobar(x.valor, x.funcion, evidencias, ambito=ambito) for x in numeros)
+    return tuple(comprobar(x.valor, x.funcion, evidencias, ambito=ambito, sistema=x.sistema) for x in numeros)

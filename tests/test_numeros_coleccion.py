@@ -6,6 +6,7 @@ Todos los fixtures son SINTÉTICOS: nada de HTML de Tebeosfera en el repositorio
 from __future__ import annotations
 
 import ast
+import dataclasses
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,7 @@ import pytest
 from zascarr.core.compatibilidad_numerica import (
     Compatibilidad,
     FuncionNumero,
+    Sistema,
     TipoEvidencia,
     comprobar,
 )
@@ -151,8 +153,17 @@ def test_nunca_se_produce_exhaustividad():
 ])
 def test_coleccion_cerrada_con_32_registros_vista_por_el_comprobador(pedido, esperado):
     obs = analizar_numeros_coleccion(pagina([str(i) for i in range(1, 33)], numeracion="1 a 32"), SLUG)
-    r = comprobar(pedido, FuncionNumero.ENTREGA, [a_evidencia(obs, "tebeosfera", "teb:1")], ambito="teb:1")
+    ev = dataclasses.replace(a_evidencia(obs, "tebeosfera", "teb:1"), sistema=Sistema.PORTADA)      # integración §13.3
+    r = comprobar(pedido, FuncionNumero.ENTREGA, [ev], ambito="teb:1", sistema=Sistema.PORTADA)
     assert r.compatibilidad is esperado
+
+
+def test_la_evidencia_del_parser_de_colecciones_no_declara_sistema():                              # E4-C17
+    obs = analizar_numeros_coleccion(pagina(["1", "2"]), SLUG)
+    ev = a_evidencia(obs, "tebeosfera", "teb:1")
+    assert ev.sistema is Sistema.DESCONOCIDO
+    r = comprobar("1", FuncionNumero.ENTREGA, [ev], ambito="teb:1", sistema=Sistema.PORTADA)
+    assert (r.compatibilidad, r.fundamento) == (Compatibilidad.INDETERMINADA, "sistema_no_identificado")
 
 
 # P13
