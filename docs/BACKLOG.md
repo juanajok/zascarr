@@ -2492,9 +2492,9 @@ de naming con variables en UI (demasiada superficie para el
 coleccionista) — y, añadido en esta ronda, **OPDS-PSE** (streaming de
 contenido) por la misma razón que ya motivó que C5 fuera solo catálogo.
 
-### Épica BL-IA — Investigar pendiente con IA (estado a 2026-12-13)
+### Épica BL-IA — Investigar pendiente con IA (estado a 2026-12-22)
 
-La épica #1297 se sigue en el Project; aquí solo lo decidido al cerrar BL-IA07.
+La épica #1297 se sigue en el Project; aquí solo lo decidido desde el cierre de BL-IA07.
 
 - **BL-IA07 — Hecho como resultado experimental negativo.** Los prompts 5a, 5a.1 y 5b no sustituyen a V4: reducen los cortes
   (7 → 1 en E-B), el razonamiento (−67,9 %) y la latencia (−63,4 %), pero no aumentan los aciertos fundamentados (10 frente a 10)
@@ -2505,7 +2505,32 @@ La épica #1297 se sigue en el Project; aquí solo lo decidido al cerrar BL-IA07
   llamadas de 23 a 35.
 - **Endurecimiento independiente — ficheros sensibles con 0600 desde la creación.** Hoy `banco_ia07.py` y `eb_ia07.py` hacen `os.chmod(…, 0o600)` tras escribir (queda un intervalo); `g0b.py` no lo hace. Crearlos directamente con `os.open(…, 0o600)`, incluidos G0-b, BL-IA07 y los CSV. Sin relación con el prompt.
 - **BL-IA08 — Calidad y procedencia de las evidencias del agente (propuesta).** `docs/design/propuesta-BL-IA08.md`.
-  Depende de BL-INT6/7, de una enmienda del ADR 0032 y del dictamen de SecOps. Sin especificación aprobada todavía.
+  Depende de BL-INT6/7, de una enmienda del ADR 0032 y del dictamen de SecOps. La propuesta de conjunto no está aprobada;
+  lo avanzado por partes, a 2026-12-22, es lo siguiente. «E4» es aquí la línea de evidencia de numeración de BL-IA08b,
+  **no** la historia E4 (aviso al móvil).
+- **BL-IA08b — Compatibilidad de numeración (E4). En curso: comprobador hecho y sin conectar.** Orientación aprobada por el PO
+  (2026-12-14); `docs/design/especificacion-BL-IA08b.md` e inventario `docs/design/inventario-E4-0-numeracion.md`.
+  - **E4-1, comprobador puro** (`core/compatibilidad_numerica.py`, `d8cb946f` y `8a04d2b4`): sin consumidores que emitan un
+    veredicto; en `src/` solo `core/numeros_coleccion.py` importa sus tipos de evidencia.
+  - **E4-2 y E4-2b, dos pilotos de solo lectura** (0 € de IA): `docs/design/resultado-E4-2-BL-IA08b.md` y
+    `resultado-E4-2b-BL-IA08b.md`. El segundo (20 objetivos, 40 de 60 peticiones) encontró contraejemplos a «registros =
+    números ordinarios», a «extremos declarados = límites editoriales» y a «empieza en 1»; ninguna fuente acredita
+    exhaustividad. Los extremos de Comic Vine no sirven como límites.
+  - **Sistema de numeración como campo propio** (Q-2 de BL-INT7b, opción B). **Cómo se cerró:** §13 de
+    `especificacion-BL-IA08b-integracion-INT7.md`, aprobada por el PO (PR #1565); código en la PR #1567 (`0421397b`),
+    E4-C12…C18, SecOps apto. Solo confirma o descarta evidencia del mismo ámbito y del mismo sistema conocido. Como las
+    fuentes y el parser dan hoy `desconocido`, el comparador no confirma ni descarta ningún caso real.
+  - **ADR 0032 §3.4** (veredicto de numeración) aprobada por el PO (PR #1558), tras el dictamen de SecOps.
+  - **Pendiente:** E4-3 espera al cierre de BL-INT7b (especificación fusionada en la PR #1547, en borrador). El resto de la
+    especificación de integración (adaptador desde BL-INT7) sigue como propuesta, sin programar. La guarda de la cantidad
+    declarada (`candidata-guarda-cantidad-BL-IA08.md`) queda aplazada.
+- **BL-IA08c — Números de una colección de Tebeosfera. Hecho y fusionado (PR #1552, `c367a2cf`); despliegue sin comprobar.**
+  **Cómo se cerró:** `core/numeros_coleccion.py`, que usa `services/tebeosfera.py`, filtra enlaces ajenos y repetidos,
+  conserva el número literal, clasifica cada registro y **nunca** declara una enumeración exhaustiva. La pertenencia por
+  acuerdo con la «Numeración» declarada lleva las condiciones de SecOps C1–C3
+  (`docs/design/especificacion-BL-IA08c-parser-colecciones-tebeosfera.md`, §10–§11) y C2b (todo tramo del slug con alguna
+  cifra debe ser idéntico, `97cb48d9`). Sin cubrir: decimales, sufijos de
+  portada (12A/12B), huecos documentados y numeración acumulada.
 
 ### Línea BL-INT7 — archivos sin número reconocido (línea de investigación, 2026-12-14)
 
