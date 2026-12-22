@@ -1,7 +1,7 @@
 # ruff: noqa: E501
 """BL-INT7b-1: resolver qué representa cada número, con qué evidencia y qué incertidumbre queda.
 
-Especificación: `docs/design/especificacion-BL-INT7b.md` (C7b-01…140; precisiones en §12.7). Nombres sintéticos.
+Especificación: `docs/design/especificacion-BL-INT7b.md` (C7b-01…145; precisiones en §12.7). Nombres sintéticos.
 Los módulos se importan dentro de cada prueba: así el rojo previo es individual y no un error de recolección.
 """
 from __future__ import annotations
@@ -1095,6 +1095,56 @@ def test_integracion_ambito_no_se_confunde_con_sistema():  # C7b-133
     assert de(res("Zorvak (#2 edición original)"), "numero_edicion_original")
     h = res("Zorvak [ZVv2 #2 USA]", parser=ParsedComicName(series="Zorvak", issue_number="2"))
     assert indeterminada(h) and del_parser(h).ambito == "edicion_original" and del_parser(h) in h.alternativas
+
+
+# ── 12.8 Cifra suelta pegada a un año del título ─────────────────────────────────────────────────
+
+ANIO_N = "061.- Zorvak_2001_07(Quendel)"
+
+
+def sin_elegir(r, numero: str) -> bool:
+    return indeterminada(r) and (numero, "candidato") in alt(r) and not de(r, "numero_editorial")
+
+
+def test_anio_en_titulo_y_cifra_suelta_se_abstiene():  # C7b-141
+    r = res(ANIO_N)
+    x, = de(r, "candidato")
+    assert sin_elegir(r, "07") and alt(r) == {("07", "candidato")} and x.estado == "sin_atribuir"
+    assert set(r.incertidumbres) == {"numero_o_posicion", "sin_numero"} and razon(r, x).regla == "RS-ANIO-N"
+    assert [(num(y), y.funcion) for y in r.descartadas] == [("2001", "descartada"), ("2001", "numero_editorial")]
+    assert [num(y) for y in de(r, "posicion_lectura")] == ["061"]
+    assert {(n.valor, str(n.funcion)) for n in mod().a_numeros_de_archivo(r)} == {("061", "posicion_lectura"), ("07", "desconocida")}
+
+
+@pytest.mark.parametrize("nombre,numero", [
+    ("Zorvak_2001_07(Quendel)", "07"), ("061 - Zorvak 2001 07 (Quendel)", "07"), ("061.- Zorvak_2099_07(Quendel)", "07"),
+    ("Zorvak 2001 - 07", "07"), ("061.- Zorvak_2001_345(Quendel)", "345"), *((f"{n + 60:03d}.- Tavira_1994_{n:02d}(Olmeque)", f"{n:02d}") for n in range(1, 13)),
+])
+def test_anio_en_titulo_misma_forma_misma_abstencion(nombre, numero):  # C7b-142
+    assert sin_elegir(res(nombre), numero)
+
+
+@pytest.mark.parametrize("nombre,numero", [
+    ("Zorvak 1976 02 [Quendel]", "02"), ("Zorvak 1976 10 [Quendel]", "10"), ("Zorvak 2099 07", "07"), ("Zorvak 2001 345", "345"),
+    ("Zorvak (2001) 07", "07"), ("061.- Zorvak (2001) 07", "07"), ("Zorvak (2001-07) 12 (digital)", "12"), ("061.- Zorvak_07(Quendel)", "07"),
+    ("Zorvak - 01 - Editorial - 2021", "01"), ("Zorvak 2001 Quendel 07", "07"), ("Zorvak 2001 #07", "07"), ("Zorvak 1998", None),
+])
+def test_anio_en_titulo_no_penaliza_numeros_legitimos(nombre, numero):  # C7b-143
+    r = res(nombre)
+    assert num(r.principal) == numero and (r.resolucion == "unica") == (numero is not None)
+    assert "RS-ANIO-N" not in {z.regla for z in r.razones}
+
+
+def test_anio_en_titulo_un_marcador_devuelve_el_numero():  # C7b-144
+    assert sin_elegir(res(ANIO_N), "07")
+    for otro in (ANIO_N.replace("_07", "_#07"), ANIO_N.replace("_2001", "")):
+        r = res(otro)
+        assert r.resolucion == "unica" and num(r.principal) == "07"
+
+
+def test_anio_en_titulo_en_carpeta_tampoco_se_prefiere():  # C7b-145
+    rs = carpeta([f"{n + 60:03d}.- Zorvak_2001_{n:02d}(Quendel)" for n in range(1, 7)])
+    assert all(sin_elegir(r, f"{n:02d}") for n, r in enumerate(rs, 1))
 
 
 # ── Contrato (§3) ────────────────────────────────────────────────────────────────────────────────
