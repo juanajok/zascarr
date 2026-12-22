@@ -1,6 +1,6 @@
 # Especificación BL-UX20: las insignias del menú cuentan lo que exige acción (H4 + D9)
 
-**Estado:** propuesta, pendiente de aprobación del PO. Origen: hallazgo H4 y decisión D9 (aceptada el 2026-12-17) de la
+**Estado:** aprobada por el PO el 2026-12-22, con las decisiones A, B y C como se recomendaban. Origen: hallazgo H4 y decisión D9 (aceptada el 2026-12-17) de la
 [revisión UX](revision-ux-coleccionista-2026-12-17.md), lote 14.
 
 **Benchmark (§13 de CLAUDE.md):** no aplica. Es qué número enseña una insignia ya existente; sin modelo de datos, sin
