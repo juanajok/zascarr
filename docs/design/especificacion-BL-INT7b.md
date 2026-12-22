@@ -933,6 +933,37 @@ previo no guardó identificadores (§9.2, S-11).
 **Qué sigue pendiente tras esta medición:** acierto real de cada lado (adjudicación humana de la hoja de 92 archivos que prepara el PO fuera
 del repo), reglas `RS-D*`, umbrales S-7…S-10, prevalencia de rangos con sufijo y posiciones intercaladas (PM-9), `Año N` (PM-6).
 
+### 13.2 Cruce de la muestra con 7a.2 (2026-12-22; en local sobre la medición del 2026-12-21; **sin validación humana**)
+
+La referencia es el **dictamen técnico** vigente (la revisión posterior de 69 casos más los 21 de la colección con arcos), **no** una
+adjudicación humana. Son 90 archivos de la muestra: 63 con número candidato y 27 indeterminados. Quedan fuera los casos 84 y 85 y los cinco del título «99»,
+que tienen dictamen aparte. Un primer cruce (17/22/26 sobre 65) usó una versión anterior del dictamen y **queda sustituido** por este.
+
+| Resultado | Parser vigente | 7a.2 (`numero_escrito`) |
+|---|---:|---:|
+| Coincide con el candidato | 49 | 13 |
+| Número diferente | 13 | 22 |
+| Sin número | 1 | 28 |
+| Da número en un caso indeterminado | 21 | 9 |
+| Sin número en un caso indeterminado | 6 | 18 |
+
+**Cómo leerlo.** El parser vigente elige un número; 7a.2 representa expresiones y funciones posibles. El 13 de 63 es coincidencia directa de
+`numero_escrito`, **no** una tasa de precisión de 7a.2. Dar número en un caso indeterminado **no** es un error acreditado.
+
+Los 50 casos sin coincidencia de 7a.2 **no** los cubren solo `RS-COL1`/`RS-COL2`:
+
+| Grupo | Patrón o función que conserva la cifra candidata | Casos |
+|---|---|---:|
+| Número diferente (22) | colección y numeración interna del arco (`RS-COL1`/`RS-COL2`) | 18 |
+| | cabecera y orden del arco | 3 |
+| | número propio de anual y ordinal secundario | 1 |
+| Sin número (28) | descartada por forma (revisable, §5.2) | 13 |
+| | número propio | 7 |
+| | candidato sin atribuir | 6 |
+| | volumen | 2 |
+
+PM-10 y PM-11 siguen siendo umbrales **experimentales**: este cruce no los mide, porque 7b no está implementada.
+
 ## 14. Hallazgos de 7a (registrados como historia/hallazgo; **no se corrigen en esta PR**)
 
 H-01…H-06 se verificaron ejecutando; H-07…H-10 proceden de la 2.ª medición (§13.1). De sus patrones se **reprodujeron** `Zorvak.02`, `02a (Tavira 3)`, `Vol 02 12a` y `12 Zorvak Vol 02` (7a: `12` candidato + volumen; **el parser da `12`**, o sea el prefijo como número); **no** se reprodujeron `Tomo N` ni `#1-5 USA` con equivalentes mínimos (se anota, no se afirma). Verificados ejecutando `observar_numeracion` y `parse_comic_filename` de `origin/main` (`f8643cf6`) sobre nombres **sintéticos**.
@@ -952,6 +983,25 @@ H-01…H-06 se verificaron ejecutando; H-07…H-10 proceden de la 2.ª medición
 | **H-09** | **Sufijos con letra descartados:** de 50 `N_sufijo` de 0A, 7a reconoce 30 y descarta 20 como `cifra-letra-en-titulo` (13 además con volumen); **ningún sufijo exclusivo** de 7a | `Zorvak Vol 02 12a` (reproducido: `12a` → `cifra-letra-en-titulo`, volumen 2; parser `12a`); `Zorvak 02a (Tavira 3)` (reproducido: `02a` descartado, `3` secundaria; parser `2a`) | descartado + secundaria | sufijo | P5 aplicado sin `#`; el número del subtítulo pasa a secundaria | pérdida de **identificación** respecto a 0A | 7b conserva la cifra como alternativa revisable; ver H-02 |
 | **H-10** | **Formas con `R4` y cero** (los 9 exclusivos de 7a) | `#1-5 USA` → `1` con el `5` descartado (**R4**; patrón de la medición: el sintético `Zorvak #1-5 USA` **no** lo reproduce, 7a da rango, parser `''`); `Zorvak (#0)` → `0` (correcto, E4 lo conserva); `Año N #25 - Anual` → 25 + tipo | | | extremo de rango convertido en número | **R4** | `RS-R4` |
 | **H-06** | **Vista parcial**: `numero_escrito` es `None` donde hay información | `Zorvak Vol 02`, `Zorvak Parte 1`, `Zorvak Annual #01` | volumen / parte / propio **sin** número editorial | `2`, `1`, `1` | no es defecto: es la separación de funciones | | La resuelve 7b (`RS-F1/F2/R5`) |
+| **H-11** | «**de M**» / «of M» sin ordinal se toma por total de entregas aunque sea parte del título (2026-12-22) | `Zorvak 70 The Spirit of 2000`; `Zorvak 70 La sombra de 2000` | `70` descartado (`cifra-en-titulo`); `entrega` con `parte` nula y total 2000 | `2000` | `_RE_N_DE_M` hace opcional la primera cifra | información: el año del título deja de verse como año | corrección mínima de 7a, historia aparte (§14.1) |
+
+### 14.1 H-11: caso legítimo, corrección propuesta y efecto lateral
+
+**Por qué existe el ordinal ausente.** En la medición del 2026-12-21 (6182 archivos) hay 7 entregas `D11-N-DE-M` sin ordinal: 5 legítimas, todas con la
+forma `Zorvak 01 (de 05)`, y 2 defectuosas, todas con la forma `… of 2000`. Las 72 entregas con ordinal no están afectadas.
+
+**Corrección propuesta:** admitir el ordinal ausente **solo** si «de M» / «of M» va justo tras un paréntesis de apertura. Ensayada en una copia aislada (sin
+fusionar), cambia 2 archivos de 6182, los defectuosos: `2000` pasa a `anio`. El `70` **sigue** descartado por forma; recuperarlo es tarea de 7b.
+
+| Caso sintético | Hoy | Con la corrección |
+|---|---|---|
+| `Zorvak 70 The Spirit of 2000` | entrega, total 2000 | `anio` 2000, sin entrega |
+| `Zorvak 01 (de 05)` | `01` + total 5 | igual |
+| `Zorvak (de 12)`, `Zorvak 3 of 12`, `Zorvak Tomo 3 de 5` | entrega | igual |
+| `Zorvak de 6` | entrega, total 6 | `numero_escrito` 6 |
+| `Zorvak 70 La noche de 12` | entrega, total 12 | `numero_escrito` **12**, no 70 |
+
+**Efecto lateral por decidir (Q-16):** las dos últimas filas pasan de «sin número» a un número dudoso. No aparecen en la biblioteca medida.
 
 ## 14 bis. Anexo A — Enmienda M a la especificación de 7a (vocabulario: «Tomo»)
 
@@ -1025,6 +1075,8 @@ parten de la salida de 7a.1 ya con `tomo`:
 | Q-13 | **Arquitectura y motor de resolución** (§0, §1.1) | **RESUELTA (PO, 2026-12-15):** arquitectura aprobada; se adapta el modelo de Rebulk y se construye el componente mínimo propio; sin dependencia nueva | — |
 | Q-12 | **Protecciones revisables** (§5.2 paso 2): ¿se acepta que `cifra-en-titulo` y similares sean hipótesis revisables y no veredictos? | **RESUELTA (PO, 2026-12-15): SÍ, con tres condiciones** (§5.2 paso 2) | — |
 | Q-15 | **Choques de `RS-COL1`/`RS-COL2` con `RS-TIT1` y `RS-TOMO`** (§6.4): (a) año frente a título numérico, (b) `RS-COL1` frente a `RS-TOMO`, (c) patrón «99» frente a colección | **RESUELTA (PO, 2026-12-22)**: (a) prevalece la protección firme del año, atribución al título = hipótesis; (b) reglas independientes, condiciones provisionales de `RS-COL1`; (c) decide qué cifra es estable y cuál progresa (casos A–D). Queda por confirmar la matización de la redacción anterior de P1/P2 (§6.4, punto 2 del encaje) |
+| Q-16 | **H-11:** sin paréntesis, ¿la cifra de «de 12» / «of 12» que cierra el nombre debe poder ser `numero_escrito`, o quedar sin atribuir? | sin atribuir (`candidato`): no se afirma ni un total ni un número | la corrección de H-11, no 7b-1 |
+| Q-17 | **Edición original y contenidos recopilados** (casos 84 y 85): `#1-12 USA` ¿necesita función y ámbito propios, distintos del `rango` de la publicación? Hay una propuesta escrita sin incorporar; sus pruebas C7b-112…114 chocan con las de §12.5 y habría que renumerarlas | incorporarla **antes** de 7b-1: cambia el contrato de `Lectura` | 7b-1 |
 | Q-10 | **Glosario:** «posición de lectura» y los nombres de sistemas de numeración no están en CLAUDE.md §14 | añadirlos antes de cualquier pantalla | superficie |
 
 ## 16. Plan y definición de hecho
@@ -1033,6 +1085,11 @@ parten de la salida de 7a.1 ya con `tomo`:
 
 1. **7b-0 (esta PR):** especificación en borrador. Diseño avanzable; **cierre retenido** (§13); arquitectura y componente de resolución **decididos** (§0, §1.1).
 2. **7b-1 (depende de BL-INT7a.1 solo para recuperar sin «revisables»):** `test:` en rojo (C7b-01…130) → `core/numeracion_resuelta.py` mínimo → `refactor:`. Sin conectar a nada.
+   **Condiciones (PO, 2026-12-22): implementación experimental.** Módulo puro, sin matcher, importador ni E4 y sin escrituras en la biblioteca. Se compara con
+   el parser vigente sobre los mismos 97 archivos de la muestra y se cuentan **por separado** selección correcta, alternativa conservada, resolución
+   incorrecta y abstención. Los dictámenes técnicos y las adjudicaciones humanas se informan en columnas distintas. La validación humana sigue siendo
+   necesaria para decidir su paso a producción.
+   **Propuesta de coordinación (sin decidir):** no empezar hasta resolver Q-17, porque cambia el contrato.
 3. **7b-2:** herramienta de **sombra** S0 (banco sintético) y, con autorización, S1 (agregados). Salida: informe con S-1…S-10.
 4. **7b-3:** decisión del PO sobre el consumo (matcher/E4) y su especificación.
 
