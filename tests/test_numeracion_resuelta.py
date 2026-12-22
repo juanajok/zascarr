@@ -201,6 +201,13 @@ def test_resolucion_especial_con_palabra_intermedia():  # C7b-15
     assert r.resolucion == "unica" and num(r.principal) == "12" and [x.literal for x in de(r, "numero_propio")] == ["2"]
 
 
+def test_resolucion_cifra_suelta_no_desplaza_al_numero_marcado_del_anual():  # C7b-13, §12.7 punto 16
+    r = res("Zorvak Anual #19 Quendel 5")
+    assert indeterminada(r) and "numero_propio_o_serie" in r.incertidumbres
+    assert {("19", "numero_propio"), ("19", "numero_editorial"), ("5", "numero_editorial")} <= alt(r)
+    assert num(res("Zorvak #12 Annual 2").principal) == "12"
+
+
 def test_resolucion_palabra_de_tipo_del_titulo_no_activa_numero_propio():  # C7b-16
     r = res("Special Forces #3")
     assert (r.resolucion, num(r.principal), r.incertidumbres) == ("unica", "3", ()) and not de(r, "numero_propio")

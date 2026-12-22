@@ -965,6 +965,7 @@ Al escribir las pruebas, estos puntos admitían más de una lectura. Se fija la 
 | 13 | `RS-COL1`/`RS-COL2` cuando el parser y 7a coinciden en la última cifra | no se aplican: la clase A nunca queda indeterminada (S-6) |
 | 14 | Identificadores internos que faltaban en §6 | `RS-NUM` (número escrito sin más), `RS-P2` (aniversario, resolución, páginas, `X+66`), `RS-EDICION-V` (el `v2` de §6.5), `RS-TOMO-TOTAL` (el «N de M» de un tomo) y `RS-SIN` (lo que ninguna regla reconoce se conserva sin atribuir) |
 | 15 | Tamaño provisional del módulo (§5.0, condición 6: ≤ 400 líneas) | **se supera** (unas 540): el límite es del 2026-12-15, anterior a `RS-TIT1`, `RS-COL1/2` y la edición original. La prueba fija ≤ 600; **el PO debe aceptarlo o pedir recorte** |
+| 16 | Anual con número propio marcado y otra cifra suelta detrás (`Zorvak Anual #19 Quendel 5`), hallado al medir la muestra | `indeterminada` con ambos: si el parser da el número propio y el «número de serie» es solo una cifra suelta sin `#`, `RS-R5a` no basta para elegirla |
 
 ## 13. PENDIENTE DE MEDICIÓN (no se cierra en esta PR)
 
