@@ -414,9 +414,11 @@ def _competir(c: _Caso, parser: _Borrador | None) -> None:
     anual = any(e.detalle.get("valor") == "anual" for e in c.contexto) and not hay(Funcion.NUMERO_PROPIO)
     alternativa = parser is not None and parser.decision is Decision.ALTERNATIVA
     rival = alternativa and parser is not None and parser.motivo in _RIVALES
+    # «Anual #19 … 5»: una cifra suelta no gana al número propio que el parser vigente da por bueno (§12.7, punto 16)
+    propio = parser is not None and parser.motivo == "es_numero_propio" and any(b.lectura.evidencias[0].regla == "D3-SUELTO" for b in editoriales)
     if parser:
         c.borradores.append(parser)
-    if len(editoriales) == 1 and not (ambigua or c.coleccion or anual or rival):
+    if len(editoriales) == 1 and not (ambigua or c.coleccion or anual or rival or propio):
         c.resolucion, b = Resolucion.UNICA, editoriales[0]
         b.decision = Decision.ELEGIDA
         if parser and parser.motivo == "misma_evidencia":
@@ -441,7 +443,7 @@ def _competir(c: _Caso, parser: _Borrador | None) -> None:
         inc.RANGO_SIN_EXTREMO_INDIVIDUAL: hay(Funcion.RANGO) and not ambigua and not editoriales,
         inc.SISTEMA_DESCONOCIDO: hay(Funcion.NUMERACION_ALTERNATIVA) or bool(c.coleccion),
         inc.DISCREPANCIA_CON_PARSER_ACTUAL: bool(editoriales) and (parser is None or parser.motivo != "misma_evidencia"),
-        inc.NUMERO_PROPIO_O_SERIE: not editoriales and hay(Funcion.NUMERO_PROPIO) or bool(editoriales) and anual,
+        inc.NUMERO_PROPIO_O_SERIE: not editoriales and hay(Funcion.NUMERO_PROPIO) or bool(editoriales) and (anual or propio),
         inc.EDICION_ORIGINAL_SIN_NUMERO_EDITORIAL: ajena and not editoriales, inc.COMPOSICION_RECOPILATORIO: hay(Funcion.RANGO_CONTENIDOS),
         inc.SOLO_PARSER_ACTUAL: alternativa and not editoriales and parser is not None and parser.motivo not in ("extremo_de_rango", "titulo_y_numero", "otra_edicion"),
         inc.SIN_NUMERO: sin_numero}.items() if si}
