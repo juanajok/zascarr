@@ -1,6 +1,6 @@
 # Especificación — BL-LEC11: descargar un tebeo al dispositivo
 
-> **Estado: APROBADA por el PO el 2026-12-23** (D1–D5, con la recomendación). Siguiente paso: pruebas de §7 en rojo.
+> **Estado: APROBADA por el PO el 2026-12-23** (D1–D5, con la recomendación). Implementada en `feat/bl-lec11`, sin fusionar.
 > **Base contrastada:** `origin/main` = `b3d3dec2` (2026-12-23).
 > **Origen:** el PO quiere leer un número fuera de la red donde está la Pi (2026-12-23).
 > **Segunda fase:** la descarga por OPDS es otra historia, BL-LEC12, esbozada en §8.

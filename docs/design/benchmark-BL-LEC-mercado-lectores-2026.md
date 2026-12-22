@@ -240,7 +240,7 @@ ficha no las reabre.
 | Marcar «Leído» al llegar a la última página | No: el lector actualiza `current_page` y pasa a «Leyendo», pero no cierra el número; el estado se cambia a mano (BL-C3) | **Adaptar, candidata a decidir en LEC3** | Es la diferencia funcional más clara frente al mercado. Choca con la regla de no escribir de más: llegará como decisión de producto en LEC3, con su caso de prueba, no por imitación |
 | Historial, estadísticas y relecturas | No existe; el backlog lo descartaba (lo cubría Kavita) | **Descartar** | Producto de un solo operador, sin telemetría ni panel de estadísticas. El lector ya escribe `current_page`; si algún día se quiere, será otra historia con su ficha |
 | Sincronización de progreso entre dispositivos | Para el lector propio es **inherente**: todos leen la misma base de datos | **Construir sobre lo propio** | No hay nube que sincronizar; el «sync» del mercado resuelve un problema que aquí no existe |
-| Descargas para leer sin conexión | No aplica al lector propio (LAN); las apps externas pueden descargar, pero LEC5 no ofrece enlaces de descarga | **Descartar** | La épica excluye descarga del archivo entero; PSE es streaming de páginas |
+| Descargas para leer sin conexión | No aplica al lector propio (LAN); las apps externas pueden descargar, pero LEC5 no ofrece enlaces de descarga | **Descartar** (reabierto en parte el 2026-12-23: [BL-LEC11](especificacion-BL-LEC11.md)) | La épica excluye descarga del archivo entero; PSE es streaming de páginas |
 | PDF y cómics en EPUB | 2 PDF en el disco; EPUB no está en la biblioteca | **Descartar** | Ya decidido en BL-LEC (L13); una app de consumo no cambia el coste de un lector PDF/EPUB propio |
 | CB7/CBT, RAR5 sólidos | CB7 = 1 archivo; RAR5 sólidos no se extraen con `unar` (ADR 0015) | **Descartar** | CB7 no compensa; RAR5 sólidos son una limitación conocida y aceptada, no una función a copiar |
 
@@ -393,6 +393,9 @@ Zoom propio, navegación por viñetas, modo webtoon, recorte de márgenes, marca
 página, estadísticas de lectura, PDF/EPUB/CB7, IA de reescalado o colorización, multiusuario,
 listas públicas, reseñas, recomendaciones, telemetría, OPDS 2.0 y descarga del archivo
 entero por OPDS. Cada uno tiene su motivo arriba; el motivo caduca con la ficha.
+
+**2026-12-23:** el PO reabre la descarga del archivo entero **desde la web**, para leer fuera de la red de la Pi
+([BL-LEC11](especificacion-BL-LEC11.md)). Por OPDS sigue fuera hasta que se especifique BL-LEC12.
 
 ---
 
