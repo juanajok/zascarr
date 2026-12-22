@@ -52,6 +52,10 @@ CSS sobre la página actual, no con el código final:
 
 En ningún caso hay desborde horizontal.
 
+**Medido con el código final (2026-12-23, sobre `main@b3d3dec2`):** 1 706 px a 375 px (−7 %) y 1 618 px a 320 px (−8 %),
+algo menos que la simulación: el texto «terminados» de la PR #1576 parte en dos líneas el progreso de las series con
+lectura. Una fila sin lectura pasa de 449 a 393 px (375 px). Píldoras de 44 px o más; sin desborde a 375, 320 ni 1 280 px.
+
 ## R1. El progreso, solo si hay lectura
 
 El bloque `.library-card-progreso` se pinta si `lectura_total > 0` **y** (`lectura_leidos > 0` **o**
