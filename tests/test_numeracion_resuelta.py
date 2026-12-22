@@ -1,7 +1,7 @@
 # ruff: noqa: E501
 """BL-INT7b-1: resolver qué representa cada número, con qué evidencia y qué incertidumbre queda.
 
-Especificación: `docs/design/especificacion-BL-INT7b.md` (C7b-01…133; precisiones en §12.7). Nombres sintéticos.
+Especificación: `docs/design/especificacion-BL-INT7b.md` (C7b-01…140; precisiones en §12.7). Nombres sintéticos.
 Los módulos se importan dentro de cada prueba: así el rojo previo es individual y no un error de recolección.
 """
 from __future__ import annotations
@@ -1000,11 +1000,71 @@ def test_col_carpeta_de_recopilatorios_con_rangos_sucesivos_conserva_los_interva
     ["Zorvak 17 - Reino 01", "Zorvak 18 - Reino 02", "Zorvak 20 - Torre 01", "Zorvak 21 - Torre 02"],
     ["Zorvak 17 - Reino 01", "Zorvak 18 - Reino 02", "Quendel 19 - Torre 01", "Tavira 20 - Torre 02"],
     COLECCION_B[:5],
-    [*COLECCION_B, "Zorvak Tomo 23"]],
-    ids=["3 archivos", "3 valores", "sin 3 consecutivos", "titulo no comun", "sin segunda estructura", "marcador contradictorio"])
+    [*COLECCION_B, "Zorvak Tomo 17 - La Torre Hueca", "Zorvak Tomo 18 - La Torre Hueca"]],
+    ids=["3 archivos", "3 valores", "sin 3 consecutivos", "titulo no comun", "sin segunda estructura", "marcadores contradictorios"])
 def test_col1_condiciones_provisionales_una_prueba_por_umbral(nombres):  # C7b-130
     for n, r in zip(nombres, carpeta(nombres), strict=True):
         assert indeterminada(r) and de(r, "tomo"), n
+
+
+def _con_hermanos(*otros: str) -> tuple[list, list]:
+    """Las seis resoluciones de la colección con y sin otros archivos en la carpeta."""
+    return list(carpeta(COLECCION_B)), list(carpeta([*COLECCION_B, *otros]))[:len(COLECCION_B)]
+
+
+@pytest.mark.parametrize("otro", [
+    "Zorvak Tomo 8", "Zorvak Tomo 23", "Zorvak Tomo 18", "Zorvak Tomo 08 - La Torre Hueca", "Zorvak Tomo 18 - El Reino Perdido",
+    "Zorvak TOMO 18 - El Reino Perdido 03 (Tavira) [Digital].cbr", "Zorvak Tomo 18 - El Reino Perdido.cbz", "Zorvak Tomo 22 - 1948"])
+def test_col1_hermano_con_tomo_compatible_no_cambia_las_preferencias(otro):  # C7b-134
+    antes, despues = _con_hermanos(otro)
+    assert antes == despues and all(r.resolucion == "preferida" for r in despues)
+
+
+@pytest.mark.parametrize("otro", ["Zorvak 17-20", "Zorvak 17 - 20", "Zorvak 01-04", "Zorvak Vol 2", "Zorvak Parte 3"])
+def test_col1_recopilatorio_aislado_no_invalida_la_coleccion(otro):  # C7b-135
+    antes, despues = _con_hermanos(otro)
+    assert antes == despues and all(r.resolucion == "preferida" for r in despues)
+
+
+@pytest.mark.parametrize("marca", ["(Tomo 5)", "(Vol 2)"])
+def test_col1_marcador_contradictorio_propio_solo_protege_ese_archivo(marca):  # C7b-136
+    antes, despues = _con_hermanos(malo := f"Zorvak 23 - El Reino Perdido 07 {marca}")
+    r = carpeta([*COLECCION_B, malo])[-1]
+    assert antes == despues and indeterminada(r) and ("23", "tomo") in alt(r)
+    assert sin_preferencia([*COLECCION_B[2:5], malo])
+    assert carpeta([*COLECCION_B, "Zorvak 23 - El Reino Perdido 07 (Tomo 23)"])[-1].resolucion == "preferida"
+
+
+@pytest.mark.parametrize("otro", [
+    "Zorvak Tomo 18 - La Torre Hueca", "Zorvak Vol 18 - La Torre Hueca", "Zorvak Tomo 03 - El Reino Perdido", "Zorvak #18", "Zorvak 18 - La Torre Hueca 01"],
+    ids=["a tomo", "a volumen", "b", "c", "d"])
+def test_col1_un_solo_numero_en_conflicto_se_protege_sin_bloquear_el_resto(otro):  # C7b-137
+    antes, despues = _con_hermanos(otro)
+    assert indeterminada(despues[1]) and ("18", "tomo") in alt(despues[1])
+    assert despues[:1] + despues[2:] == antes[:1] + antes[2:]
+    assert carpeta([*COLECCION_B, otro])[-1].resolucion != "preferida"
+
+
+@pytest.mark.parametrize("otros", [
+    ("Zorvak Tomo 17 - La Torre Hueca", "Zorvak Tomo 18 - La Torre Alta"), ("Zorvak Tomo 02 - El Reino Perdido", "Zorvak Tomo 03 - El Reino Perdido"),
+    ("Zorvak #17", "Zorvak #18"), ("Zorvak 17 - La Torre Hueca 01", "Zorvak 18 - La Torre Hueca 02"), ("Zorvak 13-18", "Zorvak 19-24")],
+    ids=["a", "b", "c", "d", "e"])
+def test_col1_dos_sistemas_incompatibles_impiden_la_preferencia(otros):  # C7b-138
+    assert not [r for r in carpeta([*COLECCION_B, *otros]) if r.resolucion == "preferida"]
+
+
+def test_col1_orden_y_duplicados_no_cambian_el_resultado_con_hermanos_marcados():  # C7b-139
+    for otros in (("Zorvak Tomo 8",), ("Zorvak #18",), ("Zorvak #17", "Zorvak #18"), ("Zorvak 17-20",), ("Zorvak Tomo 18 - La Torre Hueca",)):
+        nombres = [*COLECCION_B, *otros]
+        esperado = dict(zip(nombres, carpeta(nombres), strict=True))
+        mezcla = random.Random(3).sample(nombres * 2, len(nombres) * 2)
+        assert all(esperado[n] == r for n, r in zip(mezcla, carpeta(mezcla), strict=True))
+
+
+def test_col1_lo_protegido_no_completa_los_umbrales():  # C7b-140
+    cuatro = ["Zorvak 17 - El Reino Perdido 01", "Zorvak 18 - El Reino Perdido 02", "Zorvak 19 - El Reino Perdido 03", "Zorvak 20 - La Torre Hueca 01"]
+    assert not sin_preferencia(cuatro) and sin_preferencia([*cuatro, "Zorvak Tomo 8"]) is False
+    assert not [r for r in carpeta([*cuatro, "Zorvak #18"]) if r.resolucion == "preferida"]
 
 
 # ── 12.6 Edición original y contenidos recopilados ───────────────────────────────────────────────
