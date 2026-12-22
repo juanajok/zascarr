@@ -2544,7 +2544,12 @@ No añade alcance a BL-INT7 ni se programa nada con ella.
   deja de excluir los corchetes para los rangos con `#` (sin `#` siguen protegidos como etiqueta); los pares invertidos o
   iguales en un grupo quedan como dos candidatos sin atribuir, sin promover ninguno (enmienda P); los pares ambiguos anotan
   `posicion`, `par` y `lecturas`. Solo observación: el módulo sigue sin consumidores en `src/`, sin cambios en el parser ni
-  en producción. BL-INT7b no está autorizada.
+  en producción.
+- **BL-INT7b-1 (resolver qué representa cada número). Cómo se cerró (2026-12-22):** `docs/design/especificacion-BL-INT7b.md`,
+  `core/numeracion_resuelta.py` (reglas declarativas con precedencia explícita, sin puntuaciones) y `core/numeracion_sombra.py` (recuentos sin
+  nombres). Consume lo que observa 7a y la hipótesis del parser vigente, da `unica`, `preferida` (solo viendo la carpeta) o `indeterminada`, y
+  conserva siempre las alternativas. **Módulo puro y experimental, sin conectar** al matcher, al importador ni a E4. En la muestra de 97 no
+  elige mal, pero acierta menos que el parser vigente porque se abstiene más (§13.3): no lo sustituye. Decidir su uso exige validación humana.
 
 ## Fuera de alcance (parking lot honesto)
 

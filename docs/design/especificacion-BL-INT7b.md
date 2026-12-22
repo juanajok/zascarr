@@ -964,7 +964,7 @@ Al escribir las pruebas, estos puntos admitían más de una lectura. Se fija la 
 | 12 | C7b-52 (H-04) | sigue sin equivalente fiel; la prueba solo fija que `12 - Zorvak 2` conserva la posición y no la promueve |
 | 13 | `RS-COL1`/`RS-COL2` cuando el parser y 7a coinciden en la última cifra | no se aplican: la clase A nunca queda indeterminada (S-6) |
 | 14 | Identificadores internos que faltaban en §6 | `RS-NUM` (número escrito sin más), `RS-P2` (aniversario, resolución, páginas, `X+66`), `RS-EDICION-V` (el `v2` de §6.5), `RS-TOMO-TOTAL` (el «N de M» de un tomo) y `RS-SIN` (lo que ninguna regla reconoce se conserva sin atribuir) |
-| 15 | Tamaño provisional del módulo (§5.0, condición 6: ≤ 400 líneas) | **se supera** (unas 540): el límite es del 2026-12-15, anterior a `RS-TIT1`, `RS-COL1/2` y la edición original. La prueba fija ≤ 600; **el PO debe aceptarlo o pedir recorte** |
+| 15 | Tamaño provisional del módulo (§5.0, condición 6: ≤ 400 líneas) | **se supera** (549): el límite es del 2026-12-15, anterior a `RS-TIT1`, `RS-COL1/2` y la edición original. La prueba fija ≤ 600; **el PO debe aceptarlo o pedir recorte** |
 | 16 | Anual con número propio marcado y otra cifra suelta detrás (`Zorvak Anual #19 Quendel 5`), hallado al medir la muestra | `indeterminada` con ambos: si el parser da el número propio y el «número de serie» es solo una cifra suelta sin `#`, `RS-R5a` no basta para elegirla |
 
 ## 13. PENDIENTE DE MEDICIÓN (no se cierra en esta PR)
@@ -1056,6 +1056,28 @@ Los 50 casos sin coincidencia de 7a.2 **no** los cubren solo `RS-COL1`/`RS-COL2`
 | | volumen | 2 |
 
 PM-10 y PM-11 siguen siendo umbrales **experimentales**: este cruce no los mide, porque 7b no está implementada.
+
+### 13.3 Medición de 7b-1 implementada (2026-12-22; en local, sobre la medición del 2026-12-21)
+
+Sin tocar la Pi, sin escrituras y sin abrir archivos. Los mismos 97 archivos para el resolutor y para el parser vigente. **Los dictámenes
+técnicos y las adjudicaciones del PO van por separado**: los técnicos no son verdad humana.
+
+| Resultado | PO (28): 7b-1 | PO (28): vigente | Técnico (69): 7b-1 | Técnico (69): vigente |
+|---|---|---|---|---|
+| Selección correcta | 5 | 23 | 7 | 31 |
+| Número conservado como alternativa, sin elegir | 21 | — | 34 | — |
+| Resolución incorrecta | 0 | 3 | 0 | 10 |
+| Abstención con candidato conocido (el número no aparece) | 0 | 0 | 1 (H-11) | 1 |
+| Sin número dictaminado y se abstiene | 2 | 2 | 26 | 6 |
+| Sin número dictaminado y aun así da uno | 0 | 0 | 1 | 21 |
+
+Lectura: 7b-1 **cambia aciertos por prudencia**. No elige mal en la muestra, pero solo elige en 12 de los 68 casos con número dictaminado; el
+parser vigente acierta en 54. Como sustituto del parser sería peor; su valor está en las alternativas y en las incertidumbres. La muestra
+**no es ciega**: sirvió para escribir las reglas, y su única resolución incorrecta se corrigió tras verla (§12.7, punto 16).
+
+Población completa (6182): `unica` 5067 (82,0 %), `preferida` 27 (todas `RS-TIT1`), `indeterminada` 1088 (17,6 %); violaciones de R4: 0; números
+del parser perdidos: 0; clase A resuelta siempre como `unica` (5050 de 5050). `RS-COL1` no prefiere ninguna. Sobrecoste mediano ~0,15 ms por
+nombre en un PC de desarrollo (sin medir en la Pi). Que 7b coincida con el parser no demuestra que ninguno acierte.
 
 ## 14. Hallazgos de 7a (registrados como historia/hallazgo; **no se corrigen en esta PR**)
 
