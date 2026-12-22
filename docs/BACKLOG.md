@@ -2549,7 +2549,7 @@ No añade alcance a BL-INT7 ni se programa nada con ella.
   `core/numeracion_resuelta.py` (reglas declarativas con precedencia explícita, sin puntuaciones) y `core/numeracion_sombra.py` (recuentos sin
   nombres). Consume lo que observa 7a y la hipótesis del parser vigente, da `unica`, `preferida` (solo viendo la carpeta) o `indeterminada`, y
   conserva siempre las alternativas. **Módulo puro y experimental, sin conectar** al matcher, al importador ni a E4. En la muestra de 97 no
-  elige mal, pero acierta menos que el parser vigente porque se abstiene más (§13.3): no lo sustituye. Decidir su uso exige validación humana.
+  discrepa de ningún dictamen, pero selecciona 33 de 68 frente a 54 del parser vigente (§13.3): todavía no lo sustituye. Decidir su uso exige validación humana.
 
 ## Fuera de alcance (parking lot honesto)
 

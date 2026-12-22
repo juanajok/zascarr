@@ -1087,20 +1087,35 @@ técnicos y las adjudicaciones del PO van por separado**: los técnicos no son v
 
 | Resultado | PO (28): 7b-1 | PO (28): vigente | Técnico (69): 7b-1 | Técnico (69): vigente |
 |---|---|---|---|---|
-| Selección correcta | 5 | 23 | 7 | 31 |
-| Número conservado como alternativa, sin elegir | 21 | — | 34 | — |
-| Resolución incorrecta | 0 | 3 | 0 | 10 |
+| Selección coincidente con el dictamen | 26 | 23 | 7 | 31 |
+| Número conservado como alternativa, sin elegir | 0 | — | 34 | — |
+| Selección discrepante | 0 | 3 | 0 | 10 |
 | Abstención con candidato conocido (el número no aparece) | 0 | 0 | 1 (H-11) | 1 |
 | Sin número dictaminado y se abstiene | 2 | 2 | 26 | 6 |
 | Sin número dictaminado y aun así da uno | 0 | 0 | 1 | 21 |
 
-Lectura: 7b-1 **cambia aciertos por prudencia**. No elige mal en la muestra, pero solo elige en 12 de los 68 casos con número dictaminado; el
-parser vigente acierta en 54. Como sustituto del parser sería peor; su valor está en las alternativas y en las incertidumbres. La muestra
-**no es ciega**: sirvió para escribir las reglas, y su única resolución incorrecta se corrigió tras verla (§12.7, punto 16).
+Sobre los 68 con número dictaminado: el parser vigente coincide en 54, discrepa en 13 y falta en 1; 7b-1 selecciona 33, no discrepa en ninguno,
+conserva 34 como alternativa y falta en 1. **Antes de la enmienda de `RS-COL1`** (§6.4) seleccionaba 12 y conservaba 55: los 21 de diferencia son
+una sola colección, bloqueada por dos hermanos con «Tomo». Ninguna otra resolución de la población cambió.
 
-Población completa (6182): `unica` 5067 (82,0 %), `preferida` 27 (todas `RS-TIT1`), `indeterminada` 1088 (17,6 %); violaciones de R4: 0; números
-del parser perdidos: 0; clase A resuelta siempre como `unica` (5050 de 5050). `RS-COL1` no prefiere ninguna. Sobrecoste mediano ~0,15 ms por
-nombre en un PC de desarrollo (sin medir en la Pi). Que 7b coincida con el parser no demuestra que ninguno acierte.
+La muestra **no es ciega**: sirvió para escribir las reglas, y tanto la única selección discrepante (§12.7, punto 16) como el bloqueo se corrigieron
+tras verla. Estas cifras no acreditan precisión real.
+
+**Las 34 alternativas pendientes, por causa** (ninguna se resuelve sin regla y aprobación): 11 en que 7a descarta por forma la cifra que da el
+parser; 8 anuales y especiales (número propio o de serie); 6 en que el número es la cifra inicial, posible posición; 3 volúmenes; 3 con cifra
+inicial del número y orden interno al final, con prefijo de posición; y 3 de una saga con dos numeraciones de colección.
+
+**Población completa (6182):** `unica` 5067 (82,0 %), `preferida` 48 (27 `RS-TIT1`, 21 `RS-COL1`), `indeterminada` 1067 (17,3 %); violaciones de
+R4: 0; números del parser perdidos: 0; clase A siempre `unica` (5050 de 5050). De 28 archivos con forma `RS-COL1`, 7 siguen indeterminados.
+Sobrecoste mediano ~0,1 ms por nombre en un PC de desarrollo (sin medir en la Pi). PM-11 **sigue abierta**: hay una sola colección real que la activa.
+
+**Las 8 `unica` de clase E** (7b elige en contra del parser), revisadas una a una:
+
+| Forma (sintética) | Casos | Diagnóstico |
+|---|---|---|
+| `Zorvak - 01 - Editorial - 2021` | 6 | el parser toma el año; el dictamen técnico coincide con 7b en el número, pero lo llama **tomo** y 7b `numero_editorial`: la función sigue sin acreditar |
+| `061.- Zorvak_2001_07(Quendel)` | 1 | descartar el año es correcto; **elegir `07` no está justificado**: podría ser el orden de un cruce entre series. El dictamen técnico es «desconocido». La forma sola no lo distingue de un número legítimo: queda como caso abierto, sin regla |
+| `Zorvak Anual #19 Quendel 5` | 1 | selección errónea, **ya corregida**: ahora se abstiene (§12.7, punto 16) |
 
 ## 14. Hallazgos de 7a (registrados como historia/hallazgo; **no se corrigen en esta PR**)
 
