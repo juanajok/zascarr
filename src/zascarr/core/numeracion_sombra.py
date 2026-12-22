@@ -12,6 +12,8 @@ from typing import Any
 from zascarr.core.numeracion_resuelta import Funcion, NumeracionResuelta, Razon, valor
 
 _POR_MOTIVO = {"misma_evidencia": "A", "extremo_de_rango": "C3", "cifra_revisable": "C2a", "es_anio": "C-anio", "es_aniversario": "C-anio", "protegida": "C-anio"}
+#: Lecturas que deduce el patrón de la carpeta: no cambian lo que dijeron 7a y el parser vigente.
+_DE_CARPETA = ("RS-TIT1", "RS-D")
 _OTRA_FUNCION = ("es_volumen", "es_parte", "es_numero_propio", "es_tomo", "es_posicion", "otra_numeracion", "otra_edicion")
 
 
@@ -21,7 +23,7 @@ def _parser(r: NumeracionResuelta) -> tuple[str, Razon] | None:
 
 def clasificar_acuerdo(r: NumeracionResuelta) -> str:
     """Clase de §5.3: A, B, C1, C2a, C2b, C2c, C-anio, C3, D o E."""
-    escrito = any(x.funcion is Funcion.NUMERO_EDITORIAL and x.fuente == "observada" and z.regla != "RS-TIT1" for x, z in zip(r.lecturas, r.razones, strict=True))
+    escrito = any(x.funcion is Funcion.NUMERO_EDITORIAL and x.fuente == "observada" and not z.regla.startswith(_DE_CARPETA) for x, z in zip(r.lecturas, r.razones, strict=True))
     parser = _parser(r)
     if parser is None:
         return "D" if escrito else "B"

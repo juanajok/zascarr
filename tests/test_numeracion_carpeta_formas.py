@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """BL-INT7b-2: números que 7a descartó por su forma y que la carpeta respalda (`RS-D1`…`RS-D5`).
 
 Contrato: `docs/design/especificacion-BL-INT7b-2.md`, §8 (C7b2-01…21). Nombres sintéticos.
@@ -182,14 +183,28 @@ def test_especial_corto_se_abstiene():  # C7b2-13
 # ── Contradicciones por archivo (§4) ─────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("raro, causa", [
-    ("Zorvak Vol1 08 usa by Quendel", "X2"), ("Zorvak Vol1 08 edición original por Quendel", "X2"), ("Zorvak Vol1 08 2.0 By Quendel", "X3"),
-    ("Zorvak Vol1 08 33 By Quendel", "X3"), ("Zorvak Vol1 08B por Quendel", "X5"), ("Zorvak Vol1 08 por Quendel - Anual", "X6"),
+    ("Zorvak Vol1 08 usa by Quendel", "X2"), ("Zorvak Vol1 08 edición original por Quendel", "X2"),
+    ("Zorvak Vol1 08B por Quendel", "X5"), ("Zorvak Vol1 08 por Quendel - Anual", "X6"),
     ("Zorvak Vol1 2001 por Quendel", None)])
 def test_contradicciones_por_archivo_no_afectan_al_grupo(raro, causa):  # C7b2-14
     juntos = [*D2, raro]
     assert preferidas(juntos) == preferidas(D2) and len(preferidas(D2)) == 4
     assert igual_que_solo(juntos, [4]) and contradicciones(juntos)[4] == causa
     assert not preferidas([*D2[1:], raro])  # tres hermanos y el dudoso: no completa la serie
+
+
+@pytest.mark.parametrize("detras", ["2.0", "33", "_Tavira_09_"])
+def test_otra_cifra_detras_se_abstiene(detras):  # C7b2-14, X3
+    grupo = [f"Zorvak v2 {n} por Quendel" for n in range(153, 157)]
+    juntos = [*grupo, f"Zorvak v2 157 {detras} By Quendel"]
+    assert preferidas(juntos) == preferidas(grupo) and len(preferidas(grupo)) == 4
+    assert igual_que_solo(juntos, [4]) and contradicciones(juntos)[4] == "X3" and not preferidas(juntos[1:])
+
+
+def test_cifra_pegada_a_un_alias_no_es_otra_cifra():  # C7b2-14, X3: «Olmeque5000» firma el escaneo
+    for grupo in (D1, D1_VOL, D2, D3_GUION, D4):
+        firmados = [f"{n} y Olmeque5000" for n in grupo]
+        assert list(preferidas(firmados).values()) == list(preferidas(grupo).values()) != []
 
 
 def test_contradiccion_entre_parentesis_no_cuenta():  # C7b2-14
@@ -252,9 +267,10 @@ def test_forma_invariantes_de_7b1(grupo):  # C7b2-20
     informe = sombra().informe_sombra(rs, huella_ids="x", sha_modulo="y")
     assert informe["violaciones_r4"] == informe["perdidas_de_identificacion"] == 0
     for n, r in zip(nombres, rs, strict=True):
-        assert _sin_perdida(r) and {(e.inicio, e.fin) for e in observar_numeracion(n).expresiones if any(c.isdigit() for c in e.literal)} <= {
-            (x.inicio, x.fin) for x in r.lecturas}
-        assert not n or n not in json.dumps(r.a_dict(), ensure_ascii=False)
+        vistas = {(x.inicio, x.fin) for x in r.lecturas} | {(c["inicio"], c["fin"]) for x in r.lecturas for c in x.detalle.get("componentes", ())}
+        vistas |= {(e.inicio, e.fin) for e in r.contexto}
+        assert _sin_perdida(r) and {(e.inicio, e.fin) for e in observar_numeracion(n).expresiones} <= vistas
+        assert not any(c.isdigit() for c in n) or n not in json.dumps(r.a_dict(), ensure_ascii=False)
         assert {z.regla for z in r.razones} <= {x.id for x in mod().CATALOGO}
         assert sombra().clasificar_acuerdo(r) == sombra().clasificar_acuerdo(res(n))  # P-5
         assert "solo_parser_actual" not in r.incertidumbres or r.resolucion != "preferida"  # P-4
