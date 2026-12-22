@@ -244,5 +244,33 @@ Biblioteca, Por revisar, Duplicados, Estado/copias, Deseados, lector Python/JS, 
 registro incremental y temas) dio **1271 passed**. Además pasaron los grupos con Postgres real:
 149 de navegación/por revisar/archivo preferido/Inicio, 99 de aceptación y registro progresivo,
 38 de registro de biblioteca, 5 de Inicio y 2 de orden/lectura en curso; 76 de Biblioteca y JS,
-108 de series y 81 de Biblioteca/progreso. La suite completa con Postgres no se ejecutó en esta
-ventana; los grupos afectados quedaron en verde.
+108 de series y 81 de Biblioteca/progreso. En la ventana de la corrección no se ejecutó la suite
+completa; los grupos afectados quedaron en verde.
+
+## 8. Verificación final (2026-12-22)
+
+Se ejecutó la suite completa en dos pasadas como CI, en un contenedor con `git`, `jq`, `procps`,
+Docker/Compose y cliente PostgreSQL 15, como usuario no root, con `CI=true` y `sudo` sin
+contraseña. La pasada unitaria se ejecutó sobre `8d646526`; la de PostgreSQL, sobre `b9329d53`,
+que solo difiere por el orden de imports de `8d646526` (sin efecto de comportamiento). El único
+cambio posterior es documentación.
+
+- **Unitaria, sin `TEST_DATABASE_URL`:** 10.252 passed, 1 failed, 2.457 skipped, 377 subtests
+  en 14:40. `ci_rar_real.py` en verde, sin pruebas RAR real saltadas. El fallo es
+  `test_lector_rar::test_m1_la_memoria_del_lector_tiene_tope_y_se_mata_el_grupo`, que se
+  reproduce en `fa260894` en el mismo contenedor y no corresponde a ficheros tocados por la
+  ronda. En una pasada anterior apareció además, de forma intermitente,
+  `test_ensayo_f1bis_arnes::TestElCorteTerminaElGrupoEntero::test_lider_muere_con_term_y_un_hijo_lo_ignora`;
+  en esta pasada final no se reprodujo.
+- **PostgreSQL real, ficheros con `TEST_DATABASE_URL`:** 2.654 passed, 0 failed, 0 skipped en
+  36:08; `ci_postgres.py` en verde. La base `zascarr_test` se recreó y la ejecución usó
+  `USER=runner`.
+- **Regresión dirigida** de asistente y vinculación: 405 passed en 6:16.
+- **Lint:** `ruff check src/`, `ruff check --select S src/` y
+  `scripts/auditar_css.py --strict` en verde.
+
+La primera pasada de PostgreSQL en este árbol detectó cinco fallos en
+`test_formato_revision_pg`, ya presentes en `fa260894`: las pruebas de BL-ASIS1 seguían
+esperando el editor anterior a BL-RD1 y el resumen no mostraba ni conservaba el formato. Se
+adaptaron las pruebas al recorrido resumen → editor (`93407e88`) y se corrigió el resumen
+(`b9329d53`).
