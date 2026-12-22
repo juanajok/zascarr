@@ -90,4 +90,5 @@ Si falla el cálculo de destinos, las tarjetas se pintan y enlazan a la serie (R
 | R5 | `test_inicio_con_fila_carga_las_flechas`; desplazamiento y 320 px, en el navegador |
 | R6 | `test_escaparate_usa_la_misma_tarjeta` |
 
-Se adaptan las pruebas de `test_continuar_leyendo_ux4.py` que pasan una sola lectura a las plantillas.
+La tarjeta compartida vive en `_continuar_tarjeta.html`; `test_calidad_front.py` pasa a mirar ahí la carga
+diferida de esa portada. Las pruebas de BL-UX4 y BL-UX9 no cambian.
