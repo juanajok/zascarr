@@ -52,6 +52,7 @@ def test_sin_socket_no_activado_y_sin_boton(ajustes):
     v = ops_host.resolver_estado(ajustes.s, AHORA, disponible=False)
     assert v.estado == EstadoCopia.NO_ACTIVADO and not v.boton
     assert "no está activado en este equipo" in v.mensaje
+    assert "siguen funcionando" not in v.mensaje
 
 
 def test_en_marcha_y_sin_noticias_a_los_35_minutos(ajustes):

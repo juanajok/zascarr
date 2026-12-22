@@ -7,8 +7,11 @@
 <div class="acciones-fila">
   {#- Criterio 5: el acceso a las carpetas se ve como ACCIÓN, con su recuento y qué cuenta (carpetas).
       El recuento se pide al cargarse (agrupar todos los pendientes cuesta; no bloquea la lista). -#}
-  <a class="btn primary pend-carpetas" href="/ui/pendientes/carpetas"
-     hx-get="/ui/pendientes/carpetas/recuento" hx-trigger="load" hx-swap="outerHTML">Revisar por carpeta</a>
+  <span id="pend-acciones-carpetas" class="pend-acciones-carpetas">
+    <a class="btn primary pend-carpetas" href="/ui/pendientes/carpetas"
+       hx-get="/ui/pendientes/carpetas/recuento" hx-trigger="load"
+       hx-target="#pend-acciones-carpetas" hx-swap="outerHTML">Revisar por carpeta</a>
+  </span>
 </div>
 {% endif %}
 {#- BL-UX10 R4: lo demás, plegado; abierto cuando la lista está filtrada o con otro tamaño, para que se vea por qué
@@ -23,7 +26,8 @@
   {% if cards or solo_sugerencia %}
   <div class="pend-opciones" role="group" aria-label="Filtro y tamaño de la lista">
     {% if solo_sugerencia %}
-    <a class="btn ghost sm" href="{{ url_todos }}">Ver todos los pendientes</a>
+    {{ ui.chip("info", "Solo con sugerencia") }}
+    <a class="btn ghost sm" href="{{ url_todos }}">Quitar filtro</a>
     {% else %}
     <a class="btn ghost sm" href="{{ url_solo }}">Solo con sugerencia</a>
     {% endif %}
@@ -36,7 +40,8 @@
 </details>
 {% if not cards %}
 {% if solo_sugerencia %}
-{{ ui.estado_vacio("No hay pendientes con sugerencia", "Puedes quitarlo desde «Ver todos los pendientes».") }}
+{% set n_total = total_todos if total_todos is not none else 0 %}
+{{ ui.estado_vacio("0 de " ~ n_total ~ " pendientes con sugerencia", "Quita el filtro para ver todos los pendientes.") }}
 {% else %}
 {{ ui.estado_vacio("Nada pendiente", "Todo lo importado se ha podido clasificar.") }}
 {% endif %}
