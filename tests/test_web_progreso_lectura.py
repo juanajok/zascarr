@@ -12,8 +12,9 @@ CSS = (RAIZ / "src/zascarr/static/web.css").read_text()
 
 def test_la_tarjeta_pinta_una_barra_accesible_bajo_la_portada():
     assert "library-card-progreso" in REJILLA and "barra-lectura" in REJILLA
-    assert 'role="progressbar"' in REJILLA
-    assert "aria-valuenow=" in REJILLA and "% leído" in REJILLA
+    # BL-UX22: el progreso va en el nombre del enlace; la barra es un adorno para el lector de pantalla
+    assert 'class="barra-lectura" aria-hidden="true"' in REJILLA
+    assert "números leídos" in REJILLA and "% leído" in REJILLA
 
 def test_las_pastillas_distinguen_leido_y_leyendo():
     """V14 (#750): ya no hay `.issue-chip`; el estado va en el chip y en el texto `sr`."""
