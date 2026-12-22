@@ -125,11 +125,11 @@ Activar el validador, tocar el matcher, el agente o el prompt, cambiar `parse_co
 
 E4-3a adaptador y pruebas (puro, sin conectar); E4-3b veredicto en el mensaje del agente (tras la enmienda del ADR 0032 y SecOps); E4-3c validador (apagado por defecto, con su especificación). Cada una, con su autorización.
 
-## 13. Sistema de numeración en el comprobador: contrato exacto (Q-2 de BL-INT7b; PROPUESTA)
+## 13. Sistema de numeración en el comprobador: contrato exacto (Q-2 de BL-INT7b; APROBADA)
 
 **Decisión del PO (2026-12-22): opción B.** El sistema de numeración es un **campo propio**, no parte de la cadena `ambito`. Confirma el §5 de
-esta especificación y responde a Q-2 (D-1) de BL-INT7b. **El contrato de abajo es una propuesta**, pendiente de aprobación y de dictamen de
-SecOps sobre su SHA. Solo documento: sin código ni pruebas todavía.
+esta especificación y responde a Q-2 (D-1) de BL-INT7b. **Contrato APROBADO por el PO (2026-12-22)**, incluido el cambio de lectura del §13.3;
+SecOps lo dictaminó apto en `bdd35847` (con S1 y S2). Solo documento: sin código ni pruebas todavía; el código necesitará su propio dictamen.
 
 ### 13.1 Contrato
 - `Sistema` (`StrEnum`, en `core/compatibilidad_numerica.py`): `portada`, `acumulada`, `de_etapa`, `desconocido`.
@@ -159,8 +159,8 @@ El sistema del archivo solo lo fija la persona o una clase adjudicada en 0B (§8
 acredite otra cosa (§5). **Hoy, por tanto, el comprobador no confirmaría ni descartaría ningún caso real.** BL-INT7b llama `desconocido` a todo
 número sin palabra de sistema, así que 7b no lo mejora.
 
-**Pregunta abierta P-S1 (decide el PO):**
-- **A (recomendada por ahora):** dejar §5 como está. Es prudente; el coste es que E4 no aporta nada hasta que haya sistemas acreditados.
+**P-S1, resuelta por el PO (2026-12-22): opción A.** Las opciones que se plantearon:
+- **A (elegida):** dejar §5 como está. Es prudente; el coste es que E4 no aporta nada hasta que haya sistemas acreditados.
 - **B:** distinguir «sin palabra de sistema» de «hay varios sistemas y no se sabe cuál», y dejar que el primero confirme (nunca descarte)
   con una fuente igualmente sin declarar. Cambia §5 y el dictamen B2 de SecOps.
 
@@ -174,3 +174,7 @@ número sin palabra de sistema, así que 7b no lo mejora.
 | E4-C16 | `test_contradiccion_solo_entre_sistemas_comparables` | regla 5 |
 | E4-C17 | `test_la_evidencia_del_parser_de_colecciones_no_declara_sistema` | §13.1 |
 | E4-C18 | `test_presencia_en_evidencia_sin_sistema_impide_descartar` | regla 6, con exhaustiva y con límites editoriales (S1) |
+
+Notas de SecOps para la implementación (no condicionan): la regla 6 solo mira la lista de números (una evidencia de extremos con sistema
+desconocido no frena el descarte; hoy no se genera ninguna con límites acreditados), y E4-C12 debe probar el valor no válido también dentro
+de una `Evidencia`.
