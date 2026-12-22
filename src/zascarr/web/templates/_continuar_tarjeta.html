@@ -1,0 +1,22 @@
+{#- BL-UX20: la tarjeta de «Continuar leyendo», la misma en el Inicio y en el Escaparate.
+    BL-UX4: lleva al lector (D1); sin destino calculado, a la serie como antes.
+    Solo la primera fila de portadas se pide al abrir; el resto, al acercarse. -#}
+{% set d = x.destino %}
+{% if d and d.tipo == "leer" %}{% set destino = "/ui/leer/%s" % d.archivo_id %}
+{% elif d %}{% set destino = "/ui/series/%s/numero/%s" % (x.series_id, x.issue_id) %}
+{% else %}{% set destino = "/ui/series/%s" % x.series_id %}{% endif %}
+{% set pag = [x.pagina, x.total_paginas]|min if x.total_paginas else x.pagina %}
+<li><a class="escaparate-tarjeta" href="{{ destino }}">
+  {% if d %}<span class="sr">{% if d.tipo != "leer" %}Elegir cómo leer: {% elif x.pagina > 1 %}Continuar leyendo: {% else %}Leer: {% endif %}</span>{% endif %}
+  {{ ui.portada(x.series_title, x.series_id, "/ui/series/%s/portada" % x.series_id, clase="escaparate-portada", carga="lazy" if posicion > 6 else none) }}
+  <span class="escaparate-titulo">{{ x.series_title }}</span>
+  <span class="muted">#{{ x.numero }}</span>
+  {% if pag > 1 %}
+  {% if x.total_paginas %}
+  <span class="barra-lectura" aria-hidden="true"><span class="barra-lectura-relleno" style="width: {{ (pag * 100 / x.total_paginas)|round|int }}%"></span></span>
+  {% endif %}
+  <span class="barra-lectura-texto">pág. {{ pag }}{% if x.total_paginas %} de {{ x.total_paginas }}{% endif %}</span>
+  {% else %}
+  <span class="barra-lectura-texto">Sin empezar</span>
+  {% endif %}
+</a></li>

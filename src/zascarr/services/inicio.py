@@ -122,6 +122,8 @@ class VistaInicio:
     #: Si la mirada es vieja, el Inicio ofrece repetirla junto a la fecha.
     informe_antiguo: bool = False
     continuar: ContinuarLeyendo | None = None
+    #: BL-UX20: con dos o más lecturas, todas ellas (y `continuar` queda en `None`).
+    continuar_fila: tuple[actividad.ContinuarLeyendo, ...] = ()
 
 
 async def ultimo_informe(db: AsyncSession) -> InformeDisco | None:
@@ -174,16 +176,17 @@ async def copias_descartadas(db: AsyncSession) -> int:
     return (fila[0] or 0) if fila else 0
 
 
-async def continuar_leyendo(db: AsyncSession) -> ContinuarLeyendo | None:
-    """La primera tarjeta de «Continuar leyendo» del Escaparate (BL-UX9, D2): misma lista."""
-    tarjetas = await actividad.continuar_leyendo(db)
-    if not tarjetas:
-        return None
-    t = tarjetas[0]
+def _tarjeta_unica(t: actividad.ContinuarLeyendo) -> ContinuarLeyendo:
     return ContinuarLeyendo(
         series_id=t.series_id, series_title=t.series_title, issue_id=t.issue_id,
         issue_number=t.numero or "Sin número", issue_title=t.titulo,
         current_page=t.pagina, page_count=t.total_paginas)
+
+
+async def continuar_leyendo(db: AsyncSession) -> ContinuarLeyendo | None:
+    """La primera tarjeta de «Continuar leyendo» del Escaparate (BL-UX9, D2): misma lista."""
+    tarjetas = await actividad.continuar_leyendo(db)
+    return _tarjeta_unica(tarjetas[0]) if tarjetas else None
 
 
 async def _copias_registradas() -> bool:
@@ -205,10 +208,15 @@ async def cargar_inicio(db: AsyncSession) -> VistaInicio:
     informe = await ultimo_informe(db)
     copias = await copias_descartadas(db)
     legal = await is_acknowledged(db)
-    continuar = await continuar_leyendo(db)
+    # BL-UX20: una lectura se pinta como tarjeta grande; dos o más, en fila.
+    lecturas = await actividad.continuar_leyendo(db)
+    varias = len(lecturas) > 1
+    continuar = _tarjeta_unica(lecturas[0]) if len(lecturas) == 1 else None
+    # BL-UX4: la última consulta del Inicio; si falla, las tarjetas enlazan como antes.
+    anotadas = await anotar_destinos(db, lecturas if varias else [continuar] if continuar else [])
+    continuar_fila = tuple(anotadas) if varias else ()
     if continuar is not None:
-        # BL-UX4: la última consulta del Inicio; si falla, la tarjeta enlaza como antes.
-        [continuar] = await anotar_destinos(db, [continuar])
+        [continuar] = anotadas
     pasos = calcular_primeros_pasos(EstadoInicio(
         adopcion=adopcion,
         archivos_registrados=desglose.total,
@@ -225,4 +233,4 @@ async def cargar_inicio(db: AsyncSession) -> VistaInicio:
                        registrados=desglose, copias_descartadas=copias,
                        informe_hace=hace_cuanto(informe.fecha, ahora) if informe else None,
                        informe_antiguo=bool(informe and informe_antiguo(informe.fecha, ahora)),
-                       continuar=continuar)
+                       continuar=continuar, continuar_fila=continuar_fila)

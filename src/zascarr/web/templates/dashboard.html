@@ -204,6 +204,19 @@
     </section>
     {% endif %}
 
+    {#- BL-UX20: con dos o más lecturas, una fila como la del Escaparate, a todo el ancho. -#}
+    {% if v.continuar_fila %}
+    <section class="continuar-fila escaparate-bloque inicio-ancha" aria-labelledby="h-continuar">
+      <h2 id="h-continuar">Continuar leyendo</h2>
+      <ul class="escaparate-lista" tabindex="0" aria-label="Continuar leyendo">
+        {% for x in v.continuar_fila %}
+        {% set posicion = loop.index %}
+      {% include "_continuar_tarjeta.html" %}
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
     <section class="latest-updates {{ "inicio-par" if v.continuar else "inicio-ancha" }}" aria-labelledby="h-ultimas">
       <div class="section-header">
         <h2 id="h-ultimas">Últimas actualizaciones</h2>
@@ -251,4 +264,8 @@
   </div>
 
 </div>
+{% if v.continuar_fila %}
+{% include "_flechas_carrusel.html" %}
+<script src="/static/biblioteca-escaparate.js" defer></script>
+{% endif %}
 {% endblock %}
