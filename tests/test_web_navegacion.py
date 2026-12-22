@@ -577,7 +577,7 @@ class TestFragmento:
         assert ">0<" not in r.text and "0" not in re.sub(r"<[^>]+>", "", r.text)
 
     def test_mas_de_diez_mil_se_muestra_9999_mas(self, con_fabrica):
-        """BL-UX20 (D9): ya no hay «999+»; la cifra es la real y solo desde 10 000 se acota."""
+        """BL-UX21 (D9): ya no hay «999+»; la cifra es la real y solo desde 10 000 se acota."""
         with con_fabrica(FabricaFalsa([52000, 1])) as client:
             r = client.get(FRAGMENTO)
         assert "9999+" in r.text and "52000" not in r.text

@@ -31,7 +31,7 @@ class WishlistService:
     async def count_sin_resultados(self) -> int:
         """Deseos «Sin resultados» (`failed`): los únicos que piden algo («Reintentar»).
 
-        Lo que cuenta la insignia de Deseados (BL-UX20, D9): lo que pide acción y baja al hacerla.
+        Lo que cuenta la insignia de Deseados (BL-UX21, D9): lo que pide acción y baja al hacerla.
         """
         return (await self.db.execute(
             select(func.count()).select_from(Wishlist)

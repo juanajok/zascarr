@@ -1,6 +1,6 @@
-"""BL-UX20: las insignias del menú cuentan lo que exige acción.
+"""BL-UX21: las insignias del menú cuentan lo que exige acción.
 
-Especificación: docs/design/especificacion-BL-UX20.md. Cada prueba lleva el criterio que cubre.
+Especificación: docs/design/especificacion-BL-UX21.md. Cada prueba lleva el criterio que cubre.
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ def _texto(html: str, ident: str) -> str:
     return re.search(rf'id="{ident}"[^>]*>(.*?)</span>(?:</span>)?', html, re.S).group(1)
 
 
-def test_ux20_por_revisar_enseña_la_cifra_real(con_fabrica, monkeypatch):  # R1
+def test_ux21_por_revisar_enseña_la_cifra_real(con_fabrica, monkeypatch):  # R1
     _sin_seguridad(monkeypatch)
     with con_fabrica(FabricaFalsa([1303, 0])) as client:
         r = client.get(FRAGMENTO)
@@ -27,7 +27,7 @@ def test_ux20_por_revisar_enseña_la_cifra_real(con_fabrica, monkeypatch):  # R1
 
 
 @pytest.mark.parametrize("n, visto", [(9999, "9999"), (10000, "9999+"), (52000, "9999+")])
-def test_ux20_el_tope_es_9999_y_no_999(con_fabrica, monkeypatch, n, visto):  # R1
+def test_ux21_el_tope_es_9999_y_no_999(con_fabrica, monkeypatch, n, visto):  # R1
     _sin_seguridad(monkeypatch)
     with con_fabrica(FabricaFalsa([n, 0])) as client:
         r = client.get(FRAGMENTO)
@@ -36,7 +36,7 @@ def test_ux20_el_tope_es_9999_y_no_999(con_fabrica, monkeypatch, n, visto):  # R
 
 
 @pytest.mark.asyncio
-async def test_ux20_count_sin_resultados_solo_cuenta_los_fallidos():  # R2
+async def test_ux21_count_sin_resultados_solo_cuenta_los_fallidos():  # R2
     class Sesion:
         consulta = None
 
@@ -52,7 +52,7 @@ async def test_ux20_count_sin_resultados_solo_cuenta_los_fallidos():  # R2
     assert "retirado" not in sql
 
 
-def test_ux20_deseados_sin_fallos_no_enseña_insignia(con_fabrica, monkeypatch):  # R2
+def test_ux21_deseados_sin_fallos_no_enseña_insignia(con_fabrica, monkeypatch):  # R2
     """82 deseos activos pero 0 sin resultados: la insignia queda oculta."""
     _sin_seguridad(monkeypatch)
     with con_fabrica(FabricaFalsa([5, 0])) as client:
@@ -61,14 +61,14 @@ def test_ux20_deseados_sin_fallos_no_enseña_insignia(con_fabrica, monkeypatch):
     assert " hidden" in deseados and "deseados" not in _texto(r.text, "cnt-deseados")
 
 
-def test_ux20_el_texto_para_lector_dice_que_cuenta(con_fabrica, monkeypatch):  # R2 / decisión C
+def test_ux21_el_texto_para_lector_dice_que_cuenta(con_fabrica, monkeypatch):  # R2 / decisión C
     _sin_seguridad(monkeypatch)
     with con_fabrica(FabricaFalsa([7, 3])) as client:
         r = client.get(FRAGMENTO)
     assert re.search(r'id="cnt-deseados"[^>]*>3<span class="sr"> deseados sin resultados</span>', r.text)
 
 
-def test_ux20_el_fragmento_pide_los_sin_resultados(monkeypatch):  # R2
+def test_ux21_el_fragmento_pide_los_sin_resultados(monkeypatch):  # R2
     import inspect
 
     from zascarr.services import navegacion
@@ -77,10 +77,10 @@ def test_ux20_el_fragmento_pide_los_sin_resultados(monkeypatch):  # R2
     assert "count_sin_resultados" in fuente and "count_active" not in fuente
 
 
-def test_ux20_la_insignia_del_movil_cabe_con_cuatro_cifras():  # R3 (estática; la medida real va en la PR)
+def test_ux21_la_insignia_del_movil_cabe_con_cuatro_cifras():  # R3 (estática; la medida real va en la PR)
     from pathlib import Path
 
     css = (Path(__file__).resolve().parent.parent / "src/zascarr/static/web.css").read_text(encoding="utf-8")
     movil = css.split(".nav .badge {", 1)[1].split("}", 1)[0]
     assert "white-space: nowrap" in movil and "max-width" not in movil
-    assert "BL-UX20" in css
+    assert "BL-UX21" in css

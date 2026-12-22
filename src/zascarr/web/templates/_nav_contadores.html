@@ -1,7 +1,7 @@
 {#- Fragmento de contadores del menú (V3): SOLO intercambios fuera de banda sobre los marcadores que
     ya existen en el menú (ids cnt-*). No contiene ningún enlace ni puede reemplazar ninguno.
     Un contador a cero se oculta (`hidden`) en vez de mostrarse como «0»; el texto oculto para lectores
-    de pantalla explica qué cuenta el número. La cifra es la real (BL-UX20): solo a
+    de pantalla explica qué cuenta el número. La cifra es la real (BL-UX21): solo a
     partir de 10 000 se muestra «9999+», para no desbordar la barra del móvil. Cada insignia cuenta lo que
     exige una acción de la persona y baja al hacerla, no totales. -#}
 {%- macro cuenta(n) -%}{{ n if n < 10000 else "9999+" }}{%- endmacro -%}
