@@ -15,7 +15,7 @@ from tests.test_asistente_vinculacion_pg import (  # noqa: F401  (fixtures y ayu
     RUTA,
     Pagina,
     _secreto_en_el_asistente,
-    abrir,
+    abrir_editor,
     enviar,
     sembrar_issue,
 )
@@ -58,7 +58,26 @@ def elegido(p: Pagina) -> str:
 
 
 async def con_formato(p: Pagina, formato: str, **kw) -> Pagina:
-    r = await enviar([*p.formulario(**kw), ("formato", formato)])
+    """Cambia el selector y se queda en el editor, como «Actualizar propuesta» con vista=editor."""
+    r = await enviar([*p.formulario(**kw), ("formato", formato), ("vista", "editor")])
+    assert r.status_code == 200, r.text
+    return Pagina(r.text, p.clave)
+
+
+async def a_resumen(p: Pagina) -> Pagina:
+    """Pasa del editor al resumen como «Actualizar propuesta», con el formato del selector."""
+    r = await enviar([*p.formulario(), ("formato", elegido(p)), ("vista", "resumen")])
+    assert r.status_code == 200, r.text
+    return Pagina(r.text, p.clave)
+
+
+async def a_editor(p: Pagina) -> Pagina:
+    """Pasa del resumen al editor como «Cambiar selección», conservando el formato oculto."""
+    campos = [*p.formulario(), ("vista", "editor")]
+    formato = p.oculto("formato")
+    if formato:
+        campos.append(("formato", formato))
+    r = await enviar(campos)
     assert r.status_code == 200, r.text
     return Pagina(r.text, p.clave)
 
@@ -141,7 +160,7 @@ async def test_formato_no_valido_en_la_api(ent):
 async def test_formato_no_valido_en_la_web_no_deja_token(ent):
     serie = await serie_de_prueba(ent)
     await archivos(ent, SIN_MARCA)
-    p = await con_formato(await abrir(serie), "tomazo", marcar=(SIN_MARCA,))
+    p = await con_formato(await abrir_editor(serie), "tomazo", marcar=(SIN_MARCA,))
     assert "Ese formato no es válido: elige uno de la lista." in p.visible
     assert p.token is None and elegido(p) == "" and p.fila(SIN_MARCA).marcado
 
@@ -149,53 +168,62 @@ async def test_formato_no_valido_en_la_web_no_deja_token(ent):
 async def test_la_revision_muestra_el_selector_y_el_formato_de_cada_archivo(ent):
     serie = await serie_de_prueba(ent)
     await archivos(ent, SIN_MARCA, CON_MARCA)
-    p = await abrir(serie)
+    p = await abrir_editor(serie)
     assert elegido(p) == ""
     for texto in ("Formato de los números", "Según el nombre de cada archivo",
                   "Solo cambia cómo se anotan los números que se creen. No toca los archivos."):
         assert texto in p.visible
     p = await con_formato(p, "", marcar=(SIN_MARCA, CON_MARCA))
-    assert f"{SIN_MARCA} — número 1 · grapa" in p.visible and f"{CON_MARCA} — número 2 · ómnibus" in p.visible
+    resumen = await a_resumen(p)
+    assert f"{SIN_MARCA} — número 1 · grapa" in resumen.visible and f"{CON_MARCA} — número 2 · ómnibus" in resumen.visible
+    p = await a_editor(resumen)
     p = await con_formato(p, TOMO)
-    assert elegido(p) == TOMO
-    assert f"{SIN_MARCA} — número 1 · tomo en rústica" in p.visible and f"{CON_MARCA} — número 2 · tomo en rústica" in p.visible
-    assert [a.formato for a in verificar_token_vinculacion(p.token, SECRETO).archivos] == [TOMO, TOMO]
+    resumen = await a_resumen(p)
+    assert f"{SIN_MARCA} — número 1 · tomo en rústica" in resumen.visible and f"{CON_MARCA} — número 2 · tomo en rústica" in resumen.visible
+    assert [a.formato for a in verificar_token_vinculacion(resumen.token, SECRETO).archivos] == [TOMO, TOMO]
 
 
 async def test_el_formato_acompana_al_cambio_de_pagina(ent):
     serie = await serie_de_prueba(ent)
     await archivos(ent, *(f"Flash {i:03d} (1987).cbz" for i in range(1, LIMITE_ARCHIVOS + 3)))
-    p = await con_formato(await abrir(serie), TOMO)
+    p = await con_formato(await abrir_editor(serie), TOMO)
     p = await con_formato(p, TOMO, ir_a=p.siguiente())
     assert len(p.filas) == 2 and elegido(p) == TOMO
     p = await con_formato(p, TOMO, marcar=(p.filas[0].nombre,))
-    assert [a.formato for a in verificar_token_vinculacion(p.token, SECRETO).archivos] == [TOMO]
+    resumen = await a_resumen(p)
+    assert [a.formato for a in verificar_token_vinculacion(resumen.token, SECRETO).archivos] == [TOMO]
 
 
 async def test_borrador_conserva_el_formato(ent):
     serie = await serie_de_prueba(ent)
     await archivos(ent, SIN_MARCA)
-    p = await abrir(serie)
+    p = await con_formato(await abrir_editor(serie), TOMO)
     campos = [*p.formulario(), ("formato", TOMO), ("salir", "0")]
     async with cliente() as c:
         r = await c.post(f"{RUTA}/guardar", content=urlencode(campos),
                          headers={"Content-Type": "application/x-www-form-urlencoded", "HX-Request": "true"})
-        assert r.status_code == 200 and elegido(Pagina(r.text)) == TOMO, r.text
+        assert r.status_code == 200, r.text
+        guardado = Pagina(r.text)
+        assert "Borrador guardado" in guardado.visible
+        assert guardado.oculto("formato") == TOMO
         r = await c.get(f"{RUTA}/reabrir", params={"clave": CLAVE, "series_id": str(serie)})
     assert elegido(Pagina(r.text)) == TOMO
-    assert elegido(await abrir(serie)) == ""          # abrir sin reanudar empieza en «Según el nombre»
+    assert elegido(await abrir_editor(serie)) == ""          # abrir sin reanudar empieza en «Según el nombre»
 
 
 async def test_seguir_revisando_conserva_el_formato(ent):
     serie = await serie_de_prueba(ent)
     await archivos(ent, SIN_MARCA, CON_MARCA)
-    p = await con_formato(await abrir(serie), TOMO, marcar=(SIN_MARCA,))
-    campos = [("token", p.token), ("formato", TOMO)]
-    assert re.search(r'class="vinculacion-confirmar".*?name="formato" value="trade_paperback"', p.t, re.S)
+    p = await con_formato(await abrir_editor(serie), TOMO, marcar=(SIN_MARCA,))
+    resumen = await a_resumen(p)
+    campos = [("token", resumen.token), ("formato", TOMO)]
+    assert re.search(r'class="vinculacion-confirmar".*?name="formato" value="trade_paperback"', resumen.t, re.S)
     async with cliente() as c:
         r = await c.post(f"{RUTA}/confirmar", content=urlencode(campos),
                          headers={"Content-Type": "application/x-www-form-urlencoded", "HX-Request": "true"})
         enlaces = [html.unescape(u) for u in re.findall(r'(?:href|hx-get)="([^"]*asistente/vinculacion\?[^"]*)"', r.text)]
         assert enlaces and all(f"formato={TOMO}" in u for u in enlaces), r.text
         seguir = await c.get(enlaces[0])
-    assert elegido(Pagina(seguir.text)) == TOMO
+    pagina = Pagina(seguir.text)
+    assert pagina.oculto("formato") == TOMO
+    assert elegido(await a_editor(pagina)) == TOMO
