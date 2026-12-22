@@ -384,6 +384,8 @@ PARAMETROS_DE_QUERY = frozenset({
     "leido",
     # BL-WK2 (#340): estado derivado de la colección (estado de la vista).
     "coleccion",
+    # BL-UX16: «todo=1» enseña todas las novedades en vez de solo las de tus series (interruptor de la vista).
+    "todo",
     # BL-INF2 (#448): desplazamiento de la acción explícita por tandas.
     "offset",
     # BL-INF11 (#628): criterio de orden de la biblioteca.

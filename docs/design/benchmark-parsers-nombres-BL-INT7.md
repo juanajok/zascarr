@@ -5,6 +5,10 @@
 > (CLAUDE.md §13). No cambia código, corpus ni dependencias. **Fase 1** (lectura estática del código a un commit fijo) está
 > hecha; **Fase 2** (ejecución en entorno aislado) es solo un protocolo escrito, **no se ha ejecutado**.
 >
+> **Actualización 2026-12-15:** la Fase 2 **semántica** para BL-INT7b (siete referencias ejecutadas en entorno aislado, Kavita NOT RUN, y Rebulk
+> evaluado como componente de resolución de conflictos) está en [`benchmark-INT7b-fase2-semantica.md`](benchmark-INT7b-fase2-semantica.md). Allí se sustituye
+> el criterio de coste relativo de §4.4(d) por un presupuesto absoluto (§8 de esa ficha) y se completa el componente 8 de §3 bis.2.
+>
 > Relacionado: [especificación BL-INT7](especificacion-BL-INT7.md) (7a aditiva, «sin atribuir»),
 > [corpus sintético BL-INT5](propuesta-corpus-sufijos-BL-INT5.md), [referencias parser/matcher](referencias-parser-matcher-2026-11-11.md)
 > y [benchmark del parser](benchmark-parser-biblioteca-2026-11-11.md) (las fichas previas que esta revisa).
@@ -148,7 +152,7 @@ es una pieza más pequeña: **el lexer de ComicTagger** (§3 bis.2, componente 1
 | 5 | **Rangos y fracciones** | **2 Adaptar** | Rangos: Kapowarr `file_extraction.py:129-181` (inicio/fin) y Kavita `Parser.cs:893-905`; fracciones: `½`/`¼`/`∞` en Kapowarr `:63-127`, Kavita `:1035`, comicfn2dict `regex.py:251`. **Insuficiente:** convierten a `float`/texto normalizado y **pierden el literal** (`3a`→`3.01`); 7a conserva el literal y el sufijo final del rango (D10b) sin generar los números intermedios. Se adopta la idea de «normalizar solo para ordenar» (cálculo derivado), nunca como valor guardado. |
 | 6 | **Especiales y anuales** | **2 Adaptar** | Listas de palabras en CT-C (`filenameparser.py:605-640`), Mylar3, Kapowarr (`file_extraction.py:42,54`), Kavita (`Parser.cs:783-798`). **Insuficiente:** inglesas y deciden (`annual=True`); 7a pide vocabulario cerrado en español, versionado y «tipo sugerido». Se adapta la idea; las listas se escriben de nuevo y se prueban con el corpus. |
 | 7 | **Capítulos de manga** | **5 Descartar** (de 7a) | Referencias revisadas: Kavita `MangaChapterRegex` (`Parser.cs:640-`, incluye rangos `c90-98`) y Suwayomi `ChapterRecognition.kt` (`4081b05f`, MPL-2.0 declarada en `LICENSE`; el fichero **no lleva cabecera**: procedencia **NR**; devuelve `Double`, `:83-130`, literal perdido). **Motivo concreto:** el modelo capítulo/volumen no es el de 7a (serie/número/anual); mezclarlo ampliaría el contrato sin corpus que lo pruebe. Queda anotado como entrada futura de «tradición manga», no de 7a. |
-| 8 | **Resolución de reglas conflictivas** | **3 Extender el patrón** | GuessIt/Rebulk (otro dominio): coincidencias con intervalo y resolutor declarativo (`rebulk/processors.py:45-`, `guessit/rules/properties/episodes.py:119-`). **Insuficiente/inadecuado:** motor genérico con su propia dependencia y reglas de vídeo; ZascArr tiene un **pequeño** conjunto de falsas extracciones (spec §4: año, resolución, páginas, posición). Se extiende el patrón («dos lecturas que se solapan → se conservan ambas con motivo») con una tabla de reglas propia. Sin dependencia (Rebulk es MIT y ligero, pero su valor aquí es conceptual). |
+| 8 | **Resolución de reglas conflictivas** | **3 Extender el patrón** | GuessIt/Rebulk (otro dominio): coincidencias con intervalo y resolutor declarativo (`rebulk/processors.py:45-`, `guessit/rules/properties/episodes.py:119-`). **Insuficiente/inadecuado:** motor genérico con su propia dependencia y reglas de vídeo; ZascArr tiene un **pequeño** conjunto de falsas extracciones (spec §4: año, resolución, páginas, posición). Se extiende el patrón («dos lecturas que se solapan → se conservan ambas con motivo») con una tabla de reglas propia. Sin dependencia (Rebulk es MIT y ligero, pero su valor aquí es conceptual). **Medido el 2026-12-15** (`benchmark-INT7b-fase2-semantica.md` §7): Rebulk puede alojar las reglas, pero su solver por defecto elimina al perdedor sin rastro, cuesta 231–366 µs por nombre y ≈ 6 MiB al importar, y tiene un solo mantenedor: **adaptar el modelo, no adoptar el paquete** (decisión del PO pendiente). |
 | 9 | **Estados de incertidumbre** | **4 Construir** | Ninguna referencia representa «observación / hipótesis / sin atribuir» (§2.3): todas devuelven un valor decidido. El vocabulario `Estado(StrEnum)` de la spec §3.1 es propio y ya está aprobado. |
 | 10 | **Compatibilidad E4 (BL-IA08b)** | **4 Construir** (límite) | Spec §14: una observación sintáctica **nunca** confirma una edición; el comprobador debe conocer el sistema de numeración. Las referencias no tienen comprobador equivalente; 7a **no integra** E4. Nota: todo parser que devuelva «el» número (las siete) sería **incompatible** con esa regla si su salida se consumiera como hecho; por eso ninguno se conecta a E4. |
 
@@ -229,6 +233,8 @@ ganador); y (d) cabe en el presupuesto de la Pi (memoria y tiempo no peores que 
 de «adaptar» para esa idea concreta (nunca para la referencia entera). Si no, 7b sigue **construyendo sobre lo propio** y la
 Fase 2 se archiva con lo medido. Un criterio no medible en el corpus (p. ej. orden con carpetas reales) se anota como
 **NOT RUN** y no cuenta a favor ni en contra.
+
+**Enmienda 2026-12-15:** el punto (d) «no peores que 2× el actual» se sustituye por un presupuesto absoluto (≤ 150 µs añadidos por nombre, cadena completa ≤ 400 µs, ≤ 8 MiB de RSS añadido; x86 medido, Pi NOT RUN), propuesto en `benchmark-INT7b-fase2-semantica.md` §8 y pendiente de aprobación.
 
 **Caducidad:** 60 días o un cambio de commit de cualquier referencia (procedimiento de `benchmark-referencias.md`).
 
