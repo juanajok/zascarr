@@ -145,6 +145,37 @@ serie, 17 llevan sufijo (X5), 7 tienen otro marcador (X4), 3 tienen otra cifra d
   tienen dictamen y ninguno es humano. Los grupos son pocos y desiguales: uno solo aporta 63 archivos.
 - **Las reglas se escribieron viendo la muestra.** Hace falta comprobarlas con archivos no vistos (§9, D-5).
 
+### 6.1 Medición de la implementación (2026-12-22)
+
+Mismos 6.182 nombres y misma muestra. Solo lectura, en local.
+
+| | Previsto | Implementado |
+|---|---:|---:|
+| Archivos que pasan a `preferida` | 132 | **131** |
+| `RS-D1` / `D2` / `D3` / `D4` / `D5` | 71 / 9 / 26 / 22 / 4 | 70 / 9 / 26 / 22 / 4 |
+| Selecciones coincidentes en la muestra, de 68 | 43 | **43** (26 del PO, 17 técnicas) |
+| Selecciones discrepantes | 0 | 0 |
+| Archivos sin número dictaminado que reciben uno | 0 | 0 de 29 |
+| Selecciones de 7b-1 que cambian | 0 | 0 |
+
+- **El que falta** tiene otra cifra suelta detrás, entre guiones bajos (`Zorvak v2 209__Tavira_09__por Quendel`). Es X3; el prototipo no la veía.
+- **La cifra de un alias no es otra cifra.** La primera versión se abstenía con `por Olmeque5000`. Va pegada a letras y ya no cuenta para X3.
+- **Totales:** 5.066 `unica`, 179 `preferida` y 937 `indeterminada`. Violaciones de R4: 0. Números del parser perdidos: 0.
+
+**Qué aporta cada contradicción** (archivos que se elegirían además al quitarla):
+
+| Se quita | Se elegirían de más | En la muestra |
+|---|---:|---|
+| X2 | 4 | ninguno |
+| X3 | 7 | 3, y el dictamen técnico coincide con la cifra: X3 cuesta aciertos |
+| X4 | 7 | ninguno |
+| X5 | 17 | 2 sin número dictaminado |
+| X1, X6 o X8 | 0 | ninguno |
+| X1, X2 y X3 a la vez | 49 | los 3 anteriores y 1 sin número dictaminado |
+
+X1 es hoy un respaldo: los archivos con dos numeraciones paralelas también caen por X2 o X3. Se conserva porque esa coincidencia es de esta
+biblioteca. X3 no se afloja con tres casos vistos; se revisará con archivos nuevos.
+
 ## 7. Diseño previsto
 
 1. **Primero, separar.** `numeracion_resuelta.py` está en 600 líneas, su límite. Un `refactor:` previo mueve la resolución por carpeta a
