@@ -34,7 +34,8 @@ El bloque conserva su sitio: detrás de la losa, las cifras y la procedencia.
 
 ## R3. La tarjeta de la fila
 
-De arriba abajo: portada de la serie, título, «#N», barra de progreso y texto.
+De arriba abajo: portada de la serie, título, «#N», barra de progreso y texto. Un número sin numeración
+(un tomo único) dice «Sin número», sin «#»; lo mismo la tarjeta única del Inicio.
 
 | Caso | Texto | Barra |
 |---|---|---|
@@ -85,7 +86,7 @@ Si falla el cálculo de destinos, las tarjetas se pintan y enlazan a la serie (R
 |---|---|
 | R1 | `test_inicio_recibe_la_lista_completa_en_orden` |
 | R2 | `test_inicio_sin_lecturas_no_pinta_bloque` · `test_inicio_con_una_conserva_la_tarjeta` · `test_inicio_con_varias_pinta_fila_a_todo_el_ancho` |
-| R3 | `test_tarjeta_con_pagina_y_total` · `test_tarjeta_pagina_no_pasa_del_total` · `test_tarjeta_sin_total` · `test_tarjeta_sin_empezar` |
+| R3 | `test_tarjeta_con_pagina_y_total` · `test_tarjeta_pagina_no_pasa_del_total` · `test_tarjeta_sin_total` · `test_tarjeta_sin_empezar` · `test_tarjeta_sin_numero_no_pinta_la_almohadilla` · `test_tarjeta_unica_sin_numero_no_pinta_la_almohadilla` |
 | R4 | `test_tarjeta_enlaza_al_lector` · `test_tarjeta_elegir_va_a_la_ficha` · `test_tarjeta_sin_destino_va_a_la_serie` |
 | R5 | `test_inicio_con_fila_carga_las_flechas`; `test_el_texto_oculto_no_desborda_la_pagina`; desplazamiento y 320 px, en el navegador |
 | R6 | `test_escaparate_usa_la_misma_tarjeta` |
