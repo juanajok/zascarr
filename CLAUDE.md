@@ -85,6 +85,22 @@ Sigue las guías oficiales con estas precisiones locales:
   (decisión del PO de 2026-10-19, ADR 0013): se encienden en Ajustes; el `.env` no las
   gobierna. Una actualización **no apaga en silencio** las de instalaciones con uso previo
   (migración 0020 las conserva y Ajustes avisa).
+- **IA y MCP opcionales, apagados por defecto** (decisión del PO de 2026-12-05, ADR 0031, que
+  sustituye a la épica #1297): proveedor externo, nunca un modelo en la Pi; la IA **solo
+  propone** y la persona aplica con los servicios de siempre; se excluyen rutas y datos de
+  almacenamiento o infraestructura (saneado que falla cerrado, sin prometer detección perfecta);
+  MCP de solo lectura, con contraseña y clave propia, solo para la LAN (el operador impide su
+  publicación). Cualquier historia de IA o MCP cumple el ADR y espera el dictamen de SecOps.
+- **Agente «Investigar pendiente»** (decisión del PO de 2026-12-07, ADR 0032, que enmienda el 0031):
+  el modelo propone búsquedas que el **código** valida y ejecuta en las fuentes activas; **≤ 2 llamadas
+  al modelo, ≤ 6 pares consulta–fuente, ≤ 120 s, una investigación activa**, lanzada solo por una
+  acción explícita sobre un pendiente (sin lotes ni segundo plano), y mensaje **≤ 32 KiB**; el proveedor
+  recibe solo su lista cerrada (la carpeta nunca; puede ir a una fuente como consulta); edición y número
+  por separado, sin confianza del modelo. Se activa solo en las tareas que apruebe **G0-b** (BL-IA02),
+  que se evalúa por la misma ruta de producción. G0 no se reinterpreta.
+  **El `.env` no gobierna la IA** (BL-IA03 §3.1): un validador de `Settings` devuelve los `ia_*` a su
+  valor por defecto; solo la tarjeta «Investigar con IA» de Ajustes los cambia (aviso, contraseña actual
+  con `auth_mode` y clave ligada al origen).
 - Healthcheck es **observacional, no bloqueante**: una VPN caída es
   WARNING, no ERROR; no congela ni el arranque ni el ciclo de descargas.
 - El aviso de versión de `/estado` (#443 A, ADR 0025) es solo lectura:
@@ -271,8 +287,8 @@ como marco permanente.
   (diffeable; el **PDF** con las muestras visuales, en `docs/design/sistema-de-diseno-zascarr.pdf`).
   Es la referencia para cualquier pantalla o componente nuevo: los tokens y las macros (`ui.*`,
   `web/componentes.py`) mandan sobre el aspecto heredado. Antes de pintar una pantalla o tocar
-  `web.css`, léelo: la **deuda abierta** de la última revisión (escala de texto sin tokens,
-  grosores de borde literales, clases inexistentes, avisos sin icono/`role`…) **no se copia**.
+  `web.css`, léelo: la **deuda abierta** de la última revisión (escala de texto con casi duplicados,
+  espaciado y radios literales, CSS heredado, clases sin regla, los dos `<script>` en línea de Estado…) **no se copia**.
 
 ## 7. Base de datos
 
@@ -350,7 +366,7 @@ Decisión: [ADR 0027](docs/adr/0027-pipeline-ingenieria-local.md).
 
 ## 10. Lo que NO se hace (anti-patrones del proyecto)
 
-- ❌ SPA / Node build / Alpine/Vue/React: ADR-0001, definitivo. **Única excepción:** el lector propio puede usar un único `static/lector.js` sin dependencias ni build, solo en su pantalla (ADR 0021); nada de Alpine/Vue/React.
+- ❌ SPA / Node build / Alpine/Vue/React: ADR-0001, definitivo. **JavaScript propio:** `static/lector.js` solo en el lector (ADR 0021) y, además, la **lista cerrada** de scripts de mejora progresiva de `static/README.md` (ADR 0033: un fichero a mano, sin dependencias ni build, sin red, ≤ 150 líneas, ninguna tarea depende de él); un script nuevo exige fila y ADR o enmienda. Nada de Alpine/Vue/React.
 - ❌ `create_type=False` esperando que funcione sin `postgresql.ENUM`.
 - ❌ `Wishlist(**data)` desde el body crudo (cerrado con esquemas
    Pydantic).
@@ -366,9 +382,9 @@ Decisión: [ADR 0027](docs/adr/0027-pipeline-ingenieria-local.md).
 | Doc | Rol |
 |---|---|
 | `docs/BACKLOG.md` | Prioridades P0-P2, historias, estimaciones y decisión de hecho/cierre con nota mecánica de cómo se logró cada historia |
-| `docs/adr/` | Decisiones de arquitectura y de postura del producto (0001 UI, 0002 alcance del enricher, 0003 identidad editorial, 0004 exposición de red, 0005 migración de la UI, 0011 retirar Redis, 0012 credenciales del `.env`, 0015 lector de RAR con `unar` y riesgo aceptado, 0021 JavaScript propio solo en el lector; 0006–0010 y 0013–0020 en el propio directorio) |
+| `docs/adr/` | Decisiones de arquitectura y de postura del producto (0001 UI, 0002 alcance del enricher, 0003 identidad editorial, 0004 exposición de red, 0005 migración de la UI, 0011 retirar Redis, 0012 credenciales del `.env`, 0015 lector de RAR con `unar` y riesgo aceptado, 0021 JavaScript propio solo en el lector, 0033 lista cerrada de scripts de mejora progresiva, 0031 IA opcional que solo propone y MCP de solo lectura, 0032 agente «Investigar pendiente»; 0006–0010 y 0013–0020 en el propio directorio) |
 | `docs/design/ui-migracion.md` | Inventario de la UI (plantillas, rutas, contratos HTMX), maqueta frente a la realidad y estimaciones de la Épica V. **Consultar antes de tocar una plantilla o un contrato `hx-*`** |
-| `docs/design/sistema-de-diseno-zascarr.md` (+ `.pdf`) | **Sistema de diseño publicado** (2026-11-13): libro de marca, principios, color y tokens de los dos temas, tipografía, forma, trama, iconografía, maquetación, interacción/accesibilidad, cómo se usa y la revisión de UI/UX con su deuda abierta. El `.md` es la referencia diffeable; el `.pdf`, las muestras visuales. **Consultar antes de tocar plantillas o CSS.** |
+| `docs/design/sistema-de-diseno-zascarr.md` (+ `.pdf`) | **Sistema de diseño publicado** (2026-11-13; revisión puesta al día el 2026-12-09): libro de marca, principios, color y tokens de los dos temas, tipografía, forma, trama, iconografía, maquetación, interacción/accesibilidad, cómo se usa y la revisión de UI/UX con su deuda abierta. El `.md` es la referencia diffeable; el `.pdf`, las muestras visuales. **Consultar antes de tocar plantillas o CSS.** |
 | `src/zascarr/LEGAL.md` | Marco legal activo; si se actualiza, hay que el mismo día versionar/rehacer `legal_version` en services/legal.py (hash del fichero) |
 | `pyproject.toml` | Fuente única de metadatos del paquete (nombre, license, deps) |
 | `docs/design/benchmark-referencias.md` | Procedimiento y ficha para comparar referencias antes de features P0/P1 (ver §13) |
@@ -447,6 +463,7 @@ comodidad, y un mismo concepto no cambia de nombre según la pantalla. La UI hab
 | **estado de la serie** | Completitud de tu colección para una serie: completa, le faltan números, no se puede calcular o no la vas a completar (`Series.metadata_["coleccion"]`, #340). | «Estado de la serie» (propuesto; hoy «Estado de la colección» en el filtro y la ficha). | «Estado de la colección» (colisiona con la pantalla «Colecciones»); «estado» a secas. | `_selector_coleccion.html`, `series_detail.html`, `src/zascarr/services/coleccion.py` |
 | **tebeoteca** | Conjunto entero de tebeos del coleccionista; el producto es un gestor de tebeoteca. | «Tebeoteca»; «Tu tebeoteca». | «Colección» para el conjunto entero; «biblioteca» cuando se habla del conjunto y no de la pantalla. | `dashboard.html`; §1 de este documento |
 | **biblioteca** | Pantalla `/ui/biblioteca` y catálogo de series; también, en minúscula, el conjunto de archivos en disco que ZascArr gestiona. | «Biblioteca» (pantalla, mayúscula); «tu biblioteca» (conjunto en disco). | «Mi biblioteca» para la revisión; «catálogo» en superficie; «colección» para la pantalla. | `menu.py`, `biblioteca.html`, `carpetas.html` |
+| **modos de la Biblioteca** | Las dos formas de ver `/ui/biblioteca` (BL-UX5, D4 del 2026-12-10): «Explorar» para buscar, filtrar y ordenar todas las series; «Escaparate», bloques de portadas (seguir leyendo, recientes, redescubrir). Se eligen con un grupo como el de Tarjetas/Lista, sin amarillo. | «Explorar», «Escaparate». | «Gestión», «Gestionar», «Catálogo». | `biblioteca.html`, `_selector_modo.html`, `web/library.py` |
 | **Por revisar** | Pantalla `/ui/pendientes` y cola de pendientes que esperan clasificación. | «Por revisar» (menú, título y h1); «Pendientes por carpeta» y «Pendientes sueltos» son vistas de esa cola. | «Pendientes» como nombre de la pantalla; «Revisión» sola; «Revisión de mi biblioteca». | `menu.py`, `pendientes.html`, `carpetas.html`, `sueltos.html` |
 | **revisión de la biblioteca (Duplicados)** | Revisión del disco: duplicados, registro, reescaneo y originales. La pantalla es `/ui/auditoria` y el menú dice «Duplicados»; la acción es «Revisar mi biblioteca». | «Duplicados» (menú, título, h1); «Revisar mi biblioteca» (acción). | «Mi biblioteca» o «Revisión de mi biblioteca» para la pantalla; «Por revisar» para esta revisión. | `menu.py`, `auditoria.html` |
 | **actualizar la biblioteca** | Operación que mira el disco y registra lo nuevo, vuelve a clasificar lo que cambió de contenido, reenlaza lo movido y marca lo desaparecido, sin mover ni borrar nada (BL-R9, #1160). Se lanza a mano desde Biblioteca o Duplicados y sola con la cadencia de Ajustes. | «Actualizar la biblioteca» (botón, título y Ajustes); «Actualizando…» / «Actualizando la biblioteca» (en curso y chip); «Última vez», «Próxima»; «Actualizar sola» (Ajustes). | «Rescan», «Reescanear», «catálogo», «sincronizar», «escaneo»; «tebeoteca» para esta acción; «tarea», «cerrojo», «importador» (se dice «importando descargas»). | `biblioteca.html`, `_actualizar_biblioteca.html`, `_rescan_biblioteca.html`, `ajustes.html`, `services/tareas.py` |
@@ -454,12 +471,13 @@ comodidad, y un mismo concepto no cambia de nombre según la pantalla. La UI hab
 | **duplicado** | Grupo de archivos con el mismo contenido (mismos bytes). Dos ediciones del mismo número no son un duplicado. | «Duplicado» / «Duplicados»; «copias idénticas», «El mismo tebeo, dos veces». | Para «El mismo número, en dos ediciones»; para un pendiente. | `_duplicados.html`, `_auditoria_informe.html` |
 | **editorial** | Casa editorial de una serie (`Publisher`). El sello (`Imprint`) es otra cosa. | «Editorial» / «Editoriales»; «Todas las editoriales». | «Sello» como sinónimo; «colección». | `src/zascarr/models/__init__.py`, `_filtros_panel_campos.html`, `editar_serie.html` |
 | **tradición** | Tradición editorial de una serie (`ComicTradition`): grapa americana, tebeo español, manga… | «Tradición»; valores «Tebeo español», «Grapa americana», «Franco-belga (BD)», «Manga»… | El valor interno (`tebeo`, `franco_belgian`, `american`); «tebeo» a secas como etiqueta de tradición. | `src/zascarr/models/__init__.py`, `library.py`, `_filtros_panel_campos.html` |
-| **saga / arco** | Arco argumental que puede cruzar series (`StoryArc`). | «Saga» / «Sagas»; «Sagas en orden», «Nueva saga». | «Arco» en superficie; «colección» para una saga. | `src/zascarr/models/__init__.py`, `arcos.html`, `_filtros_panel_campos.html` |
+| **saga / arco** | Arco argumental que puede cruzar series (`StoryArc`). | «Saga» / «Sagas»; «Sagas en orden», «Nueva saga». | «Arco» en superficie; «colección» o «lista de lectura» para una saga. | `src/zascarr/models/__init__.py`, `arcos.html`, `_filtros_panel_campos.html` |
 | **lista de lectura** | Agrupación manual y ordenada de números concretos, que puede cruzar series (`ReadingList`, #1080). No es una saga, una colección ni una cola. Si el lector se abre desde una lista, el siguiente número es el de esa lista (BL-LEC9). | «Lista de lectura»; «Lista» / «Listas» (menú y pantallas de listas); «la lista «{nombre}»», «Siguiente en la lista «{nombre}»», «Volver a la lista». | «Colección», «saga» o «cola» para una lista; «lista» para una saga. | `src/zascarr/models/__init__.py`, `menu.py`, `listas.html`, `lista_detalle.html`, `_lector_fin.html`, `services/listas_lectura.py` |
 | **orden de lectura (CBL)** | Fichero XML con números en orden, que se importa a una lista de lectura o se exporta desde ella (BL-BIB6). | «Fichero CBL»; «Importar una lista», «Exportar a CBL», «Añadir desde un fichero CBL». | «Archivo» (es el tebeo del disco); «saga»; «issue», «match» o «token». | `lista_importar.html`, `listas.html`, `lista_detalle.html`, `core/cbl.py`, `services/listas_cbl.py` |
 | **edición** | Línea editorial con su propia numeración; para el coleccionista, cada edición es una **serie** distinta (ADR 0020). El **formato** de publicación (grapa, tomo, ómnibus) es `IssueFormat`; una **copia** u origen distinto (escaneo, digital, CBZ/CBR) es un archivo (`File`) del mismo número. | «Edición» / «Ediciones»; «Otros volúmenes de este número» en la ficha; «Formato» para la grapa/tomo; «Copia» para la calidad u origen; «Mejores copias» en Mejoras. | «Número» o «publicación» para una edición; «edición» para un archivo o una copia; «formato» como sinónimo de edición. | `issue_detail.html`, `mejoras.html`, `_auditoria_informe.html` |
 | **mejora** | Copia u origen mejor que el que ya tienes para un número; la propone ZascArr y el PO decide. | «Mejora» / «Mejoras»; «Mejoras» (pantalla), «Buscar mejoras ahora», «N pendientes» de mejoras; «Mejores copias» en la propuesta. | «Mejoras de edición» como nombre de pantalla; «sugerencia» para la propuesta; «edición» para la copia. | `mejoras.html`, `menu.py`, `web/mejoras.py` |
-| **publicación** | En declaraciones de carpeta, correspondencias y el asistente de vinculación, la unidad de destino: un número o un tomo de la biblioteca. En la ficha de número, la fecha de publicación es un dato de la edición. No es sinónimo general de número. | «Publicación» / «Publicaciones» en correspondencias y al elegir el destino de un archivo en el asistente de vinculación; «Una publicación es un número o tomo de tu biblioteca»; en la ficha, «Fecha de publicación». | Fuera de esos contextos; «Otras publicaciones con este número» cuando se habla de ediciones; «publicación» como sinónimo de número en la cola. | `crear_correspondencia.html`, `contexto_declarado.html`, `issue_detail.html`, `_vinculacion_revision.html` |
+| **publicación** | En declaraciones de carpeta, correspondencias y el asistente de vinculación, la unidad de destino: un número o un tomo de la biblioteca. En la ficha de número, la fecha de publicación es un dato de la edición. No es sinónimo general de número. | «Publicación» / «Publicaciones» en correspondencias y al elegir el destino de un archivo en el asistente de vinculación; «Una publicación es un número o tomo de tu biblioteca»; en la ficha, «Fecha de publicación»; «publicación sin número» para el número sin `issue_number` (ADR 0016), en la ficha de la serie y en «Desvincular» (BL-DESV1, 2026-12-10). | Fuera de esos contextos; «Otras publicaciones con este número» cuando se habla de ediciones; «publicación» como sinónimo de número en la cola. | `crear_correspondencia.html`, `contexto_declarado.html`, `issue_detail.html`, `_vinculacion_revision.html`, `series_detail.html`, `_desvinculacion_panel.html` |
+| **investigar con IA** | Función opcional que pide a un proveedor de IA elegido por el coleccionista una propuesta para un pendiente difícil (BL-IA03, ADR 0031 y 0032). Solo propone; no aplica nada. | «Investigar con IA» (tarjeta de Ajustes, D5); «Activar «Investigar con IA»». Las tarifas se piden en «€ por millón, como las publica tu proveedor». | «Agente», «LLM», «tokens», «Intelligence» (punto 13 del 0031); el nombre de un proveedor concreto. | `_ajustes_ia.html`, `services/ia_ajustes.py` |
 | **catálogo** | Nombre interno del catálogo de la base de datos. No es un término de superficie. | — (usar «biblioteca»). | «Catálogo» en la superficie; se sustituye por «biblioteca» cuando se toque la pantalla (deuda de V11 en Auditoría). | `auditoria.html`, `_auditoria_registro.html` |
 
 ### 14.2 Reglas de contexto
@@ -491,12 +509,19 @@ comodidad, y un mismo concepto no cambia de nombre según la pantalla. La UI hab
   carpeta (un número o un tomo). No se intercambian al contar.
 - **Saga, arco, editorial y sello.** En superficie, «Saga»; «arco» y `StoryArc` son código. «Editorial»
   es `Publisher`; «sello» es `Imprint` y solo se usa cuando el dato distingue el sello.
+- **Colección, lista, saga y búsqueda guardada se distinguen con cuatro frases fijas** (BL-UX12, decidido
+  el 2026-12-14 tras la prueba F4: no hay entrada «Agrupaciones»). Viven una sola vez en
+  `web/menu.py::FRASES_AGRUPACIONES` y se ven antes de elegir: bajo «Colecciones» y «Listas» en el menú, y
+  bajo «Sagas en orden» y «Búsquedas guardadas» en Biblioteca. En superficie, «lista» nunca nombra una saga.
+
+- **Otras pantallas.** **Otras pantallas** es el rótulo del grupo de enlaces de Biblioteca a Mejoras, Sagas en
+  orden y la lectura de ComicInfo (BL-UX17); no es un concepto de producto ni una entrada del menú.
 
 ### 14.3 Excepciones y términos técnicos
 
 - **Valores persistidos que no se tocan:** `tebeo` (`ComicTradition.TEBEO` y `ClaseZip.TEBEO`),
   `futuros` y `todos` (`WishlistPolicy`), `publisher_id`, `vista` (`tarjetas`/`lista`),
-  `leido` (`si`/`leyendo`/`no`), `orden`, `coleccion`, `story_arc_id`, `review_motivo` y `auth_mode`.
+  `leido` (`si`/`leyendo`/`no`), `modo` (`gestion`/`escaparate`), `orden`, `coleccion`, `story_arc_id`, `review_motivo` y `auth_mode`.
   Pueden aparecer en `value`, en la URL o en la BD; **no** en el texto visible como etiqueta.
 - **Código y diagnóstico:** `File`, `Issue`, `Series`, `StoryArc`, `Collection`, `Publisher`, `Imprint`,
   `LibraryAdopter`, `ReviewService`, `revision_carpetas`, `catálogo`, `auditoría`, `arco`, `token`,

@@ -4,6 +4,6 @@
 {% block content %}
 {% from "_asistente_macros.html" import cabecera_vinculacion %}{{ cabecera_vinculacion(resultado, pasos=resultado) }}
 {% if resultado %}{% include "_vinculacion_resultado.html" %}{% else %}{% include "_vinculacion_revision.html" %}{% endif %}
-<p><a class="back-link" href="{{ con_contexto('/ui/pendientes/carpetas' ~ ('?serie=' ~ (series_id | urlencode) if series_id else '')) }}">← Volver a «Pendientes por carpeta»</a>
-   {% if clave %} · <a class="back-link" href="{{ con_contexto('/ui/pendientes/carpetas/asistente?clave=' ~ (clave | urlencode)) }}">Elegir otra serie</a>{% endif %}</p>
+<p>{% if archivo %}<a class="back-link" href="/ui/pendientes">← Volver a «Por revisar»</a>{% else %}<a class="back-link" href="{{ con_contexto('/ui/pendientes/carpetas' ~ ('?serie=' ~ (series_id | urlencode) if series_id else '')) }}">← Volver a «Pendientes por carpeta»</a>{% endif %}
+   {% if clave %} · <a class="back-link" href="{{ con_contexto('/ui/pendientes/carpetas/asistente?clave=' ~ (clave | urlencode) ~ ('&archivo=' ~ archivo if archivo else '')) }}">Elegir otra serie</a>{% endif %}</p>
 {% endblock %}

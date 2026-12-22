@@ -21,6 +21,7 @@ from zascarr.database import get_db
 from zascarr.main import app
 from zascarr.models import ComicTradition, MetadataSource, Series
 from zascarr.services.inicio import ContinuarLeyendo, Desglose, VistaInicio
+from zascarr.services.lector import DestinoDeNumero
 from zascarr.services.library_adopter import EstadoAdopcion
 from zascarr.services.primeros_pasos import (
     EstadoInicio,
@@ -170,16 +171,17 @@ def test_continuar_leyendo_aparece_solo_si_hay_lectura_en_curso():
 
 
 def test_continuar_leyendo_con_archivo_claro_abre_el_lector():
-    """U27: si el número tiene un archivo por defecto, el botón no pasa por la ficha."""
+    """U27: si el número tiene un destino al lector, el botón no pasa por la ficha."""
     archivo = str(uuid4())
     c = ContinuarLeyendo(series_id=str(uuid4()), series_title="Thorgal",
                          issue_id=str(uuid4()), issue_number="3",
                          issue_title=None, current_page=5, page_count=20,
-                         archivo_id=archivo)
+                         destino=DestinoDeNumero("leer", archivo))
     html = pagina(vista(registrados=1, continuar=c))
-    assert f'href="/ui/leer/{archivo}"' in html
-    assert f'href="/ui/series/{c.series_id}/numero/{c.issue_id}"' not in html
-    assert f'href="/ui/series/{c.series_id}"' in html
+    acciones = html.split('class="continuar-acciones"', 1)[1].split("</div>", 1)[0]
+    assert f'href="/ui/leer/{archivo}"' in acciones
+    assert f'href="/ui/series/{c.series_id}/numero/{c.issue_id}"' not in acciones
+    assert f'href="/ui/series/{c.series_id}"' in acciones
 
 
 def test_sin_lectura_en_curso_no_pinta_la_tarjeta():
@@ -285,9 +287,12 @@ class TestPasosEnLaPlantilla:
         inicio = html.index('id="q-inicio"')
         assert "primary" not in html[inicio:html.index("</form>", inicio)]
 
-    def test_con_algo_por_hacer_la_lista_va_abierta(self):
+    def test_con_algo_por_hacer_se_ve_el_paso_que_toca_y_la_lista_va_plegada(self):
+        """BL-UX10 R5."""
         html = pagina(vista(adopcion=EstadoAdopcion.PENDIENTE))
-        assert "pasos-plegados" not in html
+        dentro, fuera = _primarios_dentro_y_fuera_de_details(html)
+        assert fuera == ["/ui/auditoria"] and dentro == []
+        assert '<details class="pasos-plegados">' in html
         assert "Tu tebeoteca, paso a paso" in html
 
 
@@ -463,7 +468,7 @@ class TestBusquedaDeSeries:
     def test_el_proposito_va_escrito_y_distingue_de_biblioteca(self):
         html = pagina(vista())
         assert "No busca entre lo que ya tienes" in html
-        assert 'href="/ui/biblioteca">Biblioteca</a>' in html
+        assert "para eso, «Buscar en tu biblioteca»" in html  # BL-UX11
 
     def test_la_caja_tiene_etiqueta_accesible(self):
         html = pagina(vista())

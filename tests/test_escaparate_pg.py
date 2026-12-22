@@ -74,7 +74,7 @@ async def test_pagina_escaparate_y_sugerencias_http(entorno):
         r = await c.get("/ui/biblioteca?modo=escaparate")
         s = await c.get("/ui/biblioteca/sugerencias?offset=0")
     assert r.status_code == 200
-    assert "Escaparate" in r.text and "Gestión" in r.text
+    assert "Escaparate" in r.text and "Explorar" in r.text
     assert s.status_code == 200 and "escaparate-lista" in s.text
 
 

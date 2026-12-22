@@ -30,9 +30,9 @@ def test_el_boton_no_fuerza_un_alto_ni_un_ancho_propios():
 
 
 def test_el_boton_va_con_las_demas_acciones():
-    acciones = AUXILIAR.split('<div class="biblioteca-acciones"', 1)[1].split("</div>", 1)[0]
-    assert 'id="actualizar-boton"' in acciones
-    assert acciones.index("actualizar-boton") < acciones.index("/ui/mejoras")
+    # BL-UX17: los demás destinos ya no son botones; van después, en `ui.otras_pantallas()`.
+    acciones = AUXILIAR.split('<div class="biblioteca-acciones"', 1)[1]
+    assert acciones.index("actualizar-boton") < acciones.index("ui.otras_pantallas()")
 
 
 def test_el_boton_tiene_el_aspecto_de_sus_vecinos():
@@ -41,10 +41,10 @@ def test_el_boton_tiene_el_aspecto_de_sus_vecinos():
         assert 'class="btn sm biblioteca-accion"' in boton
 
 
-def test_la_linea_de_estado_va_justo_bajo_las_acciones():
-    fin_acciones = AUXILIAR.index("</div>", AUXILIAR.index('<div class="biblioteca-acciones"'))
-    assert fin_acciones < AUXILIAR.index('id="actualizar-biblioteca"')
-    assert "actualizar-boton" not in AUXILIAR[fin_acciones:]
+def test_la_linea_de_estado_va_junto_al_boton():
+    # BL-UX17: antes iba debajo de una fila de cuatro botones, lejos del suyo.
+    fila = AUXILIAR.split('class="biblioteca-actualizar-fila"', 1)[1].split("ui.otras_pantallas()", 1)[0]
+    assert fila.index('id="actualizar-boton"') < fila.index('id="actualizar-biblioteca"')
 
 
 def test_al_cargar_el_bloque_trae_el_estado_del_boton_fuera_de_banda():

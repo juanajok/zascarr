@@ -239,7 +239,7 @@ Dos ejecuciones **separadas**, que no deben mezclarse:
 El JSON **no registra el commit**: se identifica por el nombre del fichero y la declaración del operador. En
 ambas: ARM64 (`aarch64`), 4 núcleos, Python 3.11.17, kernel `6.18.50+rpt-rpi-2712` (la familia `rpi-2712` es la
 de la Pi 5; es una inferencia, el JSON no dice el modelo), glibc 2.36; tres **ext4** (`rw,noatime`):
-`/ensayo/1` = `/dev/nvme0n1p2`, `/ensayo/2` = `/dev/sdc1` (Descargas), `/ensayo/3` = `/dev/sdb1` (WDElements).
+`/ensayo/1` = `/dev/nvme0n1p2`, `/ensayo/2` = `/dev/sdc1` (Descargas), `/ensayo/3` = `/dev/sdb1` (disco).
 Postgres efímero en **tmpfs**, caché caliente. La carga de memoria previa **no consta** en los informes.
 
 **Asignar un archivo sintético de 100 MB** (camino completo del prototipo, cinco por trayecto):
@@ -248,30 +248,30 @@ Postgres efímero en **tmpfs**, caché caliente. La carga de memoria previa **no
 |---|---|---:|---:|---:|---:|---:|
 | `2716ef4` | NVMe | 1,164 s | 1,147 s | 1,036–1,362 s | 85,9 MB/s | ~58 s |
 | `2716ef4` | Descargas | 1,412 s | 1,449 s | 1,264–1,518 s | 70,8 MB/s | ~71 s |
-| `2716ef4` | WDElements | 2,919 s | 2,857 s | 2,525–3,340 s | 34,3 MB/s | ~146 s |
+| `2716ef4` | disco | 2,919 s | 2,857 s | 2,525–3,340 s | 34,3 MB/s | ~146 s |
 | `4ab2b07` | NVMe | 1,075 s | 1,136 s | 0,828–1,163 s | 93,0 MB/s | ~54 s |
 | `4ab2b07` | Descargas | 1,193 s | 1,185 s | 1,128–1,274 s | 83,8 MB/s | ~60 s |
-| `4ab2b07` | WDElements (mismo disco) | 3,272 s | 3,440 s | 2,434–3,872 s | 30,6 MB/s | ~164 s |
-| `4ab2b07` | **Descargas → WDElements** | **1,579 s** | **1,575 s** | 1,411–1,766 s | 63,3 MB/s | ~79 s |
+| `4ab2b07` | disco (mismo disco) | 3,272 s | 3,440 s | 2,434–3,872 s | 30,6 MB/s | ~164 s |
+| `4ab2b07` | **Descargas → disco** | **1,579 s** | **1,575 s** | 1,411–1,766 s | 63,3 MB/s | ~79 s |
 
 (El banco publica 93,1 y 85,9 con sus tiempos sin redondear; recalcular desde los redondeados da décimas de
 diferencia.) Las proyecciones a 50 archivos son **lineales sobre cinco muestras, no un lote medido**.
 
 - **Copia entre dispositivos** (`mismo_dispositivo: false`, `/dev/sdc1` → `/dev/sdb1`): las cinco asignaciones
   suman 7,897 s y la recuperación terminó en `asignado` en 0,594 s. Es **~2,07× más rápida** que asignar dentro
-  de WDElements en esta ejecución. **Es un resultado medido, no una garantía**: con origen y destino en el
+  de disco en esta ejecución. **Es un resultado medido, no una garantía**: con origen y destino en el
   mismo disco las lecturas y las escrituras compiten por él; es una **hipótesis plausible que este banco no
   aísla**. El cruce sigue siendo ~32 % más lento que asignar dentro de Descargas.
-- **Variación entre ejecuciones:** WDElements pasó de 2,919 s a 3,272 s (+12 %) mientras NVMe y Descargas
+- **Variación entre ejecuciones:** disco pasó de 2,919 s a 3,272 s (+12 %) mientras NVMe y Descargas
   mejoraron. **No se atribuye** al cambio de lanzador ni se trata como regresión sin un ensayo controlado.
 - **Recuperar** una operación huérfana de 100 MB: 0,611 / 0,699 / 0,981 s (1.ª) y 0,635 / 0,644 / 0,904 s (2.ª)
-  para NVMe / Descargas / WDElements.
+  para NVMe / Descargas / disco.
 - **Predicción retirada.** Se esperaba que el hash dominara y que la Pi lo agravara. Hashear 100 MB tarda
   **0,082–0,099 s** en la Pi (frente a 0,38 s en la máquina de desarrollo); copiar + `fsync` + verificar tarda
   **0,458–1,880 s**. El hash es barato aquí.
 - **Residuales aritméticos exploratorios (no son una atribución).** Restar de «copia + fsync + sha256» los
   tiempos aislados de copia y de hash deja ≈ 0,18–0,21 s (NVMe), ≈ 0,08–0,26 s (Descargas) y ≈ 1,2–1,3 s
-  (WDElements) por 100 MB (rangos entre las dos ejecuciones), y en WDElements la asignación completa excede en
+  (disco) por 100 MB (rangos entre las dos ejecuciones), y en disco la asignación completa excede en
   ≈ 1 s lo que suman esas fases. Pero las mediciones aisladas **no son fases instrumentadas de una misma
   ejecución**: cambian la caché de páginas, las escrituras pendientes y el trabajo efectuado, y restar medianas
   no equivale, en general, a obtener la mediana del coste restante. La diferencia entre el tiempo combinado y
@@ -285,7 +285,7 @@ diferencia.) Las proyecciones a 50 archivos son **lineales sobre cinco muestras,
 - **Límite síncrono:** **no se fija todavía**. Se mantiene **una operación simultánea inicial**, con límites
   por bytes, por cantidad y por copias pendientes.
 - **Qué cubre y qué no:** completa esta ronda de medición local del prototipo (los tres dispositivos por
-  separado y Descargas → WDElements) y confirma que el lanzador del repositorio funciona sin el parche local.
+  separado y Descargas → disco) y confirma que el lanzador del repositorio funciona sin el parche local.
   **No amplía** la evidencia a apagones (que `fsync` devuelva éxito no prueba que el nombre sobreviva), a CIFS, a
   la desconexión HTTP real, ni a las fronteras de fallo **durante** una copia cruzada. CIFS queda pendiente: no
   forma parte de la instalación real.
@@ -312,7 +312,7 @@ y efímera (tmpfs, sin puertos), montando **solo** las carpetas que se le indiqu
 | NVMe local, `ntfs3`, bind mount | ok / `EEXIST` | ok | ok / ok | ajeno intacto |
 | **Pi, NVMe** (ext4, `/ensayo/1`) | ok / `EEXIST` | ok | ok / ok | ajeno intacto |
 | **Pi, Descargas** (ext4, `/ensayo/2`) | ok / `EEXIST` | ok | ok / ok | ajeno intacto |
-| **Pi, WDElements** (ext4, `/ensayo/3`) | ok / `EEXIST` | ok | ok / ok | ajeno intacto |
+| **Pi, disco** (ext4, `/ensayo/3`) | ok / `EEXIST` | ok | ok / ok | ajeno intacto |
 | **CIFS** | **sin medir** (pendiente; no forma parte de la instalación real) | | | |
 
 En los tres, `replace` **sí reemplazó** un destino existente (lo registra el banco): por eso la publicación
@@ -329,7 +329,7 @@ importa porque la semántica de un *bind mount* puede diferir de la del anfitri�
   El prototipo hace `fsync` del fichero y, en mejor esfuerzo, del directorio; **no se ha probado** que un
   `rename` o una copia sobrevivan a un apagón (ni en ext4, ni NTFS, ni CIFS).
 - **Montajes reales:** medidos NVMe/ntfs3 local (desarrollo) y los tres ext4 de la Pi (NVMe, Descargas,
-  WDElements) y la copia Descargas → WDElements. **Sin medir:** CIFS, exFAT, ext4 en SD, un lote real de varios
+  disco) y la copia Descargas → disco. **Sin medir:** CIFS, exFAT, ext4 en SD, un lote real de varios
   archivos, y ningún fallo inyectado **durante** una copia cruzada en la Pi. Estos resultados fijan **límites y
   estrategia de ejecución**, **no sustituyen** las garantías anteriores ni validan el servicio de producción
   (hay un prototipo de un archivo, sin lote ni integración).

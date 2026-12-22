@@ -111,7 +111,7 @@ echo "PASS shell si exit 0"
 "${COMPOSE[@]}" config -q && echo "PASS compose config"
 
 # 2.3 Referencias personales filtradas (se excluye la doc histórica)
-if grep -RInE 'WDElements|DiscoDuro|mnt/nvme|mnt/tebeoteca|Confiraspa' \
+if grep -RInE 'disco|DiscoDuro|mnt/nvme|mnt/tebeoteca|Confiraspa' \
      --exclude-dir=.git --exclude-dir=__pycache__ --exclude-dir=.venv \
      --exclude='BACKLOG.md' --exclude='TESTING_E2E.md' \
      src scripts bootstrap.sh docker-compose.yml .env.example

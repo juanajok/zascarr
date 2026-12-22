@@ -153,9 +153,41 @@
   --shadow-ink-active: 1px 1px 0 var(--shadow-color);   /* botón al pulsar: baja y casi la pierde */
 }
 
-/* Tema nocturno (preferencia del sistema) */
+/* Tema nocturno: explícito o elegido por el dispositivo cuando no hay preferencia. */
+:root[data-tema="oscuro"] {
+    color-scheme: dark;
+    --paper:      #131316;
+    --paper-2:    #1b1b20;
+    --ink:        #f0ede4;
+    --ink-soft:   #b7b4ab;
+    --ink-faint:  #9c9aa0;
+    --caption-bg: #2b2617;
+    --cyan:       #38b6e8;
+    --magenta:    #f04d97;
+    --yellow:     #ffd23f;
+    --ok:         #4cbf83;
+    --warn:       #f07167;
+    --cyan-t:     #5cc4f0;
+    --ok-t:       #5fd096;
+    --warn-t:     #f58a80;
+    --amber-t:    #ffd23f;
+    --mag-t:      #f46aa7;
+    --ok-solid:       #5fd096;
+    --on-ok-solid:    #0f2a1b;
+    --warn-solid:     #f58a80;
+    --on-warn-solid:  #2a0f0c;
+    --hot:            #f46aa7;
+    --on-hot:         #1a0610;
+    --ok-bg:          #16301f;
+    --warn-bg:        #3a1b17;
+    --amber-bg:       #35290c;
+    --info-bg:        #10293a;
+    /* Gris de tinta: ≥ 3:1 sobre --paper (3,64) y --paper-2 (3,37), y lejos de la tinta crema (4,35)
+       para que se lea como sombra y no como borde. Los desplazamientos se heredan de :root. */
+    --shadow-color:   #6f6d76;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-tema]) {
     color-scheme: dark;
     --paper:      #131316;
     --paper-2:    #1b1b20;
@@ -316,6 +348,15 @@ h1, h2, h3 {
   color: var(--ink-soft);
 }
 .nav-enlace:hover { border-color: var(--ink); color: var(--ink); }
+/* BL-UX12: la frase que distingue Colecciones y Listas, bajo la etiqueta. Va dentro del enlace pero oculta al
+   lector de pantalla (`aria-hidden`): el enlace la lleva como descripción. 14 px, sin mayúsculas. */
+.nav-texto { min-width: 0; }
+.nav-ayuda {
+  display: block; margin-top: 2px;
+  font-size: var(--text-secundario); font-weight: 400; line-height: 1.3; color: inherit;
+  overflow-wrap: anywhere;
+}
+.nav-enlace:has(.nav-ayuda) { align-items: flex-start; }
 .nav-enlace[aria-current="page"] {
   background: var(--yellow); color: var(--on-yellow);
   border-color: var(--ink); box-shadow: var(--shadow-ink-sm);
@@ -341,10 +382,37 @@ h1, h2, h3 {
 
 .nav-mas, .nav-corto { display: none; }     /* solo en móvil */
 
+/* BL-UX11: buscador de la biblioteca en la navegación (D5). Formulario GET sin JS; la etiqueta es `.sr`. */
+.nav-buscar { display: flex; gap: var(--space-2); align-items: center; margin-bottom: var(--space-3); }
+.nav-buscar input[type="search"] {
+  flex: 1; min-width: 0; min-height: 44px; padding: 9px var(--space-3);
+  border: var(--border-control) solid var(--ink); border-radius: var(--radius-panel);
+  background: var(--paper); color: var(--ink); font-size: var(--text-nav);
+}
+.nav-buscar .btn { min-height: 44px; }
+.nav-buscar input[type="search"]:focus { box-shadow: var(--shadow-ink-sm); }
+
 /* Dentro de la rejilla, `margin: 0 auto` hace que el elemento deje de estirarse y se encoja a su
    contenido (cada página con un ancho distinto). Con `width: 100%` ocupa la columna hasta el máximo. */
 .app > .contenido { width: 100%; min-width: 0; display: flex; flex-direction: column; }
 .contenido > .content { width: 100%; min-width: 0; }
+
+.tema-control {
+  display: inline-flex; align-items: center; align-self: flex-start; gap: var(--space-2);
+  min-height: 44px; padding-left: var(--space-3); color: var(--ink-soft);
+  border: var(--border-chip) solid var(--ink-faint); border-radius: var(--radius-panel);
+  font-weight: 700; font-size: var(--text-secundario);
+}
+.tema-control[hidden] { display: none; }
+.tema-control::before {
+  content: ""; width: 18px; height: 18px; flex: none; border: var(--border-chip) solid currentColor;
+  border-radius: 50%; background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+}
+.tema-control:focus-within { outline: 3px solid var(--cyan-t); outline-offset: 2px; }
+.tema-control select {
+  min-height: 40px; min-width: 0; max-width: 100%; padding: 4px var(--space-2) 4px 0;
+  background: transparent; color: inherit; border: 0; font: inherit;
+}
 
 .side-foot {
   margin-top: auto; padding-top: 14px; border-top: var(--border-chip) dashed var(--ink-faint);
@@ -370,11 +438,12 @@ html { scroll-padding-bottom: 96px; }
   .app { display: block; }
   .side {
     height: auto; overflow: visible; z-index: 30;
-    flex-direction: row; align-items: center; justify-content: space-between;
+    flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between;
     padding: 10px 14px; border-right: 0; border-bottom: var(--border-panel) solid var(--ink);
   }
   .side .brand { padding: 0; font-size: var(--text-marca-movil); }
   .side-foot { margin: 0; padding: 0; border: 0; }
+  .side > .tema-control { align-self: center; }
 
   /* Barra inferior: las entradas principales y «Más». Las demás están en el panel de «Más». */
   .nav {
@@ -418,6 +487,9 @@ html { scroll-padding-bottom: 96px; }
     max-height: calc(100dvh - 80px); overflow-y: auto; overscroll-behavior: contain;
     background: var(--paper); border: var(--border-panel) solid var(--ink); box-shadow: var(--shadow-ink);
   }
+  .nav-buscar-barra { display: none; }
+  .nav-mas-panel .nav-buscar { margin: 0; padding: var(--space-2) 14px; }
+  .nav-mas-panel { width: min(20rem, calc(100vw - var(--space-4))); }
   .nav-mas-panel .nav-enlace {
     flex-direction: row; justify-content: flex-start; gap: 10px;
     min-height: 48px; padding: var(--space-2) 14px; text-align: left; font-size: var(--text-nav);
@@ -687,7 +759,11 @@ button.primary,
 .pend-opciones { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-2) 0; }
 .pend-opciones .caption { margin: 0; }
 .pend-opciones [aria-current="true"] { background: var(--yellow); color: var(--on-yellow); border-color: var(--ink); }
-.pending-pie .elegir-otra-serie { flex: 1 1 16rem; }
+/* BL-UX10: lo no propuesto, plegado. */
+.otras-opciones > :not(summary) { margin-top: var(--space-2); }
+.otras-opciones summary, .pend-mas summary { cursor: pointer; font-weight: 700; }
+.rotulo-opcion { margin: 0 0 var(--space-1); font-weight: 700; }
+.pending-propuesta .btn { justify-content: center; }
 .pending-pie .ignorar-zona { margin-left: auto; }
 /* #1123: con la confirmación abierta, la zona ocupa la fila entera para que el texto respire. */
 .pending-pie .ignorar-zona:has(.ignorar-confirmar) { flex: 1 1 100%; margin-left: 0; }
@@ -784,6 +860,11 @@ button[type="submit"].btn-sugerencia {
   padding: var(--space-1) 0;
 }
 .wishlist-list { display: flex; flex-direction: column; gap: 10px; margin-top: var(--space-4); }
+.wishlist-lote-controles:not([hidden]) {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+#estado-seleccion-lote { margin: 0; }
 .wishlist-row {
   display: flex; align-items: center; gap: var(--space-3);
   padding: 10px 14px;
@@ -874,7 +955,23 @@ p.empty:has(+ #wishlist-list:not(:empty)) { display: none; }
 .back-link:hover { color: var(--cyan-t); }
 
 .ficha-nav { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0 0 var(--space-4); }
-.ficha-nav .btn { min-height: 40px; }
+.ficha-nav .btn { min-height: 40px; white-space: nowrap; }
+/* BL-UX7: en el escritorio el índice acompaña al desplazarse; por encima del contenido y por debajo de
+   lo fijo. `scroll-padding-top` evita que un salto o el foco queden debajo de él (WCAG 2.4.11). */
+@media (min-width: 861px) {
+  .ficha-nav {
+    position: sticky; top: 0; z-index: 2;
+    background: var(--paper); border-bottom: var(--border-panel) solid var(--ink);
+    padding: var(--space-2) 0;
+  }
+  /* Partido en filas, el índice mide como mucho 102 px (medido de 861 a 1600 px); 7,5 rem son 120 px. */
+  html:has(.ficha-nav) { scroll-padding-top: 7.5rem; }
+}
+/* BL-UX7: en el móvil, una sola fila desplazable; no es sticky (ya hay barra superior e inferior). */
+@media (max-width: 860px) {
+  .ficha-nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: var(--space-1); }
+  .ficha-nav .btn { flex: none; }
+}
 /* Cada sección de la ficha es una viñeta (`.card`, «la viñeta es la unidad»), con el mismo hueco entre
    ellas; el título arranca a ras del canto. */
 .ficha-bloque { margin: 0 0 var(--space-4); scroll-margin-top: var(--space-4); }
@@ -926,9 +1023,8 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
 /* UXA-09: lectura principal junto al título; el botón es de 44 px de alto como el resto. */
 .series-leer { margin: var(--space-2) 0 0; }
 .series-leer .btn { min-height: 44px; }
-/* U22: `.subtitle` sube 6 px para pegarse al título; detrás de la acción de lectura se comía
-   la primera línea del resumen. Ese margen negativo solo vale junto al título. */
-.series-titulos > .series-leer + .subtitle { margin-top: var(--space-2); }
+/* BL-UX18: la regla global `.subtitle` sube 6 px (se pega bajo un h1); tras el botón de 44 px lo pisaba. */
+.series-leer + .subtitle { margin-top: var(--space-2); }
 .series-acciones { display: flex; flex-wrap: wrap; gap: var(--space-2) 14px; align-items: center; margin: 10px 0 0; }
 /* Fila de enlaces secundarios bajo la frase de entrada (p. ej. las otras formas de revisar). */
 .acciones-fila { display: flex; flex-wrap: wrap; gap: var(--space-1) 14px; align-items: center; margin: var(--space-1) 0 var(--space-4); }
@@ -1369,6 +1465,10 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
 /* Lo técnico (qué dirección poner y por qué, el proxy inverso…) va plegado: la tarjeta dice en llano qué
    hace cada cosa y quien lo necesita lo abre (presupuesto de texto, CLAUDE.md §6). */
 .ajustes-mas { margin: 0; }
+/* BL-UX2: «¿Qué es?» de un archivo sin número; zonas táctiles de 44 px y un campo por línea. */
+.sin-numero-opcion summary { cursor: pointer; font-weight: 700; min-height: 44px; padding: var(--space-2) 0; box-sizing: border-box; }
+.sin-numero-opcion label { display: block; margin-bottom: var(--space-2); }
+.sin-numero-opcion :is(input[type="text"], select) { display: block; width: 100%; max-width: 28rem; }
 .ajustes-mas summary { cursor: pointer; color: var(--ink-soft); font-size: var(--text-secundario); font-weight: 600; }
 /* #1121: en escritorio medían 22 px (WCAG 2.5.8 pide 24 y el contrato local 40; en táctil ya llegan a 44). */
 .ajustes-mas summary { min-height: 40px; padding: var(--space-2) 0; box-sizing: border-box; }
@@ -1562,6 +1662,11 @@ button[disabled], .btn[disabled] {
 .chip-falta { border-style: dashed; }
 /* Un chip que además es enlace (número con ficha) no lleva el subrayado del enlace. */
 .chip-enlace { text-decoration: none; }
+/* BL-UX18: el número de la ficha es un objetivo de 44 × 44 px (la zona pulsable, no el dibujo) en pantalla
+   estrecha o táctil; con ratón en escritorio, el chip de siempre. */
+@media (max-width: 640px), (pointer: coarse) {
+  .chip-enlace { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+}
 
 /* Grupo: caja con cabecera (título + recuento). El contenido va directamente dentro. */
 .group {
@@ -1655,7 +1760,6 @@ progress.progress::-moz-progress-bar { background: var(--yellow); }
 .carpeta-accion-principal { border: var(--border-control) solid var(--ink); font-weight: 700; }
 .carpeta-avanzado { margin: 0 0 10px; }
 .carpeta-avanzado summary { cursor: pointer; }
-.pend-recomendacion { margin: 0 0 var(--space-2); font-weight: 700; }
 #vinc-lote, .vinc-fila { scroll-margin-top: 5rem; }
 
 /* Revisión de selección y números (#119). La revisión pendiente se avisa y el lote anterior deja de usarse. */
@@ -2465,24 +2569,28 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
 }
 .biblioteca-cabecera h1 { grid-area: titulo; margin: 0; }
 .biblioteca-cabecera .subtitle { grid-area: subtitulo; margin: 0; }
-.biblioteca-acciones {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-3);
-}
+.biblioteca-acciones { display: flex; flex-direction: column; gap: var(--space-3); margin: 0 0 var(--space-3); }
 
-/* #1160: «Actualizar la biblioteca» en Biblioteca. El botón es una acción más del grupo de acciones (mismo
-   aspecto que sus vecinos, no .primary: el principal de la pantalla es el selector de modo). Justo debajo
-   del grupo, una línea de estado: garantía, «Última vez · Próxima» y «Qué mira» mientras quepan; los avisos
-   debajo, a todo el ancho. El alto táctil de 44 px lo pone la regla general de pantallas estrechas. */
+/* BL-UX17: enlaces a otras pantallas. No son botones (no hacen nada): sin sombra ni fondo, con su frase debajo. */
+.otras-pantallas h2 { font-size: var(--text-secundario); margin: 0 0 var(--space-2); }
+.otras-pantallas ul {
+  list-style: none; margin: 0; padding: 0; max-width: 60rem;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-3); align-items: start;
+}
+.otras-pantallas a { display: inline-flex; align-items: center; gap: var(--space-1); font-weight: 700; }
+.otras-pantallas a .ico-svg { width: 1em; height: 1em; flex: none; }
+.otras-pantallas p { margin: 0; }
+@media (max-width: 640px) { .otras-pantallas a { min-height: 44px; } }
+/* #1160: (BL-UX17) el único botón del grupo y, a su lado, su estado; cuando no cabe, el estado baja entero. */
+.biblioteca-actualizar-fila { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2) var(--space-3); }
 .biblioteca-actualizar-accion { display: contents; }
 .biblioteca-actualizar {
+  flex: 1 1 20rem; min-width: 0;
   display: flex; flex-wrap: wrap; align-items: baseline;
   column-gap: var(--space-3);
-  margin: calc(-1 * var(--space-2)) 0 var(--space-3);
 }
+
 #actualizar-garantia, #actualizar-lineas { margin: 0; }
 /* Sin hueco de fila: la región viva siempre está (aunque vacía) y un hueco la separaría. */
 #actualizar-lineas { font-variant-numeric: tabular-nums; }
@@ -2691,6 +2799,8 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
   .barra-orden select { max-width: 9rem; }
   .barra-vista-texto { display: none; }
   .barra-vista-opcion { width: 44px; padding: 0; }
+  /* BL-UX5: el selector de modo no tiene icono; conserva el texto y su ancho. */
+  .barra-modo .barra-vista-opcion { width: auto; padding: 0 var(--space-3); }
 }
 @media (max-width: 360px) {
   .barra-acciones { gap: var(--space-1); }
@@ -2752,6 +2862,17 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
 
 /* BL-C4 (#151): sagas en orden de lectura. */
 .arcos-lista, .arco-orden { list-style: none; margin: var(--space-3) 0; padding: 0; display: grid; gap: var(--space-2); }
+/* BL-UX5 (V5): Colecciones con su propia lista; hoy igual que la de las sagas. */
+/* BL-UX6: cabecera de la lista; el alta abierta ocupa su propia fila, bajo la cabecera. */
+.lista-alta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-4) 0 var(--space-3); }
+.lista-alta h2 { margin: 0; }
+.lista-recuento { font-variant-numeric: tabular-nums; margin-right: auto; }
+.alta > summary { list-style: none; cursor: pointer; width: fit-content; }
+.alta > summary::-webkit-details-marker { display: none; }
+.alta[open] { flex-basis: 100%; }
+.alta[open] > summary { margin-bottom: var(--space-3); }
+.lista-alta:has(.alta-nueva[open]) ~ .empty-state .btn { display: none; }
+.colecciones-lista { list-style: none; margin: var(--space-3) 0; padding: 0; display: grid; gap: var(--space-2); }
 .portada.arco-miniatura { width: 64px; flex: none; align-self: center; border: var(--border-panel) solid var(--ink); border-radius: var(--radius-panel); }
 .portada.arco-portada { width: 150px; flex: none; border: var(--border-panel) solid var(--ink); border-radius: var(--radius-panel); }
 .arco-cabecera { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: flex-start; margin-bottom: var(--space-2); }
@@ -2997,6 +3118,19 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
   .tareas-fuera .tareas-chip { min-height: 44px; font-size: var(--text-secundario); }
 }
 @media (min-width: 1280px) { .tareas-panel { width: 360px; max-width: 360px; } }
+
+/* BL-UX14: en el móvil el chip no ocupa sitio en el flujo (empujaba la acción del primer pendiente bajo la barra
+   inferior): va fijo sobre la barra, a la derecha, y el panel abierto crece hacia arriba. */
+@media (max-width: 860px) {
+  .tareas-fuera {
+    position: fixed; right: var(--space-2); bottom: calc(60px + var(--border-panel) + var(--space-2)); z-index: 35;
+    width: auto; max-width: none; margin: 0; padding-inline: 0;
+  }
+  .tareas-fuera .tareas-chip { min-height: 44px; }
+  .tareas-fuera .tareas-panel[open] {
+    width: min(360px, calc(100vw - var(--space-4))); max-height: min(60vh, 520px); overflow: auto;
+  }
+}
 @media (prefers-reduced-motion: reduce) { .tareas-panel, .tarea, .tareas-chip { transition: none !important; animation: none !important; } }
 
 /* #1035: favorito en tarjetas de la biblioteca */
@@ -3188,6 +3322,7 @@ body:has(.lector-escena) .skip { display: none; }
 .lector-barra .lector-contador { flex: 0 0 auto; }
 .lector-barra .lector-zoom { flex: 0 0 auto; }
 #lector-menu-boton { min-width: 44px; min-height: 44px; }
+#lector-pantalla-completa[hidden] { display: none; }
 /* UATP-03 D-1: asa 44×44, visible solo con la barra oculta y fuera de #fin.
    Revisión 2026-11-23: el rótulo «Controles» (UATP-09 P1) dejaba la lengüeta en 117×44 en el
    centro del borde superior, encima del dibujo. Pasa a la esquina superior derecha: con una
@@ -3336,9 +3471,7 @@ body:has(.lector-escena) .skip { display: none; }
 
 
 /* #1101: modo Escaparate */
-.modo-biblioteca { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-2) 0; }
-.selector-modo { min-height: 44px; text-decoration: none; }
-.selector-modo[aria-current="page"] { text-decoration: none; }
+.barra-modo { margin: var(--space-2) 0; }
 .escaparate { display: grid; gap: var(--space-4); min-width: 0; width: 100%; max-width: 100%; }
 .escaparate-bloque { border-top: var(--border-panel) solid var(--ink); padding-top: var(--space-2); min-width: 0; width: 100%; max-width: 100%; }
 .escaparate-bloque h2 { margin: 0 0 var(--space-2); }

@@ -8,7 +8,7 @@
 {% from "_asistente_macros.html" import indicador_de_pasos %}{{ indicador_de_pasos(1) }}
 </div>
 <p class="subtitle">Esto es solo una vista previa: no se crea nada hasta que lo confirmes, y crear la serie no vincula ningún archivo.</p>
-<p><a class="back-link" href="{{ con_contexto('/ui/pendientes/carpetas/asistente?clave=' ~ (clave | urlencode) ~ ('&consulta=' ~ (consulta | urlencode) if consulta else '')) }}">← Volver a elegir la serie de esta carpeta</a>
+<p><a class="back-link" href="{{ con_contexto('/ui/pendientes/carpetas/asistente?clave=' ~ (clave | urlencode) ~ ('&archivo=' ~ archivo if archivo else '') ~ ('&consulta=' ~ (consulta | urlencode) if consulta else '')) }}">← Volver a elegir la serie de esta carpeta</a>
    · <a href="{{ con_contexto('/ui/pendientes/carpetas') }}">Volver a «Pendientes por carpeta»</a></p>
 <section class="card" aria-labelledby="alta-carpeta">
   <h2 id="alta-carpeta" class="titulo-frase">{{ clave }}</h2>

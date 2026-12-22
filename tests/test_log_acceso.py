@@ -360,12 +360,16 @@ PARAMETROS_DE_QUERY = frozenset({
     "cambio_vista", "limite", "limpiar", "next", "operacion", "page", "page_size", "personaje", "primero", "publisher_id", "q", "ref", "saga",
     "autor", "author_id", "favoritos", "idioma", "edicion", "anio_desde", "anio_hasta",
     "page_title", "search", "serie_id", "serie",
+    # BL-UX19: «archivos=1» pide la lista de archivos de cada número en la ficha de serie (interruptor de la vista).
+    "archivos",
     # BL-FILT1 (#397): filtro de «Pendientes por carpeta» (estado de la vista, no se registra).
     "nombre", "estado", "por_confirmar", "en_conflicto",
     "series_id", "source", "status", "story_arc_id", "titulo", "tradition", "ultimo", "url",
     # BL-IT03 (#286) y UATP-01 (#1124): contexto de vuelta (Biblioteca → ficha o
     # aviso legal → página); solo ruta local validada.
     "volver",
+    # BL-UX3: «buscar=1» al abrir el asistente desde la tarjeta lanza la búsqueda; es una marca de la vista, sin datos.
+    "buscar",
     # UATP-01 (#1124): el wizard legal marca «falta=1» cuando no se han marcado las tres
     # casillas; es estado de la vista, no un dato de la persona.
     "falta",
@@ -382,6 +386,8 @@ PARAMETROS_DE_QUERY = frozenset({
     "leido",
     # BL-WK2 (#340): estado derivado de la colección (estado de la vista).
     "coleccion",
+    # BL-UX16: «todo=1» enseña todas las novedades en vez de solo las de tus series (interruptor de la vista).
+    "todo",
     # BL-INF2 (#448): desplazamiento de la acción explícita por tandas.
     "offset",
     # BL-INF11 (#628): criterio de orden de la biblioteca.
@@ -437,6 +443,9 @@ PARAMETROS_DE_QUERY = frozenset({
     # BL-LEC9 (#1383): id (UUID) de la lista de lectura desde la que se abrió el lector; es
     # contexto de navegación, validado y sin texto ni datos de la persona.
     "lista",
+    # BL-ALTA1: id (UUID) del archivo al que se acota el asistente («Buscar edición en las fuentes»); no es su nombre ni
+    # su ruta, se valida como UUID y, como toda la query, no llega al registro.
+    "archivo",
 })
 
 

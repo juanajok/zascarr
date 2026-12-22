@@ -2,8 +2,39 @@
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 
+async function comprobarSeleccionSinDesplazamiento(page, base, serie) {
+  await page.goto(`${base}/ui/pendientes/carpetas/asistente/vinculacion?clave=Flash-scroll&series_id=${serie}`);
+  await page.getByRole('button', { name: 'Cambiar selección' }).click();
+  const casillas = page.getByRole('checkbox');
+  const primera = casillas.nth(10);
+  const siguiente = casillas.nth(11);
+  await primera.evaluate(elemento => elemento.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const posicion = await page.evaluate(() => window.scrollY);
+  assert.ok(posicion > 0, 'La lista debe requerir desplazamiento');
+  const revisiones = [];
+  page.on('request', request => {
+    if (new URL(request.url()).pathname.endsWith('/vinculacion/revisar')) revisiones.push(request);
+  });
+  await primera.check();
+  assert.equal(await page.evaluate(() => window.scrollY), posicion);
+  assert.equal(await siguiente.evaluate(elemento => {
+    const { top, bottom } = elemento.getBoundingClientRect();
+    return top >= 0 && bottom <= window.innerHeight;
+  }), true, 'La siguiente casilla debe seguir a la vista');
+  await siguiente.focus();
+  await page.keyboard.press('Space');
+  assert.equal(await page.evaluate(() => window.scrollY), posicion);
+  assert.equal(await siguiente.evaluate(elemento => elemento === document.activeElement), true);
+  assert.equal(await primera.isChecked(), true);
+  assert.equal(await siguiente.isChecked(), true);
+  assert.equal(revisiones.length, 0, 'Marcar casillas no vuelve a pedir la revisión');
+  await page.getByRole('button', { name: 'Actualizar propuesta' }).click();
+  await page.getByRole('button', { name: 'Vincular 2 archivos' }).waitFor();
+  assert.equal(revisiones.length, 1);
+}
+
 (async () => {
-  const base = 'http://rd1-app:8000';
+  const base = process.env.ZASCARR_RD1_BROWSER_URL || 'http://rd1-app:8000';
   let fixture;
   for (let intento = 0; intento < 60; intento++) {
     try {
@@ -13,10 +44,11 @@ const assert = require('node:assert/strict');
     await new Promise(resolve => setTimeout(resolve, 500));
   }
   assert.ok(fixture, 'El servidor sintético no respondió');
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.ZASCARR_RD1_CHROME });
   try {
     for (const ancho of [360, 1280]) {
       const page = await browser.newPage({ viewport: { width: ancho, height: 800 } });
+      await comprobarSeleccionSinDesplazamiento(page, base, fixture.series_id);
       await page.goto(`${base}/ui/pendientes/carpetas/asistente/vinculacion?clave=Flash&series_id=${fixture.series_id}`);
       // Intro dentro del número no debe activar el primer botón masivo ni añadir una marca.
       await page.getByRole('button', { name: 'Revisar Flash 01.cbz' }).click();

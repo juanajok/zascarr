@@ -26,6 +26,7 @@ from zascarr.core.formato_contenedor import (
     MAX_PIXELES_PORTADA,
     MIN_IMAGENES,
     RUIDO,
+    es_basura_de_sistema,
     firma_de,
     natural_key,
 )
@@ -71,18 +72,13 @@ def es_rar_candidato(path: Path, formato_contenido: dict | None = None) -> bool:
 
 
 # ── Elegir la página ─────────────────────────────────────────────────────────────────────────────
-def _es_ruido_de_sistema(nombre: str) -> bool:
-    partes = nombre.replace("\\", "/").split("/")
-    return partes[0] == "__MACOSX" or partes[-1].startswith("._")
-
-
 def elegir_pagina(listado: Listado, ext: str) -> EntradaRar:
     """La primera imagen en orden natural (la misma regla que el ZIP), sin `__MACOSX/` ni `._*`.
 
     Falla con `ErrorRar`: `SIN_IMAGENES` si no hay ninguna; `PAQUETE` si lleva dentro otros
     contenedores o, no siendo `.cbr`, no parece un solo tebeo (`MIN_IMAGENES` y `FRACCION_IMAGENES`)."""
     ficheros = [e for e in listado.entradas
-                if not e.es_directorio and not _es_ruido_de_sistema(e.nombre)]
+                if not e.es_directorio and not es_basura_de_sistema(e.nombre)]
     paginas = sorted((e for e in ficheros if Path(e.nombre).suffix.lower() in IMAGE_EXTS),
                      key=lambda e: natural_key(e.nombre))
     if not paginas:

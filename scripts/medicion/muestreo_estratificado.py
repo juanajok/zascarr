@@ -3,7 +3,7 @@
 Muestreo estratificado de la biblioteca para medir el acierto real del parser.
 
 Uso:
-    python3 muestreo_estratificado.py /media/WDElements/Tebeos --n 60 --seed 42
+    python3 muestreo_estratificado.py /media/disco/Tebeos --n 60 --seed 42
 
 Salida:
     - Tabla de estratos por consola (población y muestra por estrato)

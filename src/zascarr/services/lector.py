@@ -9,11 +9,12 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import zipfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID
 
+import structlog
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,7 +23,9 @@ from zascarr.core.comicinfo_write import MAX_COMICINFO_BYTES
 from zascarr.core.formato_contenedor import (
     IMAGE_EXTS,
     MAX_ENTRADAS,
+    VERSION_PAGINAS,
     EntradaNoLegible,
+    es_basura_de_sistema,
     firma_de,
     leer_acotado,
     motivo_fuera_de_limite,
@@ -244,8 +247,7 @@ def _listado(path: Path) -> list[zipfile.ZipInfo]:
         with zipfile.ZipFile(path) as zf:
             infos = [i for i in zf.infolist()
                      if not i.is_dir() and Path(i.filename).suffix.lower() in IMAGE_EXTS
-                     and Path(i.filename).name.lower() not in (
-                         "thumbs.db", ".ds_store", "desktop.ini", "comicinfo.xml")]
+                     and not es_basura_de_sistema(i.filename)]
     except (OSError, zipfile.BadZipFile, ValueError, NotImplementedError) as exc:
         raise ArchivoNoLegibleError("El archivo está dañado o incompleto.") from exc
     if len(infos) > MAX_ENTRADAS:
@@ -281,7 +283,7 @@ def _etag(f: File, n: int, path: Path) -> str:
             base = str(path.stat().st_mtime_ns)
         except OSError:
             base = hashlib.sha256(str(path).encode()).hexdigest()
-    return f'"{base}-{n}"'
+    return f'"{base}-{VERSION_PAGINAS}-{n}"'
 
 
 async def pagina(db: AsyncSession, file_id: UUID, n: int) -> RecursoPagina:
@@ -309,13 +311,16 @@ async def total_paginas(db: AsyncSession, file_id: UUID) -> int:
 
 
 async def _rellenar_page_count(db: AsyncSession, f: File, total: int) -> None:
-    """#1079: rellena `Issue.page_count` solo si falta y hay un único archivo.
+    """#1079: rellena `Issue.page_count` si falta y hay un único archivo.
 
-    Nunca pisa una cifra existente (fuente/ComicInfo) y no decide nada cuando
-    el número tiene varias ediciones con posibles totales distintos.
+    Nunca pisa una cifra de una fuente o de ComicInfo; la que puso el propio lector sí se corrige
+    (BL-LEC10). No decide nada cuando el número tiene varias ediciones con totales distintos.
     """
     issue = await db.get(Issue, f.issue_id)
-    if issue is None or issue.page_count is not None:
+    if issue is None or issue.page_count == total:
+        return
+    if issue.page_count is not None and (
+            (issue.metadata_ or {}).get("page_count_origen") != "lector"):
         return
     cuantos = (await db.execute(
         select(func.count()).select_from(File).where(
@@ -557,6 +562,9 @@ class CandidatoDeLectura:
     pagina: int
     file_id_progreso: str | None
     ultima_lectura: datetime | None
+    #: BL-UX9: para saber si está en la última página de verdad.
+    total_paginas: int | None = None
+    origen_total: str | None = None
 
 
 @dataclass(frozen=True)
@@ -577,6 +585,20 @@ def _clave_de_orden(c: CandidatoDeLectura) -> tuple:
     return (c.orden is None, c.orden if c.orden is not None else 0.0, c.numero or "")
 
 
+def terminado_para_seguir(estado: ReadingStatus | None, pagina: int | None,
+                          total: int | None, origen_total: str | None) -> bool:
+    """BL-UX9 (R1): ¿se ofrece ya el siguiente en vez de este número? Función pura.
+
+    «Leído», o «En lectura» en la última página de un total contado por el lector. Un total de una
+    fuente o de ComicInfo puede no coincidir con el archivo y escondería un tebeo a medias.
+    No marca nada: el estado guardado no cambia (D-LEC-2).
+    """
+    if estado is ReadingStatus.COMPLETED:
+        return True
+    return bool(estado is ReadingStatus.READING and origen_total == "lector"
+                and total and pagina and pagina >= total)
+
+
 def elegir_destino_de_serie(candidatos: list[CandidatoDeLectura]) -> DestinoDeSerie | None:
     """Regla única del botón de lectura de la serie. Función pura.
 
@@ -590,22 +612,23 @@ def elegir_destino_de_serie(candidatos: list[CandidatoDeLectura]) -> DestinoDeSe
     if not candidatos:
         return None
     ordenados = sorted(candidatos, key=_clave_de_orden)
-    retomables = [c for c in ordenados if c.estado == ReadingStatus.READING and c.pagina > 0]
+    terminados = {c.issue_id for c in ordenados if terminado_para_seguir(
+        c.estado, c.pagina, c.total_paginas, c.origen_total)}
+    retomables = [c for c in ordenados if c.estado == ReadingStatus.READING and c.pagina > 0
+                  and c.issue_id not in terminados]
     if retomables:
         elegido = max(retomables, key=lambda c: c.ultima_lectura
                       or datetime.min.replace(tzinfo=UTC))
         tipo = CONTINUAR
     else:
         sin_terminar = [c for c in ordenados
-                        if c.estado not in (ReadingStatus.COMPLETED, ReadingStatus.DROPPED)]
+                        if c.issue_id not in terminados and c.estado != ReadingStatus.DROPPED]
         elegido, tipo = (sin_terminar[0], LEER) if sin_terminar else (ordenados[0], RELEER)
-    archivo = _por_defecto(elegido.archivos, elegido.file_id_progreso, elegido.preferido)
-    signals = {str(x) for x in (elegido.preferido, elegido.file_id_progreso) if x}
-    sin_desempate = len(elegido.archivos) > 1 and not any(
-        str(a.id) in signals for a in elegido.archivos)
-    if archivo is None or sin_desempate:
+    # BL-UX4: la misma regla de archivo que «Continuar leyendo» del Inicio y del Escaparate.
+    destino = destino_de_numero(elegido.archivos, elegido.file_id_progreso, elegido.preferido)
+    if destino.tipo != LEER:
         return DestinoDeSerie(ELEGIR, elegido.issue_id, elegido.numero, None)
-    return DestinoDeSerie(tipo, elegido.issue_id, elegido.numero, str(archivo.id),
+    return DestinoDeSerie(tipo, elegido.issue_id, elegido.numero, destino.archivo_id,
                           elegido.pagina if tipo == CONTINUAR else 0)
 
 
@@ -639,8 +662,89 @@ async def destino_de_lectura_de_serie(db: AsyncSession, series_id: UUID) -> Dest
             estado=p.status if p is not None else ReadingStatus.UNREAD,
             pagina=p.current_page if p is not None and p.current_page else 0,
             file_id_progreso=str(p.file_id) if p is not None and p.file_id else None,
-            ultima_lectura=p.last_read_at if p is not None else None))
+            ultima_lectura=p.last_read_at if p is not None else None,
+            total_paginas=issue.page_count,
+            origen_total=(issue.metadata_ or {}).get("page_count_origen")))
     return elegir_destino_de_serie(candidatos)
+
+
+# ── Destino de «Continuar leyendo» (BL-UX4) ──────────────────────────────────────────────
+#: El número no tiene ningún archivo que el lector abra: se va a su ficha.
+SIN_ARCHIVO = "sin_archivo"
+
+logger = structlog.get_logger()
+
+
+@dataclass(frozen=True)
+class DestinoDeNumero:
+    """Adónde lleva «Continuar leyendo» para un número.
+
+    `LEER` con `archivo_id` abre el lector (que reanuda solo en la página guardada); `ELEGIR` y
+    `SIN_ARCHIVO` llevan a la ficha del número.
+    """
+    tipo: str
+    archivo_id: str | None = None
+
+
+def destino_de_numero(archivos: list, file_id_progreso: object,
+                      preferido: object) -> DestinoDeNumero:
+    """Regla del archivo de un número, la misma que la ficha de serie. Función pura.
+
+    `archivos` ya viene ordenado por nombre y solo con los legibles. Con varios y sin preferido
+    ni archivo del progreso entre ellos, ZascArr no elige la edición por la persona.
+    """
+    if not archivos:
+        return DestinoDeNumero(SIN_ARCHIVO)
+    signals = {str(x) for x in (preferido, file_id_progreso) if x}
+    if len(archivos) > 1 and not any(str(a.id) in signals for a in archivos):
+        return DestinoDeNumero(ELEGIR)
+    return DestinoDeNumero(LEER, str(_por_defecto(archivos, file_id_progreso, preferido).id))
+
+
+async def destinos_de_numeros(db: AsyncSession, issue_ids: list) -> dict[str, DestinoDeNumero]:
+    """`destino_de_numero` de varios números en dos consultas; sin números, ninguna."""
+    if not issue_ids:
+        return {}
+    filas = (await db.execute(
+        select(Issue, File).join(File, File.issue_id == Issue.id)
+        .where(Issue.id.in_(list(issue_ids)), File.is_missing.is_(False))
+        .order_by(File.file_name)
+    )).all()
+    numeros: dict[str, Issue] = {}
+    legibles: dict[str, list[ArchivoDeLectura]] = {}
+    for issue, f in filas:
+        numeros[str(issue.id)] = issue
+        if _es_legible(f):
+            legibles.setdefault(str(issue.id), []).append(ArchivoDeLectura(
+                str(f.id), f.file_name, f.file_format.value.upper() if f.file_format else "?"))
+    progresos = {str(p.issue_id): p for p in (await db.execute(
+        select(ReadingProgress).where(ReadingProgress.issue_id.in_(list(issue_ids)))
+    )).scalars().all()}
+    destinos = {}
+    for issue_id in (str(i) for i in issue_ids):
+        p = progresos.get(issue_id)
+        destinos[issue_id] = destino_de_numero(
+            legibles.get(issue_id, []),
+            p.file_id if p is not None else None,
+            preferido_guardado(numeros.get(issue_id)))
+    return destinos
+
+
+async def anotar_destinos(db: AsyncSession, items: list) -> list:
+    """Añade `destino` a cada elemento de «Continuar leyendo» (Inicio o Escaparate).
+
+    Si el cálculo falla, devuelve los elementos sin destino: la pantalla pinta el enlace de antes
+    y nunca se queda en blanco. El aviso no lleva rutas ni títulos.
+    """
+    if not items:
+        return items
+    try:
+        destinos = await destinos_de_numeros(db, [UUID(str(i.issue_id)) for i in items])
+    except Exception as exc:  # noqa: BLE001 — un fallo aquí no puede romper el Inicio
+        logger.warning("lector.destino_continuar_fallo", error=type(exc).__name__)
+        return items
+    return [replace(i, destino=destinos.get(str(i.issue_id), DestinoDeNumero(SIN_ARCHIVO)))
+            for i in items]
 
 
 # ── OPDS-PSE (BL-LEC5, #828) ─────────────────────────────────────────────────────────────

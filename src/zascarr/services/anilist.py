@@ -40,9 +40,9 @@ logger = structlog.get_logger()
 _ENDPOINT = "https://graphql.anilist.co"
 
 _SEARCH_QUERY = """
-query ($search: String, $perPage: Int) {
+query ($search: String, $perPage: Int, $isAdult: Boolean) {
   Page(perPage: $perPage) {
-    media(search: $search, type: MANGA) {
+    media(search: $search, type: MANGA, isAdult: $isAdult) {
       id
       title { romaji english }
       description(asHtml: false)
@@ -131,8 +131,13 @@ class AniListClient:
             logger.warning("anilist.api_error", errors=data["errors"])
         return data
 
-    async def search_manga(self, query: str, limit: int = 10) -> list[AniListResult]:
-        data = await self._post(_SEARCH_QUERY, {"search": query, "perPage": limit})
+    async def search_manga(self, query: str, limit: int = 10, *,
+                           sin_adultos: bool = False) -> list[AniListResult]:
+        """`sin_adultos` es para las búsquedas que ve la persona (BL-UX1); sin él no se filtra."""
+        variables: dict = {"search": query, "perPage": limit}
+        if sin_adultos:
+            variables["isAdult"] = False
+        data = await self._post(_SEARCH_QUERY, variables)
         media = ((data.get("data") or {}).get("Page") or {}).get("media") or []
         return [_parse_media(m) for m in media]
 

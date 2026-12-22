@@ -22,6 +22,7 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,12 +31,9 @@ from zascarr.config import get_settings
 from zascarr.models import (
     File,
     ImportRun,
-    Issue,
-    ReadingProgress,
-    ReadingStatus,
-    Series,
 )
-from zascarr.services.lector import archivos_legibles, preferido_guardado
+from zascarr.services import actividad
+from zascarr.services.lector import anotar_destinos
 from zascarr.services.legal import is_acknowledged
 from zascarr.services.library_adopter import LibraryAdopter
 from zascarr.services.orchestrator import hay_fuente_de_busqueda
@@ -51,6 +49,9 @@ from zascarr.services.resumen import ResumenBiblioteca, resumen_biblioteca
 from zascarr.services.review import ReviewService
 from zascarr.services.salud_resumen import registro_ausente
 from zascarr.services.wishlist import WishlistService
+
+if TYPE_CHECKING:
+    from zascarr.services.lector import DestinoDeNumero
 
 
 @dataclass(frozen=True)
@@ -102,9 +103,9 @@ class ContinuarLeyendo:
     issue_title: str | None
     current_page: int = 0
     page_count: int | None = None
-    #: Archivo que abrirá «Seguir con este número»; None si hay que pasar por la ficha
-    #: (varias ediciones sin preferencia ni progreso, o ninguna legible).
-    archivo_id: str | None = None
+    #: BL-UX4: adónde lleva «Continuar leyendo» (`services.lector.anotar_destinos`); `None` si no
+    #: se pudo calcular, y entonces la plantilla enlaza como antes.
+    destino: DestinoDeNumero | None = None
 
 
 @dataclass(frozen=True)
@@ -131,11 +132,12 @@ async def ultimo_informe(db: AsyncSession) -> InformeDisco | None:
             ImportRun.files_scanned,
             ImportRun.details["files_hashed"].astext,
         )
-        .where(ImportRun.details["kind"].astext == "audit")
+        .where(ImportRun.details["kind"].astext == "audit", ImportRun.files_scanned > 0)
         .order_by(ImportRun.started_at.desc())
         .limit(1)
     )).first()
-    if fila is None:
+    # BL-UX15: una revisión de 0 archivos (disco sin montar) no es un informe, esté o no guardada.
+    if fila is None or not fila[1]:
         return None
     fecha, leidos, comparados = fila
     return InformeDisco(
@@ -173,39 +175,15 @@ async def copias_descartadas(db: AsyncSession) -> int:
 
 
 async def continuar_leyendo(db: AsyncSession) -> ContinuarLeyendo | None:
-    """El número en «Leyendo» más reciente, con serie, número y archivo si es inequívoco.
-
-    La consulta principal es una; solo si el progreso no recuerda el archivo se mira qué
-    archivos legibles tiene el número. Varias ediciones sin preferencia ni progreso son
-    ambiguas: el Inicio no elige por la persona y deja el camino por la ficha del número.
-    """
-    fila = (await db.execute(
-        select(ReadingProgress, Issue, Series)
-        .join(Issue, Issue.id == ReadingProgress.issue_id)
-        .join(Series, Series.id == Issue.series_id)
-        .where(ReadingProgress.status == ReadingStatus.READING)
-        .order_by(ReadingProgress.started_at.desc().nullslast(),
-                  ReadingProgress.id.desc())
-        .limit(1)
-    )).first()
-    if fila is None:
+    """La primera tarjeta de «Continuar leyendo» del Escaparate (BL-UX9, D2): misma lista."""
+    tarjetas = await actividad.continuar_leyendo(db)
+    if not tarjetas:
         return None
-    progreso, issue, serie = fila
-    archivo_id = getattr(progreso, "file_id", None)
-    if not archivo_id:
-        legibles = await archivos_legibles(db, issue.id)
-        preferido = preferido_guardado(issue)
-        ids = {str(a.id) for a in legibles}
-        if preferido and str(preferido) in ids:
-            archivo_id = str(preferido)
-        elif len(legibles) == 1:
-            archivo_id = str(legibles[0].id)
+    t = tarjetas[0]
     return ContinuarLeyendo(
-        series_id=str(serie.id), series_title=serie.title,
-        issue_id=str(issue.id), issue_number=issue.issue_number or "Sin número",
-        issue_title=issue.title, current_page=int(progreso.current_page or 0),
-        page_count=issue.page_count,
-        archivo_id=str(archivo_id) if archivo_id else None)
+        series_id=t.series_id, series_title=t.series_title, issue_id=t.issue_id,
+        issue_number=t.numero or "Sin número", issue_title=t.titulo,
+        current_page=t.pagina, page_count=t.total_paginas)
 
 
 async def _copias_registradas() -> bool:
@@ -228,6 +206,9 @@ async def cargar_inicio(db: AsyncSession) -> VistaInicio:
     copias = await copias_descartadas(db)
     legal = await is_acknowledged(db)
     continuar = await continuar_leyendo(db)
+    if continuar is not None:
+        # BL-UX4: la última consulta del Inicio; si falla, la tarjeta enlaza como antes.
+        [continuar] = await anotar_destinos(db, [continuar])
     pasos = calcular_primeros_pasos(EstadoInicio(
         adopcion=adopcion,
         archivos_registrados=desglose.total,

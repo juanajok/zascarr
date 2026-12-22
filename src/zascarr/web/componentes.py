@@ -18,7 +18,14 @@ from jinja2 import Environment
 
 from zascarr.config import get_settings
 from zascarr.web.iconos import icono
-from zascarr.web.menu import GRUPOS, entrada_activa, entradas_para, mas_tiene_aviso
+from zascarr.web.menu import (
+    FRASES_AGRUPACIONES,
+    FRASES_OTRAS_PANTALLAS,
+    GRUPOS,
+    entrada_activa,
+    entradas_para,
+    mas_tiene_aviso,
+)
 from zascarr.web.portada_marca import marca_de_portada
 
 
@@ -78,7 +85,8 @@ def tipo_aviso(tipo: str) -> TipoAviso:
 
 #: macros de `_componentes.html`, disponibles en las plantillas como `ui.<macro>`.
 MACROS = ("chip", "aviso", "grupo", "estado_vacio", "progreso", "region_viva", "menu", "portada",
-          "invalido", "resumen_errores")
+          "invalido", "resumen_errores", "buscador_biblioteca", "frase_agrupacion",
+          "otras_pantallas")
 PLANTILLA = "_componentes.html"
 #: ÚNICO nombre que se añade al entorno de Jinja.
 ESPACIO_DE_NOMBRES = "ui"
@@ -100,7 +108,8 @@ def registrar(env: Environment) -> None:
         "aspecto": aspecto, "tipo_aviso": tipo_aviso,
         # V3: los datos del menú (web/menu.py) tampoco son globales del entorno.
         "ENTRADAS": entradas_para(get_settings().nav_movil_variante), "GRUPOS": GRUPOS,
-        "entrada_activa": entrada_activa,
+        "entrada_activa": entrada_activa, "FRASES_AGRUPACIONES": FRASES_AGRUPACIONES,
+        "FRASES_OTRAS_PANTALLAS": FRASES_OTRAS_PANTALLAS,
         "mas_con_aviso": mas_tiene_aviso(get_settings().nav_movil_variante),
         "icono": icono, "marca_de_portada": marca_de_portada,
     }).module

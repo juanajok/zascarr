@@ -46,7 +46,7 @@ def test_el_panel_de_filtros_no_queda_en_una_ventanita_de_40dvh():
 
 def test_la_accion_de_lectura_de_la_ficha_no_se_solapa_con_el_resumen():
     """U22: el `.subtitle` general sube 6 px; detrás de `.series-leer` se comía la primera línea."""
-    regla = _regla(".series-titulos > .series-leer + .subtitle")
+    regla = _regla(".series-leer + .subtitle")
     assert regla.get("margin-top") == "var(--space-2)"
 
 

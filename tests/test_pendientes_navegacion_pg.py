@@ -403,10 +403,9 @@ class TestEnlaceACarpetas:
         m = re.search(r'<a class="[^"]*pend-carpetas[^"]*"([^>]*)>\s*Revisar por carpeta\s*</a>', t)
         assert m, "falta el enlace a carpetas"
         assert 'href="/ui/pendientes/carpetas"' in m.group(1)
-        assert 'class="btn pend-carpetas"' in t
-        assert 'class="btn primary pend-carpetas"' not in t
-        assert "Agrupa lo que se pueda: varios pendientes en una sola decisión." in t
-        assert 'hx-get="/ui/pendientes/carpetas/recuento"' in m.group(1)
+        assert 'class="btn primary pend-carpetas"' in t
+        assert "Empieza por carpeta: resuelves varios con una sola decisión." in t
+        assert 'hx-get="/ui/pendientes/carpetas/recuento"' in m.group(1) and 'hx-trigger="load"' in m.group(1)
         assert 'hx-target="#pend-acciones-carpetas"' in m.group(1)
         assert "carpetas)" not in html.unescape(t)               # la lista no lo calcula
 
@@ -417,7 +416,6 @@ class TestEnlaceACarpetas:
         estado, texto = await self._fragmento()
         assert estado == 200
         assert texto.startswith("Revisar por carpeta (3 carpetas)")
-        assert "Ver los pendientes sueltos" in texto
         from zascarr.services.revision_carpetas import RevisionCarpetas
         async with entorno.banco.fabrica() as s:
             assert (await RevisionCarpetas(s).carpetas(limite=1)).totales.carpetas_utiles == 3

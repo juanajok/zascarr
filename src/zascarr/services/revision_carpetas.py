@@ -40,6 +40,7 @@ from zascarr.core.carpetas import (
 from zascarr.core.matcher import normalize_title
 from zascarr.models import File, Series
 from zascarr.services.review import POR_PAGINA, SIN_FECHA, ClavePendiente, ReviewService
+from zascarr.services.tokens_revision import separar_alcance
 from zascarr.utils.naming import parse_comic_filename
 
 Estado = Literal["sin_serie", "serie_sugerida", "mixto"]
@@ -294,6 +295,23 @@ def _candidata_guardada(metadata: object) -> tuple[CandidataGuardada | None, boo
     ), False
 
 
+def _carpetas_de_una_ruta(file_path: str, biblioteca: PurePosixPath) -> tuple[str, ...]:
+    ruta = PurePosixPath(file_path)
+    try:
+        relativa = ruta.relative_to(biblioteca)
+    except ValueError:
+        # Fuera de la biblioteca configurada (p. ej. la ruta cambió): se agrupa por su ruta completa.
+        relativa = PurePosixPath(*ruta.parts[1:]) if ruta.is_absolute() else ruta
+    return relativa.parts[:-1]
+
+
+def clave_de_grupo(file_path: str) -> str:
+    """La `clave` del grupo (carpeta) al que pertenece un archivo: la MISMA definición que usa `RevisionCarpetas`. Es
+    pura (sin disco ni base de datos); la usa «Buscar edición en las fuentes» de «Por revisar» (BL-ALTA1)."""
+    biblioteca = PurePosixPath(str(get_settings().library_path))
+    return dividir_ruta(_carpetas_de_una_ruta(file_path, biblioteca)).clave
+
+
 class RevisionCarpetas:
     """Servicio de solo lectura. Dos consultas a lo sumo, vengan 20 filas o 20.000."""
 
@@ -309,13 +327,7 @@ class RevisionCarpetas:
 
     # Puro: sin disco (`PurePosixPath` no consulta nada).
     def _carpetas_de(self, file_path: str) -> tuple[str, ...]:
-        ruta = PurePosixPath(file_path)
-        try:
-            relativa = ruta.relative_to(self._biblioteca)
-        except ValueError:
-            # Fuera de la biblioteca configurada (p. ej. la ruta cambió): se agrupa por su ruta completa.
-            relativa = PurePosixPath(*ruta.parts[1:]) if ruta.is_absolute() else ruta
-        return relativa.parts[:-1]
+        return _carpetas_de_una_ruta(file_path, self._biblioteca)
 
     async def carpetas(
         self, limite: int = LIMITE_POR_DEFECTO, desplazamiento: int = 0,
@@ -455,8 +467,12 @@ class RevisionCarpetas:
         """Los archivos pendientes de UNA carpeta y su división en tradición/contexto, o `None` si no hay ninguno.
         La misma lectura (una consulta) y la misma agrupación que `carpetas()`: no hay una segunda definición de
         «grupo». Lo usan los pasos siguientes de la rebanada 2 (descubrir, vista previa)."""
+        # BL-ALTA1: `clave` puede ser el contexto de un alcance «un archivo» (`clave␀archivo=<id>`): el grupo es ese solo
+        # archivo, con la carpeta que le da contexto. Es el único punto donde se aplica: todo lo que se calcula después
+        # (consulta, señales, revisión) parte de esta lectura.
+        clave, archivo_id = separar_alcance(clave)
         pertenecen = [(dividir_ruta(a.carpetas), a) for a in await self._leer()]
-        del_grupo = [(d, a) for d, a in pertenecen if d.clave == clave]
+        del_grupo = [(d, a) for d, a in pertenecen if d.clave == clave and (archivo_id is None or a.id == archivo_id)]
         if not del_grupo:
             return None
         return del_grupo[0][0], sorted((a for _, a in del_grupo), key=lambda a: (a.nombre, a.id))

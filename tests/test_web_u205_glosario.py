@@ -72,8 +72,7 @@ def test_por_revisar_usa_pendientes_y_no_archivos(monkeypatch):
                         lambda _db, _archivos: _async({}))
     html = _get("/ui/pendientes")
     t = visible(html)
-    assert "Pendientes que el sistema no supo clasificar solo." in t
-    assert "varios pendientes en una sola decisión" in t
+    assert "resuelves varios con una sola decisión" in t        # BL-UX10 R4
     assert "Ver los pendientes sueltos" in t
     assert "Archivos que el sistema" not in t
     assert "varios archivos" not in t
@@ -165,7 +164,7 @@ def test_carpetas_tarjeta_y_procedencia_conserva_registros(monkeypatch):
     _con_carpetas(monkeypatch, respuesta)
     html = _get("/ui/pendientes/carpetas")
     t = visible(html)
-    assert "3 pendientes visibles" in t
+    assert "3 pendientes sin serie" in t
     assert "75 % de los pendientes" in t
     assert "de los registros" not in t
     assert "Ver pendientes (1 de 3)" in t

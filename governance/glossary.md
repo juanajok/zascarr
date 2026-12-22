@@ -34,6 +34,7 @@ Nombres y ubicación canónica únicamente: **no** se copian definiciones mientr
 | **estado de la serie** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **tebeoteca** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **biblioteca** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
+| **modos de la Biblioteca** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **Por revisar** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **revisión de la biblioteca (Duplicados)** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **actualizar la biblioteca** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
@@ -47,6 +48,7 @@ Nombres y ubicación canónica únicamente: **no** se copian definiciones mientr
 | **edición** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **mejora** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **publicación** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
+| **investigar con IA** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **catálogo** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 
 ## Pendiente antes de considerarlo fuente única
