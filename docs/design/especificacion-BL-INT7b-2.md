@@ -1,7 +1,7 @@
 # Especificación BL-INT7b-2 — Recuperar números que 7a descartó por su forma, con respaldo de la carpeta
 
-> **Estado: decisiones D-1…D-6 aprobadas por el PO (2026-12-22, §9). Solo especificación y pruebas previstas:** sin código.
-> La implementación necesita otra autorización. Sin matcher, importador, E4, escrituras ni despliegue.
+> **Estado: decisiones D-1…D-6 aprobadas por el PO (2026-12-22, §9). Implementación experimental autorizada ese mismo día:** no se fusiona
+> hasta la validación de D-5. Sin matcher, importador, E4, escrituras ni despliegue.
 > **Depende de** BL-INT7b-1 ([PR 1575](https://github.com/juanajok/zascarr/pull/1575), fusionada en `655dd7ee`): las cifras son de `3105f597`.
 > **Relacionada:** [`especificacion-BL-INT7b.md`](especificacion-BL-INT7b.md) (vocabulario, invariantes y `RS-*`),
 > [`benchmark-INT7b-fase2-semantica.md`](benchmark-INT7b-fase2-semantica.md), [`benchmark-parsers-nombres-BL-INT7.md`](benchmark-parsers-nombres-BL-INT7.md).
@@ -155,7 +155,19 @@ serie, 17 llevan sufijo (X5), 7 tienen otro marcador (X4), 3 tienen otra cifra d
 5. **Razones:** la elegida lleva `patron_de_carpeta` y una `Evidencia` con fuente `carpeta`. Una abstención por X1…X9 no cambia el resultado de
    7b-1, y su causa queda en `Lectura.detalle.contradiccion`.
 
-## 8. Pruebas previstas (una por criterio; aún sin escribir)
+### 7.1 Precisiones al implementar (2026-12-22)
+
+La especificación aprobada no fijaba estos puntos. Ninguno amplía lo que se elige.
+
+- **P-1. X1, X7 y X8 rigen siempre que haya prefijo**, sea cual sea la forma de la cifra (`41 - Zorvak.05`), no solo en `RS-D1`.
+- **P-2. Un número protegido por X7 tampoco completa la serie**, igual que los de X2…X6 y como en C7b-140.
+- **P-3. X1 cuenta parejas distintas de prefijo y cifra:** las copias no suman.
+- **P-4. La elegida es una lectura nueva del mismo fragmento.** La descartada de 7a y la del parser se conservan, y se retira la duda
+  `solo_parser_actual`, que ya no es cierta. Las dudas `numero_o_posicion` y `numero_o_volumen` siguen.
+- **P-5. La clase de acuerdo sigue siendo C2a** en el informe de sombra: que la carpeta respalde la cifra no cambia lo que dijeron 7a y el
+  parser. Exige un ajuste de una línea en `numeracion_sombra.py`.
+
+## 8. Pruebas (una por criterio)
 
 | Id | Prueba | Aserción |
 |---|---|---|
