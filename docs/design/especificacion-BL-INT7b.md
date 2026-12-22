@@ -425,6 +425,7 @@ y **sin contenido** hasta §13.
 | `RS-C1` | coincidencia con el parser actual | `Zorvak #34` | `unica`; **una** evidencia textual con ambas fuentes; no se suma ni se trata como acreditación (condición 1 de Q-12) |
 | `RS-V1` | descarte por forma recuperable | `Zorvak.02` | lectura `descartada` revisable; la cifra del parser compite como alternativa `cifra_revisable`; **no** principal (condición 2) |
 | `RS-TOMO` | «Tomo N» (enmienda M) | `Zorvak Tomo 3`; `Zorvak Tomo 3 de 5` | función candidata propia `tomo`; `posibles` = {publicación numerada, recopilatorio, volumen}; **no** es `numero_editorial` ni `volumen` por sí sola. **Precedencia:** `RS-TOMO` **prevalece sobre** la interpretación genérica de «N de M» sin marcador (`RS-F2a…g`): con `Tomo 3 de 5` **no** se aplica `RS-F2a` (no hay «número candidato 3 + total 5») sino «Tomo candidato 3 de un total declarado de 5» |
+| `RS-ANIO-N` | una cifra suelta pegada a un año del título no se elige si el parser vigente no la lee como número (PO, 2026-12-22; §12.8) | `061.- Zorvak_2001_07(Quendel)` | `indeterminada`; `candidato` 07 sin atribuir en `alternativas`; año descartado; `numero_o_posicion`, `sin_numero` |
 | `RS-D*` | desempates (posición vs editorial, 7a vs parser) | — | **reservadas; PENDIENTE DE MEDICIÓN** |
 
 ### 6.1 «N de M» (PO, 2026-12-15): reglas por marcador y expresiones competidoras
@@ -990,6 +991,32 @@ Al escribir las pruebas, estos puntos admitían más de una lectura. Se fija la 
 | 15 | Tamaño provisional del módulo (§5.0, condición 6: ≤ 400 líneas) | **≤ 600, aprobado por el PO (2026-12-22)** como límite provisional de revisión arquitectónica |
 | 16 | Anual con número propio marcado y otra cifra suelta detrás (`Zorvak Anual #19 Quendel 5`), hallado al medir la muestra | `indeterminada` con ambos: si el parser da el número propio y el «número de serie» es solo una cifra suelta sin `#`, `RS-R5a` no basta para elegirla |
 
+### 12.8 `RS-ANIO-N`: cifra suelta pegada a un año del título (PO, 2026-12-22)
+
+**Problema.** En `061.- Zorvak_2001_07(Quendel)`, 7b-1 elegía `07` como resolución `unica`. El nombre no lo justifica: `2001_07` admite, al
+menos, título con año + número, título + fecha (año y mes) y título con año + posición dentro de un evento.
+
+**Condición** (las tres a la vez):
+
+1. la cifra es un número **suelto** de 7a (`D3-SUELTO`): sin `#` ni otro marcador;
+2. va **pegada** a un año del título (`anio-en-titulo`): entre ambos solo hay separadores, ninguna palabra ni paréntesis;
+3. el parser vigente **no** da esa cifra como número.
+
+**Efecto.** La cifra se conserva como `candidato` sin atribuir, no hay `principal`, la resolución es `indeterminada` y E4 la recibiría como
+`DESCONOCIDA`. El año sigue descartado y la posición `061`, conservada.
+
+**Límites.** La condición 3 es la guarda de S-6 (la clase A nunca queda indeterminada), **no una prueba** de que el número sea correcto: que el
+parser y 7a coincidan es una sola evidencia. Por eso `Zorvak 2001 07` sigue `unica`, como hasta ahora. Con palabras entre el año y la cifra
+(`Zorvak 2001 Quendel 07`) tampoco se aplica: no hay lectura de fecha ni caso medido.
+
+| Id | Prueba | Aserción | Ejemplo |
+|---|---|---|---|
+| C7b-141 | `test_anio_en_titulo_y_cifra_suelta_se_abstiene` | sin `principal`; 07 `candidato` en `alternativas`; año y posición no compiten; a E4, `DESCONOCIDA` | `061.- Zorvak_2001_07(Quendel)` |
+| C7b-142 | `test_anio_en_titulo_misma_forma_misma_abstencion` | no depende del separador, del prefijo, del año ni del tamaño de la cifra | `Zorvak_2001_07(Quendel)`, `Zorvak 2001 - 07` |
+| C7b-143 | `test_anio_en_titulo_no_penaliza_numeros_legitimos` | siguen `unica` con su número | `Zorvak 1976 02 [Quendel]`, `Zorvak (2001) 07`, `Zorvak - 01 - Editorial - 2021` |
+| C7b-144 | `test_anio_en_titulo_un_marcador_devuelve_el_numero` | metamórfica: añadir `#` o quitar el año basta para que vuelva a ser `unica` | `061.- Zorvak_2001_#07(Quendel)` |
+| C7b-145 | `test_anio_en_titulo_en_carpeta_tampoco_se_prefiere` | ni una serie de hermanos correlativos lo convierte en `preferida` | `…_2001_01` a `…_2001_06` |
+
 ## 13. PENDIENTE DE MEDICIÓN (no se cierra en esta PR)
 
 Retenido por decisión del PO hasta la segunda medición diagnóstica. **Ninguno de estos puntos se infiere de la primera medición.**
@@ -1223,7 +1250,7 @@ parten de la salida de 7a.1 ya con `tomo`:
 | Q-6 | **R8:** ¿se autoriza la fase S1 (Pi, solo lectura, agregados) tras el cierre de la segunda medición? | por tanda, como hasta ahora | sombra |
 | Q-7 | **Adjudicación** de la muestra: ¿humana, simulada con subagentes (deuda visible) o mixta? | mixta: subagentes para escala, humana para el 10 % | S-7 |
 | Q-8 | **`tomo_unico`** como alternativa sin atribuir para archivos sin número (idea de Kapowarr, convertida en hipótesis): ¿se admite? | Sí, como alternativa sin atribuir; **nunca** como `principal` | no |
-| Q-9 | **Orden de historias:** 7b-1 módulo puro y corpus → 7b-2 sombra S0/S1 → 7b-3 decisión de consumo (matcher/E4). ¿Conforme? | Sí | plan |
+| Q-9 | **Orden de historias:** 7b-1 módulo puro y corpus → sombra S0/S1 → decisión de consumo (matcher/E4); numeración vigente en §16. ¿Conforme? | Sí | plan |
 | Q-11 | **«Tomo»** (H-08) | **RESUELTA (PO): SÍ**, enmienda **M** (Anexo A); se implementa en **BL-INT7a.1**, que posee sus criterios (C-A1-39…43). **A5/C-52 se mantiene** (prefijo sin otro número = candidato sin atribuir) | — |
 | Q-13 | **Arquitectura y motor de resolución** (§0, §1.1) | **RESUELTA (PO, 2026-12-15):** arquitectura aprobada; se adapta el modelo de Rebulk y se construye el componente mínimo propio; sin dependencia nueva | — |
 | Q-12 | **Protecciones revisables** (§5.2 paso 2): ¿se acepta que `cifra-en-titulo` y similares sean hipótesis revisables y no veredictos? | **RESUELTA (PO, 2026-12-15): SÍ, con tres condiciones** (§5.2 paso 2) | — |
@@ -1237,16 +1264,17 @@ parten de la salida de 7a.1 ya con `tomo`:
 **Fases** (SDD + TDD; una PR por historia):
 
 1. **7b-0 (esta PR):** especificación en borrador. Diseño avanzable; **cierre retenido** (§13); arquitectura y componente de resolución **decididos** (§0, §1.1).
-2. **7b-1 (depende de BL-INT7a.1 solo para recuperar sin «revisables»):** `test:` en rojo (C7b-01…133) → `core/numeracion_resuelta.py` mínimo → `refactor:`. Sin conectar a nada.
+2. **7b-1 (depende de BL-INT7a.1 solo para recuperar sin «revisables»):** `test:` en rojo (C7b-01…145) → `core/numeracion_resuelta.py` mínimo → `refactor:`. Sin conectar a nada.
    **Condiciones (PO, 2026-12-22): implementación experimental.** Módulo puro, sin matcher, importador ni E4 y sin escrituras en la biblioteca. Se compara con
    el parser vigente sobre los mismos 97 archivos de la muestra y se cuentan **por separado** selección correcta, alternativa conservada, resolución
    incorrecta y abstención. Los dictámenes técnicos y las adjudicaciones humanas se informan en columnas distintas. La validación humana sigue siendo
    necesaria para decidir su paso a producción.
-3. **7b-2:** herramienta de **sombra** S0 (banco sintético) y, con autorización, S1 (agregados). Salida: informe con S-1…S-10.
-4. **7b-3:** decisión del PO sobre el consumo (matcher/E4) y su especificación.
+3. **7b-2 (PO, 2026-12-22):** recuperar las 11 alternativas que 7a descarta por forma; historia y especificación propias (BL-INT7b-2).
+4. **7b-3 (antes 7b-2):** herramienta de **sombra** S0 (banco sintético) y, con autorización, S1 (agregados). Salida: informe con S-1…S-10.
+5. **7b-4 (antes 7b-3):** decisión del PO sobre el consumo (matcher/E4) y su especificación.
 
 **Definición de hecho de 7b-0:** esta especificación fusionada tras revisión del PO **con** §13 resuelto por la segunda medición y las
-preguntas de §15 respondidas. **7b-1** estará hecha cuando C7b-01…133 estén en verde, el rojo previo acreditado en la PR, I-3 comprobada
+preguntas de §15 respondidas. **7b-1** estará hecha cuando C7b-01…145 estén en verde, el rojo previo acreditado en la PR, I-3 comprobada
 y `docs/BACKLOG.md` con la nota «cómo se cerró» (CLAUDE.md §9).
 
 ## 17. Riesgos y límites
