@@ -757,6 +757,7 @@ async def _destino_de_lectura(db: AsyncSession, series_id: UUID):
 async def detalle(series_id: UUID, request: Request, volver: str = Query(default=""),
                   coleccion: str = Query(default=""), nota: str = Query(default=""),
                   guardado: str = Query(default=""),
+                  archivos: str = Query(default=""),
                   db: AsyncSession = Depends(get_db)) -> HTMLResponse:
     series = (await db.execute(
         select(Series)
@@ -779,7 +780,7 @@ async def detalle(series_id: UUID, request: Request, volver: str = Query(default
     }.get(coleccion, "")
 
     politica = await _contexto_politica(db, series)
-    archivos = await archivos_por_numero(db, series.id)
+    archivos_de_serie = await archivos_por_numero(db, series.id)
     # Las consultas de la ficha van AL FINAL: no desplazan las colas de los dobles de prueba
     # que ya consumían las consultas históricas de esta ruta.
     ficha = await cargar_ficha_serie(db, series_id)
@@ -813,9 +814,9 @@ async def detalle(series_id: UUID, request: Request, volver: str = Query(default
         "fuentes_descarga_activas": _fuentes_de_seguimiento_activas(),
         **_contexto_obra_unica(series, estado_coleccion),
         # BL-R1b: los archivos de cada número (consulta fija, no una por archivo).
-        "archivos_por_numero": archivos,
+        "archivos_por_numero": archivos_de_serie, "ver_archivos": archivos == "1",
         "otras_publicaciones": _otras_publicaciones(
-            archivos, poseidos, FORMATOS_LEGIBLES),
+            archivos_de_serie, poseidos, FORMATOS_LEGIBLES),
         "formatos_legibles": FORMATOS_LEGIBLES,
         "procedencia": procedencia_de_serie(series),
         # SCR2: doble enlace visible (artículo + CC-BY-SA 3.0) cuando la identifica Fandom.
@@ -2037,7 +2038,7 @@ async def marcar_leido(series_id: UUID, issue_id: UUID, request: Request,
                  (ReadingStatus.COMPLETED, "Leído"))})
     else:
         destino = (f"/ui/series/{series_id}/numero/{issue_id}" if modo == "bloque"
-                   else f"/ui/series/{series_id}#archivos-por-numero")
+                   else f"/ui/series/{series_id}?archivos=1#archivos-por-numero")
         respuesta = RedirectResponse(url=destino, status_code=303)
     respuesta.headers["Cache-Control"] = "no-store"
     return respuesta

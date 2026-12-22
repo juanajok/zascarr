@@ -360,6 +360,8 @@ PARAMETROS_DE_QUERY = frozenset({
     "cambio_vista", "limite", "limpiar", "next", "operacion", "page", "page_size", "personaje", "primero", "publisher_id", "q", "ref", "saga",
     "autor", "author_id", "favoritos", "idioma", "edicion", "anio_desde", "anio_hasta",
     "page_title", "search", "serie_id", "serie",
+    # BL-UX19: «archivos=1» pide la lista de archivos de cada número en la ficha de serie (interruptor de la vista).
+    "archivos",
     # BL-FILT1 (#397): filtro de «Pendientes por carpeta» (estado de la vista, no se registra).
     "nombre", "estado", "por_confirmar", "en_conflicto",
     "series_id", "source", "status", "story_arc_id", "titulo", "tradition", "ultimo", "url",
