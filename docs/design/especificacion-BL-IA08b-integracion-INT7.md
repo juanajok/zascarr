@@ -139,11 +139,15 @@ SecOps sobre su SHA. Solo documento: sin código ni pruebas todavía.
 - `numeros_coleccion.a_evidencia` no declara sistema (queda `desconocido`).
 
 ### 13.2 Reglas (tras función, número canónico y ámbito; antes de los veredictos por evidencia)
-1. Sistema del número `desconocido` → `indeterminada`, `sistema_no_identificado`.
+1. Sistema del número `desconocido` → `indeterminada`, `sistema_no_identificado`. **Un `sistema` que no sea un valor válido** (texto suelto, `None`),
+   en el número o en una evidencia, **cuenta como `desconocido`**: nunca es un error ni un sistema conocido (SecOps S2).
 2. Solo cuentan, para confirmar **y** para descartar, las evidencias del mismo ámbito cuyo sistema es **conocido e igual**.
 3. Las de otro sistema conocido dejan el diagnóstico `evidencia_de_otro_sistema:<n>`.
 4. Sin evidencias comparables: `sistema_no_identificado` si alguna es de sistema desconocido; si no, `sin_evidencia_suficiente`.
 5. Las contradicciones se evalúan solo entre evidencias comparables.
+6. **Freno al descarte (SecOps S1).** Si una evidencia del mismo ámbito y de sistema `desconocido` **contiene el número** en su lista, el resultado no
+   puede ser `incompatible`: pasa a `indeterminada`, `sistema_no_identificado`. Puede ser del mismo sistema y desmentir la exhaustiva o los límites.
+   No confirma nada. Con **otro sistema conocido** no aplica: el mismo número puede existir de verdad en dos sistemas.
 
 ### 13.3 Cambio sobre lo ya aprobado (hay que aceptarlo expresamente)
 Las filas de [`especificacion-BL-IA08b.md`](especificacion-BL-IA08b.md) §10.2 y las pruebas de E4-1 no declaran sistema. Con estas reglas, todas
@@ -163,9 +167,10 @@ número sin palabra de sistema, así que 7b no lo mejora.
 ### 13.5 Pruebas (una por regla)
 | Id | Prueba | Qué fija |
 |---|---|---|
-| E4-C12 | `test_numero_sin_sistema_no_confirma_ni_descarta` | regla 1 |
+| E4-C12 | `test_numero_sin_sistema_no_confirma_ni_descarta` | regla 1, también con un valor no válido (S2) |
 | E4-C13 | `test_evidencia_sin_sistema_no_cuenta` | reglas 2 y 4 |
 | E4-C14 | `test_otro_sistema_conocido_no_cuenta_y_deja_diagnostico` | reglas 3 y 4 |
 | E4-C15 | `test_mismo_sistema_conocido_conserva_la_tabla_10_2` | §13.3 |
 | E4-C16 | `test_contradiccion_solo_entre_sistemas_comparables` | regla 5 |
 | E4-C17 | `test_la_evidencia_del_parser_de_colecciones_no_declara_sistema` | §13.1 |
+| E4-C18 | `test_presencia_en_evidencia_sin_sistema_impide_descartar` | regla 6, con exhaustiva y con límites editoriales (S1) |
