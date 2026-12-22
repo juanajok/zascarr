@@ -153,6 +153,8 @@ SecOps lo dictaminó apto en `bdd35847` (con S1 y S2). Solo documento: sin códi
 Las filas de [`especificacion-BL-IA08b.md`](especificacion-BL-IA08b.md) §10.2 y las pruebas de E4-1 no declaran sistema. Con estas reglas, todas
 pasarían a `indeterminada`. Pasan a leerse **«para el mismo sistema conocido»** y sus pruebas lo declaran; los veredictos de la tabla no cambian.
 En producción no cambia nada: el comprobador no está conectado.
+Lo mismo vale para la prueba P12 del parser de colecciones (BL-IA08c): declara el sistema en la evidencia y en el número; sin declararlo, la
+evidencia del parser no confirma nada (E4-C17).
 
 ### 13.4 Consecuencia práctica
 El sistema del archivo solo lo fija la persona o una clase adjudicada en 0B (§8), y las fuentes quedan `desconocido` hasta que el inventario
