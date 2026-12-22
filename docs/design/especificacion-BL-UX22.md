@@ -1,6 +1,6 @@
 # Especificación BL-UX22: tarjetas de la Biblioteca sin ruido (H8)
 
-**Estado:** propuesta, pendiente de aprobación del PO. Origen: hallazgo H8 de la
+**Estado:** aprobada por el PO el 2026-12-23, con las decisiones A1, B y C como se recomendaban. Origen: hallazgo H8 de la
 [revisión UX](revision-ux-coleccionista-2026-12-17.md), lote 17.
 
 **Benchmark (§13 de CLAUDE.md):** no aplica. Es presentación de datos que la tarjeta ya tiene; sin modelo de datos,
