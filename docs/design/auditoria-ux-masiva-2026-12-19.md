@@ -247,13 +247,14 @@ registro incremental y temas) dio **1271 passed**. Además pasaron los grupos co
 108 de series y 81 de Biblioteca/progreso. En la ventana de la corrección no se ejecutó la suite
 completa; los grupos afectados quedaron en verde.
 
-## 8. Verificación final (2026-12-22)
+## 8. Verificación del árbol de la ronda (2026-12-22)
 
 Se ejecutó la suite completa en dos pasadas como CI, en un contenedor con `git`, `jq`, `procps`,
 Docker/Compose y cliente PostgreSQL 15, como usuario no root, con `CI=true` y `sudo` sin
-contraseña. La pasada unitaria se ejecutó sobre `8d646526`; la de PostgreSQL, sobre `b9329d53`,
-que solo difiere por el orden de imports de `8d646526` (sin efecto de comportamiento). El único
-cambio posterior es documentación.
+contraseña. Esta pasada se hizo antes de integrar con `main`; la integración y su verificación
+están en el apartado 9. La pasada unitaria se ejecutó sobre `8d646526`; la de PostgreSQL, sobre
+`b9329d53`, que solo difiere por el orden de imports de `8d646526` (sin efecto de comportamiento).
+El único cambio posterior en ese árbol es documentación.
 
 - **Unitaria, sin `TEST_DATABASE_URL`:** 10.252 passed, 1 failed, 2.457 skipped, 377 subtests
   en 14:40. `ci_rar_real.py` en verde, sin pruebas RAR real saltadas. El fallo es
@@ -274,3 +275,35 @@ La primera pasada de PostgreSQL en este árbol detectó cinco fallos en
 esperando el editor anterior a BL-RD1 y el resumen no mostraba ni conservaba el formato. Se
 adaptaron las pruebas al recorrido resumen → editor (`93407e88`) y se corrigió el resumen
 (`b9329d53`).
+
+## 9. Integración con main y verificación final (2026-12-22)
+
+La rama se integró con `origin/main` en `6e41688c`; `main` estaba 661 commits por delante de
+`fa260894`. Se resolvieron 14 conflictos. Se adoptaron las soluciones que `main` ya tenía: la
+adaptación de `test_formato_revision_pg`, el resumen con el formato, el destino al lector de BL-UX4
+(`ContinuarLeyendo.destino`) y la regla de solape de BL-UX18. Los commits locales de formato se
+conservan en el historial, pero el árbol final sigue la versión de `main`.
+
+Se aplicó U26 sobre la nueva estructura de Por revisar (cabecera y «Más formas de revisar» de
+BL-UX10 R4): la acción principal diferida sigue decidiendo entre carpetas y sueltos, y el filtro
+vacío conserva «0 de N», el chip y «Quitar filtro». Se mantuvieron las correcciones de la ronda
+que `main` no tenía: H-15/U28 (Duplicados y cuarentena), H-17 (Sagas sin «arco») y U29 (aviso
+legal). En `LEGAL.md` se conservó la fila «Investigar con IA» de `main` y se fusionó con U29; la
+fecha queda en 22 de diciembre de 2026 y la revisión del PO y del marco legal sigue pendiente.
+`biblioteca-filtros.js` se dejó en 150 líneas (tope de ADR 0033) condensando H-21.
+
+**Verificación sobre `6e41688c`** (el único cambio posterior es documentación):
+
+- **Unitaria, sin `TEST_DATABASE_URL`:** 12.108 passed, 2 failed, 2.600 skipped, 11 xfailed,
+  379 subtests en 12:03. `ci_rar_real.py` en verde. Los fallos son
+  `test_lector_rar::test_m1_la_memoria_del_lector_tiene_tope_y_se_mata_el_grupo` y
+  `test_ensayo_f1bis_arnes::TestElCorteTerminaElGrupoEntero::test_lider_muere_con_term_y_un_hijo_lo_ignora`;
+  ambos se reproducen en `fa260894` en el mismo contenedor y no corresponden a la integración.
+- **PostgreSQL real, ficheros con `TEST_DATABASE_URL`:** 2.876 passed, 0 failed, 0 skipped en
+  31:53; `ci_postgres.py` en verde. La base `zascarr_test` se recreó y la ejecución usó
+  `USER=runner`.
+- **Lint:** `ruff check src/`, `ruff check --select S src/` y
+  `scripts/auditar_css.py --strict` en verde.
+
+No se incluyen en esta integración los cambios locales de tema y lector (H-19); van en su rama
+aparte.

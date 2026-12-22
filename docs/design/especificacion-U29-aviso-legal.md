@@ -40,11 +40,11 @@ breve es O4; esta tarjeta trata el texto completo.
 
 | Criterio | Prueba |
 |---|---|
-| U29-C01 | `test_legal_md_sin_marcadores_de_ejemplo`: lee `src/zascarr/LEGAL.md` y falla si aparece `[tu-`, `ejemplo.com` o un hueco equivalente. |
-| U29-C02 | `test_legal_md_sin_nombres_internos_en_el_cuerpo`: falla si el cuerpo visible contiene `legal_acknowledgments`, `accepted_at`, `legal_version`, `append-only`, `OCTA-E3`, `OCTA-E4`, `metadata_source`, `comicinfo_propio` o `File.metadata_`; el anexo, si existe, queda fuera de la comprobación. |
-| U29-C03 | `test_legal_version_cambia_con_el_texto` y las pruebas de `services/legal.py`: el hash cambia, la aceptación anterior deja de ser válida y el gate sigue funcionando. |
+| U29-C01 | `tests/test_legal.py::TestTextoDelAviso::test_el_aviso_no_tiene_marcadores_de_plantilla`: lee `src/zascarr/LEGAL.md` y falla si aparece `[tu-`, `ejemplo.com` o un hueco equivalente. |
+| U29-C02 | `tests/test_legal.py::TestTextoDelAviso::test_el_cuerpo_no_nombra_internos_de_implementacion`: falla si el cuerpo visible contiene `legal_acknowledgments`, `accepted_at`, `legal_version`, `append-only`, `OCTA-E3`, `OCTA-E4`, `metadata_source`, `comicinfo_propio` o `File.metadata_`; el anexo, si existe, queda fuera de la comprobación. |
+| U29-C03 | `tests/test_legal.py::TestTextoDelAviso::test_la_version_es_el_hash_del_fichero`, `::TestVersion::test_version_estable_entre_llamadas` y las pruebas de `services/legal.py`: el hash cambia con el texto y la aceptación anterior deja de ser válida; el gate sigue funcionando. |
 | U29-C04 | Constancia documental en la PR: revisión del PO/asesoría legal y fecha de actualización. No es una prueba automática. |
-| U29-C05 | `test_el_aviso_empieza_por_un_resumen_llano`: el texto empieza por «En resumen» antes de las secciones largas. |
+| U29-C05 | `tests/test_legal.py::TestTextoDelAviso::test_el_aviso_empieza_por_un_resumen_llano`: el texto empieza por «En resumen» antes de las secciones largas. |
 
 ## Fuera de alcance
 
@@ -58,8 +58,10 @@ breve es O4; esta tarjeta trata el texto completo.
   llano de lo que se acepta.
 - El contacto usa el tracker de incidencias del repositorio oficial y la jurisdicción se describe
   de forma general. Si el PO aporta un correo y una ciudad, se sustituyen.
-- Falta la revisión del PO y del marco legal antes de fusionar. El contenido cambió, así que
-  `current_legal_version` cambia y las aceptaciones anteriores dejan de ser válidas.
+- Al integrar con `main` se conserva la fila «Investigar con IA» de la tabla de componentes
+  (ADR 0031), adaptada con «datos de tu biblioteca»; la fecha de actualización queda en 22 de
+  diciembre de 2026. La revisión del PO y del marco legal sigue pendiente. El contenido cambió,
+  así que `current_legal_version` cambia y las aceptaciones anteriores dejan de ser válidas.
 - Pruebas: `tests/test_legal.py::TestTextoDelAviso::test_el_aviso_no_tiene_marcadores_de_plantilla`,
   `::test_el_cuerpo_no_nombra_internos_de_implementacion` y
   `::test_el_aviso_empieza_por_un_resumen_llano`.

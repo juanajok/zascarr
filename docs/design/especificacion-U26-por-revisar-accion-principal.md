@@ -18,9 +18,9 @@ disponible en el estado actual.
   muestra «Revisar por carpeta» como principal (puede quedar como enlace secundario si conserva
   sentido). Si hay al menos una carpeta con contexto, se conserva «Revisar por carpeta» como
   principal. Si no hay pendientes, no hay acción principal vacía.
-- **U26-C02.** El texto de entrada no promete «confirma el número» cuando la página no trae
-  ninguna sugerencia: dirá «Si hay una sugerencia, confírmala; si no, elige una serie o número,
-  marca tomo único o ignora». Con sugerencias, el texto actual sigue siendo válido.
+- **U26-C02.** El texto de entrada no promete «confirma el número». En la integración con `main`
+  se conserva la cabecera de BL-UX10 R4, «Empieza por carpeta: resuelves varios con una sola
+  decisión.»; la explicación larga que prometía confirmar el número ya no está.
 - **U26-C03.** Cuando `solo_sugerencia=1` no deja ningún pendiente, la pantalla dice cuántos hay
   en total y cuántos con el filtro («0 de 5 pendientes con sugerencia»), muestra un chip de filtro
   activo y una acción explícita «Quitar filtro» que vuelve a `/ui/pendientes`. El contador de la
@@ -32,9 +32,9 @@ disponible en el estado actual.
 
 | Criterio | Prueba |
 |---|---|
-| U26-C01 | `test_pendientes_principal_sueltos_si_no_hay_carpetas` y `test_pendientes_principal_carpetas_si_hay`: con la misma consulta de datos, la primera comprueba el enlace principal a sueltos con N; la segunda que sigue «Revisar por carpeta». También el estado vacío sin principal. |
-| U26-C02 | `test_pendientes_texto_sin_sugerencia_no_promete_confirmar`: con 0 sugerencias, el HTML no contiene «confirma el número» como instrucción principal; con sugerencias, el texto actual se conserva. |
-| U26-C03 | `test_filtro_sugerencia_vacio_muestra_0_de_n_y_quitar`: con 5 pendientes y 0 sugerencias, aparecen «0 de 5 pendientes con sugerencia», el chip activo y el enlace «Quitar filtro»; el menú sigue mostrando 5. |
+| U26-C01 | `tests/test_pendientes.py::TestAccionPrincipalDeCarpetas::test_sin_carpetas_prioriza_sueltos_y_dice_cuantos` y `::test_con_carpetas_mantiene_carpetas_como_principal`; `tests/test_pendientes_navegacion_pg.py::TestEnlaceACarpetas::test_sin_carpetas_prioriza_los_sueltos_con_su_total` y `::test_la_lista_no_espera_al_recuento_y_el_enlace_ya_funciona_sin_el`. El estado vacío lo cubre `::test_sin_pendientes_no_devuelve_fragmento`. |
+| U26-C02 | `tests/test_bl_ux10.py::test_cabecera_de_una_linea` y `tests/test_web_u205_glosario.py::test_por_revisar_usa_pendientes_y_no_archivos`: la cabecera vigente no promete confirmar un número. |
+| U26-C03 | `tests/test_pendientes.py::test_si_el_filtro_queda_vacio_se_puede_quitar`: con 5 pendientes y 0 sugerencias, aparecen «0 de 5 pendientes con sugerencia», el chip activo y «Quitar filtro»; el menú sigue mostrando 5. |
 | U26-C04 | Pruebas existentes de `ReviewService`, `test_web_pendientes.py` y `test_web_css_320.py`: no hay escritura nueva ni migración. |
 
 ## Fuera de alcance
@@ -45,9 +45,12 @@ disponible en el estado actual.
 
 ## Notas de implementación
 
-- El recuento diferido decide la acción principal. Sin carpetas con contexto, devuelve
-  «Ver los pendientes sueltos (N)»; con carpetas, mantiene «Revisar por carpeta (N)».
+- El recuento diferido decide la acción principal. Sin carpetas con contexto, sustituye el
+  enlace por «Ver los pendientes sueltos (N)»; con carpetas, mantiene «Revisar por carpeta (N)».
+  El enlace secundario a sueltos vive en «Más formas de revisar» (BL-UX10 R4).
 - El filtro vacío muestra «0 de N pendientes con sugerencia», el chip activo y «Quitar filtro».
+- Tras integrar con `main`, la cabecera es la de BL-UX10 R4; se conserva y no se reintroduce la
+  explicación larga.
 - Pruebas: `tests/test_pendientes.py::TestAccionPrincipalDeCarpetas`,
   `tests/test_pendientes.py::test_si_el_filtro_queda_vacio_se_puede_quitar` y
   `tests/test_pendientes_navegacion_pg.py::TestEnlaceACarpetas::test_sin_carpetas_prioriza_los_sueltos_con_su_total`.

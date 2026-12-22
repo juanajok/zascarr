@@ -44,10 +44,10 @@ La lectura tiene tres entradas que no dicen lo mismo:
 
 | Criterio | Prueba |
 |---|---|
-| U27-C01 | `test_inicio_continuar_abre_lector_en_pagina_guardada` y `test_inicio_continuar_ambiguo_va_a_ficha`: el servicio y el HTML de Inicio llevan al archivo y página correctos; el caso ambiguo sigue a la ficha. |
-| U27-C02 | `test_ficha_numero_leyenda_usa_la_accion_real`: con progreso, la leyenda dice «Continuar»; sin progreso, «Leer»; no aparecen las dos palabras para la misma acción. |
-| U27-C03 | `test_lector_ayuda_de_avance_primera_vez` y `test_lector_rotulo_controles_no_caduca_antes_de_interaccion`: con DOM simulado de `lector.js`; la pista solo aparece en táctil y una vez por sesión; el rótulo no desaparece sin interacción. En escritorio, no se añade la pista. |
-| U27-C04 | `test_biblioteca_tarjeta_muestra_lectura_en_curso` y `test_biblioteca_lista_numero_de_fuente`: tarjeta con «En curso» y «X de Y terminados»; cifra de Lista etiquetada. |
+| U27-C01 | `tests/test_continuar_leyendo_ux4.py::test_inicio_continuar_abre_el_lector_en_su_archivo` y `::test_varias_ediciones_sin_preferida_llevan_a_la_ficha_del_numero`; `tests/test_web_dashboard.py::test_continuar_leyendo_con_archivo_claro_abre_el_lector`. |
+| U27-C02 | `tests/test_lector.py::test_la_leyenda_de_archivos_anuncia_la_misma_accion_que_el_boton`: con progreso, la leyenda dice «Continuar»; sin progreso, «Leer»; no aparecen las dos palabras para la misma acción. |
+| U27-C03 | `tests/test_lector.py::TestUatp03AsaYFoco::test_el_lector_tiene_la_pista_de_avance_tactil_sin_tapar_la_pagina` y `::test_el_asa_sale_del_centro_y_el_rotulo_no_caduca_por_tiempo`; `tests/test_lector_js.py::test_lector_js_fullscreen_doble_y_teclado`: la pista solo aparece en táctil y una vez por sesión; el rótulo no desaparece sin interacción. En escritorio, no se añade la pista. |
+| U27-C04 | `tests/test_web_progreso_lectura.py::test_la_tarjeta_dice_terminados_y_marca_lectura_en_curso` y `::test_la_lista_dice_que_el_total_es_de_la_fuente`; `tests/test_ultima_lectura_1081_pg.py::test_la_tarjeta_distingue_lectura_en_curso_de_terminados`: tarjeta con «En curso» y «X de Y terminados»; cifra de Lista etiquetada. |
 | U27-C05 | Pruebas de `test_web_dashboard.py`, `test_web_series.py`, `test_lector.py` y `test_lector_js.py`: sin cambios en orden de pasos, progreso, escritura ni esquema. |
 
 ## Fuera de alcance
@@ -59,11 +59,12 @@ La lectura tiene tres entradas que no dicen lo mismo:
 
 ## Notas de implementación
 
-- Inicio conserva el archivo del progreso y solo cae a la ficha cuando no hay archivo inequívoco.
-- La leyenda de la ficha usa la acción real; el rótulo «Controles» no caduca por tiempo y la
-  pista táctil de avance se muestra una vez por sesión en pantallas táctiles.
+- Al integrar con `main` se conserva BL-UX4: `ContinuarLeyendo.destino` lleva al lector y la
+  tarjeta del Inicio ya lo usa; no se reintroduce el `archivo_id` de la rama. La ficha usa la
+  acción real, el rótulo «Controles» no caduca por tiempo y la pista táctil se muestra una vez
+  por sesión en pantallas táctiles.
 - Biblioteca marca «En curso» y «X de Y terminados»; la vista Lista separa «Números (fuente)» y
   «En tu biblioteca».
-- Pruebas: `tests/test_inicio.py`, `tests/test_inicio_pg.py`, `tests/test_web_dashboard.py`,
-  `tests/test_lector.py`, `tests/test_lector_js.py`, `tests/test_web_library.py`,
-  `tests/test_web_progreso_lectura.py` y `tests/test_ultima_lectura_1081_pg.py`.
+- Pruebas: `tests/test_continuar_leyendo_ux4.py`, `tests/test_web_dashboard.py`,
+  `tests/test_lector.py`, `tests/test_lector_js.py`, `tests/test_web_progreso_lectura.py`,
+  `tests/test_ultima_lectura_1081_pg.py` y `tests/test_web_library.py`.

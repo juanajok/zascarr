@@ -48,8 +48,9 @@ UX Lab.
 
 ## Notas de implementación
 
-- CSS: `.series-titulos > .series-leer + .subtitle` recupera un margen positivo; `.chip-previa-lista`
-  envuelve y no supera el ancho del contenedor.
+- CSS: `.series-leer + .subtitle` recupera un margen positivo (la regla de BL-UX18 en `main`
+  sustituye a la inicial más específica de la rama); `.chip-previa-lista` envuelve y no supera el
+  ancho del contenedor.
 - Pruebas: `tests/test_web_css_320.py::test_la_accion_de_lectura_de_la_ficha_no_se_solapa_con_el_resumen`
   y `::test_los_chips_de_numero_de_la_ficha_pueden_envolver_a_320`.
 - Medido en Chrome headless el 2026-12-20 a 320, 360, 390 y 1280 px: el hueco CTA–resumen es 8 px, no hay desborde horizontal (`scrollWidth == clientWidth`) y los `.chip-previa-lista` no se salen en ningún ancho.
