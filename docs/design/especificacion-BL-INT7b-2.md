@@ -176,6 +176,24 @@ Mismos 6.182 nombres y misma muestra. Solo lectura, en local.
 X1 es hoy un respaldo: los archivos con dos numeraciones paralelas también caen por X2 o X3. Se conserva porque esa coincidencia es de esta
 biblioteca. X3 no se afloja con tres casos vistos; se revisará con archivos nuevos.
 
+### 6.2 Adjudicación técnica de archivos no vistos (2026-12-23)
+
+Codex dictaminó los 28 archivos de D-5 sin ver la clave, solo con el nombre y la carpeta. **No es la validación humana de D-5, que sigue
+pendiente.**
+
+| | Coinciden | Discrepan |
+|---|---:|---:|
+| Número | 28 de 28 | 0 |
+| Función, antes de P-6 | 25 de 28 | 3: `Zorvak..Integral.5`, número para la herramienta y tomo para Codex |
+| Función, con P-6 | 28 de 28 | 0; ya no es una comprobación independiente, porque P-6 nace de estos casos |
+
+- P-6 cambia la función de 6 archivos, todos de un grupo. Ningún número, ni ninguna otra resolución, cambia.
+- **Tres casos de menor confianza** (`RS-D3`): la cifra podría ser de una división digital. Ambos coinciden, pero ven el mismo nombre; solo lo
+  aclara el impreso o un catálogo.
+- **Límite:** los 28 salen de 13 grupos, y las dos lecturas podrían equivocarse igual.
+- **Límite conocido, sin corregir:** si el número es igual al volumen (`Zorvak Vol1 01`), se abstiene. El parser da un 1 y se atribuye al
+  volumen (clase C1). Hay 2 archivos.
+
 ## 7. Diseño previsto
 
 1. **Primero, separar.** `numeracion_resuelta.py` está en 600 líneas, su límite. Un `refactor:` previo mueve la resolución por carpeta a
