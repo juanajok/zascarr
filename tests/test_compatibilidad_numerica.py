@@ -14,6 +14,7 @@ from zascarr.core.compatibilidad_numerica import (
     Evidencia,
     FuncionNumero,
     NumeroDeArchivo,
+    Sistema,
     TipoEvidencia,
     comprobar,
     comprobar_numeros,
@@ -22,10 +23,11 @@ from zascarr.core.compatibilidad_numerica import (
 C = Compatibilidad
 E = FuncionNumero.ENTREGA
 AMB = "gcd:1"
+P = Sistema.PORTADA          # §13.3: la tabla §10.2 y las pruebas de E4-1 se leen «para el mismo sistema conocido»
 
 
-def ev(tipo, fuente="gcd", ambito=AMB, **kw):
-    return Evidencia(tipo=tipo, fuente=fuente, ambito=ambito, **kw)
+def ev(tipo, fuente="gcd", ambito=AMB, sistema=P, **kw):
+    return Evidencia(tipo=tipo, fuente=fuente, ambito=ambito, sistema=sistema, **kw)
 
 
 def cantidad(n, **kw):
@@ -44,8 +46,12 @@ def extremos(a, b, limites=False, **kw):
     return ev(TipoEvidencia.EXTREMOS, minimo=a, maximo=b, limites_editoriales=limites, **kw)
 
 
-def r(numero, evidencias, funcion=E):
-    return comprobar(numero, funcion, evidencias, ambito=AMB)
+def r(numero, evidencias, funcion=E, sistema=P):
+    return comprobar(numero, funcion, evidencias, ambito=AMB, sistema=sistema)
+
+
+def n(valor, funcion=E):
+    return NumeroDeArchivo(valor, funcion, P)
 
 
 DOCE = [str(i) for i in range(1, 13)]
@@ -118,11 +124,11 @@ def test_evidencia_de_otra_edicion_nunca_descarta():                            
 
 
 def test_posicion_de_lectura_y_entrega_independientes():                           # E4-C6
-    res = comprobar_numeros([NumeroDeArchivo("21", FuncionNumero.POSICION_LECTURA), NumeroDeArchivo("7", E)],
+    res = comprobar_numeros([n("21", FuncionNumero.POSICION_LECTURA), n("7")],
                             [exhaustiva(DOCE)], ambito=AMB)
     assert [x.compatibilidad for x in res] == [C.INDETERMINADA, C.COMPATIBLE]
     assert [x.numero for x in res] == ["21", "7"] and res[0].fundamento == "funcion_no_confirmada"
-    inverso = comprobar_numeros([NumeroDeArchivo("21", E), NumeroDeArchivo("21", FuncionNumero.POSICION_LECTURA)],
+    inverso = comprobar_numeros([n("21"), n("21", FuncionNumero.POSICION_LECTURA)],
                                 [exhaustiva(DOCE)], ambito=AMB)
     assert [x.compatibilidad for x in inverso] == [C.INCOMPATIBLE, C.INDETERMINADA]
 
@@ -160,7 +166,7 @@ def test_el_resultado_solo_lleva_vocabulario_cerrado_y_valores_normalizados():
     assert dataclasses.is_dataclass(res)
     assert res.fundamento in {"presencia_en_lista", "enumeracion_exhaustiva", "limites_editoriales",
                               "evidencias_contradictorias", "funcion_no_confirmada", "numero_no_canonico",
-                              "sin_evidencia_suficiente", "ambito_no_identificado"}
+                              "sin_evidencia_suficiente", "ambito_no_identificado", "sistema_no_identificado"}
     with pytest.raises(dataclasses.FrozenInstanceError):
         res.numero = "1"  # type: ignore[misc]
 
@@ -227,6 +233,62 @@ def test_cadena_numerica_excesivamente_larga_no_provoca_excepciones():          
 @pytest.mark.parametrize("vacio", ["", "   ", "\t"])
 def test_ambito_vacio_no_confirma_ni_descarta(vacio):                              # E4-C11
     for numero in ("7", "21"):
-        res = comprobar(numero, E, [exhaustiva(DOCE, ambito=vacio)], ambito=vacio)
+        res = comprobar(numero, E, [exhaustiva(DOCE, ambito=vacio)], ambito=vacio, sistema=P)
         assert (res.compatibilidad, res.fundamento) == (C.INDETERMINADA, "ambito_no_identificado")
     assert r("21", [exhaustiva(DOCE, ambito=vacio)]).compatibilidad is C.INDETERMINADA
+
+
+# ── E4-C12…E4-C18: sistema de numeración (integración §13) ───────────────────────────────────
+
+D, A = Sistema.DESCONOCIDO, Sistema.ACUMULADA
+
+
+@pytest.mark.parametrize("raro", [D, None, "", "Portada", "otro", 7, ["portada"]])
+def test_numero_sin_sistema_no_confirma_ni_descarta(raro):                          # E4-C12 (regla 1, S2)
+    for numero in ("7", "21"):
+        res = r(numero, [exhaustiva(DOCE)], sistema=raro)
+        assert (res.compatibilidad, res.fundamento, res.fuentes) == (C.INDETERMINADA, "sistema_no_identificado", ())
+        assert r(numero, [exhaustiva(DOCE, sistema=raro)]).fundamento == "sistema_no_identificado"     # también en la evidencia
+    por_defecto = comprobar("7", E, [exhaustiva(DOCE)], ambito=AMB)
+    assert por_defecto.fundamento == "sistema_no_identificado"
+
+
+def test_evidencia_sin_sistema_no_cuenta():                                         # E4-C13 (reglas 2 y 4)
+    for evidencia in (exhaustiva(DOCE, sistema=D), extremos("1", "12", limites=True, sistema=D), parcial(["7"], sistema=D)):
+        res = r("21", [evidencia])
+        assert (res.compatibilidad, res.fundamento) == (C.INDETERMINADA, "sistema_no_identificado")
+    assert r("7", [parcial(["7"], sistema=D)]).compatibilidad is C.INDETERMINADA
+    assert r("7", []).fundamento == "sin_evidencia_suficiente"
+
+
+def test_otro_sistema_conocido_no_cuenta_y_deja_diagnostico():                      # E4-C14 (reglas 3 y 4)
+    for numero in ("7", "21"):
+        res = r(numero, [exhaustiva(DOCE, sistema=A)])
+        assert (res.compatibilidad, res.fundamento) == (C.INDETERMINADA, "sin_evidencia_suficiente")
+        assert res.diagnostico == ("evidencia_de_otro_sistema:1",)
+    mezcla = r("7", [exhaustiva(DOCE), parcial(["99"], sistema=A, fuente="x")])
+    assert (mezcla.compatibilidad, mezcla.fuentes, mezcla.diagnostico) == (C.COMPATIBLE, ("gcd",), ("evidencia_de_otro_sistema:1",))
+
+
+@pytest.mark.parametrize("sistema", [Sistema.PORTADA, Sistema.ACUMULADA, Sistema.DE_ETAPA])
+def test_mismo_sistema_conocido_conserva_la_tabla_10_2(sistema):                    # E4-C15
+    assert r("7", [exhaustiva(DOCE, sistema=sistema)], sistema=sistema).compatibilidad is C.COMPATIBLE
+    assert r("21", [exhaustiva(DOCE, sistema=sistema)], sistema=sistema).compatibilidad is C.INCOMPATIBLE
+    varios = comprobar_numeros([NumeroDeArchivo("7", E, sistema), NumeroDeArchivo("7", E)],
+                               [exhaustiva(DOCE, sistema=sistema)], ambito=AMB)
+    assert [x.compatibilidad for x in varios] == [C.COMPATIBLE, C.INDETERMINADA]     # cada número usa el suyo
+
+
+def test_contradiccion_solo_entre_sistemas_comparables():                           # E4-C16 (regla 5)
+    res = r("21", [exhaustiva(DOCE), parcial(["21"], sistema=A, fuente="x")])
+    assert (res.compatibilidad, res.fundamento) == (C.INCOMPATIBLE, "enumeracion_exhaustiva")
+    assert r("21", [exhaustiva(DOCE), parcial(["21"], fuente="x")]).fundamento == "evidencias_contradictorias"
+
+
+@pytest.mark.parametrize("descarta", [exhaustiva(DOCE), extremos("1", "12", limites=True)], ids=["exhaustiva", "limites"])
+def test_presencia_en_evidencia_sin_sistema_impide_descartar(descarta):             # E4-C18 (regla 6, S1)
+    frenado = r("21", [descarta, parcial(["021"], sistema=D, fuente="x")])
+    assert (frenado.compatibilidad, frenado.fundamento, frenado.fuentes) == (C.INDETERMINADA, "sistema_no_identificado", ())
+    assert r("21", [descarta, parcial(["21"], sistema=A, fuente="x")]).compatibilidad is C.INCOMPATIBLE   # otro sistema conocido
+    assert r("21", [descarta, parcial(["22"], sistema=D, fuente="x")]).compatibilidad is C.INCOMPATIBLE   # no contiene el número
+    assert r("21", [descarta, parcial(["21"], sistema=D, ambito="otro")]).compatibilidad is C.INCOMPATIBLE
