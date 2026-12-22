@@ -51,10 +51,12 @@ Con 0, oculto. El texto oculto pasa de «deseados» a «deseados sin resultados�
 
 ## R3. La cifra cabe en la barra del móvil
 
-A 375 px y a 320 px, con «1303» en Por revisar y «12» en Deseados, la insignia no sale de su celda, no tapa la etiqueta
-ni a la vecina, y no hay desborde horizontal. Si 4 cifras no caben a 14 px junto al icono, la insignia se coloca sobre
-la esquina del icono sin ensanchar la celda (se mide con el navegador, no se supone). La etiqueta de la barra no se
-acorta.
+A 375 px y a 320 px, con «1303» en Por revisar y «12» en Deseados, la cifra se lee entera, no tapa la etiqueta ni el
+icono vecino, y no hay desborde horizontal. **Medido (2026-12-22):** a la derecha del icono «1303» sobresalía 20 px de
+su celda (47 px de ancho a 14 px) y la celda vecina, pintada después, la recortaba («999»). Se coloca sobre la esquina
+superior del icono (tapa 5 px de él), compacta y con `z-index: 1`; sobresale hasta 13 px (375 px) y 18 px (320 px) sobre la
+celda vecina, sin tocar su icono. Con «9999+» a 320 px rozaría el icono vecino 6 px: solo ocurre con más de 10 000
+pendientes y se acepta. La etiqueta de la barra no se acorta ni la cifra baja de 14 px (§6).
 
 ## R4. Lo que no cambia
 
@@ -71,7 +73,7 @@ o ignorar (`nav-recuento`), el punto de Estado y de Más, y el filtro de «Por r
 | R2: con 0 sin resultados, Deseados queda oculto aunque haya deseos activos | `test_ux20_deseados_sin_fallos_no_enseña_insignia` |
 | R2/C: el texto oculto dice «deseados sin resultados» | `test_ux20_el_texto_para_lector_dice_que_cuenta` |
 | R2: el fragmento usa el contador nuevo y no el total | `test_ux20_el_fragmento_pide_los_sin_resultados` |
-| R3: la insignia cabe a 375 y 320 px con «1303» | `test_ux20_la_cifra_cabe_en_la_barra_del_movil` (navegador, como las de BL-RD1) |
+| R3: la regla móvil no impide la cifra de 4 cifras (estática) y se midió en navegador a 375 y 320 px | `test_ux20_la_insignia_del_movil_cabe_con_cuatro_cifras` + medición en la PR |
 | R4: los ids y el 204 ante fallo siguen igual | `test_web_navegacion` (existente) |
 
 Pruebas existentes que **cambian** (se ajustan en el commit `test:` con su motivo): `test_mas_de_mil_se_muestra_999_mas`

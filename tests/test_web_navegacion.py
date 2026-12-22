@@ -576,10 +576,11 @@ class TestFragmento:
         assert len(por_id) == 4 and all("hidden" in at for at in por_id.values())
         assert ">0<" not in r.text and "0" not in re.sub(r"<[^>]+>", "", r.text)
 
-    def test_mas_de_mil_se_muestra_999_mas(self, con_fabrica):
-        with con_fabrica(FabricaFalsa([5000, 1])) as client:
+    def test_mas_de_diez_mil_se_muestra_9999_mas(self, con_fabrica):
+        """BL-UX20 (D9): ya no hay «999+»; la cifra es la real y solo desde 10 000 se acota."""
+        with con_fabrica(FabricaFalsa([52000, 1])) as client:
             r = client.get(FRAGMENTO)
-        assert "999+" in r.text and "5000" not in r.text
+        assert "9999+" in r.text and "52000" not in r.text
 
     def test_cada_contador_usa_el_mismo_numero_que_la_lista(self, con_fabrica):
         """Primero pendientes, después deseados."""
