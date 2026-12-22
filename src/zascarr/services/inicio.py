@@ -35,8 +35,8 @@ from zascarr.models import (
     ReadingStatus,
     Series,
 )
-from zascarr.services.legal import is_acknowledged
 from zascarr.services.lector import archivos_legibles, preferido_guardado
+from zascarr.services.legal import is_acknowledged
 from zascarr.services.library_adopter import LibraryAdopter
 from zascarr.services.orchestrator import hay_fuente_de_busqueda
 from zascarr.services.primeros_pasos import (
