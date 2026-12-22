@@ -1,6 +1,6 @@
 # Especificación BL-UX19: «Archivos por número» no se pinta hasta que se pide (hallazgo del despliegue de BL-UX18)
 
-**Estado:** propuesta, pendiente de aprobación del PO. Origen: medición en la Pi del 2026-12-22 tras desplegar
+**Estado:** aprobada por el PO el 2026-12-22, con las decisiones A, B y C como se recomendaban. Origen: medición en la Pi del 2026-12-22 tras desplegar
 [BL-UX18](especificacion-BL-UX18.md), que corrige la hipótesis de H5 de la
 [revisión UX](revision-ux-coleccionista-2026-12-17.md).
 
