@@ -1,6 +1,6 @@
 # Especificación BL-UX18: ficha de serie, cifras y cabecera en el móvil (lote 15 de la revisión del 2026-12-17)
 
-**Estado:** propuesta, pendiente de aprobación del PO. Origen: hallazgos H3 y H5 de la
+**Estado:** aprobada por el PO el 2026-12-22, con las decisiones A, B y C como se recomendaban. Origen: hallazgos H3 y H5 de la
 [revisión UX del 2026-12-17](revision-ux-coleccionista-2026-12-17.md) (lote 15 de su tabla).
 
 **Benchmark (§13 de CLAUDE.md):** no aplica. Textos, maquetación y plegado de una pantalla de solo lectura; sin
