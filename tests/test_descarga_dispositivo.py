@@ -1,6 +1,7 @@
 """BL-LEC11: descargar un tebeo al dispositivo (archivos sintéticos en `tmp_path`)."""
 from __future__ import annotations
 
+import asyncio
 import os
 from pathlib import Path
 from urllib.parse import unquote
@@ -109,8 +110,12 @@ async def test_descarga_libera_la_bd_antes_de_enviar(tmp_path):
         yield FakeSession(get_map={(File, f.id): f})
         pasos.append("bd cerrada")
 
+    peticion = [{"type": "http.request", "body": b"", "more_body": False}]
+
     async def recibir():
-        return {"type": "http.request", "body": b"", "more_body": False}
+        if peticion:
+            return peticion.pop()
+        return await asyncio.Event().wait()  # el cliente sigue conectado
 
     async def enviar(mensaje):
         if mensaje["type"] == "http.response.start":
