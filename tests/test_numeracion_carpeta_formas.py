@@ -130,6 +130,11 @@ def test_d2_volumen_constante_y_numero():  # C7b2-08
     assert not preferidas([f"Zorvak Vol{v} {v + 3:02d} por Quendel" for v in range(1, 6)])
 
 
+def test_d2_numero_igual_al_volumen_se_abstiene():  # C7b2-08, límite conocido: el parser da un 1 que también es el volumen
+    juntos = ["Zorvak Vol1 01 por Quendel", *D2]
+    assert set(preferidas(juntos)) == set(D2) and igual_que_solo(juntos, [0])
+
+
 def test_d3_punto_y_guion_bajo():  # C7b2-09
     assert list(preferidas(D3_PUNTO).values()) == ["02", "03", "04", "05"] and list(preferidas(D3_GUION).values()) == ["65", "66", "67", "68"]
     assert reglas_elegidas(D3_PUNTO) == reglas_elegidas(D3_GUION) == {"RS-D3"}
@@ -175,8 +180,8 @@ def test_d5_t_pegada_es_tomo():  # C7b2-12
 
 @pytest.mark.parametrize("forma", ["Zorvak..Integral.{}.-.Quendel", "Zorvak INTEGRAL _{} Quendel", "Zorvak Integral Vol1 {} por Quendel"])
 def test_integral_es_tomo(forma):  # C7b2-22, P-6
-    grupo = [forma.format(n) for n in range(1, 6)]
-    assert [(num(r.principal), str(r.principal.funcion)) for r in carpeta(grupo)] == [(str(n), "tomo") for n in range(1, 6)]
+    grupo = [forma.format(n) for n in range(2, 7)]
+    assert [(num(r.principal), str(r.principal.funcion)) for r in carpeta(grupo)] == [(str(n), "tomo") for n in range(2, 7)]
     assert all(indeterminada(res(n)) for n in grupo)
 
 

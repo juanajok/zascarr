@@ -99,6 +99,8 @@ def _preferir(c: _Caso, regla: str) -> None:
 _SIGNOS = ("º", "°", "║", "░", "Âº", "Â°", "\ufffd")
 #: Palabras que ya declaran la función de la cifra que las sigue (X4).
 _OTROS_MARCADORES = frozenset({"tomo", "vol", "volumen", "volume", "parte", "part", "libro", "book"})
+#: Última palabra del título que hace de la cifra un tomo de la recopilación (P-6).
+_DE_TOMO = "integral"
 MIN_PARALELAS = 3
 
 
@@ -208,7 +210,8 @@ def _respaldar_por_forma(nombres: Sequence[str], casos: Sequence[_Caso]) -> None
                     if (b.lectura.inicio, b.lectura.fin) == r.tramo:
                         b.lectura.detalle["contradiccion"] = causa
             elif serie:
-                c.borradores.append(_derivar(nombre, *r.tramo, forma.funcion, forma.id, "patron_de_carpeta", Ambito.PUBLICACION, {}))
+                funcion = Funcion.TOMO if r.titulo.rpartition(" ")[2] == _DE_TOMO else forma.funcion
+                c.borradores.append(_derivar(nombre, *r.tramo, funcion, forma.id, "patron_de_carpeta", Ambito.PUBLICACION, {}))
                 c.dudas.discard(Incertidumbre.SOLO_PARSER_ACTUAL)
                 _preferir(c, forma.id)
 
