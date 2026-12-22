@@ -1,7 +1,7 @@
 # Especificación BL-INT7b-2 — Recuperar números que 7a descartó por su forma, con respaldo de la carpeta
 
-> **Estado: BORRADOR para revisión del PO (2026-12-22). Solo especificación y pruebas previstas:** sin código. El PO autorizó este documento;
-> la implementación necesita otra autorización. Sin matcher, importador, E4, escrituras ni despliegue.
+> **Estado: decisiones D-1…D-6 aprobadas por el PO (2026-12-22, §9). Solo especificación y pruebas previstas:** sin código.
+> La implementación necesita otra autorización. Sin matcher, importador, E4, escrituras ni despliegue.
 > **Depende de** BL-INT7b-1 ([PR 1575](https://github.com/juanajok/zascarr/pull/1575), en borrador): las cifras son de `3105f597`.
 > **Relacionada:** [`especificacion-BL-INT7b.md`](especificacion-BL-INT7b.md) (vocabulario, invariantes y `RS-*`),
 > [`benchmark-INT7b-fase2-semantica.md`](benchmark-INT7b-fase2-semantica.md), [`benchmark-parsers-nombres-BL-INT7.md`](benchmark-parsers-nombres-BL-INT7.md).
@@ -184,9 +184,12 @@ serie, 17 llevan sufijo (X5), 7 tienen otro marcador (X4), 3 tienen otra cifra d
 **Aceptación al medir, sobre los mismos 6.182 nombres:** 0 selecciones discrepantes en la muestra; ningún archivo sin número dictaminado recibe
 uno; las selecciones de 7b-1 no cambian, y el total por regla coincide con §6 o la diferencia se explica caso a caso.
 
-## 9. Decisiones para el PO
+## 9. Decisiones del PO
 
-| Id | Decisión | Recomendación |
+**Aprobadas las seis el 2026-12-22, como se recomendaban.** Aprueban las reglas como hipótesis experimentales: no acreditan aciertos, no
+autorizan la implementación ni la conexión con matcher, importador o E4, y PM-10 y PM-11 siguen siendo provisionales.
+
+| Id | Decisión | Aprobado |
 |---|---|---|
 | D-1 | Aprobar `RS-D1`…`RS-D5` con §4 y los umbrales de PM-10 y PM-11 | sí, como experimentales |
 | D-2 | ¿Los hermanos de clase A cuentan para la serie? Sin ellos se pierden 8 archivos, uno de la muestra (42 de 68) | sí: son nombres distintos, luego evidencia distinta |
