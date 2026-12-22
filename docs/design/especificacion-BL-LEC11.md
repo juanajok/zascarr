@@ -64,6 +64,7 @@ En la **ficha del número**, sección de archivos, cada archivo que no esté «P
 
 - Se dice «al dispositivo» porque «Descargar» a secas ya significa en ZascArr traer algo de fuera (Deseados, Mejoras).
 - El enlace **no** lleva el atributo `download`: con él, un error podría acabar guardado como si fuera el tebeo.
+- La ayuda es texto secundario (`muted`), no caja amarilla: esa queda para las garantías (decisión del 2026-11-20).
 - No usa HTMX ni JavaScript. No hay confirmación: no cambia nada en la biblioteca.
 
 ## 4. Condiciones técnicas

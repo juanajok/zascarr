@@ -102,7 +102,7 @@
   {% if ficha.archivos %}
   {% set descargables = ficha.archivos | rejectattr("falta_en_disco") | list %}
   {% if descargables %}
-  <p class="caption">Descarga una copia para leerla sin conexión con una app de cómics. Lo que leas fuera no se marca en ZascArr.{% if descargables | selectattr("formato", "equalto", "cbr") | list %} Si tu app no abre CBR, usa antes «Convertir a CBZ».{% endif %}</p>
+  <p class="muted">Descarga una copia para leerla sin conexión con una app de cómics. Lo que leas fuera no se marca en ZascArr.{% if descargables | selectattr("formato", "equalto", "cbr") | list %} Si tu app no abre CBR, usa antes «Convertir a CBZ».{% endif %}</p>
   {% endif %}
   {% if ficha.archivos | length > 1 %}
   <p class="caption">Este número tiene varios archivos. <strong>Copia exacta</strong> es el mismo contenido; <strong>variante</strong> es otra digitalización del mismo número. La ficha enseña formato y tamaño; la calidad solo si consta. «Separar del número» lo devuelve a «Por revisar» sin borrar ni mover nada.</p>
