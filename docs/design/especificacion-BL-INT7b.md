@@ -944,6 +944,25 @@ sintéticos y conservan la estructura (`ZVv2`/`#1-12 USA`, `#1-5 USA`).
 
 C7b-133 comprueba además el encaje de §6.5: marcador en otro grupo sin efecto, `v2` recuperado solo como hipótesis e hipótesis del parser con el `ambito` heredado.
 
+### 12.7 Precisiones para poder probar 7b-1 (2026-12-22; coordinación, a revisar por el PO en la PR de implementación)
+
+Al escribir las pruebas, estos puntos admitían más de una lectura. Se fija la más prudente; ninguno cambia un resultado aprobado.
+
+| # | Punto | Se fija |
+|---|---|---|
+| 1 | `Zorvak 99 - 100` (§6.3) y `Zorvak 164 - 169` (C7b-10) tienen la misma forma | la lectura «título + número» solo existe si la `serie` del parser termina en la primera cifra y su número es la segunda (evidencia 1). Si no, es solo rango. Sigue sin decidir por sí sola |
+| 2 | Función del **orden interno** (`RS-COL2`): no está en el vocabulario de §4.2 | `candidato` con `detalle.papel = "orden_interno"`; no se amplía el vocabulario |
+| 3 | `principal` cuando se prefiere `RS-COL1` | es la lectura `tomo` de la colección, con `ambito=publicacion`, en estado hipótesis. En ningún otro caso `principal` es un tomo |
+| 4 | I-2 y C7b-22 exigen `RS-D*` para `preferida`; `RS-TIT1` y `RS-COL1` la producen con umbrales aprobados | `resolver_numeracion` nunca da `preferida`; `resolver_carpeta` solo por esas dos reglas |
+| 5 | Evidencia 2 (catálogo) frente a «solo si todas» los umbrales (§6.3) | los umbrales definen el patrón de carpeta; un `titulo_catalogo` igual a «título + cifra» también basta si no hay evidencia fuerte en contra. Un título distinto es neutral |
+| 6 | Palabras sin cifra que observa 7a (`Annual`, `acumulado`…) | se conservan en `contexto`, campo nuevo de `NumeracionResuelta`; no son lecturas |
+| 7 | `base`, `sufijo` y `decimal` de 7a | viajan en `detalle.componentes` de la lectura de su número, con literal, posición, regla y estado |
+| 8 | Número de «N de M» | `literal` conserva la expresión entera; el ordinal va en `detalle.numero` y el total en `detalle.total_declarado` |
+| 9 | «Tomo N» sin otra lectura | incertidumbre `numero_o_volumen`: no se sabe si es publicación, recopilatorio o volumen |
+| 10 | Candidatos sin atribuir y ningún número editorial (`Zorvak 22.1`) | `sin_numero`, como en `RS-F4`; el candidato va a `alternativas` |
+| 11 | Clasificación de sombra (C7b-25, 26, 56, 60) | módulo aparte, `core/numeracion_sombra.py`: funciones puras, sin herramienta ni acceso a datos |
+| 12 | C7b-52 (H-04) | sigue sin equivalente fiel; la prueba solo fija que `12 - Zorvak 2` conserva la posición y no la promueve |
+
 ## 13. PENDIENTE DE MEDICIÓN (no se cierra en esta PR)
 
 Retenido por decisión del PO hasta la segunda medición diagnóstica. **Ninguno de estos puntos se infiere de la primera medición.**
