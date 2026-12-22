@@ -25,6 +25,7 @@ from zascarr.utils.naming import ParsedComicName, parse_comic_filename
 
 RAIZ = Path(__file__).resolve().parents[1]
 FUENTE = RAIZ / "src/zascarr/core/numeracion_resuelta.py"
+FUENTE_CARPETA = RAIZ / "src/zascarr/core/numeracion_carpeta.py"
 FUENTE_SOMBRA = RAIZ / "src/zascarr/core/numeracion_sombra.py"
 
 USA_12 = "Zorvak [ZVv2 #1-12 USA] (Editorial) [CRG]"
@@ -59,7 +60,7 @@ def res(nombre: str, **kw):
 
 
 def carpeta(nombres, **kw):
-    return mod().resolver_carpeta(nombres, **kw)
+    return importlib.import_module("zascarr.core.numeracion_carpeta").resolver_carpeta(nombres, **kw)
 
 
 def num(lectura) -> str | None:
@@ -356,7 +357,7 @@ def test_e4_no_importa_numeracion_resuelta():  # C7b-31
 
 def test_resolucion_y_adaptador_son_puros_sin_modelo():  # C7b-32
     permitidas = {"__future__", "collections", "dataclasses", "enum", "typing", "zascarr"}
-    for fuente in (FUENTE, FUENTE_SOMBRA):
+    for fuente in (FUENTE, FUENTE_CARPETA, FUENTE_SOMBRA):
         modulos = set(p7a._importaciones(fuente))
         assert {m.split(".")[0] for m in modulos} <= permitidas
         assert not [m for m in modulos if m.startswith("zascarr.") and not m.startswith(("zascarr.core.", "zascarr.utils.naming"))]
@@ -687,8 +688,9 @@ def test_sin_puntuaciones_precedencias_explicitas_y_abstencion():  # C7b-67
     assert [str(p.name) for p in sorted(m.Precedencia)] == ["FIRME", "MARCADOR", "ESTRUCTURA", "FORMA"]
     nombres = [f.name for c in (m.Lectura, m.NumeracionResuelta, m.Razon, m.Evidencia) for f in fields(c)]
     assert not [n for n in nombres if any(t in n for t in ("puntu", "score", "peso", "confian"))]
-    arbol = ast.parse(FUENTE.read_text(encoding="utf-8"))
-    assert not [n for n in ast.walk(arbol) if isinstance(n, ast.Constant) and isinstance(n.value, float)]
+    for fuente in (FUENTE, FUENTE_CARPETA):
+        arbol = ast.parse(fuente.read_text(encoding="utf-8"))
+        assert not [n for n in ast.walk(arbol) if isinstance(n, ast.Constant) and isinstance(n.value, float)]
     assert indeterminada(res(REINO))
 
 
@@ -847,7 +849,7 @@ def test_tit1_permutar_los_nombres_de_la_carpeta_no_cambia_el_resultado():  # C7
 
 
 def test_tit1_sin_excepciones_por_titulo_concreto():  # C7b-106
-    texto = FUENTE.read_text(encoding="utf-8").lower()
+    texto = (FUENTE.read_text(encoding="utf-8") + FUENTE_CARPETA.read_text(encoding="utf-8").replace("from __future__ import annotations", "")).lower()
     nombres_del_corpus = {p.lower() for p in cp.PALABRAS_FICTICIAS}
     codigo = {n.value.lower() for n in ast.walk(ast.parse(texto)) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
     assert not [c for c in codigo if c in nombres_del_corpus or c in {"99", "zorvak", "zorvak 99"}]
