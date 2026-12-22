@@ -467,8 +467,12 @@ html { scroll-padding-bottom: 96px; }
   }
   .nav-corto { display: inline; }
   /* El contador va a la derecha del icono, no encima. */
+  /* BL-UX21: con la cifra real («1303») la insignia ya no cabe a la derecha del icono: se coloca sobre su
+     esquina superior (tapa 5 px del icono), compacta, y con `z-index` para que la celda vecina (la activa es
+     amarilla y se pinta después) no la recorte. Medido a 375 y 320 px: no choca con el icono vecino. */
   .nav .badge {
-    position: absolute; top: 2px; left: calc(50% + 10px); margin: 0; min-width: 22px; padding: 0 var(--space-1);
+    position: absolute; top: -2px; left: calc(50% + 6px); z-index: 1; margin: 0; min-width: 0;
+    padding: 0 3px; letter-spacing: -0.02em;
     /* El enlace parte palabras (`overflow-wrap: anywhere`) para que quepa la etiqueta; el contador lo
        heredaba y «22» salía en dos líneas, encima de «Revisar» (caso real, 2026-10-20). */
     white-space: nowrap; overflow-wrap: normal;
