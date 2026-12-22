@@ -1073,7 +1073,6 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
   font-size: var(--text-boton); font-weight: 700;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.library-card-meta { font-size: var(--text-secundario); color: var(--ink-faint); }
 
 .pagination { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 22px; }
 .page-link {
@@ -3259,6 +3258,10 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
 .library-grid .library-card-wrap > .library-card:hover { transform: none; box-shadow: none; }
 .library-grid .library-card-wrap:hover { transform: translateY(-3px); box-shadow: var(--shadow-ink); }
 .library-grid .library-card-wrap > .library-card-chips { margin-top: auto; padding: 0 11px var(--space-2); }
+/* BL-UX22: año y tradición son atajos de filtro; en pantalla estrecha o táctil, 44 × 44 px (como `.chip-enlace`). */
+@media (max-width: 640px), (pointer: coarse) {
+  .library-card-chips .chip-filtro { min-height: 44px; min-width: 44px; justify-content: center; }
+}
 /* A 375 px, «Intermedia» daba una tarjeta por fila de ~500 px de alto: una serie y media por pantalla. */
 @media (max-width: 480px) {
   .library-grid-intermedia { grid-template-columns: repeat(2, minmax(0, 1fr)); }

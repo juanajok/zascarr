@@ -90,7 +90,8 @@ def test_fuera_de_root_no_queda_ningun_font_size_literal():
     # +1 por la frase bajo Colecciones y Listas en el menú (`.nav-ayuda`, BL-UX12).
     # +1 por el rótulo «Otras pantallas» de Biblioteca (BL-UX17).
     # +1 por la lengüeta de ayuda de avance del lector (U27).
-    assert len(tam) == 151, f"declaraciones font-size: {len(tam)}"
+    # -1 al retirar `.library-card-meta`: el año y la tradición van solo en las píldoras (BL-UX22).
+    assert len(tam) == 150, f"declaraciones font-size: {len(tam)}"
     malas = [(sel, v) for sel, v in tam if not re.fullmatch(r"var\(--text-[\w-]+\)", v)]
     assert not malas, "font-size sin token:\n" + "\n".join(f"{s}: {v}" for s, v in malas)
 
