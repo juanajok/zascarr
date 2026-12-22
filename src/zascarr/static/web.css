@@ -1020,6 +1020,8 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
 /* UXA-09: lectura principal junto al título; el botón es de 44 px de alto como el resto. */
 .series-leer { margin: var(--space-2) 0 0; }
 .series-leer .btn { min-height: 44px; }
+/* BL-UX18: la regla global `.subtitle` sube 6 px (se pega bajo un h1); tras el botón de 44 px lo pisaba. */
+.series-leer + .subtitle { margin-top: var(--space-2); }
 .series-acciones { display: flex; flex-wrap: wrap; gap: var(--space-2) 14px; align-items: center; margin: 10px 0 0; }
 /* Fila de enlaces secundarios bajo la frase de entrada (p. ej. las otras formas de revisar). */
 .acciones-fila { display: flex; flex-wrap: wrap; gap: var(--space-1) 14px; align-items: center; margin: var(--space-1) 0 var(--space-4); }
@@ -1654,6 +1656,11 @@ button[disabled], .btn[disabled] {
 .chip-falta { border-style: dashed; }
 /* Un chip que además es enlace (número con ficha) no lleva el subrayado del enlace. */
 .chip-enlace { text-decoration: none; }
+/* BL-UX18: el número de la ficha es un objetivo de 44 × 44 px (la zona pulsable, no el dibujo) en pantalla
+   estrecha o táctil; con ratón en escritorio, el chip de siempre. */
+@media (max-width: 640px), (pointer: coarse) {
+  .chip-enlace { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+}
 
 /* Grupo: caja con cabecera (título + recuento). El contenido va directamente dentro. */
 .group {
