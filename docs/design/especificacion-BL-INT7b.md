@@ -6,10 +6,13 @@
 > lectura, build `f8643cf6`, `numeracion.py` SHA-256 `e42ab767…`) ya está incorporada como **dato sin validación humana** (§13.1): fija
 > el reparto de las clases C y E y obliga a un cambio de diseño (protecciones «revisables», §5.2 paso 2). Lo que sigue marcado
 > **«PENDIENTE DE MEDICIÓN»** (§13) **no se cierra**: requiere adjudicación humana o una medición posterior.
-> **Base verificada:** `origin/main` = `f8643cf6` (2026-12-15). `core/numeracion.py` = `05ca5a6a` (BL-INT7a, PR 1538);
+> **Base de esta adjudicación:** `origin/main` = `5f77e01b`, fusión de BL-INT7a.2 (2026-12-21), que aporta el reconocimiento de `#1-12 USA` y `#1-5 USA`. La base original de la especificación fue `origin/main` = `f8643cf6` (2026-12-15). `core/numeracion.py` = `05ca5a6a` (BL-INT7a, PR 1538);
 > `core/compatibilidad_numerica.py` y `especificacion-BL-IA08b.md` (E4-1) en `origin/main` (`8a04d2b4`).
 > **Datos:** todos los nombres son **sintéticos** (`Zorvak`, `Quendel`, `Tavira`, `Olmeque`). De la biblioteca real solo se citan las
 > cifras agregadas de la medición de 7a que aportó el PO (6004 archivos); ninguna serie, archivo ni ruta reales.
+> **Adjudicación de los casos 84 y 85 (hoja privada, 2026-12-21):** incorporada como las funciones
+> `numero_editorial`, `numero_edicion_original` y `rango_contenidos`, con el campo `ambito`; la composición
+> efectiva del recopilatorio no se acredita. Se prueban con C7b-131…133 y equivalentes sintéticos (§6.5).
 > **Relacionada:** [`especificacion-BL-INT7.md`](especificacion-BL-INT7.md) (7a), [`propuesta-numeraciones-alternativas.md`](propuesta-numeraciones-alternativas.md),
 > [`propuesta-publicacion-contenido-lectura.md`](propuesta-publicacion-contenido-lectura.md), [`especificacion-BL-IA08b.md`](especificacion-BL-IA08b.md) (E4),
 > [`benchmark-parsers-nombres-BL-INT7.md`](benchmark-parsers-nombres-BL-INT7.md), [`benchmark-INT7-fase2-lexer.md`](benchmark-INT7-fase2-lexer.md).
@@ -166,7 +169,7 @@ Función **pura** `resolver_numeracion(nombre, *, carpeta=None, observada=None, 
 |---|---|
 | `serie` | la de 7a/parser (7b no corrige la serie: §10.4) |
 | `lecturas` | tupla completa de `Lectura` (§4.1): **todas** las expresiones de 7a **más** la hipótesis del parser actual (R1) |
-| `principal` | `Lectura \| None`: el número editorial elegido, **solo** si `resolucion` = `unica` o `preferida` |
+| `principal` | `Lectura \| None`: el número editorial de la **publicación** (`ambito=publicacion`) elegido, **solo** si `resolucion` = `unica` o `preferida`; nunca una lectura de edición original ni un rango de contenidos |
 | `alternativas` | tupla de `Lectura` de función **numérica** (número editorial, tomo único, numeración alternativa…) que **compiten** o **acompañan** al principal; **nunca** vacía si `resolucion` = `indeterminada` y hay candidatos |
 | `descartadas` | tupla de `Lectura` con `decision=descartada` (derivada de `lecturas` y `razones`; cada una conserva evidencia y motivo, condición 3) |
 | `resolucion` | `Resolucion` (§4.4): `unica` / `preferida` / `indeterminada` |
@@ -209,6 +212,7 @@ Una **lectura** es *una* interpretación de *una* expresión (o de un grupo de e
 | `fuente` | `observada` (7a) / `parser_actual` / `pista_carpeta` |
 | `funcion` | valor de `Funcion` (§4.2) |
 | `sistema` | `Sistema` (§4.3); `no_aplica` salvo para número editorial y numeraciones alternativas |
+| `ambito` | `publicacion` / `edicion_original` / `recopilatorio` / `no_aplica` (§4.3 bis); separa la numeración de la edición española, la de la edición original y el rango de contenidos recopilados |
 | `estado` | el `Estado` de 7a **sin promover** (observación / hipótesis / sin atribuir) |
 | `evidencias` | tupla de `Evidencia` (§4.6): `(regla, tipo, a_favor/en_contra, fragmento)` |
 | `detalle` | los datos propios (base, sufijo y unión, extremos del rango, parte/total…) tal cual los conserva 7a |
@@ -217,12 +221,14 @@ Una **lectura** es *una* interpretación de *una* expresión (o de un grupo de e
 
 | Función | Qué representa | Procede de (7a `funcion_candidata`) | Equivalente E4 (§8) |
 |---|---|---|---|
-| `numero_editorial` | número que identifica la publicación dentro de su serie y sistema | `numero_escrito` (+ `base`, `sufijo`, `decimal`) y `parser_actual` | `entrega` |
+| `numero_editorial` | número que identifica la **publicación** dentro de su serie y sistema; solo con `ambito=publicacion` | `numero_escrito` (+ `base`, `sufijo`, `decimal`) y `parser_actual` | `entrega` |
 | `numero_propio` | número de un anual o especial (`Anual 2`), separado del de la serie | `numero_propio` + `tipo` | `entrega` **solo si** el ámbito es el del anual/especial; si no, `desconocida` |
-| `volumen` | `Vol N` | `volumen` | `volumen` |
+| `volumen` | `Vol N`; su `ambito` indica la edición (`edicion_original` para «v2» de la serie original en un recopilatorio) | `volumen` | `volumen` |
 | `parte` | división de una entrega: «1 de 2», «Parte 2» | `entrega` | `parte_titulo` |
 | `posicion_lectura` | prefijo de posición personal | `posicion_lectura` | `posicion_lectura` |
-| `rango` | `a`–`b` de una publicación agrupada | `rango` | `desconocida` (§8.3) |
+| `rango` | `a`–`b` de una **publicación** agrupada; `ambito=publicacion` | `rango` | `desconocida` (§8.3) |
+| `numero_edicion_original` | número de la **edición original** (p. ej., USA), no de la edición española; `ambito=edicion_original`; nunca principal editorial | `numero_escrito` con marcador de edición original o contexto de recopilatorio | `desconocida` para el catálogo español (D-7) |
+| `rango_contenidos` | rango de números de la edición original que declara el **contenido recopilado** (p. ej., `#1-12 USA`); `ambito=recopilatorio`; no es número editorial ni acredita la composición | `rango` con marcador USA/edición original en un recopilatorio | `desconocida` (§8.3) |
 | `numeracion_alternativa` | cifra secundaria con `sistema` candidato | `numeraciones_secundarias` + `numeracion_editorial_alternativa` | `entrega` en **otro sistema** (§8.2) |
 | `anio` | año o fecha | `anio` | `anio` |
 | `tomo` | «Tomo N» (enmienda M, Anexo A): puede ser publicación numerada, recopilatorio o volumen; **su presencia sola no determina cuál** | `tomo` (7a, tras la enmienda M) | `tomo` (con número) / `desconocida` (hasta resolver) |
@@ -239,6 +245,19 @@ Atributos, no funciones: **sufijo** (letras tras el número: forma observada, **
 **no** `portada` (no se supone). El sistema solo pasa de `desconocido` a otro valor por **regla de vocabulario cerrado** (hereda
 `ALT-ACUMULADA`/`ALT-DE_ETAPA`/`ALT-DE_PORTADA` de 7a) y siempre como **hipótesis**, nunca como hecho. Mismo `numero_escrito` con
 distinta secundaria **≠ copias** (J de 7a): 7b **no** produce ninguna relación entre dos nombres (la función es por nombre).
+
+### 4.3 bis `Ambito` de edición (vocabulario cerrado; independiente de `Sistema`)
+
+| Valor | Qué significa | Ejemplos |
+|---|---|---|
+| `publicacion` | numeración de la edición española/publicación catalogada | `Zorvak #2` |
+| `edicion_original` | numeración de la edición original (p. ej., USA); no identifica la entrega española | `Zorvak [ZVv2 #2 USA]`, volumen `v2` de la serie original |
+| `recopilatorio` | rango de contenidos que el recopilatorio declara haber reunido; no es número editorial | `Zorvak [ZVv2 #1-12 USA]` |
+| `no_aplica` | funciones ajenas a una edición (año, posición, parte…) | `(1998)`, `051 -` |
+
+`ambito` no se deduce de `sistema` ni al revés. Los marcadores `USA`/`edición original` y el contexto de
+recopilatorio lo fijan; la ausencia de marcador **no** autoriza a suponer `publicacion` para una cifra que
+procede de una edición original. Reglas: `RS-EDICION` y `RS-RANGO-CONT` (§6).
 
 ### 4.4 `Resolucion` (estados de la **resolución**, distintos de los `Estado` de cada lectura)
 
@@ -264,6 +283,8 @@ tanto la resolución solo puede ser `unica` o `indeterminada`.
 | `discrepancia_con_parser_actual` | el parser actual y 7a no coinciden |
 | `numero_propio_o_serie` | el número de un anual podría ser el de la serie (S-07…S-12) |
 | `titulo_o_rango` | una cifra terminal del título podría ser parte del título o extremo de un rango (`RS-TIT1`) |
+| `edicion_original_sin_numero_editorial` | hay numeración de la edición original (número o rango), pero no número editorial de la publicación española |
+| `composicion_recopilatorio` | un rango declara contenidos de la edición original, pero no acredita la composición efectiva del recopilatorio |
 | `sin_numero` | no hay ninguna lectura numérica |
 | `solo_parser_actual` | la única lectura numérica procede del parser actual (sin respaldo de 7a) |
 
@@ -335,19 +356,23 @@ Se aplica en este orden; cada paso deja `Razon`:
    (2) recuperar una cifra descartada **no la promueve** automáticamente a principal: solo la deja competir como alternativa;
    (3) las protecciones **firmes** (año, aniversario, resolución, páginas, `X+66`) **prevalecen** sobre cualquier coincidencia con el parser
    antiguo.
-3. **Separar funciones (estructural, R3).** Una cifra con función `volumen`, `parte`, `posicion_lectura` o `numero_propio` **no**
-   es candidata a `numero_editorial` por el mero hecho de ser la única cifra: se conserva con su función. (Esto es lo que explica
-   la mayor parte de los 520: «Vol 02», «Parte 1», «Annual #01».)
-4. **Rangos (R4).** Una lectura `rango` **no** genera lecturas individuales de ninguno de sus extremos. Los extremos son
+3. **Separar funciones y ámbito (estructural, R3).** Una cifra con función `volumen`, `parte`, `posicion_lectura` o `numero_propio` **no**
+   es candidata a `numero_editorial` por el mero hecho de ser la única cifra: se conserva con su función. Una cifra o rango marcado
+   `USA`/edición original recibe `ambito=edicion_original` o `recopilatorio` y **no** compite como `numero_editorial` de la edición
+   española. (Esto explica la mayor parte de los 520: «Vol 02», «Parte 1», «Annual #01».)
+4. **Rangos (R4).** Una lectura `rango` o `rango_contenidos` **no** genera lecturas individuales de ninguno de sus extremos. Los extremos son
    `detalle` del rango. Una lectura numérica individual **solo** puede coexistir con el rango si procede de una expresión **distinta**
-   y no solapada. Consecuencia: ninguna regla puede «ascender» un extremo a `numero_editorial`.
+   y no solapada. Consecuencia: ninguna regla puede «ascender» un extremo a `numero_editorial`; en un recopilatorio, `#1-12 USA` es
+   `rango_contenidos` (`ambito=recopilatorio`), no una entrega ni un rango editorial.
 5. **Anuales y especiales (R5).** Si hay `tipo` anual/especial con `numero_propio`, ese número es **propio** (`numero_propio`) y
    **no** compite con el número de la serie. Si además hay un número editorial de serie (`#12 Anual 2`), ambos se conservan por
    separado. Un anual sin número propio (`Annual` sin cifra) **no** inventa uno. La palabra de tipo que forma parte del título
    (`Special Forces #3`) no activa R5 (hereda C-50 de 7a).
-6. **Competencia entre candidatos a número editorial.** Los candidatos son: lecturas `numero_editorial` de 7a, la del parser actual y,
-   si no hay ninguna, `tomo_unico` (sin atribuir). Se evalúan **conjuntamente** (R2) con la matriz de §5.3. Si queda **uno** →
-   `unica`; si hay conflicto sin regla aprobada → `indeterminada` (R7).
+6. **Competencia entre candidatos a número editorial.** Los candidatos son: lecturas `numero_editorial` con `ambito=publicacion` de 7a, la del parser actual y,
+   si no hay ninguna, `tomo_unico` (sin atribuir). Las lecturas de `edicion_original`, `rango_contenidos`, `volumen`, `parte`,
+   `numero_propio` o `posicion_lectura` **no** son candidatas a `principal` editorial; se conservan como alternativas o
+   descartadas. Se evalúan **conjuntamente** (R2) con la matriz de §5.3. Si queda **uno** → `unica`; si hay conflicto sin regla
+   aprobada → `indeterminada` (R7).
 7. **Incertidumbres y razones.** Se rellenan según §4.5 y §4.6.
 
 ### 5.3 Matriz de comparación 7a ↔ parser actual (qué ocurre en cada clase de la medición)
@@ -385,7 +410,9 @@ y **sin contenido** hasta §13.
 | `RS-F2` | **sustituida** por `RS-F2a…f` (§6.1) | — | «Parte N» sigue siendo parte: ver `RS-F2b` |
 | `RS-F3` | prefijo con separador es **posición hipótesis**; no compite si hay número editorial con `#` | `051 - Zorvak #34` | principal 34; posición 51 (hipótesis) conservada |
 | `RS-F4` | prefijo sin otro número editorial: no se promueve | `051 - Zorvak` | `indeterminada` `sin_numero`; `candidato` 51; incertidumbre `numero_o_posicion` |
-| `RS-R4` | un extremo de rango no es número individual | `Zorvak 164 - 169`, `Zorvak 164-169` | **ambas** formas: rango (164, 169), **sin** principal; `rango_sin_extremo_individual` |
+| `RS-EDICION` | marcador `USA`/edición original o volumen de la serie original en un recopilatorio fija `ambito=edicion_original`; no es número editorial español | `Zorvak [ZVv2 #2 USA]`; `Zorvak [ZVv2 #1-12 USA]` (el `v2`) | número/rango original conservado; `ambito=edicion_original`; **sin** `principal` editorial; incertidumbre `edicion_original_sin_numero_editorial` |
+| `RS-RANGO-CONT` | rango marcado `USA`/edición original en un recopilatorio declara **contenidos recopilados** | `Zorvak [ZVv2 #1-12 USA]`; `Quendel [QK #1-5 USA]` | `funcion=rango_contenidos`, `ambito=recopilatorio`; `resolucion=indeterminada`; **sin** `principal`; incertidumbres `edicion_original_sin_numero_editorial` y `composicion_recopilatorio`; no acredita la composición |
+| `RS-R4` | un extremo de rango no es número individual | `Zorvak 164 - 169`, `Zorvak 164-169` | **ambas** formas: rango (164, 169), **sin** principal; `rango_sin_extremo_individual`; si el rango es de contenidos originales se aplica `RS-RANGO-CONT` |
 | `RS-R5a` | anual/especial con número propio | `Zorvak #12 Annual 2` | principal 12 (serie); propio 2 (anual); ninguno sustituye al otro |
 | `RS-R5b` | anual sin número de serie | `Zorvak Annual 2` | número propio 2; **sin** principal de serie; `numero_propio_o_serie` |
 | `RS-S1` | sufijo: forma conservada, función sin atribuir | `Zorvak #34B` | principal `34B` (literal), `sufijo_sin_funcion`; **no** se funde con `34` |
@@ -548,6 +575,30 @@ Precisión: **proteger el año frente a su promoción a número editorial no dem
 5. **Solapes de pruebas, avisados:** C7b-126 (cuatro años consecutivos) y C7b-118 cubren casos vecinos (118: primera cifra fija 22; 126: años en cualquier posición); C7b-129 (recopilatorios con rangos sucesivos) y C7b-97 (rangos de extremos distintos) también; no son duplicados pero se revisan juntas.
 6. **Con el comportamiento actual (I-4):** 7a descarta la primera cifra como `cifra-en-titulo` y el parser la da como número: queda en `principal ∪ alternativas` como `tomo` candidato y no se pierde.
 
+### 6.5 Adjudicación de los casos 84 y 85 (hoja privada; equivalentes sintéticos)
+
+Los casos reales están en la hoja privada; aquí se conserva su estructura con nombres sintéticos. No se
+copian nombres ni rutas reales.
+
+| Caso | Patrón sintético | P1: número editorial español | P2: qué representa cada otra cifra | 7b |
+|---|---|---|---|---|
+| 84 | `Zorvak [ZVv2 #1-12 USA] (Editorial) [CRG]` | **desconocido** (no acreditado) | `1-12`: rango de contenidos de la edición original (USA); `v2`: posible volumen de la serie original; la composición efectiva del recopilatorio no se acredita | `principal=None`; `rango_contenidos` (`ambito=recopilatorio`); `volumen` (`ambito=edicion_original`); `resolucion=indeterminada` |
+| 85 | `Quendel [QK #1-5 USA] (Editorial) [CRG]` | **desconocido** (no acreditado) | `1-5`: rango de contenidos de la edición original (USA); composición no acreditada | `principal=None`; `rango_contenidos` (`ambito=recopilatorio`); `resolucion=indeterminada` |
+
+**Consecuencia de diseño (PO, 2026-12-21):** el reconocimiento de estos rangos por 7a.2 queda resuelto, pero
+la interpretación bibliográfica completa sigue pendiente. 7b **no** convierte `#1-12 USA` en número editorial
+español ni en `principal`; distingue número editorial de la publicación, numeración de la edición original y
+rango de contenidos recopilados. Las pruebas de integración C7b-131…133 garantizan que un rango marcado `USA`
+nunca proporciona por sí solo el número editorial español.
+
+**Encaje con lo que observa 7a.2 (verificado con los ejemplos sintéticos, 2026-12-22):**
+1. **El marcador lo lee 7b.** 7a.2 da `rango` (`1-12`, `1-5`) o `numero_escrito` (`#2`), sin `ambito`. 7b lo asigna si `USA` o «edición original» está en el
+   **mismo grupo** entre corchetes o paréntesis que la cifra; un marcador en otro grupo no basta.
+2. **El `v2` pegado no llega como volumen.** En `ZVv2`, 7a.2 lo descarta (`cifra-pegada-a-letra`). 7b lo recupera como `volumen` en estado
+   **hipótesis** solo si el fragmento termina en `v` + cifras y comparte grupo con una numeración de la edición original; el descarte queda en `razones`.
+3. **El parser no reabre la puerta.** Si el parser da un número sobre un fragmento con `ambito` distinto de `publicacion`, su hipótesis **hereda** ese
+   `ambito`: se conserva como alternativa (I-4) y nunca es `principal`.
+
 ## 7. Vocabulario de superficie (conforme al glosario CLAUDE.md §14)
 
 **Ninguno en esta historia:** 7b no pinta nada. Cuando un consumidor lo muestre, usará el glosario:
@@ -572,7 +623,9 @@ de ningún proveedor de IA ni de texto libre. Se define el **adaptador** `a_nume
 
 | 7b `Funcion` | E4 `FuncionNumero` | Nota |
 |---|---|---|
-| `numero_editorial` | `entrega` | solo si `sistema` es compatible con el de la evidencia (§8.2) |
+| `numero_editorial` | `entrega` | solo `ambito=publicacion` y si `sistema` es compatible con el de la evidencia (§8.2) |
+| `numero_edicion_original` | `desconocida` | para el catálogo español no identifica la entrega; nunca se pasa como `entrega` (D-7) |
+| `rango_contenidos` | `desconocida` | rango de contenidos de la edición original; no acredita composición |
 | `numero_propio` | `entrega` en el ámbito del anual/especial; si no, `desconocida` | el `ambito` de E4 debe identificar el anual/especial |
 | `volumen` | `volumen` | |
 | `parte` | `parte_titulo` | E4 no tiene «parte de una entrega»; se mapea al más cercano. **Divergencia** (D-3) |
@@ -599,8 +652,8 @@ el adaptador traduce. Si el PO prefiere unificar el nombre, es un cambio de 7a o
 
 ### 8.3 Reglas del adaptador (propuestas; cierre sujeto a D-1)
 
-1. **Solo `numero_editorial`** (y `numero_propio` con ámbito de anual) se pasan como `entrega`; cualquier otra función se pasa con su
-   función E4 y E4 las deja `indeterminada` (regla 1 de E4).
+1. **Solo `numero_editorial` con `ambito=publicacion`** (y `numero_propio` con ámbito de anual) se pasan como `entrega`; cualquier otra función —incluidas `numero_edicion_original` y `rango_contenidos`— se pasa con su
+   función E4 o como `desconocida` y E4 las deja `indeterminada` (regla 1 de E4).
 2. **Una lectura con `estado ≠ observacion`** de forma (hipótesis o sin atribuir) se pasa como `entrega` **solo** si la **forma**
    (literal numérico canónico) es observación; si la **función** es hipótesis, el adaptador la marca (`funcion_confirmada=False`) y E4
    la trata como no confirmada (`funcion_no_confirmada`). **Hoy E4 no tiene ese bit**: ver D-7.
@@ -716,6 +769,7 @@ prudencia de `propuesta-numeraciones-alternativas.md` §5). **Sustituir el parse
 | I-7 | La salida es serializable a JSON sin nombre, carpeta ni ruta |
 | I-8 | La resolución depende de los **fragmentos independientes**, no del número de representaciones de un mismo fragmento (§5.0 bis) |
 | I-9 | Se distinguen los cuatro niveles de §4.0: ninguna salida de 7b equivale a «identificación acreditada» |
+| I-10 | Un rango marcado `USA`/edición original en un recopilatorio es `rango_contenidos` (`ambito=recopilatorio`): **nunca** `numero_editorial` ni `principal`; no acredita la composición del recopilatorio |
 
 ## 12. Criterios y pruebas (una por criterio; SDD + TDD)
 
@@ -874,6 +928,22 @@ Las pruebas `C7b-10` (H-01), `C7b-50` (H-02), `C7b-51` (H-03) y `C7b-52` (H-04) 
 | Q-15c: patrón «99» frente a colección | C7b-119, C7b-122, C7b-123, C7b-124, C7b-125 | A, B, C, D |
 | Robustez (mezcla, recopilatorios) | C7b-128, C7b-129 | — |
 
+### 12.6 Integración de edición original y contenidos recopilados (adjudicación 84/85)
+
+Estas pruebas son la garantía de integración pedida por el PO: un rango marcado `USA` no proporciona por sí
+solo el número editorial de la edición española.
+
+| Id | Prueba | Qué comprueba |
+|---|---|---|
+| C7b-131 | `test_integracion_rango_usa_1_12_no_da_numero_editorial_espanol` | `Zorvak [ZVv2 #1-12 USA]`: `principal=None`; ninguna lectura `numero_editorial` con `ambito=publicacion`; `rango_contenidos` con `ambito=recopilatorio`; `v2` como `volumen` con `ambito=edicion_original`; `resolucion=indeterminada`; incertidumbres `edicion_original_sin_numero_editorial` y `composicion_recopilatorio` |
+| C7b-132 | `test_integracion_rango_usa_1_5_no_da_numero_editorial_espanol` | `Quendel [QK #1-5 USA]`: sin `principal`; `rango_contenidos` (`ambito=recopilatorio`); `resolucion=indeterminada`; no acredita composición |
+| C7b-133 | `test_integracion_ambito_no_se_confunde_con_sistema` | `Zorvak [ZVv2 #2 USA]` → `numero_edicion_original`; `Zorvak #2` → `numero_editorial` (`ambito=publicacion`); `Zorvak [ZVv2 #1-12 USA]` → `rango_contenidos`; el `ambito` no se deduce del `sistema` ni de la ausencia de marcador |
+
+Los casos reales 84 y 85 de la hoja privada son el origen de estas pruebas; los nombres de la tabla son
+sintéticos y conservan la estructura (`ZVv2`/`#1-12 USA`, `#1-5 USA`).
+
+C7b-133 comprueba además el encaje de §6.5: marcador en otro grupo sin efecto, `v2` recuperado solo como hipótesis e hipótesis del parser con el `ambito` heredado.
+
 ## 13. PENDIENTE DE MEDICIÓN (no se cierra en esta PR)
 
 Retenido por decisión del PO hasta la segunda medición diagnóstica. **Ninguno de estos puntos se infiere de la primera medición.**
@@ -933,6 +1003,37 @@ previo no guardó identificadores (§9.2, S-11).
 **Qué sigue pendiente tras esta medición:** acierto real de cada lado (adjudicación humana de la hoja de 92 archivos que prepara el PO fuera
 del repo), reglas `RS-D*`, umbrales S-7…S-10, prevalencia de rangos con sufijo y posiciones intercaladas (PM-9), `Año N` (PM-6).
 
+### 13.2 Cruce de la muestra con 7a.2 (2026-12-22; en local sobre la medición del 2026-12-21; **sin validación humana**)
+
+La referencia es el **dictamen técnico** vigente (la revisión posterior de 69 casos más los 21 de la colección con arcos), **no** una
+adjudicación humana. Son 90 archivos de la muestra: 63 con número candidato y 27 indeterminados. Quedan fuera los casos 84 y 85 (§6.5) y los cinco del título «99»,
+que tienen dictamen aparte. Un primer cruce (17/22/26 sobre 65) usó una versión anterior del dictamen y **queda sustituido** por este.
+
+| Resultado | Parser vigente | 7a.2 (`numero_escrito`) |
+|---|---:|---:|
+| Coincide con el candidato | 49 | 13 |
+| Número diferente | 13 | 22 |
+| Sin número | 1 | 28 |
+| Da número en un caso indeterminado | 21 | 9 |
+| Sin número en un caso indeterminado | 6 | 18 |
+
+**Cómo leerlo.** El parser vigente elige un número; 7a.2 representa expresiones y funciones posibles. El 13 de 63 es coincidencia directa de
+`numero_escrito`, **no** una tasa de precisión de 7a.2. Dar número en un caso indeterminado **no** es un error acreditado.
+
+Los 50 casos sin coincidencia de 7a.2 **no** los cubren solo `RS-COL1`/`RS-COL2`:
+
+| Grupo | Patrón o función que conserva la cifra candidata | Casos |
+|---|---|---:|
+| Número diferente (22) | colección y numeración interna del arco (`RS-COL1`/`RS-COL2`) | 18 |
+| | cabecera y orden del arco | 3 |
+| | número propio de anual y ordinal secundario | 1 |
+| Sin número (28) | descartada por forma (revisable, §5.2) | 13 |
+| | número propio | 7 |
+| | candidato sin atribuir | 6 |
+| | volumen | 2 |
+
+PM-10 y PM-11 siguen siendo umbrales **experimentales**: este cruce no los mide, porque 7b no está implementada.
+
 ## 14. Hallazgos de 7a (registrados como historia/hallazgo; **no se corrigen en esta PR**)
 
 H-01…H-06 se verificaron ejecutando; H-07…H-10 proceden de la 2.ª medición (§13.1). De sus patrones se **reprodujeron** `Zorvak.02`, `02a (Tavira 3)`, `Vol 02 12a` y `12 Zorvak Vol 02` (7a: `12` candidato + volumen; **el parser da `12`**, o sea el prefijo como número); **no** se reprodujeron `Tomo N` ni `#1-5 USA` con equivalentes mínimos (se anota, no se afirma). Verificados ejecutando `observar_numeracion` y `parse_comic_filename` de `origin/main` (`f8643cf6`) sobre nombres **sintéticos**.
@@ -952,6 +1053,25 @@ H-01…H-06 se verificaron ejecutando; H-07…H-10 proceden de la 2.ª medición
 | **H-09** | **Sufijos con letra descartados:** de 50 `N_sufijo` de 0A, 7a reconoce 30 y descarta 20 como `cifra-letra-en-titulo` (13 además con volumen); **ningún sufijo exclusivo** de 7a | `Zorvak Vol 02 12a` (reproducido: `12a` → `cifra-letra-en-titulo`, volumen 2; parser `12a`); `Zorvak 02a (Tavira 3)` (reproducido: `02a` descartado, `3` secundaria; parser `2a`) | descartado + secundaria | sufijo | P5 aplicado sin `#`; el número del subtítulo pasa a secundaria | pérdida de **identificación** respecto a 0A | 7b conserva la cifra como alternativa revisable; ver H-02 |
 | **H-10** | **Formas con `R4` y cero** (los 9 exclusivos de 7a) | `#1-5 USA` → `1` con el `5` descartado (**R4**; patrón de la medición: el sintético `Zorvak #1-5 USA` **no** lo reproduce, 7a da rango, parser `''`); `Zorvak (#0)` → `0` (correcto, E4 lo conserva); `Año N #25 - Anual` → 25 + tipo | | | extremo de rango convertido en número | **R4** | `RS-R4` |
 | **H-06** | **Vista parcial**: `numero_escrito` es `None` donde hay información | `Zorvak Vol 02`, `Zorvak Parte 1`, `Zorvak Annual #01` | volumen / parte / propio **sin** número editorial | `2`, `1`, `1` | no es defecto: es la separación de funciones | | La resuelve 7b (`RS-F1/F2/R5`) |
+| **H-11** | «**de M**» / «of M» sin ordinal se toma por total de entregas aunque sea parte del título (2026-12-22) | `Zorvak 70 The Spirit of 2000`; `Zorvak 70 La sombra de 2000` | `70` descartado (`cifra-en-titulo`); `entrega` con `parte` nula y total 2000 | `2000` | `_RE_N_DE_M` hace opcional la primera cifra | información: el año del título deja de verse como año | corrección mínima de 7a, historia aparte (§14.1) |
+
+### 14.1 H-11: caso legítimo, corrección propuesta y efecto lateral
+
+**Por qué existe el ordinal ausente.** En la medición del 2026-12-21 (6182 archivos) hay 7 entregas `D11-N-DE-M` sin ordinal: 5 legítimas, todas con la
+forma `Zorvak 01 (de 05)`, y 2 defectuosas, todas con la forma `… of 2000`. Las 72 entregas con ordinal no están afectadas.
+
+**Corrección propuesta:** admitir el ordinal ausente **solo** si «de M» / «of M» va justo tras un paréntesis de apertura. Ensayada en una copia aislada (sin
+fusionar), cambia 2 archivos de 6182, los defectuosos: `2000` pasa a `anio`. El `70` **sigue** descartado por forma; recuperarlo es tarea de 7b.
+
+| Caso sintético | Hoy | Con la corrección |
+|---|---|---|
+| `Zorvak 70 The Spirit of 2000` | entrega, total 2000 | `anio` 2000, sin entrega |
+| `Zorvak 01 (de 05)` | `01` + total 5 | igual |
+| `Zorvak (de 12)`, `Zorvak 3 of 12`, `Zorvak Tomo 3 de 5` | entrega | igual |
+| `Zorvak de 6` | entrega, total 6 | `numero_escrito` 6 |
+| `Zorvak 70 La noche de 12` | entrega, total 12 | `numero_escrito` **12**, no 70 |
+
+**Efecto lateral por decidir (Q-16):** las dos últimas filas pasan de «sin número» a un número dudoso. No aparecen en la biblioteca medida.
 
 ## 14 bis. Anexo A — Enmienda M a la especificación de 7a (vocabulario: «Tomo»)
 
@@ -1025,6 +1145,8 @@ parten de la salida de 7a.1 ya con `tomo`:
 | Q-13 | **Arquitectura y motor de resolución** (§0, §1.1) | **RESUELTA (PO, 2026-12-15):** arquitectura aprobada; se adapta el modelo de Rebulk y se construye el componente mínimo propio; sin dependencia nueva | — |
 | Q-12 | **Protecciones revisables** (§5.2 paso 2): ¿se acepta que `cifra-en-titulo` y similares sean hipótesis revisables y no veredictos? | **RESUELTA (PO, 2026-12-15): SÍ, con tres condiciones** (§5.2 paso 2) | — |
 | Q-15 | **Choques de `RS-COL1`/`RS-COL2` con `RS-TIT1` y `RS-TOMO`** (§6.4): (a) año frente a título numérico, (b) `RS-COL1` frente a `RS-TOMO`, (c) patrón «99» frente a colección | **RESUELTA (PO, 2026-12-22)**: (a) prevalece la protección firme del año, atribución al título = hipótesis; (b) reglas independientes, condiciones provisionales de `RS-COL1`; (c) decide qué cifra es estable y cuál progresa (casos A–D). Queda por confirmar la matización de la redacción anterior de P1/P2 (§6.4, punto 2 del encaje) |
+| Q-16 | **H-11:** sin paréntesis, ¿la cifra de «de 12» / «of 12» que cierra el nombre debe poder ser `numero_escrito`, o quedar sin atribuir? | sin atribuir (`candidato`): no se afirma ni un total ni un número | la corrección de H-11, no 7b-1 |
+| Q-17 | **Edición original y contenidos recopilados** (casos 84 y 85): función y ámbito propios, distintos del `rango` de la publicación | **RESUELTA (PO, 2026-12-22): SÍ**, incorporada en §4.3 bis, §6.5 y §12.6 (C7b-131…133) antes de 7b-1 | — |
 | Q-10 | **Glosario:** «posición de lectura» y los nombres de sistemas de numeración no están en CLAUDE.md §14 | añadirlos antes de cualquier pantalla | superficie |
 
 ## 16. Plan y definición de hecho
@@ -1032,12 +1154,16 @@ parten de la salida de 7a.1 ya con `tomo`:
 **Fases** (SDD + TDD; una PR por historia):
 
 1. **7b-0 (esta PR):** especificación en borrador. Diseño avanzable; **cierre retenido** (§13); arquitectura y componente de resolución **decididos** (§0, §1.1).
-2. **7b-1 (depende de BL-INT7a.1 solo para recuperar sin «revisables»):** `test:` en rojo (C7b-01…130) → `core/numeracion_resuelta.py` mínimo → `refactor:`. Sin conectar a nada.
+2. **7b-1 (depende de BL-INT7a.1 solo para recuperar sin «revisables»):** `test:` en rojo (C7b-01…133) → `core/numeracion_resuelta.py` mínimo → `refactor:`. Sin conectar a nada.
+   **Condiciones (PO, 2026-12-22): implementación experimental.** Módulo puro, sin matcher, importador ni E4 y sin escrituras en la biblioteca. Se compara con
+   el parser vigente sobre los mismos 97 archivos de la muestra y se cuentan **por separado** selección correcta, alternativa conservada, resolución
+   incorrecta y abstención. Los dictámenes técnicos y las adjudicaciones humanas se informan en columnas distintas. La validación humana sigue siendo
+   necesaria para decidir su paso a producción.
 3. **7b-2:** herramienta de **sombra** S0 (banco sintético) y, con autorización, S1 (agregados). Salida: informe con S-1…S-10.
 4. **7b-3:** decisión del PO sobre el consumo (matcher/E4) y su especificación.
 
 **Definición de hecho de 7b-0:** esta especificación fusionada tras revisión del PO **con** §13 resuelto por la segunda medición y las
-preguntas de §15 respondidas. **7b-1** estará hecha cuando C7b-01…130 estén en verde, el rojo previo acreditado en la PR, I-3 comprobada
+preguntas de §15 respondidas. **7b-1** estará hecha cuando C7b-01…133 estén en verde, el rojo previo acreditado en la PR, I-3 comprobada
 y `docs/BACKLOG.md` con la nota «cómo se cerró» (CLAUDE.md §9).
 
 ## 17. Riesgos y límites
