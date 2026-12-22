@@ -149,7 +149,7 @@
   <a class="btn ghost sm" href="#politica-serie">Búsqueda</a>
   <a class="btn ghost sm" href="#seguimiento-serie">Seguimiento</a>
   <a class="btn ghost sm" href="#coleccion-serie">Completitud</a>
-  {% if archivos_por_numero %}<a class="btn ghost sm" href="#archivos-por-numero">Archivos</a>{% endif %}
+  {% if archivos_por_numero %}<a class="btn ghost sm" href="/ui/series/{{ series.id }}?archivos=1#archivos-por-numero">Archivos</a>{% endif %}
 </nav>
 
 <p class="series-intro">Consulta tus números y ajusta la búsqueda automática.</p>
@@ -410,7 +410,7 @@
 {% if archivos_por_numero %}
 {#- BL-R1b (#254, D10): los archivos de cada número y, cuando el servicio lo permite (D9), «Deshacer esta vinculación». -#}
 <section class="archivos-serie card ficha-bloque" id="archivos-por-numero" aria-labelledby="archivos-titulo">
-  <h2 id="archivos-titulo">Archivos por número</h2>
+  <h2 id="archivos-titulo">Archivos por número ({{ archivos_por_numero|length }})</h2>
   <p>Cada número de la serie con sus archivos.</p>
   <p class="archivos-lote">
     <button class="btn sm" type="button"
@@ -419,6 +419,14 @@
     <span class="muted">De 5 en 5; los bloqueados y compartidos no se tocan. El original se aparta y se puede deshacer.</span>
   </p>
   <div id="conversion-lote"></div>
+  {#- BL-UX19: es una sección de gestión (desvincular, convertir, ComicInfo): con más de `limite` números, la
+      lista no se pinta hasta que se pide (`?archivos=1`, como «Ver todo» de Novedades). Con `limite` o menos,
+      o ya pedida, es la de siempre. -#}
+  {% set muchos_archivos = archivos_por_numero|length > limite %}
+  {% if muchos_archivos and not ver_archivos %}
+  <p><a class="btn ghost sm" href="/ui/series/{{ series.id }}?archivos=1#archivos-por-numero">Ver los archivos de cada número</a></p>
+  {% else %}
+  {% if muchos_archivos %}<p><a class="btn ghost sm" href="/ui/series/{{ series.id }}#archivos-por-numero">Ocultar los archivos</a></p>{% endif %}
   {#- Como «En tu biblioteca»: los primeros números a la vista y el resto plegado (una serie de 100
       números desplegaba 100 bloques, el 80 % de la página). Un solo bucle: el visor de portadas sigue
       pasando de un número al siguiente a través del pliegue. -#}
@@ -489,6 +497,7 @@
     {% endfor %}
   </ul>
   {% if restantes_archivos > 0 %}</details>{% endif %}
+  {% endif %}
 </section>
 {% endif %}
 
