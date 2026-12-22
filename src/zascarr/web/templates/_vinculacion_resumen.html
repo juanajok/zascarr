@@ -32,7 +32,7 @@
     <p class="caption">Al pulsar «Vincular», {% if incluidos | length == 1 %}este archivo quedará vinculado{% else %}estos {{ incluidos | length }} archivos quedarán vinculados{% endif %} a «{{ serie_con_anio }}» en su sitio y no se crea ninguna serie. Es una acción distinta de revisar: hasta que la pulses, no cambia nada.</p>
   </form>
   </div>
-  <details><summary>Ver los archivos que se vincularán</summary><ul>{% for a in incluidos %}<li>{{ a.nombre }} — número {{ a.numero }} · {% if a.issue_existente or a.issue_id_elegida %}Publicación elegida{% if a.eleccion and a.eleccion.formato %} · {{ formatos.get(a.eleccion.formato, a.eleccion.formato) }}{% endif %}{% if a.eleccion and a.eleccion.volumen is defined and a.eleccion.volumen is not none %} · volumen {{ a.eleccion.volumen }}{% endif %}{% else %}Número nuevo{% endif %}</li>{% endfor %}</ul></details>
+  <details><summary>Ver los archivos que se vincularán</summary><ul>{% for a in incluidos %}<li>{{ a.nombre }} — número {{ a.numero }} · {{ formatos.get(a.formato, a.formato) }}{% if a.issue_existente or a.issue_id_elegida %} · Publicación elegida{% if a.eleccion and a.eleccion.volumen is defined and a.eleccion.volumen is not none %} · volumen {{ a.eleccion.volumen }}{% endif %}{% else %} · Número nuevo{% endif %}</li>{% endfor %}</ul></details>
   {% endif %}
   <p class="vinculacion-pendiente" role="status"><span class="vinc-actualizando">Actualizando la revisión… Hasta que termine, no se puede vincular.</span><span class="vinc-interrumpida">No se pudo actualizar la revisión. <a href="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion?clave=' ~ (r.clave | urlencode) ~ '&series_id=' ~ s.series_id ~ '&preparar=1') }}">Volver a abrirla</a>; los cambios sin guardar se perderán.</span></p>
   {% for av in r.avisos_de_grupo if av.severidad != 'conflicto' %}<details><summary>Qué dice la carpeta sobre la serie</summary><p>{{ av.texto }}</p></details>{% endfor %}
@@ -41,6 +41,8 @@
   <input type="hidden" name="clave" value="{{ r.clave }}"><input type="hidden" name="series_id" value="{{ s.series_id }}">
   <input type="hidden" name="cursor_actual" value="{{ cursor_actual }}"><input type="hidden" name="pagina_desde" value="{{ r.pagina.desde }}"><input type="hidden" name="pagina_hasta" value="{{ r.pagina.hasta }}">
   <input type="hidden" name="borradores" value="{{ borradores_json }}"><input type="hidden" name="propuestos" value="{{ propuestos_json }}"><input type="hidden" name="vista" value="editor">
+  {#- BL-ASIS1: «Cambiar selección», las páginas y el borrador conservan el formato elegido. -#}
+  <input type="hidden" name="formato" value="{{ formato }}">
   {% for n, v in contexto_campos %}<input type="hidden" name="{{ n }}" value="{{ v }}">{% endfor %}
   {% for a in r.archivos if a.estado != 'fuera_de_la_pagina' and a.id not in ausentes_preparacion %}
     {% if a.marcado %}<input type="hidden" name="marcar" value="{{ a.id }}">{% endif %}
