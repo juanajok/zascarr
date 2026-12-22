@@ -198,6 +198,10 @@ La especificación aprobada no fijaba estos puntos. Ninguno amplía lo que se el
 - **P-5. La clase de acuerdo sigue siendo C2a** en el informe de sombra: que la carpeta respalde la cifra no cambia lo que dijeron 7a y el
   parser. Exige un ajuste de una línea en `numeracion_sombra.py`.
 
+- **P-6. Si el título acaba en `Integral`, la elegida es `tomo`** (`Zorvak..Integral.5`), sea cual sea la forma. El número y el respaldo de la
+  carpeta no cambian. Aprobado por el PO el 2026-12-23, tras la adjudicación técnica de §6.2. Solo esa palabra: es la única vista. No toca lo
+  que 7b-1 ya resuelve (`Zorvak Integral #5` sigue `unica` como número).
+
 ## 8. Pruebas (una por criterio)
 
 | Id | Prueba | Aserción |
@@ -214,6 +218,7 @@ La especificación aprobada no fijaba estos puntos. Ninguno amplía lo que se el
 | C7b2-10 | `test_d4_marcador_deteriorado_lista_cerrada` | cada signo de la lista cuando el parser coincide; `n-09` y `n+09` no son marcador |
 | C7b2-11 | `test_d4_no_corrige_al_parser` | `n░09` tras volumen (clase C1) sigue igual que en 7b-1 |
 | C7b2-12 | `test_d5_t_pegada_es_tomo` | función `tomo`; `T-1000` y `T1000` no |
+| C7b2-22 | `test_integral_es_tomo` | P-6: función `tomo` con el mismo número; `integral` en otro sitio del título no cambia nada; un nombre solo, tampoco |
 | C7b2-13 | `test_especial_corto_se_abstiene` | dos o tres números de un especial: `indeterminada`, sin asignarlos a la serie madre |
 | C7b2-14 | `test_contradicciones_por_archivo_no_afectan_al_grupo` | X2…X6 y X9: solo se abstiene ese archivo y no completa la serie |
 | C7b2-15 | `test_metamorfica_orden_copias_y_ruido` | barajar, duplicar o añadir archivos ajenos no cambia nada |
