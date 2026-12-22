@@ -112,6 +112,18 @@ def test_tarjeta_sin_empezar():
         assert "Sin empezar" in t and "pág." not in t and 'class="barra-lectura"' not in t
 
 
+def test_tarjeta_sin_numero_no_pinta_la_almohadilla():
+    """Visto en la Pi: un tomo sin numeración pintaba una «#» suelta."""
+    t = _tarjetas(_inicio_con(replace(_lectura(1), numero=""), _lectura(2)))[0]
+    assert "Sin número" in t and "#" not in _visible(t)
+
+
+def test_tarjeta_unica_sin_numero_no_pinta_la_almohadilla():
+    c = inicio._tarjeta_unica(replace(_lectura(1, tipo="sin calcular"), numero=""))
+    html = pagina(vista(registrados=1, continuar=c))
+    assert "Sin número" in html and "#Sin número" not in html
+
+
 # ── R4: adónde lleva ──────────────────────────────────────────────────────────────────────
 
 def test_tarjeta_enlaza_al_lector():

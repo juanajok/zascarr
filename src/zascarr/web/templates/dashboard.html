@@ -177,7 +177,7 @@
         <p class="rotulo">Continuar leyendo</p>
         <h2 id="h-continuar" class="titulo-frase">{{ c.series_title }}</h2>
         {% set ficha_numero = "/ui/series/%s/numero/%s" % (c.series_id, c.issue_id) %}
-        <p class="continuar-numero"><a href="{{ ficha_numero }}">#{{ c.issue_number }}{% if c.issue_title %} · {{ c.issue_title }}{% endif %}</a></p>
+        <p class="continuar-numero"><a href="{{ ficha_numero }}">{% if c.issue_number != "Sin número" %}#{% endif %}{{ c.issue_number }}{% if c.issue_title %} · {{ c.issue_title }}{% endif %}</a></p>
         {% if c.page_count and c.current_page %}
         {% set pct = (c.current_page * 100 / c.page_count)|round|int %}
         <div class="barra-lectura" role="progressbar" aria-valuemin="0" aria-valuemax="100"
