@@ -173,6 +173,18 @@ def test_d5_t_pegada_es_tomo():  # C7b2-12
     assert "RS-D5" not in reglas_elegidas([f"Zorvak AT{n} por Quendel" for n in range(11, 15)])
 
 
+@pytest.mark.parametrize("forma", ["Zorvak..Integral.{}.-.Quendel", "Zorvak INTEGRAL _{} Quendel", "Zorvak Integral Vol1 {} por Quendel"])
+def test_integral_es_tomo(forma):  # C7b2-22, P-6
+    grupo = [forma.format(n) for n in range(1, 6)]
+    assert [(num(r.principal), str(r.principal.funcion)) for r in carpeta(grupo)] == [(str(n), "tomo") for n in range(1, 6)]
+    assert all(indeterminada(res(n)) for n in grupo)
+
+
+@pytest.mark.parametrize("titulo", ["Integral Zorvak", "Zorvak Integrales", "Zorvakintegral"])
+def test_integral_en_otro_sitio_no_cambia_la_funcion(titulo):  # C7b2-22, control negativo
+    assert {str(r.principal.funcion) for r in carpeta([f"{titulo} _{n} Quendel" for n in range(1, 6)])} == {"numero_editorial"}
+
+
 def test_especial_corto_se_abstiene():  # C7b2-13
     madre = [f"{p}.- Zorvak {n} por Quendel" for p, n in ((180, 50), (182, 51), (183, 52), (190, 53))]
     especial = [f"{p}.- Zorvak Archivos Secretos & Orígenes {n:02d} por Quendel" for p, n in ((187, 1), (194, 2), (201, 3))]
