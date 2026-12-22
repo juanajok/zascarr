@@ -498,6 +498,35 @@ Kapowarr (exclusión por solape) y comicfn2dict (trazabilidad al texto) como ya 
 usarla como *peso* es circular (por eso aquí es una **condición de regla**, no una puntuación). **Se construye** solo lo que nadie resuelve: el
 contraste A/B por carpeta, con abstención.
 
+### 6.4 `RS-COL1` y `RS-COL2`: tomo de la colección y orden interno del arco (PO, 2026-12-22; solo documentación)
+
+Origen: la revisión bibliográfica de un patrón de la muestra privada (colección con número de tomo tras la serie y numeración interna del
+arco tras su título) lo aceptó así. Ejemplos **siempre sintéticos**.
+
+- **`RS-COL1` (P1):** en `[Serie] N - [Título del arco] …`, el número **inmediatamente posterior a la serie** identifica el **tomo de la colección**
+  (función candidata `tomo`, hipótesis; no acreditada, I-1).
+- **`RS-COL2` (P2):** los números **posteriores al título del arco** son su **orden interno**; un **año** (`1946`, `1947`, `1948`…) **forma parte del título**
+  del arco, no es número. **Consecuencia:** la numeración interna del arco se **conserva sin desplazar** la de la colección (ambas coexisten; ninguna
+  sustituye a la otra en `principal` de «tomo»).
+- Sin excepciones por título concreto (§6.3): la regla ve solo la **forma** `[Serie] N - [palabras de título] [M | año]`.
+
+| Ejemplo sintético | Actual conocido (verificado en `main` tras 7a.2, 2026-12-22) | Lectura esperada (aprobada por el PO como criterio; sin implementar) |
+|---|---|---|
+| `Zorvak 18 - El Reino Perdido 03` | parser: serie `Zorvak`, número `18`; 7a: `18` **descartada** `cifra-en-titulo`, `numero_escrito` `03` | tomo = **18**; orden interno del arco = **03**; las dos se conservan |
+| `Zorvak 22 - 1948` | parser: serie `Zorvak 22`, número **`1948`** (error: toma el año); 7a: `22` `numero_escrito`, `1948` `anio` | tomo = **22**; **1948 forma parte del título del arco** (no número); sin orden interno |
+| `Zorvak 35 - El Enemigo Oculto 03` | parser: serie `Zorvak`, número `35`; 7a: `35` descartada, `numero_escrito` `03` | tomo = **35**; orden interno = **03**; las dos se conservan |
+
+**Encaje con las reglas existentes (sin resolver en silencio):**
+1. **Con `RS-TIT1`:** no chocan en los casos 1 y 3 (hay palabras de título entre las cifras: no hay rango ambiguo; `RS-TIT1` no se activa). En el caso 2, `Zorvak 22 - 1948`
+   tiene la forma `[título] N - M` y la lectura A de `RS-TIT1` («título `Zorvak 22` + número `1948`») **contradice** `RS-COL2`; prevalece la **protección firme del año** (`RS-P*`,
+   precedencia firme > estructural > `RS-TIT1`, §6.3), así que `RS-TIT1` **no** debe preferir A aunque los hermanos `1946, 1947, 1948` sean «correlativos». **Choque señalado, Q-15 (a).**
+2. **Con la regla de tomo (`RS-TOMO`, enmienda M):** `RS-TOMO` exige marcador «Tomo». `RS-COL1` identifica el tomo **sin marcador**, por posición tras la serie: es una **regla nueva** y no una ampliación
+   de `RS-TOMO`; hay que acordar si la función candidata es la misma (`tomo`) y bajo qué condiciones de carpeta (una carpeta de colección frente a una serie normal). **Choque señalado, Q-15 (b).**
+3. **Con `RS-TIT1`, rol de la primera cifra:** en `Zorvak 99 - 01…27`, `RS-TIT1` lee `99` como **parte del título**; `RS-COL1` la leería como **tomo**. Coinciden en que `99` **no** es el número de la entrega
+   ni un rango, pero difieren en su función. 7b **conserva ambas lecturas** y no elige hasta que el PO fije el criterio de distinción. **Choque señalado, Q-15 (c).**
+4. **Con el comportamiento actual:** 7a descarta la primera cifra como `cifra-en-titulo` y el parser da el tomo como número; el contrato de 7b (I-4) exige que el número del parser quede en `principal ∪ alternativas`:
+   aquí quedaría como `tomo` y no se perdería.
+
 ## 7. Vocabulario de superficie (conforme al glosario CLAUDE.md §14)
 
 **Ninguno en esta historia:** 7b no pinta nada. Cuando un consumidor lo muestre, usará el glosario:
@@ -788,6 +817,31 @@ Las pruebas `C7b-10` (H-01), `C7b-50` (H-02), `C7b-51` (H-03) y `C7b-52` (H-04) 
 | C7b-110 | `test_tit1_umbrales_minimos_4_archivos_4_valores_3_consecutivos` | con 3 archivos, 3 valores o sin 3 consecutivos → `indeterminada` (una prueba por umbral, parametrizada) |
 | C7b-111 | `test_tit1_copias_identicas_no_refuerzan` | duplicar nombres o contenido no alcanza el umbral |
 
+### 12.5 `RS-COL1` / `RS-COL2`: tomo de la colección y orden interno del arco
+
+| Id | Prueba | Qué comprueba | Ejemplo |
+|---|---|---|---|
+| C7b-112 | `test_col1_numero_tras_la_serie_es_tomo_de_la_coleccion` | la cifra inmediatamente posterior a la serie es candidata `tomo` (hipótesis) | `Zorvak 18 - El Reino Perdido 03` → tomo 18 |
+| C7b-113 | `test_col2_cifra_final_tras_el_titulo_del_arco_es_orden_interno` | la cifra tras el título del arco es el orden interno | `… El Reino Perdido 03` → orden interno 03 |
+| C7b-114 | `test_col2_el_orden_interno_no_desplaza_el_tomo` | se conservan ambos; `principal` de tomo sigue siendo 18 | `Zorvak 18 - El Reino Perdido 03` |
+| C7b-115 | `test_col2_un_anio_tras_la_serie_forma_parte_del_titulo` | `1948` es parte del título del arco, no número | `Zorvak 22 - 1948` → tomo 22, sin orden interno |
+| C7b-116 | `test_col1_col2_segunda_variante_enemigo_oculto` | mismo resultado con otro título de arco | `Zorvak 35 - El Enemigo Oculto 03` → tomo 35, interno 03 |
+| C7b-117 | `test_col_el_numero_del_parser_no_se_pierde_i4` | el `18`/`35` del parser queda en `principal ∪ alternativas` | casos 1 y 3 |
+| C7b-118 | `test_col_el_anio_gana_a_rs_tit1_aunque_los_hermanos_sean_correlativos` | `Zorvak 22 - 1946/1947/1948`: `RS-TIT1` no prefiere A (protección firme del año) | caso 2 con hermanos |
+| C7b-119 | `test_col_sin_palabras_de_titulo_no_activa_col2` | `Zorvak 99 - 04` no se lee como arco con orden interno; sigue `RS-TIT1` | negativa |
+| C7b-120 | `test_col_no_hay_excepciones_por_titulo_concreto` | análisis estático: ningún nombre de serie ni de arco en el módulo | — |
+| C7b-121 | `test_col_la_lectura_es_hipotesis_y_e4_recibe_desconocida` | I-1, D-7 | — |
+
+**Trazabilidad** (criterio → prueba → ejemplo sintético):
+
+| Criterio (PO) | Pruebas | Ejemplos |
+|---|---|---|
+| P1: tomo = número tras la serie | C7b-112, C7b-114, C7b-116, C7b-117 | `Zorvak 18 - …`, `Zorvak 35 - …` |
+| P2: orden interno = cifra final tras el título del arco | C7b-113, C7b-114, C7b-116 | `… Perdido 03`, `… Oculto 03` |
+| P2: un año forma parte del título | C7b-115, C7b-118 | `Zorvak 22 - 1948` |
+| Consecuencia: el orden interno no desplaza la numeración de la colección | C7b-114 | `Zorvak 18 - El Reino Perdido 03` |
+| Encaje con `RS-TIT1` / `RS-TOMO` | C7b-118, C7b-119 (choques abiertos: Q-15) | §6.4 |
+
 ## 13. PENDIENTE DE MEDICIÓN (no se cierra en esta PR)
 
 Retenido por decisión del PO hasta la segunda medición diagnóstica. **Ninguno de estos puntos se infiere de la primera medición.**
@@ -937,6 +991,7 @@ parten de la salida de 7a.1 ya con `tomo`:
 | Q-11 | **«Tomo»** (H-08) | **RESUELTA (PO): SÍ**, enmienda **M** (Anexo A); se implementa en **BL-INT7a.1**, que posee sus criterios (C-A1-39…43). **A5/C-52 se mantiene** (prefijo sin otro número = candidato sin atribuir) | — |
 | Q-13 | **Arquitectura y motor de resolución** (§0, §1.1) | **RESUELTA (PO, 2026-12-15):** arquitectura aprobada; se adapta el modelo de Rebulk y se construye el componente mínimo propio; sin dependencia nueva | — |
 | Q-12 | **Protecciones revisables** (§5.2 paso 2): ¿se acepta que `cifra-en-titulo` y similares sean hipótesis revisables y no veredictos? | **RESUELTA (PO, 2026-12-15): SÍ, con tres condiciones** (§5.2 paso 2) | — |
+| Q-15 | **Choques de `RS-COL1`/`RS-COL2` con `RS-TIT1` y `RS-TOMO`** (§6.4), señalados y **no resueltos**: (a) `Zorvak 22 - 1948` tiene la forma de `RS-TIT1` y prevalece el año (protección firme) — ¿se confirma?; (b) `RS-COL1` identifica el tomo **sin marcador «Tomo»**: ¿regla nueva y con qué condición de carpeta? (c) en `Zorvak 99 - 01…27` la cifra fija es «parte del título» (`RS-TIT1`) o «tomo» (`RS-COL1`): ¿cuál es el criterio de distinción? | **ABIERTA** (pendiente del PO) |
 | Q-10 | **Glosario:** «posición de lectura» y los nombres de sistemas de numeración no están en CLAUDE.md §14 | añadirlos antes de cualquier pantalla | superficie |
 
 ## 16. Plan y definición de hecho
@@ -944,12 +999,12 @@ parten de la salida de 7a.1 ya con `tomo`:
 **Fases** (SDD + TDD; una PR por historia):
 
 1. **7b-0 (esta PR):** especificación en borrador. Diseño avanzable; **cierre retenido** (§13); arquitectura y componente de resolución **decididos** (§0, §1.1).
-2. **7b-1 (depende de BL-INT7a.1 solo para recuperar sin «revisables»):** `test:` en rojo (C7b-01…111) → `core/numeracion_resuelta.py` mínimo → `refactor:`. Sin conectar a nada.
+2. **7b-1 (depende de BL-INT7a.1 solo para recuperar sin «revisables»):** `test:` en rojo (C7b-01…121) → `core/numeracion_resuelta.py` mínimo → `refactor:`. Sin conectar a nada.
 3. **7b-2:** herramienta de **sombra** S0 (banco sintético) y, con autorización, S1 (agregados). Salida: informe con S-1…S-10.
 4. **7b-3:** decisión del PO sobre el consumo (matcher/E4) y su especificación.
 
 **Definición de hecho de 7b-0:** esta especificación fusionada tras revisión del PO **con** §13 resuelto por la segunda medición y las
-preguntas de §15 respondidas. **7b-1** estará hecha cuando C7b-01…111 estén en verde, el rojo previo acreditado en la PR, I-3 comprobada
+preguntas de §15 respondidas. **7b-1** estará hecha cuando C7b-01…121 estén en verde, el rojo previo acreditado en la PR, I-3 comprobada
 y `docs/BACKLOG.md` con la nota «cómo se cerró» (CLAUDE.md §9).
 
 ## 17. Riesgos y límites
