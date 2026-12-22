@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import replace
+from pathlib import Path
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
@@ -102,13 +103,13 @@ def test_tarjeta_pagina_no_pasa_del_total():
 def test_tarjeta_sin_total():
     t = _tarjetas(_inicio_con(_lectura(1, 12, None), _lectura(2)))[0]
     assert "pág. 12" in _visible(t) and " de " not in _visible(t)
-    assert "barra-lectura" not in t
+    assert 'class="barra-lectura"' not in t
 
 
 def test_tarjeta_sin_empezar():
     for pagina_actual in (0, 1):
         t = _tarjetas(_inicio_con(_lectura(1, pagina_actual), _lectura(2)))[0]
-        assert "Sin empezar" in t and "pág." not in t and "barra-lectura" not in t
+        assert "Sin empezar" in t and "pág." not in t and 'class="barra-lectura"' not in t
 
 
 # ── R4: adónde lleva ──────────────────────────────────────────────────────────────────────
@@ -131,6 +132,13 @@ def test_tarjeta_sin_destino_va_a_la_serie():
     x = _lectura(1, tipo="sin calcular")
     t = _tarjetas(_inicio_con(x, _lectura(2)))[0]
     assert f'href="/ui/series/{x.series_id}"' in t
+
+
+def test_el_texto_oculto_no_desborda_la_pagina():
+    """El `.sr` (absolute) de las tarjetas fuera de vista se escapaba de la fila y ensanchaba la
+    página a 320 px: la tarjeta tiene que ser su bloque contenedor."""
+    css = Path("src/zascarr/static/web.css").read_text(encoding="utf-8")
+    assert "position: relative" in re.search(r"^\.escaparate-tarjeta \{([^}]*)\}", css, re.M).group(1)
 
 
 # ── R5 y R6 ───────────────────────────────────────────────────────────────────────────────

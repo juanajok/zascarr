@@ -72,8 +72,9 @@ def test_5_sin_botones_desactivados_sin_explicacion():
 def test_6_las_rejillas_de_portadas_cargan_en_diferido_tras_la_primera_fila():
     assert 'carga="lazy" if loop.index > 12 else none' in plantilla("_rejilla_biblioteca.html")
     escaparate = plantilla("_escaparate.html")
-    assert escaparate.count('carga="lazy"') == 3
-    assert 'carga="lazy" if loop.index > 6 else none' in escaparate
+    assert escaparate.count('carga="lazy"') == 2
+    # BL-UX20: la tarjeta de «Continuar leyendo» vive en su propia plantilla, compartida con el Inicio.
+    assert 'carga="lazy" if posicion > 6 else none' in plantilla("_continuar_tarjeta.html")
 
 
 def test_10_los_enlaces_a_otra_pestana_lo_avisan_y_llevan_rel():

@@ -87,7 +87,7 @@ Si falla el cálculo de destinos, las tarjetas se pintan y enlazan a la serie (R
 | R2 | `test_inicio_sin_lecturas_no_pinta_bloque` · `test_inicio_con_una_conserva_la_tarjeta` · `test_inicio_con_varias_pinta_fila_a_todo_el_ancho` |
 | R3 | `test_tarjeta_con_pagina_y_total` · `test_tarjeta_pagina_no_pasa_del_total` · `test_tarjeta_sin_total` · `test_tarjeta_sin_empezar` |
 | R4 | `test_tarjeta_enlaza_al_lector` · `test_tarjeta_elegir_va_a_la_ficha` · `test_tarjeta_sin_destino_va_a_la_serie` |
-| R5 | `test_inicio_con_fila_carga_las_flechas`; desplazamiento y 320 px, en el navegador |
+| R5 | `test_inicio_con_fila_carga_las_flechas`; `test_el_texto_oculto_no_desborda_la_pagina`; desplazamiento y 320 px, en el navegador |
 | R6 | `test_escaparate_usa_la_misma_tarjeta` |
 
 La tarjeta compartida vive en `_continuar_tarjeta.html`; `test_calidad_front.py` pasa a mirar ahí la carga
