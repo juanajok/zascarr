@@ -307,7 +307,7 @@ fragmento)` con `sentido` ∈ {`a_favor`, `en_contra`}: por qué una lectura se 
 | 3 | **Conservación de alternativas:** los descartes mantienen evidencia y motivo | cada lectura `descartada` conserva su `Evidencia` y su `motivo` del vocabulario cerrado | C7b-64 `test_descartes_conservan_evidencia_y_motivo` |
 | 4 | **Determinismo:** el orden accidental de registro de reglas nunca decide | permutar el orden de **registro de las reglas** da la misma resolución; y, **metamórfica:** permutar el orden de **entrada de los candidatos** da resolución idéntica | C7b-65 `test_orden_de_registro_de_reglas_no_decide`; C7b-66 `test_metamorfica_permutar_candidatos_resolucion_identica` |
 | 5 | **Sin puntuaciones arbitrarias:** precedencias semánticas explícitas y **abstención** ante conflictos irresolubles | no hay campo ni cálculo numérico de confianza; las precedencias son una tabla nombrada (firme > función estructural > desempate aprobado); un conflicto sin regla → `indeterminada` | C7b-67 `test_sin_puntuaciones_precedencias_explicitas_y_abstencion` |
-| 6 | **Implementación mínima:** sin framework genérico de reglas ni reproducción de Rebulk | sin dependencia nueva (`pyproject.toml` intacto); sin importar `rebulk`/`guessit`; sin clase de motor genérico (solo la tabla de reglas y una función que la aplica); tamaño provisional ≤ 400 líneas | C7b-68 `test_implementacion_minima_sin_framework_ni_dependencia_nueva` |
+| 6 | **Implementación mínima:** sin framework genérico de reglas ni reproducción de Rebulk | sin dependencia nueva (`pyproject.toml` intacto); sin importar `rebulk`/`guessit`; sin clase de motor genérico (solo la tabla de reglas y una función que la aplica); tamaño provisional ≤ **600** líneas (PO, 2026-12-22; antes 400, estimación anterior a las ampliaciones del contrato). Si vuelve a crecer, estudiar extraer la resolución de carpetas y el adaptador E4 | C7b-68 `test_implementacion_minima_sin_framework_ni_dependencia_nueva` |
 
 ### 5.0 bis Independencia de evidencias (PO, 2026-12-17; definición de «mismo fragmento» aprobada)
 
@@ -543,7 +543,22 @@ arco tras su título) lo aceptó así. Ejemplos **siempre sintéticos**; nada de
 3. al menos **3 valores consecutivos** entre ellos;
 4. **título de serie normalizado común**;
 5. **evidencia de una segunda estructura independiente**: numeración interna que **se reinicia al cambiar de arco**, **subtítulos diferentes** o **respaldo bibliográfico**;
-6. **ausencia de marcadores contradictorios**.
+6. **ausencia de marcadores contradictorios** (enmienda siguiente).
+
+**Enmienda a la condición 6 (PO, 2026-12-22).** La primera implementación bloqueaba toda la colección si **cualquier** hermano llevaba «Tomo»,
+volumen, parte o rango; en una colección real, dos archivos «Tomo NN» que solo repetían un tomo impedían 21 preferencias. Ahora:
+
+| Situación | Tratamiento |
+|---|---|
+| **Marcador contradictorio en el propio archivo** (tomo, volumen, parte, rango o `#` con otro número que N) | ese archivo no se prefiere **ni cuenta** para el patrón; los demás no cambian |
+| **Marcador compatible en otro archivo** | neutral: ni bloquea ni suma. Lo son un tomo o volumen que no choca, una parte y **un** rango aislado |
+| **Un solo N en conflicto** | se abstienen los archivos de ese N y no cuentan; el resto se prefiere si por sí mismo cumple las condiciones |
+| **Dos o más N en conflicto** | hay dos sistemas que no se pueden separar: se abstiene **todo el grupo** |
+
+Un N está **en conflicto** si: (a) otro archivo declara tomo o volumen N con **otro subtítulo**; (b) otro archivo declara, con el **mismo**
+subtítulo, un tomo que coincide con el orden interno y no con ningún N de ese arco; (c) otro archivo escribe `#N`; (d) dos archivos dan a N
+subtítulos distintos; o (e) **dos o más** rangos distintos abarcan N de la colección. Sin subtítulo no hay conflicto en (a) ni en (b). El corte
+«uno / dos o más» es **provisional** (PM-11), como los umbrales 1–3, que no cambian.
 
 Las copias no refuerzan la evidencia (I-8); la ausencia de catálogo es neutral; E4 recibe `DESCONOCIDA` en **todas** las hipótesis contextuales (D-7). Sin las condiciones → `indeterminada` con las alternativas conservadas.
 Sin excepciones por título concreto (§6.3): la regla ve solo la **forma**.
@@ -914,7 +929,14 @@ Las pruebas `C7b-10` (H-01), `C7b-50` (H-02), `C7b-51` (H-03) y `C7b-52` (H-04) 
 | C7b-127 | `test_col_una_observacion_contextual_no_se_cuenta_dos_veces_via_tit1_y_col1` | una única observación no suma en `RS-TIT1` y `RS-COL1` (I-8, C7b-82…84) | — |
 | C7b-128 | `test_col_dos_colecciones_mezcladas_en_una_carpeta_no_se_refuerzan` | los grupos comparables no se mezclan (título normalizado distinto) | — |
 | C7b-129 | `test_col_carpeta_de_recopilatorios_con_rangos_sucesivos_conserva_los_intervalos` | rangos sucesivos (`01-04`, `05-08`…) no se convierten en título ni en tomo | — |
-| C7b-130 | `test_col1_condiciones_provisionales_una_prueba_por_umbral` | con 3 archivos, 3 valores, sin 3 consecutivos, título no común, sin segunda estructura o con marcador contradictorio → solo candidato (parametrizada, 6 casos) | `Zorvak 17…22` |
+| C7b-130 | `test_col1_condiciones_provisionales_una_prueba_por_umbral` | con 3 archivos, 3 valores, sin 3 consecutivos, título no común, sin segunda estructura o con dos marcadores contradictorios → solo candidato (parametrizada, 6 casos; el sexto, enmendado: antes bastaba un «Tomo 23») | `Zorvak 17…22` |
+| C7b-134 | `test_col1_hermano_con_tomo_compatible_no_cambia_las_preferencias` | añadir un «Tomo» compatible deja idénticas las resoluciones de los demás | `Zorvak Tomo 8`, `Zorvak Tomo 18 - El Reino Perdido` |
+| C7b-135 | `test_col1_recopilatorio_aislado_no_invalida_la_coleccion` | ídem con un rango, un volumen o una parte | `Zorvak 17-20`, `Zorvak Vol 2` |
+| C7b-136 | `test_col1_marcador_contradictorio_propio_solo_protege_ese_archivo` | el archivo se abstiene; los demás no cambian; no cuenta para los umbrales | `Zorvak 23 - El Reino Perdido 07 (Tomo 5)` |
+| C7b-137 | `test_col1_un_solo_numero_en_conflicto_se_protege_sin_bloquear_el_resto` | condiciones (a)–(d), un N cada vez | `Zorvak Tomo 18 - La Torre Hueca`, `Zorvak #18` |
+| C7b-138 | `test_col1_dos_sistemas_incompatibles_impiden_la_preferencia` | (a)–(e) con dos o más N: abstención de todo el grupo | `Zorvak #17`, `Zorvak #18` |
+| C7b-139 | `test_col1_orden_y_duplicados_no_cambian_el_resultado_con_hermanos_marcados` | permutar o duplicar no cambia nada | — |
+| C7b-140 | `test_col1_lo_protegido_no_completa_los_umbrales` | si sin lo protegido quedan < 4 valores, nadie se prefiere | `Zorvak 17…20` |
 
 **Trazabilidad** (criterio → prueba → ejemplo sintético):
 
@@ -927,6 +949,7 @@ Las pruebas `C7b-10` (H-01), `C7b-50` (H-02), `C7b-51` (H-03) y `C7b-52` (H-04) 
 | Q-15b: condiciones para preferir `RS-COL1`; independencia frente a `RS-TOMO` | C7b-123, C7b-124, C7b-127, C7b-130 | B, C |
 | Q-15c: patrón «99» frente a colección | C7b-119, C7b-122, C7b-123, C7b-124, C7b-125 | A, B, C, D |
 | Robustez (mezcla, recopilatorios) | C7b-128, C7b-129 | — |
+| Condición 6 enmendada: contradicción propia, compatible o de sistemas | C7b-130, C7b-134…140 | — |
 
 ### 12.6 Integración de edición original y contenidos recopilados (adjudicación 84/85)
 
@@ -964,7 +987,7 @@ Al escribir las pruebas, estos puntos admitían más de una lectura. Se fija la 
 | 12 | C7b-52 (H-04) | sigue sin equivalente fiel; la prueba solo fija que `12 - Zorvak 2` conserva la posición y no la promueve |
 | 13 | `RS-COL1`/`RS-COL2` cuando el parser y 7a coinciden en la última cifra | no se aplican: la clase A nunca queda indeterminada (S-6) |
 | 14 | Identificadores internos que faltaban en §6 | `RS-NUM` (número escrito sin más), `RS-P2` (aniversario, resolución, páginas, `X+66`), `RS-EDICION-V` (el `v2` de §6.5), `RS-TOMO-TOTAL` (el «N de M» de un tomo) y `RS-SIN` (lo que ninguna regla reconoce se conserva sin atribuir) |
-| 15 | Tamaño provisional del módulo (§5.0, condición 6: ≤ 400 líneas) | **se supera** (549): el límite es del 2026-12-15, anterior a `RS-TIT1`, `RS-COL1/2` y la edición original. La prueba fija ≤ 600; **el PO debe aceptarlo o pedir recorte** |
+| 15 | Tamaño provisional del módulo (§5.0, condición 6: ≤ 400 líneas) | **≤ 600, aprobado por el PO (2026-12-22)** como límite provisional de revisión arquitectónica |
 | 16 | Anual con número propio marcado y otra cifra suelta detrás (`Zorvak Anual #19 Quendel 5`), hallado al medir la muestra | `indeterminada` con ambos: si el parser da el número propio y el «número de serie» es solo una cifra suelta sin `#`, `RS-R5a` no basta para elegirla |
 
 ## 13. PENDIENTE DE MEDICIÓN (no se cierra en esta PR)
