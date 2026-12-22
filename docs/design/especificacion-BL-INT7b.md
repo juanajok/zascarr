@@ -988,7 +988,7 @@ Al escribir las pruebas, estos puntos admitían más de una lectura. Se fija la 
 | 12 | C7b-52 (H-04) | sigue sin equivalente fiel; la prueba solo fija que `12 - Zorvak 2` conserva la posición y no la promueve |
 | 13 | `RS-COL1`/`RS-COL2` cuando el parser y 7a coinciden en la última cifra | no se aplican: la clase A nunca queda indeterminada (S-6) |
 | 14 | Identificadores internos que faltaban en §6 | `RS-NUM` (número escrito sin más), `RS-P2` (aniversario, resolución, páginas, `X+66`), `RS-EDICION-V` (el `v2` de §6.5), `RS-TOMO-TOTAL` (el «N de M» de un tomo) y `RS-SIN` (lo que ninguna regla reconoce se conserva sin atribuir) |
-| 15 | Tamaño provisional del módulo (§5.0, condición 6: ≤ 400 líneas) | **≤ 600, aprobado por el PO (2026-12-22)** como límite provisional de revisión arquitectónica |
+| 15 | Tamaño provisional del módulo (§5.0, condición 6: ≤ 400 líneas) | **≤ 600, aprobado por el PO (2026-12-22)** como límite provisional de revisión arquitectónica. Con §12.8 está en **600 justas**: lo siguiente que crezca exige separar antes la resolución por carpeta o el adaptador de E4 |
 | 16 | Anual con número propio marcado y otra cifra suelta detrás (`Zorvak Anual #19 Quendel 5`), hallado al medir la muestra | `indeterminada` con ambos: si el parser da el número propio y el «número de serie» es solo una cifra suelta sin `#`, `RS-R5a` no basta para elegirla |
 
 ### 12.8 `RS-ANIO-N`: cifra suelta pegada a un año del título (PO, 2026-12-22)
@@ -1118,12 +1118,13 @@ técnicos y las adjudicaciones del PO van por separado**: los técnicos no son v
 | Número conservado como alternativa, sin elegir | 0 | — | 34 | — |
 | Selección discrepante | 0 | 3 | 0 | 10 |
 | Abstención con candidato conocido (el número no aparece) | 0 | 0 | 1 (H-11) | 1 |
-| Sin número dictaminado y se abstiene | 2 | 2 | 26 | 6 |
-| Sin número dictaminado y aun así da uno | 0 | 0 | 1 | 21 |
+| Sin número dictaminado y se abstiene | 2 | 2 | 27 | 6 |
+| Sin número dictaminado y aun así da uno | 0 | 0 | 0 | 21 |
 
 Sobre los 68 con número dictaminado: el parser vigente coincide en 54, discrepa en 13 y falta en 1; 7b-1 selecciona 33, no discrepa en ninguno,
 conserva 34 como alternativa y falta en 1. **Antes de la enmienda de `RS-COL1`** (§6.4) seleccionaba 12 y conservaba 55: los 21 de diferencia son
-una sola colección, bloqueada por dos hermanos con «Tomo». Ninguna otra resolución de la población cambió.
+una sola colección, bloqueada por dos hermanos con «Tomo». Ninguna otra resolución de la población cambió. Los 21 son de una única colección: la mejora no demuestra que la regla
+generalice.
 
 La muestra **no es ciega**: sirvió para escribir las reglas, y tanto la única selección discrepante (§12.7, punto 16) como el bloqueo se corrigieron
 tras verla. Estas cifras no acreditan precisión real.
@@ -1132,16 +1133,30 @@ tras verla. Estas cifras no acreditan precisión real.
 parser; 8 anuales y especiales (número propio o de serie); 6 en que el número es la cifra inicial, posible posición; 3 volúmenes; 3 con cifra
 inicial del número y orden interno al final, con prefijo de posición; y 3 de una saga con dos numeraciones de colección.
 
-**Población completa (6182):** `unica` 5067 (82,0 %), `preferida` 48 (27 `RS-TIT1`, 21 `RS-COL1`), `indeterminada` 1067 (17,3 %); violaciones de
+**Población completa (6182):** `unica` 5066 (81,9 %), `preferida` 48 (27 `RS-TIT1`, 21 `RS-COL1`), `indeterminada` 1068 (17,3 %); violaciones de
 R4: 0; números del parser perdidos: 0; clase A siempre `unica` (5050 de 5050). De 28 archivos con forma `RS-COL1`, 7 siguen indeterminados.
 Sobrecoste mediano ~0,1 ms por nombre en un PC de desarrollo (sin medir en la Pi). PM-11 **sigue abierta**: hay una sola colección real que la activa.
+`RS-ANIO-N` (§12.8) cambió **una** resolución de toda la población. Otros 10 archivos tienen un año del título pegado a una cifra suelta: en
+todos el parser vigente lee esa misma cifra y siguen `unica`.
 
-**Las 8 `unica` de clase E** (7b elige en contra del parser), revisadas una a una:
+**Umbral de conflictos de `RS-COL1`: aceptado por el PO para el módulo experimental (2026-12-22), con PM-11 abierta.** Es conservador, pero
+discontinuo. Carpetas sintéticas con dos arcos y ningún, uno o dos `#N` contradictorios (archivos preferidos):
+
+| Archivos de la colección | Sin conflicto | Un conflicto | Dos conflictos |
+|---|---:|---:|---:|
+| 4 | 4 | 0 | 0 |
+| 8 | 8 | 7 | 0 |
+| 40 | 40 | 39 | 0 |
+
+Dos conflictos bloquean 38 archivos coherentes de 40. No se sustituye por un porcentaje hasta tener más colecciones independientes.
+
+**Las `unica` de clase E** (7b elige en contra del parser), revisadas una a una. En la primera medición eran **8**; tras §12.7 (punto 16), **7**;
+tras §12.8 **quedan 6**:
 
 | Forma (sintética) | Casos | Diagnóstico |
 |---|---|---|
-| `Zorvak - 01 - Editorial - 2021` | 6 | el parser toma el año; el dictamen técnico coincide con 7b en el número, pero lo llama **tomo** y 7b `numero_editorial`: la función sigue sin acreditar |
-| `061.- Zorvak_2001_07(Quendel)` | 1 | descartar el año es correcto; **elegir `07` no está justificado**: podría ser el orden de un cruce entre series. El dictamen técnico es «desconocido». La forma sola no lo distingue de un número legítimo: queda como caso abierto, sin regla |
+| `Zorvak - 01 - Editorial - 2021` | 6 (las que quedan) | el parser toma el año; el dictamen técnico coincide con 7b en el número, pero lo llama **tomo** y 7b `numero_editorial`: la función sigue sin acreditar |
+| `061.- Zorvak_2001_07(Quendel)` | 1 | descartar el año era correcto; **elegir `07` no estaba justificado**. **Corregida**: ahora se abstiene con 07 como candidato (§12.8) |
 | `Zorvak Anual #19 Quendel 5` | 1 | selección errónea, **ya corregida**: ahora se abstiene (§12.7, punto 16) |
 
 ## 14. Hallazgos de 7a (registrados como historia/hallazgo; **no se corrigen en esta PR**)
