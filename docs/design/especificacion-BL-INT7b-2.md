@@ -2,7 +2,7 @@
 
 > **Estado: decisiones D-1…D-6 aprobadas por el PO (2026-12-22, §9). Solo especificación y pruebas previstas:** sin código.
 > La implementación necesita otra autorización. Sin matcher, importador, E4, escrituras ni despliegue.
-> **Depende de** BL-INT7b-1 XX: las cifras son de `3105f597`.
+> **Depende de** BL-INT7b-1 ([PR 1575](https://github.com/juanajok/zascarr/pull/1575), fusionada en `655dd7ee`): las cifras son de `3105f597`.
 > **Relacionada:** [`especificacion-BL-INT7b.md`](especificacion-BL-INT7b.md) (vocabulario, invariantes y `RS-*`),
 > [`benchmark-INT7b-fase2-semantica.md`](benchmark-INT7b-fase2-semantica.md), [`benchmark-parsers-nombres-BL-INT7.md`](benchmark-parsers-nombres-BL-INT7.md).
 > **Datos:** nombres sintéticos (`Zorvak`, `Quendel`, `Tavira`, `Olmeque`); de la biblioteca, solo recuentos.
