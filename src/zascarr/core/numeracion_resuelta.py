@@ -107,6 +107,7 @@ class _Entorno:
 
     nombre: str
     expresiones: tuple[Expresion, ...]
+    vigente: str = ""                                   # el número que da el parser vigente
 
     def antes(self, e: Expresion) -> str:
         return _norm(self.nombre[:e.inicio]).rpartition(" ")[2]
@@ -175,6 +176,11 @@ def _v_de_original(n: _Entorno, e: Expresion) -> bool:
             and any(x.funcion_candidata in ("rango", "numero_escrito") and x.inicio >= e.fin and n.grupo(x) == n.grupo(e) for x in n.expresiones))
 
 
+def _tras_anio_en_titulo(n: _Entorno, e: Expresion) -> bool:  # «2001_07»: ¿número, mes o posición? (§12.8)
+    return (e.regla == "D3-SUELTO" and e.funcion_candidata == "numero_escrito" and not (n.vigente and valor(n.vigente) == valor(e.literal))
+            and any(x.detalle.get("motivo") == "anio-en-titulo" and x.fin <= e.inicio and not _norm(n.nombre[x.fin:e.inicio]) for x in n.expresiones))
+
+
 REGLAS: tuple[Regla, ...] = (
     Regla("RS-P1", _F, _es("anio"), Efecto(Funcion.ANIO, "es_anio")),
     Regla("RS-P2", _F, lambda _n, e: e.detalle.get("motivo") in _FIRMES, Efecto(Funcion.DESCARTADA, "protegida")),
@@ -183,6 +189,7 @@ REGLAS: tuple[Regla, ...] = (
     Regla("RS-EDICION-V", _M, _v_de_original, Efecto(Funcion.VOLUMEN, "otra_edicion", Ambito.EDICION_ORIGINAL, _HIP), adicional=True),
     Regla("RS-RANGO-CONT", _M, lambda n, e: _es("rango")(n, e) and n.original(e),
           Efecto(Funcion.RANGO_CONTENIDOS, "contenidos_recopilados", Ambito.RECOPILATORIO)),
+    Regla("RS-ANIO-N", _M, _tras_anio_en_titulo, Efecto(Funcion.CANDIDATO, "sin_atribuir", estado=_SIN)),
     Regla("RS-TOMO", _M, _es("tomo"), Efecto(Funcion.TOMO, "es_tomo", estado=_HIP)),
     Regla("RS-TOMO-TOTAL", _M, _n_de_m(_con_tomo), Efecto(Funcion.CANDIDATO, "sin_atribuir", estado=_SIN)),
     Regla("RS-F2c", _M, _n_de_m(lambda n, e: n.nombre[:e.inicio].rstrip().endswith("#")), Efecto(Funcion.NUMERO_EDITORIAL, "unica_candidata", _PUB)),
@@ -387,7 +394,7 @@ _COMPONENTES = ("base", "sufijo", "decimal")
 def _analizar(nombre: str, o: NumeracionObservada, parser: ParsedComicName) -> _Caso:
     unicas = {(e.origen, e.inicio, e.fin, e.funcion_candidata): e
               for e in sorted(o.expresiones, key=lambda e: (e.origen != Origen.NOMBRE, e.inicio, e.fin, e.funcion_candidata, e.regla), reverse=True)}
-    n = _Entorno(nombre, tuple(reversed(unicas.values())))
+    n = _Entorno(nombre, tuple(reversed(unicas.values())), parser.issue_number or "")
     escritos = [e for e in n.expresiones if e.funcion_candidata == "numero_escrito"]
     propias = [e for e in n.expresiones if e.origen == Origen.NOMBRE]
     c = _Caso(parser.series or o.serie, [], tuple(e for e in n.expresiones if not any(x.isdigit() for x in e.literal) and e.funcion_candidata not in _COMPONENTES),
@@ -438,7 +445,7 @@ def _competir(c: _Caso, parser: _Borrador | None) -> None:
                  for b in propias)
     ajena, inc = hay(Funcion.NUMERO_EDICION_ORIGINAL, Funcion.RANGO_CONTENIDOS), Incertidumbre
     c.dudas = {d for d, si in {
-        inc.NUMERO_O_POSICION: bool(c.con_regla("RS-F4")), inc.SUFIJO_SIN_FUNCION: sufijo, inc.TITULO_O_RANGO: ambigua,
+        inc.NUMERO_O_POSICION: bool(c.con_regla("RS-F4", "RS-ANIO-N")), inc.SUFIJO_SIN_FUNCION: sufijo, inc.TITULO_O_RANGO: ambigua,
         inc.NUMERO_O_VOLUMEN: not editoriales and (hay(Funcion.TOMO) or any(b.lectura.funcion is Funcion.VOLUMEN and b.lectura.ambito != Ambito.EDICION_ORIGINAL for b in propias)),
         inc.RANGO_SIN_EXTREMO_INDIVIDUAL: hay(Funcion.RANGO) and not ambigua and not editoriales,
         inc.SISTEMA_DESCONOCIDO: hay(Funcion.NUMERACION_ALTERNATIVA) or bool(c.coleccion),
