@@ -1227,7 +1227,7 @@ def test_nombre_de_lista_escapado_en_el_fin(tmp_path, monkeypatch):
 
 # ── BL-SAGA1: el «siguiente» sigue la saga ───────────────────────────────────────────────────
 def _lector_con_saga(tmp_path, monkeypatch, *, titulo="Crisis", siguientes=(("B", "7", True),),
-                     tomo=None, valida=True):
+                     tomo=None, valida=True, progreso=None):
     """Lector abierto en A #1 desde una saga. `siguientes`: (serie, número, ¿legible?).
 
     Con `tomo` (su título), el archivo es un tomo que cubre A #1.
@@ -1272,7 +1272,7 @@ def _lector_con_saga(tmp_path, monkeypatch, *, titulo="Crisis", siguientes=(("B"
     monkeypatch.setattr(lector, "lecturas_por_numero", _lecturas, raising=False)
 
     def sesion(*, post=False):
-        cola = [] if post else [FakeExecResult([None])]
+        cola = [] if post else [FakeExecResult([progreso])]
         if valida:
             cola.append(FakeExecResult(filas))
         return FakeSession(get_map={(File, f.id): f, (Issue, abierto.id): abierto,
@@ -1387,3 +1387,25 @@ def test_nombres_de_saga_escapados_en_el_fin(tmp_path, monkeypatch):
     assert "«&lt;script&gt;x&lt;/script&gt;»" in fin
     assert "&lt;b&gt;B&lt;/b&gt; #7" in fin and "&lt;i&gt;C&lt;/i&gt; #1" in fin
     assert "<script>x</script>" not in r.text
+
+
+@pytest.mark.parametrize(("tomo", "con_saga", "estado", "guardada", "abre"), [
+    pytest.param("Año uno", True, "reading", 999, "1", id="tomo_en_la_ultima"),
+    pytest.param("Año uno", True, "completed", 999, "1", id="tomo_leido"),
+    pytest.param("Año uno", True, "reading", 2, "2", id="tomo_a_medias"),
+    pytest.param("Año uno", False, "reading", 999, "ultima", id="tomo_sin_saga"),
+    pytest.param(None, True, "reading", 999, "ultima", id="numero_suelto"),
+])
+def test_un_tomo_terminado_se_abre_por_el_principio_desde_la_saga(
+        tmp_path, monkeypatch, tomo, con_saga, estado, guardada, abre):
+    """R-1: «Leer el #2» abría el tomo ya terminado en su última página."""
+    from zascarr.models import ReadingStatus
+
+    progreso = SimpleNamespace(current_page=guardada, status=ReadingStatus(estado))
+    m = _lector_con_saga(tmp_path, monkeypatch, tomo=tomo, valida=con_saga, progreso=progreso)
+    with use_fake_session(m.sesion()) as client:
+        html = client.get(m.url if con_saga else f"/ui/leer/{m.f.id}").text
+    total = html.split('data-total="')[1].split('"')[0]
+    assert int(total) > 2
+    esperada = total if abre == "ultima" else abre
+    assert html.split('data-pagina="')[1].split('"')[0] == esperada

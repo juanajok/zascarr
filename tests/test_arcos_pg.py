@@ -413,3 +413,62 @@ async def test_contexto_de_saga_no_escribe_pg():
         r = await siguiente_de_la_saga(s, m.archivo.id, m.arco.id, m.numeros[0].id)
         assert r.issue.id == m.numeros[2].id
         assert not s.dirty and not s.new and not s.deleted
+
+
+async def _tomo_intercalado(s):
+    """Batman #1 (tomo) → Batman #3 (propio) → Batman #2 (el mismo tomo)."""
+    m = await _mundo_con_tomo(s, propios=(3,))
+    filas = {f.issue_id: f for f in (await s.execute(select(StoryArcIssue))).scalars().all()}
+    for posicion, n in enumerate((0, 2, 1), 1):
+        filas[m.numeros[n].id].reading_order = posicion
+    await s.commit()
+    return m
+
+
+async def test_continuar_no_retrocede_a_la_primera_aparicion_del_tomo_pg():
+    """R-2: el tomo tiene un solo progreso; lo leído en medio dice por dónde se iba."""
+    async with _sesion() as (s, _):
+        m = await _tomo_intercalado(s)
+        s.add(ReadingProgress(issue_id=m.tomo.id, status=ReadingStatus.READING, current_page=5))
+        await s.commit()
+        d = (await detalle_arco(s, m.arco.id)).destino
+        assert (d.tipo, d.nombre, d.pagina) == ("continuar", "Batman #1", 5)
+        medio = ReadingProgress(issue_id=m.numeros[2].id, status=ReadingStatus.COMPLETED)
+        s.add(medio)
+        await s.commit()
+        d = (await detalle_arco(s, m.arco.id)).destino
+        assert (d.tipo, d.nombre, d.pagina) == ("continuar", "Batman #2", 5)
+        assert d.issue_id == str(m.numeros[1].id) and d.archivo_id == str(m.archivo.id)
+        medio.status = ReadingStatus.DROPPED
+        await s.commit()
+        assert (await detalle_arco(s, m.arco.id)).destino.nombre == "Batman #2"
+
+
+async def test_un_numero_abandonado_no_empieza_la_saga_pg():
+    """R-4."""
+    async with _sesion() as (s, _):
+        m = await _mundo_con_tomo(s, propios=(3,))
+        p = ReadingProgress(issue_id=m.numeros[2].id, status=ReadingStatus.DROPPED)
+        s.add(p)
+        await s.commit()
+        assert (await detalle_arco(s, m.arco.id)).destino.tipo == "empezar"
+        p.status = ReadingStatus.ON_HOLD
+        await s.commit()
+        assert (await detalle_arco(s, m.arco.id)).destino.tipo == "continuar"
+
+
+async def test_leidos_en_un_tomo_puede_usar_la_clave_de_files_pg():
+    """R-5: se compara `files.id` sin convertirlo; convertido a texto no usa su clave primaria."""
+    from sqlalchemy.dialects import postgresql
+
+    from zascarr.services.arcos import _leidos_en_un_tomo
+
+    sql = str(_leidos_en_un_tomo([uuid4()]).compile(dialect=postgresql.dialect()))
+    assert "JOIN files ON files.id = " in sql and "CAST(files.id" not in sql
+    async with _sesion() as (s, _):
+        m = await _mundo_con_tomo(s)
+        # Una marca que no es un id no rompe el listado, y la válida sigue contando.
+        m.numeros[1].metadata_ = {"cubierto_por_tomo": "abc"}
+        s.add(ReadingProgress(issue_id=m.tomo.id, status=ReadingStatus.COMPLETED))
+        await s.commit()
+        assert (await listar_arcos(s)).filas[0].leidos == 1

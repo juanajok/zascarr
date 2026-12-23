@@ -793,3 +793,16 @@ def test_filas_de_saga_dicen_como_se_lee_cada_numero():
     assert "En tu biblioteca" in filas[2] and "Sin archivo para leer" in filas[2]
     assert "No disponible" in filas[3] and "/ui/leer/" not in filas[3]
     assert "Sin archivo para leer" not in filas[3]
+
+
+def test_fila_sin_numero_dice_su_serie():
+    """R-3: dos especiales sin número de series distintas no pueden salir iguales."""
+    filas = [
+        FilaArco(1, "i1", "s1", "Batman", "Sin número", None, None, True, archivo_id="f1"),
+        FilaArco(2, "i2", "s2", "Nightwing", "Sin número", "Año uno", None, True),
+        FilaArco(3, "i3", "s2", "Nightwing", "3", "Final", None, True),
+    ]
+    html = _ficha(DetalleArco("a1", "Crisis", None, True, filas, 2))
+    assert ">Batman · Sin número</a>" in html
+    assert '<span class="sr"> Batman · Sin número</span>' in html
+    assert ">Nightwing · Año uno</a>" in html and ">Nightwing #3 · Final</a>" in html
