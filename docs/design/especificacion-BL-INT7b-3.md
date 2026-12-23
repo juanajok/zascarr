@@ -308,10 +308,11 @@ posiciones del otro y `RS-D6` elegía mal.
 **Corrección (D-8, aprobada por el PO el 2026-12-23):** A3 se exige **también** a todos los prefijos enteros del mismo título juntos, además de a los del
 volumen. Cuentan todos los volúmenes, los anuales y los nombres sin volumen, porque también ocupan una posición; los decimales, no (E1). En el ejemplo
 no falta ninguno y la regla se abstiene. Al ser una condición más, solo puede quitar elecciones. Prueba: C7b3-22.
+Repetida la medición de §10.1, los 6.182 resultados son idénticos.
 
 ### 10.3 Precisiones de la implementación
 
-1. **Módulo nuevo.** Con las reglas nuevas, `numeracion_carpeta.py` llegaba a 328 líneas. Las reglas `RS-D*` pasan a `core/numeracion_formas.py` (262) y
+1. **Módulo nuevo.** Con las reglas nuevas, `numeracion_carpeta.py` llegaba a 328 líneas. Las reglas `RS-D*` pasan a `core/numeracion_formas.py` (263) y
    queda en 89. El refactor da resultados idénticos en los 6.182 nombres.
 2. **Anuales y especiales sin número al lado.** 7a no marca `Zorvak v93 Especial`; el parser vigente sí. Las reglas nuevas usan esa marca para
    **abstenerse**, nunca para elegir. En `RS-D7` esos nombres tampoco cuentan para la serie.
