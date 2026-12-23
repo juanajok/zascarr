@@ -80,8 +80,8 @@ attachment`, `Content-Length` exacto, `Accept-Ranges: none`, `Cache-Control: pri
 
 - ZIP: «Serie.zip», o «Serie (1 de 3).zip» si hay varias partes, saneado como en BL-LEC11 §2.1. Sin título útil,
   «serie.zip».
-- Dentro: el nombre de cada archivo, sin carpetas, saneado igual. Si dos coinciden sin distinguir mayúsculas, el segundo
-  lleva « (2)» antes de la extensión. Nunca una ruta absoluta, `..` ni barras.
+- Dentro: el nombre de cada archivo, sin carpetas, saneado igual. Si dos coinciden sin distinguir mayúsculas ni la forma
+  de codificar los acentos (Unicode NFC), el segundo lleva « (2)» antes de la extensión. Nunca una ruta absoluta, `..` ni barras.
 
 ## 4. Interfaz y textos
 
@@ -124,7 +124,9 @@ La lógica va en `services/descarga_serie.py`; el router queda fino y reutiliza 
    conexión: con `Content-Length` el navegador la da por fallida. No se rellena ni se salta nada. El registro anota la
    serie y el motivo, sin rutas.
 6. **El hueco de D5 se libera siempre:** al acabar, al fallar y cuando el navegador corta. Se toma al empezar a enviar,
-   no antes, para que un fallo intermedio no lo deje ocupado. Una descarga en pausa lo mantiene ocupado hasta cancelarla.
+   no antes, para que un fallo intermedio no lo deje ocupado. Si el navegador deja de recibir durante 5 minutos seguidos (descarga en pausa,
+   móvil sin red), la descarga se corta, el hueco queda libre y hay que repetir esa parte. Una descarga lenta que avanza
+   no se corta.
 7. **Sin ZIP64:** ninguna parte supera 1 GiB más las cabeceras.
 8. Solo lectura. Sin migración, ajustes nuevos ni dependencias.
 
@@ -170,6 +172,8 @@ En rojo antes de implementar, en `tests/test_descarga_serie.py`.
 | P7 | Serie o parte inexistentes dan `404`; versión antigua o archivo cambiado, `409` sin rutas | `test_serie_errores_antes_de_enviar` |
 | P8 | Un archivo que se acorta, se sustituye o desaparece durante el envío corta la respuesta | `test_serie_fallo_a_mitad_no_parece_completo` |
 | P9 | La segunda descarga da `429`; el hueco se libera al acabar, fallar y cortar | `test_serie_una_descarga_a_la_vez` |
+| P16 | Sin avance durante el límite se corta y se libera el hueco; una lenta que avanza termina | `test_serie_parada_se_corta_y_lenta_no` |
+| P17 | Dos descargas que empiezan a la vez: solo una se envía | `test_serie_dos_a_la_vez_solo_envia_una` |
 | P10 | La sesión de BD se cierra antes del primer byte | `test_serie_libera_la_bd_antes_de_enviar` |
 | P11 | No se acumula el ZIP: con un cliente parado, se deja de leer el disco | `test_serie_no_acumula_en_memoria` |
 | P12 | Sin sesión, al login | `test_serie_exige_sesion` |
