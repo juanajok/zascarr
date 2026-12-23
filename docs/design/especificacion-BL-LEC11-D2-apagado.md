@@ -1,6 +1,6 @@
 # Especificación — BL-LEC11-D2: apagado ordenado con una descarga en curso
 
-> **Estado: PROPUESTA**, pendiente de que el PO apruebe D1–D4 (§7). No hay código.
+> **Estado: APROBADA por el PO el 2026-12-24** (D1–D4, con la recomendación).
 > **Base contrastada:** `origin/main` = `71ab00c6` (2026-12-24). **Tarjeta:** juanajok/zascarr#1589.
 > **Origen:** hallazgo S2 del dictamen de BL-LEC11 y B2 del de BL-LEC13.
 
@@ -108,9 +108,9 @@ seguir abierta, y que una descarga de muy pocos KB/s sí puede cortarse (N5).
 
 **Fuera de alcance:** esperar o proteger el trabajo en hilos al apagar, y limitar las descargas de números sueltos.
 
-## 7. Decisiones para el PO
+## 7. Decisiones del PO (aprobadas el 2026-12-24)
 
-| # | Decisión | Recomendación |
+| # | Decisión | Aprobado |
 |---|---|---|
 | D1 | Cambiar `runuser` por `setpriv` en el arranque | **Sí.** Sin esto, lo demás no tiene efecto |
 | D2 | Cuánto se espera a las descargas al parar | **5 s.** Una descarga grande no acabaría tampoco en 15 s, y alargaría cada actualización |
