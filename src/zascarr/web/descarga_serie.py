@@ -1,14 +1,16 @@
 """Pantalla y descarga de una serie entera (BL-LEC13)."""
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Generator
 from urllib.parse import quote
 from uuid import UUID
 
+import structlog
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
-from starlette.types import Receive, Scope, Send
+from starlette.types import Message, Receive, Scope, Send
 
 from zascarr.config import get_settings
 from zascarr.database import get_db
@@ -25,6 +27,11 @@ from zascarr.web.routes import crear_templates
 
 router = APIRouter(prefix="/ui/series", tags=["ui"])
 templates = crear_templates()
+logger = structlog.get_logger(__name__)
+
+#: Segundos sin que el navegador reciba nada antes de cortar: una descarga en pausa no puede
+#: impedir las demás para siempre.
+SIN_AVANCE = 300.0
 
 NO_ESTA = ("No se puede descargar. La serie ya no está o ha cambiado: vuelve a abrirla desde "
            "la Biblioteca.")
@@ -47,19 +54,34 @@ def _tamano(n: int) -> str:
     return "menos de 0,1 MB" if texto == "0.0 MB" else texto.replace(".", ",")
 
 
+class DescargaParadaError(Exception):
+    """El navegador ha dejado de recibir. No es `OSError`: Starlette la tomaría por un corte."""
+
+
 class RespuestaZip(StreamingResponse):
     """Toma el hueco al empezar a enviar y lo suelta siempre: al acabar, fallar o cortarse."""
 
-    def __init__(self, tramos: Generator[bytes], ocupada: Response, **kwargs) -> None:
+    def __init__(self, tramos: Generator[bytes], ocupada: Response, *, serie: str,
+                 **kwargs) -> None:
         super().__init__(tramos, **kwargs)
-        self._tramos, self._ocupada = tramos, ocupada
+        self._tramos, self._ocupada, self._serie = tramos, ocupada, serie
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if not HUECO.tomar():
             await self._ocupada(scope, receive, send)
             return
+
+        async def enviar(mensaje: Message) -> None:
+            try:
+                async with asyncio.timeout(SIN_AVANCE):
+                    await send(mensaje)
+            except TimeoutError:
+                logger.warning("descarga_serie.interrumpida", serie=self._serie,
+                               motivo="sin_avance")
+                raise DescargaParadaError("la descarga de la serie no avanza") from None
+
         try:
-            await super().__call__(scope, receive, send)
+            await super().__call__(scope, receive, enviar)
         finally:
             HUECO.soltar()
             self._tramos.close()
@@ -99,7 +121,7 @@ async def descargar_parte(
     # el navegador no distinguiría una descarga cortada de una completa.
     return RespuestaZip(
         generar_zip(series_id, elegida, estados), _error(request, 429, OCUPADA),
-        media_type="application/octet-stream",
+        serie=str(series_id), media_type="application/octet-stream",
         headers={"Content-Disposition":
                  f"attachment; filename*=utf-8''{quote(plan.nombre_zip(parte), safe='')}",
                  "Content-Length": str(elegida.tamano_zip), "Accept-Ranges": "none",

@@ -11,8 +11,10 @@ import io
 import json
 import os
 import time
+import unicodedata
 import zipfile
 from collections.abc import Iterator
+from contextlib import closing
 from dataclasses import dataclass, replace
 from uuid import UUID
 
@@ -128,15 +130,24 @@ class PlanDeSerie:
 
 
 def _sin_repetir(elementos: list[Elemento]) -> Parte:
-    """Nombres únicos sin distinguir mayúsculas: el dispositivo puede no distinguirlas."""
+    """Nombres únicos sin distinguir mayúsculas ni cómo se codifican los acentos.
+
+    El dispositivo puede no distinguirlos, y al descomprimir un archivo pisaría al otro.
+    """
+    def clave(nombre: str) -> str:
+        return unicodedata.normalize("NFC", nombre).casefold()
+
     usados: set[str] = set()
+    siguiente: dict[str, int] = {}  # sin él, muchos nombres iguales se recorren cada vez
     salida = []
     for e in elementos:
         base, extension = os.path.splitext(e.nombre)
-        nombre, n = e.nombre, 2
-        while nombre.casefold() in usados:
+        nombre, original = e.nombre, clave(e.nombre)
+        n = siguiente.get(original, 2)
+        while clave(nombre) in usados:
             nombre, n = f"{base} ({n}){extension}", n + 1
-        usados.add(nombre.casefold())
+        siguiente[original] = n
+        usados.add(clave(nombre))
         salida.append(replace(e, nombre=nombre))
     return Parte(tuple(salida))
 
@@ -245,6 +256,15 @@ class _Salida(io.RawIOBase):
         return junto
 
 
+def _abrir(ruta: str) -> io.FileIO:
+    fd = abrir_archivo(ruta)
+    try:
+        return io.FileIO(fd, "rb")
+    except OSError:  # p. ej. ahora es una carpeta: Python no cierra un descriptor ajeno
+        os.close(fd)
+        raise
+
+
 def _leer(f: io.FileIO, n: int) -> bytes:
     return f.read(n) or b""
 
@@ -262,7 +282,7 @@ def _tramos(parte: Parte, estados: list[os.stat_result]) -> Iterator[bytes]:
     with zipfile.ZipFile(salida, "w", zipfile.ZIP_STORED) as z:
         for e, previsto in zip(parte.elementos, estados, strict=True):
             # Se abre una sola vez y se lee ESE descriptor: lo entregado es lo comprobado.
-            with open(abrir_archivo(e.ruta), "rb", buffering=0) as f:
+            with closing(_abrir(e.ruta)) as f:
                 if _identidad(os.fstat(f.fileno())) != _identidad(previsto):
                     raise ArchivoCambiadoError
                 info = zipfile.ZipInfo(e.nombre, _fecha(previsto))
