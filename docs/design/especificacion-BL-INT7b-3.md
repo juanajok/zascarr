@@ -1,7 +1,8 @@
 # Especificación BL-INT7b-3 — Las 24 alternativas de la muestra: qué se puede elegir y qué no
 
-> **Estado: versión definitiva PROPUESTA, pendiente de aprobación del PO (2026-12-23).** El PO aprobó D-1…D-6 con tres enmiendas (E1, E2 y E3),
-> ya incorporadas. Queda por aprobar el cambio de A3 (D-7). Las pruebas y el código empiezan **después** de esa aprobación.
+> **Estado: APROBADA por el PO (2026-12-23), sobre `7b29abc5`**, con D-1…D-7 y las enmiendas E1, E2 y E3. Autorizados las pruebas en rojo, la
+> implementación mínima, el refactor y la medición local sobre los 6.182 nombres guardados. **Sin tocar la Pi, sin conectar el módulo y sin fusionar
+> hasta que el PO revise los resultados.**
 > **Depende de** BL-INT7b-2 (PR 1579) y BL-INT7a.3 (PR 1586), ya fusionadas. Cifras medidas sobre `8386db3a`.
 > **Relacionada:** [`especificacion-BL-INT7b.md`](especificacion-BL-INT7b.md), [`especificacion-BL-INT7b-2.md`](especificacion-BL-INT7b-2.md).
 > **Datos:** nombres sintéticos (`Zorvak`, `Quendel`, `Tavira`, `Olmeque`); de la biblioteca, solo recuentos y ordinales.
@@ -111,8 +112,8 @@ solo cuentan como **independientes** si están en carpetas distintas.
   Cada condición es hoy un respaldo de las otras. Se mantienen las tres porque esos 65 archivos tienen aspecto de listas de lectura: ninguno de
   los 4 grupos lleva volumen ni tiene huecos, y en 3 hay otros títulos numerados. El grupo que se elige tiene más de 50 huecos.
 - **Por qué más de un tercio (E1).** Con «falta algún número», una carpeta completa empezaba a dar preferencias al perder **un** archivo. Con más de
-  un tercio, y como hacen falta 4 valores, **perder uno o dos archivos de una serie completa nunca activa la regla**, sea cual sea su tamaño. Al
-  grupo real le falta el 59 % (37 números entre el 1 y el 90), así que el resultado medido no cambia. Es otro umbral provisional.
+  un tercio, y como hacen falta 4 valores, **perder uno o dos archivos de una serie completa nunca activa la regla**, sea cual sea su tamaño. El PO lo comprobó por su cuenta con las
+  11.460 combinaciones de series de 5 a 40 números. Al grupo real le falta el 59 % (37 números entre el 1 y el 90), así que el resultado medido no cambia. Es otro umbral provisional.
 - **Límites, fijados con pruebas para que no se olviden:**
   - Una lista de lectura con volumen a la que le falte más de un tercio **se elegirá mal**. Por el nombre es idéntica a una colección incompleta.
   - La biblioteca no contiene ninguna lista de lectura con volumen, así que ese error **no se ha podido medir**.
@@ -188,7 +189,7 @@ busca, y saber que `Tavira` es una serie y no un arco exige un catálogo. **Las 
    ranura, porque la cifra no va tras el título.
 2. §3.3 es un ajuste de `_ranura`. §4 es un contador en `core/numeracion_sombra.py`.
    El recuento por grupos (§1.1) es otra función de ese módulo. Para poder contarlos, las reglas `RS-D*` anotan en `Lectura.detalle.grupo` un ordinal
-   dentro de la carpeta, también en las contradicciones. El informe recibe las resoluciones separadas por carpeta y qué archivos tienen dictamen, y
+   dentro de la carpeta (con la familia de la regla delante), también en las contradicciones. El informe recibe las resoluciones separadas por carpeta y qué archivos tienen dictamen, y
    devuelve **solo recuentos**, sin nombres ni carpetas.
 3. Límites de tamaño: `numeracion_carpeta.py` ≤ 300 líneas (hoy 241) y `numeracion_resuelta.py` ≤ 600 (hoy 516). Sin dependencias nuevas.
 4. La causa de una abstención se guarda en `Lectura.detalle.contradiccion`, como en 7b-2.
@@ -233,7 +234,7 @@ carpeta, también las de 7b-1 y 7b-2.
 | D-4 | Ranura con el número igual al volumen | **aprobada**: son dos expresiones distintas aunque coincida su valor |
 | D-5 | Mantener la abstención en C, D y G, y en el anual con otra cifra | **aprobada** |
 | D-6 | Ampliar la validación de 28 a 38 archivos | **aprobada**, separando la validación técnica de la humana (§8.1) |
-| D-7 | A3: exigir más de un tercio de huecos, en lugar de «falta algún número» | **pendiente**. Recomendación: sí; sale de E1 y no cambia ningún resultado medido |
+| D-7 | A3: exigir más de un tercio de huecos, en lugar de «falta algún número» | **aprobada**: estrictamente más de un tercio, `3 * huecos > amplitud` con enteros y contando valores distintos |
 
 ### 8.1 Validación de los 38 archivos (enmienda E3)
 
