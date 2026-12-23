@@ -3,6 +3,8 @@
 > **Estado: APROBADA por el PO el 2026-12-23** (D1–D5, con la recomendación). Implementada en `feat/bl-lec11`, sin fusionar.
 > **Base contrastada:** `origin/main` = `b3d3dec2` (2026-12-23).
 > **Origen:** el PO quiere leer un número fuera de la red donde está la Pi (2026-12-23).
+> **Enmienda del 2026-12-23 (M2):** Chrome de escritorio retiene la descarga por `http://` («Se ha bloqueado una descarga
+> no segura») y ofrece «Descargar» para continuar. El PO pide explicarlo en la ficha: fila nueva en §3, §3.1 y P13–P14.
 > **Segunda fase:** la descarga por OPDS es otra historia, BL-LEC12, esbozada en §8.
 
 **Historia.** Como coleccionista, quiero descargar un tebeo a mi móvil o tablet desde ZascArr, para leerlo sin
@@ -60,12 +62,25 @@ En la **ficha del número**, sección de archivos, cada archivo que no esté «P
 | Enlace | «Descargar al dispositivo», más el nombre del archivo solo para lector de pantalla |
 | Bajo el título de la sección, una vez, si hay algún archivo descargable | «Descarga una copia para leerla sin conexión con una app de cómics. Lo que leas fuera no se marca en ZascArr.» |
 | Añadido a lo anterior si hay un CBR descargable | «Si tu app no abre CBR, usa antes «Convertir a CBZ».» |
+| Párrafo aparte, justo debajo de la ayuda, si se cumple §3.1 | «Si el navegador avisa de que la descarga no es segura, es porque ZascArr se abre sin cifrar en tu red. Elige «Descargar» o «Conservar» para continuar.» |
 | Error `404` | «No se puede descargar este archivo. Puede que ya no esté en el disco o que no esté vinculado a un número.» |
 
 - Se dice «al dispositivo» porque «Descargar» a secas ya significa en ZascArr traer algo de fuera (Deseados, Mejoras).
 - El enlace **no** lleva el atributo `download`: con él, un error podría acabar guardado como si fuera el tebeo.
 - La ayuda es texto secundario (`muted`), no caja amarilla: esa queda para las garantías (decisión del 2026-11-20).
 - No usa HTMX ni JavaScript. No hay confirmación: no cambia nada en la biblioteca.
+
+### 3.1 Cuándo se explica el aviso del navegador
+
+Se muestra si hay algún archivo descargable, **salvo** que:
+
+- `BASE_URL` empiece por `https://`. Es la misma regla que la cookie de sesión (`services/auth.py`): no se deduce del
+  esquema de la petición porque el repositorio no configura proxies de confianza; o
+- se entre por `localhost`, `127.0.0.1` o `::1`, que el navegador trata como seguros.
+
+Salvedad: con `BASE_URL` en `https://`, quien entre por `http://IP` no verá la frase. La frase explica el aviso, no lo
+evita; evitarlo exige servir ZascArr por HTTPS, que es otra historia. Los nombres de los botones se revisan con lo que
+den Android y el iPhone o iPad en M2.
 
 ## 4. Condiciones técnicas
 
@@ -127,6 +142,8 @@ En rojo antes de implementar, en `tests/test_descarga_dispositivo.py` salvo que 
 | P10 | No hay escrituras en la BD ni cambia el archivo (tamaño y fecha) | `test_descarga_no_modifica_nada` |
 | P11 | La ficha muestra enlace y textos; un archivo «Por confirmar» no lleva enlace; sin atributo `download` | `tests/test_ficha_numero.py::test_ficha_ofrece_descargar_al_dispositivo` |
 | P12 | El aviso de CBR solo sale si hay un CBR descargable | `tests/test_ficha_numero.py::test_ficha_avisa_de_cbr_al_descargar` |
+| P13 | La ficha explica el aviso una sola vez al entrar por `http://` desde la red; no si no hay nada descargable | `tests/test_ficha_numero.py::test_ficha_explica_el_aviso_de_descarga_no_segura` |
+| P14 | La regla de §3.1: `https` en `BASE_URL` y acceso local no la muestran | `test_cuando_se_explica_el_aviso_de_http` |
 
 **A mano, tras desplegar** (no lo cubre la suite):
 
