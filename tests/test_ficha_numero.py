@@ -307,3 +307,20 @@ def test_ficha_avisa_de_cbr_al_descargar():
     assert AVISO_CBR not in _html_de_ficha(("uno.cbz", FileFormat.CBZ, False))[0]
     assert AVISO_CBR not in _html_de_ficha(("uno.cbz", FileFormat.CBZ, False),
                                            ("dos.cbr", FileFormat.CBR, True))[0]
+
+
+AVISO_HTTP = ("Si el navegador avisa de que la descarga no es segura, es porque ZascArr se abre sin cifrar "
+              "en tu red. Elige «Descargar» o «Conservar» para continuar.")
+
+
+def test_ficha_explica_el_aviso_de_descarga_no_segura(monkeypatch):
+    from zascarr.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "base_url", "")
+    html, _ = _html_de_ficha(("uno.cbz", FileFormat.CBZ, False), ("dos.cbz", FileFormat.CBZ, False))
+    assert html.count(AVISO_HTTP) == 1
+    assert html.index(AVISO_DESCARGA) < html.index(AVISO_HTTP) < html.index("/descargar")
+    assert AVISO_HTTP not in _html_de_ficha(("uno.cbz", FileFormat.CBZ, True))[0]
+
+    monkeypatch.setattr(get_settings(), "base_url", "https://tebeos.example.org")
+    assert AVISO_HTTP not in _html_de_ficha(("uno.cbz", FileFormat.CBZ, False))[0]
