@@ -140,3 +140,7 @@ En navegador, en la PR: 375, 320 y 1 280 px, sin desborde, con el botón de 44 p
   una sería otra historia.
 - No se ha comprobado qué fuentes están encendidas hoy en la Pi. Si las adecuadas ya lo están, allí **no saldrá**
   aunque falten sinopsis. Se mira tras el despliegue, solo lectura.
+
+**Medido con el código final (2026-12-23, en local con cifras de ejemplo):** el aviso ocupa 153 px a 1 280 px, 281 a
+375 y 325 a 320; la losa mide lo mismo que la columna de cifras (652 px). Sin desborde, botón de 44 px en móvil y un solo
+botón principal, en tema claro (1 280 y 375) y oscuro (320).
