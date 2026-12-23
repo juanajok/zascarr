@@ -1,6 +1,6 @@
 # Especificación BL-UX25: la cabecera del móvil, en una sola línea
 
-**Estado:** propuesta, pendiente de que el PO la apruebe y decida A. Origen: comprobación de
+**Estado:** aprobada por el PO el 2026-12-24, con A1. Origen: comprobación de
 [BL-UX24](especificacion-BL-UX24.md) en la Pi (2026-12-23). La cabecera creció al entrar el
 [selector de tema](especificacion-tema-manual.md).
 
@@ -24,7 +24,7 @@ Medido en local con `main@da3b93ec` y contraseña activa. Las alternativas son p
 
 Hoy se parte a 320, 375 y 390 px; a 412 y 768 px cabe en una línea (70 px).
 
-## Decisión que toma el PO
+## Decisión del PO
 
 **A. Qué sale de la cabecera del móvil**
 
@@ -36,7 +36,7 @@ Hoy se parte a 320, 375 y 390 px; a 412 y 768 px cabe en una línea (70 px).
 - **A3.** El selector pasa a «Más» y «Cerrar sesión» se queda. Cabría, pero contradice el contrato del selector, que pide
   un control visible en la navegación general. No se ha prototipado.
 
-El resto de la especificación desarrolla A1. Con A2 o A3 se reescribe antes de programar.
+El PO eligió A1; el resto de la especificación la desarrolla.
 
 ## Contrato (A1)
 
