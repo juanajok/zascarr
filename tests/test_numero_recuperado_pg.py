@@ -107,6 +107,11 @@ async def test_volver_del_resumen_conserva_la_procedencia(entorno):
     campos = [("marcar", fid), (f"numero:{fid}", "4"), (f"numero_base:{fid}", "4"), (f"numero_origen:{fid}", "recuperado")]
     resumen = await revisar(serie, ("vista", "resumen"), *campos)
     assert firmados(resumen) == {fid: "4"} and AVISO in resumen
+    # El aviso se ve sin desplegar nada; sin números recuperados, la lista sigue plegada.
+    assert re.search(r"<details open><summary>Ver los archivos que se vincularán", resumen)
+    corregido = await revisar(serie, ("vista", "resumen"), ("marcar", fid), (f"numero:{fid}", "7"), *campos[2:])
+    assert firmados(corregido) == {fid: "7"} and AVISO not in corregido
+    assert "<details><summary>Ver los archivos que se vincularán" in corregido
     assert oculto(resumen, f"numero_origen:{fid}") == "recuperado"
     vuelta = [(k, oculto(resumen, k)) for k in (f"numero:{fid}", f"numero_base:{fid}", f"numero_origen:{fid}")]
     editor = await revisar(serie, ("vista", "editor"), ("marcar", fid), *vuelta)

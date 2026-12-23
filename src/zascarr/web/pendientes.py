@@ -159,7 +159,8 @@ def _card(f: File, por_carpeta: SugerenciaCarpeta | None = None) -> dict:
         "file": f,
         "detected": _detected_label(f.file_name),
         # BL-INT7b-4: el número no sale de la lectura de siempre; la tarjeta pide comprobarlo.
-        "numero_recuperado": numero_para_revisar(f.file_name, parse_comic_filename(f.file_name)).recuperado,
+        "numero_recuperado": numero_para_revisar(
+            f.file_name, parse_comic_filename(f.file_name)).recuperado,
         "formato": ((f.file_format.value.upper()
                      if getattr(f, "file_format", None) is not None else
                      Path(f.file_name).suffix.lstrip(".").upper()) or "?"),
