@@ -28,7 +28,7 @@ def test_apagado_la_app_no_queda_bajo_un_padre_que_la_mate():
 
 
 def test_apagado_conserva_el_entorno_del_usuario():
-    """`setpriv` no fija HOME, USER ni LOGNAME: sin esto HOME sería /root, que la app no puede usar."""
+    """`setpriv` no fija HOME, USER ni LOGNAME: sin esto HOME sería /root."""
     ordenes = _ordenes_del_entrypoint()
     exportado = dict(v.split("=", 1) for o in ordenes if o.startswith("export ")
                      for v in shlex.split(o)[1:])
