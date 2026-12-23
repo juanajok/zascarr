@@ -215,7 +215,7 @@ def _con_huecos(valores: set[int]) -> bool:
 def _respaldar_prefijo(nombres: Sequence[str], casos: Sequence[_Caso]) -> None:
     """`RS-D6`: `33 Zorvak Vol 02`. Un solo título con prefijo en la carpeta, volumen escrito y una serie con huecos."""
     grupos: dict[tuple[str, str], list[tuple[str, _Caso, Lectura, str | None]]] = {}
-    titulos: set[str] = set()
+    titulos: dict[str, set[int]] = {}                   # sus prefijos enteros, sea cual sea el volumen (D-8)
     for nombre, c in zip(nombres, casos, strict=True):
         prefijo = next((b for b in c.borradores if b.lectura.fuente == "observada" and b.lectura.evidencias[0].regla.startswith("POS-")), None)
         if prefijo is None:
@@ -223,14 +223,15 @@ def _respaldar_prefijo(nombres: Sequence[str], casos: Sequence[_Caso]) -> None:
         x, fin = prefijo.lectura, prefijo.lectura.fin or 0
         volumen = next((b.lectura for b in c.con_regla("RS-F1") if (b.lectura.inicio or 0) >= fin), None)
         titulo = _norm(nombre[fin:volumen.inicio]) if volumen else _subtitulo(nombre, prefijo)
-        titulos |= {titulo} if x.literal.isdigit() else set()
+        if x.literal.isdigit():
+            titulos.setdefault(titulo, set()).add(int(x.literal))
         if volumen and titulo:
             causa = "Z2" if not x.literal.isdigit() else "Z3" if _es_anual(c) or _otra_cifra(nombre, c, fin, Funcion.VOLUMEN) else None
             grupos.setdefault((titulo, valor(_ordinal(volumen.literal))), []).append((nombre, c, x, causa))
     for i, ((titulo, _), grupo) in enumerate(sorted(grupos.items()), 1):
-        orden_comun = "Z1" if titulos - {titulo} else None
+        orden_comun = "Z1" if titulos.keys() - {titulo} else None
         cifras = {x.literal for _, _, x, causa in grupo if not causa}
-        serie = _correlativa(cifras) and _con_huecos(set(map(int, cifras)))
+        serie = _correlativa(cifras) and _con_huecos(set(map(int, cifras))) and _con_huecos(titulos[titulo])
         for nombre, c, x, causa in grupo:
             _aplicar(nombre, c, (x.inicio or 0, x.fin or 0), Funcion.NUMERO_EDITORIAL, "RS-D6", f"D6-{i}", causa or orden_comun, serie)
 
