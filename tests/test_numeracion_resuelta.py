@@ -26,6 +26,7 @@ from zascarr.utils.naming import ParsedComicName, parse_comic_filename
 RAIZ = Path(__file__).resolve().parents[1]
 FUENTE = RAIZ / "src/zascarr/core/numeracion_resuelta.py"
 FUENTE_CARPETA = RAIZ / "src/zascarr/core/numeracion_carpeta.py"
+FUENTE_FORMAS = RAIZ / "src/zascarr/core/numeracion_formas.py"
 FUENTE_SOMBRA = RAIZ / "src/zascarr/core/numeracion_sombra.py"
 
 USA_12 = "Zorvak [ZVv2 #1-12 USA] (Editorial) [CRG]"
@@ -266,7 +267,7 @@ def test_resolucion_indeterminada_conserva_todas_las_alternativas(nombre):  # C7
 @pytest.mark.parametrize("nombre", CASOS)
 def test_resolucion_preferida_exige_regla_aprobada(nombre):  # C7b-22
     assert res(nombre).resolucion in ("unica", "indeterminada")
-    aprobadas = {f"RS-D{i}" for i in range(1, 6)}  # BL-INT7b-2, D-1 (2026-12-22); una más exige otra aprobación
+    aprobadas = {f"RS-D{i}" for i in range(1, 8)}  # BL-INT7b-2, D-1, y BL-INT7b-3, D-2 y D-3 (2026-12-23); una más exige otra aprobación
     assert {x.id for x in mod().CATALOGO if x.id.startswith("RS-D")} == aprobadas and not aprobadas & {z.regla for z in res(nombre).razones}
 
 

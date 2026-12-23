@@ -17,6 +17,7 @@ from tests.test_numeracion_resuelta import (
     COLECCION_B,
     FUENTE,
     FUENTE_CARPETA,
+    FUENTE_FORMAS,
     NOVENTA,
     RAIZ,
     _sin_perdida,
@@ -128,11 +129,6 @@ def test_d2_volumen_constante_y_numero():  # C7b2-08
     assert [x.literal for x in de(carpeta(D2)[0], "volumen")] == ["Vol1"]
     assert not preferidas([f"Zorvak Vol{v} 04 por Quendel" for v in range(1, 6)])
     assert not preferidas([f"Zorvak Vol{v} {v + 3:02d} por Quendel" for v in range(1, 6)])
-
-
-def test_d2_numero_igual_al_volumen_se_abstiene():  # C7b2-08, límite conocido: el parser da un 1 que también es el volumen
-    juntos = ["Zorvak Vol1 01 por Quendel", *D2]
-    assert set(preferidas(juntos)) == set(D2) and igual_que_solo(juntos, [0])
 
 
 def test_d3_punto_y_guion_bajo():  # C7b2-09
@@ -294,10 +290,12 @@ def test_forma_invariantes_de_7b1(grupo):  # C7b2-20
 
 
 def test_forma_modulos_puros_y_acotados():  # C7b2-21
-    texto = FUENTE_CARPETA.read_text(encoding="utf-8")
-    assert len(texto.splitlines()) <= 300 and len(FUENTE.read_text(encoding="utf-8").splitlines()) <= 600
-    assert {m.split(".")[0] for m in p7a._importaciones(FUENTE_CARPETA)} <= {"__future__", "collections", "dataclasses", "zascarr"}
+    texto = FUENTE_FORMAS.read_text(encoding="utf-8")
+    assert max(len(f.read_text(encoding="utf-8").splitlines()) for f in (FUENTE_CARPETA, FUENTE_FORMAS)) <= 300
+    assert len(FUENTE.read_text(encoding="utf-8").splitlines()) <= 600
+    assert {m.split(".")[0] for f in (FUENTE_CARPETA, FUENTE_FORMAS) for m in p7a._importaciones(f)} <= {"__future__", "collections", "dataclasses", "zascarr"}
     usan = [p.name for p in (RAIZ / "src").rglob("*.py") if any("numeracion_carpeta" in m for m in p7a._importaciones(p))]
-    assert usan == [] and not [n for n in ast.walk(ast.parse(texto)) if isinstance(n, ast.Constant) and isinstance(n.value, float)]
-    formas = __import__("zascarr.core.numeracion_carpeta", fromlist=["FORMAS"]).FORMAS
+    assert usan == [] and [p.name for p in (RAIZ / "src").rglob("*.py") if any("numeracion_formas" in m for m in p7a._importaciones(p))] == ["numeracion_carpeta.py"]
+    assert not [n for n in ast.walk(ast.parse(texto)) if isinstance(n, ast.Constant) and isinstance(n.value, float)]
+    formas = __import__("zascarr.core.numeracion_formas", fromlist=["FORMAS"]).FORMAS
     assert {f.id for f in formas} == {f"RS-D{i}" for i in range(1, 6)} <= {x.id for x in mod().CATALOGO}

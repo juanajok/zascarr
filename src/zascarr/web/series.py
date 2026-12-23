@@ -77,6 +77,7 @@ from zascarr.services.consolidacion.consulta_issue import (
 )
 from zascarr.services.consolidacion.recolector import Recolector
 from zascarr.services.conversion import ConversionDeArchivo
+from zascarr.services.descarga_dispositivo import explicar_aviso_de_http
 from zascarr.services.discrepancias import (
     clave_valida,
     mantener_lo_mio,
@@ -815,6 +816,7 @@ async def detalle(series_id: UUID, request: Request, volver: str = Query(default
         **_contexto_obra_unica(series, estado_coleccion),
         # BL-R1b: los archivos de cada número (consulta fija, no una por archivo).
         "archivos_por_numero": archivos_de_serie, "ver_archivos": archivos == "1",
+        "hay_descargables": hay_algo_que_descargar(archivos_de_serie),
         "otras_publicaciones": _otras_publicaciones(
             archivos_de_serie, poseidos, FORMATOS_LEGIBLES),
         "formatos_legibles": FORMATOS_LEGIBLES,
@@ -1904,6 +1906,11 @@ async def elegir_archivo_lectura(series_id: UUID, issue_id: UUID, request: Reque
     return RedirectResponse(destino, status_code=303)
 
 
+def hay_algo_que_descargar(numeros: list) -> bool:
+    """¿Hay algún archivo disponible para «Descargar la serie al dispositivo»? (BL-LEC13)"""
+    return any(not a.falta_en_disco for n in numeros for a in n.archivos)
+
+
 def destino_de_volver_numero(volver: str, series_id: UUID) -> str:
     """Destino de vuelta de la ficha de número, validado o la ficha de la serie."""
     return volver_segura(volver, series_id) or f"/ui/series/{series_id}"
@@ -1966,6 +1973,7 @@ async def detalle_numero(series_id: UUID, issue_id: UUID, request: Request,
         "preferido_id": preferido_id,
         "preferido_invalido": preferido_invalido,
         "lector_pagina": lector_pagina,
+        "explicar_http": explicar_aviso_de_http(request.url.hostname, get_settings().base_url),
         "estados_lectura": ((ReadingStatus.UNREAD, "Sin leer"),
                             (ReadingStatus.READING, "Leyendo"),
                             (ReadingStatus.COMPLETED, "Leído")),

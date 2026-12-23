@@ -1,4 +1,12 @@
-{{ ui.chip(row.aspecto, row.estado) }}
+{% if row.causa_plegable %}
+  {#- BL-UX24: una sola etiqueta, la de la causa; el motivo y qué hacer, en su desplegable. -#}
+  <details class="wishlist-detalle" data-causa="{{ row.causa.tipo }}"{% if row.causa_abierta %} open{% endif %}>
+    <summary>{{ ui.chip(row.causa.aspecto, row.causa.etiqueta) }}<span class="sr"> — detalles de {{ row.referencia }}</span></summary>
+    <p class="wishlist-motivo">{{ row.motivo }}</p>
+    <p class="wishlist-accion">{{ row.causa.accion }}{% if row.causa.destino %} <a href="{{ row.causa.destino }}">{{ row.causa.enlace }}</a>{% endif %}</p>
+  </details>
+  {% else %}
+  {{ ui.chip(row.aspecto, row.estado) }}
   {% if row.motivo %}
   <span class="wishlist-motivo" title="{{ row.motivo }}">{{ row.motivo }}</span>
   {% endif %}
@@ -8,6 +16,7 @@
     {{ ui.chip(row.causa.aspecto, row.causa.etiqueta) }}
     <span class="wishlist-accion">{{ row.causa.accion }}{% if row.causa.destino %} <a href="{{ row.causa.destino }}">{{ row.causa.enlace }}</a>{% endif %}</span>
   </span>
+  {% endif %}
   {% endif %}
   {% if row.puede_reintentar %}
   <button type="button" class="btn-reintentar"

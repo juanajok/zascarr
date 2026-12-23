@@ -210,3 +210,21 @@ def test_descarga_no_modifica_nada(tmp_path):
     db.flush.assert_not_awaited()
     db.commit.assert_not_awaited()
     assert [p.name for p in tmp_path.iterdir()] == ["Thorgal 03.cbz"]
+
+
+@pytest.mark.parametrize(("host", "base_url", "se_explica"), [
+    ("192.168.1.10", "", True),
+    ("tebeos.local", None, True),
+    ("192.168.1.10", "http://192.168.1.10:8000", True),
+    ("192.168.1.10", "https://tebeos.example.org", False),
+    ("192.168.1.10", "  HTTPS://tebeos.example.org", False),
+    ("localhost", "", False),
+    ("LOCALHOST", "", False),
+    ("127.0.0.1", "", False),
+    ("::1", "", False),
+    (None, "", True),
+])
+def test_cuando_se_explica_el_aviso_de_http(host, base_url, se_explica):
+    from zascarr.services.descarga_dispositivo import explicar_aviso_de_http
+
+    assert explicar_aviso_de_http(host, base_url) is se_explica

@@ -588,6 +588,7 @@ def create_app() -> FastAPI:
     from zascarr.web.datos import router as datos_ui_router
     from zascarr.web.decisiones_reutilizables import router as decisiones_router
     from zascarr.web.descarga_dispositivo import router as descarga_dispositivo_router
+    from zascarr.web.descarga_serie import router as descarga_serie_router
     from zascarr.web.desvinculacion import router as desvinculacion_ui_router
     from zascarr.web.desvinculacion_lote import router as desvinculacion_lote_ui_router
     from zascarr.web.discovery import router as discovery_router
@@ -669,6 +670,7 @@ def create_app() -> FastAPI:
     app.include_router(library_router)
     app.include_router(lector_router)
     app.include_router(descarga_dispositivo_router)
+    app.include_router(descarga_serie_router)
     app.include_router(mejoras_ui_router)
     app.include_router(arcos_ui_router)
     app.include_router(novedades_ui_router)
