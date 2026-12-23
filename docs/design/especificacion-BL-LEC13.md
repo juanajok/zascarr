@@ -1,6 +1,6 @@
 # Especificación — BL-LEC13: descargar una serie entera al dispositivo
 
-> **Estado: PROPUESTA, pendiente de que el PO apruebe D1–D6.** Sin código.
+> **Estado: APROBADA por el PO el 2026-12-23** (D1–D6, con la recomendación).
 > **Base contrastada:** `origin/main` = `bc72a1c1` (2026-12-23).
 > **Origen:** D4 de [BL-LEC11](especificacion-BL-LEC11.md) dejó fuera la serie entera hasta ver si bajar los números uno a
 > uno se quedaba corto. El PO la echa en falta (2026-12-23).
@@ -134,7 +134,7 @@ El límite de 1 GiB cuenta los tamaños de los archivos.
 - Una descarga larga en curso agrava juanajok/zascarr#1589 (apagado ordenado). Conviene resolverlo antes de desplegar.
 - SecOps dictamina el SHA final.
 
-## 7. Decisiones para el PO
+## 7. Decisiones del PO (aprobadas con la recomendación)
 
 - **D1 — Cómo se baja.** Un ZIP por parte. *Recomendado:* un toque en vez de decenas. A cambio hay que descomprimirlo en
   el dispositivo. La alternativa es una lista de enlaces sueltos: no hay que descomprimir y se reanuda, pero son hasta
