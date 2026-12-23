@@ -73,7 +73,7 @@ Un solo paso: si faltan las dos, se nombra la que afecta a más series; en empat
 
 ## R3. Textos
 
-- Título (`h3.titulo-frase`): «Faltan sinopsis en tu tebeoteca»
+- Título (`h2.titulo-frase`): «Faltan sinopsis en tu tebeoteca»
 - Cifra: «52 de tus 287 series tienen sinopsis.» Con una: «1 de tus 287 series tiene sinopsis.» Con ninguna:
   «Ninguna de tus 287 series tiene sinopsis.» Con una sola serie en total: «Tu serie no tiene sinopsis.»
 - Paso y botón, según el caso:
@@ -94,7 +94,9 @@ del ejemplo que no son 52 y 287 son inventadas.
 
 ## R4. Dónde y cómo
 
-Dentro de `section.inicio-cifras`, después de las cuatro cifras. El HTML sigue el orden de lectura: primero la tarea que
+En una franja propia a todo el ancho (`section.aviso-metadatos.inicio-ancha`), justo después de las cifras.
+**Corregido el 2026-12-23 al verlo en el navegador:** la primera versión iba dentro de `section.inicio-cifras` y a
+1 280 px estiraba esa columna y, con ella, la losa de la tarea, hasta 1 034 px casi vacíos. El HTML sigue el orden de lectura: primero la tarea que
 toca, luego las cifras y después el aviso. Es `ui.aviso("info", viva=false)`: neutro, sin `role="status"` ni
 `role="alert"`, porque no es un cambio que anunciar. El botón es `.btn.sm`, **nunca** `.primary` (el principal es el de
 los pasos), y mide al menos 44 px de alto en pantalla estrecha o táctil. No cuenta como paso ni cambia «N de M hechos».
@@ -123,7 +125,7 @@ En `tests/test_aviso_metadatos_ux23.py`; las marcadas «Postgres», en `tests/te
 | R2: se nombra la fuente de más series; empate, Comic Vine | `test_ux23_un_solo_paso_el_que_mas_ayuda` |
 | R3: los tres casos, con su enlace y la garantía | `test_ux23_textos_y_destinos` |
 | R3: singular, ninguna y una sola serie | `test_ux23_singular_y_ninguna` |
-| R4: dentro de las cifras, sin región viva ni botón principal | `test_ux23_aviso_neutro_y_sin_boton_principal` |
+| R4: franja propia tras las cifras, sin región viva ni botón principal | `test_ux23_aviso_neutro_y_sin_boton_principal` |
 | R5: la consulta falla y el Inicio se pinta | `test_ux23_un_fallo_no_rompe_el_inicio` |
 | R6: sin «0% leído» con 0 terminados; con alguno, sí el porcentaje | `test_ux23_en_curso_sin_cero_por_ciento` |
 

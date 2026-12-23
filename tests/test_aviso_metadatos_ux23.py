@@ -34,10 +34,10 @@ def _paso(total=287, con=52, comic_vine=190, anilist=0, **ajustes):
 
 
 def _bloque(paso) -> str:
-    """HTML de la sección de cifras del Inicio con ese aviso."""
+    """HTML del Inicio desde las cifras hasta «Últimas actualizaciones», con ese aviso."""
     html = pagina(replace(vista(registrados=10, series=287), metadatos=paso))
     inicio_seccion = html.index('<section class="inicio-cifras"')
-    return html[inicio_seccion:html.index("</section>", inicio_seccion)]
+    return html[inicio_seccion:html.index("latest-updates", inicio_seccion)]
 
 
 @pytest.mark.parametrize(("total", "con", "sale"), [
@@ -102,7 +102,11 @@ def test_ux23_singular_y_ninguna(total, con, frase):
 def test_ux23_aviso_neutro_y_sin_boton_principal():
     bloque = _bloque(_paso())
     assert bloque.index("metrics-grid") < bloque.index("Faltan sinopsis")
-    aviso = bloque[bloque.index('<div class="aviso info"'):]
+    # Fuera de la columna de cifras: dentro, estiraba la losa de la tarea en escritorio.
+    franja = bloque.index('<section class="aviso-metadatos inicio-ancha"')
+    assert bloque.index("</section>") < franja
+    aviso = bloque[bloque.index('<div class="aviso info"', franja):]
+    aviso = aviso[:aviso.index("</section>")]
     assert "role=" not in aviso and "aria-live" not in aviso
     assert "primary" not in aviso and 'class="btn sm"' in aviso
     assert "Faltan sinopsis" not in _bloque(None)
