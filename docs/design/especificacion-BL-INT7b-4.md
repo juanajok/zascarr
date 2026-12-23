@@ -12,9 +12,9 @@ En «Por revisar», algunos nombres llevan un número claro que ZascArr no lee, 
 
 | Nombre | Hoy | Debería |
 |---|---|---|
-| `Zorvak #04 de 6.cbr` | sin número | 04 |
+| `Zorvak #04 de 6.cbr` | sin número | 4 |
 | `Zorvak - Integral 1 de 2.cbr` | sin número | 1 |
-| `Autor - Zorvak - 03 - Quendel - 2021.cbr` | 2021 | 03 |
+| `Autor - Zorvak - 03 - Quendel - 2021.cbr` | 2021 | 3 |
 
 El tercer caso es el más dañino: el asistente propone vincular varios archivos distintos al «número 2021».
 
@@ -43,7 +43,7 @@ Una función pura, `numero_para_revisar(nombre, parsed)`, en `core/numero_para_r
 |---|---|---|
 | **N1** | La lectura actual da un número sin forma de año (19xx o 20xx) | el actual; **no se llama al módulo** |
 | **N1b** (E3) | Tiene forma de año, pero lleva delante un marcador editorial: `#`, `nº`, `n.`, `no.`, `num` (con o sin tilde y punto), `número`, `issue`, `tomo` o `T` | el actual; no se llama al módulo |
-| **N2** | No hay número, o tiene forma de año sin marcador, y el módulo da `unica` | el del módulo, con su literal (`04`, no `4`); `recuperado` |
+| **N2** | No hay número, o tiene forma de año sin marcador, y el módulo da `unica` | el del módulo, sin ceros a la izquierda (`04` → `4`), como la lectura actual; `recuperado` |
 | **N3** | Lo mismo, pero el módulo da `preferida` o `indeterminada` | el actual, o ninguno si no lo había |
 | **N4** | Anual, especial o pack | el actual; no se llama al módulo |
 | **N5** | El módulo falla | el actual; se registra solo el tipo de error, sin el nombre |
@@ -51,10 +51,13 @@ Una función pura, `numero_para_revisar(nombre, parsed)`, en `core/numero_para_r
 N1 y N1b limitan las llamadas a 550 de 6.182 archivos (370 pendientes) sin perder ninguno de los 16 cambios. De esos 550, 27 tienen forma de año y
 ninguno lleva marcador: N1b no cambia nada en esta biblioteca, protege otras.
 
+> **Cambio al implementar (2026-12-24, a revisar por el PO):** el contrato aprobado decía «con su literal (`04`, no `4`)». Era un error: la lectura actual
+> quita los ceros, y un `04` no encontraría el número `4` ya existente y propondría crearlo otra vez.
+
 El **formato** (recopilatorio, tomo, grapa) sigue saliendo de la lectura actual. Un integral con número recuperado conserva su formato y nunca puede
 vincularse a una grapa con el mismo número.
 
-**Dónde se usa:** la tarjeta y las listas de sueltos e ignorados (`web/pendientes.py`), la sugerencia por carpeta (`services/sugerencia_carpeta.py`) y el
+**Dónde se usa:** la tarjeta y la lista de sueltos (`web/pendientes.py`; la de ignorados no enseña número), la sugerencia por carpeta (`services/sugerencia_carpeta.py`) y el
 asistente (`services/vinculacion_previa.py`).
 
 ### 3.1 Un número recuperado no decide nada (E1)
@@ -144,7 +147,7 @@ Se aplica lo ya leído en `especificacion-BL-INT7b.md` §1 y `especificacion-BL-
 |---|---|---|
 | P1 | `test_numero_actual_no_llama_al_modulo` | N1 |
 | P2 | `test_sin_numero_usa_la_lectura_unica` | N2 (`Zorvak #04 de 6`) |
-| P3 | `test_anio_como_numero_se_corrige_con_lectura_unica` | N2 (el 2021 pasa a 03) |
+| P3 | `test_anio_como_numero_se_corrige_con_lectura_unica` | N2 (el 2021 pasa a 3) |
 | P4 | `test_indeterminada_o_preferida_conserva_lo_actual` | N3 |
 | P5 | `test_anual_especial_y_pack_no_cambian` | N4 |
 | P6 | `test_fallo_del_modulo_conserva_lo_actual_y_no_registra_el_nombre` | N5 |
