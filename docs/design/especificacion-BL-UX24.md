@@ -1,6 +1,6 @@
 # Especificación BL-UX24: Deseados, la acción primero (H6)
 
-**Estado:** pendiente de aprobación del PO. Origen: hallazgo H6 de la
+**Estado:** aprobada por el PO el 2026-12-23, con A1 (texto legal incluido), B1 y C1. Origen: hallazgo H6 de la
 [revisión UX](revision-ux-coleccionista-2026-12-17.md), lote 16, decisión D10 (aceptada el 2026-12-17): «una línea con
 enlace; el texto completo queda en "Aviso legal"». D10 exige además el **visto bueno del texto** (decisión A).
 
