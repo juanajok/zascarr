@@ -1,7 +1,7 @@
 # Especificación BL-INT7b-2 — Recuperar números que 7a descartó por su forma, con respaldo de la carpeta
 
-> **Estado: decisiones D-1…D-6 aprobadas por el PO (2026-12-22, §9). Implementación experimental autorizada ese mismo día:** no se fusiona
-> hasta la validación de D-5. Sin matcher, importador, E4, escrituras ni despliegue.
+> **Estado: decisiones D-1…D-6 aprobadas por el PO (2026-12-22, §9). Implementación experimental autorizada ese mismo día.**
+> D-5 cambió el 2026-12-23 (§9.1): **la validación humana es una deuda que bloquea conectar el módulo**. Sin matcher, importador, E4, escrituras ni despliegue.
 > **Depende de** BL-INT7b-1 ([PR 1575](https://github.com/juanajok/zascarr/pull/1575), fusionada en `655dd7ee`): las cifras son de `3105f597`.
 > **Relacionada:** [`especificacion-BL-INT7b.md`](especificacion-BL-INT7b.md) (vocabulario, invariantes y `RS-*`),
 > [`benchmark-INT7b-fase2-semantica.md`](benchmark-INT7b-fase2-semantica.md), [`benchmark-parsers-nombres-BL-INT7.md`](benchmark-parsers-nombres-BL-INT7.md).
@@ -179,7 +179,7 @@ biblioteca. X3 no se afloja con tres casos vistos; se revisará con archivos nue
 ### 6.2 Adjudicación técnica de archivos no vistos (2026-12-23)
 
 Codex dictaminó los 28 archivos de D-5 sin ver la clave, solo con el nombre y la carpeta. **No es la validación humana de D-5, que sigue
-pendiente.**
+pendiente (§9.1).**
 
 | | Coinciden | Discrepan |
 |---|---:|---:|
@@ -261,8 +261,19 @@ autorizan la implementación ni la conexión con matcher, importador o E4, y PM-
 | D-2 | ¿Los hermanos de clase A cuentan para la serie? Sin ellos se pierden 8 archivos, uno de la muestra (42 de 68) | sí: son nombres distintos, luego evidencia distinta |
 | D-3 | Añadir la familia `T` + cifra, que no estaba en el encargo | sí, con función `tomo` |
 | D-4 | Aceptar palabras detrás de la cifra (`Zorvak _65 Quendel`). Sin ellas se pierden 17 archivos, 3 de la muestra (40 de 68) | sí: la ranura la acredita el grupo, no lo que sigue |
-| D-5 | Validación humana ciega antes de fusionar la implementación: hay 122 archivos sin dictamen en 13 grupos; con 3 por grupo como máximo salen 28 | sí; es lo único que mide aciertos |
+| D-5 | Validación humana ciega antes de fusionar la implementación: hay 122 archivos sin dictamen en 13 grupos; con 3 por grupo como máximo salen 28 | sí; es lo único que mide aciertos. **Cambiada el 2026-12-23: §9.1** |
 | D-6 | Separar antes la resolución por carpeta (§7) | sí, como primer commit de la implementación |
+
+### 9.1 Cambio de D-5 (2026-12-23)
+
+**Decisión del PO:** acepta una revisión simulada para fusionar el módulo experimental, en lugar de la validación humana que pedía D-5.
+
+- **Qué se hizo:** la hoja de los 28 archivos se rellenó simulando el criterio de un coleccionista. Coincide con la herramienta en 28 números
+  y, antes de P-6, en 25 funciones.
+- **Qué no es:** una segunda opinión. Repite la adjudicación de §6.2 en números, funciones y notas, así que las dos cuentan como **una sola
+  evidencia**. Ninguna persona ha dictaminado estos archivos.
+- **Deuda, obligatoria antes de conectar el módulo** al matcher, al importador, a E4 o a cualquier pantalla: validación humana de los 28
+  archivos. Los tres casos de menor confianza (`RS-D3`) necesitan el tebeo impreso o un catálogo.
 
 ## 10. Fuera de alcance y riesgos
 
