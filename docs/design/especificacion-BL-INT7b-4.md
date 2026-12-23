@@ -68,11 +68,26 @@ asistente (`services/vinculacion_previa.py`).
 |---|---|
 | Se muestra y se puede corregir | En la tarjeta y en el asistente, con el texto «Leído del nombre: compruébalo» |
 | No se preselecciona | Ni en `propuesta_inicial()` ni al firmar la propuesta automática |
-| No abre «crear y vincular» | `numero_acreditado_de_un_archivo` sigue mirando solo la lectura actual |
+| No abre «crear y vincular» | Ver §3.1 bis (E5) |
 | La corrección manual prevalece | Lo que escribe la persona pasa a `persona`, también si deja el campo vacío |
 
 «Marcar todos» sí los incluye, porque es una acción expresa de la persona (D-5), y respeta los conflictos y duplicados de siempre. El aviso sigue visible,
 también en el resumen, hasta que la persona cambia el número. Volver del resumen conserva la procedencia.
+
+### 3.1 bis Los atajos del alta (E5, PO, 2026-12-24)
+
+**Defecto encontrado en la revisión del PO:** `numero_acreditado_de_un_archivo` miraba solo la lectura actual. Con un año como número, la daba por buena y
+«Crear y vincular» ofrecía el 2021, mientras el asistente enseñaba el 3. Y sin número en la lectura actual, el alta ofrecía vincularlo como tomo sin número.
+
+| Regla | Contrato |
+|---|---|
+| **E5-1** | Un archivo con número recuperado no está acreditado, tampoco si sustituye a un año: la vista previa del alta no ofrece «Crear la serie y vincular el archivo» |
+| **E5-2** | Tampoco se ofrece como obra entera ni como tomo suelto sin número, ni en la vista previa, ni tras crear la serie, ni al volver a ella |
+| **E5-3** | Tras crear o elegir la serie, se ofrece «Revisar el vínculo de este archivo», que abre el asistente con el número recuperado, su aviso y **sin marcar** |
+| **E5-4** | El servidor lo comprueba también: una página abierta antes o una petición directa a «crear y vincular» o a «sin número» se rechaza **sin crear ni vincular nada** |
+
+Mensaje de E5-4 en «crear y vincular»: «Hay que comprobar el número de este archivo: repite la vista previa, crea la serie y revisa después el vínculo. No se ha
+creado ni vinculado nada.»
 
 ### 3.2 La serie sugerida no cambia (E2)
 
@@ -166,6 +181,10 @@ Se aplica lo ya leído en `especificacion-BL-INT7b.md` §1 y `especificacion-BL-
 | P19 | `test_matcher_e_importador_no_importan_la_lectura_nueva` | §4 |
 | P20 | `test_volver_del_resumen_conserva_la_procedencia` | D-5 |
 | P21 | `test_la_cache_solo_guarda_el_resultado_del_resolutor` | E4 |
+| P22 | `test_vista_previa_no_ofrece_ningun_atajo` | E5-1 y E5-2; con año y sin número |
+| P23 | `test_tras_crear_la_serie_se_pasa_por_la_revision` | E5-2 y E5-3; recorrido entero, también al volver al resultado |
+| P24 | `test_crear_y_vincular_directo_se_rechaza_sin_crear_nada` | E5-4, con y sin `que` |
+| P25 | `test_sin_numero_directo_se_rechaza` | E5-4 |
 
 Antes de fusionar se repite la medición: deben cambiar exactamente los 16 archivos de §2 y ninguno más.
 
@@ -175,8 +194,6 @@ Antes de fusionar se repite la medición: deben cambiar exactamente los 16 archi
 - **Una serie mal leída sigue mal leída:** en el tercer ejemplo de §1 mejora el número, pero el título detectado sigue siendo el del autor.
 - **Un número que de verdad es un año, sin marcador** (`Zorvak 2021 - 02 de 04`), sí puede cambiar. Se ve en pantalla con su aviso y se puede corregir.
 - **La hoja de 15 no es una muestra independiente:** son los propios archivos que cambian. Sirve para comprobarlos, no para estimar el acierto general.
-- **Queda un atajo que sigue mirando solo la lectura actual:** al crear una serie desde un archivo «sin número», ZascArr ofrece vincularlo como tomo sin número
-  (BL-UX8). Con un número recuperado, la tarjeta dice «#4» y ese atajo sigue saliendo. No se ha tocado: está fuera de este contrato.
 - **Volver atrás** es retirar las llamadas a una función: no se guarda nada.
 
 ## 9. Después de esta historia
