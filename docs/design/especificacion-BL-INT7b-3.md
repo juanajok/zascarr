@@ -1,6 +1,6 @@
 # Especificación BL-INT7b-3 — Las 24 alternativas de la muestra: qué se puede elegir y qué no
 
-> **Estado: APROBADA por el PO (2026-12-23), sobre `7b29abc5`**, con D-1…D-7 y las enmiendas E1, E2 y E3. Autorizados las pruebas en rojo, la
+> **Estado: APROBADA por el PO (2026-12-23), sobre `7b29abc5`**, con D-1…D-8 y las enmiendas E1, E2 y E3. Autorizados las pruebas en rojo, la
 > implementación mínima, el refactor y la medición local sobre los 6.182 nombres guardados. **Implementada y medida (§10); pendiente de revisión.** **Sin tocar la Pi, sin conectar el módulo y sin fusionar
 > hasta que el PO revise los resultados.**
 > **Depende de** BL-INT7b-2 (PR 1579) y BL-INT7a.3 (PR 1586), ya fusionadas. Cifras medidas sobre `8386db3a`.
@@ -87,6 +87,8 @@ solo cuentan como **independientes** si están en carpetas distintas.
 | A1 | mismo título y volumen, y N forma serie correlativa | es una serie, no nombres sueltos |
 | A2 | el volumen está escrito | acota la regla a la única forma vista |
 | A3 | falta **más de un tercio** de los números entre el menor y el mayor | en una lista de lectura las posiciones suelen ir seguidas; un hueco suelto puede ser un archivo perdido |
+
+  A3 se exige también a todos los prefijos enteros del título juntos, sea cual sea su volumen (D-8, §10.2).
 
 - **En contra, basta una:**
 
@@ -219,6 +221,7 @@ busca, y saber que `Tavira` es una serie y no un arco exige un catálogo. **Las 
 | C7b3-19 | `test_d6_coleccion_con_decimales_legitimos` | `1`, `1.5`, `2`, `2.5`…: los decimales, `indeterminada` y `candidato` sin atribuir; no cuentan para la serie ni para los huecos |
 | C7b3-20 | `test_d6_completar_la_coleccion_retira_la_preferencia` | límite conocido: vuelve a `indeterminada` y el número sigue entre las alternativas |
 | C7b3-21 | `test_sombra_cuenta_grupos_y_no_solo_archivos` | archivos, grupos independientes, con dictamen y con contradicciones; dos grupos de una carpeta cuentan como uno independiente; sin nombres en la salida |
+| C7b3-22 | `test_d6_dos_volumenes_con_un_orden_comun` | D-8: una lista repartida entre volúmenes, anuales o nombres sin volumen se abstiene; dos colecciones incompletas se eligen |
 
 **Aceptación al medir, sobre los mismos 6.182 nombres:** 37 archivos por `RS-D6`, 12 por `RS-D7` y 1 por §3.3, o la diferencia explicada caso a
 caso; 51 de 68 en la muestra y 0 discrepantes; ninguno de los 29 sin dictamen recibe número; ninguna selección anterior cambia. El informe da la tabla de §1.1 para **todas** las reglas de
@@ -235,7 +238,7 @@ carpeta, también las de 7b-1 y 7b-2.
 | D-5 | Mantener la abstención en C, D y G, y en el anual con otra cifra | **aprobada** |
 | D-6 | Ampliar la validación de 28 a 38 archivos | **aprobada**, separando la validación técnica de la humana (§8.1) |
 | D-7 | A3: exigir más de un tercio de huecos, en lugar de «falta algún número» | **aprobada**: estrictamente más de un tercio, `3 * huecos > amplitud` con enteros y contando valores distintos |
-| D-8 | H-12: exigir los huecos también con todos los volúmenes del título juntos (§10.2) | **pendiente**. Recomendación: sí; solo puede quitar elecciones |
+| D-8 | H-12: exigir los huecos también con todos los volúmenes del título juntos (§10.2) | **aprobada** |
 
 ### 8.1 Validación de los 38 archivos (enmienda E3)
 
@@ -297,13 +300,14 @@ En local, sin tocar la Pi, sin escrituras y sin abrir archivos. «Antes» es el 
 «Dictamen» incluye los técnicos. `RS-TIT1` y `RS-COL1` no anotan contradicciones por archivo: su 0 no dice que no las haya. **Seis de las nueve reglas
 se apoyan en una sola carpeta**, y `RS-D2` no tiene ningún dictamen: la debilidad de `RS-D6` no es solo suya.
 
-### 10.2 Hallazgo H-12: dos volúmenes con un orden común (sin resolver)
+### 10.2 Hallazgo H-12: dos volúmenes con un orden común (corregido con D-8)
 
-Z1 compara títulos, no volúmenes. Si una lista de lectura del 1 al 12 intercala `Zorvak Vol 01` y `Zorvak Vol 02`, cada volumen ve como huecos las
-posiciones del otro y `RS-D6` **elige mal**. No ocurre en la biblioteca. Queda fijado como límite conocido en `test_d6_dos_volumenes_con_un_orden_comun`.
+Z1 compara títulos, no volúmenes. Si una lista de lectura del 1 al 12 intercala `Zorvak Vol 01` y `Zorvak Vol 02`, cada volumen veía como huecos las
+posiciones del otro y `RS-D6` elegía mal.
 
-**Corrección propuesta (D-8, pendiente del PO):** exigir A3 **también** con los prefijos de **todos** los volúmenes del mismo título juntos, además de con los del
-volumen. En el ejemplo no faltaría ninguno y la regla se abstendría. Al ser una condición más, solo puede quitar elecciones. El grupo real no cambiaría: en su carpeta solo hay un archivo de otro volumen con prefijo.
+**Corrección (D-8, aprobada por el PO el 2026-12-23):** A3 se exige **también** a todos los prefijos enteros del mismo título juntos, además de a los del
+volumen. Cuentan todos los volúmenes, los anuales y los nombres sin volumen, porque también ocupan una posición; los decimales, no (E1). En el ejemplo
+no falta ninguno y la regla se abstiene. Al ser una condición más, solo puede quitar elecciones. Prueba: C7b3-22.
 
 ### 10.3 Precisiones de la implementación
 
