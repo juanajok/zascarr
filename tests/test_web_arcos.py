@@ -728,3 +728,68 @@ def test_uxa17_con_resultados_no_aparece_ningun_aviso_de_fallo():
     from zascarr.services.fandom import FandomSearchPage
     html = _buscar(buscar=AsyncMock(return_value=[FandomSearchPage("Batman: Year One", "x")]))
     assert "Batman: Year One" in html and "no ha respondido" not in html
+
+
+# ── BL-SAGA1: leer la saga desde su ficha ────────────────────────────────────────────────────
+
+def _ficha(detalle):
+    c = _cliente()
+    try:
+        with patch("zascarr.web.arcos.detalle_arco", AsyncMock(return_value=detalle)):
+            return c.get(f"/ui/arcos/{uuid4()}").text
+    finally:
+        _cerrar()
+
+
+def _saga(tipo=None, **destino):
+    from zascarr.services.arcos import DestinoDeSaga
+
+    filas = [
+        FilaArco(1, "i1", "s1", "Batman", "1", None, None, True, True, archivo_id="f1"),
+        FilaArco(2, "i2", "s1", "Batman", "2", None, None, True, archivo_id="t1", en_tomo=True),
+        FilaArco(3, "i3", "s1", "Batman", "3", None, None, True),
+        FilaArco(4, "i4", "s2", "Nightwing", "4", None, None, False),
+    ]
+    valores = {"issue_id": "i2", "archivo_id": "t1", "nombre": "Batman #2", **destino}
+    return DetalleArco("a1", "Crisis", None, True, filas, 2,
+                       destino=DestinoDeSaga(tipo, **valores) if tipo else None)
+
+
+def test_ficha_de_saga_empezar_continuar_y_releer():
+    """CA-16: texto exacto por situación y un solo botón principal."""
+    for tipo, extra, boton, detalle in (
+        ("empezar", {}, "Empezar la saga", "Batman #2"),
+        ("continuar", {}, "Continuar la saga", "Batman #2"),
+        ("continuar", {"pagina": 7}, "Continuar la saga", "Batman #2, página 7"),
+        ("continuar", {"pagina": 7, "en_tomo": True}, "Continuar la saga",
+         "Batman #2, en un tomo, página 7"),
+        ("releer", {}, "Leer la saga de nuevo", "Batman #2"),
+    ):
+        html = _ficha(_saga(tipo, **extra))
+        assert (f'<a class="btn primary" href="/ui/leer/t1?saga=a1&amp;en=i2">{boton}</a>') in html
+        assert f'<span class="arco-destino">{detalle}</span>' in html
+        assert 'class="btn" type="submit">Pedir los números que faltan' in html
+        assert html.count("btn primary") == 1
+    html = _ficha(_saga())
+    assert 'class="btn primary" type="submit">Pedir los números que faltan' in html
+    assert "la saga de nuevo" not in html and "Empezar la saga" not in html
+
+
+def test_ficha_de_saga_avisa_de_lo_que_va_antes():
+    """CA-17."""
+    assert "Antes va 1 número que no puedes leer aquí." in _ficha(_saga("continuar", previos=1))
+    assert "Antes van 3 números que no puedes leer aquí." in _ficha(_saga("continuar", previos=3))
+    assert "que no puedes leer aquí" not in _ficha(_saga("continuar"))
+
+
+def test_filas_de_saga_dicen_como_se_lee_cada_numero():
+    """§2.3: distintivo, «Leer» con contexto y «Sin archivo para leer»."""
+    html = _ficha(_saga("continuar"))
+    filas = html.split('<ol class="arco-orden">')[1].split("</ol>")[0].split("<li>")[1:]
+    assert "En tu biblioteca" in filas[0] and "Leído" in filas[0]
+    assert ('class="btn sm" href="/ui/leer/f1?saga=a1&amp;en=i1">Leer'
+            '<span class="sr"> Batman #1</span></a>') in filas[0]
+    assert "En un tomo" in filas[1] and "En tu biblioteca" not in filas[1]
+    assert "En tu biblioteca" in filas[2] and "Sin archivo para leer" in filas[2]
+    assert "No disponible" in filas[3] and "/ui/leer/" not in filas[3]
+    assert "Sin archivo para leer" not in filas[3]
