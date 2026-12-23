@@ -1,8 +1,9 @@
 # Especificación BL-INT8 — Identificar serie, edición y número contra el catálogo, en modo sombra
 
-> **Estado: PROPUESTA, sin aprobar** (2026-12-24). No se programa nada hasta que el PO apruebe §9.
+> **Estado: iniciativa APROBADA con las enmiendas E1–E5** (PO, 2026-12-24, sobre `c5161293`). **Contrato definitivo pendiente de revisión**: no se programa
+> nada hasta que el PO lo revise y resuelva D-6 (§9). La ejecución en la Pi, el despliegue y cualquier integración necesitan autorización aparte.
 > **Benchmark:** [`benchmark-BL-INT8-identificacion-conjunta.md`](benchmark-BL-INT8-identificacion-conjunta.md).
-> **Depende de** BL-INT4 y BL-INT7b-1…3, fusionadas. No depende de la PR 1596.
+> **Depende de** BL-INT4 y BL-INT7b-1…3, fusionadas.
 > **Medido** en local sobre los 6.182 nombres guardados el 2026-12-21, con el código de `71ab00c6` para el resolutor. Sin tocar la Pi.
 > **Datos:** nombres sintéticos (`Zorvak`); de la biblioteca, solo recuentos.
 
@@ -13,23 +14,23 @@
 **Modo sombra:** se calcula la decisión nueva junto a la de hoy, se comparan y no se aplica ninguna. «Edición» es otra `Series` (ADR 0020), así que
 identificar serie y edición es elegir la `Series` correcta entre las que comparten título.
 
-## 2. Lo que ya se sabe: el techo
+## 2. Lo que ya se sabe: el techo de las lecturas nuevas
 
 Recuento local de los 1.414 pendientes, con el resolutor completo:
 
-| Situación | Pendientes |
-|---|---:|
-| El resolutor da el mismo número que hoy | 940 |
-| Da un número donde hoy no hay, o uno distinto | 18 |
-| No decide, pero ofrece algún número que hoy no se prueba | 109 |
-| No decide y no aporta ningún número nuevo | 347 |
+| Situación | Pendientes | Carpetas |
+|---|---:|---:|
+| Tienen algún número que hoy no se prueba, sin mirar por qué quedó sin atribuir (primera versión) | 127 | — |
+| **Tienen alguna lectura nueva admisible con E2** (§3.2) | **31** | **11** |
 
-- **Las lecturas nuevas del número afectan, como mucho, a 127 pendientes (9 %).** Es un techo: cada uno necesita además que la serie esté en el catálogo.
-- **La mayoría no depende del número.** En el embudo del 2026-12-02, 336 de 589 archivos sin vínculo no tenían ninguna serie candidata y 226 no tenían
-  título o número. Son dos fotos distintas y no se suman.
-- **Esta historia puede acabar en «no conectar».** Es un resultado válido: diría que el trabajo útil está en dar de alta series.
+- **E2 baja el techo de 127 a 31.** Casi todo lo que sale son cifras de las que 7b no sabe si son número o posición de lectura.
+- **Es un techo optimista:** falta que la serie esté en el catálogo. Incluye los 15 que BL-INT7b-4 ya recupera en «Por revisar».
+- **Consecuencia:** el umbral de §4 pide 30 pendientes en 10 carpetas, y como mucho puede haber 31 en 11. **Es muy improbable que C lo alcance** (D-6).
+- **Es el techo de las lecturas nuevas del número, no el de la identificación conjunta.** Mejorar el título, la edición o el catálogo queda fuera de esa cifra.
+- En el embudo del 2026-12-02, 336 de 589 archivos sin vínculo no tenían ninguna serie candidata. En la captura del 2026-12-21, 945 pendientes están en
+  115 carpetas con tres o más archivos del mismo título leído; no se sabe cuántas de esas series faltan en el catálogo.
 
-Por eso el informe dice, además de la mejora, **en qué paso se queda cada pendiente** (§3.4).
+Por eso la aportación principal es el **diagnóstico** (§3.4): en qué se queda cada pendiente.
 
 ## 3. Contrato
 
@@ -57,25 +58,40 @@ La comparación es una función pura en `core/identificacion_sombra.py`. La deci
 | **B. Número** | Lo mismo, con el número `principal` del resolutor cuando lo hay |
 | **C. Conjunta** | Prueba la lectura de hoy y cada lectura admisible contra el catálogo, y combina con §3.3 |
 
-Lecturas admisibles: `principal` y `alternativas` con función de número editorial, número propio, tomo o candidato. Nunca un volumen, un año, una parte, una
-posición ni un extremo de rango. Los valores repetidos se prueban una vez. **Máximo 4 lecturas por archivo**; si hay más, se cuenta como `demasiadas` y C se abstiene.
+**Lecturas admisibles (E2).** La consulta respeta el motivo por el que 7b dejó cada lectura sin atribuir:
 
-B y C cambian solo el número. Título, año, volumen, formato y las marcas de anual y especial son los de hoy, así que las guardas actuales (volumen, anual,
-especial, ediciones y colecciones) siguen valiendo para cada lectura.
+| Lectura de 7b | ¿Compite? | Condición |
+|---|---|---|
+| Número editorial | Sí | — |
+| Número propio de un anual o un especial | Sí | Solo como anual o especial, con las guardas de hoy. **Nunca** contra la serie madre |
+| Tomo («Tomo 3», «Tomo 3 de 5») | Sí | La publicación debe tener un formato recopilatorio (`trade_paperback`, `hardcover`, `omnibus`, `graphic_novel`, `album` o `manga_tankobon`) y ser la única que lo cumpla. **Nunca** una grapa |
+| Candidata con duda de **forma** (`RS-S3`, `RS-N4`, `RS-T2`: sufijo, decimal o punto) | Con reserva | Se consulta, pero su destino es como mucho `destino_unico_por_disponibilidad` |
+| Candidata con duda de **función** (`RS-F4`, `RS-ANIO-N`, `RS-F2e`, `RS-A1`, `RS-COL2`, `RS-SIN`) | **No** | Puede ser posición, año, parte u orden interno. Se cuenta por regla |
+| Extremo de rango, volumen, año, parte, posición, edición original, numeración alternativa o cifra descartada | **No** | — |
+
+- **La lectura de hoy pasa el mismo filtro.** Si 7b dice que es un extremo de rango o un año, no compite en C. Si A llegó a un destino con ella, C no lo
+  corrige: se cuenta en `a_con_lectura_no_admisible`.
+- Los valores repetidos se prueban una vez. **Máximo 4 lecturas por archivo**; con más, C se abstiene y se cuenta en `demasiadas`.
+- B y C cambian solo el número. Título, año, volumen y formato declarado son los de hoy, y las guardas actuales valen para cada lectura. Ninguna forma prueba
+  títulos alternativos; el diagnóstico cuenta cuántos podrían ayudar.
 
 ### 3.3 Cómo combina C
 
 Un **destino** es una publicación que existe: serie y número del catálogo.
 
-| Regla | Situación | Resultado |
+| Clase (E1) | Situación | Resultado de C |
 |---|---|---|
-| **C-1** | Todas las lecturas que llegan a un destino llegan al mismo | Ese destino |
-| **C-2** | Llegan a destinos distintos | `ambigua`; no elige, aunque uno sea el de hoy |
-| **C-3** | Ninguna llega a un destino | El resultado de A |
-| **C-4** | Alguna lectura falla por un error técnico | `error`; no se compara |
+| `destino_unanime` | **Todas** las lecturas admisibles llegan a la misma publicación | Ese destino |
+| `destino_unico_por_disponibilidad` | Solo una llega a una publicación, o la que llega es con reserva | Ese destino, **como propuesta experimental** |
+| `destinos_incompatibles` | Llegan a publicaciones distintas | Ninguno, aunque uno sea el de hoy |
+| `sin_destino` | Ninguna llega | El de A |
+| `error` | Alguna consulta falla por un error técnico | No se compara |
 
-- **El catálogo solo apoya.** Que un número no exista no descarta la lectura: puede faltar en el catálogo.
-- **Sin puntos ni pesos**, como en BL-INT7b. Con C-2, C puede perder un destino que A tenía: se cuenta como `pierde`, no se esconde.
+- **Existir en el catálogo no acredita la lectura.** Si el archivo admite el 3 y el 40 y solo está el 3, puede faltar justo el 40. Por eso las clases se miden
+  por separado y la segunda tiene validación propia (§4).
+- **`destino_unanime` se desglosa por número de lecturas.** Dos números distintos casi nunca llevan a la misma publicación, así que casi siempre será **una sola
+  lectura**, y eso no es una confirmación independiente.
+- **Sin puntos ni pesos**, como en BL-INT7b.
 
 ### 3.4 Qué se informa
 
@@ -88,9 +104,33 @@ Un **destino** es una publicación que existe: serie y número del catálogo.
 | `pierde` | A tenía destino y ahora no |
 | `otra_serie` / `otro_numero` | Los dos tienen destino y no coinciden |
 
-**Paso en el que se queda cada pendiente**, el primero que falla: `sin_titulo`, `sin_serie`, `varias_ediciones`, `guarda`, `sin_numero`,
-`numero_no_en_catalogo` o `identificado`. Una obra sin número cuya única serie candidata tiene una sola publicación sin número se cuenta aparte, como
-`obra_entera_posible`; no se propone destino.
+**Diagnóstico de cada pendiente (E5).** Con la decisión de A. Cada archivo cae en una sola causa, la primera que se cumple en este orden:
+
+| Orden | Causa | Cuándo |
+|---:|---|---|
+| — | `identificado` | A llega a un destino |
+| 1 | `titulo_quiza_mal_leido` | Con el título de hoy no hay candidata, pero sí con el que lee 7a, el alternativo del parser o el de la carpeta. Es una **sospecha**: no prueba qué título es el bueno |
+| 2 | `sin_serie_candidata` | Ningún título da candidata. Se separa `alguna_parecida` (por debajo del umbral) de `ninguna` |
+| 3 | `varias_ediciones` | Varias series empatadas |
+| 4 | `numeracion_incompatible` | Volumen contradictorio, un anual sin serie anual, un especial sin su número, o la lectura de hoy no es admisible |
+| 5 | `formato_incompatible` | El número existe, pero su formato no cuadra o no permite elegir |
+| 6 | `serie_sin_ese_numero` | Serie clara y número leído, pero no está en el catálogo |
+| 7 | `informacion_insuficiente` | Lo demás: sin título, sin número, o el número ya tiene archivos con otro título |
+
+- **«Sin serie candidata» no significa que la serie no exista:** el matcher no la encontró. El informe usa esas palabras.
+- La causa sale de los motivos que ya da el matcher. Una nota desconocida va a `sin_clasificar`, que debe ser 0.
+- En `sin_serie_candidata` se cuentan también los títulos leídos distintos y las carpetas con tres o más archivos del mismo título.
+- `obra_entera_posible` es un recuento dentro de `informacion_insuficiente`: obra sin número cuya única serie candidata tiene una sola publicación sin
+  número. No propone destino (D-4).
+
+**Estabilidad (E4).** El matcher corta en cinco series parecidas sin desempate (`ORDER BY score DESC LIMIT 5`, hallazgo H1 de BL-INT4). Antes de comparar:
+
+1. A se ejecuta **dos veces sobre la misma instantánea**; la segunda, en orden inverso de archivos y con los índices desactivados solo en esa transacción
+   (`SET LOCAL`). Repetir la misma consulta con el mismo plan podría esconder el problema.
+2. Se cuentan los títulos en que la quinta y la sexta serie empatan (`corte_empatado`), con una consulta propia de solo lectura.
+3. Los archivos cuya decisión cambia (estado, serie, número o candidatas) van a `inestables` y **quedan fuera** de la comparación entre A, B y C.
+
+El matcher no se toca. Si hay inestables, el informe lo dice en la cabecera, y corregir H1 pasa a ser otra historia.
 
 **Cada cifra lleva sus archivos y sus carpetas.** Los archivos de una carpeta no son observaciones independientes.
 
@@ -105,24 +145,37 @@ vínculos erróneos conocidos (BL-VINC1).
 - No se ejecuta en el importador ni en la app, y no enseña nada al coleccionista.
 - No cambia el matcher, el importador, «Por revisar» ni E4.
 - No lee ComicInfo: los archivos identificados así se miden por el nombre, y el informe lo dice.
+- No da de alta series ni propone altas.
 - No agrupa carpetas para decidir ni usa los vínculos de los hermanos.
 
 ## 4. Cómo se sabrá si mejora
 
 1. **Ejecución** en la Pi, solo lectura, con autorización expresa para esa tanda.
-2. **Hoja ciega** con todos los casos en que C gana, pierde o cambia de destino. Si pasan de 60, una muestra de 60 por carpetas, con semilla fija. No
-   dice qué forma propone cada respuesta. La hoja es privada y no entra en el repositorio.
-3. **Adjudicación** humana. Si es técnica o simulada, se dice y no se cuenta como humana.
+2. **Hoja ciega** con todos los casos en que C gana, pierde o cambia de destino. No dice qué forma propone cada respuesta. Es privada y no entra en el repositorio.
+3. **Validación especial** de `destino_unico_por_disponibilidad`: van **todos** los casos y se resuelven con el tebeo abierto o un catálogo externo. El
+   nombre y la carpeta no bastan. Uno sin esa evidencia no cuenta como acierto.
+4. **Adjudicación** humana. Si es técnica o simulada, se dice y no se cuenta como humana.
+
+**Definiciones (E3)**, solo sobre pendientes estables:
+
+- **Ganancia neta** = los que pasan de no tener destino a tenerlo **menos** los que lo pierden. Cambiar de destino no suma ni resta.
+- **Carpeta independiente beneficiada:** con ganancia neta positiva. Las que ganan archivos de la misma serie cuentan como una.
+- **Precisión observada:** aciertos entre las propuestas nuevas de C adjudicadas. Se da el total y por clase de E1.
 
 | Id | Criterio para proponer la conexión | Tipo |
 |---|---|---|
 | G-1 | Ninguna escritura: los recuentos de `series`, `issues` y `files` no cambian | duro |
 | G-2 | La forma A coincide con lo que decide el importador por el nombre | duro |
-| G-3 | Ningún caso adjudicado en que A acierte y C proponga otro destino | duro |
-| G-4 | C gana al menos **30 pendientes en 10 carpetas**, con 95 % de aciertos en los adjudicados | propuesta (D-3) |
+| G-3 | Destinos correctos de A sustituidos por otro incorrecto en C: **0** | duro (PO) |
+| G-4a | Ganancia neta de pendientes identificados **≥ 30** | duro (PO) |
+| G-4b | Carpetas independientes beneficiadas **≥ 10** | duro (PO) |
+| G-4c | Precisión observada **≥ 95 %**, en el total y en `destino_unico_por_disponibilidad` | duro (PO) |
 | G-5 | La biblioteca entera se mide en menos de 3 minutos en la Pi | propuesta; el embudo tardó 22 s |
 
-**Si no se cumple G-4, no se conecta** y el siguiente trabajo sale del recuento por pasos. Si se cumple, conectar es **otra especificación**.
+**El 95 % es lo observado, no una garantía.** Con 30 aciertos de 30, el intervalo de confianza al 95 % baja hasta el 88 %; con 29 de 30, hasta el 83 %. Y es
+optimista, porque los archivos de una carpeta se parecen. El informe da siempre el intervalo.
+
+**Si no se cumplen G-4a, G-4b y G-4c, no se conecta** y el siguiente trabajo sale del diagnóstico. Si se cumplen, conectar es **otra especificación**.
 
 ## 5. Privacidad y seguridad
 
@@ -135,25 +188,38 @@ vínculos erróneos conocidos (BL-VINC1).
 | Id | Prueba | Cubre |
 |---|---|---|
 | P1 | `test_a_es_la_decision_del_importador` | §3.2 A, G-2; con Postgres |
-| P2 | `test_b_solo_cambia_el_numero` | §3.2 B |
-| P3 | `test_c_un_solo_destino_lo_propone` | C-1 |
-| P4 | `test_c_destinos_distintos_no_elige` | C-2, también si uno es el de hoy |
-| P5 | `test_c_sin_destino_devuelve_lo_de_hoy` | C-3 |
-| P6 | `test_un_error_no_se_compara` | C-4 |
-| P7 | `test_numero_que_falta_en_el_catalogo_no_descarta_la_lectura` | §3.3 |
-| P8 | `test_volumen_anio_parte_y_rango_no_son_admisibles` | §3.2 |
-| P9 | `test_mas_de_cuatro_lecturas_se_abstiene` | §3.2 |
-| P10 | `test_las_guardas_actuales_valen_para_cada_lectura` | Volumen, anual, especial, ediciones y colecciones |
-| P11 | `test_clases_y_pasos_son_excluyentes_y_suman_el_total` | §3.4 |
-| P12 | `test_obra_entera_posible_no_propone_destino` | §3.4 |
-| P13 | `test_cada_recuento_lleva_archivos_y_carpetas` | §3.4 |
-| P14 | `test_sin_huellas_no_hay_informe` | §3.4 |
-| P15 | `test_no_escribe_nada_y_termina_en_rollback` | §3.5, G-1 |
-| P16 | `test_la_salida_no_lleva_nombres_rutas_ni_titulos` | §5 |
-| P17 | `test_casos_se_crea_con_0600_y_no_pisa_un_fichero` | §3.1 |
-| P18 | `test_poblacion_sin_desaparecidos_ni_ignorados` | §3.1 |
-| P19 | `test_importador_y_app_no_importan_la_sombra` | §3.5 |
-| P20 | `test_las_opciones_actuales_no_cambian_su_salida` | `--carpeta`, `--banco`, `--contrastar` |
+| P2 | `test_a_repetida_coincide_con_otro_orden_y_otro_plan` | E4 |
+| P3 | `test_un_archivo_inestable_sale_de_la_comparacion` | E4 |
+| P4 | `test_corte_empatado_se_cuenta` | E4: seis series con el mismo parecido |
+| P5 | `test_causas_del_diagnostico` | E5: un caso por causa |
+| P6 | `test_causas_excluyentes_y_suman_el_total` | E5 |
+| P7 | `test_titulo_quiza_mal_leido_no_afirma_el_titulo` | E5 |
+| P8 | `test_toda_nota_del_matcher_tiene_causa` | E5: `sin_clasificar` es 0 |
+| P9 | `test_obra_entera_posible_no_propone_destino` | D-4 |
+| P10 | `test_b_solo_cambia_el_numero` | §3.2 B |
+| P11 | `test_unanime_exige_todas_las_lecturas` | E1; con el desglose por número de lecturas |
+| P12 | `test_unico_por_disponibilidad_se_mide_aparte` | E1: admite 3 y 40, y solo existe el 3 |
+| P13 | `test_destinos_incompatibles_no_elige` | E1, también si uno es el de hoy |
+| P14 | `test_sin_destino_devuelve_lo_de_hoy` | E1 |
+| P15 | `test_un_error_no_se_compara` | E1 |
+| P16 | `test_anual_y_especial_nunca_van_a_la_serie_madre` | E2 |
+| P17 | `test_tomo_exige_formato_recopilatorio` | E2: nunca una grapa |
+| P18 | `test_duda_de_funcion_no_compite` | E2: un caso por regla |
+| P19 | `test_duda_de_forma_nunca_es_unanime` | E2 |
+| P20 | `test_extremo_de_rango_no_compite_ni_como_lectura_de_hoy` | E2 |
+| P21 | `test_mas_de_cuatro_lecturas_se_abstiene` | §3.2 |
+| P22 | `test_las_guardas_actuales_valen_para_cada_lectura` | Volumen, ediciones y colecciones |
+| P23 | `test_ganancia_neta_descuenta_las_perdidas` | E3 |
+| P24 | `test_carpetas_de_la_misma_serie_cuentan_una_vez` | E3 |
+| P25 | `test_precision_con_intervalo_y_por_clase` | E3 |
+| P26 | `test_cada_recuento_lleva_archivos_y_carpetas` | §3.4 |
+| P27 | `test_sin_huellas_no_hay_informe` | §3.4 |
+| P28 | `test_no_escribe_nada_y_termina_en_rollback` | §3.5, G-1 |
+| P29 | `test_la_salida_no_lleva_nombres_rutas_ni_titulos` | §5 |
+| P30 | `test_casos_se_crea_con_0600_y_no_pisa_un_fichero` | D-5 |
+| P31 | `test_poblacion_sin_desaparecidos_ni_ignorados` | §3.1 |
+| P32 | `test_importador_y_app_no_importan_la_sombra` | §3.5 |
+| P33 | `test_las_opciones_actuales_no_cambian_su_salida` | `--carpeta`, `--banco`, `--contrastar` |
 
 ## 7. Ejemplos sintéticos
 
@@ -162,23 +228,40 @@ Catálogo: `Zorvak` (2001), con los números 1 a 6, y `Zorvak Vol. 2` (2015), co
 | Nombre | A. Hoy | C. Conjunta |
 |---|---|---|
 | `Zorvak Vol. 2 #12.cbr` | `Zorvak Vol. 2`, 12 | igual |
-| Una lectura dudosa, 3 o 40, y solo existe el 3 | sin destino | número 3 (C-1); a comprobar en la hoja |
-| Una lectura dudosa, 3 o 5, y existen los dos | sin destino | `ambigua` (C-2) |
-| `Quendel 4.cbr`, sin esa serie en el catálogo | sin serie | igual; se cuenta en `sin_serie` |
+| Admite el 3 y el 40, y solo existe el 3 | sin destino | 3, `destino_unico_por_disponibilidad`; exige validación especial |
+| Admite el 3 y el 5, y existen los dos | sin destino | `destinos_incompatibles` |
+| `Zorvak Tomo 3.cbr`, y el 3 es una grapa | sin destino | sin destino; `formato_incompatible` |
+| `05 - Zorvak.cbr`: ¿número o posición? | lo que decida el matcher | el 5 no compite; se cuenta por regla |
+| `Quendel 4.cbr`, sin esa serie en el catálogo | sin serie | igual; `sin_serie_candidata` |
 
 ## 8. Riesgos
 
-- **Acertar por casualidad.** Los números bajos existen en casi cualquier serie, así que una lectura mala puede encontrar destino. Por eso la hoja ciega incluye
-  todas las ganancias y G-3 es un criterio duro.
+- **Acertar por casualidad.** Los números bajos existen en casi cualquier serie, así que una lectura mala puede encontrar destino. Por eso `destino_unico_por_disponibilidad`
+  tiene validación especial.
 - **Optimismo con los vinculados.** Un archivo vinculado encuentra su propia publicación. A, B y C comparten ese sesgo; la mejora se juzga con los pendientes.
-- **Muestra pequeña.** El techo son 127 pendientes; las conclusiones por familia serán débiles.
+- **Muestra pequeña.** El techo son 31 pendientes en 11 carpetas; las conclusiones por familia serán débiles.
 
-## 9. Decisiones para el PO
+## 9. Decisiones del PO
 
-| Id | Pregunta | Recomendación |
+| Id | Decisión | Resolución |
 |---|---|---|
-| **D-1** | ¿Usar el identificador BL-INT8, reservado para «evaluación conjunta de interpretaciones»? La copia traducida que hereda la decisión del original (M9) quedaría fuera | **Sí**; M9, en otra historia |
-| **D-2** | ¿Incluir la forma B, que solo cambia el número? | **Sí**: separa lo que aporta el número de lo que aporta el catálogo, y casi no cuesta |
-| **D-3** | ¿Umbral de 30 pendientes en 10 carpetas y 95 % de aciertos? | **Sí**, fijado antes de medir; por debajo no compensa mantener otra vía de decisión |
-| **D-4** | ¿Contar `obra_entera_posible` sin proponer destino? | **Sí**: el 2026-12-02 se estimaron unos 30 archivos; si se confirma, será una historia propia |
-| **D-5** | ¿Permitir `--casos`, con identificadores y sin nombres? | **Sí**: sin él no se puede preparar la hoja ciega |
+| D-1 | Usar el identificador BL-INT8; la copia traducida que hereda la decisión del original (M9) queda para otra historia | Aprobada |
+| D-2 | Comparar A, B y C | Aprobada |
+| D-3 | 30 pendientes, 10 carpetas y 95 % | Aprobada con las precisiones de E3 (§4) |
+| D-4 | Contar las obras enteras aparte | Aprobada |
+| D-5 | `--casos`, privado | Aprobada |
+| **D-6** | **¿Programar todo a la vez o empezar por el diagnóstico?** | **Pendiente** |
+
+**D-6.** E2 deja como mucho 31 pendientes en 11 carpetas, y D-3 exige 30 en 10. Con ese techo, B y C casi seguro no llegan. Opciones:
+
+- **a) Primero A, la estabilidad y el diagnóstico (recomendada).** P1–P9 y P26–P33. Da ya la respuesta sobre el catálogo. B y C
+  quedan especificadas y se programan solo si el diagnóstico muestra que esos 31 tienen serie en el catálogo.
+- **b) Todo a la vez.** Confirma el resultado de C con datos, a cambio de programar y validar a mano una vía que probablemente no se conecte.
+
+## 10. Lo que viene después
+
+Si el diagnóstico confirma que el catálogo es el cuello de botella, el PO orienta la historia siguiente a **identificar series ausentes y proponer altas por
+carpeta**. Para no empezar de cero ya existe `scripts/medicion/proponer_series_ausentes.py`, y Kapowarr agrupa archivos antes de buscar su volumen.
+
+**El identificador BL-INT9 está reservado** en `especificacion-corpus-regresion-parser.md` §6 para «compatibilidad bibliográfica y catálogo incompleto». Al
+abrirla, el PO decide si la amplía o usa otro número.

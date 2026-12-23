@@ -1,7 +1,8 @@
 # Especificación BL-INT7b-4 — Conectar la lectura del número a «Por revisar»
 
 > **Estado: APROBADA por el PO (2026-12-24), sobre `db00c605`**, con las enmiendas E1–E4, la decisión D-5 y dos precisiones (`num` en N1b y el
-> contenido de la caché). Implementada y medida (§10). **No se fusiona** hasta revisar los resultados y adjudicar los 15 pendientes.
+> contenido de la caché). Implementada, medida (§10) y **fusionada** el 2026-12-24 (PR 1596, `79a19033`), con la validación
+> humana de los 15 pendientes aplazada como excepción expresa del PO: es **obligatoria antes de cualquier integración automática**.
 > **Depende de** BL-INT7b-1…3, fusionadas. Validación humana de 38 archivos: `especificacion-BL-INT7b-3.md` §11 (PR 1595).
 > **Medido** en local sobre los 6.182 nombres guardados el 2026-12-21, con el código de `54effaea`. Sin tocar la Pi.
 > **Datos:** nombres sintéticos (`Zorvak`, `Quendel`); de la biblioteca, solo recuentos.
@@ -234,4 +235,4 @@ nombres dan el mismo resultado: 16 cambios, 15 pendientes. Los tiempos de pantal
 **Cruce técnico de los 15 pendientes:** 15 de 15 números coinciden (7 números y 8 tomos). Es una adjudicación **técnica**, hecha con los nombres y las carpetas
 y conociendo los ejemplos de la PR; **no es validación humana**. Cuatro son provisionales, por si el impreso distingue número y parte.
 
-**Pendiente antes de fusionar:** la revisión del PO de E5 y del cruce técnico.
+**Deuda abierta:** la validación humana de los 15 pendientes. El PO aceptó aplazarla para fusionar (2026-12-24). El cruce técnico no la sustituye.

@@ -26,6 +26,7 @@ Ninguna compara dos formas de decidir sobre la misma biblioteca sin aplicar ning
 
 - Kapowarr y ComicTagger preguntan a un catálogo completo (Comic Vine). El nuestro solo tiene lo que el coleccionista ha dado de alta: que falte una
   serie o un número **no prueba** que la lectura sea mala.
+- Los que miran si el número existe dan por buena la lectura que encuentran. Aquí se mide aparte (E1).
 - Kapowarr supone que los archivos de un grupo son del mismo volumen; aquí hay carpetas mixtas.
 - ComicTagger abre el archivo y descarga portadas. Aquí no se abre nada.
 
@@ -34,7 +35,7 @@ Ninguna compara dos formas de decidir sobre la misma biblioteca sin aplicar ning
 | Idea | De | Resultado | Motivo |
 |---|---|---|---|
 | Ejecutar las dos formas y comparar, sin aplicar | ZascArr | **Construir sobre lo propio** | Ya existen la transacción, los errores aislados y los recuentos |
-| Quedarse con las series que tienen el número leído | ComicTagger | **Adaptar** | Tener el número apoya; no tenerlo no descarta |
+| Quedarse con las series que tienen el número leído | ComicTagger | **Adaptar** | Tener el número apoya, no acredita; no tenerlo no descarta |
 | Separar «varias buenas» de «ninguna» | ComicTagger | **Adoptar** | Son trabajos distintos: elegir o dar de alta |
 | No decidir si dos candidatos quedan cerca | beets | **Adaptar** | Aquí se aplica siempre, no solo cuando el parecido es bajo. Es la regla de BL-INT7b: ante la duda, `indeterminada` |
 | Conservar por qué pierde cada candidato | beets | **Adaptar** | Con motivos cerrados, sin pesos |
