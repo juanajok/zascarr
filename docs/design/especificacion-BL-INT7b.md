@@ -1178,12 +1178,13 @@ H-01…H-06 se verificaron ejecutando; H-07…H-10 proceden de la 2.ª medición
 | **H-09** | **Sufijos con letra descartados:** de 50 `N_sufijo` de 0A, 7a reconoce 30 y descarta 20 como `cifra-letra-en-titulo` (13 además con volumen); **ningún sufijo exclusivo** de 7a | `Zorvak Vol 02 12a` (reproducido: `12a` → `cifra-letra-en-titulo`, volumen 2; parser `12a`); `Zorvak 02a (Tavira 3)` (reproducido: `02a` descartado, `3` secundaria; parser `2a`) | descartado + secundaria | sufijo | P5 aplicado sin `#`; el número del subtítulo pasa a secundaria | pérdida de **identificación** respecto a 0A | 7b conserva la cifra como alternativa revisable; ver H-02 |
 | **H-10** | **Formas con `R4` y cero** (los 9 exclusivos de 7a) | `#1-5 USA` → `1` con el `5` descartado (**R4**; patrón de la medición: el sintético `Zorvak #1-5 USA` **no** lo reproduce, 7a da rango, parser `''`); `Zorvak (#0)` → `0` (correcto, E4 lo conserva); `Año N #25 - Anual` → 25 + tipo | | | extremo de rango convertido en número | **R4** | `RS-R4` |
 | **H-06** | **Vista parcial**: `numero_escrito` es `None` donde hay información | `Zorvak Vol 02`, `Zorvak Parte 1`, `Zorvak Annual #01` | volumen / parte / propio **sin** número editorial | `2`, `1`, `1` | no es defecto: es la separación de funciones | | La resuelve 7b (`RS-F1/F2/R5`) |
-| **H-11** | «**de M**» / «of M» sin ordinal se toma por total de entregas aunque sea parte del título (2026-12-22) | `Zorvak 70 The Spirit of 2000`; `Zorvak 70 La sombra de 2000` | `70` descartado (`cifra-en-titulo`); `entrega` con `parte` nula y total 2000 | `2000` | `_RE_N_DE_M` hace opcional la primera cifra | información: el año del título deja de verse como año | corrección mínima de 7a, historia aparte (§14.1) |
+| **H-11** | «**de M**» / «of M» sin ordinal se toma por total de entregas aunque sea parte del título (2026-12-22) | `Zorvak 70 The Spirit of 2000`; `Zorvak 70 La sombra de 2000` | `70` descartado (`cifra-en-titulo`); `entrega` con `parte` nula y total 2000 | `2000` | `_RE_N_DE_M` hace opcional la primera cifra | información: el año del título deja de verse como año | corrección en BL-INT7a.3 (`especificacion-BL-INT7a3.md`) |
 
 ### 14.1 H-11: caso legítimo, corrección propuesta y efecto lateral
 
-**Por qué existe el ordinal ausente.** En la medición del 2026-12-21 (6182 archivos) hay 7 entregas `D11-N-DE-M` sin ordinal: 5 legítimas, todas con la
-forma `Zorvak 01 (de 05)`, y 2 defectuosas, todas con la forma `… of 2000`. Las 72 entregas con ordinal no están afectadas.
+**Por qué existe el ordinal ausente.** En la medición del 2026-12-21 (6182 archivos) hay 9 entregas `D11-N-DE-M` sin ordinal: 7 legítimas (5 con la
+forma `Zorvak 01 (de 05)` y 2 con la forma `Zorvak #1(de2)`) y 2 defectuosas, con la forma `… of 2000`. Las 70 con ordinal no están afectadas.
+(Recuento corregido el 2026-12-23: decía 5 legítimas y 72 con ordinal.) **La corrección está en [`especificacion-BL-INT7a3.md`](especificacion-BL-INT7a3.md).**
 
 **Corrección propuesta:** admitir el ordinal ausente **solo** si «de M» / «of M» va justo tras un paréntesis de apertura. Ensayada en una copia aislada (sin
 fusionar), cambia 2 archivos de 6182, los defectuosos: `2000` pasa a `anio`. El `70` **sigue** descartado por forma; recuperarlo es tarea de 7b.

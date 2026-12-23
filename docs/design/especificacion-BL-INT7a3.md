@@ -52,3 +52,18 @@ Sin primer número, «de M» / «of M» es `entrega` **solo si** va justo tras `
 | C-A3-08 | `test_a3_7b_no_elige_el_anio_ni_pierde_numeros` | 7b: el año del parser queda protegido (`C-anio`); `Zorvak de 6` sigue indeterminada y conserva el 6 |
 
 **Aceptación al medir:** en los 6.182 nombres cambian solo los 2 defectuosos, y ninguna resolución de 7b elige otro número.
+
+## 5. Medición (2026-12-23)
+
+Mismos 6.182 nombres, antes y después. Solo lectura, en local.
+
+| | Resultado |
+|---|---|
+| Nombres cuya observación de 7a cambia | 2, los defectuosos: `2000` pasa de total a año |
+| Entregas legítimas que cambian | 0 de 77 |
+| Resoluciones de 7b | mismos totales (5.066 `unica`, 179 `preferida`, 937 `indeterminada`); ningún número elegido cambia |
+| Muestra de 68 | igual: 43 coincidentes, 0 discrepantes, 1 sin el número entre las alternativas |
+| Archivos con `CAND-DE-M` | 0 |
+
+**Lo que no arregla:** en esos 2 archivos el número real (el `70` del ejemplo) sigue descartado por su forma. Antes 7b ofrecía el 2000 como
+alternativa, que era falsa; ahora no ofrece ningún número. El parser vigente sigue dando 2000: esta corrección no lo toca.
