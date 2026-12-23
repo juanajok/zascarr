@@ -137,6 +137,10 @@ async def leer(request: Request, file_id: UUID, lista: str = Query(""),
     siguiente = (await _siguiente_con_contexto(db, file_id, lista, saga, en)
                  or await siguiente_numero(db, file_id))
     legal_aceptado = await is_acknowledged(db)
+    if (siguiente.saga is not None and siguiente.en != str(numero.id)
+            and total and actual >= total):
+        # BL-SAGA1 (R-1): se vuelve a un tomo ya terminado para leer otro número; su final no sirve.
+        actual = 1
     leido = progreso is not None and progreso.status is ReadingStatus.COMPLETED
     respuesta = templates.TemplateResponse(request, "lector.html", {
         "archivo": f, "numero": numero, "serie": serie, "total": total,

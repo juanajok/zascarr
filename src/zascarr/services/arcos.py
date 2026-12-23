@@ -8,7 +8,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from uuid import UUID
 
-from sqlalchemy import String, and_, cast, exists, func, or_, select
+from sqlalchemy import and_, case, cast, exists, func, or_, select
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -31,10 +32,12 @@ from zascarr.services.lector import (
     elegir_destino_de_serie,
     lecturas_por_numero,
     orden_de_saga,
+    terminado_para_seguir,
 )
 
 POR_PAGINA = 50
 SIN_NUMERO = "Sin número"
+_FORMA_DE_UUID = "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
 
 
 @dataclass(frozen=True)
@@ -69,9 +72,18 @@ class FilaArco:
     @property
     def nombre(self) -> str:
         """Como `services.lector.nombre_de_numero`: sin número, el título."""
-        if self.numero != SIN_NUMERO:
+        if self.numerado:
             return f"{self.series} #{self.numero}"
         return self.titulo or SIN_NUMERO
+
+    @property
+    def numerado(self) -> bool:
+        return self.numero != SIN_NUMERO
+
+    @property
+    def nombre_en_fila(self) -> str:
+        """En la ficha siempre se ve la serie, también si el número no está numerado."""
+        return self.nombre if self.numerado else f"{self.series} · {self.nombre}"
 
 
 @dataclass(frozen=True)
@@ -130,15 +142,16 @@ class DetalleArco:
 def _leidos_en_un_tomo(arco_ids: list):
     """Por saga, números sin «Leído» propio recopilados en un tomo válido ya leído (BL-SAGA1).
 
-    Misma validez que `lecturas_por_numero`. Se compara el texto: una marca que no sea un id
-    no casa con ninguno, en vez de romper la consulta.
+    Misma validez que `lecturas_por_numero`. Solo se convierte la marca que tiene forma de id:
+    otra no casa con ninguno, en vez de romper la consulta, y `files.id` conserva su índice.
     """
+    texto = Issue.metadata_["cubierto_por_tomo"].astext
+    marca = case((texto.op("~*")(_FORMA_DE_UUID), cast(texto, PG_UUID(as_uuid=True))), else_=None)
     tomo, propio, del_tomo = aliased(Issue), aliased(ReadingProgress), aliased(ReadingProgress)
     return (
         select(StoryArcIssue.story_arc_id, func.count(func.distinct(Issue.id)))
         .join(Issue, Issue.id == StoryArcIssue.issue_id)
-        .join(File, cast(File.id, String) == func.lower(
-            Issue.metadata_["cubierto_por_tomo"].astext))
+        .join(File, File.id == marca)
         .join(tomo, and_(tomo.id == File.issue_id, tomo.series_id == Issue.series_id))
         .join(del_tomo, and_(del_tomo.issue_id == tomo.id,
                              del_tomo.status == ReadingStatus.COMPLETED))
@@ -149,23 +162,48 @@ def _leidos_en_un_tomo(arco_ids: list):
     )
 
 
+def _aparicion_actual(candidatos: list[CandidatoDeLectura], elegido: str) -> str:
+    """Por qué número se iba en un tomo a medias que sale en varios puntos de la saga.
+
+    Su progreso es uno solo. Se parte de `elegido`, la primera aparición, y se pasa a la siguiente
+    mientras lo que hay en medio, de otros archivos, esté terminado o abandonado: así no se
+    retrocede ni se salta nada sin leer.
+    """
+    inicio = next(n for n, c in enumerate(candidatos) if c.issue_id == elegido)
+    archivo, hay_otro = candidatos[inicio].archivos[0].id, False
+    for c in candidatos[inicio + 1:]:
+        if c.archivos[0].id == archivo:
+            if hay_otro:
+                elegido, hay_otro = c.issue_id, False
+        elif c.estado is ReadingStatus.DROPPED or terminado_para_seguir(
+                c.estado, c.pagina, c.total_paginas, c.origen_total):
+            hay_otro = True
+        else:
+            break
+    return elegido
+
+
 def _destino(filas: list[FilaArco], lecturas: list[LecturaDeNumero]) -> DestinoDeSaga | None:
     """La regla de «Continuar» de la ficha de serie, con el orden de la saga."""
-    elegido = elegir_destino_de_serie([
+    candidatos = [
         CandidatoDeLectura(
             issue_id=f.issue_id, numero=f.numero, orden=float(n), archivos=[x.archivo],
             preferido=None, estado=ReadingStatus.COMPLETED if x.leido else x.estado,
             pagina=x.pagina, file_id_progreso=None, ultima_lectura=x.ultima_lectura,
             total_paginas=x.total_paginas, origen_total=x.origen_total)
-        for n, (f, x) in enumerate(zip(filas, lecturas, strict=True)) if x.archivo is not None])
+        for n, (f, x) in enumerate(zip(filas, lecturas, strict=True)) if x.archivo is not None]
+    elegido = elegir_destino_de_serie(candidatos)
     if elegido is None or elegido.archivo_id is None:
         return None
-    indice = next(n for n, f in enumerate(filas) if f.issue_id == elegido.issue_id)
-    empezada = any(x.leido or x.estado is not ReadingStatus.UNREAD for x in lecturas)
+    issue_id = (_aparicion_actual(candidatos, elegido.issue_id) if elegido.tipo == CONTINUAR
+                else elegido.issue_id)
+    indice = next(n for n, f in enumerate(filas) if f.issue_id == issue_id)
+    empezada = any(x.leido or x.estado not in (ReadingStatus.UNREAD, ReadingStatus.DROPPED)
+                   for x in lecturas)
     tipo = ("releer" if elegido.tipo == RELEER
             else "continuar" if elegido.tipo == CONTINUAR or empezada else "empezar")
     return DestinoDeSaga(
-        tipo, elegido.issue_id, elegido.archivo_id, filas[indice].nombre, elegido.pagina,
+        tipo, issue_id, elegido.archivo_id, filas[indice].nombre, elegido.pagina,
         lecturas[indice].por_tomo,
         sum(1 for x in lecturas[:indice] if x.archivo is None and not x.leido))
 

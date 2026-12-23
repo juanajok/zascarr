@@ -93,12 +93,12 @@
   {% for f in arco.filas %}
   <li>
     <span class="arco-posicion">{{ f.orden }}</span>
-    <a href="/ui/series/{{ f.series_id }}/numero/{{ f.issue_id }}">{{ f.nombre }}{% if f.titulo and f.titulo != f.nombre %} · {{ f.titulo }}{% endif %}</a>
+    <a href="/ui/series/{{ f.series_id }}/numero/{{ f.issue_id }}">{{ f.nombre_en_fila }}{% if f.titulo and f.numerado %} · {{ f.titulo }}{% endif %}</a>
     {% if f.fecha %}<span class="muted">{{ f.fecha }}</span>{% endif %}
     {% if f.en_tomo %}{{ ui.chip("ok", "En un tomo") }}{% elif f.disponible %}{{ ui.chip("ok", "En tu biblioteca") }}{% else %}{{ ui.chip("neutro", "No disponible") }}{% endif %}
     {% if f.leido %}{{ ui.chip("ok", "Leído") }}{% endif %}
     {% if f.archivo_id %}
-    <a class="btn sm" href="/ui/leer/{{ f.archivo_id }}?saga={{ arco.id }}&amp;en={{ f.issue_id }}">Leer<span class="sr"> {{ f.nombre }}</span></a>
+    <a class="btn sm" href="/ui/leer/{{ f.archivo_id }}?saga={{ arco.id }}&amp;en={{ f.issue_id }}">Leer<span class="sr"> {{ f.nombre_en_fila }}</span></a>
     {% elif f.disponible %}
     <span class="muted">Sin archivo para leer</span>
     {% endif %}
