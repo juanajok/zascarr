@@ -2652,6 +2652,8 @@ No añade alcance a BL-INT7 ni se programa nada con ella.
   causas; se propone elegir en 3 (50 archivos, de 43 a 51 de 68 en la muestra), contar aparte los anuales y abstenerse en el resto. El PO
   aprobó D-1…D-7 con tres enmiendas. Implementada y medida en la PR 1590 (`core/numeracion_formas.py`), **sin conectar**: 51 de 68 y 0 discrepancias.
   H-12 (dos volúmenes con un orden común), corregido con D-8. Pendiente de la revisión del PO. Última historia de reglas basadas solo en nombres y carpetas. Validación humana de 38 archivos antes de conectar.
+- **BL-INT7b-4 (conectar la lectura del número a «Por revisar»). Especificación propuesta, sin aprobar (2026-12-24):**
+  `docs/design/especificacion-BL-INT7b-4.md`. Solo cuando hoy no hay número o sale un año; corrige 15 pendientes. Sin matcher, importador ni E4.
 
 ## Fuera de alcance (parking lot honesto)
 
