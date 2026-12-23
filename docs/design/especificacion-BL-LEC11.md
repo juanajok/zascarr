@@ -121,6 +121,7 @@ La lógica va en `services/descarga_dispositivo.py` (resolver la fila y comproba
 - **D3 — Nombre.** El que ya tiene el archivo. *Recomendado:* es reconocible y no inventa datos. La alternativa,
   «Serie 012.cbz», queda mejor en el móvil, pero depende de que la ficha esté bien.
 - **D4 — Serie entera.** Fuera de esta historia. *Recomendado:* primero ver si bajar los números uno a uno se queda corto.
+  **Reabierta el 2026-12-23:** se queda corto; ver [BL-LEC13](especificacion-BL-LEC13.md).
 - **D5 — Aviso legal.** No tocar `LEGAL.md`. *Recomendado:* se entrega al operador una copia de su propio archivo y no
   se añade ninguna fuente. No es asesoramiento jurídico.
 
