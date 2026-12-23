@@ -47,7 +47,8 @@ async def test_ux23_cuenta_como_estado(banco):
         await s.commit()
     async with banco.fabrica() as s:
         paso, estado = await cobertura.aviso_metadatos(s, APAGADAS), await cobertura.calcular(s)
-    assert (paso.total, paso.con_sinopsis) == (estado.series_total, estado.series_sinopsis) == (4, 1)
+    assert (paso.total, paso.con_sinopsis) == (4, 1)
+    assert (estado.series_total, estado.series_sinopsis) == (4, 1)
     assert paso.consultables == 3
 
 
