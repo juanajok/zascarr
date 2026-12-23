@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import io
 import re
+import traceback
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -285,7 +286,7 @@ async def test_serie_fallo_a_mitad_no_parece_completo(bib, tmp_path, monkeypatch
                     f.write(b"x")
             elif cambio == "sustituye":
                 nuevo = tmp_path / "nuevo"
-                nuevo.write_bytes(DATOS)
+                nuevo.write_bytes(b"OTRO" * (len(DATOS) // 4))
                 nuevo.replace(segundo.file_path)
             else:
                 Path(segundo.file_path).unlink()
@@ -295,7 +296,9 @@ async def test_serie_fallo_a_mitad_no_parece_completo(bib, tmp_path, monkeypatch
     assert mensajes[0]["status"] == 200 and hecho
     assert len(_cuerpo(mensajes)) < anunciado
     assert error is not None  # uvicorn corta la conexión al recibirla
-    assert str(tmp_path) not in repr(error) and len(avisos) == 1
+    assert b"OTRO" not in _cuerpo(mensajes)
+    # La traza completa es lo que el servidor escribe en su registro.
+    assert str(tmp_path) not in "".join(traceback.format_exception(error)) and len(avisos) == 1
     assert str(tmp_path) not in repr(avisos) and str(bib.serie.id) in repr(avisos)
     assert not servicio.HUECO.ocupado
 
