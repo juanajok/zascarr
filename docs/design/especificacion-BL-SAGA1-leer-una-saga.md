@@ -1,6 +1,7 @@
 # Especificación — BL-SAGA1: leer una saga de principio a fin
 
 > **Estado: APROBADA por el PO el 2026-12-23** con las propuestas D-1 a D-7 de §5. Siguiente paso: ficha corta (D-7) y pruebas en rojo.
+> **Ajustada el 2026-12-24** tras la revisión de la PR 1592 (R-1 a R-5, §3.1), a petición del PO.
 > **Base contrastada:** `origin/main` `bc72a1c1` (2026-12-23).
 > **Origen:** idea 3 («itinerarios de lectura») de las cinco propuestas de producto, en versión sin IA.
 > **Se apoya en:** BL-C4 (#151, sagas), BL-D7 (#163, pedir una saga), BL-CUR6 (#867, progreso) y
@@ -80,12 +81,15 @@ sale de la saga para elegir edición.
 
 | Situación | Botón | Texto secundario |
 |---|---|---|
-| Ningún número empezado ni terminado | «Empezar la saga» | «{serie} #{n}» |
+| Ningún número empezado ni terminado (uno abandonado no cuenta como empezado) | «Empezar la saga» | «{serie} #{n}» |
 | Hay un número a medias | «Continuar la saga» | «{serie} #{n}, página {p}»; con tomo, «{serie} #{n}, en un tomo, página {p}» |
 | Hay números terminados y queda alguno | «Continuar la saga» | «{serie} #{n}» |
 | Todos los legibles están terminados | «Leer la saga de nuevo» | «{serie} #{n}» |
 | Ningún número legible | Sin botón de lectura | — |
 
+- **Un tomo a medias que aparece en varios puntos:** su progreso es uno solo y no dice por cuál ibas. Se retoma desde su primera aparición
+  y se pasa a la siguiente mientras lo legible que haya en medio, de otros archivos, esté terminado o abandonado. Así «Continuar» no
+  retrocede y tampoco se salta nada sin leer.
 - Si antes del destino hay números no leídos sin archivo legible: «Antes va 1 número que no puedes leer aquí.» o
   «Antes van N números que no puedes leer aquí.» (`.caption`).
 - **Un solo principal:** si hay botón de lectura, es el `.primary` y «Pedir los números que faltan» pasa a neutro. Si no lo hay,
@@ -101,6 +105,7 @@ sale de la saga para elegir edición.
 | Sin archivo ni tomo | «No disponible» | — |
 
 - «Leer» es neutro (`btn sm`) e incluye serie y número para el lector de pantalla.
+- La fila dice siempre de qué serie es: «{serie} #{n} · {título}»; sin número, «{serie} · {título}»; sin título tampoco, «{serie} · Sin número».
 - Se añade el distintivo «Leído» cuando `leido` es cierto.
 - El progreso «N de M» usa `leido`, también en el listado de sagas, para que ambas pantallas den la misma cifra.
 
@@ -160,6 +165,9 @@ y la saga se ignora.
 - «Marcar como leído» y «Deshacer» llevan `saga` y `en` ocultos. `POST /ui/leer/{file_id}/leido` los valida igual y, sin HTMX, redirige (303) conservándolos.
 - «Marcar como leído» en un tomo marca **el tomo**. La saga lo refleja por §2.1.
 - En enlaces y campos se escriben los UUID validados, nunca el texto recibido.
+- Un **tomo** abierto con contexto de saga válido y cuya página guardada es la última empieza en la **página 1**: se vuelve a él para leer otro
+  número y su final no sirve. A medias se retoma donde estaba. Los números sueltos y el lector sin saga no cambian. Recargar en la última página del
+  tomo también vuelve a la primera.
 - La espera de un CBR recarga la misma URL y conserva el contexto sin cambios.
 
 ## 3. Criterios de aceptación y pruebas
@@ -189,6 +197,16 @@ Saga de ejemplo «Crisis»: A #1, B #7, A #2, C #1.
 | CA-19 | Sagas de 5 y 200 números | Mismo número de consultas en ficha y fin | `test_saga_consultas_constantes_pg` |
 | CA-20 | Abrir la ficha o el lector con saga | El contexto no provoca ninguna escritura | `test_contexto_de_saga_no_escribe_pg` |
 | CA-21 | Lector con lista, lector sin contexto y ficha de serie | Sin cambios | Suites actuales de lector, listas y sagas |
+
+### 3.1 Ajustes tras la revisión de la PR 1592
+
+| R | Dado / cuando | Entonces | Prueba |
+|---|---|---|---|
+| R-1 | Tomo con la última página guardada, abierto desde la saga | Empieza en la 1; a medias, sin saga o en un número suelto, como siempre | `test_un_tomo_terminado_se_abre_por_el_principio_desde_la_saga` |
+| R-2 | Tomo a medias en A #1 y A #2, con B #7 en medio | Con B #7 terminado, retoma en A #2; sin terminar, en A #1 | `test_continuar_no_retrocede_a_la_primera_aparicion_del_tomo_pg` |
+| R-3 | Fila sin número, con y sin título | Dice su serie | `test_fila_sin_numero_dice_su_serie` |
+| R-4 | Solo un número abandonado; y uno en pausa | «Empezar la saga»; y «Continuar la saga» | `test_un_numero_abandonado_no_empieza_la_saga_pg` |
+| R-5 | Listado de sagas | La búsqueda del tomo puede usar la clave primaria de `files`; una marca que no es un id no rompe la consulta | `test_leidos_en_un_tomo_puede_usar_la_clave_de_files_pg` |
 
 **Rojo esperado:** CA-1 a CA-7, porque no existe `siguiente_de_la_saga`; CA-10 y CA-16 a CA-18, porque faltan los textos o campos; CA-11, CA-14 y
 CA-15, porque hoy el tomo se ignora. CA-8, CA-9, CA-12, CA-13, CA-20 y CA-21 pueden pasar antes de programar: son guardas y así se dirá en la PR.
