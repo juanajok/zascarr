@@ -40,7 +40,8 @@ No se copia código de ninguna. No se ha comprobado su comportamiento en marcha,
 2. La serie se reparte en **partes de hasta 1 GiB**, en orden de lectura y sin partir ningún número. Con los datos de
    §1, 252 de 282 series caben en una sola.
 3. Cada parte es un enlace que baja un ZIP con los archivos originales, sin convertir ni comprimir.
-4. Un archivo que por sí solo pasa de 1 GiB no va en ningún ZIP: se ofrece con su propia descarga de BL-LEC11.
+4. Un archivo que por sí solo pasa de 1 GiB, o cuyo tamaño no consta en la BD, no va en ningún ZIP: se ofrece con su
+   propia descarga de BL-LEC11.
 
 **Qué archivo entra por número.** Uno: el que abriría «Leer» (`services/lector.py::archivos_por_defecto`: preferido,
 luego el del progreso, luego el primero por nombre). Si el lector no puede abrir ninguno (PDF, EPUB…), el primero por
@@ -95,11 +96,15 @@ disponible.
 | Varias partes | «Va en {P} partes para que, si se corta, no tengas que empezar de cero.» |
 | Botón de cada parte | «Descargar» si es única; si no, «Descargar la parte {n}», con «números {a} a {b} · {tamaño}» al lado |
 | Ayuda | «Cada descarga es un ZIP. Descomprímelo en tu dispositivo antes de abrir los tebeos con tu app. Lo que leas fuera no se marca en ZascArr.» |
-| Archivo de más de 1 GiB | «{archivo} ({tamaño}) se descarga aparte», con «Descargar al dispositivo» |
+| Sin números en una parte, o uno solo | «número {a}»; si ninguno lleva número, «{n} publicaciones» |
+| Archivo de más de 1 GiB o sin tamaño | «{archivo} ({tamaño}) se descarga aparte», con «Descargar al dispositivo»; sin tamaño, sin paréntesis |
+| Nada que descargar | «Ahora mismo no hay archivos de esta serie que se puedan descargar.» |
 | Archivos por confirmar | «{K} números no se incluyen porque su archivo quizá no esté en el disco.» |
 | Hay CBR | «Si tu app no abre CBR, usa antes «Convertir los CBR» en la ficha de la serie.» |
 | Entrada por `http://` | La frase y la regla de BL-LEC11 §3.1, sin duplicarlas en el código |
-| `409` | «La serie ha cambiado desde que abriste esta pantalla. Vuelve a abrirla para descargarla.» |
+| `409` por versión | «La serie ha cambiado desde que abriste esta pantalla. Vuelve a abrirla para descargarla.» |
+| `409` por el disco | «Un archivo de esta serie ha cambiado o ya no está en el disco. Usa «Actualizar la biblioteca» y vuelve a intentarlo.» |
+| `404` | «No se puede descargar. La serie ya no está o ha cambiado: vuelve a abrirla desde la Biblioteca.» |
 | `429` | «Ya se está descargando otra serie. Espera a que termine y vuelve a intentarlo.» |
 
 El botón principal (`primary`) solo existe si hay una única parte; con varias, todos son neutros. Con un solo número
@@ -118,7 +123,8 @@ La lógica va en `services/descarga_serie.py`; el router queda fino y reutiliza 
 5. **Un fallo a mitad no parece un éxito.** Si un archivo cambia, se acorta o desaparece durante el envío, se corta la
    conexión: con `Content-Length` el navegador la da por fallida. No se rellena ni se salta nada. El registro anota la
    serie y el motivo, sin rutas.
-6. **El hueco de D5 se libera siempre:** al acabar, al fallar y cuando el navegador corta.
+6. **El hueco de D5 se libera siempre:** al acabar, al fallar y cuando el navegador corta. Se toma al empezar a enviar,
+   no antes, para que un fallo intermedio no lo deje ocupado. Una descarga en pausa lo mantiene ocupado hasta cancelarla.
 7. **Sin ZIP64:** ninguna parte supera 1 GiB más las cabeceras.
 8. Solo lectura. Sin migración, ajustes nuevos ni dependencias.
 
