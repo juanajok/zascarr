@@ -226,7 +226,7 @@ class ReglaContextual:
 #: Todo lo que una `Razon` puede citar.
 CATALOGO: tuple[Regla | ReglaContextual, ...] = (
     *REGLAS, SIN_REGLA, *map(ReglaContextual, ("PA-ISSUE", "RS-C1", "RS-T1", "RS-TIT1", "RS-COL1", "RS-COL2",
-                                                "RS-D1", "RS-D2", "RS-D3", "RS-D4", "RS-D5")))
+                                                "RS-D1", "RS-D2", "RS-D3", "RS-D4", "RS-D5", "RS-D6", "RS-D7")))
 
 
 def valor(literal: str) -> str:
