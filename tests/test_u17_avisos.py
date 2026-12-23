@@ -147,7 +147,7 @@ class _Plegados(HTMLParser):
 
 class TestFraseVisibleConEnlace:
 
-    @pytest.mark.parametrize("tipo", ["footer", "wishlist", "ajustes"])
+    @pytest.mark.parametrize("tipo", ["footer", "wishlist", "wishlist_aceptado", "ajustes"])
     def test_es_una_frase_visible_con_enlace_a_aviso_legal(self, tipo):
         h = macro(tipo)
         assert re.search(r'<a href="/legal">Aviso legal</a>', h), f"{tipo}: falta el enlace a «Aviso legal»"
