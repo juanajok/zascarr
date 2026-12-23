@@ -17,6 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.models import File
 
+_EQUIPO_PROPIO = frozenset({"localhost", "127.0.0.1", "::1"})
+
 
 class NoDescargableError(Exception):
     """El archivo no se puede entregar; el motivo no se distingue de cara a fuera."""
@@ -27,6 +29,17 @@ class Descarga:
     ruta: str
     nombre: str
     estado: os.stat_result
+
+
+def explicar_aviso_de_http(host: str | None, base_url: str | None) -> bool:
+    """¿Puede el navegador avisar de «descarga no segura» por entrar sin cifrar?
+
+    El HTTPS se sabe por `base_url`, como en la cookie de sesión (`services/auth.py`): el esquema de
+    la petición no vale detrás de un proxy. El propio equipo cuenta como seguro para el navegador.
+    """
+    if (base_url or "").strip().lower().startswith("https://"):
+        return False
+    return (host or "").lower() not in _EQUIPO_PROPIO
 
 
 def nombre_de_descarga(file: File) -> str:

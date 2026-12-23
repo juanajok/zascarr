@@ -270,7 +270,7 @@ AVISO_DESCARGA = ("Descarga una copia para leerla sin conexión con una app de c
 AVISO_CBR = "Si tu app no abre CBR, usa antes «Convertir a CBZ»."
 
 
-def _html_de_ficha(*archivos):
+def _html_de_ficha(*archivos, host="localhost"):
     """HTML de la ficha con `(nombre, formato, falta_en_disco)` por archivo, y sus ids."""
     from tests.test_web_series import FakeExecResult, FakeSession, use_fake_session
 
@@ -281,7 +281,7 @@ def _html_de_ficha(*archivos):
     issue = _issue(series_id=serie.id, files=files)
     cola = [FakeExecResult([issue]), FakeExecResult([serie]), FakeExecResult([])]
     with use_fake_session(FakeSession(cola)) as client:
-        r = client.get(f"/ui/series/{serie.id}/numero/{issue.id}")
+        r = client.get(f"/ui/series/{serie.id}/numero/{issue.id}", headers={"Host": host})
     assert r.status_code == 200
     return r.text, [f.id for f in files]
 
@@ -317,10 +317,12 @@ def test_ficha_explica_el_aviso_de_descarga_no_segura(monkeypatch):
     from zascarr.config import get_settings
 
     monkeypatch.setattr(get_settings(), "base_url", "")
-    html, _ = _html_de_ficha(("uno.cbz", FileFormat.CBZ, False), ("dos.cbz", FileFormat.CBZ, False))
+    red = "192.168.1.10:8000"
+    html, _ = _html_de_ficha(("uno.cbz", FileFormat.CBZ, False), ("dos.cbz", FileFormat.CBZ, False), host=red)
     assert html.count(AVISO_HTTP) == 1
     assert html.index(AVISO_DESCARGA) < html.index(AVISO_HTTP) < html.index("/descargar")
-    assert AVISO_HTTP not in _html_de_ficha(("uno.cbz", FileFormat.CBZ, True))[0]
+    assert AVISO_HTTP not in _html_de_ficha(("uno.cbz", FileFormat.CBZ, True), host=red)[0]
+    assert AVISO_HTTP not in _html_de_ficha(("uno.cbz", FileFormat.CBZ, False))[0]
 
     monkeypatch.setattr(get_settings(), "base_url", "https://tebeos.example.org")
-    assert AVISO_HTTP not in _html_de_ficha(("uno.cbz", FileFormat.CBZ, False))[0]
+    assert AVISO_HTTP not in _html_de_ficha(("uno.cbz", FileFormat.CBZ, False), host=red)[0]

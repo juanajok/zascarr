@@ -77,6 +77,7 @@ from zascarr.services.consolidacion.consulta_issue import (
 )
 from zascarr.services.consolidacion.recolector import Recolector
 from zascarr.services.conversion import ConversionDeArchivo
+from zascarr.services.descarga_dispositivo import explicar_aviso_de_http
 from zascarr.services.discrepancias import (
     clave_valida,
     mantener_lo_mio,
@@ -1966,6 +1967,7 @@ async def detalle_numero(series_id: UUID, issue_id: UUID, request: Request,
         "preferido_id": preferido_id,
         "preferido_invalido": preferido_invalido,
         "lector_pagina": lector_pagina,
+        "explicar_http": explicar_aviso_de_http(request.url.hostname, get_settings().base_url),
         "estados_lectura": ((ReadingStatus.UNREAD, "Sin leer"),
                             (ReadingStatus.READING, "Leyendo"),
                             (ReadingStatus.COMPLETED, "Leído")),
