@@ -1,6 +1,7 @@
 # Especificación BL-INT7b-3 — Las 24 alternativas de la muestra: qué se puede elegir y qué no
 
-> **Estado: BORRADOR para revisión del PO (2026-12-23).** Solo especificación: no autoriza a programar ni a conectar el módulo.
+> **Estado: versión definitiva PROPUESTA, pendiente de aprobación del PO (2026-12-23).** El PO aprobó D-1…D-6 con tres enmiendas (E1, E2 y E3),
+> ya incorporadas. Queda por aprobar el cambio de A3 (D-7). Las pruebas y el código empiezan **después** de esa aprobación.
 > **Depende de** BL-INT7b-2 (PR 1579) y BL-INT7a.3 (PR 1586), ya fusionadas. Cifras medidas sobre `8386db3a`.
 > **Relacionada:** [`especificacion-BL-INT7b.md`](especificacion-BL-INT7b.md), [`especificacion-BL-INT7b-2.md`](especificacion-BL-INT7b-2.md).
 > **Datos:** nombres sintéticos (`Zorvak`, `Quendel`, `Tavira`, `Olmeque`); de la biblioteca, solo recuentos y ordinales.
@@ -20,7 +21,8 @@ una causa común, sino siete:
 | F. El número es igual al volumen | `Zorvak vol1 n║01` | 1 | 1 | elegir: ampliar la ranura (§3.3) |
 | G. Especial corto | `187.- Zorvak Archivos Secretos 02` | 1 | — | abstenerse: ya decidido en 7b-2 §5.6 |
 
-**Efecto en la muestra** (dictámenes técnicos, no verdad humana):
+**Efecto en la muestra.** De los 51 aciertos, 26 se miden contra adjudicaciones del PO y 25 contra dictámenes técnicos. Los 8 nuevos son todos
+técnicos:
 
 | De 68 | Hoy | Con esta propuesta | Parser vigente |
 |---|---:|---:|---:|
@@ -36,6 +38,31 @@ recibe uno.
 **Aviso principal.** Casi toda la ganancia sale de **un solo grupo**: `RS-D6` elige 37 archivos de una misma carpeta, y 6 de los 8 aciertos nuevos
 son suyos. Las reglas se han escrito viendo la muestra. La mejora demuestra que esos casos se explican, no que la regla acierte en otras
 bibliotecas.
+
+**Balance de las reglas deterministas** (la muestra sirvió para escribirlas: es de desarrollo, no de validación):
+
+| Versión | Coincidentes, de 68 | Discrepantes |
+|---|---:|---:|
+| 7b-1 inicial | 12 | 0 |
+| 7b-1 corregida | 33 | 0 |
+| 7b-2 | 43 | 0 |
+| 7b-3, prototipo | 51 | 0 |
+| Parser vigente | 54 | 13 |
+
+### 1.1 Archivos y grupos (enmienda E2)
+
+Los archivos de un grupo comparten a quien los nombró: no son observaciones independientes. Un **grupo** es carpeta, título y volumen; dos grupos
+solo cuentan como **independientes** si están en carpetas distintas.
+
+| Regla | Archivos | Grupos independientes | Grupos con dictamen | Grupos con contradicciones |
+|---|---:|---:|---:|---:|
+| `RS-D6` | 37 | **1** | 1 (técnico, 6 archivos) | 1 (un decimal, Z2) |
+| `RS-D7` | 12 | 2 | 1 (técnico, 1 archivo) | 0 |
+| §3.3 | 1 | 1 | 1 (técnico) | 0 |
+
+- «Con contradicciones» quiere decir que al menos un archivo del grupo cae en una de las reglas en contra. No es un fallo contra un dictamen.
+- **`RS-D6` es una sola observación.** Sigue siendo experimental mientras no haya al menos **dos** carpetas independientes con dictamen
+  **humano** favorable. Es una condición necesaria, no suficiente.
 
 ## 2. Lo que se mantiene
 
@@ -58,19 +85,21 @@ bibliotecas.
 |---|---|---|
 | A1 | mismo título y volumen, y N forma serie correlativa | es una serie, no nombres sueltos |
 | A2 | el volumen está escrito | acota la regla a la única forma vista |
-| A3 | faltan números entre el menor y el mayor | en una lista de lectura las posiciones suelen ir seguidas; los números de una colección incompleta, no |
+| A3 | falta **más de un tercio** de los números entre el menor y el mayor | en una lista de lectura las posiciones suelen ir seguidas; un hueco suelto puede ser un archivo perdido |
 
 - **En contra, basta una:**
 
 | Id | Contradicción | Alcance | Ejemplo |
 |---|---|---|---|
 | Z1 | otro título de la carpeta lleva también un prefijo entero | carpeta | `41 Zorvak Vol 2` y `42 Quendel Vol 1`: es un orden común |
-| Z2 | el prefijo es decimal: es un intercalado | archivo | `22.1 Zorvak Vol 02 Quendel` |
+| Z2 | el prefijo es decimal: puede ser un número auténtico o un intercalado | archivo | `22.1 Zorvak Vol 02 Quendel` |
 | Z3 | hay otra cifra suelta fuera de paréntesis, o el nombre es de un anual o especial | archivo | `14 Zorvak Vol 02 Annual 1` |
 
-- Un prefijo decimal **no** activa Z1. `35.1 - 259 Quendel`, metido entre el 35 y el 38 de `Zorvak`, es de alguien que usa los números de
-  `Zorvak` como guía.
-- **Resultado:** la cifra pasa a `numero_editorial` (hipótesis). El candidato a posición y la duda `numero_o_posicion` se conservan.
+- **Decimales (E1):** `RS-D6` los excluye, pero **no dice que sean posiciones**. `22.1` sigue como `candidato` sin atribuir, con la lectura del
+  parser como alternativa y sin ninguna lectura de posición. Es lo que 7a y 7b-1 hacen hoy: no cambia.
+- Un prefijo decimal tampoco activa Z1: como no se sabe qué es, no sirve para contradecir a los demás.
+- **Resultado:** la cifra pasa a `numero_editorial`, siempre `preferida`. El candidato a posición y la duda `numero_o_posicion` se conservan, y E4
+  recibe `DESCONOCIDA`.
 - **Medición:** 37 archivos, 1 grupo, 6 de la muestra.
 
 | Condición que se quita | Archivos de más |
@@ -81,9 +110,15 @@ bibliotecas.
 
   Cada condición es hoy un respaldo de las otras. Se mantienen las tres porque esos 65 archivos tienen aspecto de listas de lectura: ninguno de
   los 4 grupos lleva volumen ni tiene huecos, y en 3 hay otros títulos numerados. El grupo que se elige tiene más de 50 huecos.
-- **Límite:** A3 es una señal débil. A una lista de lectura también le pueden faltar archivos.
-- **Benchmark:** se reutiliza el ya hecho (`benchmark-INT7b-fase2-semantica.md`, familia «e»). Ninguna referencia separa el prefijo del título.
-  **Construir sobre lo propio.**
+- **Por qué más de un tercio (E1).** Con «falta algún número», una carpeta completa empezaba a dar preferencias al perder **un** archivo. Con más de
+  un tercio, y como hacen falta 4 valores, **perder uno o dos archivos de una serie completa nunca activa la regla**, sea cual sea su tamaño. Al
+  grupo real le falta el 59 % (37 números entre el 1 y el 90), así que el resultado medido no cambia. Es otro umbral provisional.
+- **Límites, fijados con pruebas para que no se olviden:**
+  - Una lista de lectura con volumen a la que le falte más de un tercio **se elegirá mal**. Por el nombre es idéntica a una colección incompleta.
+  - La biblioteca no contiene ninguna lista de lectura con volumen, así que ese error **no se ha podido medir**.
+  - Si la persona completa la colección, la preferencia desaparece y el número vuelve a ser una alternativa. Se pierde cobertura, no se acierta
+    menos.
+- **Benchmark:** §3.4.
 
 ### 3.2 `RS-D7` — la única cifra es el volumen
 
@@ -94,7 +129,7 @@ bibliotecas.
 - **Medición:** 12 archivos en 2 grupos, uno de ellos con rango en todos los nombres; 1 de la muestra. El otro caso de la muestra está en una
   carpeta de 2 archivos: no llega al umbral y se abstiene. W1 no actúa hoy.
 - **Límite:** cuatro volúmenes completos de una serie americana, cada uno en un archivo, tienen la misma forma. Por eso es una hipótesis.
-- **Benchmark:** las referencias acotan bien el volumen explícito, pero no deciden cuándo hace de número. **Extender** lo que 7a ya hace con «Tomo».
+- **Benchmark:** §3.4.
 
 ### 3.3 Ranura con el número igual al volumen (límite conocido de 7b-2)
 
@@ -103,6 +138,22 @@ bibliotecas.
   Después rigen las reglas y contradicciones de 7b-2, sin ninguna nueva.
 - **No corrige al parser:** el valor es el mismo. Si difiere (C7b2-11), sigue la abstención.
 - **Medición:** 1 archivo, de la muestra.
+
+### 3.4 Benchmark: qué se reutiliza
+
+El benchmark anterior (`benchmark-INT7b-fase2-semantica.md`, familia «e») compara programas que leen **un nombre**. Estas reglas miran la carpeta, así
+que se han leído además las referencias que comparan archivos hermanos o tratan el volumen como número. Solo lectura de código, el 2026-12-23: **no se
+ha ejecutado ni copiado nada**.
+
+| Referencia (commit, licencia) | Qué hace | Decisión |
+|---|---|---|
+| **beets**, `beetsplug/fromfilename.py` (`c7422d19`, MIT) | Exige que **todos** los nombres de la carpeta sigan el mismo patrón y que un campo sea igual en todos. Si artista y título varían a la vez, **no decide**. No mira huecos | **Adaptar:** es el principio de A1 (título constante) y de Z1 (si varía también el título, abstenerse) |
+| **Kapowarr**, `matching.py` y `volumes.py` (`f25145f9`, GPL-3.0) | Tiene el tipo «volumen como número». Lo activa **el catálogo**, cuando todos los números de la serie se titulan como volúmenes; nunca el nombre del archivo | **Adaptar** el concepto en `RS-D7` como hipótesis. Su confirmación por catálogo, para la iniciativa siguiente (§9) |
+| **comicfn2dict**, `parse.py` (`9a9d363d`, GPL-3.0) | Toma la cifra inicial como número **en último lugar**, si no hay otra. No avisa de que pueda ser una posición | **Mejorar:** misma lectura, pero exigiendo hermanos y conservando la duda |
+| **Mylar3**, `filechecker.py` (`cdc94a44`, GPL-3.0; ficha previa) | Lee el prefijo como orden de lectura solo si el usuario está en un arco y activa la opción | **Descartar:** aquí no se sabe que la carpeta sea un arco |
+| **Kavita** (`40032ff0`, GPL-3.0) | Usa los archivos hermanos para ordenar los especiales, no para decidir qué es una cifra | **Descartar** |
+
+**Construir sobre lo propio:** solo A3. Ninguna de estas referencias usa los huecos para distinguir un número de una posición.
 
 ## 4. Anuales y especiales: no falta una regla, falta contarlos bien
 
@@ -136,6 +187,9 @@ busca, y saber que `Tavira` es una serie y no un arco exige un catálogo. **Las 
 1. `RS-D6` y `RS-D7` van en `core/numeracion_carpeta.py`, junto a `RS-D1`…`RS-D5`, con el mismo agrupamiento y `_correlativa`. Tienen su propia
    ranura, porque la cifra no va tras el título.
 2. §3.3 es un ajuste de `_ranura`. §4 es un contador en `core/numeracion_sombra.py`.
+   El recuento por grupos (§1.1) es otra función de ese módulo. Para poder contarlos, las reglas `RS-D*` anotan en `Lectura.detalle.grupo` un ordinal
+   dentro de la carpeta, también en las contradicciones. El informe recibe las resoluciones separadas por carpeta y qué archivos tienen dictamen, y
+   devuelve **solo recuentos**, sin nombres ni carpetas.
 3. Límites de tamaño: `numeracion_carpeta.py` ≤ 300 líneas (hoy 241) y `numeracion_resuelta.py` ≤ 600 (hoy 516). Sin dependencias nuevas.
 4. La causa de una abstención se guarda en `Lectura.detalle.contradiccion`, como en 7b-2.
 
@@ -145,10 +199,10 @@ busca, y saber que `Tavira` es una serie y no un arco exige un catálogo. **Las 
 |---|---|---|
 | C7b3-01 | `test_d6_numero_delante_del_titulo` | grupo con huecos: preferida como `numero_editorial`; volumen, posición y duda se conservan |
 | C7b3-02 | `test_d6_nombre_solo_no_promueve` | `33 Zorvak Vol 02` y `051 - Zorvak` con `resolver_numeracion`: sin cambios |
-| C7b3-03 | `test_d6_sin_huecos_se_abstiene` | A3: `01`…`12` seguidos |
+| C7b3-03 | `test_d6_coleccion_completa_se_abstiene` | A3: `01`…`12` seguidos, con volumen: `indeterminada`, con el número como alternativa |
 | C7b3-04 | `test_d6_sin_volumen_se_abstiene` | A2 |
 | C7b3-05 | `test_d6_otro_titulo_con_prefijo_se_abstiene` | Z1, en toda la carpeta |
-| C7b3-06 | `test_d6_prefijo_decimal_ni_se_elige_ni_contradice` | Z2: `22.1` se abstiene; el resto se elige |
+| C7b3-06 | `test_d6_prefijo_decimal_ni_se_elige_ni_contradice` | Z2: `22.1` se abstiene, sin ninguna lectura de posición; el resto se elige |
 | C7b3-07 | `test_d6_otra_cifra_o_anual_se_abstiene` | Z3: solo ese archivo, y no completa la serie |
 | C7b3-08 | `test_d7_volumen_correlativo_es_tomo` | función `tomo`, con y sin rango; el rango y el volumen se conservan |
 | C7b3-09 | `test_d7_hermano_con_numero_se_abstiene` | W1 |
@@ -157,28 +211,50 @@ busca, y saber que `Tavira` es una serie y no un arco exige un catálogo. **Las 
 | C7b3-12 | `test_ranura_no_corrige_al_parser` | C7b2-11 sigue igual |
 | C7b3-13 | `test_sombra_cuenta_numero_propio_identificado` | anual y especial cuentan; `Anual #19 … 5` y `#12 Annual 2`, no; ninguna resolución cambia |
 | C7b3-14 | `test_abstenciones_que_se_mantienen` | §5.1, §5.2 y el especial corto: `indeterminada`, con ambas cifras |
-| C7b3-15 | `test_metamorficas_7b3` | barajar, duplicar, renombrar el título o los créditos no cambia nada; quitar hermanos no crea preferencias, salvo si quita la contradicción o abre un hueco |
+| C7b3-15 | `test_metamorficas_7b3` | barajar, duplicar, renombrar el título o los créditos no cambia nada; quitar hermanos no crea preferencias, salvo si quita la contradicción o deja más de un tercio de huecos |
 | C7b3-16 | `test_invariantes_y_limites_7b3` | I-1…I-10, R4 = 0, E4 `DESCONOCIDA`, tamaños y módulo sin conectar |
+| C7b3-17 | `test_d6_perder_uno_o_dos_archivos_no_crea_preferencias` | series completas de 5 a 40: quitar **cualquier** archivo, o cualquier pareja, no elige nada |
+| C7b3-18 | `test_d6_lista_de_lectura_incompleta_con_volumen` | con un tercio de huecos o menos, se abstiene; con más, **elige mal** (límite conocido): `preferida`, con la posición, la duda y `DESCONOCIDA` |
+| C7b3-19 | `test_d6_coleccion_con_decimales_legitimos` | `1`, `1.5`, `2`, `2.5`…: los decimales, `indeterminada` y `candidato` sin atribuir; no cuentan para la serie ni para los huecos |
+| C7b3-20 | `test_d6_completar_la_coleccion_retira_la_preferencia` | límite conocido: vuelve a `indeterminada` y el número sigue entre las alternativas |
+| C7b3-21 | `test_sombra_cuenta_grupos_y_no_solo_archivos` | archivos, grupos independientes, con dictamen y con contradicciones; dos grupos de una carpeta cuentan como uno independiente; sin nombres en la salida |
 
 **Aceptación al medir, sobre los mismos 6.182 nombres:** 37 archivos por `RS-D6`, 12 por `RS-D7` y 1 por §3.3, o la diferencia explicada caso a
-caso; 51 de 68 en la muestra y 0 discrepantes; ninguno de los 29 sin dictamen recibe número; ninguna selección anterior cambia.
+caso; 51 de 68 en la muestra y 0 discrepantes; ninguno de los 29 sin dictamen recibe número; ninguna selección anterior cambia. El informe da la tabla de §1.1 para **todas** las reglas de
+carpeta, también las de 7b-1 y 7b-2.
 
-## 8. Decisiones para el PO
+## 8. Decisiones del PO
 
-| Id | Decisión | Recomendación |
+| Id | Decisión | Resolución (2026-12-23) |
 |---|---|---|
-| D-1 | Anuales y especiales: ¿contarlos aparte o elegir su número? | **contarlos aparte**: respeta `RS-R5b` |
-| D-2 | `RS-D6`: ¿aprobarla con un solo grupo que la respalda? | **sí, como experimental**; es la de más ganancia y la de más riesgo |
-| D-3 | `RS-D7`, con función `tomo` | **sí, como experimental** |
-| D-4 | Ranura con el número igual al volumen | **sí** |
-| D-5 | Mantener la abstención en C, D y G, y en el anual con otra cifra | **sí** |
-| D-6 | Añadir archivos de estas reglas a la validación humana pendiente: 3 de `RS-D6`, 3 por cada grupo de `RS-D7` y el de §3.3 | **sí**: 10 archivos más, 38 en total |
+| D-1 | Contar aparte anuales y especiales, sin elegir su número | **aprobada**: contador independiente `numero_propio_identificado` |
+| D-2 | `RS-D6` | **aprobada como experimental**, con E1 y E2 |
+| D-3 | `RS-D7`, con función `tomo` | **aprobada como experimental**; se conservan las dos lecturas, volumen y tomo |
+| D-4 | Ranura con el número igual al volumen | **aprobada**: son dos expresiones distintas aunque coincida su valor |
+| D-5 | Mantener la abstención en C, D y G, y en el anual con otra cifra | **aprobada** |
+| D-6 | Ampliar la validación de 28 a 38 archivos | **aprobada**, separando la validación técnica de la humana (§8.1) |
+| D-7 | A3: exigir más de un tercio de huecos, en lugar de «falta algún número» | **pendiente**. Recomendación: sí; sale de E1 y no cambia ningún resultado medido |
+
+### 8.1 Validación de los 38 archivos (enmienda E3)
+
+| Archivos | Adjudicación técnica | Validación humana |
+|---|---|---|
+| 28 de 7b-2 | **técnica simulada**, hecha por Codex; la hoja del 2026-12-23, también simulada, la repite: cuentan como una sola evidencia | **pendiente** |
+| 10 de 7b-3: 3 de `RS-D6`, 6 de `RS-D7` (3 por grupo) y 1 de §3.3 | pendiente | **pendiente** |
+
+- Una adjudicación simulada conserva siempre esa etiqueta y nunca se suma a la humana.
+- **La validación humana de los 38 es obligatoria antes de conectar el módulo**, no antes de fusionarlo.
+- **Qué pueden demostrar los 10 nuevos:** si la función elegida es correcta en esas 4 carpetas. **Qué no:** que `RS-D6` generalice. Sus 3 archivos
+  salen de la misma carpeta y son una sola observación.
 
 ## 9. Riesgos y límites
 
-- **Sobreajuste:** 4 grupos sostienen toda la propuesta. Es la evidencia más débil de las tres entregas de 7b.
+- **Sobreajuste:** 4 grupos, en 4 carpetas, sostienen toda la propuesta. Es la evidencia más débil de las tres entregas de 7b.
 - **Rendimiento decreciente:** tras esto quedan 10 archivos de la muestra sin elegir ni contar aparte. Los que no exigen un catálogo son
-  formas con 1 a 3 ejemplos. **No se recomienda seguir añadiendo reglas de forma después de esta historia.**
+  formas con 1 a 3 ejemplos. **Con 7b-3 se cierra la incorporación de reglas basadas solo en la forma del nombre** (PO, 2026-12-23).
 - **La cobertura sigue por debajo del parser vigente** (51 frente a 54). La ventaja es no equivocarse en silencio: 0 discrepantes frente a 13.
 - **Fuera de alcance:** los 2 archivos de H-11, las 509 indeterminadas en las que el parser tampoco da número y cualquier conexión con la
   aplicación.
+- **Iniciativa siguiente, fuera de esta historia (PO, 2026-12-23):** resolución conjunta con evidencias del catálogo, contexto de carpeta y colección,
+  compatibilidad de numeraciones mediante E4 y distinción entre publicación, edición y contenido. El agente de IA interviene solo en las
+  ambigüedades que queden.

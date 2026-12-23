@@ -2645,9 +2645,9 @@ No añade alcance a BL-INT7 ni se programa nada con ella.
 - **BL-INT7a.3 (H-11: «de M» sin primer número). Cómo se cerró (2026-12-23, PR 1586):** `docs/design/especificacion-BL-INT7a3.md`. `Zorvak 70 The Spirit
   of 2000` ya no da un «total 2000»: sin primer número solo hay total entre paréntesis, y nunca si es un año. Cambian 2 archivos de 6.182.
   Q-16 resuelta por el PO: en `Zorvak de 6` la cifra queda sin atribuir.
-- **BL-INT7b-3 (las 24 alternativas de la muestra). Especificación en borrador (2026-12-23):** `docs/design/especificacion-BL-INT7b-3.md`. Siete
-  causas; se propone elegir en 3 (50 archivos, de 43 a 51 de 68 en la muestra), contar aparte los anuales y abstenerse en el resto. Pendiente de
-  las decisiones D-1…D-6 del PO.
+- **BL-INT7b-3 (las 24 alternativas de la muestra). Especificación definitiva propuesta (2026-12-23):** `docs/design/especificacion-BL-INT7b-3.md`. Siete
+  causas; se propone elegir en 3 (50 archivos, de 43 a 51 de 68 en la muestra), contar aparte los anuales y abstenerse en el resto. El PO
+  aprobó D-1…D-6 con tres enmiendas, ya incorporadas; falta que apruebe D-7 (umbral de huecos). Última historia de reglas de forma.
 
 ## Fuera de alcance (parking lot honesto)
 
