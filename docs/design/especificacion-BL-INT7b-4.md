@@ -1,6 +1,7 @@
 # Especificación BL-INT7b-4 — Conectar la lectura del número a «Por revisar»
 
-> **Estado: PROPUESTA, sin aprobar.** El PO pidió conectar el módulo el 2026-12-24. No se programa nada hasta que apruebe este contrato (SDD + TDD).
+> **Estado: orientación aprobada por el PO (2026-12-24), con las enmiendas E1–E4 ya incorporadas. Pendiente de aprobar este contrato actualizado**;
+> hasta entonces no se programa nada (SDD + TDD).
 > **Depende de** BL-INT7b-1…3, fusionadas. Validación humana de 38 archivos: `especificacion-BL-INT7b-3.md` §11 (PR 1595).
 > **Medido** en local sobre los 6.182 nombres guardados el 2026-12-21, con el código de `54effaea`. Sin tocar la Pi.
 > **Datos:** nombres sintéticos (`Zorvak`, `Quendel`); de la biblioteca, solo recuentos.
@@ -33,33 +34,87 @@ El tercer caso es el más dañino: el asistente propone vincular varios archivos
   la muestra de desarrollo. **Los otros 9 no tienen dictamen.** Los 38 archivos de la validación humana no incluyen ninguno de los 16.
 - **Coste:** unos 590 µs por nombre en el equipo de desarrollo, por encima del presupuesto provisional S-9 (400 µs). En la Pi no está medido.
 
-## 3. Alcance propuesto
+## 3. Contrato
 
-Una función pura, `numero_para_revisar(nombre, parsed)`, en `core/numero_para_revisar.py`. Devuelve el número que se enseña o se propone.
+Una función pura, `numero_para_revisar(nombre, parsed)`, en `core/numero_para_revisar.py`. Devuelve el número que se enseña y su **procedencia**:
+`nombre` (la lectura actual), `recuperado` (la del módulo) o `ninguno`.
 
 | Regla | Condición | Resultado |
 |---|---|---|
-| **N1** | La lectura actual da un número que no tiene forma de año (19xx o 20xx) | el actual; **no se llama al módulo** |
-| **N2** | No hay número, o tiene forma de año, y el módulo da `unica` | el del módulo, con su literal (`04`, no `4`) |
+| **N1** | La lectura actual da un número sin forma de año (19xx o 20xx) | el actual; **no se llama al módulo** |
+| **N1b** (E3) | Tiene forma de año, pero lleva delante un marcador editorial: `#`, `nº`, `n.`, `no.`, `núm.`, `número`, `issue`, `tomo` o `T` | el actual; no se llama al módulo |
+| **N2** | No hay número, o tiene forma de año sin marcador, y el módulo da `unica` | el del módulo, con su literal (`04`, no `4`); `recuperado` |
 | **N3** | Lo mismo, pero el módulo da `preferida` o `indeterminada` | el actual, o ninguno si no lo había |
 | **N4** | Anual, especial o pack | el actual; no se llama al módulo |
 | **N5** | El módulo falla | el actual; se registra solo el tipo de error, sin el nombre |
 
-N1 limita las llamadas a 550 de 6.182 archivos (370 pendientes) sin perder ninguno de los 16 cambios.
+N1 y N1b limitan las llamadas a 550 de 6.182 archivos (370 pendientes) sin perder ninguno de los 16 cambios. De esos 550, 27 tienen forma de año y
+ninguno lleva marcador: N1b no cambia nada en esta biblioteca, protege otras.
 
-**Dónde se usa:**
+El **formato** (recopilatorio, tomo, grapa) sigue saliendo de la lectura actual. Un integral con número recuperado conserva su formato y nunca puede
+vincularse a una grapa con el mismo número.
 
-1. «Detectado: …» y el número ya escrito en la tarjeta (`web/pendientes.py`), y las listas de sueltos e ignorados.
-2. La sugerencia por carpeta (`services/sugerencia_carpeta.py`): un archivo que ahora tiene número puede recibirla.
-3. El asistente de vinculación (`services/vinculacion_previa.py`), para que proponga el mismo número que la tarjeta.
+**Dónde se usa:** la tarjeta y las listas de sueltos e ignorados (`web/pendientes.py`), la sugerencia por carpeta (`services/sugerencia_carpeta.py`) y el
+asistente (`services/vinculacion_previa.py`).
+
+### 3.1 Un número recuperado no decide nada (E1)
+
+`numero_origen` gana el valor `recuperado`. Hoy `propuesta_inicial()` marca sola los archivos cuyo origen es `nombre`; con el valor nuevo quedan fuera.
+
+| Comportamiento | Cómo |
+|---|---|
+| Se muestra y se puede corregir | En la tarjeta y en el asistente, con el texto «Leído del nombre: compruébalo» |
+| No se preselecciona | Ni en `propuesta_inicial()` ni al firmar la propuesta automática |
+| No abre «crear y vincular» | `numero_acreditado_de_un_archivo` sigue mirando solo la lectura actual |
+| La corrección manual prevalece | Lo que escribe la persona pasa a `persona`, también si deja el campo vacío |
+
+«Marcar todos» sí los incluye, porque es una acción expresa de la persona (D-5).
+
+### 3.2 La serie sugerida no cambia (E2)
+
+Hoy la sugerencia por carpeta manda sobre la guardada por el matcher. **Solo para números recuperados** se invierte:
+
+| Sugerencia guardada | Sugerencia por carpeta | Se enseña |
+|---|---|---|
+| Serie A | Serie B | **Serie A** |
+| Serie A | Serie A | Serie A, con el motivo «Por la carpeta» |
+| Ninguna | Serie B | Serie B, como sugerencia que hay que confirmar |
+
+**Medido sobre los 15 pendientes:**
+
+| Efecto | Archivos |
+|---|---:|
+| Reciben solo un número nuevo | **15** |
+| Reciben una sugerencia de serie nueva | **0** |
+| Cambian de serie sugerida | **0** |
+
+La sugerencia por carpeta exige 3 hermanos vinculados, y en sus 4 carpetas no hay ninguno. La foto es del 2026-12-21: si después se vinculan hermanos,
+pueden aparecer sugerencias, y entonces rige la tabla de arriba.
+
+### 3.3 Rendimiento (E4)
+
+Medido en el equipo de desarrollo; solo el cálculo, sin base de datos ni HTML:
+
+| Caso | Archivos | Llamadas al módulo | Lectura actual, una pasada | Módulo |
+|---|---:|---:|---:|---:|
+| Página de 50, peor caso | 50 | 50 | 6,8 ms | 27,3 ms |
+| Página de 50, orden de los datos guardados | 50 | mediana 11, máximo 31 | — | — |
+| Carpeta con más pendientes | 61 | 6 | 4,9 ms | 3,1 ms |
+| Carpeta con más llamadas | 53 | 37 | 4,7 ms | 14,6 ms |
+
+**Cálculos repetidos detectados:** en una tarjeta, el número se usaría en tres sitios (detectado, campo y sugerencia por carpeta). El asistente evalúa la
+carpeta dos veces cuando propone archivos o se pulsa «Marcar todos». Sin cuidado serían hasta 3 llamadas por archivo.
+
+**Contrato:** como mucho **una llamada por nombre**, con una caché en memoria acotada (`lru_cache`, 512 nombres), compartida por la tarjeta, la sugerencia y
+el asistente. Al implementar se mide, antes y después y con Postgres de pruebas, la preparación completa de una página de 50 y de una carpeta de 61.
+**Límite propuesto: 50 ms adicionales** en el equipo de desarrollo, en el peor caso. La Pi solo se mide con autorización expresa.
 
 ## 4. Qué no cambia
 
 - **Nada se vincula, se crea, se mueve ni se renombra solo.** La persona sigue confirmando y puede corregir el número.
 - **El matcher y el importador siguen con la lectura actual**, igual que el rescan y los vínculos dudosos. Los 4 archivos ya vinculados no se tocan.
-- **El número nuevo no cuenta como acreditado:** no abre el atajo «crear y vincular de una vez» (`numero_acreditado_de_un_archivo`).
 - `parse_comic_filename` no se modifica. E4 sigue sin conectar. Sin migración, sin escrituras nuevas, sin red y sin dependencias.
-- Sin textos nuevos en pantalla.
+- Un solo texto nuevo: «Leído del nombre: compruébalo».
 
 ## 5. Benchmark
 
@@ -72,14 +127,15 @@ Se aplica lo ya leído en `especificacion-BL-INT7b.md` §1 y `especificacion-BL-
 | Elegir siempre un número (Kapowarr) | **Descartar** |
 | Confirmación de la persona antes de vincular (B12 y BL-PARSE3) | **Construir sobre lo propio** |
 
-## 6. Decisiones para el PO
+## 6. Decisiones del PO
 
-| | Pregunta | Recomendación |
+| | Decisión | Estado |
 |---|---|---|
-| **D-1** | ¿Conectar solo en «Por revisar», no en el matcher ni el importador? | **Sí.** En el matcher, un fallo podría vincular solo; aquí lo ve una persona |
-| **D-2** | ¿Usar solo la lectura `unica` y dejar fuera las reglas de carpeta? | **Sí.** Hoy no aportan ningún cambio a los pendientes, y `RS-D6` solo está respaldada por una carpeta |
-| **D-3** | ¿Aceptar esta conexión con 9 de los 16 cambios sin dictamen humano? | **Sí, con una condición:** que revises antes de fusionar los 15 pendientes (hoja privada) |
-| **D-4** | ¿Dar S-7, S-8 y S-9 por no exigibles aquí? | **Sí.** N1 y la confirmación acotan el riesgo. Conectar el matcher los seguiría exigiendo |
+| **D-1** | Conectar solo en «Por revisar» | aprobada (2026-12-24) |
+| **D-2** | Solo lecturas `unica`, sin reglas de carpeta | aprobada (2026-12-24) |
+| **D-3** | Revisar los 15 pendientes antes de fusionar el código | aprobada (2026-12-24); hoja privada preparada, sin rellenar |
+| **D-4** | Aplazar los umbrales de precisión S-7 y S-8 | aprobada **en parte**: el rendimiento (S-9) se sustituye por el control de §3.3 |
+| **D-5** | «Marcar todos» incluye los números recuperados | **pendiente**; recomendado: sí, porque la persona lo pide y ve el aviso |
 
 ## 7. Pruebas (una por criterio)
 
@@ -91,10 +147,19 @@ Se aplica lo ya leído en `especificacion-BL-INT7b.md` §1 y `especificacion-BL-
 | P4 | `test_indeterminada_o_preferida_conserva_lo_actual` | N3 |
 | P5 | `test_anual_especial_y_pack_no_cambian` | N4 |
 | P6 | `test_fallo_del_modulo_conserva_lo_actual_y_no_registra_el_nombre` | N5 |
-| P7 | `test_tarjeta_y_asistente_proponen_el_mismo_numero` | §3, usos 1 y 3 |
-| P8 | `test_sugerencia_por_carpeta_con_numero_recuperado` | §3, uso 2 |
-| P9 | `test_numero_recuperado_no_es_acreditado` | §4 |
-| P10 | `test_matcher_e_importador_no_importan_la_lectura_nueva` | §4 |
+| P7 | `test_marcador_editorial_protege_un_numero_con_forma_de_anio` | N1b: `#1999`, `#2000`, `#2021`, `nº 2000`, `num 2000 - 02 de 04` |
+| P8 | `test_recopilatorio_recuperado_conserva_su_formato` | §3 |
+| P9 | `test_numero_recuperado_se_muestra_y_se_puede_corregir` | E1 |
+| P10 | `test_numero_recuperado_no_se_preselecciona` | E1 |
+| P11 | `test_numero_recuperado_no_abre_crear_y_vincular` | E1 |
+| P12 | `test_correccion_manual_prevalece_sobre_el_recuperado` | E1, también con el campo vacío |
+| P13 | `test_marcar_todos_incluye_recuperados` | D-5 |
+| P14 | `test_serie_guardada_prevalece_si_la_carpeta_discrepa` | E2 |
+| P15 | `test_sin_serie_guardada_la_carpeta_sugiere` | E2 |
+| P16 | `test_numero_no_recuperado_conserva_la_prioridad_de_la_carpeta` | E2: sin cambios para el resto |
+| P17 | `test_tarjeta_y_asistente_proponen_el_mismo_numero` | §3 |
+| P18 | `test_una_sola_llamada_por_nombre` | E4 |
+| P19 | `test_matcher_e_importador_no_importan_la_lectura_nueva` | §4 |
 
 Antes de fusionar se repite la medición: deben cambiar exactamente los 16 archivos de §2 y ninguno más.
 
@@ -102,5 +167,11 @@ Antes de fusionar se repite la medición: deben cambiar exactamente los 16 archi
 
 - **El beneficio es pequeño:** 15 de 1.414 pendientes. El valor está en no proponer un año como número.
 - **Una serie mal leída sigue mal leída:** en el tercer ejemplo de §1 mejora el número, pero el título detectado sigue siendo el del autor.
-- **Un número que de verdad es un año** (`Zorvak 2000`) solo cambiaría si el módulo diera otra lectura única. En la medición no ha pasado con un caso conocido.
+- **Un número que de verdad es un año, sin marcador** (`Zorvak 2021 - 02 de 04`), sí puede cambiar. Se ve en pantalla con su aviso y se puede corregir.
+- **La hoja de 15 no es una muestra independiente:** son los propios archivos que cambian. Sirve para comprobarlos, no para estimar el acierto general.
 - **Volver atrás** es retirar las llamadas a una función: no se guarda nada.
+
+## 9. Después de esta historia
+
+Orientación del PO (2026-12-24): **no dedicar más historias a pequeñas mejoras con expresiones regulares**. Lo siguiente a priorizar es conectar el resolutor
+con el catálogo en modo sombra y medir cuánto mejora la identificación conjunta de serie, edición y número. Requiere su propia especificación.
