@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """BL-CICLO1: reglas puras del ciclo de Deseados (R3 y R4). Especificación: `docs/design/especificacion-BL-CICLO1.md`."""
 from __future__ import annotations
 
@@ -35,6 +36,7 @@ def test_el_numero_tiene_que_ser_el_pedido():
 def test_un_volumen_desconocido_no_descarta_y_uno_igual_vale():
     assert _seguro("Batman Vol 2 012.cbz", numero=12)
     assert _seguro("Batman Vol 2 012.cbz", numero=12, volumen=2)
+    assert _seguro("Batman v2016 012.cbz", numero=12, volumen=1)      # un año no es un volumen
 
 
 def test_alias_confirmado_es_seguro():

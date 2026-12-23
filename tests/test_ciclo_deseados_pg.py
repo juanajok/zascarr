@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """BL-CICLO1 con Postgres real: turnos (R1), cierre (R2), envío seguro (R3) y motivos (R4).
 
 Cada prueba usa una base efímera: el ciclo confirma lo hecho con cada deseo, y un fixture con rollback no lo admite.
