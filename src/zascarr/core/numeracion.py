@@ -387,6 +387,12 @@ class _Observador:
         for m in _RE_N_DE_M.finditer(self.f):
             if self.libre(m.start(), m.end()):
                 parte = int(m.group(1)) if m.group(1) else None
+                if parte is None and (_es_anio(m.group(2)) or not self.f[:m.start()].rstrip().endswith(("(", "["))):
+                    # BL-INT7a.3 (H-11): «The Spirit of 2000» es un título. El año lo observa `anios`; otra cifra, sin atribuir
+                    if not _es_anio(m.group(2)):
+                        self.emitir(m.start(2), m.end(2), "candidato", Estado.SIN_ATRIBUIR, "CAND-DE-M",
+                                    {"entero": int(m.group(2))})
+                    continue
                 self.emitir(m.start(), m.end(), "entrega", Estado.OBSERVACION, "D11-N-DE-M",
                             {"parte": parte, "total": int(m.group(2))})
         for m in _RE_VOLUMEN.finditer(self.f):
