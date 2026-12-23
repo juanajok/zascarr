@@ -15,6 +15,7 @@ from zascarr.models import File, Issue, ReadingProgress, ReadingStatus, Series
 from zascarr.services.lector import (
     CACHE,
     LectorError,
+    Siguiente,
     es_rar_real,
     guardar_progreso,
     guardar_sentido,
@@ -22,6 +23,7 @@ from zascarr.services.lector import (
     pagina,
     sentido_de_lectura,
     siguiente_de_la_lista,
+    siguiente_de_la_saga,
     siguiente_numero,
     total_paginas,
 )
@@ -59,16 +61,31 @@ def titulo_pestana(serie: Series | None, numero: Issue | None) -> str:
     return " ".join(partes)
 
 
-async def _siguiente_con_lista(db: AsyncSession, file_id: UUID, lista: str):
-    """Siguiente de la lista si `lista` es un contexto válido (BL-LEC9 §2.2); si no, `None`.
+async def _siguiente_con_contexto(db: AsyncSession, file_id: UUID, lista: str, saga: str,
+                                  en: str) -> Siguiente | None:
+    """Siguiente de la lista (BL-LEC9) o de la saga (BL-SAGA1) si el contexto vale; si no, `None`.
 
     Lo que no vale (no es un id, no existe o no contiene el número) no se distingue:
-    quien llama responde como sin el parámetro.
+    quien llama responde como sin el parámetro. Con los dos contextos, manda la lista.
     """
     lista_id = lista_id_de(lista)
-    if lista_id is None:
+    if lista_id is not None:
+        siguiente = await siguiente_de_la_lista(db, file_id, lista_id)
+        if siguiente is not None:
+            return siguiente
+    saga_id, en_id = lista_id_de(saga), lista_id_de(en)
+    if saga_id is None or en_id is None:
         return None
-    return await siguiente_de_la_lista(db, file_id, lista_id)
+    return await siguiente_de_la_saga(db, file_id, saga_id, en_id)
+
+
+def _consulta_de_contexto(siguiente: Siguiente | None) -> str:
+    """El contexto validado como consulta de la URL; nunca el texto recibido."""
+    if siguiente is None:
+        return ""
+    if siguiente.lista is not None:
+        return f"?lista={siguiente.lista.id}"
+    return f"?saga={siguiente.saga.id}&en={siguiente.en}"
 
 
 def espera_maxima_s() -> int:
@@ -81,6 +98,7 @@ def espera_maxima_s() -> int:
 
 @router.get("/{file_id}", response_class=HTMLResponse)
 async def leer(request: Request, file_id: UUID, lista: str = Query(""),
+               saga: str = Query(""), en: str = Query(""),
                db: AsyncSession = Depends(get_db)) -> HTMLResponse:
     f = await db.get(File, file_id)
     if f is None or f.issue_id is None:
@@ -116,7 +134,7 @@ async def leer(request: Request, file_id: UUID, lista: str = Query(""),
     actual = max(1, min(actual, max(1, total)))
     serie = await db.get(Series, numero.series_id)
     sentido, origen_sentido = await sentido_de_lectura(db, file_id)
-    siguiente = (await _siguiente_con_lista(db, file_id, lista)
+    siguiente = (await _siguiente_con_contexto(db, file_id, lista, saga, en)
                  or await siguiente_numero(db, file_id))
     legal_aceptado = await is_acknowledged(db)
     leido = progreso is not None and progreso.status is ReadingStatus.COMPLETED
@@ -141,6 +159,8 @@ async def marcar_leido_lector(
     request: Request, file_id: UUID,
     operacion: str = Form("marcar"),
     lista: str = Form(""),
+    saga: str = Form(""),
+    en: str = Form(""),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     """Marca o desmarca el número desde la tarjeta de fin (LECUX2).
@@ -158,14 +178,11 @@ async def marcar_leido_lector(
         return HTMLResponse("Operación no válida.", status_code=400)
     estado = ReadingStatus.COMPLETED if operacion == "marcar" else ReadingStatus.READING
     await marcar(db, numero.id, estado, series_id=numero.series_id)
-    con_lista = await _siguiente_con_lista(db, file_id, lista)
+    con_contexto = await _siguiente_con_contexto(db, file_id, lista, saga, en)
     if not _es_htmx(request):
-        # BL-LEC9 §2.6: el id que vuelve en la URL es el validado, nunca el texto recibido.
-        destino = f"/ui/leer/{f.id}"
-        if con_lista is not None:
-            destino += f"?lista={con_lista.lista.id}"
-        return RedirectResponse(destino, status_code=303)
-    siguiente = con_lista or await siguiente_numero(db, file_id)
+        return RedirectResponse(f"/ui/leer/{f.id}{_consulta_de_contexto(con_contexto)}",
+                                status_code=303)
+    siguiente = con_contexto or await siguiente_numero(db, file_id)
     legal_aceptado = await is_acknowledged(db)
     return templates.TemplateResponse(request, "_lector_fin.html", {
         "archivo": f, "numero": numero, "serie": await db.get(Series, numero.series_id),

@@ -382,7 +382,8 @@ async def test_saga_consultas_constantes_pg():
     from zascarr.services.lector import siguiente_de_la_saga
 
     async with _sesion() as (s, motor):
-        chica, grande = await _mundo_con_tomo(s, total=5), await _mundo_con_tomo(s, total=200, prefijo="g")
+        chica = await _mundo_con_tomo(s, total=5)
+        grande = await _mundo_con_tomo(s, total=200, prefijo="g")
         sentencias: list[str] = []
         event.listen(motor.sync_engine, "before_cursor_execute",
                      lambda _c, _cur, sql, *_a: sentencias.append(sql))

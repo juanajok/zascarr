@@ -8,8 +8,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from uuid import UUID
 
-from sqlalchemy import exists, func, select
+from sqlalchemy import String, and_, cast, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from zascarr.models import (
     File,
@@ -22,8 +23,18 @@ from zascarr.models import (
     Wishlist,
     WishlistOrigin,
 )
+from zascarr.services.lector import (
+    CONTINUAR,
+    RELEER,
+    CandidatoDeLectura,
+    LecturaDeNumero,
+    elegir_destino_de_serie,
+    lecturas_por_numero,
+    orden_de_saga,
+)
 
 POR_PAGINA = 50
+SIN_NUMERO = "Sin número"
 
 
 @dataclass(frozen=True)
@@ -50,6 +61,17 @@ class FilaArco:
     fecha: str | None
     disponible: bool
     leido: bool = False
+    #: BL-SAGA1: archivo que abre «Leer»; None si ninguno es legible.
+    archivo_id: str | None = None
+    #: BL-SAGA1: no hay archivo propio, pero sí un tomo que lo recopila.
+    en_tomo: bool = False
+
+    @property
+    def nombre(self) -> str:
+        """Como `services.lector.nombre_de_numero`: sin número, el título."""
+        if self.numero != SIN_NUMERO:
+            return f"{self.series} #{self.numero}"
+        return self.titulo or SIN_NUMERO
 
 
 @dataclass(frozen=True)
@@ -77,6 +99,19 @@ class SagaDeSerie:
 
 
 @dataclass(frozen=True)
+class DestinoDeSaga:
+    """BL-SAGA1: por dónde empezar o seguir. `tipo`: empezar, continuar o releer."""
+    tipo: str
+    issue_id: str
+    archivo_id: str
+    nombre: str
+    pagina: int = 0
+    en_tomo: bool = False
+    #: Números sin leer que van antes y no se pueden leer aquí.
+    previos: int = 0
+
+
+@dataclass(frozen=True)
 class DetalleArco:
     id: str
     title: str
@@ -84,10 +119,55 @@ class DetalleArco:
     is_crossover: bool
     filas: list[FilaArco]
     series: int
+    #: None si ningún número de la saga se puede leer.
+    destino: DestinoDeSaga | None = None
 
     @property
     def leidos(self) -> int:
         return sum(1 for f in self.filas if f.leido)
+
+
+def _leidos_en_un_tomo(arco_ids: list):
+    """Por saga, números sin «Leído» propio recopilados en un tomo válido ya leído (BL-SAGA1).
+
+    Misma validez que `lecturas_por_numero`. Se compara el texto: una marca que no sea un id
+    no casa con ninguno, en vez de romper la consulta.
+    """
+    tomo, propio, del_tomo = aliased(Issue), aliased(ReadingProgress), aliased(ReadingProgress)
+    return (
+        select(StoryArcIssue.story_arc_id, func.count(func.distinct(Issue.id)))
+        .join(Issue, Issue.id == StoryArcIssue.issue_id)
+        .join(File, cast(File.id, String) == func.lower(
+            Issue.metadata_["cubierto_por_tomo"].astext))
+        .join(tomo, and_(tomo.id == File.issue_id, tomo.series_id == Issue.series_id))
+        .join(del_tomo, and_(del_tomo.issue_id == tomo.id,
+                             del_tomo.status == ReadingStatus.COMPLETED))
+        .outerjoin(propio, propio.issue_id == Issue.id)
+        .where(StoryArcIssue.story_arc_id.in_(arco_ids), File.is_missing.is_(False),
+               or_(propio.id.is_(None), propio.status != ReadingStatus.COMPLETED))
+        .group_by(StoryArcIssue.story_arc_id)
+    )
+
+
+def _destino(filas: list[FilaArco], lecturas: list[LecturaDeNumero]) -> DestinoDeSaga | None:
+    """La regla de «Continuar» de la ficha de serie, con el orden de la saga."""
+    elegido = elegir_destino_de_serie([
+        CandidatoDeLectura(
+            issue_id=f.issue_id, numero=f.numero, orden=float(n), archivos=[x.archivo],
+            preferido=None, estado=ReadingStatus.COMPLETED if x.leido else x.estado,
+            pagina=x.pagina, file_id_progreso=None, ultima_lectura=x.ultima_lectura,
+            total_paginas=x.total_paginas, origen_total=x.origen_total)
+        for n, (f, x) in enumerate(zip(filas, lecturas, strict=True)) if x.archivo is not None])
+    if elegido is None or elegido.archivo_id is None:
+        return None
+    indice = next(n for n, f in enumerate(filas) if f.issue_id == elegido.issue_id)
+    empezada = any(x.leido or x.estado is not ReadingStatus.UNREAD for x in lecturas)
+    tipo = ("releer" if elegido.tipo == RELEER
+            else "continuar" if elegido.tipo == CONTINUAR or empezada else "empezar")
+    return DestinoDeSaga(
+        tipo, elegido.issue_id, elegido.archivo_id, filas[indice].nombre, elegido.pagina,
+        lecturas[indice].por_tomo,
+        sum(1 for x in lecturas[:indice] if x.archivo is None and not x.leido))
 
 
 async def listar_arcos(db: AsyncSession, pagina: int = 1) -> PaginaArcos:
@@ -121,6 +201,8 @@ async def listar_arcos(db: AsyncSession, pagina: int = 1) -> PaginaArcos:
                    ReadingProgress.status == ReadingStatus.COMPLETED)
             .group_by(StoryArcIssue.story_arc_id)
         )).all())
+        for arco_id, extra in (await db.execute(_leidos_en_un_tomo(ids))).all():
+            leidos[arco_id] = leidos.get(arco_id, 0) + extra
     resumenes = [
         ArcoResumen(str(f.id), f.title, bool(f.is_crossover),
                     int(f.numeros or 0), int(f.series or 0),
@@ -161,30 +243,29 @@ async def detalle_arco(db: AsyncSession, arco_id: UUID) -> DetalleArco | None:
             Issue.issue_number, Issue.title.label("issue_title"),
             Issue.release_date, Series.id.label("series_id"),
             Series.title.label("series_title"),
-            exists().where(File.issue_id == Issue.id,
-                           File.is_missing.is_(False)).label("disponible"),
-            ReadingProgress.status.label("lectura"),
         )
         .join(Issue, Issue.id == StoryArcIssue.issue_id)
         .join(Series, Series.id == Issue.series_id)
-        .outerjoin(ReadingProgress, ReadingProgress.issue_id == Issue.id)
         .where(StoryArcIssue.story_arc_id == arco_id)
-        .order_by(StoryArcIssue.reading_order, Series.title, Issue.issue_number)
+        .order_by(*orden_de_saga())
     )).all()
+    por_numero = await lecturas_por_numero(db, [f.issue_id for f in filas])
+    lecturas = [por_numero.get(f.issue_id, LecturaDeNumero()) for f in filas]
     detalle = [
         FilaArco(
             orden=int(f.reading_order), issue_id=str(f.issue_id),
             series_id=str(f.series_id), series=f.series_title,
-            numero=f.issue_number or "Sin número", titulo=f.issue_title,
+            numero=f.issue_number or SIN_NUMERO, titulo=f.issue_title,
             fecha=f.release_date.isoformat() if f.release_date else None,
-            disponible=bool(f.disponible),
-            leido=f.lectura == ReadingStatus.COMPLETED)
-        for f in filas
+            disponible=x.disponible, leido=x.leido,
+            archivo_id=x.archivo.id if x.archivo is not None else None,
+            en_tomo=x.disponible and not x.propio)
+        for f, x in zip(filas, lecturas, strict=True)
     ]
     return DetalleArco(
         id=str(arco.id), title=arco.title, description=arco.description,
         is_crossover=bool(arco.is_crossover), filas=detalle,
-        series=len({f.series_id for f in detalle}))
+        series=len({f.series_id for f in detalle}), destino=_destino(detalle, lecturas))
 
 
 @dataclass
@@ -231,11 +312,9 @@ async def pedir_arco(db: AsyncSession, arco_id: UUID) -> ResultadoPedidoArco:
             pedidos_issue.add(issue_id)
         if series_id is not None and numero is not None:
             pedidos_politica.add((series_id, int(numero)))
-    en_biblioteca = set((await db.execute(
-        select(File.issue_id).where(
-            File.issue_id.in_([f.issue_id for f in filas]),
-            File.is_missing.is_(False),
-        ))).scalars().all())
+    # BL-SAGA1: lo que está en un tomo válido ya se tiene; pedirlo sería duplicarlo.
+    en_biblioteca = {i for i, x in (await lecturas_por_numero(
+        db, [f.issue_id for f in filas])).items() if x.disponible}
     anadidos = ya = biblioteca = 0
     for fila in filas:
         numero = None

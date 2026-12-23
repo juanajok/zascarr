@@ -4,8 +4,6 @@ from __future__ import annotations
 from types import SimpleNamespace
 from uuid import uuid4
 
-import pytest
-
 from tests.test_pendientes import FakeExecResult, FakeSession
 from zascarr.models import File, FileFormat, ReadingStatus, StoryArc
 from zascarr.services import lector

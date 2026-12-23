@@ -1338,7 +1338,8 @@ def test_fin_de_saga_no_cae_en_la_serie(tmp_path, monkeypatch, siguientes, frase
 
 
 @pytest.mark.parametrize("consulta", [
-    "saga=abc&en=abc", "saga={saga}", "en={en}", "saga={otro}&en={en}", "saga={saga}&en=" + "9" * 80,
+    "saga=abc&en=abc", "saga={saga}", "en={en}", "saga={otro}&en={en}",
+    "saga={saga}&en=" + "9" * 80,
 ])
 def test_lector_con_saga_invalida_responde_igual(tmp_path, monkeypatch, consulta):
     """CA-8: sin 422 y sin pistas de qué falló."""
