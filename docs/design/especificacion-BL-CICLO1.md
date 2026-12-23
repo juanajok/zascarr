@@ -145,7 +145,7 @@ En `tests/test_ciclo_deseados.py` (reglas puras) y `tests/test_ciclo_deseados_pg
 | R2.4 | `test_quitar_un_deseo_durante_el_cierre_no_falla` |
 | R2.5 | `test_un_error_posterior_no_borra_lo_enviado` |
 | R2.6 | `test_si_falla_el_cierre_la_importacion_y_el_aviso_siguen` |
-| R3 | `test_candidato_seguro` (cada celda de las dos tablas) · `test_alias_confirmado_es_seguro` · `test_anual_vale_para_la_serie_de_anuales` · `test_batman_nunca_envia_superman_batman` · `test_si_falla_el_seguro_no_se_envia_uno_dudoso` |
+| R3 | `test_candidato_seguro` y `test_candidato_dudoso` (cada celda de la tabla de nombres) · `test_obra_autoconclusiva` · `test_un_numero_no_entero_lo_elige_la_persona` · `test_el_volumen_de_la_serie_cuenta` · `test_alias_confirmado_es_seguro` · `test_anual_vale_para_la_serie_de_anuales` · `test_batman_nunca_envia_superman_batman` · `test_si_falla_el_seguro_no_se_envia_uno_dudoso` |
 | R3, sagas | `test_deseo_de_saga_acepta_el_numero_con_ceros` · `test_deseo_de_saga_usa_los_alias_de_su_serie` · `test_deseo_de_anual_nunca_se_envia_solo` |
 | R3, a mano | `test_buscar_ahora_ensena_las_dudosas` · `test_la_persona_puede_enviar_una_dudosa` |
 | R4 | `test_motivo_necesita_que_elijas` · `test_motivo_otro_nombre_de_serie` · `test_orden_de_los_motivos` · `test_causa_y_accion_de_los_motivos_nuevos` |
