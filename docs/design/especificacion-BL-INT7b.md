@@ -777,7 +777,7 @@ prudencia de `propuesta-numeraciones-alternativas.md` §5). **Sustituir el parse
 | Id | Invariante |
 |---|---|
 | I-1 | Ninguna salida expresa «acreditado» o «confirmado» editorialmente |
-| I-2 | `preferida` requiere regla `RS-D*` aprobada y medida; sin ellas, solo `unica` o `indeterminada` |
+| I-2 | `preferida` requiere regla `RS-D*` aprobada y medida; sin ellas, solo `unica` o `indeterminada`. Aprobadas: `RS-D1`…`RS-D5` (BL-INT7b-2, 2026-12-22), solo con la carpeta |
 | I-3 | `parse_comic_filename` y `observar_numeracion` devuelven lo mismo antes y después de añadir 7b (instantánea, como C-34 de 7a) |
 | I-4 | El `issue_number` del parser actual aparece siempre en la salida (principal, alternativa o descartada **solo** por protección **firme** `RS-P*`; una protección revisable `RS-V*` nunca lo retira) |
 | I-5 | Toda cifra del nombre aparece en `lecturas` con su procedencia (R1); la unión de `lecturas` ⊇ expresiones de 7a |
@@ -817,7 +817,7 @@ existe) y el rojo se acredita en la PR de implementación. Los casos son **sint�
 | R6 | C7b-19 | `test_resolucion_razon_sin_texto_libre` | `Razon` no contiene cadenas del nombre fuera del literal de la lectura |
 | R7 | C7b-20 | `test_resolucion_indeterminada_con_hipotesis_incompatibles` | dos candidatos numéricos distintos sin regla `RS-D*` → `indeterminada` con ambos |
 | R7 | C7b-21 | `test_resolucion_indeterminada_conserva_todas_las_alternativas` | ninguna alternativa se pierde |
-| R7 | C7b-22 | `test_resolucion_preferida_exige_regla_aprobada` | mientras `RS-D*` esté vacío, `resolucion` nunca es `preferida` (I-2) |
+| R7 | C7b-22 | `test_resolucion_preferida_exige_regla_aprobada` | un nombre solo nunca es `preferida`, y `RS-D*` contiene solo las cinco reglas aprobadas (I-2) |
 | R8 | C7b-23 | `test_resolucion_no_cambia_parse_comic_filename_ni_observar` | instantánea sobre los 41 casos del corpus BL-INT5 (I-3) |
 | R8 | C7b-24 | `test_resolucion_no_pierde_el_numero_del_parser_actual` | I-4 sobre el corpus y el banco sintético |
 | R8 | C7b-25 | `test_sombra_clasifica_las_clases_de_acuerdo` | clases A/B/C1/C2/C3/D/E calculadas por función pura (la herramienta de sombra no se implementa en esta PR; se prueba la función de clasificación) |

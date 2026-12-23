@@ -165,7 +165,7 @@
       <div class="barra-lectura" aria-hidden="true">
         <span class="barra-lectura-relleno" style="width: {{ pct }}%"></span>
       </div>
-      <p class="barra-lectura-texto">{% if en_curso %}En curso · {% endif %}{{ pct }}% leído · {{ leidos }} de {{ total_lectura }} terminados</p>
+      <p class="barra-lectura-texto">{% if en_curso %}En curso · {% endif %}{% if leidos %}{{ pct }}% leído · {% endif %}{{ leidos }} de {{ total_lectura }} terminados</p>
     </div>
     {% endif %}
     <div class="library-card-body">
