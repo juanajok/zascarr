@@ -816,6 +816,7 @@ async def detalle(series_id: UUID, request: Request, volver: str = Query(default
         **_contexto_obra_unica(series, estado_coleccion),
         # BL-R1b: los archivos de cada número (consulta fija, no una por archivo).
         "archivos_por_numero": archivos_de_serie, "ver_archivos": archivos == "1",
+        "hay_descargables": hay_algo_que_descargar(archivos_de_serie),
         "otras_publicaciones": _otras_publicaciones(
             archivos_de_serie, poseidos, FORMATOS_LEGIBLES),
         "formatos_legibles": FORMATOS_LEGIBLES,
@@ -1903,6 +1904,11 @@ async def elegir_archivo_lectura(series_id: UUID, issue_id: UUID, request: Reque
     if request.headers.get("HX-Request") == "true":
         return Response(status_code=204, headers={"HX-Redirect": destino})
     return RedirectResponse(destino, status_code=303)
+
+
+def hay_algo_que_descargar(numeros: list) -> bool:
+    """¿Hay algún archivo disponible para «Descargar la serie al dispositivo»? (BL-LEC13)"""
+    return any(not a.falta_en_disco for n in numeros for a in n.archivos)
 
 
 def destino_de_volver_numero(volver: str, series_id: UUID) -> str:

@@ -42,22 +42,28 @@ def explicar_aviso_de_http(host: str | None, base_url: str | None) -> bool:
     return (host or "").lower() not in _EQUIPO_PROPIO
 
 
-def nombre_de_descarga(file: File) -> str:
-    """Nombre guardado, sin carpetas ni caracteres de control o invisibles."""
-    ultimo = re.split(r"[/\\]", file.file_name or "")[-1]
+def limpiar_nombre(texto: str | None, si_vacio: str) -> str:
+    """Un nombre sin carpetas ni caracteres de control o invisibles."""
+    ultimo = re.split(r"[/\\]", texto or "")[-1]
     limpio = "".join(c for c in ultimo if not unicodedata.category(c).startswith("C")).strip()
-    if limpio in ("", ".", ".."):
-        return f"tebeo.{file.file_format.value}"
-    return limpio
+    return si_vacio if limpio in ("", ".", "..") else limpio
 
 
-def _comprobar(ruta: str) -> os.stat_result:
+def nombre_de_descarga(file: File) -> str:
+    return limpiar_nombre(file.file_name, f"tebeo.{file.file_format.value}")
+
+
+def abrir_archivo(ruta: str) -> int:
+    """Descriptor de lectura; no sigue un enlace final ni se queda esperando en una tubería."""
+    return os.open(ruta, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+
+
+def comprobar_archivo(ruta: str) -> os.stat_result:
     """`stat` del archivo si es normal, legible y no un enlace simbólico; si no, `OSError`.
 
-    Se abre de verdad (y no con `os.access`) para que valga lo que diga el disco;
-    `O_NONBLOCK` evita quedarse esperando en una tubería.
+    Se abre de verdad (y no con `os.access`) para que valga lo que diga el disco.
     """
-    fd = os.open(ruta, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    fd = abrir_archivo(ruta)
     try:
         estado = os.fstat(fd)
     finally:
@@ -72,7 +78,7 @@ async def preparar_descarga(db: AsyncSession, file_id: UUID) -> Descarga:
     if file is None or file.issue_id is None or file.is_missing:
         raise NoDescargableError
     try:
-        estado = await asyncio.to_thread(_comprobar, file.file_path)
+        estado = await asyncio.to_thread(comprobar_archivo, file.file_path)
     except (OSError, ValueError) as exc:
         raise NoDescargableError from exc
     return Descarga(file.file_path, nombre_de_descarga(file), estado)
