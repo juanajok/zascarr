@@ -1,7 +1,7 @@
 # Especificación BL-INT7b-3 — Las 24 alternativas de la muestra: qué se puede elegir y qué no
 
 > **Estado: APROBADA por el PO (2026-12-23), sobre `7b29abc5`**, con D-1…D-7 y las enmiendas E1, E2 y E3. Autorizados las pruebas en rojo, la
-> implementación mínima, el refactor y la medición local sobre los 6.182 nombres guardados. **Sin tocar la Pi, sin conectar el módulo y sin fusionar
+> implementación mínima, el refactor y la medición local sobre los 6.182 nombres guardados. **Implementada y medida (§10); pendiente de revisión.** **Sin tocar la Pi, sin conectar el módulo y sin fusionar
 > hasta que el PO revise los resultados.**
 > **Depende de** BL-INT7b-2 (PR 1579) y BL-INT7a.3 (PR 1586), ya fusionadas. Cifras medidas sobre `8386db3a`.
 > **Relacionada:** [`especificacion-BL-INT7b.md`](especificacion-BL-INT7b.md), [`especificacion-BL-INT7b-2.md`](especificacion-BL-INT7b-2.md).
@@ -128,7 +128,7 @@ solo cuentan como **independientes** si están en carpetas distintas.
 - **En contra:** W1, un hermano con el mismo título lleva número (`Zorvak v2 05`): ahí el volumen distingue series, no entregas.
 - **Resultado:** la elegida es `tomo`, como en `RS-COL1` y `RS-D5`. La lectura `volumen` se conserva, y un rango sigue siendo rango (R4).
 - **Medición:** 12 archivos en 2 grupos, uno de ellos con rango en todos los nombres; 1 de la muestra. El otro caso de la muestra está en una
-  carpeta de 2 archivos: no llega al umbral y se abstiene. W1 no actúa hoy.
+  carpeta de 2 archivos: no llega al umbral y se abstiene. W1 no impide hoy ninguna elección.
 - **Límite:** cuatro volúmenes completos de una serie americana, cada uno en un archivo, tienen la misma forma. Por eso es una hipótesis.
 - **Benchmark:** §3.4.
 
@@ -185,13 +185,13 @@ busca, y saber que `Tavira` es una serie y no un arco exige un catálogo. **Las 
 
 ## 6. Diseño previsto
 
-1. `RS-D6` y `RS-D7` van en `core/numeracion_carpeta.py`, junto a `RS-D1`…`RS-D5`, con el mismo agrupamiento y `_correlativa`. Tienen su propia
+1. `RS-D6` y `RS-D7` van en `core/numeracion_formas.py`, junto a `RS-D1`…`RS-D5` (§10.3, punto 1), con el mismo agrupamiento y `_correlativa`. Tienen su propia
    ranura, porque la cifra no va tras el título.
 2. §3.3 es un ajuste de `_ranura`. §4 es un contador en `core/numeracion_sombra.py`.
    El recuento por grupos (§1.1) es otra función de ese módulo. Para poder contarlos, las reglas `RS-D*` anotan en `Lectura.detalle.grupo` un ordinal
    dentro de la carpeta (con la familia de la regla delante), también en las contradicciones. El informe recibe las resoluciones separadas por carpeta y qué archivos tienen dictamen, y
    devuelve **solo recuentos**, sin nombres ni carpetas.
-3. Límites de tamaño: `numeracion_carpeta.py` ≤ 300 líneas (hoy 241) y `numeracion_resuelta.py` ≤ 600 (hoy 516). Sin dependencias nuevas.
+3. Límites de tamaño: `numeracion_carpeta.py` y `numeracion_formas.py` ≤ 300 líneas cada uno (antes de esta historia, 241 en uno solo) y `numeracion_resuelta.py` ≤ 600 (hoy 516). Sin dependencias nuevas.
 4. La causa de una abstención se guarda en `Lectura.detalle.contradiccion`, como en 7b-2.
 
 ## 7. Pruebas (una por criterio)
@@ -235,6 +235,7 @@ carpeta, también las de 7b-1 y 7b-2.
 | D-5 | Mantener la abstención en C, D y G, y en el anual con otra cifra | **aprobada** |
 | D-6 | Ampliar la validación de 28 a 38 archivos | **aprobada**, separando la validación técnica de la humana (§8.1) |
 | D-7 | A3: exigir más de un tercio de huecos, en lugar de «falta algún número» | **aprobada**: estrictamente más de un tercio, `3 * huecos > amplitud` con enteros y contando valores distintos |
+| D-8 | H-12: exigir los huecos también con todos los volúmenes del título juntos (§10.2) | **pendiente**. Recomendación: sí; solo puede quitar elecciones |
 
 ### 8.1 Validación de los 38 archivos (enmienda E3)
 
@@ -259,3 +260,55 @@ carpeta, también las de 7b-1 y 7b-2.
 - **Iniciativa siguiente, fuera de esta historia (PO, 2026-12-23):** resolución conjunta con evidencias del catálogo, contexto de carpeta y colección,
   compatibilidad de numeraciones mediante E4 y distinción entre publicación, edición y contenido. El agente de IA interviene solo en las
   ambigüedades que queden.
+
+## 10. Resultado de la implementación (2026-12-23)
+
+### 10.1 Medición sobre los 6.182 nombres guardados
+
+En local, sin tocar la Pi, sin escrituras y sin abrir archivos. «Antes» es el código de `7b29abc5`.
+
+| Resultado | Antes | Después |
+|---|---:|---:|
+| `unica` | 5.066 | 5.066 |
+| `preferida` | 179 | **229** |
+| `indeterminada` | 937 | **887** |
+| Selecciones coincidentes en la muestra, de 68 | 43 | **51** |
+| Selecciones discrepantes | 0 | 0 |
+| Número propio de anual identificado (aparte) | sin contar | 95; 7 de la muestra |
+
+- **Cambian 50 archivos, los previstos:** 37 por `RS-D6`, 12 por `RS-D7` y 1 por §3.3. Todos eran `indeterminada`: ninguna selección anterior cambia.
+- Ninguna alternativa se pierde, ninguna clase de acuerdo cambia, ninguno de los 29 sin dictamen recibe número y no hay violaciones de R4.
+- El tiempo no varía de forma apreciable: entre 2,2 y 3,1 s para todos los nombres, antes y después, en un PC de desarrollo. Sin medir en la Pi.
+
+**Todas las reglas de carpeta, por grupos** (§1.1):
+
+| Regla | Archivos | Grupos | Grupos independientes | Grupos con dictamen | Grupos con contradicciones |
+|---|---:|---:|---:|---:|---:|
+| `RS-TIT1` | 27 | 1 | 1 | 1 | 0 |
+| `RS-COL1` | 21 | 1 | 1 | 1 | 0 |
+| `RS-D1` | 70 | 8 | 4 | 2 | 1 |
+| `RS-D2` | 9 | 1 | 1 | 0 | 0 |
+| `RS-D3` | 26 | 3 | 3 | 1 | 1 |
+| `RS-D4` | 23 | 1 | 1 | 1 | 1 |
+| `RS-D5` | 4 | 1 | 1 | 1 | 0 |
+| `RS-D6` | 37 | 1 | **1** | 1 | 1 |
+| `RS-D7` | 12 | 2 | 2 | 1 | 0 |
+
+«Dictamen» incluye los técnicos. `RS-TIT1` y `RS-COL1` no anotan contradicciones por archivo: su 0 no dice que no las haya. **Seis de las nueve reglas
+se apoyan en una sola carpeta**, y `RS-D2` no tiene ningún dictamen: la debilidad de `RS-D6` no es solo suya.
+
+### 10.2 Hallazgo H-12: dos volúmenes con un orden común (sin resolver)
+
+Z1 compara títulos, no volúmenes. Si una lista de lectura del 1 al 12 intercala `Zorvak Vol 01` y `Zorvak Vol 02`, cada volumen ve como huecos las
+posiciones del otro y `RS-D6` **elige mal**. No ocurre en la biblioteca. Queda fijado como límite conocido en `test_d6_dos_volumenes_con_un_orden_comun`.
+
+**Corrección propuesta (D-8, pendiente del PO):** exigir A3 **también** con los prefijos de **todos** los volúmenes del mismo título juntos, además de con los del
+volumen. En el ejemplo no faltaría ninguno y la regla se abstendría. Al ser una condición más, solo puede quitar elecciones. El grupo real no cambiaría: en su carpeta solo hay un archivo de otro volumen con prefijo.
+
+### 10.3 Precisiones de la implementación
+
+1. **Módulo nuevo.** Con las reglas nuevas, `numeracion_carpeta.py` llegaba a 328 líneas. Las reglas `RS-D*` pasan a `core/numeracion_formas.py` (262) y
+   queda en 89. El refactor da resultados idénticos en los 6.182 nombres.
+2. **Anuales y especiales sin número al lado.** 7a no marca `Zorvak v93 Especial`; el parser vigente sí. Las reglas nuevas usan esa marca para
+   **abstenerse**, nunca para elegir. En `RS-D7` esos nombres tampoco cuentan para la serie.
+3. C7b3-11 sustituye a la prueba de 7b-2 que fijaba §3.3 como límite conocido.
