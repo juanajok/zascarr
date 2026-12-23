@@ -653,6 +653,11 @@ button.primary,
 
 /* UXA-13a: causa clasificada de un deseo (sin configurar / en espera / ha fallado / sin resultados) y qué hacer. */
 .wishlist-causa { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+/* BL-UX24: la causa, plegada en su etiqueta. Cerrado comparte renglón con los botones; abierto ocupa el suyo.
+   El alto de 44 px en móvil o táctil lo pone la regla de U16. */
+.wishlist-detalle[open] { flex: 1 1 100%; }
+.wishlist-detalle > summary { cursor: pointer; align-content: center; }
+.wishlist-detalle > p { margin: var(--space-1) 0 0; overflow-wrap: anywhere; }
 /* UXA-13a: confirmación inline antes de enviar un candidato (sin diálogo nativo). */
 .candidato-confirmar { flex: 1 1 100%; }
 .candidato-confirmar > summary { cursor: pointer; display: inline-block; min-height: 44px; }
@@ -868,7 +873,8 @@ button[type="submit"].btn-sugerencia {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);
   margin-bottom: var(--space-2);
 }
-#estado-seleccion-lote { margin: 0; }
+#estado-seleccion-lote, #porque-tope-lote { margin: 0; }
+#porque-tope-lote { flex: 1 1 100%; }
 .wishlist-row {
   display: flex; align-items: center; gap: var(--space-3);
   padding: 10px 14px;
