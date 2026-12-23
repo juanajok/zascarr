@@ -3,7 +3,8 @@
 
 Módulo puro y EXPERIMENTAL, como `numeracion_resuelta`: sin BD, red, disco ni modelo de lenguaje, y sin conectar a nada.
 Es lo único que puede dar una lectura `preferida`, que sigue siendo una hipótesis: el sistema informa, la persona decide.
-Especificación: `docs/design/especificacion-BL-INT7b.md` (§6.3 y §6.4) y `docs/design/especificacion-BL-INT7b-2.md` (`RS-D*`).
+Especificación: `docs/design/especificacion-BL-INT7b.md` (§6.3 y §6.4) y `docs/design/especificacion-BL-INT7b-2.md` (`RS-D*`);
+las dos últimas reglas, en `docs/design/especificacion-BL-INT7b-3.md`.
 """
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ from zascarr.core.numeracion_resuelta import (
     Evidencia,
     Funcion,
     Incertidumbre,
+    Lectura,
     NumeracionResuelta,
     Resolucion,
     _Borrador,
@@ -148,24 +150,50 @@ def _separar_marca(previo: str) -> tuple[str, str]:
     return previo, previo[-1:] if previo[-1:] in ("_", ".", " ") else ""
 
 
+def _otra_cifra(nombre: str, c: _Caso, desde: int, *salvo: Funcion) -> bool:
+    """¿Hay detrás otra cifra suelta? No cuentan las pegadas a una palabra ni las que van entre paréntesis."""
+    entorno = _Entorno(nombre, ())
+    return any(b.lectura.fuente == "observada" and (b.lectura.inicio or 0) >= desde and any(x.isdigit() for x in b.lectura.literal) and b.lectura.funcion not in salvo
+               and not nombre[(b.lectura.inicio or 0) - 1].isalpha() and entorno.grupo(b.lectura) is None for b in c.borradores)
+
+
+def _es_anual(c: _Caso) -> bool:
+    """7a solo lo dice si hay un número al lado; el parser vigente, también con la palabra sola."""
+    return _con_tipo(c) or any(b.lectura.detalle.get(k) for b in c.con_regla("PA-ISSUE") for k in ("is_annual", "is_special"))
+
+
+def _con_tipo(c: _Caso) -> bool:
+    return any(e.detalle.get("valor") in ("anual", "especial") for e in c.contexto)
+
+
 def _contradiccion_propia(nombre: str, c: _Caso, previo: str, tramo: tuple[int, int]) -> str | None:
     """X2…X6 (§4). X9 no aparece: 7a protege esas cifras antes de llegar aquí."""
-    detras, entorno = _norm(nombre[tramo[1]:]).split(), _Entorno(nombre, ())
-    otra_cifra = any(b.lectura.fuente == "observada" and (b.lectura.inicio or 0) >= tramo[1] and any(x.isdigit() for x in b.lectura.literal)
-                     and not nombre[(b.lectura.inicio or 0) - 1].isalpha() and entorno.grupo(b.lectura) is None for b in c.borradores)
+    detras = _norm(nombre[tramo[1]:]).split()
     return next((x for x, si in (
         ("X4", _norm(previo).rpartition(" ")[2] in _OTROS_MARCADORES),
         ("X5", not nombre[slice(*tramo)].isdigit()),
-        ("X6", any(e.detalle.get("valor") in ("anual", "especial") for e in c.contexto)),
+        ("X6", _con_tipo(c)),
         ("X2", detras[:1] == ["usa"] or detras[:2] == ["edicion", "original"]),
-        ("X3", otra_cifra)) if si), None)
+        ("X3", _otra_cifra(nombre, c, tramo[1]))) if si), None)
+
+
+def _tramo(c: _Caso) -> tuple[int, int, bool] | None:
+    """Dónde está la cifra que da el parser vigente y si 7a la descartó."""
+    parser = next((b for b in c.borradores if b.lectura.fuente == "parser_actual"), None)
+    if parser is None or parser.motivo not in ("cifra_revisable", "misma_evidencia", "es_volumen"):
+        return None
+    a, b = parser.lectura.detalle["posicion_inferida"]
+    if parser.motivo == "es_volumen":                   # `Vol1 01`: el mismo valor, escrito otra vez detrás del volumen
+        igual = next((x.lectura for x in c.con_regla("RS-V1") if x.lectura.detalle.get("motivo") == "cifra-en-titulo" and (x.lectura.inicio or 0) >= b
+                      and valor(x.lectura.literal) == valor(parser.lectura.literal)), None)
+        return (igual.inicio or 0, igual.fin or 0, True) if igual else None
+    return a, b, parser.motivo == "cifra_revisable"
 
 
 def _ranura(nombre: str, c: _Caso) -> _Ranura | None:
-    parser = next((b for b in c.borradores if b.lectura.fuente == "parser_actual"), None)
-    if parser is None or parser.motivo not in ("cifra_revisable", "misma_evidencia"):
+    if (sitio := _tramo(c)) is None:
         return None
-    a, b = parser.lectura.detalle["posicion_inferida"]
+    a, b, revisable = sitio
     antes = [x for x in c.borradores if x.lectura.fuente == "observada" and x.lectura.inicio is not None and (x.lectura.fin or 0) <= a]
     prefijo = next((x.lectura for x in antes if x.lectura.evidencias[0].regla.startswith("POS-")), None)
     volumen = next((x.lectura for x in reversed(antes) if x.regla == "RS-F1"), None)
@@ -176,7 +204,7 @@ def _ranura(nombre: str, c: _Caso) -> _Ranura | None:
     if not titulo or volumen and _norm(resto):
         return None                                     # sin título, o con palabras entre el volumen y la cifra
     return _Ranura(titulo, valor(_ordinal(volumen.literal)) if volumen else "", valor(_ordinal(prefijo.literal)) if prefijo else "", marca, nombre[a:b], (a, b),
-                   parser.motivo == "cifra_revisable", _contradiccion_propia(nombre, c, previo, (a, b)))
+                   revisable, _contradiccion_propia(nombre, c, previo, (a, b)))
 
 
 def _contradiccion_del_grupo(grupo: Sequence[_Ranura], titulos_con_prefijo: set[str]) -> str | None:
@@ -194,7 +222,7 @@ def _respaldar_por_forma(nombres: Sequence[str], casos: Sequence[_Caso]) -> None
     grupos: dict[tuple[str, str], list[tuple[str, _Caso, _Ranura]]] = {}
     for x in ranuras:
         grupos.setdefault((x[2].titulo, x[2].volumen), []).append(x)
-    for grupo in grupos.values():
+    for i, (_, grupo) in enumerate(sorted(grupos.items()), 1):
         del_grupo = _contradiccion_del_grupo([r for _, _, r in grupo], con_prefijo)
         prefijos: dict[str, set[str]] = {}
         for _, _, r in grupo:
@@ -202,18 +230,75 @@ def _respaldar_por_forma(nombres: Sequence[str], casos: Sequence[_Caso]) -> None
         causas = [r.contradiccion or del_grupo or ("X7" if len(prefijos[valor(r.numero)]) > 1 else None) for _, _, r in grupo]
         serie = _correlativa(r.numero for (_, _, r), causa in zip(grupo, causas, strict=True) if not causa)
         for (nombre, c, r), causa in zip(grupo, causas, strict=True):
-            forma = next((f for f in FORMAS if f.condicion(r)), None) if r.revisable else None
-            if forma is None or c.resolucion is not Resolucion.INDETERMINADA:
-                continue
-            if causa:
-                for b in c.con_regla("RS-V1"):
-                    if (b.lectura.inicio, b.lectura.fin) == r.tramo:
-                        b.lectura.detalle["contradiccion"] = causa
-            elif serie:
+            if forma := next((f for f in FORMAS if f.condicion(r)), None) if r.revisable else None:
                 funcion = Funcion.TOMO if r.titulo.rpartition(" ")[2] == _DE_TOMO else forma.funcion
-                c.borradores.append(_derivar(nombre, *r.tramo, funcion, forma.id, "patron_de_carpeta", Ambito.PUBLICACION, {}))
-                c.dudas.discard(Incertidumbre.SOLO_PARSER_ACTUAL)
-                _preferir(c, forma.id)
+                _aplicar(nombre, c, r.tramo, funcion, forma.id, f"D-{i}", causa, serie)
+
+
+def _aplicar(nombre: str, c: _Caso, tramo: tuple[int, int], funcion: Funcion, regla: str, grupo: str, causa: str | None, serie: bool) -> None:
+    """Anota por qué se abstiene o, si la carpeta lo respalda, elige la cifra de `tramo` como hipótesis."""
+    if c.resolucion is not Resolucion.INDETERMINADA:
+        return
+    if causa:
+        for b in c.borradores:
+            if b.lectura.fuente == "observada" and (b.lectura.inicio or 0) <= tramo[0] and tramo[1] <= (b.lectura.fin or 0):
+                b.lectura.detalle.update(contradiccion=causa, grupo=grupo)
+    elif serie:
+        c.borradores.append(_derivar(nombre, *tramo, funcion, regla, "patron_de_carpeta", Ambito.PUBLICACION, {"grupo": grupo}))
+        c.dudas.discard(Incertidumbre.SOLO_PARSER_ACTUAL)
+        _preferir(c, regla)
+
+
+# ── El número delante del título y el volumen como número (BL-INT7b-3) ───────────────────────────
+
+def _con_huecos(valores: set[int]) -> bool:
+    """¿Falta más de un tercio de los números entre el menor y el mayor? (D-7: umbral provisional)"""
+    amplitud = max(valores) - min(valores) + 1
+    return 3 * (amplitud - len(valores)) > amplitud
+
+
+def _respaldar_prefijo(nombres: Sequence[str], casos: Sequence[_Caso]) -> None:
+    """`RS-D6`: `33 Zorvak Vol 02`. Un solo título con prefijo en la carpeta, volumen escrito y una serie con huecos."""
+    grupos: dict[tuple[str, str], list[tuple[str, _Caso, Lectura, str | None]]] = {}
+    titulos: set[str] = set()
+    for nombre, c in zip(nombres, casos, strict=True):
+        prefijo = next((b for b in c.borradores if b.lectura.fuente == "observada" and b.lectura.evidencias[0].regla.startswith("POS-")), None)
+        if prefijo is None:
+            continue
+        x, fin = prefijo.lectura, prefijo.lectura.fin or 0
+        volumen = next((b.lectura for b in c.con_regla("RS-F1") if (b.lectura.inicio or 0) >= fin), None)
+        titulo = _norm(nombre[fin:volumen.inicio]) if volumen else _subtitulo(nombre, prefijo)
+        titulos |= {titulo} if x.literal.isdigit() else set()
+        if volumen and titulo:
+            causa = "Z2" if not x.literal.isdigit() else "Z3" if _es_anual(c) or _otra_cifra(nombre, c, fin, Funcion.VOLUMEN) else None
+            grupos.setdefault((titulo, valor(_ordinal(volumen.literal))), []).append((nombre, c, x, causa))
+    for i, ((titulo, _), grupo) in enumerate(sorted(grupos.items()), 1):
+        orden_comun = "Z1" if titulos - {titulo} else None
+        cifras = {x.literal for _, _, x, causa in grupo if not causa}
+        serie = _correlativa(cifras) and _con_huecos(set(map(int, cifras)))
+        for nombre, c, x, causa in grupo:
+            _aplicar(nombre, c, (x.inicio or 0, x.fin or 0), Funcion.NUMERO_EDITORIAL, "RS-D6", f"D6-{i}", causa or orden_comun, serie)
+
+
+_NUMERAN = (Funcion.NUMERO_EDITORIAL, Funcion.NUMERO_PROPIO, Funcion.CANDIDATO, Funcion.TOMO, Funcion.PARTE)
+
+
+def _respaldar_volumen(nombres: Sequence[str], casos: Sequence[_Caso]) -> None:
+    """`RS-D7`: `Zorvak v92`. El volumen es la única cifra de todos los nombres del título y forma una serie."""
+    grupos: dict[str, list[tuple[str, _Caso, tuple[int, int], bool]]] = {}
+    for nombre, c in zip(nombres, casos, strict=True):
+        v = next((b.lectura for b in c.con_regla("RS-F1")), None)
+        if v and not _es_anual(c) and (titulo := _norm(nombre[:v.inicio])):
+            desde = (v.inicio or 0) + v.literal.index(cifra := _ordinal(v.literal))
+            numerado = any(b.lectura.fuente == "observada" and b.lectura.funcion in _NUMERAN for b in c.borradores)
+            grupos.setdefault(titulo, []).append(
+                (nombre, c, (desde, desde + len(cifra)), numerado or _otra_cifra(nombre, c, v.fin or 0, Funcion.RANGO)))
+    for i, (_, grupo) in enumerate(sorted(grupos.items()), 1):
+        causa = "W1" if any(numerado for *_, numerado in grupo) else None
+        serie = _correlativa(nombre[slice(*tramo)] for nombre, _, tramo, _ in grupo)
+        for nombre, c, tramo, numerado in grupo:
+            if not numerado:
+                _aplicar(nombre, c, tramo, Funcion.TOMO, "RS-D7", f"D7-{i}", causa, serie)
 
 
 def resolver_carpeta(nombres: Sequence[str], *, titulo_catalogo: str | None = None) -> tuple[NumeracionResuelta, ...]:
@@ -238,4 +323,6 @@ def _resolver_casos(nombres: Sequence[str], casos: Sequence[_Caso], titulo_catal
         elif c.coleccion and not _se_contradice(c) and valor(c.coleccion[0]) in preferibles[c.titulo]:
             _preferir(c, "RS-COL1")
     _respaldar_por_forma(nombres, casos)
+    _respaldar_prefijo(nombres, casos)
+    _respaldar_volumen(nombres, casos)
     return tuple(map(_cerrar, casos))
