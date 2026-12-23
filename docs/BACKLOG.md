@@ -2640,6 +2640,9 @@ No añade alcance a BL-INT7 ni se programa nada con ella.
 - **BL-INT7b-2 (números que 7a descarta por su forma, respaldados por la carpeta). En revisión (2026-12-22):**
   `docs/design/especificacion-BL-INT7b-2.md`, `core/numeracion_carpeta.py` (`RS-D1`…`RS-D5`). Experimental y sin conectar. **Deuda que
   bloquea conectarlo:** validación humana de 28 archivos (D-5). El PO aceptó una revisión simulada solo para fusionar (2026-12-23, §9.1).
+- **BL-INT7a.3 (H-11: «de M» sin primer número). En revisión (2026-12-23):** `docs/design/especificacion-BL-INT7a3.md`. `Zorvak 70 The Spirit
+  of 2000` ya no da un «total 2000»: sin primer número solo hay total entre paréntesis, y nunca si es un año. Cambian 2 archivos de 6.182.
+  Q-16 resuelta por el PO: en `Zorvak de 6` la cifra queda sin atribuir.
 
 ## Fuera de alcance (parking lot honesto)
 
