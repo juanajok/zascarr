@@ -662,7 +662,7 @@ async def main():
     async with async_session_factory() as db:
         o = Orchestrator(db)
         sent = await o.process_wishlist(limit=10)
-        imported = await o.check_completions(limit=10)
+        imported = await o.check_completions()
         await db.commit()
         print("enviados:", sent, "importados:", imported)
 asyncio.run(main())
@@ -690,7 +690,7 @@ async def main():
                     imported_at=datetime.now(timezone.utc)))
         await db.commit()
         o = Orchestrator(db)
-        imported = await o.check_completions(limit=10)
+        imported = await o.check_completions()
         await db.commit()
         w2 = (await db.execute(select(Wishlist).where(Wishlist.id == w.id))).scalar_one()
         print("importados:", imported, "estado:", w2.status, "downloaded_at:", w2.downloaded_at)

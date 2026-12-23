@@ -292,7 +292,9 @@ async def _orchestrator_loop(interval_minutes: int, limit: int) -> None:
                 # recién generados entran en el mismo ciclo.
                 politica = await orchestrator.sync_policy_items()
                 sent = await orchestrator.process_wishlist(limit=limit)
-                imported = await orchestrator.check_completions(limit=limit)
+                # BL-CICLO1: un fallo al cerrar no deshace lo generado ni lo buscado.
+                await session.commit()
+                imported = await orchestrator.check_completions()
                 await session.commit()
             if politica.generados or politica.retirados or sent or imported:
                 logger.info(
