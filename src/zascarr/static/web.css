@@ -1315,6 +1315,11 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
 }
 .inicio-cifras .metric-card { overflow-wrap: anywhere; }
 
+/* BL-UX23: qué fuente daría sinopsis. Una franja baja, sin estirar la fila de la losa. */
+.aviso-metadatos .aviso { margin: 0; }
+.aviso-metadatos h2 { margin: 0 0 var(--space-1); font-size: var(--text-titulo-bloque); }
+.aviso-metadatos p { margin: 0 0 var(--space-2); }
+
 .continuar-leyendo { display: flex; }
 .continuar-leyendo .continuar-card { flex: 1; display: flex; flex-direction: column; }
 
