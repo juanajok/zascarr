@@ -1,6 +1,6 @@
 # Especificación BL-UX23: el paso que falta para tener sinopsis (H7)
 
-**Estado:** propuesta, pendiente de la aprobación del PO. Origen: hallazgo H7 de la
+**Estado:** aprobada por el PO el 2026-12-23, con las decisiones A1, B1 y C1. Origen: hallazgo H7 de la
 [revisión UX](revision-ux-coleccionista-2026-12-17.md), lote 18, decisión D11 (aceptada el 2026-12-17): «un aviso en
 Inicio solo si hay menos de la mitad de series con sinopsis».
 
