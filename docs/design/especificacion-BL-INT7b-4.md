@@ -228,4 +228,10 @@ conflicto; la corrección manual pasa a «Escrito por ti» y se conserva al ir y
 
 **Corregido durante la comprobación:** en el resumen, el aviso quedaba dentro de una lista plegada. Ahora la lista sale abierta si hay algún número recuperado.
 
-**Pendiente antes de fusionar:** la revisión del PO y la adjudicación humana de los 15 pendientes.
+**Enmienda E5.** Rojo: 12 fallos (atajos ofrecidos y peticiones directas aceptadas). Verde: 12 pruebas de recorrido nuevas y las 40 anteriores. Los 6.182
+nombres dan el mismo resultado: 16 cambios, 15 pendientes. Los tiempos de pantalla no se han vuelto a medir: E5 no toca «Por revisar» ni el asistente de vinculación.
+
+**Cruce técnico de los 15 pendientes:** 15 de 15 números coinciden (7 números y 8 tomos). Es una adjudicación **técnica**, hecha con los nombres y las carpetas
+y conociendo los ejemplos de la PR; **no es validación humana**. Cuatro son provisionales, por si el impreso distingue número y parte.
+
+**Pendiente antes de fusionar:** la revisión del PO de E5 y del cruce técnico.
