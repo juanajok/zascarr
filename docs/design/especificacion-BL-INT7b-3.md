@@ -1,8 +1,8 @@
 # Especificación BL-INT7b-3 — Las 24 alternativas de la muestra: qué se puede elegir y qué no
 
 > **Estado: APROBADA por el PO (2026-12-23), sobre `7b29abc5`**, con D-1…D-8 y las enmiendas E1, E2 y E3. Autorizados las pruebas en rojo, la
-> implementación mínima, el refactor y la medición local sobre los 6.182 nombres guardados. **Implementada y medida (§10); pendiente de revisión.** **Sin tocar la Pi, sin conectar el módulo y sin fusionar
-> hasta que el PO revise los resultados.**
+> implementación mínima, el refactor y la medición local sobre los 6.182 nombres guardados. **Implementada, medida (§10) y fusionada en la PR 1590
+> (`54effaea`). Validación humana en §11.** Módulo experimental y **sin conectar**.
 > **Depende de** BL-INT7b-2 (PR 1579) y BL-INT7a.3 (PR 1586), ya fusionadas. Cifras medidas sobre `8386db3a`.
 > **Relacionada:** [`especificacion-BL-INT7b.md`](especificacion-BL-INT7b.md), [`especificacion-BL-INT7b-2.md`](especificacion-BL-INT7b-2.md).
 > **Datos:** nombres sintéticos (`Zorvak`, `Quendel`, `Tavira`, `Olmeque`); de la biblioteca, solo recuentos y ordinales.
@@ -244,8 +244,8 @@ carpeta, también las de 7b-1 y 7b-2.
 
 | Archivos | Adjudicación técnica | Validación humana |
 |---|---|---|
-| 28 de 7b-2 | **técnica simulada**, hecha por Codex; la hoja del 2026-12-23, también simulada, la repite: cuentan como una sola evidencia | **pendiente** |
-| 10 de 7b-3: 3 de `RS-D6`, 6 de `RS-D7` (3 por grupo) y 1 de §3.3 | pendiente | **pendiente** |
+| 28 de 7b-2 | **técnica simulada**, hecha por Codex; la hoja del 2026-12-23, también simulada, la repite: cuentan como una sola evidencia | hecha (§11) |
+| 10 de 7b-3: 3 de `RS-D6`, 6 de `RS-D7` (3 por grupo) y 1 de §3.3 | no se hizo | hecha (§11) |
 
 - Una adjudicación simulada conserva siempre esa etiqueta y nunca se suma a la humana.
 - **La validación humana de los 38 es obligatoria antes de conectar el módulo**, no antes de fusionarlo.
@@ -317,3 +317,34 @@ Repetida la medición de §10.1, los 6.182 resultados son idénticos.
 2. **Anuales y especiales sin número al lado.** 7a no marca `Zorvak v93 Especial`; el parser vigente sí. Las reglas nuevas usan esa marca para
    **abstenerse**, nunca para elegir. En `RS-D7` esos nombres tampoco cuentan para la serie.
 3. C7b3-11 sustituye a la prueba de 7b-2 que fijaba §3.3 como límite conocido.
+
+## 11. Validación humana de los 38 archivos (2026-12-23)
+
+El PO rellenó la hoja a partir de los nombres y las carpetas, sin la clave a la vista. Después corrigió dos respuestas de `RS-D6` **sabiendo ya lo que
+elegía la herramienta**: esa segunda revisión no es ciega y se informa aparte. Las adjudicaciones técnicas simuladas no entran en estas cifras.
+
+| Regla | Archivos | Carpetas | Coinciden a ciegas | Con la segunda revisión |
+|---|---:|---:|---:|---:|
+| `RS-D1` | 10 | 4 | 10 | 10 |
+| `RS-D2` | 3 | 1 | 3 | 3 |
+| `RS-D3` | 9 | 3 | 7 | 7 |
+| `RS-D4` | 3 | 1 | 2 | 2 |
+| §3.3 (número igual al volumen) | 1 | 1 | 1 | 1 |
+| `RS-D5` | 3 | 1 | 3 | 3 |
+| `RS-D6` | 3 | **1** | **1** | **3** |
+| `RS-D7` | 6 | 2 | 6 | 6 |
+| **Total** | **38** | | **33** | **35** |
+
+- **Los tres que no coinciden** son los ordinales 14 (en blanco), 25 y 26 (otro número; pueden ser erratas). El PO decidió dejarlos así: no se corrigen
+  ni se cuentan como aciertos.
+- **La función coincide** en los 33 aciertos a ciegas: grapa para `numero_editorial` y tomo, tankobon o retapado para `tomo`.
+- **`RS-D6`: la forma confunde también a una persona.** En dos archivos con subtítulo (`38 Zorvak Vol 02 Quendel`) el PO leyó primero el volumen como
+  número. Uno lo resolvió mirando el tebeo: es una sola grapa. El otro, confirmado el número, se da por grapa por analogía con sus hermanos.
+
+**Qué demuestra y qué no:**
+
+- Salvo en el caso anterior, mide si una persona **lee el nombre igual** que la herramienta. Ninguna respuesta de la hoja cita un catálogo ni el tebeo abierto.
+- **`RS-D6` sigue siendo experimental:** tiene una sola carpeta con dictamen favorable, y solo tras la segunda revisión. Hacen falta dos.
+- **`RS-D7`** acierta en sus dos carpetas, con 6 archivos.
+- **No autoriza a conectar el módulo.** Esa decisión es del PO y sigue pendiente. Los tres casos dudosos de `RS-D3` señalados en 7b-2 §9.1 continúan sin
+  contrastar con un catálogo.

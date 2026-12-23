@@ -274,6 +274,8 @@ autorizan la implementación ni la conexión con matcher, importador o E4, y PM-
   evidencia**. Ninguna persona ha dictaminado estos archivos.
 - **Deuda, obligatoria antes de conectar el módulo** al matcher, al importador, a E4 o a cualquier pantalla: validación humana de los 28
   archivos. Los tres casos de menor confianza (`RS-D3`) necesitan el tebeo impreso o un catálogo.
+- **Actualización (2026-12-23):** el PO revisó los 28 dentro de la muestra de 38. Resultado en
+  [`especificacion-BL-INT7b-3.md`](especificacion-BL-INT7b-3.md) §11: 25 coinciden, 2 no y 1 quedó en blanco. El módulo sigue sin conectar.
 
 ## 10. Fuera de alcance y riesgos
 

@@ -2644,14 +2644,15 @@ No añade alcance a BL-INT7 ni se programa nada con ella.
   discrepa de ningún dictamen, pero selecciona 33 de 68 frente a 54 del parser vigente (§13.3): todavía no lo sustituye. Decidir su uso exige validación humana.
 - **BL-INT7b-2 (números que 7a descarta por su forma, respaldados por la carpeta). Cómo se cerró (2026-12-23, PR 1579):**
   `docs/design/especificacion-BL-INT7b-2.md`, `core/numeracion_carpeta.py` (`RS-D1`…`RS-D5`). Experimental y sin conectar. **Deuda que
-  bloquea conectarlo:** validación humana de 28 archivos (D-5). El PO aceptó una revisión simulada solo para fusionar (2026-12-23, §9.1).
+  bloquea conectarlo:** validación humana de 28 archivos (D-5). El PO aceptó una revisión simulada solo para fusionar (2026-12-23, §9.1); la humana está en BL-INT7b-3, §11.
 - **BL-INT7a.3 (H-11: «de M» sin primer número). Cómo se cerró (2026-12-23, PR 1586):** `docs/design/especificacion-BL-INT7a3.md`. `Zorvak 70 The Spirit
   of 2000` ya no da un «total 2000»: sin primer número solo hay total entre paréntesis, y nunca si es un año. Cambian 2 archivos de 6.182.
   Q-16 resuelta por el PO: en `Zorvak de 6` la cifra queda sin atribuir.
-- **BL-INT7b-3 (las 24 alternativas de la muestra). Especificación aprobada (2026-12-23):** `docs/design/especificacion-BL-INT7b-3.md`. Siete
-  causas; se propone elegir en 3 (50 archivos, de 43 a 51 de 68 en la muestra), contar aparte los anuales y abstenerse en el resto. El PO
-  aprobó D-1…D-7 con tres enmiendas. Implementada y medida en la PR 1590 (`core/numeracion_formas.py`), **sin conectar**: 51 de 68 y 0 discrepancias.
-  H-12 (dos volúmenes con un orden común), corregido con D-8. Pendiente de la revisión del PO. Última historia de reglas basadas solo en nombres y carpetas. Validación humana de 38 archivos antes de conectar.
+- **BL-INT7b-3 (las 24 alternativas de la muestra). Cómo se cerró (2026-12-23, PR 1590):** `docs/design/especificacion-BL-INT7b-3.md`,
+  `core/numeracion_formas.py` (`RS-D6`, `RS-D7`) e `informe_grupos` en `core/numeracion_sombra.py`. De 43 a 51 aciertos de 68 y 0 discrepancias; cambian
+  50 archivos. Los anuales se cuentan aparte. H-12 (dos volúmenes con un orden común), corregido con D-8. **Experimental y sin conectar.** Validación
+  humana de 38 archivos (§11): 33 coinciden a ciegas y 35 con una segunda revisión; `RS-D6` sigue apoyada en una sola carpeta. Última historia de
+  reglas basadas solo en nombres y carpetas; conectar el módulo es decisión pendiente del PO.
 
 ## Fuera de alcance (parking lot honesto)
 
