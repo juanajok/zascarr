@@ -1,0 +1,65 @@
+"""Descargar un tebeo al dispositivo (BL-LEC11).
+
+Decide si un archivo se puede entregar entero y con qué nombre. Solo lectura: no escribe en la
+BD, no cambia el archivo y no depende de que el lector sepa abrirlo. No depende de `Request`.
+"""
+from __future__ import annotations
+
+import asyncio
+import os
+import re
+import stat
+import unicodedata
+from dataclasses import dataclass
+from uuid import UUID
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from zascarr.models import File
+
+
+class NoDescargableError(Exception):
+    """El archivo no se puede entregar; el motivo no se distingue de cara a fuera."""
+
+
+@dataclass(frozen=True)
+class Descarga:
+    ruta: str
+    nombre: str
+    estado: os.stat_result
+
+
+def nombre_de_descarga(file: File) -> str:
+    """Nombre guardado, sin carpetas ni caracteres de control o invisibles."""
+    ultimo = re.split(r"[/\\]", file.file_name or "")[-1]
+    limpio = "".join(c for c in ultimo if not unicodedata.category(c).startswith("C")).strip()
+    if limpio in ("", ".", ".."):
+        return f"tebeo.{file.file_format.value}"
+    return limpio
+
+
+def _comprobar(ruta: str) -> os.stat_result:
+    """`stat` del archivo si es normal, legible y no un enlace simbólico; si no, `OSError`.
+
+    Se abre de verdad (y no con `os.access`) para que valga lo que diga el disco;
+    `O_NONBLOCK` evita quedarse esperando en una tubería.
+    """
+    fd = os.open(ruta, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    try:
+        estado = os.fstat(fd)
+    finally:
+        os.close(fd)
+    if not stat.S_ISREG(estado.st_mode):
+        raise OSError("no es un archivo normal")
+    return estado
+
+
+async def preparar_descarga(db: AsyncSession, file_id: UUID) -> Descarga:
+    file = await db.get(File, file_id)
+    if file is None or file.issue_id is None or file.is_missing:
+        raise NoDescargableError
+    try:
+        estado = await asyncio.to_thread(_comprobar, file.file_path)
+    except (OSError, ValueError) as exc:
+        raise NoDescargableError from exc
+    return Descarga(file.file_path, nombre_de_descarga(file), estado)

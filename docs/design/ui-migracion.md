@@ -225,6 +225,7 @@ conserva el `403` con `detail`. `volver` se valida contra una lista cerrada).
 | lector | POST | `/ui/leer/{file_id}/progreso` | pagina | (204/vacío) | — | — |
 | lector | POST | `/ui/leer/{file_id}/sentido` | sentido | (vacío) | — | — |
 | lector | GET | `/ui/leer/{file_id}/pagina/{n}` | — | imagen de página | 404,416 | — |
+| descarga_dispositivo | GET | `/ui/archivos/{file_id}/descargar` | — | archivo original (200/206) | 404,416 | — |
 | library | GET | `/ui/biblioteca` | page,tradition,publisher_id,character_id,story_arc_id,q,vista,etiquetas,leido,orden,coleccion,author_id,favoritos,idioma,edicion,anio_desde,anio_hasta,densidad,modo,naturaleza,formato,puntuacion,foco | biblioteca.html | — | — |
 | library | GET | `/ui/biblioteca/resultados` | page,tradition,publisher_id,character_id,story_arc_id,q,vista,etiquetas,leido,orden,coleccion,author_id,favoritos,idioma,edicion,anio_desde,anio_hasta,densidad,modo,naturaleza,formato,puntuacion | _rejilla_biblioteca.html | — | — |
 | library | GET | `/ui/biblioteca/buscar-personaje` | q | _resultados_personaje.html | — | — |

@@ -2,6 +2,7 @@
 """#447: ficha de serie/número, autores y consultas fijas. Sin red."""
 from __future__ import annotations
 
+import re
 from datetime import date
 from types import SimpleNamespace
 from uuid import uuid4
@@ -261,3 +262,48 @@ def test_los_enlaces_de_numero_llevan_el_titulo_para_el_nombre_accesible():
     assert NumeroEnlace(id="x", numero="1", tiene_archivos=True, titulo="El país Qâ").titulo == "El país Qâ"
     plantilla = Path("src/zascarr/web/templates/series_detail.html").read_text(encoding="utf-8")
     assert "enlace.titulo" in plantilla
+
+
+# ── BL-LEC11: descargar al dispositivo ──────────────────────────────────────────────────
+AVISO_DESCARGA = ("Descarga una copia para leerla sin conexión con una app de cómics. "
+                  "Lo que leas fuera no se marca en ZascArr.")
+AVISO_CBR = "Si tu app no abre CBR, usa antes «Convertir a CBZ»."
+
+
+def _html_de_ficha(*archivos):
+    """HTML de la ficha con `(nombre, formato, falta_en_disco)` por archivo, y sus ids."""
+    from tests.test_web_series import FakeExecResult, FakeSession, use_fake_session
+
+    serie = _serie(total_issues=None, tradition=None)
+    files = [SimpleNamespace(id=uuid4(), file_name=nombre, file_format=formato,
+                             file_size_bytes=1048576, is_missing=falta)
+             for nombre, formato, falta in archivos]
+    issue = _issue(series_id=serie.id, files=files)
+    cola = [FakeExecResult([issue]), FakeExecResult([serie]), FakeExecResult([])]
+    with use_fake_session(FakeSession(cola)) as client:
+        r = client.get(f"/ui/series/{serie.id}/numero/{issue.id}")
+    assert r.status_code == 200
+    return r.text, [f.id for f in files]
+
+
+def test_ficha_ofrece_descargar_al_dispositivo():
+    html, (bueno, perdido) = _html_de_ficha(("uno.cbz", FileFormat.CBZ, False),
+                                            ("dos.cbz", FileFormat.CBZ, True))
+    enlace = re.search(rf'<a [^>]*href="/ui/archivos/{bueno}/descargar"[^>]*>(.*?)</a>', html, re.S)
+    assert enlace
+    assert enlace.group(1).startswith("Descargar al dispositivo")
+    assert '<span class="sr"> uno.cbz</span>' in enlace.group(1)
+    etiqueta = enlace.group(0).split(">", 1)[0]
+    assert " download" not in etiqueta and "hx-" not in etiqueta and "primary" not in etiqueta
+    assert f"/ui/archivos/{perdido}/descargar" not in html
+    assert html.count(AVISO_DESCARGA) == 1
+
+    html, _ = _html_de_ficha(("dos.cbz", FileFormat.CBZ, True))
+    assert AVISO_DESCARGA not in html and "Descargar al dispositivo" not in html
+
+
+def test_ficha_avisa_de_cbr_al_descargar():
+    assert AVISO_CBR in _html_de_ficha(("uno.cbr", FileFormat.CBR, False))[0]
+    assert AVISO_CBR not in _html_de_ficha(("uno.cbz", FileFormat.CBZ, False))[0]
+    assert AVISO_CBR not in _html_de_ficha(("uno.cbz", FileFormat.CBZ, False),
+                                           ("dos.cbr", FileFormat.CBR, True))[0]

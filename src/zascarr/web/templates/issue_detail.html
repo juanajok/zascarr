@@ -100,6 +100,10 @@
 <section aria-labelledby="issue-archivos-titulo">
   <h2 id="issue-archivos-titulo">{{ textos.archivos }}</h2>
   {% if ficha.archivos %}
+  {% set descargables = ficha.archivos | rejectattr("falta_en_disco") | list %}
+  {% if descargables %}
+  <p class="muted">Descarga una copia para leerla sin conexión con una app de cómics. Lo que leas fuera no se marca en ZascArr.{% if descargables | selectattr("formato", "equalto", "cbr") | list %} Si tu app no abre CBR, usa antes «Convertir a CBZ».{% endif %}</p>
+  {% endif %}
   {% if ficha.archivos | length > 1 %}
   <p class="caption">Este número tiene varios archivos. <strong>Copia exacta</strong> es el mismo contenido; <strong>variante</strong> es otra digitalización del mismo número. La ficha enseña formato y tamaño; la calidad solo si consta. «Separar del número» lo devuelve a «Por revisar» sin borrar ni mover nada.</p>
   {% endif %}
@@ -143,6 +147,9 @@
       {% elif a.clasificacion == "variante" %}{{ ui.chip("info", "Variante del mismo número") }}
       {% elif a.clasificacion == "sin_comprobar" %}{{ ui.chip("neutro", "Contenido sin comprobar") }}{% endif %}
       {% if a.falta_en_disco %}{{ ui.chip("amber", "Por confirmar") }} <span class="muted">Quizá no esté en el disco</span>{% else %}{{ ui.chip("ok", "En el disco") }}{% endif %}
+      {% if not a.falta_en_disco %}
+      <a class="btn ghost sm" href="/ui/archivos/{{ a.id }}/descargar">Descargar al dispositivo<span class="sr"> {{ a.nombre }}</span></a>
+      {% endif %}
       {% if a.formato == "cbr" %}
       <a class="btn ghost sm" href="/ui/series/{{ series.id }}/archivos/{{ a.id }}/convertir"
          hx-get="/ui/series/{{ series.id }}/archivos/{{ a.id }}/convertir"
