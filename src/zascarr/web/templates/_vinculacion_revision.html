@@ -135,6 +135,7 @@
         <small class="vinc-origen">
           {% if a.numero_origen == "persona" %}Escrito por ti{% if a.numero_del_nombre %} (el nombre decía {{ a.numero_del_nombre }}){% endif %}
           {% elif a.numero_origen == "nombre" %}Sale del nombre del archivo
+          {% elif a.numero_origen == "recuperado" %}Leído del nombre: compruébalo
           {% else %}Sin número: escríbelo si lo quieres vincular{% endif %}
         </small>
       </div>

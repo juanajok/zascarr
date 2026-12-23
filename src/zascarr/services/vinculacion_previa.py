@@ -50,6 +50,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.config import get_settings
 from zascarr.core.carpetas import analizar_carpeta
+from zascarr.core.numero_para_revisar import numero_para_revisar
 from zascarr.models import (
     ASIGNACION_ESTADOS_VIVOS,
     EDITION_KIND_A_FORMAT,
@@ -202,7 +203,8 @@ class ArchivoVinculacion(BaseModel):
     formato: str | None
     numero: str | None
     numero_del_nombre: str | None
-    numero_origen: Literal["nombre", "persona", "ninguno"]
+    #: `recuperado` (BL-INT7b-4): se enseña y se puede marcar a mano, pero nunca se preselecciona.
+    numero_origen: Literal["nombre", "recuperado", "persona", "ninguno"]
     estado: EstadoArchivo
     #: TODOS los impedimentos, por orden de precedencia (el primero es `estado`).
     motivos: list[str]
@@ -539,14 +541,15 @@ class VistaPreviaDeVinculacion:
         descartados: set[str] = set()        # archivos cuyo número del nombre no cumple la regla (se trata como ausente)
         for a in tratados + fuera:
             p = parse_comic_filename(a.nombre)
-            del_nombre, descartado = self._numero_del_nombre(p.issue_number)
+            leido = numero_para_revisar(a.nombre, p)
+            del_nombre, descartado = self._numero_del_nombre(leido.numero)
             if descartado and a.id not in numeros:
                 descartados.add(a.id)
             formato = elegido or EDITION_KIND_A_FORMAT.get(p.edition_kind, IssueFormat.SINGLE_ISSUE).value
             if a.id in numeros:
                 numero, origen = numeros[a.id] or None, "persona"
             else:
-                numero, origen = del_nombre, "nombre" if del_nombre else "ninguno"
+                numero, origen = del_nombre, leido.procedencia if del_nombre else "ninguno"
             propuesta[a.id] = (numero, del_nombre, formato, origen, p.is_pack, p.is_special)
 
         existentes = await self._issues_de_la_serie(serie.id, {n for n, *_ in propuesta.values() if n})
