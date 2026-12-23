@@ -1,7 +1,7 @@
 # Especificación BL-INT7b-4 — Conectar la lectura del número a «Por revisar»
 
 > **Estado: APROBADA por el PO (2026-12-24), sobre `db00c605`**, con las enmiendas E1–E4, la decisión D-5 y dos precisiones (`num` en N1b y el
-> contenido de la caché). Autorizados SDD + TDD y la medición local. **No se fusiona** hasta revisar los resultados y adjudicar los 15 pendientes.
+> contenido de la caché). Implementada y medida (§10). **No se fusiona** hasta revisar los resultados y adjudicar los 15 pendientes.
 > **Depende de** BL-INT7b-1…3, fusionadas. Validación humana de 38 archivos: `especificacion-BL-INT7b-3.md` §11 (PR 1595).
 > **Medido** en local sobre los 6.182 nombres guardados el 2026-12-21, con el código de `54effaea`. Sin tocar la Pi.
 > **Datos:** nombres sintéticos (`Zorvak`, `Quendel`); de la biblioteca, solo recuentos.
@@ -175,9 +175,40 @@ Antes de fusionar se repite la medición: deben cambiar exactamente los 16 archi
 - **Una serie mal leída sigue mal leída:** en el tercer ejemplo de §1 mejora el número, pero el título detectado sigue siendo el del autor.
 - **Un número que de verdad es un año, sin marcador** (`Zorvak 2021 - 02 de 04`), sí puede cambiar. Se ve en pantalla con su aviso y se puede corregir.
 - **La hoja de 15 no es una muestra independiente:** son los propios archivos que cambian. Sirve para comprobarlos, no para estimar el acierto general.
+- **Queda un atajo que sigue mirando solo la lectura actual:** al crear una serie desde un archivo «sin número», ZascArr ofrece vincularlo como tomo sin número
+  (BL-UX8). Con un número recuperado, la tarjeta dice «#4» y ese atajo sigue saliendo. No se ha tocado: está fuera de este contrato.
 - **Volver atrás** es retirar las llamadas a una función: no se guarda nada.
 
 ## 9. Después de esta historia
 
 Orientación del PO (2026-12-24): **no dedicar más historias a pequeñas mejoras con expresiones regulares**. Lo siguiente a priorizar es conectar el resolutor
 con el catálogo en modo sombra y medir cuánto mejora la identificación conjunta de serie, edición y número. Requiere su propia especificación.
+
+## 10. Resultados (2026-12-24)
+
+**Rojo:** faltaba el módulo y fallaban 6 de las 10 pruebas del recorrido; las otras 4 eran salvaguardas que ya se cumplían. **Verde:** 40 pruebas nuevas.
+
+**Los 6.182 nombres:** cambian exactamente los **16** previstos (15 pendientes) y ninguno más. Hay 516 llamadas al resolutor en total.
+
+**Pantallas completas**, con Postgres de pruebas, en el equipo de desarrollo. Mediana de 9 repeticiones; «en frío» vacía la caché antes de cada petición:
+
+| Pantalla | Archivos | Antes | En frío | En caliente | Añadido en frío | Llamadas |
+|---|---:|---:|---:|---:|---:|---:|
+| «Por revisar», peor página | 50 | 75–81 ms | 102–111 ms | 76–81 ms | **27–32 ms** | 44 |
+| «Por revisar», carpeta mayor | 61 | 118 ms | 126 ms | 109 ms | 9 ms | 4 |
+| «Por revisar», más llamadas | 53 | 89 ms | 111 ms | 90 ms | 21 ms | 32 |
+| Asistente, carpeta mayor | 61 | 69 ms | 62 ms | 76 ms | 6 ms | 6 |
+| Asistente, más llamadas | 53 | 50 ms | 67 ms | 55 ms | 16 ms | 34 |
+
+- **Dentro del límite de 50 ms**, con ninguna llamada repetida por archivo. La página tiene como máximo 50 tarjetas, así que las dos carpetas grandes no
+  caben enteras.
+- La primera medida de la peor página dio 54 ms, con otro proceso ocupando el equipo. Las 27–32 ms son tres repeticiones a solas; las otras cuatro filas
+  proceden de aquella primera pasada, así que son cotas pesimistas.
+- **La Pi no se ha medido.** Será más lenta.
+
+**En el navegador**, con archivos sintéticos: solo se prepara el archivo de lectura normal; «Marcar todos» añade los recuperados y deja fuera el que tiene un
+conflicto; la corrección manual pasa a «Escrito por ti» y se conserva al ir y volver del resumen.
+
+**Corregido durante la comprobación:** en el resumen, el aviso quedaba dentro de una lista plegada. Ahora la lista sale abierta si hay algún número recuperado.
+
+**Pendiente antes de fusionar:** la revisión del PO y la adjudicación humana de los 15 pendientes.
