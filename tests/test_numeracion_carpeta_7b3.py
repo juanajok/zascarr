@@ -1,7 +1,7 @@
 # ruff: noqa: E501
 """BL-INT7b-3: el número delante del título (`RS-D6`), el volumen como tomo (`RS-D7`) y lo que se sigue sin elegir.
 
-Contrato: `docs/design/especificacion-BL-INT7b-3.md`, §7 (C7b3-01…21). Nombres sintéticos.
+Contrato: `docs/design/especificacion-BL-INT7b-3.md`, §7 (C7b3-01…22). Nombres sintéticos.
 """
 from __future__ import annotations
 
@@ -140,9 +140,19 @@ def test_d6_lista_de_lectura_incompleta_con_volumen():  # C7b3-18, LÍMITE CONOC
         assert {n.funcion for n in mod().a_numeros_de_archivo(r) if n.valor == r.principal.literal} == {e4.FuncionNumero.DESCONOCIDA}
 
 
-def test_d6_dos_volumenes_con_un_orden_comun():  # LÍMITE CONOCIDO (H-12), sin decidir: Z1 compara títulos, no volúmenes
-    juntos = [*delante((1, 2, 3, 7, 8, 11), vol="01"), *delante((4, 5, 6, 9, 10, 12), vol="02")]
-    assert list(preferidas(juntos).values()) == ["01", "02", "03", "07", "08", "11"]  # es una lista del 1 al 12: se elige MAL
+@pytest.mark.parametrize("resto", ["{:02d} Zorvak Vol 01 Quendel", "{:02d} Zorvak Vol 02 Annual 1", "{:02d} Zorvak"])
+def test_d6_dos_volumenes_con_un_orden_comun(resto):  # C7b3-22, H-12 y D-8
+    mitad = delante((1, 2, 3, 7, 8, 11))
+    assert len(preferidas(mitad)) == 6
+    lista = [*mitad, *(resto.format(n) for n in (4, 5, 6, 9, 10, 12))]  # juntos, del 1 al 12 sin huecos
+    assert not preferidas(lista) and igual_que_solo(lista)
+    decimales = [f"{n}.5 Zorvak Vol 01 Quendel" for n in (4, 5, 6, 9, 10)]
+    assert preferidas([*mitad, *decimales]) == preferidas(mitad)  # un decimal no ocupa una posición (E1)
+
+
+def test_d6_dos_volumenes_incompletos_se_eligen():  # C7b3-22, control
+    juntos = [*D6, *delante((1, 2, 3, 30, 35), vol="01")]
+    assert len(preferidas(juntos)) == 11
 
 
 def test_d6_coleccion_con_decimales_legitimos():  # C7b3-19
