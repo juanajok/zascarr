@@ -11,12 +11,12 @@ seguridad ni ciclo de búsqueda y descarga ([BL-CICLO1](especificacion-BL-CICLO1
 
 Medido en local con 82 deseos inventados y el código de `main@bc72a1c1`, a 375 × 812, con el aviso ya aceptado:
 
-| Qué | Hoy | Con el prototipo de R1 y R2 |
-|---|---|---|
-| Aviso de uso responsable | 173 px | 43 px (dos renglones) |
-| Dónde empieza el buscador | 467 px | 342 px |
-| Fila «sin resultados», la más repetida en la demo | 266 px | 168 px |
-| Alto de la página | 23 845 px | 15 723 px (un tercio menos) |
+| Qué | Hoy | Con el prototipo de R1 y R2 | Código final |
+|---|---|---|---|
+| Aviso de uso responsable | 173 px | 43 px (dos renglones) | 43 px |
+| Dónde empieza el buscador | 467 px | 342 px | 342 px |
+| Fila «sin resultados», la más repetida en la demo | 266 px | 168 px | 168 px |
+| Alto de la página | 23 845 px | 15 723 px (un tercio menos) | 15 860 px (suma la frase de R3) |
 
 Cada fila dice lo mismo varias veces: «Por buscar», «No se encontró nada en las fuentes activas», «Última búsqueda: sin
 resultados» y un consejo. Y «Marcar hasta 8» no explica por qué 8.
@@ -97,7 +97,8 @@ teclado. Se repite la tabla de medidas con el código final.
 ## Límites
 
 - D10 dice «una línea». A 375 px, A1 ocupa **dos renglones**; en escritorio, uno.
-- El prototipo se hizo modificando la página en el navegador. Las cifras finales pueden variar algo.
+- El prototipo se hizo modificando la página en el navegador. La tabla incluye
+  también las del código final.
 - Si faltara configurar la búsqueda, todas las filas tendrían la misma explicación abierta (con C1). Agruparla en un solo
   aviso sería otra historia.
 - La lista sigue siendo larga con 82 deseos: aquí no se pagina, agrupa ni filtra.
