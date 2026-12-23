@@ -1,7 +1,7 @@
 # Especificación BL-INT7b-4 — Conectar la lectura del número a «Por revisar»
 
-> **Estado: orientación aprobada por el PO (2026-12-24), con las enmiendas E1–E4 ya incorporadas. Pendiente de aprobar este contrato actualizado**;
-> hasta entonces no se programa nada (SDD + TDD).
+> **Estado: APROBADA por el PO (2026-12-24), sobre `db00c605`**, con las enmiendas E1–E4, la decisión D-5 y dos precisiones (`num` en N1b y el
+> contenido de la caché). Autorizados SDD + TDD y la medición local. **No se fusiona** hasta revisar los resultados y adjudicar los 15 pendientes.
 > **Depende de** BL-INT7b-1…3, fusionadas. Validación humana de 38 archivos: `especificacion-BL-INT7b-3.md` §11 (PR 1595).
 > **Medido** en local sobre los 6.182 nombres guardados el 2026-12-21, con el código de `54effaea`. Sin tocar la Pi.
 > **Datos:** nombres sintéticos (`Zorvak`, `Quendel`); de la biblioteca, solo recuentos.
@@ -42,7 +42,7 @@ Una función pura, `numero_para_revisar(nombre, parsed)`, en `core/numero_para_r
 | Regla | Condición | Resultado |
 |---|---|---|
 | **N1** | La lectura actual da un número sin forma de año (19xx o 20xx) | el actual; **no se llama al módulo** |
-| **N1b** (E3) | Tiene forma de año, pero lleva delante un marcador editorial: `#`, `nº`, `n.`, `no.`, `núm.`, `número`, `issue`, `tomo` o `T` | el actual; no se llama al módulo |
+| **N1b** (E3) | Tiene forma de año, pero lleva delante un marcador editorial: `#`, `nº`, `n.`, `no.`, `num` (con o sin tilde y punto), `número`, `issue`, `tomo` o `T` | el actual; no se llama al módulo |
 | **N2** | No hay número, o tiene forma de año sin marcador, y el módulo da `unica` | el del módulo, con su literal (`04`, no `4`); `recuperado` |
 | **N3** | Lo mismo, pero el módulo da `preferida` o `indeterminada` | el actual, o ninguno si no lo había |
 | **N4** | Anual, especial o pack | el actual; no se llama al módulo |
@@ -68,7 +68,8 @@ asistente (`services/vinculacion_previa.py`).
 | No abre «crear y vincular» | `numero_acreditado_de_un_archivo` sigue mirando solo la lectura actual |
 | La corrección manual prevalece | Lo que escribe la persona pasa a `persona`, también si deja el campo vacío |
 
-«Marcar todos» sí los incluye, porque es una acción expresa de la persona (D-5).
+«Marcar todos» sí los incluye, porque es una acción expresa de la persona (D-5), y respeta los conflictos y duplicados de siempre. El aviso sigue visible,
+también en el resumen, hasta que la persona cambia el número. Volver del resumen conserva la procedencia.
 
 ### 3.2 La serie sugerida no cambia (E2)
 
@@ -106,7 +107,7 @@ Medido en el equipo de desarrollo; solo el cálculo, sin base de datos ni HTML:
 carpeta dos veces cuando propone archivos o se pulsa «Marcar todos». Sin cuidado serían hasta 3 llamadas por archivo.
 
 **Contrato:** como mucho **una llamada por nombre**, con una caché en memoria acotada (`lru_cache`, 512 nombres), compartida por la tarjeta, la sugerencia y
-el asistente. Al implementar se mide, antes y después y con Postgres de pruebas, la preparación completa de una página de 50 y de una carpeta de 61.
+el asistente. **La caché guarda solo el resultado puro del resolutor para un nombre**; nunca lo que escribe la persona ni nada del catálogo. Al implementar se mide, antes y después y con Postgres de pruebas, la preparación completa de una página de 50 y de una carpeta de 61.
 **Límite propuesto: 50 ms adicionales** en el equipo de desarrollo, en el peor caso. La Pi solo se mide con autorización expresa.
 
 ## 4. Qué no cambia
@@ -135,7 +136,7 @@ Se aplica lo ya leído en `especificacion-BL-INT7b.md` §1 y `especificacion-BL-
 | **D-2** | Solo lecturas `unica`, sin reglas de carpeta | aprobada (2026-12-24) |
 | **D-3** | Revisar los 15 pendientes antes de fusionar el código | aprobada (2026-12-24); hoja privada preparada, sin rellenar |
 | **D-4** | Aplazar los umbrales de precisión S-7 y S-8 | aprobada **en parte**: el rendimiento (S-9) se sustituye por el control de §3.3 |
-| **D-5** | «Marcar todos» incluye los números recuperados | **pendiente**; recomendado: sí, porque la persona lo pide y ve el aviso |
+| **D-5** | «Marcar todos» incluye los números recuperados | aprobada (2026-12-24) |
 
 ## 7. Pruebas (una por criterio)
 
@@ -153,13 +154,15 @@ Se aplica lo ya leído en `especificacion-BL-INT7b.md` §1 y `especificacion-BL-
 | P10 | `test_numero_recuperado_no_se_preselecciona` | E1 |
 | P11 | `test_numero_recuperado_no_abre_crear_y_vincular` | E1 |
 | P12 | `test_correccion_manual_prevalece_sobre_el_recuperado` | E1, también con el campo vacío |
-| P13 | `test_marcar_todos_incluye_recuperados` | D-5 |
+| P13 | `test_marcar_todos_incluye_recuperados_y_respeta_conflictos_y_duplicados` | D-5 |
 | P14 | `test_serie_guardada_prevalece_si_la_carpeta_discrepa` | E2 |
 | P15 | `test_sin_serie_guardada_la_carpeta_sugiere` | E2 |
 | P16 | `test_numero_no_recuperado_conserva_la_prioridad_de_la_carpeta` | E2: sin cambios para el resto |
 | P17 | `test_tarjeta_y_asistente_proponen_el_mismo_numero` | §3 |
 | P18 | `test_una_sola_llamada_por_nombre` | E4 |
 | P19 | `test_matcher_e_importador_no_importan_la_lectura_nueva` | §4 |
+| P20 | `test_volver_del_resumen_conserva_la_procedencia` | D-5 |
+| P21 | `test_la_cache_solo_guarda_el_resultado_del_resolutor` | E4 |
 
 Antes de fusionar se repite la medición: deben cambiar exactamente los 16 archivos de §2 y ninguno más.
 
