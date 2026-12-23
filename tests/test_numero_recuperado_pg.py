@@ -75,9 +75,11 @@ async def test_numero_recuperado_no_se_preselecciona(entorno):
 
 
 async def test_numero_recuperado_no_abre_crear_y_vincular(entorno):
-    ids = await archivos(entorno, REC, CLARO)
+    anio = "Autor Inventado - Flash - Edición Original - 03 - Quendel - 2021.cbz"
+    ids = await archivos(entorno, REC, CLARO, anio)
     async with entorno.banco.fabrica() as s:
         assert await numero_acreditado_de_un_archivo(s, ids[REC]) is False
+        assert await numero_acreditado_de_un_archivo(s, ids[anio]) is False
         assert await numero_acreditado_de_un_archivo(s, ids[CLARO]) is True
 
 
