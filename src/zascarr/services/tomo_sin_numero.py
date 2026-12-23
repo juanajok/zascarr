@@ -16,6 +16,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from zascarr.core.numero_para_revisar import numero_para_revisar
 from zascarr.models import (
     ASIGNACION_ESTADOS_VIVOS,
     AsignacionOperacion,
@@ -66,7 +67,7 @@ class SinNumeroError(ValueError):
 
 def sin_numero_en_el_nombre(nombre: str) -> bool:
     p = parse_comic_filename(nombre)
-    return not p.issue_number and not p.is_pack
+    return not numero_para_revisar(nombre, p).numero and not p.is_pack
 
 
 async def _publicaciones(db: AsyncSession, serie_id: UUID) -> list[tuple[Issue, int]]:
