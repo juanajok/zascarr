@@ -87,6 +87,8 @@ Un solo paso: si faltan las dos, se nombra la que afecta a más series; en empat
 - Garantía, junto al botón: «Si la enciendes, se le envían los títulos de tus series. ZascArr no la enciende por su
   cuenta.» En el caso de la clave: «Al guardarla, se le envían los títulos de tus series.»
 
+Si solo hay una por consultar: «puede tener la de una de grapa americana o británica» (o «de manga…»).
+
 «Puede tener», no «completará»: solo se acepta un título idéntico, así que algunas quedarán sin sinopsis. Las cifras
 del ejemplo que no son 52 y 287 son inventadas.
 
