@@ -26,6 +26,7 @@ from zascarr.utils.naming import ParsedComicName, parse_comic_filename
 RAIZ = Path(__file__).resolve().parents[1]
 FUENTE = RAIZ / "src/zascarr/core/numeracion_resuelta.py"
 FUENTE_CARPETA = RAIZ / "src/zascarr/core/numeracion_carpeta.py"
+FUENTE_FORMAS = RAIZ / "src/zascarr/core/numeracion_formas.py"
 FUENTE_SOMBRA = RAIZ / "src/zascarr/core/numeracion_sombra.py"
 
 USA_12 = "Zorvak [ZVv2 #1-12 USA] (Editorial) [CRG]"

@@ -17,6 +17,7 @@ from tests.test_numeracion_resuelta import (
     COLECCION_B,
     FUENTE,
     FUENTE_CARPETA,
+    FUENTE_FORMAS,
     NOVENTA,
     RAIZ,
     _sin_perdida,
@@ -289,10 +290,12 @@ def test_forma_invariantes_de_7b1(grupo):  # C7b2-20
 
 
 def test_forma_modulos_puros_y_acotados():  # C7b2-21
-    texto = FUENTE_CARPETA.read_text(encoding="utf-8")
-    assert len(texto.splitlines()) <= 300 and len(FUENTE.read_text(encoding="utf-8").splitlines()) <= 600
-    assert {m.split(".")[0] for m in p7a._importaciones(FUENTE_CARPETA)} <= {"__future__", "collections", "dataclasses", "zascarr"}
+    texto = FUENTE_FORMAS.read_text(encoding="utf-8")
+    assert max(len(f.read_text(encoding="utf-8").splitlines()) for f in (FUENTE_CARPETA, FUENTE_FORMAS)) <= 300
+    assert len(FUENTE.read_text(encoding="utf-8").splitlines()) <= 600
+    assert {m.split(".")[0] for f in (FUENTE_CARPETA, FUENTE_FORMAS) for m in p7a._importaciones(f)} <= {"__future__", "collections", "dataclasses", "zascarr"}
     usan = [p.name for p in (RAIZ / "src").rglob("*.py") if any("numeracion_carpeta" in m for m in p7a._importaciones(p))]
-    assert usan == [] and not [n for n in ast.walk(ast.parse(texto)) if isinstance(n, ast.Constant) and isinstance(n.value, float)]
-    formas = __import__("zascarr.core.numeracion_carpeta", fromlist=["FORMAS"]).FORMAS
+    assert usan == [] and [p.name for p in (RAIZ / "src").rglob("*.py") if any("numeracion_formas" in m for m in p7a._importaciones(p))] == ["numeracion_carpeta.py"]
+    assert not [n for n in ast.walk(ast.parse(texto)) if isinstance(n, ast.Constant) and isinstance(n.value, float)]
+    formas = __import__("zascarr.core.numeracion_formas", fromlist=["FORMAS"]).FORMAS
     assert {f.id for f in formas} == {f"RS-D{i}" for i in range(1, 6)} <= {x.id for x in mod().CATALOGO}

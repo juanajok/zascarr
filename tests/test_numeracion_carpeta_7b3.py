@@ -11,7 +11,6 @@ import random
 
 import pytest
 
-from tests import test_numeracion_observada as p7a
 from tests.test_numeracion_carpeta_formas import (
     D2,
     D4,
@@ -24,10 +23,7 @@ from tests.test_numeracion_carpeta_formas import (
 from tests.test_numeracion_resuelta import (
     CASOS,
     COLECCION_B,
-    FUENTE,
-    FUENTE_CARPETA,
     NOVENTA,
-    RAIZ,
     _sin_perdida,
     alt,
     carpeta,
@@ -124,7 +120,7 @@ def test_d6_perder_uno_o_dos_archivos_no_crea_preferencias(total):  # C7b3-17
 
 
 def test_d6_umbral_estricto_con_valores_distintos():  # D-7: 3 * huecos > amplitud
-    from zascarr.core.numeracion_carpeta import _con_huecos
+    from zascarr.core.numeracion_formas import _con_huecos
     assert not _con_huecos({1, 2, 3, 6}) and _con_huecos({1, 2, 3, 7})  # 2 de 6 es un tercio justo; 3 de 7, más
     for total in range(5, 41):
         completa = set(range(1, total + 1))
@@ -142,6 +138,11 @@ def test_d6_lista_de_lectura_incompleta_con_volumen():  # C7b3-18, LÍMITE CONOC
     for r in carpeta(muchos):
         assert r.principal.estado == "hipotesis" and (r.principal.literal, "candidato") in alt(r) and "numero_o_posicion" in r.incertidumbres
         assert {n.funcion for n in mod().a_numeros_de_archivo(r) if n.valor == r.principal.literal} == {e4.FuncionNumero.DESCONOCIDA}
+
+
+def test_d6_dos_volumenes_con_un_orden_comun():  # LÍMITE CONOCIDO (H-12), sin decidir: Z1 compara títulos, no volúmenes
+    juntos = [*delante((1, 2, 3, 7, 8, 11), vol="01"), *delante((4, 5, 6, 9, 10, 12), vol="02")]
+    assert list(preferidas(juntos).values()) == ["01", "02", "03", "07", "08", "11"]  # es una lista del 1 al 12: se elige MAL
 
 
 def test_d6_coleccion_con_decimales_legitimos():  # C7b3-19
@@ -278,10 +279,3 @@ def test_invariantes_7b3(grupo):  # C7b3-16
         assert _sin_perdida(r) and n not in json.dumps(r.a_dict(), ensure_ascii=False) and "solo_parser_actual" not in r.incertidumbres
         assert {z.regla for z in r.razones} <= {x.id for x in mod().CATALOGO} and sombra().clasificar_acuerdo(r) == sombra().clasificar_acuerdo(res(n))
         assert {x.funcion for x in mod().a_numeros_de_archivo(r) if x.valor == r.principal.literal} == {e4.FuncionNumero.DESCONOCIDA}
-
-
-def test_limites_7b3():  # C7b3-16
-    from zascarr.core import numeracion_carpeta
-    assert callable(numeracion_carpeta._con_huecos)
-    assert len(FUENTE_CARPETA.read_text(encoding="utf-8").splitlines()) <= 300 and len(FUENTE.read_text(encoding="utf-8").splitlines()) <= 600
-    assert not [p.name for p in (RAIZ / "src").rglob("*.py") if any("numeracion_carpeta" in m for m in p7a._importaciones(p))]
