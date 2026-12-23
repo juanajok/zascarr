@@ -100,6 +100,7 @@
       <a class="btn sm{% if not destino_lectura %} primary{% endif %}" href="/ui/pendientes/carpetas?serie={{ series.id }}" aria-describedby="series-garantia">Añadir números del disco</a>
       <a class="btn sm" href="/ui/series/{{ series.id }}/editar">Editar la ficha</a>
       <a class="btn sm" href="/ui/series/{{ series.id }}/datos">Completar datos</a>
+      {% if hay_descargables %}<a class="btn sm" href="/ui/series/{{ series.id }}/descargar">Descargar la serie al dispositivo</a>{% endif %}
       {% set compacto = false %}{% include "_favorito_boton.html" %}
     </div>
     <div id="anuncio-favorito" class="sr" role="status" aria-live="polite" aria-atomic="true"></div>

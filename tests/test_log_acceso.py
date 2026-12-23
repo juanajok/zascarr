@@ -368,6 +368,7 @@ PARAMETROS_DE_QUERY = frozenset({
     # BL-IT03 (#286) y UATP-01 (#1124): contexto de vuelta (Biblioteca → ficha o
     # aviso legal → página); solo ruta local validada.
     "volver",
+    "v",  # BL-LEC13: huella del contenido de una parte de la serie; no lleva datos de la persona
     # BL-UX3: «buscar=1» al abrir el asistente desde la tarjeta lanza la búsqueda; es una marca de la vista, sin datos.
     "buscar",
     # UATP-01 (#1124): el wizard legal marca «falta=1» cuando no se han marcado las tres
