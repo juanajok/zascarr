@@ -3,8 +3,11 @@ from __future__ import annotations
 
 import asyncio
 import io
+import os
 import re
+import time
 import traceback
+import unicodedata
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -263,7 +266,7 @@ def test_serie_errores_antes_de_enviar(bib, tmp_path):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("cambio", ["acorta", "sustituye", "desaparece", "crece"])
+@pytest.mark.parametrize("cambio", ["acorta", "sustituye", "desaparece", "crece", "carpeta"])
 async def test_serie_fallo_a_mitad_no_parece_completo(bib, tmp_path, monkeypatch, cambio):
     from zascarr.services import descarga_serie as servicio
 
@@ -290,6 +293,8 @@ async def test_serie_fallo_a_mitad_no_parece_completo(bib, tmp_path, monkeypatch
                 nuevo.replace(segundo.file_path)
             else:
                 Path(segundo.file_path).unlink()
+                if cambio == "carpeta":
+                    Path(segundo.file_path).mkdir()
 
     mensajes, error = await _asgi(bib, enlace, al_enviar)
     anunciado = int(dict(mensajes[0]["headers"])[b"content-length"])
@@ -301,6 +306,91 @@ async def test_serie_fallo_a_mitad_no_parece_completo(bib, tmp_path, monkeypatch
     assert str(tmp_path) not in "".join(traceback.format_exception(error)) and len(avisos) == 1
     assert str(tmp_path) not in repr(avisos) and str(bib.serie.id) in repr(avisos)
     assert not servicio.HUECO.ocupado
+    abiertos = [os.readlink(p) for p in Path("/proc/self/fd").iterdir() if p.is_symlink()]
+    assert not [a for a in abiertos if a.startswith(str(tmp_path))]
+
+
+@pytest.mark.asyncio
+async def test_serie_parada_se_corta_y_lenta_no(bib, monkeypatch):
+    from zascarr.services.descarga_serie import HUECO
+    from zascarr.web import descarga_serie as web
+
+    monkeypatch.setattr(web, "SIN_AVANCE", 0.5)
+    bib.numero("1", ("uno.cbz", DATOS * 4))
+    bib.numero("2", ("dos.cbz", DATOS))
+    enlace = bib.enlaces()[0]
+
+    async def lento(mensaje):
+        await asyncio.sleep(0.05)
+
+    reloj = asyncio.get_running_loop().time
+    antes = reloj()
+    mensajes, error = await _asgi(bib, enlace, lento)
+    assert reloj() - antes > 0.5  # más que el límite en total, pero avanzando
+    assert error is None and zipfile.ZipFile(io.BytesIO(_cuerpo(mensajes))).testzip() is None
+
+    empezada, seguir = asyncio.Event(), asyncio.Event()
+
+    async def parar(mensaje):
+        if mensaje.get("body"):
+            empezada.set()
+            await seguir.wait()
+
+    tarea = asyncio.create_task(_asgi(bib, enlace, parar))
+    await asyncio.wait_for(empezada.wait(), 5)
+    assert HUECO.ocupado
+    await asyncio.sleep(1.5)
+    assert not HUECO.ocupado  # sin que el cliente haya hecho nada
+    seguir.set()
+    mensajes, error = await asyncio.wait_for(tarea, 5)
+    assert error is not None
+    assert len(_cuerpo(mensajes)) < int(dict(mensajes[0]["headers"])[b"content-length"])
+
+
+@pytest.mark.asyncio
+async def test_serie_dos_a_la_vez_solo_envia_una():
+    """Las dos han pasado ya la comprobación previa: decide la toma del hueco al enviar."""
+    from fastapi.responses import PlainTextResponse
+
+    from zascarr.services.descarga_serie import HUECO
+    from zascarr.web.descarga_serie import RespuestaZip
+
+    seguir = asyncio.Event()
+    estados: list[int] = []
+
+    async def recibir():
+        return await asyncio.Event().wait()
+
+    async def enviar(mensaje):
+        if mensaje["type"] == "http.response.start":
+            estados.append(mensaje["status"])
+        elif mensaje.get("body") == b"zip":
+            await seguir.wait()
+
+    ambito = {"type": "http", "asgi": {"version": "3.0"}, "method": "GET", "headers": []}
+    tareas = [asyncio.create_task(RespuestaZip(
+        (b for b in [b"zip"]), PlainTextResponse("ocupada", 429), serie="x")(ambito, recibir, enviar))
+        for _ in range(2)]
+    await asyncio.sleep(0.2)
+    assert sorted(estados) == [200, 429] and HUECO.ocupado
+    seguir.set()
+    await asyncio.wait_for(asyncio.gather(*tareas), 5)
+    assert not HUECO.ocupado
+
+
+def test_serie_nombres_repetidos_por_acentos_y_en_cantidad():
+    from zascarr.services.descarga_serie import Elemento, _sin_repetir
+
+    def parte(*nombres):
+        return [e.nombre for e in _sin_repetir([Elemento("i", "/x", n, 1, "1") for n in nombres]).elementos]
+
+    compuesta, descompuesta = (unicodedata.normalize(f, "Astérix.cbz") for f in ("NFC", "NFD"))
+    assert parte(compuesta, descompuesta) == [
+        compuesta, descompuesta.replace(".cbz", " (2).cbz")]
+    antes = time.perf_counter()
+    muchos = parte(*["a.cbz"] * 10_000)
+    assert time.perf_counter() - antes < 5  # con el recuento desde 2 cada vez eran ~20 s
+    assert len(set(muchos)) == 10_000 and muchos[-1] == "a (10000).cbz"
 
 
 @pytest.mark.asyncio
