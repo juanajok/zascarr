@@ -1,6 +1,6 @@
 # Especificación BL-INT7a.3 — «de M» sin primer número no es siempre un total (hallazgo H-11)
 
-> **Estado: BORRADOR para revisión del PO (2026-12-23).** Corrección mínima de `core/numeracion.py` (7a), pedida por el PO.
+> **Estado: Q-16 resuelta por el PO (2026-12-23); pendiente de fusión.** Corrección mínima de `core/numeracion.py` (7a), pedida por el PO.
 > Sin cambios en `parse_comic_filename`, matcher, importador ni E4. Nombres sintéticos; de la biblioteca, solo recuentos.
 > **Origen:** [`especificacion-BL-INT7b.md`](especificacion-BL-INT7b.md) §14 (H-11), §14.1 y Q-16.
 
@@ -32,8 +32,7 @@ Sin primer número, «de M» / «of M» es `entrega` **solo si** va justo tras `
 | es un año | la que ya da 7a a cualquier año: `anio`, o `anio-en-titulo` si va antes del número | `Zorvak 70 The Spirit of 2000`, `Zorvak (de 2000)` |
 | no es un año | `candidato`, `sin_atribuir`, regla `CAND-DE-M`, literal solo la cifra | `Zorvak de 6`, `Zorvak 70 La noche de 12` |
 
-- **Q-16, opción recomendada:** la cifra que no es un año queda sin atribuir. No se afirma ni un total ni un número. **Pendiente de que el PO la
-  confirme.** No hay ningún archivo así en la biblioteca.
+- **Q-16, resuelta por el PO el 2026-12-23:** la cifra que no es un año queda sin atribuir. No se afirma ni un total ni un número. No hay ningún archivo así en la biblioteca.
 - La cifra queda reservada, como hoy: ninguna fase posterior la convierte en número escrito ni en numeración secundaria.
 - Con primer número nada cambia, tampoco `Zorvak 3 de 2000`, que sigue siendo una entrega (límite conocido; ningún archivo así).
 - El `70` de `Zorvak 70 The Spirit of 2000` sigue descartado por su forma. Recuperarlo es tarea de 7b.

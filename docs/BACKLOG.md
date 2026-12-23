@@ -2641,7 +2641,7 @@ No añade alcance a BL-INT7 ni se programa nada con ella.
   bloquea conectarlo:** validación humana de 28 archivos (D-5). El PO aceptó una revisión simulada solo para fusionar (2026-12-23, §9.1).
 - **BL-INT7a.3 (H-11: «de M» sin primer número). En revisión (2026-12-23):** `docs/design/especificacion-BL-INT7a3.md`. `Zorvak 70 The Spirit
   of 2000` ya no da un «total 2000»: sin primer número solo hay total entre paréntesis, y nunca si es un año. Cambian 2 archivos de 6.182.
-  **Pendiente:** Q-16 (qué hacer con `Zorvak de 6`; se propone dejar la cifra sin atribuir).
+  Q-16 resuelta por el PO: en `Zorvak de 6` la cifra queda sin atribuir.
 
 ## Fuera de alcance (parking lot honesto)
 

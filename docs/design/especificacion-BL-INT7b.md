@@ -1197,7 +1197,8 @@ fusionar), cambia 2 archivos de 6182, los defectuosos: `2000` pasa a `anio`. El 
 | `Zorvak de 6` | entrega, total 6 | `numero_escrito` 6 |
 | `Zorvak 70 La noche de 12` | entrega, total 12 | `numero_escrito` **12**, no 70 |
 
-**Efecto lateral por decidir (Q-16):** las dos últimas filas pasan de «sin número» a un número dudoso. No aparecen en la biblioteca medida.
+**Efecto lateral (Q-16), resuelto por el PO el 2026-12-23:** en las dos últimas filas la cifra queda **sin atribuir** (`candidato`), no
+`numero_escrito` como en el ensayo. No aparecen en la biblioteca medida.
 
 ## 14 bis. Anexo A — Enmienda M a la especificación de 7a (vocabulario: «Tomo»)
 
@@ -1271,7 +1272,7 @@ parten de la salida de 7a.1 ya con `tomo`:
 | Q-13 | **Arquitectura y motor de resolución** (§0, §1.1) | **RESUELTA (PO, 2026-12-15):** arquitectura aprobada; se adapta el modelo de Rebulk y se construye el componente mínimo propio; sin dependencia nueva | — |
 | Q-12 | **Protecciones revisables** (§5.2 paso 2): ¿se acepta que `cifra-en-titulo` y similares sean hipótesis revisables y no veredictos? | **RESUELTA (PO, 2026-12-15): SÍ, con tres condiciones** (§5.2 paso 2) | — |
 | Q-15 | **Choques de `RS-COL1`/`RS-COL2` con `RS-TIT1` y `RS-TOMO`** (§6.4): (a) año frente a título numérico, (b) `RS-COL1` frente a `RS-TOMO`, (c) patrón «99» frente a colección | **RESUELTA (PO, 2026-12-22)**: (a) prevalece la protección firme del año, atribución al título = hipótesis; (b) reglas independientes, condiciones provisionales de `RS-COL1`; (c) decide qué cifra es estable y cuál progresa (casos A–D). Queda por confirmar la matización de la redacción anterior de P1/P2 (§6.4, punto 2 del encaje) |
-| Q-16 | **H-11:** sin paréntesis, ¿la cifra de «de 12» / «of 12» que cierra el nombre debe poder ser `numero_escrito`, o quedar sin atribuir? | sin atribuir (`candidato`): no se afirma ni un total ni un número | la corrección de H-11, no 7b-1 |
+| Q-16 | **H-11:** sin paréntesis, ¿la cifra de «de 12» / «of 12» que cierra el nombre debe poder ser `numero_escrito`, o quedar sin atribuir? | **Resuelta (2026-12-23): sin atribuir** (`candidato`): no se afirma ni un total ni un número | la corrección de H-11, no 7b-1 |
 | Q-17 | **Edición original y contenidos recopilados** (casos 84 y 85): función y ámbito propios, distintos del `rango` de la publicación | **RESUELTA (PO, 2026-12-22): SÍ**, incorporada en §4.3 bis, §6.5 y §12.6 (C7b-131…133) antes de 7b-1 | — |
 | Q-10 | **Glosario:** «posición de lectura» y los nombres de sistemas de numeración no están en CLAUDE.md §14 | añadirlos antes de cualquier pantalla | superficie |
 
