@@ -2660,7 +2660,9 @@ No añade alcance a BL-INT7 ni se programa nada con ella.
     automática** (matcher, importador). El cruce técnico (15 de 15, 4 provisionales) **no cuenta** como validación humana.
 - **BL-INT8 (identificar serie, edición y número contra el catálogo, en modo sombra). Aprobada (2026-12-24) solo la fase de
   diagnóstico; B y C, sin autorizar:** `docs/design/especificacion-BL-INT8.md` y su benchmark. Con E2, las lecturas nuevas afectan como mucho a 31 pendientes de 11
-  carpetas; la aportación principal es el diagnóstico de por qué no se identifica cada pendiente.
+  carpetas; la aportación principal es el diagnóstico de por qué no se identifica cada pendiente. **Cómo:** `zascarr-interpretar --registrados --sombra`
+  pregunta dos veces al matcher real en una transacción de solo lectura, clasifica cada pendiente en una causa y cuenta las carpetas que se resolverían con una
+  sola alta. **Sin medir en la biblioteca real**, que exige despliegue y autorización.
 
 ## Fuera de alcance (parking lot honesto)
 

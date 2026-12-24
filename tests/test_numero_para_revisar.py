@@ -199,5 +199,7 @@ def _importa(ruta: Path, nombre: str) -> bool:
 def test_matcher_e_importador_no_importan_la_lectura_nueva():
     raiz = Path(modulo.__file__).resolve().parents[1]
     usan = {str(p.relative_to(raiz)) for p in raiz.rglob("*.py") if _importa(p, "numero_para_revisar")}
+    # BL-INT8 (E6): el diagnóstico en sombra solo cuenta lo que la pantalla ya enseña; no decide ni escribe.
+    usan.remove("services/identificacion_sombra.py")
     assert usan == {"web/pendientes.py", "services/sugerencia_carpeta.py", "services/vinculacion_previa.py",
                     "services/tomo_sin_numero.py"}

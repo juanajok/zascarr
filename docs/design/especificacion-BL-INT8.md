@@ -3,6 +3,7 @@
 > **Estado: APROBADA** (PO, 2026-12-24, sobre `0760978b`) con E1–E8 y **D-6, opción a: solo el diagnóstico**. Se programan la decisión A, la
 > estabilidad y el diagnóstico. **B y C quedan especificadas y sin autorizar.** Sin desplegar, sin ejecutar en la Pi y sin modelo de lenguaje.
 > **Benchmark:** [`benchmark-BL-INT8-identificacion-conjunta.md`](benchmark-BL-INT8-identificacion-conjunta.md).
+> **Fase de diagnóstico: programada** (PR 1598), sin medir en la biblioteca real. Lo que falta está en §11.
 > **Depende de** BL-INT4 y BL-INT7b-1…3, fusionadas.
 > **Medido** en local sobre los 6.182 nombres guardados el 2026-12-21, con el código de `71ab00c6` para el resolutor. Sin tocar la Pi.
 > **Datos:** nombres sintéticos (`Zorvak`); de la biblioteca, solo recuentos.
@@ -168,6 +169,9 @@ una serie candidata**, y en cuántos grupos independientes. Ese es el máximo qu
 2. Se cuentan los títulos en que la quinta y la sexta serie empatan (`corte_empatado`), con una consulta propia de solo lectura.
 3. Los archivos cuya decisión cambia (estado, serie, número o candidatas) van a `inestables` y **quedan fuera** de la comparación entre A, B y C.
 
+Dentro de una pasada, la misma consulta no se repite para cada archivo: en una instantánea fija da lo mismo. **Entre las dos pasadas no se comparte nada**,
+porque eso anularía la comprobación.
+
 El matcher no se toca. Si hay inestables, el informe lo dice en la cabecera, y corregir H1 pasa a ser otra historia.
 
 **Cada cifra lleva sus archivos y sus carpetas.** Los archivos de una carpeta no son observaciones independientes.
@@ -223,7 +227,7 @@ optimista, porque los archivos de una carpeta se parecen. El informe da siempre 
 
 ## 6. Pruebas (SDD + TDD)
 
-**En esta fase:** P1–P9, P26–P33 y P34–P40. Las demás quedan para cuando se autoricen B y C.
+**En esta fase:** P1–P9, P26–P33 y P34–P42. Las demás quedan para cuando se autoricen B y C.
 
 | Id | Prueba | Cubre |
 |---|---|---|
@@ -243,6 +247,8 @@ optimista, porque los archivos de una carpeta se parecen. El informe da siempre 
 | P38 | `test_numeracion_correlativa_e_irregular` | E7 |
 | P39 | `test_un_titulo_en_dos_carpetas_es_una_decision` | E7 |
 | P40 | `test_subcausas_de_numeracion_incompatible` | E8 |
+| P41 | `test_cada_pasada_repite_sus_consultas_sin_repetirlas_por_archivo` | E4: la segunda pasada no reutiliza la primera |
+| P42 | `test_un_error_sql_no_invalida_los_demas` | §3.1: errores aislados |
 | P10 | `test_b_solo_cambia_el_numero` | §3.2 B |
 | P11 | `test_unanime_exige_todas_las_lecturas` | E1; con el desglose por número de lecturas |
 | P12 | `test_unico_por_disponibilidad_se_mide_aparte` | E1: admite 3 y 40, y solo existe el 3 |
@@ -317,3 +323,20 @@ pedir confirmar una serie y revisar sus excepciones, no 40 decisiones.
 BL-INT10 y BL-INT11 **no están libres**: `especificacion-corpus-regresion-parser.md` §6 los reserva para la gramática de carpetas y complementarios, y para la
 identificación parcial y agrupación de decisiones. BL-INT11 roza las altas por carpeta: al abrir la historia, el PO decide si se unen. Para no empezar de cero ya
 existe `scripts/medicion/proponer_series_ausentes.py`, y Kapowarr agrupa archivos antes de buscar su volumen.
+
+## 11. Estado de la fase de diagnóstico
+
+**Ensayo local** (2026-12-24) con los 6.182 nombres de la captura del 2026-12-21:
+
+| Comprobación | Resultado |
+|---|---|
+| Lecturas adicionales, ya en la interfaz y restantes (E6) | 31, 15 y 16: las del contrato, también con el resolutor aplicado nombre a nombre |
+| Techo de altas por carpeta (E7), como si no hubiera ninguna serie | 542 archivos en 94 carpetas de un solo título con 3 o más archivos, 85 títulos; en las mezcladas, 397 archivos más en 50 grupos |
+| Dos pasadas con otro orden y otro plan | Sin cambios |
+| `sin_clasificar` | 0 |
+| Duración en un portátil | 52 s con 329 series |
+
+- **El catálogo del ensayo no es el real:** uno estaba vacío y el otro se derivó de los archivos ya asignados. Las causas y el máximo alcanzable **no se
+  conocen** hasta medir contra el catálogo de verdad. El segundo ensayo solo sirvió para recorrer todas las causas y medir el tiempo.
+- **G-5 no está comprobado.** Con 52 s en un portátil, los 3 minutos en la Pi no se pueden dar por hechos.
+- **Pendiente, con autorización aparte:** desplegar una versión que lo incluya y ejecutar la medición en la Pi. Con ese resultado se aplica la regla de §9.

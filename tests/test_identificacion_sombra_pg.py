@@ -11,12 +11,12 @@ from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import text
-from zascarr.core.identificacion_sombra import Causa, Subcausa
 
 from tests.test_descubrimiento_grupo_pg import url_bd  # noqa: F401
 from tests.test_revision_carpetas_pg import BIB, Banco, archivo
 from zascarr import database
 from zascarr.cli import interpretar as cli
+from zascarr.core.identificacion_sombra import Causa, Subcausa
 from zascarr.core.matcher import SeriesMatcher
 from zascarr.models import Issue, IssueFormat
 from zascarr.services import identificacion_sombra as servicio
@@ -82,6 +82,29 @@ async def test_a_repetida_coincide_con_otro_orden_y_otro_plan(banco):  # P2
     assert m.informe["inestables"]["archivos"] == 0 and all(f.estable for f in m.fichas)
     assert any("enable_indexscan" in s and "off" in s.lower() for s in banco.sentencias)
     assert any("enable_indexscan" in s and "default" in s.lower() for s in banco.sentencias)
+
+
+async def test_cada_pasada_repite_sus_consultas_sin_repetirlas_por_archivo(banco):  # P41
+    await numeros(banco, await banco.serie("Zorvak", 2001), "1")
+    await banco.sembrar(*(archivo(f"Comics/Zorvak/Zorvak #{n}.cbz") for n in range(1, 6)))
+    banco.sentencias.clear()
+    await medir(banco)
+    exactas = [s for s in banco.sentencias if "OR f_title_norm" in s]
+    assert len(exactas) == 2                                                   # una por pasada: la segunda no reutiliza la primera
+
+
+async def test_un_error_sql_no_invalida_los_demas(banco, monkeypatch):  # P42 (§3.1: errores aislados)
+    await numeros(banco, await banco.serie("Zorvak", 2001), "1")
+    await banco.sembrar(archivo("Comics/Quendel/Quendel #1.cbz"), archivo("Comics/Zorvak/Zorvak #1.cbz"))
+    real = SeriesMatcher.find_alias
+
+    async def rota(self, titulo):
+        if titulo == "Quendel":
+            await self.db.execute(text("SELECT 1/0"), {})
+        return await real(self, titulo)
+    monkeypatch.setattr(SeriesMatcher, "find_alias", rota)
+    m = await medir(banco)
+    assert {(f.causa, f.sub) for f in m.fichas} == {(Causa.SIN_CLASIFICAR, Subcausa.ERROR), (Causa.IDENTIFICADO, None)}
 
 
 async def test_un_archivo_inestable_sale_de_la_comparacion(banco, monkeypatch):  # P3
