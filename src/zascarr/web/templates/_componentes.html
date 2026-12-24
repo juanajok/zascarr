@@ -139,14 +139,22 @@
 </form>
 {%- endmacro %}
 
-{#- menu(ruta): navegación principal (V3). Los enlaces están SIEMPRE en el marcado (no los trae ningún
+{#- cerrar_sesion(): el formulario de salida (POST, sin JS). Se pinta al pie de la barra lateral y en «Más». -#}
+{% macro cerrar_sesion() -%}
+<form method="post" action="/logout" class="nav-logout">
+  <button type="submit" class="btn-logout">Cerrar sesión</button>
+</form>
+{%- endmacro %}
+
+{#- menu(ruta, con_sesion): navegación principal (V3). Los enlaces están SIEMPRE en el marcado (no los trae ningún
     fragmento): los contadores son marcadores `hidden` que rellena después `GET /ui/_nav/estado` por
     intercambio fuera de banda, con `hx-swap="none"`, de modo que nada puede reemplazar un enlace.
     Un solo origen de datos (web/menu.py) para tres presentaciones: barra lateral (escritorio), barra
     inferior con las entradas principales (móvil) y el panel «Más» con el resto (móvil). Las entradas
     secundarias salen dos veces en el DOM (barra y panel) y CSS muestra solo una por tamaño de
-    pantalla: la que está oculta no existe para el lector de pantalla. -#}
-{% macro menu(ruta) -%}
+    pantalla: la que está oculta no existe para el lector de pantalla. `con_sesion` (BL-UX25): con la
+    contraseña activa, «Más» termina con «Cerrar sesión», que en escritorio está al pie de la barra. -#}
+{% macro menu(ruta, con_sesion=false) -%}
 {%- set activa = entrada_activa(ruta) -%}
 {%- set en_biblioteca = (ruta or "").split("?", 1)[0].rstrip("/") == "/ui/biblioteca" -%}
 {%- macro enlace(e, extra="", con_contador=true, sufijo="") -%}
@@ -174,6 +182,9 @@
       {%- for e in ENTRADAS if not e.movil_principal %}
       {{ enlace(e, "", false, "-mas") }}
       {%- endfor %}
+      {%- if con_sesion %}
+      <div class="nav-mas-salir">{{ cerrar_sesion() }}</div>
+      {%- endif %}
     </div>
   </details>
   <span class="nav-sondeo" hidden hx-get="/ui/_nav/estado" hx-trigger="load, every 30s" hx-swap="none"></span>
