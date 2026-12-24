@@ -67,6 +67,8 @@ carpeta mezclada esta fase ya ayuda: elegida la serie, marca solo los suyos.
 | P14 | `test_un_cambio_entre_lecturas_se_avisa` | R10 |
 | P15 | `test_un_boton_principal_por_pantalla` | R11 |
 | P16 | `test_la_api_no_gana_campos` | §3 |
+| P17 | `test_otro_titulo_con_el_mismo_numero_dice_su_motivo` | R8: hallado en el navegador |
+| P18 | `test_el_editor_tambien_lo_ofrece` | R1 |
 
 ## 6. Cómo se sabrá si funciona
 

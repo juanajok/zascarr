@@ -105,6 +105,15 @@ async def test_carpeta_mezclada_marca_solo_los_de_la_serie(entorno):  # P4
     assert "2 archivos por revisar" in q.visible and q.visible.count("Su título no es el de la serie.") == 2
 
 
+async def test_otro_titulo_con_el_mismo_numero_dice_su_motivo(entorno):  # P17
+    """Mecanismo: «Comparte número con» tapaba que el archivo es de otra serie."""
+    serie = await serie_de_prueba(entorno, "Zorvak", 2019)
+    ids = await archivos(entorno, *z(1, 2), *z(1, 2, titulo="Mirlena"), carpeta="Comics/Heroes varios")
+    q = await pulsar(await preparar(serie, "Comics/Heroes varios"))
+    assert firmados(q) == ids_de(ids, z(1, 2))
+    assert "Comparte número con «Zorvak 01.cbz». Su título no es el de la serie." in q.visible
+
+
 async def test_titulo_distinto_en_la_fuente_avisa_antes(entorno):  # P5
     serie = await serie_de_prueba(entorno, "Zorvak el Grande", 2019)
     ids = await archivos(entorno, *z(1, 2, 3), carpeta="Comics/Zorvak (2019)")
