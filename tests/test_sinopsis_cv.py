@@ -11,7 +11,7 @@ from zascarr.services import comic_vine as modulo_cv
 from zascarr.services.comic_vine import ComicVineClient
 from zascarr.services.enricher import EnrichmentReport, EnrichmentService
 from zascarr.utils.cortesia import CortesiaEnEspera
-from zascarr.utils.peticiones import ErrorDePeticion
+from zascarr.utils.peticiones import CuerpoDemasiadoGrande, ErrorDePeticion
 
 
 def _serie(**kw):
@@ -71,6 +71,17 @@ async def test_un_fallo_corta_el_ciclo_sin_anotar(fallo):
         cliente, 20, EnrichmentReport())
     assert cliente.get_volume.await_count == 1
     assert primera.metadata_ == segunda.metadata_ == {"alta": 1}
+
+
+@pytest.mark.asyncio
+async def test_una_ficha_demasiado_grande_no_bloquea_las_demas():
+    enorme, normal = _serie(), _serie(id="s2")
+    cliente = SimpleNamespace(get_volume=AsyncMock(side_effect=[
+        CuerpoDemasiadoGrande.__new__(CuerpoDemasiadoGrande), _volumen("Sinopsis")]))
+    await EnrichmentService(db=_bd(enorme, normal))._rellenar_sinopsis_cv(
+        cliente, 20, EnrichmentReport())
+    assert enorme.metadata_["relleno"]["comic_vine"]["campos"] == []
+    assert normal.description == "Sinopsis"
 
 
 @pytest.mark.asyncio

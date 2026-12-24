@@ -30,7 +30,8 @@ de edición en otras; siguen con «Asociar» en su ficha, una a una.
 2. Solo escribe `description`, con el saneado de SCR7 (texto sin HTML, 4.000 caracteres). Anota el intento en
    `metadata_["relleno"]["comic_vine"]`, también si la fuente no tiene sinopsis o la ficha no existe.
 3. Con Comic Vine apagada o sin clave no se consulta ni la base de datos.
-4. Un fallo de red, de cortesía o de la API corta el paso en ese ciclo, sin anotar el intento.
+4. Un fallo de red, de cortesía o de la API corta el paso en ese ciclo, sin anotar el intento. Excepción: una ficha que
+   supera el tope de tamaño se anota y se sigue con la siguiente; si no, esa serie bloquearía el paso en cada ciclo.
 5. `get_volume` deja de confundir un error de la API (clave no válida, límite) con «no existe»: si la respuesta trae un
    `error` distinto de `OK` y no es el código 101 (no encontrada), lanza `ErrorDePeticion`.
 6. No cambian pantallas, textos, ajustes, `LEGAL.md` ni el modelo. La atribución es la misma que ya tienen las series cuya
@@ -48,4 +49,5 @@ Con el ciclo de 120 minutos, 90 series tardan unas 36 horas.
 | 2 | `test_sinopsis_cv.py::test_sin_sinopsis_en_la_fuente_anota_el_intento` |
 | 3 | `test_sinopsis_cv.py::test_sin_cliente_no_toca_la_bd` · `test_sin_clave_el_ciclo_no_lo_llama` |
 | 4 | `test_sinopsis_cv.py::test_un_fallo_corta_el_ciclo_sin_anotar` |
+| 4 | `test_sinopsis_cv.py::test_una_ficha_demasiado_grande_no_bloquea_las_demas` |
 | 5 | `test_sinopsis_cv.py::test_un_error_de_la_api_no_es_no_existe` |
