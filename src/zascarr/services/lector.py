@@ -43,6 +43,8 @@ from zascarr.models import (
     ReadingProgress,
     ReadingStatus,
     Series,
+    StoryArc,
+    StoryArcIssue,
 )
 from zascarr.services.cache_lectura import CacheError, CacheLectura
 from zascarr.services.series import huecos_de_serie, numero_de_grapa, numeros_poseidos
@@ -179,6 +181,50 @@ async def archivo_por_defecto(db: AsyncSession, issue_id: UUID) -> ArchivoDeLect
                         preferido_guardado(issue))
 
 
+@dataclass(frozen=True)
+class _Lote:
+    """Archivos no desaparecidos, números y progresos de un conjunto de números."""
+    con_archivo: set[UUID]
+    legibles: dict[UUID, list[ArchivoDeLectura]]
+    numeros: dict[UUID, Issue]
+    progresos: dict[UUID, ReadingProgress]
+
+    def por_defecto(self, issue_id: UUID) -> ArchivoDeLectura | None:
+        progreso = self.progresos.get(issue_id)
+        return _por_defecto(self.legibles.get(issue_id, []),
+                            progreso.file_id if progreso is not None else None,
+                            preferido_guardado(self.numeros.get(issue_id)))
+
+
+def _como_archivo(f: File) -> ArchivoDeLectura:
+    return ArchivoDeLectura(str(f.id), f.file_name,
+                            f.file_format.value.upper() if f.file_format else "?")
+
+
+async def _solo_legibles(archivos: list[File]) -> list[File]:
+    """Filtra fuera del bucle: un CBR antiguo sin formato registrado mira su firma en disco."""
+    return await asyncio.to_thread(lambda: [f for f in archivos if _es_legible(f)])
+
+
+async def _cargar_lote(db: AsyncSession, ids: list[UUID]) -> _Lote:
+    """Tres consultas, sea cual sea el número de ids."""
+    archivos = list((await db.execute(
+        select(File).where(File.issue_id.in_(ids), File.is_missing.is_(False))
+        .order_by(File.file_name)
+    )).scalars().all())
+    issues = (await db.execute(select(Issue).where(Issue.id.in_(ids)))).scalars().all()
+    progresos = (await db.execute(
+        select(ReadingProgress).where(ReadingProgress.issue_id.in_(ids))
+    )).scalars().all()
+    legibles: dict[UUID, list[ArchivoDeLectura]] = {}
+    for f in await _solo_legibles(archivos):
+        legibles.setdefault(UUID(str(f.issue_id)), []).append(_como_archivo(f))
+    return _Lote(
+        con_archivo={UUID(str(f.issue_id)) for f in archivos}, legibles=legibles,
+        numeros={UUID(str(i.id)): i for i in issues},
+        progresos={UUID(str(p.issue_id)): p for p in progresos})
+
+
 async def archivos_por_defecto(db: AsyncSession,
                                issue_ids: list) -> dict[UUID, ArchivoDeLectura]:
     """`archivo_por_defecto` de varios números en tres consultas (BL-LEC9).
@@ -189,29 +235,100 @@ async def archivos_por_defecto(db: AsyncSession,
     ids = list(dict.fromkeys(UUID(str(i)) for i in issue_ids))
     if not ids:
         return {}
-    archivos = (await db.execute(
-        select(File).where(File.issue_id.in_(ids), File.is_missing.is_(False))
-        .order_by(File.file_name)
-    )).scalars().all()
-    issues = (await db.execute(select(Issue).where(Issue.id.in_(ids)))).scalars().all()
-    progresos = (await db.execute(
-        select(ReadingProgress).where(ReadingProgress.issue_id.in_(ids))
-    )).scalars().all()
-    legibles: dict[UUID, list[ArchivoDeLectura]] = {}
-    for f in archivos:
-        if _es_legible(f):
-            legibles.setdefault(UUID(str(f.issue_id)), []).append(ArchivoDeLectura(
-                str(f.id), f.file_name,
-                (f.file_format.value.upper() if f.file_format else "?")))
-    por_issue = {UUID(str(i.id)): i for i in issues}
-    por_progreso = {UUID(str(p.issue_id)): p.file_id for p in progresos}
+    lote = await _cargar_lote(db, ids)
+    return {i: elegido for i in lote.legibles
+            if (elegido := lote.por_defecto(i)) is not None}
+
+
+# ── Qué archivo corresponde a cada número, también dentro de un tomo (BL-SAGA1) ──────────
+@dataclass(frozen=True)
+class LecturaDeNumero:
+    """Cómo se lee un número. Sin argumentos: ni archivo propio ni tomo.
+
+    `tomo_id` es el archivo de un tomo **válido** que recopila el número, se use o no.
+    El progreso es el del número o, si se lee en el tomo (`por_tomo`), el del tomo.
+    """
+    disponible: bool = False
+    propio: bool = False
+    tomo_id: str | None = None
+    archivo: ArchivoDeLectura | None = None
+    por_tomo: bool = False
+    estado: ReadingStatus = ReadingStatus.UNREAD
+    pagina: int = 0
+    ultima_lectura: datetime | None = None
+    #: «Leído» el número o un tomo válido que lo recopila. Derivado: nunca se escribe.
+    leido: bool = False
+    total_paginas: int | None = None
+    origen_total: str | None = None
+
+
+def _uuid_o_none(valor: object) -> UUID | None:
+    try:
+        return UUID(valor) if isinstance(valor, str) else None
+    except ValueError:
+        return None
+
+
+async def lecturas_por_numero(db: AsyncSession,
+                              issue_ids: list) -> dict[UUID, LecturaDeNumero]:
+    """Regla única de disponibilidad y lectura de un número en una saga; cuatro consultas.
+
+    Primero el archivo propio legible (`_por_defecto`); si no, el tomo que lo recopila. La marca
+    `cubierto_por_tomo` puede haber quedado obsoleta: solo vale si su archivo existe, no está
+    desaparecido y sigue vinculado a un número de la misma serie. No la corrige.
+    """
+    ids = list(dict.fromkeys(UUID(str(i)) for i in issue_ids))
+    if not ids:
+        return {}
+    lote = await _cargar_lote(db, ids)
+    marcas = {i: marca for i, issue in lote.numeros.items()
+              if (marca := _uuid_o_none((issue.metadata_ or {}).get("cubierto_por_tomo")))}
+    tomos: dict[UUID, tuple[File, Issue, ReadingProgress | None]] = {}
+    legibles: set[UUID] = set()
+    if marcas:
+        filas = (await db.execute(
+            select(File, Issue, ReadingProgress)
+            .join(Issue, Issue.id == File.issue_id)
+            .outerjoin(ReadingProgress, ReadingProgress.issue_id == Issue.id)
+            .where(File.id.in_(set(marcas.values())), File.is_missing.is_(False))
+        )).all()
+        tomos = {f.id: (f, issue, progreso) for f, issue, progreso in filas}
+        legibles = {f.id for f in await _solo_legibles([f for f, _, _ in filas])}
     resultado = {}
-    for issue_id, candidatos in legibles.items():
-        elegido = _por_defecto(candidatos, por_progreso.get(issue_id),
-                               preferido_guardado(por_issue.get(issue_id)))
-        if elegido is not None:
-            resultado[issue_id] = elegido
+    for issue_id in ids:
+        issue = lote.numeros.get(issue_id)
+        if issue is None:
+            continue
+        tomo = tomos.get(marcas.get(issue_id))
+        if tomo is not None and tomo[1].series_id != issue.series_id:
+            tomo = None
+        propio = issue_id in lote.con_archivo
+        archivo = lote.por_defecto(issue_id)
+        progreso, fuente = lote.progresos.get(issue_id), issue
+        leido = any(p is not None and p.status is ReadingStatus.COMPLETED
+                    for p in (progreso, tomo[2] if tomo else None))
+        por_tomo = False
+        if archivo is None and tomo is not None:
+            por_tomo = tomo[0].id in legibles or not propio
+            if tomo[0].id in legibles:
+                archivo = _como_archivo(tomo[0])
+                fuente, progreso = tomo[1], tomo[2]
+        resultado[issue_id] = LecturaDeNumero(
+            disponible=propio or tomo is not None, propio=propio,
+            tomo_id=str(tomo[0].id) if tomo else None, archivo=archivo, por_tomo=por_tomo,
+            estado=progreso.status if progreso is not None else ReadingStatus.UNREAD,
+            pagina=(progreso.current_page or 0) if progreso is not None else 0,
+            ultima_lectura=progreso.last_read_at if progreso is not None else None,
+            leido=leido, total_paginas=fuente.page_count,
+            origen_total=(fuente.metadata_ or {}).get("page_count_origen"))
     return resultado
+
+
+def nombre_de_numero(serie, issue) -> str:
+    """«Serie #N»; sin número, su título; sin título, «Sin número»."""
+    if issue.issue_number:
+        return f"{serie.title} #{issue.issue_number}"
+    return issue.title or "Sin número"
 
 
 async def _abrir(db: AsyncSession, file_id: UUID) -> File:
@@ -419,6 +536,9 @@ LEER = "leer"
 FALTA = "falta"
 SIN_SIGUIENTE = "sin_siguiente"
 FIN_DE_LISTA = "fin_de_lista"
+FIN_DE_SAGA = "fin_de_saga"
+#: BL-SAGA1: cuántos números saltados se nombran antes de «y N más».
+MAX_NOMBRES_SALTADOS = 3
 
 
 @dataclass(frozen=True)
@@ -432,6 +552,24 @@ class Siguiente:
     lista: ReadingList | None = None
     #: BL-LEC9: números de la lista sin archivo legible saltados hasta el siguiente.
     saltados: int = 0
+    #: BL-SAGA1: saga desde la que se lee (contexto ya validado) y número por el que se va.
+    saga: StoryArc | None = None
+    en: str | None = None
+    #: BL-SAGA1: el siguiente se lee en un tomo; su nombre visible; y los que se saltan.
+    en_tomo: bool = False
+    nombre: str = ""
+    no_legibles: tuple[str, ...] = ()
+
+    @property
+    def texto_no_legibles(self) -> str:
+        """«A #1», «A #1 y B #2» o «A #1, B #2, C #3 y N más»."""
+        nombres = list(self.no_legibles[:MAX_NOMBRES_SALTADOS])
+        resto = len(self.no_legibles) - len(nombres)
+        if resto:
+            nombres.append(f"{resto} más")
+        if len(nombres) < 2:
+            return "".join(nombres)
+        return f"{', '.join(nombres[:-1])} y {nombres[-1]}"
 
 
 def _max_grapa(issues: list[Issue]) -> int | None:
@@ -492,7 +630,7 @@ LISTA_ID_MAX = 36
 
 
 def lista_id_de(texto: str | None) -> UUID | None:
-    """Id de lista recibido en la URL o el formulario; `None` si no vale (BL-LEC9 §8).
+    """Id de lista, saga o número recibido en la URL o el formulario; `None` si no vale.
 
     Nunca lanza: un valor raro no puede dar 422 ni romper el lector.
     """
@@ -542,6 +680,53 @@ async def siguiente_de_la_lista(db: AsyncSession, file_id: UUID,
             return Siguiente(LEER, serie, None, issue, archivo, lista=lista, saltados=saltados)
         saltados += 1
     return Siguiente(FIN_DE_LISTA, lista=lista, saltados=saltados)
+
+
+def orden_de_saga() -> tuple:
+    """Orden único de una saga: la posición admite empates y el id los hace estables."""
+    return (StoryArcIssue.reading_order, Series.title, Issue.issue_number, Issue.id)
+
+
+async def siguiente_de_la_saga(db: AsyncSession, file_id: UUID, saga_id: UUID,
+                               en_id: UUID) -> Siguiente | None:
+    """Siguiente número de la saga tras `en_id`, leído en el archivo `file_id` (BL-SAGA1).
+
+    `None` = contexto no válido: la saga no existe, no contiene `en_id`, o el archivo no es
+    suyo ni de un tomo válido que lo recopile. `en_id` hace falta porque un tomo puede cubrir
+    varios puntos de la saga. Se avanza por la secuencia, no por la posición (admite empates);
+    los números del mismo archivo se omiten y los que no se pueden leer se nombran. No escribe.
+    """
+    f = await db.get(File, file_id)
+    if f is None or f.issue_id is None:
+        return None
+    saga = await db.get(StoryArc, saga_id)
+    if saga is None:
+        return None
+    filas = [(issue, serie) for _, issue, serie in (await db.execute(
+        select(StoryArcIssue, Issue, Series)
+        .join(Issue, Issue.id == StoryArcIssue.issue_id)
+        .join(Series, Series.id == Issue.series_id)
+        .where(StoryArcIssue.story_arc_id == saga_id)
+        .order_by(*orden_de_saga())
+    )).all()]
+    indice = next((n for n, (issue, _) in enumerate(filas) if str(issue.id) == str(en_id)), None)
+    if indice is None:
+        return None
+    lecturas = await lecturas_por_numero(db, [issue.id for issue, _ in filas[indice:]])
+    actual = lecturas.get(en_id)
+    if str(f.issue_id) != str(en_id) and (actual is None or actual.tomo_id != str(f.id)):
+        return None
+    saltados: list[str] = []
+    for issue, serie in filas[indice + 1:]:
+        lectura = lecturas.get(UUID(str(issue.id)), LecturaDeNumero())
+        nombre = nombre_de_numero(serie, issue)
+        if lectura.archivo is None:
+            saltados.append(nombre)
+        elif lectura.archivo.id != str(f.id):
+            return Siguiente(LEER, serie, None, issue, lectura.archivo, saga=saga, en=str(en_id),
+                             en_tomo=lectura.por_tomo, nombre=nombre,
+                             no_legibles=tuple(saltados))
+    return Siguiente(FIN_DE_SAGA, saga=saga, en=str(en_id), no_legibles=tuple(saltados))
 
 
 # ── Destino de lectura de una serie (UXA-09, #1126) ──────────────────────────────────────

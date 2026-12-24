@@ -20,12 +20,10 @@
       <a href="/ui/" class="brand">ZascArr</a>
       {% set tema_id = "navegacion" %}
       {% include "_selector_tema.html" %}
-      {{ ui.menu(request.url.path) }}
+      {{ ui.menu(request.url.path, auth_activo()) }}
       {% if auth_activo() %}
       <div class="side-foot">
-        <form method="post" action="/logout" class="nav-logout">
-          <button type="submit" class="btn-logout">Cerrar sesión</button>
-        </form>
+        {{ ui.cerrar_sesion() }}
       </div>
       {% endif %}
     </div>

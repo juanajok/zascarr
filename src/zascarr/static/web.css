@@ -442,7 +442,8 @@ html { scroll-padding-bottom: 96px; }
     padding: 10px 14px; border-right: 0; border-bottom: var(--border-panel) solid var(--ink);
   }
   .side .brand { padding: 0; font-size: var(--text-marca-movil); }
-  .side-foot { margin: 0; padding: 0; border: 0; }
+  /* BL-UX25: la marca y el selector de tema llenan la línea; aquí «Cerrar sesión» está al final de «Más». */
+  .side-foot { display: none; }
   .side > .tema-control { align-self: center; }
 
   /* Barra inferior: las entradas principales y «Más». Las demás están en el panel de «Más». */
@@ -491,6 +492,8 @@ html { scroll-padding-bottom: 96px; }
     max-height: calc(100dvh - 80px); overflow-y: auto; overscroll-behavior: contain;
     background: var(--paper); border: var(--border-panel) solid var(--ink); box-shadow: var(--shadow-ink);
   }
+  /* En una pantalla baja se recorre el panel; sin esto las entradas encogían y sus textos se montaban. */
+  .nav-mas-panel > * { flex: none; }
   .nav-buscar-barra { display: none; }
   .nav-mas-panel .nav-buscar { margin: 0; padding: var(--space-2) 14px; }
   .nav-mas-panel { width: min(20rem, calc(100vw - var(--space-4))); }
@@ -498,6 +501,17 @@ html { scroll-padding-bottom: 96px; }
     flex-direction: row; justify-content: flex-start; gap: 10px;
     min-height: 48px; padding: var(--space-2) 14px; text-align: left; font-size: var(--text-nav);
   }
+  /* BL-UX25: alineado con el texto de las entradas (14 px + icono de 22 + hueco de 10). */
+  .nav-mas-salir { border-top: var(--border-chip) dashed var(--ink-faint); }
+  /* Tres clases para ganar a la regla táctil general (44 px). */
+  .nav-mas-panel .nav-mas-salir .btn-logout {
+    --btn-bg: transparent;
+    width: 100%; min-height: 48px; justify-content: flex-start;
+    padding: var(--space-2) 14px var(--space-2) 46px;
+    border: 0; border-radius: 0; box-shadow: none; color: var(--ink-soft);
+  }
+  .nav-mas-panel .nav-mas-salir .btn-logout:hover { color: var(--ink); transform: none; box-shadow: none; }
+  .nav-mas-panel .nav-mas-salir .btn-logout:focus-visible { outline-offset: -3px; }
 
   /* Hueco para la barra inferior fija. Con `.content` a secas no se aplicaba nunca: la regla base de
      `.content` va DESPUÉS y la de ≤ 768 px fija 48 px, así que el pie quedaba bajo la barra.
@@ -2897,6 +2911,7 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
 .arco-posicion { min-width: 2.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* BL-C4 (#151): gestión manual de sagas. */
+.arco-lectura { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-3) 0 var(--space-2); }
 .arco-acciones { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 10px 0 var(--space-4); }
 /* #854: acciones de Sagas con el mismo tamaño y estado vacío con salida. */
 .arcos-acciones { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 10px 0 var(--space-4); }
