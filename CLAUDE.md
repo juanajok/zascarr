@@ -169,7 +169,8 @@ como marco permanente.
    foros dispuestos a enlaces; SCRAPER IPB genérico donde la URL la aporta
    el usuario en runtime (`FORUM_URL`).
 2. **Aceptación legal bloquea solo acciones de riesgo** (`POST
-   /api/wishlist`, `POST /api/wishlist/{id}/search`): dependencia
+   /api/wishlist`, `POST /api/wishlist/{id}/search` y las rutas de la UI que añaden a Deseados o
+   buscan, incluida pedir una saga; inventario en `tests/test_u17_avisos.py`): dependencia
    `require_legal_acknowledgment` en services/legal.py. NUNCA un
    middleware global — rompería los tests con FakeSession y castiga al
    usuario por "ver su biblioteca".
