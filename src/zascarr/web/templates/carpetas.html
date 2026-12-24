@@ -28,6 +28,7 @@
 {%- endmacro %}
 <h1>Pendientes por carpeta</h1>
 <p class="muted"><a href="/ui/pendientes">Por revisar</a> › Pendientes por carpeta</p>
+{% if not error and not serie_actual %}<p><a class="btn ghost sm" href="/ui/pendientes/series-que-faltan">Ver las series que faltan</a></p>{% endif %}
 
 {% if error %}
 <p class="subtitle">No se han podido leer los pendientes.</p>

@@ -222,6 +222,10 @@ class _Archivo:
     candidata: _Candidata | None = None
 
 
+#: El pendiente leído, para quien lo agrupa de otra forma (`services/series_que_faltan.py`).
+ArchivoPendiente = _Archivo
+
+
 @dataclass
 class _Acumulado:
     archivos: list[_Archivo] = field(default_factory=list)
@@ -547,6 +551,10 @@ class RevisionCarpetas:
             hay_anterior=inicio > 0,
             hay_siguiente=fin < total,
         )
+
+    async def pendientes(self) -> list[ArchivoPendiente]:
+        """Los pendientes con lo que dice su nombre, sin agrupar: la misma lectura que `carpetas()` (BL-INT12, fase 2)."""
+        return await self._leer()
 
     async def _leer(self) -> list[_Archivo]:
         """UNA consulta para A ∪ B, columnas mínimas. A reutiliza el filtro de «Por revisar».
