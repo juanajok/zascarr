@@ -80,6 +80,7 @@ from zascarr.services.vinculacion_previa import (
     SerieElegidaNoExisteError,
     VistaPreviaDeVinculacion,
     elegibles_para_marcar_todos,
+    elegibles_por_titulo,
     propuesta_inicial,
 )
 from zascarr.web.contexto_carpetas import ContextoCarpetas
@@ -136,7 +137,15 @@ def reloj() -> float:
     return time.time()
 
 
-ACCIONES = ("marcar_todos", "desmarcar_todos")
+ACCIONES = ("marcar_todos", "desmarcar_todos", "marcar_titulo")
+
+#: BL-INT12 R8: por qué un archivo que se puede marcar no entró con los de su serie. Se dice el primero que se cumpla.
+POR_QUE_QUEDA_FUERA: dict[str, str] = {
+    "titulo_distinto": "Su título no es el de la serie.",
+    "anio_discrepa": "Su año no cuadra con la serie.",
+    "calificador_de_carpeta": "La carpeta dice algo que la serie no recoge.",
+}
+OTRO_VOLUMEN = "Dice otro volumen."
 
 #: Los impedimentos del servicio (códigos) dichos en llano, para «Otros motivos». Un código que no esté aquí NO se enseña:
 #: nunca sale un identificador interno (U20, criterio 4).
@@ -193,6 +202,9 @@ def texto_de_la_pagina(pagina) -> str | None:
 
 def _plural(n: int, uno: str, varios: str) -> str:
     return f"{n} {uno if n == 1 else varios}"
+
+
+SIN_NADA_QUE_MARCAR = "No hay ningún archivo más que se pueda marcar en esta página."
 
 
 def _frase_marcados(n: int) -> str:
@@ -328,6 +340,20 @@ def _sin_cache(resp: HTMLResponse) -> HTMLResponse:
     return resp
 
 
+def por_que_queda_fuera(r: RespuestaVinculacion) -> dict[str, str]:
+    """BL-INT12 R8: id → motivo, solo para los archivos que tienen uno."""
+    grupo = getattr(r, "_titulo_del_grupo", None)
+    salida: dict[str, str] = {}
+    for a in r.archivos:
+        codigos = {c.codigo for c in a.conflictos if c.severidad == "conflicto"}
+        motivo = next((texto for codigo, texto in POR_QUE_QUEDA_FUERA.items() if codigo in codigos), None)
+        if motivo is None and grupo is not None and grupo.otro_volumen(a.id):
+            motivo = OTRO_VOLUMEN
+        if motivo:
+            salida[a.id] = motivo
+    return salida
+
+
 def _contexto_de_la_revision(r: RespuestaVinculacion, cursor_actual: str, otros: dict[str, Borrador],
                              avisos: list[str], accion: dict | None = None,
                              borrador_guardado=None, formato: str = "") -> dict:
@@ -354,6 +380,8 @@ def _contexto_de_la_revision(r: RespuestaVinculacion, cursor_actual: str, otros:
         "hay_marcados": any(a.marcado for a in r.archivos),
         "borrador_guardado": borrador_guardado,
         "formato": formato,
+        "por_titulo": elegibles_por_titulo(r), "titulo_del_grupo": getattr(r, "_titulo_del_grupo", None),
+        "por_que_fuera": por_que_queda_fuera(r),
     }
 
 
@@ -413,19 +441,27 @@ async def _revisar(request: Request, db: AsyncSession, clave: str, series_id: st
             resultado_accion = {"accion": accion, "n": quitadas, "tipo": "info" if quitadas else "nota", "texto": (
                 f"Se quitaron las marcas de {_plural(quitadas, 'archivo', 'archivos')} de esta página."
                 if quitadas else "No había ningún archivo marcado en esta página.")}
-        elif accion == "marcar_todos":
+        elif accion in ("marcar_todos", "marcar_titulo"):
             # Se evalúa la página como está y se marca solo lo que el servicio da por marcable (ni bloqueados ni otras
             # páginas); después se vuelve a evaluar con esas marcas, que es lo que se pinta.
             antes = await servicio.previsualizar(
                 contexto, UUID(series_id), numeros=numeros, marcados=set(estado.marcados), cursor=cursor or None,
                 formato=formato)
-            elegidos, repetidos = elegibles_para_marcar_todos(antes)
+            elegidos, repetidos = ((elegibles_por_titulo(antes), 0) if accion == "marcar_titulo"
+                                   else elegibles_para_marcar_todos(antes))
             estado.marcados = sorted(set(estado.marcados) | set(elegidos))
         if r is None:
             opciones_propuesta = {"propuesta_original": propuesta_original} if propuesta_original else {}
             r = await servicio.previsualizar(
                 contexto, UUID(series_id), numeros=numeros, marcados=set(estado.marcados), cursor=cursor or None,
                 formato=formato, **opciones_propuesta)
+        if accion == "marcar_titulo":
+            # BL-INT12 R6 y R10: el resumen ya dice cuántos hay listos; aquí solo se avisa de lo que no salió.
+            perdidas = len(set(elegidos) - {a.id for a in r.archivos if a.incluido_en_token})
+            if not elegidos:
+                avisos.append(SIN_NADA_QUE_MARCAR)
+            elif perdidas:
+                avisos.append(_frase_cambiados(perdidas))
         if accion == "marcar_todos":
             # El recuento sale de la evaluación FINAL del servicio, no de lo que se pretendía marcar: una marca que
             # acabara bloqueada no se cuenta como «se pueden vincular» ni se deja caer en silencio.
@@ -433,7 +469,7 @@ async def _revisar(request: Request, db: AsyncSession, clave: str, series_id: st
             logradas = [i for i in elegidos if i in vinculables]
             perdidas = len(elegidos) - len(logradas)
             partes = [_frase_marcados(len(logradas)) if logradas
-                      else "No hay ningún archivo más que se pueda marcar en esta página."]
+                      else SIN_NADA_QUE_MARCAR]
             if repetidos:
                 partes.append(_frase_repetidos(repetidos))
             if perdidas:
@@ -646,7 +682,7 @@ async def revisar(request: Request, db: AsyncSession = Depends(get_db)) -> HTMLR
     # Sin htmx (un envío normal del formulario) se devuelve la página entera, no un fragmento suelto.
     vista = str(f.get("vista", "resumen"))
     if accion:
-        vista = "editor"
+        vista = "resumen" if accion == "marcar_titulo" else "editor"
     return await _revisar(request, db, clave, series_id, estado=estado, cursor=destino, otros=otros, avisos=[],
                           pagina_completa="hx-request" not in request.headers, accion=accion, vista=vista,
                           foco=str(f.get("foco", "")), propuestos=leer_propuestos(str(f.get("propuestos", ""))),
