@@ -54,3 +54,13 @@ JavaScript.
 | R4 | `test_el_reparto_por_discos_va_plegado_y_los_discos_no` |
 | R5 | `test_ninguna_ancla_de_tarjeta_queda_dentro_de_lo_plegado`, `test_en_movil_la_cabecera_no_tapa_el_destino` |
 | R6 | `test_plegado_o_no_estan_los_mismos_campos_y_acciones`, `test_los_resumenes_miden_44_px` |
+
+## Comprobado con el código final
+
+Mismos datos simulados que en «Problema». A 375 px: **10.353 px y 1.208 palabras** (−25 % y −26 %), sin desbordes a 375 ni a
+320 px. aMule, Foro y Blog o RSS pasan a 165 px cada una. Los resúmenes miden 44 px (66 si ocupan dos líneas). La marca
+«· desactivado» desaparece al marcar la casilla, y los enlaces a cinco secciones paran a 88 px, bajo la cabecera de 71.
+
+A 1280 px, una tarjeta plegada conserva el alto de sus vecinas de fila y queda con hueco debajo.
+
+**Sin comprobar:** la Pi, un lector de pantalla real y guardar contra una base de datos desde el navegador.
