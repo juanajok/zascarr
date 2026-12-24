@@ -37,6 +37,13 @@ def test_apagado_conserva_el_entorno_del_usuario():
     assert "--reset-env" not in " ".join(ordenes)
 
 
+def test_apagado_limita_los_archivos_abiertos_como_antes():
+    """H1 (SecOps): `setpriv` hereda el `nofile` de Docker; `runuser` lo dejaba en 1.024."""
+    ordenes = _ordenes_del_entrypoint()
+    # `|| true`: con `set -e`, un máximo de Docker menor que 1.024 impediría arrancar.
+    assert "ulimit -Sn 1024 2>/dev/null || true" in ordenes[:-1]
+
+
 def test_apagado_uvicorn_corta_antes_que_docker():
     """Si Docker no espera bastante más que uvicorn, mata la app a mitad del cierre."""
     cmd = _cmd_del_dockerfile()
