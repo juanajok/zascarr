@@ -92,7 +92,9 @@ def test_cerrar_sesion_va_tras_todas_las_entradas(monkeypatch):
 
 def test_cerrar_sesion_en_mas_mide_como_las_demas_entradas_y_va_separado():
     bloque = _bloque_movil()
-    boton = re.search(r"\.nav-mas-salir \.btn-logout\s*\{([^}]*)\}", bloque).group(1)
+    # Tres clases: con dos gana la regla táctil general (`button:not([hidden])…`), que da 44 px.
+    boton = re.search(r"\.nav-mas-panel \.nav-mas-salir \.btn-logout\s*\{([^}]*)\}",
+                      bloque).group(1)
     assert "min-height: 48px" in boton and "font-size" not in boton
     assert "border-top" in re.search(r"\.nav-mas-salir\s*\{([^}]*)\}", bloque).group(1)
 
@@ -118,3 +120,16 @@ def test_cerrar_sesion_no_depende_de_javascript(monkeypatch):
     panel = _panel(_pagina(monkeypatch, "password"))
     trozo = panel[panel.index('class="nav-mas-salir"'):]
     assert not re.search(r"\s(hx-[\w:-]+|on\w+)=", trozo)
+
+
+# ── R7 y R8: pantallas bajas ──────────────────────────────────────────────────────────────
+def test_el_anillo_de_foco_de_cerrar_sesion_va_por_dentro():
+    """El panel recorta lo que sobresale: por fuera solo se veía el canto superior del anillo."""
+    regla = re.search(r"\.nav-mas-panel \.nav-mas-salir \.btn-logout:focus-visible\s*\{([^}]*)\}",
+                      _bloque_movil()).group(1)
+    assert re.search(r"outline-offset:\s*-\d+px", regla)
+
+
+def test_las_entradas_de_mas_no_se_encogen():
+    """Columna flexible con alto máximo: sin esto encogían y los textos se montaban."""
+    assert re.search(r"\.nav-mas-panel > \*\s*\{[^}]*flex:\s*none", _bloque_movil())
