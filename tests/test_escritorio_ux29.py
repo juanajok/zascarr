@@ -54,7 +54,8 @@ def test_el_menu_se_compacta_solo_con_raton_y_ventana_ancha():
 
 
 def test_el_contenido_empieza_junto_a_la_fila_de_tareas():
-    assert "padding-top: var(--space-2)" in _regla(_bloques(ANCHA), ".contenido > .content")
+    assert "padding-top: var(--space-2)" in _regla(_bloques(ANCHA),
+                                                        ".app > .contenido > .content")
 
 
 def test_la_losa_va_a_todo_el_ancho_y_las_cifras_en_fila():
