@@ -82,4 +82,8 @@ integra `main`.
 En el navegador, a 320, 375 y 1280 px, en claro y oscuro: orden visual y de tabulación, sin desbordes, con y sin
 fuentes. Siguen pasando las pruebas de Descubrir, del asistente y del aviso legal.
 
+**Comprobado con el código final:** a 375 px el campo empieza en 201 px y mide 351; a 320 px, 201 y 296. Sin desbordes, y el
+tabulador sigue el orden de R1. Un identificador no válido da un solo aviso, con lo escrito a la vista y el alta a mano
+plegada. Fuentes y resolución del identificador, simuladas.
+
 **Sin comprobar aquí:** un lector de pantalla real y búsquedas contra las fuentes de verdad.
