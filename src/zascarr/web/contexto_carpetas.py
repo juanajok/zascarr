@@ -138,6 +138,8 @@ class ContextoCarpetas:
 
     def url(self, base: str) -> str:
         """Pega el contexto a una URL que ya puede traer query (`?` o `&`, según el caso)."""
+        if self.desde_faltan and base.partition("?")[0] == RUTA_CARPETAS:
+            return base     # es otra lista: ni la página ni el origen de esta valen allí
         sufijo = self.query
         if not sufijo:
             return base
