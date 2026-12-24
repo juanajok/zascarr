@@ -97,7 +97,9 @@
   {% endif %}
 
   {% if r.archivos %}
+  {% if por_titulo and not titulo_del_grupo.es_el_de_la_serie %}<p>Los nombres dicen «{{ titulo_del_grupo.titulo }}» y la serie es «{{ s.titulo }}». Márcalos solo si son la misma.</p>{% endif %}
   <div class="vinc-masivo" role="group" aria-label="Marcar varios a la vez">
+    {% if por_titulo %}<button type="submit" class="btn ghost sm" name="accion" value="marcar_titulo">Marcar los {{ por_titulo | length }} archivos de «{{ titulo_del_grupo.titulo }}»</button>{% endif %}
     <button type="submit" name="accion" value="marcar_todos" class="btn ghost sm"{% if not (hay_que_marcar or hay_marcados) %} disabled{% endif %}>Marcar todos los que se pueden vincular</button>
     <button type="submit" name="accion" value="desmarcar_todos" class="btn ghost sm"{% if not (hay_que_marcar or hay_marcados) %} disabled{% endif %}>Desmarcar todos</button>
   </div>
