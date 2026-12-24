@@ -40,6 +40,16 @@ coherencia o accesibilidad; **B** pulido.
 | H9 | B | **Descubrir pone el campo de búsqueda tercero**, tras dos desplegables, y su frase de entrada (30 palabras) explica el contrato («sin esto, Deseados y la clasificación automática no tienen con qué comparar»). | `/ui/descubrir` |
 | H10 | B | **Ajustes mide 14 030 px a 375 px** (1 720 palabras, 11 desplegables, 17 botones). Ya se revisó en el lote 4 de la pasada del 12-08; se anota la medida para ver si el lote bajó el tamaño. | `/ui/ajustes` |
 
+## El escritorio (añadido el 2026-12-24)
+
+Mirado en la Pi a 1280 × 800, solo lectura, con todos los lotes de abajo ya desplegados: Inicio, Biblioteca, Por revisar,
+Deseados, Novedades, Mejoras, Duplicados, Descubrir y la parte alta de Ajustes. Sin mirar: Estado, las fichas y el lector.
+
+- **Resuelto en [BL-UX29](especificacion-BL-UX29.md):** el menú no cabía, la losa de Inicio quedaba casi vacía, sobraba una
+  franja arriba, «Saltar a los resultados» asomaba siempre y dos campos cortaban su propio texto.
+- **Anotado, sin historia:** Duplicados abre con 200 casos de «El mismo número, en dos ediciones», que no piden nada
+  («esto es solo para que lo sepas»); convendría plegarlo. El campo «Buscar…» del menú mide unos 130 px.
+
 ## Propuesta, por lotes
 
 Numeración continuada desde las revisiones anteriores. Ninguna historia está empezada.

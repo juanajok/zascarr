@@ -299,8 +299,9 @@ h1, h2, h3 {
 /* ── 3b. SHELL (V3): barra lateral en escritorio, barra inferior en móvil ─────
    El MISMO marcado (templates/_componentes.html::menu, datos en web/menu.py) se presenta distinto
    según el ancho. Las reglas de `.topnav` se retiraron en V14 (#750). ───────────────────────── */
+/* Fijo a la ventana: el de Biblioteca vive dentro de `main` y, con `absolute`, asomaba siempre (BL-UX29). */
 .skip {
-  position: absolute; left: 8px; top: -64px; z-index: 100;
+  position: fixed; left: 8px; top: -64px; z-index: 100;
   background: var(--yellow); color: var(--on-yellow);
   padding: 10px 14px; border: var(--border-panel) solid var(--ink); font-weight: 700;
 }
@@ -317,7 +318,7 @@ h1, h2, h3 {
   min-height: 100vh; position: relative; z-index: 1;
 }
 .side {
-  position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  position: sticky; top: 0; height: 100vh; overflow-y: auto; scrollbar-width: thin;
   display: flex; flex-direction: column; gap: 6px;
   padding: 18px 14px;
   background: var(--paper); border-right: var(--border-panel) solid var(--ink);
@@ -426,6 +427,27 @@ h1, h2, h3 {
 }
 .side-foot .btn-logout:hover {
   border-color: var(--ink); color: var(--ink); transform: none; box-shadow: none;
+}
+
+/* BL-UX29: con ratón, el menú entero cabe en 800 px de alto. En táctil siguen los 44 px de arriba. */
+@media (min-width: 861px) and (pointer: fine) {
+  .side { gap: 2px; padding-block: 10px var(--space-2); }
+  .side .brand { padding-bottom: var(--space-1); }
+  .side .tema-control { min-height: 36px; }
+  .side .tema-control select { min-height: 32px; }
+  .side .nav-buscar { margin-block: var(--space-1); }
+  .side .nav-buscar input[type="search"], .side .nav-buscar .btn { min-height: 36px; padding-block: 5px; }
+  .side .nav-grupo { gap: 0; }
+  .side .grp { padding-block: 6px 0; }
+  .side .nav-enlace { min-height: 32px; padding-block: 2px; }
+  .side .nav-ayuda { margin-top: 0; margin-left: -32px; }     /* bajo el icono: 22 px + 10 px de separación */
+  .side-foot { padding-top: var(--space-1); }
+  .side-foot .btn-logout { min-height: 32px; padding-block: 2px; }
+}
+/* Menos aire arriba: la fila de tareas, cuando sale, ya separa (BL-UX29). */
+@media (min-width: 861px) {
+  .app > .contenido > .content { padding-top: var(--space-2); }
+  .series-search { width: min(100%, 28rem); }
 }
 
 /* El foco de teclado no puede quedar tapado por la barra inferior (WCAG 2.2, 2.4.11). */
@@ -1307,7 +1329,7 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
 
 /* ── 15c. INICIO: PLANTILLA P1 «LOSA Y SATÉLITES» ────────────────────────────
    docs/design/plantillas-de-pagina.md. Retícula de 12 columnas con el medianil de las viñetas que se
-   tocan (--space-3) y solo los repartos del catálogo: losa 8 + cifras 4 (dos por dos), 6 + 6 y 12.
+   tocan (--space-3) y solo los repartos del catálogo: losa 12, cifras 12 (cuatro en fila), 6 + 6 y 12.
    El orden del HTML es el de lectura: aquí no hay `order` ni áreas con nombre (WCAG 2.4.3). Las
    viñetas de una fila igualan su alto y el contenido empuja las acciones al pie. */
 .inicio-pagina {
@@ -1315,8 +1337,8 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
   gap: var(--space-3); margin-top: var(--space-4);
 }
 .inicio-pagina > * { min-inline-size: 0; margin: 0; }
-.inicio-losa { grid-column: span 8; }
-.inicio-cifras { grid-column: span 4; display: flex; flex-direction: column; gap: var(--space-2); }
+.inicio-losa { grid-column: 1 / -1; }
+.inicio-cifras { grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--space-2); }
 .inicio-par { grid-column: span 6; }
 .inicio-ancha { grid-column: 1 / -1; }
 
@@ -1331,7 +1353,7 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
 
 .inicio-cifras .seccion { margin: 0; }
 .inicio-cifras .metrics-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin: 0; flex: 1;
+  grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); margin: 0; flex: 1;
 }
 .inicio-cifras .metric-card { overflow-wrap: anywhere; }
 
@@ -1350,16 +1372,14 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
 .latest-updates.inicio-ancha .series-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .latest-updates.inicio-par .series-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
-/* Reflujo: por debajo de 1100 px la losa y las cifras van a todo el ancho (las cifras, en una fila de
-   cuatro); por debajo de 860 px cada viñeta ocupa su fila (a media fila las portadas quedarían por
-   debajo del mínimo de 130 px de la plantilla P4) y las cifras siguen de dos en dos hasta 320 px. */
+/* Reflujo: hasta 1100 px las cifras van de dos en dos (cuatro en fila partirían las palabras) y siguen así
+   hasta 320 px; por debajo de 860 px cada viñeta ocupa su fila (a media fila las portadas quedarían por
+   debajo del mínimo de 130 px de la plantilla P4). */
 @media (max-width: 1100px) {
-  .inicio-losa, .inicio-cifras { grid-column: 1 / -1; }
-  .inicio-cifras .metrics-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .inicio-cifras .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 860px) {
   .inicio-par { grid-column: 1 / -1; }
-  .inicio-cifras .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .latest-updates.inicio-ancha .series-grid,
   .latest-updates.inicio-par .series-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
