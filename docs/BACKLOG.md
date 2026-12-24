@@ -2668,11 +2668,12 @@ No añade alcance a BL-INT7 ni se programa nada con ella.
   Un número recuperado se avisa, no se preselecciona y no abre los atajos del alta (enmienda E5, también en el servidor).
   - **Deuda obligatoria: validación humana de los 15 pendientes.** Aplazada por excepción expresa del PO al fusionar. **Bloquea cualquier integración
     automática** (matcher, importador). El cruce técnico (15 de 15, 4 provisionales) **no cuenta** como validación humana.
-- **BL-INT8 (identificar serie, edición y número contra el catálogo, en modo sombra). Aprobada (2026-12-24) solo la fase de
-  diagnóstico; B y C, sin autorizar:** `docs/design/especificacion-BL-INT8.md` y su benchmark. Con E2, las lecturas nuevas afectan como mucho a 31 pendientes de 11
+- **BL-INT8 (identificar serie, edición y número contra el catálogo, en modo sombra). Diagnóstico hecho y medido
+  en la Pi (2026-12-24); B y C, aparcadas:** `docs/design/especificacion-BL-INT8.md` y su benchmark. Con E2, las lecturas nuevas afectan como mucho a 31 pendientes de 11
   carpetas; la aportación principal es el diagnóstico de por qué no se identifica cada pendiente. **Cómo:** `zascarr-interpretar --registrados --sombra`
   pregunta dos veces al matcher real en una transacción de solo lectura, clasifica cada pendiente en una causa y cuenta las carpetas que se resolverían con una
-  sola alta. **Sin medir en la biblioteca real**, que exige despliegue y autorización.
+  sola alta. **Resultado** (`docs/design/medicion-BL-INT8-2026-12-24.md`): B y C alcanzarían como máximo 5
+  pendientes, frente a un umbral de 30. Faltan series: 889 de 1.404 pendientes no tienen candidata, y 64 altas cubrirían 382.
 
 ## Fuera de alcance (parking lot honesto)
 
