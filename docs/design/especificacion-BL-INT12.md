@@ -1,7 +1,7 @@
 # BL-INT12, fase 1 — Marcar de una vez los archivos de un título
 
 > **Estado:** aprobada por el PO el 2026-12-24. Se redactó por delegación y se implementó antes de esta aprobación. Fusionada ese día por orden del PO
-> (PR #1608); sin desplegar ni aceptar (§6).
+> (PR #1608), desplegada en la Pi y **aceptada por el PO** el mismo día tras probarla allí (§6).
 > **Benchmark:** [`benchmark-BL-INT12-altas-por-carpeta.md`](benchmark-BL-INT12-altas-por-carpeta.md). Los nombres son inventados.
 
 ## 1. Historia
