@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import dataclasses
 import hashlib
 from typing import Literal
 from urllib.parse import urlsplit
@@ -131,12 +132,14 @@ def _tradiciones() -> list[tuple[str, str]]:
 def _contexto_identificador(resolucion: ResolucionIdentificador,
                             identificador: str) -> dict:
     """Contexto de la página de Descubrir para una resolución por identificador."""
+    fuentes = fuentes_que_se_consultan(get_settings())
     base = {
         "q": "", "clave": None, "titulo": "", "anio": "", "error": None,
         "tradicion_elegida": "", "tradiciones": _tradiciones(), "pista": None,
-        "buscando_en": None, "identificador": identificador,
+        "buscando_en": enumerar(fuentes) if fuentes else None, "identificador": identificador,
         "camino": resolucion.camino, "serie_local": resolucion.ya_local,
-        "camino_texto": resolucion.motivo or "",
+        # BL-UX26: si no se ha encontrado, lo escrito queda a la vista para corregirlo.
+        "por_corregir": resolucion.camino not in ("identificador", "ya_local"),
         "pagina_completa": True,
     }
     if resolucion.camino == "identificador" and resolucion.resultado is not None:
@@ -167,6 +170,8 @@ def _contexto_identificador(resolucion: ResolucionIdentificador,
     detalles = []
     if resolucion.estado is not None:
         detalles = detalles_visibles({resolucion.estado.fuente: resolucion.estado})
+        if resolucion.motivo:   # el motivo ya sale en el aviso: junto a la fuente se diría dos veces
+            detalles = [dataclasses.replace(d, motivo=None) for d in detalles]
     base.update({
         "resultados": [], "hay_resultados": False,
         "avisos": [resolucion.motivo] if resolucion.motivo else [],
