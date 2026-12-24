@@ -83,4 +83,15 @@ visible, sin desbordes y cierre de sesión real desde «Más». Siguen pasando l
 **Ya visto con el prototipo:** a 320 × 720 y 375 × 812 el panel cabe entero (576 y 558 px); a 320 × 568 se recorre y el
 botón enfocado queda visible.
 
+**Medido con el código final** (contraseña activa, 82 deseos inventados):
+
+| Ventana | Cabecera | Botón | Panel «Más» |
+|---|---|---|---|
+| 320 × 568 | 71 px | 48 px | se recorre; ningún texto montado |
+| 320 × 720 | 70 px | 48 px | 580 px, entero |
+| 375 × 812 | 70 px | 48 px | 562 px, entero |
+
+A 390, 412 y 860 px, la cabecera mide 70 px; a 861 y 1280 px solo se ve el botón del pie, como antes. Sin desbordes.
+Se envió «Cerrar sesión» con el teclado desde «Más».
+
 **Sin comprobar aquí:** un lector de pantalla real y el texto ampliado al 200 %.
