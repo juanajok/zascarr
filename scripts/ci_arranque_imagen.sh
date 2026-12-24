@@ -34,7 +34,7 @@ docker run -d --name "$db" --network "$red" --network-alias postgres \
 esperar docker exec "$db" pg_isready -h 127.0.0.1 -U comics_admin -d zascarr
 
 docker run -d --name "$app" --network "$red" --security-opt no-new-privileges:true \
-    --pids-limit 256 -e "ZASCARR_DB_PASSWORD=$clave" "$imagen" >/dev/null
+    --pids-limit 256 --ulimit nofile=65536:65536 -e "ZASCARR_DB_PASSWORD=$clave" "$imagen" >/dev/null
 esperar docker exec "$app" python -c '
 import httpx
 base = "http://127.0.0.1:8000"
@@ -66,7 +66,8 @@ fallo() {
     exit 1
 }
 
-# El proceso de la app: usuario y grupo pedidos, sin capacidades, con su HOME y colgando de tini.
+# El proceso de la app: usuario y grupo pedidos, sin capacidades, con su HOME, colgando de tini y con 1.024
+# archivos abiertos como mucho aunque Docker dé más (H1).
 comprobar_proceso() {
     docker exec -u zascarr "$app" python -c '
 import pathlib, sys
@@ -82,10 +83,13 @@ else:
     sys.exit("no encuentro el proceso de la app")
 estado = dict(l.split(":", 1) for l in (p / "status").read_text().splitlines())
 entorno = dict(v.split("=", 1) for v in (p / "environ").read_text().split("\0") if "=" in v)
+nofile = next(l.split()[3:5] for l in (p / "limits").read_text().splitlines()
+              if l.startswith("Max open files"))
 visto = (estado["Uid"].split(), estado["Gid"].split(), estado["Groups"].split(), estado["PPid"].strip(),
          int(estado["CapPrm"], 16), int(estado["CapEff"], 16),
-         entorno["HOME"], entorno.get("USER"), entorno.get("LOGNAME"))
-esperado = ([uid] * 4, [gid] * 4, [gid], "1", 0, 0, "/home/zascarr", "zascarr", "zascarr")
+         entorno["HOME"], entorno.get("USER"), entorno.get("LOGNAME"), nofile)
+esperado = ([uid] * 4, [gid] * 4, [gid], "1", 0, 0, "/home/zascarr", "zascarr", "zascarr",
+            ["1024", "65536"])
 if visto != esperado:
     sys.exit(f"proceso de la app: {visto}, esperado {esperado}")
 ' "$1" "$2" || fallo "La app no corre como debe"
@@ -147,7 +151,7 @@ parar_bien 12 2
 # Con el usuario de servicio del host: otro UID y otro GID (PUID/PGID).
 docker rm -f "$app" >/dev/null
 docker run -d --name "$app" --network "$red" --security-opt no-new-privileges:true \
-    --pids-limit 256 -e PUID=1234 -e PGID=1235 -e "ZASCARR_DB_PASSWORD=$clave" "$imagen" >/dev/null
+    --pids-limit 256 --ulimit nofile=65536:65536 -e PUID=1234 -e PGID=1235 -e "ZASCARR_DB_PASSWORD=$clave" "$imagen" >/dev/null
 esperar docker exec "$app" python -c '
 import httpx
 httpx.get("http://127.0.0.1:8000/api/health").raise_for_status()'
