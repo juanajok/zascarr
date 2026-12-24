@@ -26,13 +26,15 @@ Solo `web.css`. No cambian plantillas, textos, rutas ni datos, ni nada a 860 px 
    sesión y contador de cuatro cifras. Con pantalla táctil sigue en 44 px. Por debajo de 800 px de alto el menú se
    desplaza, como hoy. 32 px supera el mínimo de WCAG 2.2 (2.5.8: 24 px).
 2. **E1.** La barra de desplazamiento del menú es fina (`scrollbar-width: thin`).
-3. **E3.** Con ventana ≥ 861 px, el contenido empieza 8 px por debajo de la fila de tareas. La fila sigue reservada, así
-   que el aviso no empuja nada al aparecer (BL-UX14).
+3. **E3.** Con ventana ≥ 861 px, el contenido empieza 8 px por debajo de la fila de tareas. Que el aviso baje el contenido
+   al aparecer en escritorio no cambia: BL-UX14 (R4) lo dejó así. *Corregido al medir:* un primer borrador decía que la
+   fila estaba siempre reservada, y no lo está.
 4. **E4.** La losa va a todo el ancho a cualquier tamaño y las cifras debajo: cuatro en fila desde 1101 px y de dos en
    dos por debajo. El orden del HTML no cambia. Enmienda P1 en `plantillas-de-pagina.md`.
 5. **E5.** `.skip` se coloca respecto a la ventana (`position: fixed`), no al contenedor donde esté. Con el foco sale
    entero a 8 px del borde.
-6. **E6.** Con ventana ≥ 861 px, los campos de serie de Descubrir y Deseados miden hasta 28 rem.
+6. **E6.** Con ventana ≥ 861 px, los campos de serie (`.series-search`: Descubrir, Deseados y las tarjetas de «Por
+   revisar») miden hasta 28 rem.
 
 **Fuera, a propósito:** las frases de Colecciones y Listas siguen en el menú (BL-UX12). Plegar «El mismo número, en dos
 ediciones» de Duplicados y el buscador «Buscar…» estrecho del menú quedan anotados en la revisión.
@@ -47,4 +49,6 @@ ediciones» de Duplicados y el buscador «Buscar…» estrecho del menú quedan 
 | 5 | `test_el_enlace_de_salto_se_esconde_respecto_a_la_ventana` |
 | 6 | `test_los_campos_de_serie_caben_su_texto_en_escritorio` |
 
-Además, en el navegador: 375, 900, 1280, 1440 y 1920 px, sin desborde lateral; menú ≤ 800 px a 1280 × 800.
+Además, en el navegador con datos de demostración: a 375, 900, 1280, 1440 y 1920 px, sin desborde lateral en Inicio; menú
+de 800 px en 800 con contador y «Cerrar sesión»; título a 48 px sin tareas en marcha; losa de 245 px a 1280; y el enlace
+de salto entero a 8 px al pulsar Tab en Biblioteca.

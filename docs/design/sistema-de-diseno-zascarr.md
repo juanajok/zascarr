@@ -291,7 +291,8 @@ En la app van a 20 × 20 px: `ink-soft` en reposo, `ink` al pasar, `on-yellow` e
 ## Interacción y accesibilidad
 
 - Foco visible siempre: contorno de 3 px en `cyan-t` con separación de 2 px.
-- Objetivos táctiles de al menos 40 px: botones, enlaces del menú (44 px) y paginación. Casillas y
+- Objetivos táctiles de al menos 40 px: botones, enlaces del menú (44 px; 32 px con ratón, para que el
+  menú entero quepa en 800 px de alto, BL-UX29) y paginación. Casillas y
   radios de 24 px con `accent-color` `mag-t`.
 - En el móvil y en pantallas táctiles (≤ 860 px o `pointer: coarse`): los campos miden ≥ 16 px de
   letra (iOS no amplía al enfocarlos), los controles ≥ 44 px de alto y nada desborda en horizontal.
@@ -586,7 +587,7 @@ escritorio y, por debajo de 860 px, como barra inferior de cinco entradas más e
 
 - **Uso:** `{{ ui.menu(request.url.path) }}`. Nunca se escribe un enlace del menú a mano en una
   plantilla.
-- **Aspecto:** entradas en `nav` e `ink-soft`, con 44 px de alto. Al pasar ganan borde de `ink`; la
+- **Aspecto:** entradas en `nav` e `ink-soft`, con 44 px de alto (32 px con ratón). Al pasar ganan borde de `ink`; la
   activa (`aria-current="page"`) va en `yellow` / `on-yellow` con `shadow-ink-sm`. Las cabeceras de
   grupo, en `etiqueta` e `ink-faint`.
 - **Contadores:** `.badge` (píldora con borde de 2 px), `.badge.hot` (`hot` / `on-hot`) para Por
