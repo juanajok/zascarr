@@ -435,6 +435,8 @@ class EnrichmentService:
             if any(c is not None for c in (gcd_client, metron_client, open_library_client)):
                 await self._enrich_huecos_por_id(
                     gcd_client, metron_client, open_library_client, limit, report)
+            con_clave = bool((getattr(settings, "comicvine_api_key", "") or "").strip())
+            await self._rellenar_sinopsis_cv(cv_client if con_clave else None, limit, report)
             await self._enrich_issues_batch(cv_client, limit, report)
             await self._enrich_issues_fandom(
                 fandom_dc_client, fandom_marvel_client, limit, report)
@@ -583,6 +585,47 @@ class EnrichmentService:
                     logger.info("enricher.huecos_rellenados", serie=str(serie.id),
                                 fuente=fuente, campos=len(campos))
                 await self.db.flush()
+
+    async def _rellenar_sinopsis_cv(self, client: ComicVineClient | None, limit: int,
+                                    report: EnrichmentReport) -> None:
+        """BL-SINOP4: sinopsis por `comic_vine_id` de las series de Comic Vine que no la tienen.
+
+        Solo `description`, vacía y no protegida; nunca busca por título. Un fallo corta el paso
+        en este ciclo sin anotar el intento.
+        """
+        if client is None:
+            return
+        from zascarr.services.relleno_huecos import (
+            MAX_PETICIONES_FUENTE_POR_CICLO,
+            TTL_RELLENO,
+            aplicar_relleno,
+        )
+
+        ahora = datetime.now(UTC)
+        fuente = MetadataSource.COMIC_VINE.value
+        ultimo = Series.metadata_["relleno"][fuente]["ultimo_intento"].astext
+        series = (await self.db.execute(
+            select(Series)
+            .where(Series.metadata_source == fuente)
+            .where(Series.comic_vine_id.is_not(None))
+            .where(func.btrim(func.coalesce(Series.description, "")) == "")
+            .where(~Series.locked_fields.contains(["description"]))
+            # Fechas ISO en UTC, siempre con el mismo formato: se comparan como texto.
+            .where(or_(ultimo.is_(None), ultimo < (ahora - TTL_RELLENO).isoformat()))
+            .order_by(Series.id)
+            .limit(min(limit, MAX_PETICIONES_FUENTE_POR_CICLO))
+        )).scalars().all()
+        for serie in series:
+            try:
+                ficha = await client.get_volume(int(serie.comic_vine_id))
+            except (CortesiaEnEspera, FuenteApagada, ErrorDePeticion, httpx.HTTPError,
+                    RuntimeError, ValueError) as exc:
+                logger.warning("enricher.sinopsis_cv_cortada", error=type(exc).__name__)
+                return
+            if aplicar_relleno(serie, fuente, ficha, ahora):
+                report.series_rellenadas.append(str(serie.id))
+                logger.info("enricher.sinopsis_cv_rellenada", serie=str(serie.id))
+            await self.db.flush()
 
     # ── Backfill de identidad estructurada (#565 task-171) ───────────────
 
