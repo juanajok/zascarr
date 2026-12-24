@@ -1437,6 +1437,10 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
 .ajustes-indice ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); }
 .ajustes-indice a { display: inline-flex; align-items: center; min-height: 44px; }
 .ajustes-pagina :is(h2, fieldset)[id] { scroll-margin-top: var(--space-4); }
+/* BL-UX27: en el móvil la cabecera es fija (71 px) y tapaba el título al llegar por un enlace. */
+@media (max-width: 860px) {
+  .ajustes-pagina :is(h2, fieldset)[id] { scroll-margin-top: 5.5rem; }
+}
 .ajustes-pagina fieldset[id]:target { outline: var(--border-panel) solid var(--ink); outline-offset: 2px; }
 .ajustes-card { grid-column: span 6; }
 .ajustes-card--ancha { grid-column: span 8; }
@@ -1501,6 +1505,10 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
 /* #1121: en escritorio medían 22 px (WCAG 2.5.8 pide 24 y el contrato local 40; en táctil ya llegan a 44). */
 .ajustes-mas summary { min-height: 40px; padding: var(--space-2) 0; box-sizing: border-box; }
 .ajustes-mas[open] summary { margin-bottom: 6px; }
+/* BL-UX27: el formulario de un servicio apagado, plegado. La marca se va al marcar la casilla que lo enciende. */
+.ajustes-servicio > summary { cursor: pointer; font-weight: 700; min-height: 44px; padding: var(--space-2) 0; box-sizing: border-box; }
+.ajustes-apagado { font-weight: 400; color: var(--ink-soft); }
+.ajustes-servicio:has([name$="_enabled"]:checked) .ajustes-apagado { display: none; }
 .ajustes-donde { font-weight: 400; color: var(--ink-soft); }
 .ajustes-hint {
   color: var(--ink-faint); font-size: var(--text-secundario); line-height: 1.4;
