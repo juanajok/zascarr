@@ -2571,6 +2571,8 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
 .identificador-form form { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: end; }
 .identificador-form label { display: grid; gap: var(--space-1); font-weight: 600; }
 .identificador-form input { flex: 1 1 22rem; min-width: 0; }
+/* BL-UX26: en el móvil, el campo de Descubrir ocupa el ancho; con su tamaño natural usaba 211 de 351 px. */
+@media (max-width: 860px) { #q-descubrir { width: 100%; } }
 
 /* BL-R6 (#235): varias copias/variantes y otras ediciones en la ficha del número. */
 .otras-ediciones { margin-top: 10px; }
