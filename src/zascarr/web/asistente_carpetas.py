@@ -147,7 +147,7 @@ def _pista_de_carpeta(clave: str, tradiciones: list[str]) -> dict | None:
 
 
 async def _pagina(request: Request, db: AsyncSession, clave: str, *, manual_abierto: bool = False,
-                  consulta: str = "", archivo: str = "", buscar: bool = False) -> HTMLResponse:
+                  consulta: str = "", archivo: str = "", buscar: bool = False, titulo: str = "") -> HTMLResponse:
     contexto, id_ = _alcance(clave, archivo)
     apertura = None
     if contexto is not None:
@@ -170,7 +170,7 @@ async def _pagina(request: Request, db: AsyncSession, clave: str, *, manual_abie
         "apertura": apertura, "clave": clave, "archivo": id_ or "",
         "pista": _pista_de_carpeta(clave, apertura.tradiciones_de_la_carpeta),
         "manual_abierto": manual_abierto, "tradiciones": _tradiciones(),
-        "titulo": apertura.consulta_propuesta, "anio": "", "error": None, "tradicion_elegida": "",
+        "titulo": titulo or apertura.consulta_propuesta, "anio": "", "error": None, "tradicion_elegida": "",
         "consulta_escrita": consulta,
         # BL-UX3 R1: solo con alcance «un archivo», alguna fuente encendida y un título que proponer. La búsqueda la pide la
         # propia página al cargarse; abrir no consulta nada en el servidor.
@@ -251,7 +251,7 @@ async def manual(
     """El formulario a mano. **No consulta fuentes ni necesita sus claves**; solo lee el grupo para precargar el título."""
     if "hx-request" not in request.headers:
         # Un enlace directo (sin htmx): la página completa con el formulario ya abierto, no un fragmento suelto.
-        return await _pagina(request, db, clave, manual_abierto=True, archivo=archivo)
+        return await _pagina(request, db, clave, manual_abierto=True, archivo=archivo, titulo=titulo)
     contexto, id_ = _alcance(clave, archivo)
     if contexto is None:
         return _fragmento_error(request, MENSAJE_ARCHIVO_NO_PENDIENTE)

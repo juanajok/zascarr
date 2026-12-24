@@ -88,6 +88,7 @@ pendientes sin serie en la biblioteca. No es una serie incompleta; esa «tiene n
 
 - **El título puede estar mal leído.** Un mismo título escrito de dos formas sale en dos filas. No se unen solas.
 - **Carpeta mezclada y serie con otro nombre en la fuente:** el botón de la fase 1 no se ofrece y hay que marcar a mano. Es lo que quedaría para la fase 3.
+- **Alias aprendidos:** `find_series` no mira los nombres que ZascArr aprendió de una asignación a mano. Un título así puede salir como que falta; no se vincula nada.
 - **Anuales y especiales** se agrupan por su título, sin trato propio.
 
 ## 7. Pruebas

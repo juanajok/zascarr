@@ -24,7 +24,13 @@ from fastapi import Request
 ESTADOS_DE_CARPETA = ("", "todas", "sin_serie", "serie_sugerida", "mixto")
 
 #: Orden del contexto en las URLs del asistente (spec §6.1).
-_ORDEN = ("nombre", "estado", "por_confirmar", "en_conflicto", "serie", "limite", "desplazamiento")
+_ORDEN = ("nombre", "estado", "por_confirmar", "en_conflicto", "serie", "limite", "desplazamiento",
+          "origen")
+
+#: BL-INT12, fase 2: único `origen` admitido. Es una marca, nunca una dirección de retorno.
+ORIGEN_FALTAN = "faltan"
+RUTA_CARPETAS = "/ui/pendientes/carpetas"
+RUTA_FALTAN = "/ui/pendientes/series-que-faltan"
 
 LIMITE_POR_DEFECTO = "50"
 
@@ -62,6 +68,8 @@ class ContextoCarpetas:
     serie: str = ""
     limite: str = ""
     desplazamiento: str = ""
+    #: De qué lista viene: vacío es «Pendientes por carpeta».
+    origen: str = ""
 
     @classmethod
     def desde(cls, request: Request) -> ContextoCarpetas:
@@ -87,6 +95,7 @@ class ContextoCarpetas:
             serie=serie,
             limite=_numero(consulta.get("limite"), por_defecto=LIMITE_POR_DEFECTO),
             desplazamiento=_numero(consulta.get("desplazamiento"), por_defecto="0"),
+            origen=ORIGEN_FALTAN if consulta.get("origen") == ORIGEN_FALTAN else "",
         )
 
     @property
@@ -111,6 +120,21 @@ class ContextoCarpetas:
     def con(self, **cambios: str) -> ContextoCarpetas:
         """Copia con algún valor cambiado (p. ej. la serie al preparar su vinculación)."""
         return replace(self, **cambios)
+
+    @property
+    def desde_faltan(self) -> bool:
+        return self.origen == ORIGEN_FALTAN
+
+    @property
+    def nombre_de_la_lista(self) -> str:
+        return "Series que faltan" if self.desde_faltan else "Pendientes por carpeta"
+
+    def url_de_la_lista(self, base: str = RUTA_CARPETAS) -> str:
+        """La lista a la que se vuelve. `base` es la de carpetas, que puede traer su serie."""
+        if not self.desde_faltan:
+            return self.url(base)
+        pagina = f"?desplazamiento={self.desplazamiento}" if self.desplazamiento else ""
+        return RUTA_FALTAN + pagina
 
     def url(self, base: str) -> str:
         """Pega el contexto a una URL que ya puede traer query (`?` o `&`, según el caso)."""

@@ -7,7 +7,7 @@ from __future__ import annotations
 import html
 import os
 import re
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 from uuid import uuid4
 
 import pytest
@@ -20,7 +20,6 @@ from tests.test_asistente_vinculacion_pg import (  # fixtures y ayudas compartid
     archivos,
     cliente,
     entorno,
-    enviar,
     estado_de_la_base,
     serie_de_prueba,
     url_bd,
@@ -260,10 +259,18 @@ async def test_volver_lleva_a_la_lista_en_todo_el_recorrido(entorno, monkeypatch
         t = await pedir(url, **comun, **extra)
         assert vuelta in t and "Volver a «Series que faltan»" in t, url
         assert "Volver a «Pendientes por carpeta»" not in t and f'href="{CARPETAS}"' not in t, url
-    # Y tras vincular, con el contexto en la query del POST, como lo manda el formulario.
-    p = await pulsar(Pagina(await pedir(RUTA, series_id=str(serie), preparar="1", **comun), "Comics/Zorvak"))
-    accion = html.unescape(re.search(r'hx-post="([^"]+/revisar[^"]*)"', p.t if "origen" in p.t else await pedir(RUTA, series_id=str(serie), **comun)).group(1))
-    assert q(accion)["origen"] == "faltan"
+    # Y hasta el resultado de vincular, enviando los formularios como el navegador: a la dirección que traen.
+    t = await pedir(RUTA, series_id=str(serie), preparar="1", **comun)
+    async with cliente() as c:
+        for ruta, extra in (("revisar", [("vista", "editor"), ("accion", "marcar_titulo")]), ("confirmar", [])):
+            p = Pagina(t, "Comics/Zorvak")
+            campos = p.formulario() + extra if ruta == "revisar" else [("token", html.unescape(p.token))]
+            accion = html.unescape(re.search(rf'action="({RUTA}/{ruta}[^"]*)"', t).group(1))
+            r = await c.post(accion, content=urlencode(campos), headers={
+                "Content-Type": "application/x-www-form-urlencoded", "HX-Request": "true"})
+            assert r.status_code == 200, r.text
+            t = r.text
+    assert "vinculacion-resultado" in t and vuelta in t and "Volver a las carpetas" not in t
 
 
 @pytest.mark.parametrize("origen", ["", "otro", "https://malo.example", "FALTAN", "/ui/"])
