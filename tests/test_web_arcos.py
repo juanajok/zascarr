@@ -330,15 +330,33 @@ def test_pedir_saga_muestra_boton_y_redirige_con_recuento():
             r = c.get(f"/ui/arcos/{aid}")
         assert "Pedir los números que faltan" in r.text
         assert "al wishlist" not in r.text.lower()
-        with patch("zascarr.web.arcos.pedir_arco", AsyncMock(
-                return_value=ResultadoPedidoArco(True, anadidos=1, ya_pedidos=0,
-                                                 en_biblioteca=1, total=2))):
+        with patch("zascarr.services.legal.is_acknowledged", AsyncMock(return_value=True)), \
+                patch("zascarr.web.arcos.pedir_arco", AsyncMock(
+                    return_value=ResultadoPedidoArco(True, anadidos=1, ya_pedidos=0,
+                                                     en_biblioteca=1, total=2))):
             r = c.post(f"/ui/arcos/{aid}/pedir", follow_redirects=False)
         assert r.status_code == 303
         assert "guardado=pedido" in r.headers["location"]
         assert "anadidos=1" in r.headers["location"]
     finally:
         _cerrar()
+
+
+def test_pedir_saga_sin_aviso_legal_no_pide_nada():
+    """BL-SAGA1 §8 (L-1): sin aceptar, al aviso y de vuelta a la saga; no se crea ningún deseo."""
+    aid = str(uuid4())
+    pedir = AsyncMock()
+    c = _cliente()
+    try:
+        with patch("zascarr.services.legal.is_acknowledged", AsyncMock(return_value=False)), \
+                patch("zascarr.web.arcos.pedir_arco", pedir):
+            r = c.post(f"/ui/arcos/{aid}/pedir", follow_redirects=False, headers={
+                "Accept": "text/html", "Referer": str(c.base_url.join(f"/ui/arcos/{aid}"))})
+    finally:
+        _cerrar()
+    assert r.status_code == 303
+    assert r.headers["location"] == f"/ui/legal?volver=%2Fui%2Farcos%2F{aid}"
+    pedir.assert_not_awaited()
 
 
 def test_pedir_saga_sin_nuevos_muestra_aviso_neutro():

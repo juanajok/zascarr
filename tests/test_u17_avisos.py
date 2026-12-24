@@ -204,6 +204,8 @@ class TestLaAceptacionProtegeLoMismo:
              "/ui/series/{series_id}/numero/{issue_id}/mejorar/descargar"),
             ("mejoras", "POST", "/ui/mejoras/escanear"),
             ("mejoras", "POST", "/ui/mejoras/{propuesta_id}/descargar"),
+            # Decisión del PO de 2026-12-24 (BL-SAGA1 §8): pedir una saga añade a Deseados.
+            ("arcos", "POST", "/ui/arcos/{arco_id}/pedir"),
         }
 
     def test_ni_el_asistente_ni_el_texto_legal_estan_protegidos(self):

@@ -347,6 +347,7 @@ class TestVolverLegal:
         "/ui/descubrir/identificador?identificador=urn%3Aisbn%3A9788467900000",
         "/ui/mejoras",
         "/ui/mejoras?pagina=2",
+        f"/ui/arcos/{_ARCHIVO}",
         f"/ui/series/{_SERIE}",
         f"/ui/series/{_SERIE}?volver={_CONTEXTO_BIBLIOTECA}",
         f"/ui/series/{_SERIE}/numero/{_NUMERO}",
@@ -391,6 +392,9 @@ class TestVolverLegal:
         "/ui/wishlist?q=a&q=b",
         "/ui/wishlist?foo=bar",
         "/ui/mejoras?foo=bar",
+        "/ui/arcos",
+        f"/ui/arcos/{_ARCHIVO}?guardado=pedido",
+        f"/ui/arcos/{_ARCHIVO}/pedir",
         "/ui/mejoras?guardado=escaneado",
         "/ui/mejoras?pagina=0",
         "/ui/mejoras?pagina=abc",
@@ -469,6 +473,7 @@ class TestEtiquetasDeRetorno:
         (f"/ui/series/{_SERIE}", "a la serie"),
         (f"/ui/series/{_SERIE}/numero/{_NUMERO}", "al número"),
         (f"/ui/leer/{_ARCHIVO}", "al lector"),
+        (f"/ui/arcos/{_ARCHIVO}", "a la saga"),
     ])
     def test_rama_aceptada_nombra_el_destino(self, destino, etiqueta):
         ack = LegalAcknowledgment(legal_version=current_legal_version(),

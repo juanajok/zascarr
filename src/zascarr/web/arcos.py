@@ -31,6 +31,7 @@ from zascarr.services.arcos_fuentes import (
 )
 from zascarr.services.comicbook_herald import ComicBookHeraldClient
 from zascarr.services.fandom import FandomClient, FandomMaxLagError, FandomPayloadError
+from zascarr.services.legal import require_legal_acknowledgment
 from zascarr.services.reading_orders import (
     ContinuityGuideExtractor,
     ReadingOrdersExtractor,
@@ -470,7 +471,7 @@ async def arco(arco_id: UUID, request: Request, guardado: str = Query(default=""
     })
 
 
-@router.post("/{arco_id}/pedir")
+@router.post("/{arco_id}/pedir", dependencies=[Depends(require_legal_acknowledgment)])
 async def pedir_arco_completo(arco_id: UUID,
                               db: AsyncSession = Depends(get_db)) -> Response:
     """BL-D7: pide al wishlist los números de la saga que aún falten."""
