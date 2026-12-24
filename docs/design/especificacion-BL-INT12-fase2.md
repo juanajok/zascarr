@@ -111,6 +111,7 @@ pendientes sin serie en la biblioteca. No es una serie incompleta; esa «tiene n
 | P14 | `test_fallo_de_lectura_sin_recuentos` | R12 |
 | P15 | `test_vacios` | §5 |
 | P16 | `test_el_asistente_recibe_el_titulo_de_la_fila` | R8, R13 |
+| P16b | `test_titulo_enorme_no_rompe_el_enlace` | R8: la búsqueda admite 200 caracteres |
 | P17 | `test_volver_lleva_a_la_lista_en_todo_el_recorrido` | R14 |
 | P18 | `test_origen_no_valido_se_ignora` | R14 |
 | P19 | `test_sin_origen_el_asistente_no_cambia` | R15 |
@@ -120,7 +121,7 @@ pendientes sin serie en la biblioteca. No es una serie incompleta; esa «tiene n
 
 ## 8. Cuándo está hecho
 
-1. Las 22 pruebas en verde, tras acreditar el rojo, y `ruff` y las suites afectadas también.
+1. Las 23 pruebas en verde, tras acreditar el rojo, y `ruff` y las suites afectadas también.
 2. Recorrido en el navegador con datos sintéticos: teclado, 320 px y sin errores de consola.
 3. PR en borrador con el CI en verde. Si un mismo fallo resiste 5 intentos, se para y se explica. No se cambia una prueba ni esta especificación para llegar al verde.
 

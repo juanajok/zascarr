@@ -11,8 +11,8 @@
 {{ ui.estado_vacio("Nada pendiente", "No hay archivos por revisar.") }}
 {% else %}
 {% macro donde(clave) -%}{% if clave == "." %}la carpeta principal de tu biblioteca{% else %}«{{ clave }}»{% endif %}{%- endmacro %}
-{% macro elegir(t, c, texto) -%}
-<a class="btn ghost sm" href="/ui/pendientes/carpetas/asistente?clave={{ c.clave | urlencode }}&amp;consulta={{ t.titulo[:200] | urlencode }}{{ sufijo }}">{{ texto }} <span class="sr">de «{{ t.titulo }}» en {{ donde(c.clave) }}</span></a>
+{% macro elegir(t, c, texto, principal=true) -%}
+<a class="btn{% if not principal %} ghost{% endif %} sm" href="/ui/pendientes/carpetas/asistente?clave={{ c.clave | urlencode }}&amp;consulta={{ t.titulo[:200] | urlencode }}{{ sufijo }}">{{ texto }} <span class="sr">de «{{ t.titulo }}» en {{ donde(c.clave) }}</span></a>
 {%- endmacro %}
 {% macro carpeta(t, c) -%}
 <li>
@@ -21,8 +21,8 @@
   <p class="carpeta-accion">
     {% if t.estado == "ya_la_tienes" and t.series | length == 1 %}
     {% set s = t.series[0] %}
-    <a class="btn ghost sm" href="/ui/pendientes/carpetas/asistente/vinculacion?clave={{ c.clave | urlencode }}&amp;series_id={{ s.series_id }}&amp;preparar=1{{ sufijo }}">Preparar los archivos para «{{ s.title }}»{% if s.start_year %} ({{ s.start_year }}){% endif %} <span class="sr">en {{ donde(c.clave) }}</span></a>
-    {{ elegir(t, c, "Es otra serie") }}
+    <a class="btn sm" href="/ui/pendientes/carpetas/asistente/vinculacion?clave={{ c.clave | urlencode }}&amp;series_id={{ s.series_id }}&amp;preparar=1{{ sufijo }}">Preparar los archivos para «{{ s.title }}»{% if s.start_year %} ({{ s.start_year }}){% endif %} <span class="sr">en {{ donde(c.clave) }}</span></a>
+    {{ elegir(t, c, "Es otra serie", principal=false) }}
     {% else %}
     {{ elegir(t, c, "Elegir la serie") }}
     {% endif %}
