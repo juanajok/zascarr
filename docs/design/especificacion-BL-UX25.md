@@ -49,7 +49,10 @@ El PO eligió A1; el resto de la especificación la desarrolla.
   `display: none`, como ya se hace con las entradas repetidas del menú.
 - **R5.** Sin autenticación activa no aparece en ningún sitio.
 - **R6.** Funciona sin JavaScript: «Más» es un `<details>` nativo.
-- **R7.** En pantallas bajas el panel se recorre por dentro, como hoy, y al llegar con el teclado el botón queda visible.
+- **R7.** En pantallas bajas el panel se recorre por dentro, como hoy, y al llegar con el teclado el botón queda visible,
+  con su anillo de foco entero.
+- **R8.** Las entradas del panel no se encogen por debajo de su texto. Hallado al verificar: a 320 × 568, «Colecciones» y
+  «Listas» ya se montaban con la entrada siguiente (59 px de alto para 70 de texto), y una fila más lo empeora (48 px).
 
 **Textos visibles:** ninguno nuevo. **Datos, rutas, ajustes, migraciones, consultas y JavaScript:** ninguno.
 
@@ -57,7 +60,8 @@ El PO eligió A1; el resto de la especificación la desarrolla.
 
 ## Alcance
 
-`base.html`, la macro `menu` de `_componentes.html` y `web.css`. Sin `font-size` nuevos. Fuera: rediseñar el panel «Más»,
+`base.html`, `_componentes.html` (la macro `menu` y una nueva, `cerrar_sesion`, para no repetir el formulario), su registro en
+`componentes.py` y `web.css`. Sin `font-size` nuevos. Fuera: rediseñar el panel «Más»,
 el selector de tema y el «Cerrar sesión» de todos los aparatos.
 
 ## Pruebas
@@ -70,7 +74,8 @@ el selector de tema y el «Cerrar sesión» de todos los aparatos.
 | R4 | `test_hay_dos_formularios_y_solo_uno_por_ancho` |
 | R5 | `test_sin_autenticacion_no_hay_cerrar_sesion` |
 | R6 | `test_cerrar_sesion_no_depende_de_javascript` (formulario sin atributos `hx-*` ni `on*`) |
-| R7 | Navegador, 320 × 568: el panel se recorre y el botón enfocado se ve |
+| R7 | `test_el_anillo_de_foco_de_cerrar_sesion_va_por_dentro` y navegador, 320 × 568 |
+| R8 | `test_las_entradas_de_mas_no_se_encogen` y navegador, 320 × 568 |
 
 Además, en el navegador a 320, 375, 390, 412, 860, 861 y 1280 px, en claro y oscuro: alto de la cabecera, un solo botón
 visible, sin desbordes y cierre de sesión real desde «Más». Siguen pasando las pruebas de navegación existentes.
