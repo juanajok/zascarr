@@ -1,6 +1,7 @@
 # BL-INT12, fase 2 — Lista de series que faltan
 
-> **Estado:** **aprobada por el PO el 2026-12-24**, con D-1 a D-4 según las recomendaciones. La fusión necesita su orden expresa.
+> **Estado:** **aprobada por el PO el 2026-12-24**, con D-1 a D-4 según las recomendaciones. Fusionada (PR #1610),
+> desplegada en la Pi y **aceptada por el PO** ese día tras probarla allí. La lista se calcula en 0,57 s (mediana de 5, sin contar el pintado de la página).
 > **Antes:** [benchmark](benchmark-BL-INT12-altas-por-carpeta.md) (orden de fases, D-2) y [fase 1](especificacion-BL-INT12.md), ya en `main`.
 > Contrastada con `bfcf79be`. Los nombres son inventados.
 
