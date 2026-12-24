@@ -6,9 +6,11 @@ entran en los carruseles.
 """
 from __future__ import annotations
 
+import hashlib
 import re
+from collections import deque
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING
 
 import sqlalchemy as sa
@@ -19,15 +21,18 @@ from zascarr.core.importer_triage import natural_key
 from zascarr.models import (
     Creator,
     File,
+    FileFormat,
     Issue,
     IssueCreator,
     ReadingProgress,
     ReadingStatus,
     Series,
+    SeriesKind,
     SeriesRecentView,
     series_genres,
 )
 from zascarr.services.lector import terminado_para_seguir
+from zascarr.services.primeros_pasos import hace_cuanto
 
 _NUMERO_SECUENCIAL = re.compile(r"^\d+(?:[.,]\d+)?$")
 
@@ -48,6 +53,8 @@ class ContinuarLeyendo:
     #: BL-UX4: adónde lleva «Continuar leyendo» (`services.lector.anotar_destinos`); `None` si no
     #: se pudo calcular, y entonces la plantilla enlaza como antes.
     destino: DestinoDeNumero | None = None
+    #: Última lectura de la serie (BL-BIB7).
+    actividad: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -142,7 +149,8 @@ async def continuar_leyendo(db: AsyncSession, limite: int = 6) -> list[Continuar
             continue
         resultado.append(ContinuarLeyendo(
             serie_id, elegido.title, str(elegido.id), elegido.issue_number or "",
-            elegido.issue_title, int(elegido.current_page or 0), elegido.page_count))
+            elegido.issue_title, int(elegido.current_page or 0), elegido.page_count,
+            actividad=actividad[serie_id]))
         if len(resultado) >= limite:
             break
     return resultado
@@ -279,25 +287,89 @@ async def autores_destacados(db: AsyncSession, limite: int = 6) -> list[AutorDes
     return [AutorDestacado(str(cid), nombre, int(total)) for cid, nombre, total in filas]
 
 
-async def redescubre(db: AsyncSession, limite: int = 4, offset: int = 0) -> list[Sugerencia]:
-    """Heurística local determinista: series sin actividad, por título.
+#: BL-BIB7: tarjetas por página, espera para «Retomar» y lecturas que ya enseña «Continuar leyendo».
+SUGERENCIAS_POR_PAGINA = 4
+DIAS_PARA_RETOMAR = 30
+LIMITE_CONTINUAR = 6
+#: Series empezadas que se miran como mucho para «Retomar» (en la Pi hay 37).
+MAX_EMPEZADAS = 60
 
-    `offset` rota la lista sin escribir nada; el mismo offset da el mismo
-    resultado (no hay aleatoriedad).
+
+@dataclass(frozen=True)
+class Redescubrir:
+    lista: list[Sugerencia]
+    total: int
+
+
+def repartir(retomar: list[Sugerencia], sueltos: list[Sugerencia], enteras: list[Sugerencia],
+             dia: date) -> list[Sugerencia]:
+    """Lista completa del día: 1 por retomar, 1 tebeo suelto y 2 desde el principio, y vuelta.
+
+    El orden de cada grupo sale de una huella de la fecha y la serie: cambia cada día, no al
+    recargar, y no hay que guardar qué se ha enseñado. Un grupo agotado cede su hueco.
     """
-    con_archivos = select(File.issue_id).where(File.is_missing.is_(False))
-    sin_actividad = ~Issue.series_id.in_(select(Issue.series_id).join(
-        ReadingProgress, ReadingProgress.issue_id == Issue.id).where(
-            ReadingProgress.status.in_([ReadingStatus.READING, ReadingStatus.COMPLETED])))
+    def huella(x: Sugerencia) -> str:
+        return hashlib.sha256(f"{dia.isoformat()}:{x.series_id}".encode()).hexdigest()
+
+    colas = [deque(sorted(grupo, key=huella)) for grupo in (retomar, sueltos, enteras)]
+    lista: list[Sugerencia] = []
+    while any(colas):
+        pagina = [colas[i].popleft() for i in (0, 1, 2, 2) if colas[i]]
+        for cola in (colas[2], colas[1], colas[0]):
+            while cola and len(pagina) < SUGERENCIAS_POR_PAGINA:
+                pagina.append(cola.popleft())
+        lista += pagina
+    return lista
+
+
+async def redescubre(db: AsyncSession, *, offset: int = 0, dia: date | None = None,
+                     ahora: datetime | None = None,
+                     empezadas: list[ContinuarLeyendo] | None = None) -> Redescubrir:
+    """Series que ya tienes, con un motivo para leerlas (BL-BIB7). Solo lectura.
+
+    `empezadas` evita repetir la consulta de `continuar_leyendo` a quien ya la ha hecho con
+    `MAX_EMPEZADAS`. `offset` da la vuelta al llegar al final.
+    """
+    ahora = ahora or datetime.now(UTC)
+    if empezadas is None:
+        empezadas = await continuar_leyendo(db, MAX_EMPEZADAS)
+    limite = ahora - timedelta(days=DIAS_PARA_RETOMAR)
+    retomar = [Sugerencia(x.series_id, x.series_title,
+                          f"La dejaste {hace_cuanto(x.actividad, ahora)}")
+               for x in empezadas[LIMITE_CONTINUAR:]
+               if x.actividad is not None and x.actividad <= limite]
+
+    sin_numero = func.coalesce(func.trim(Issue.issue_number), "") == ""
     filas = (await db.execute(
-        select(Series.id, Series.title)
+        select(Series.id, Series.title, Series.favorite,
+               func.count(func.distinct(Issue.id)).label("numeros"))
         .join(Issue, Issue.series_id == Series.id)
-        .where(Issue.id.in_(con_archivos), sin_actividad)
-        .group_by(Series.id, Series.title)
-        .order_by(Series.title, Series.id)
-        .offset(max(0, offset)).limit(limite)
+        .join(File, File.issue_id == Issue.id)
+        .where(File.is_missing.is_(False),
+               File.file_format.in_([FileFormat.CBZ, FileFormat.CBR]),
+               Series.kind != SeriesKind.ANNUAL,
+               Series.id.not_in(
+                   select(Issue.series_id)
+                   .join(ReadingProgress, ReadingProgress.issue_id == Issue.id)
+                   .where(ReadingProgress.status.in_(
+                       [ReadingStatus.READING, ReadingStatus.COMPLETED]))))
+        .group_by(Series.id, Series.title, Series.favorite)
+        # Desde el principio: tienes el 0 o el 1, o ningún número va numerado.
+        .having(sa.or_(func.bool_or(func.trim(Issue.issue_number).op("~")("^0*[01]$")),
+                       func.bool_and(sin_numero)))
     )).all()
-    return [Sugerencia(str(sid), title, "Por empezar") for sid, title in filas]
+    sueltos: list[Sugerencia] = []
+    enteras: list[Sugerencia] = []
+    for sid, titulo, favorita, numeros in filas:
+        motivo = "Un solo tebeo" if numeros == 1 else f"Sin empezar · {numeros} números"
+        (sueltos if numeros == 1 else enteras).append(Sugerencia(
+            str(sid), titulo, f"Favorita · {motivo}" if favorita else motivo))
+
+    lista = repartir(retomar, sueltos, enteras, dia or ahora.astimezone().date())
+    total = len(lista)
+    if total <= SUGERENCIAS_POR_PAGINA:
+        return Redescubrir(lista, total)
+    return Redescubrir([lista[(offset + i) % total] for i in range(SUGERENCIAS_POR_PAGINA)], total)
 
 
 @dataclass(frozen=True)
@@ -318,54 +390,6 @@ async def tradiciones_con_conteo(db: AsyncSession) -> list[TradicionConConteo]:
     )).all()
     return [TradicionConConteo(str(t.value if hasattr(t, "value") else t), int(n))
             for t, n in filas]
-
-
-async def redescubre_completo(
-        db: AsyncSession, limite: int = 4, offset: int = 0) -> list[Sugerencia]:
-    """Sugerencias explicables en una sola CTE: favoritas, casi completas,
-    antiguas nunca abiertas y, como relleno, series por empezar."""
-    con_archivos = (select(
-        Issue.series_id, func.count(func.distinct(Issue.id)).label("con_archivo"))
-                    .join(File, File.issue_id == Issue.id)
-                    .where(File.is_missing.is_(False))
-                    .group_by(Issue.series_id).subquery())
-    actividad = (select(Issue.series_id).join(ReadingProgress, ReadingProgress.issue_id == Issue.id)
-                 .where(ReadingProgress.status.in_(
-                     [ReadingStatus.READING, ReadingStatus.COMPLETED])))
-    favoritas = (select(Series.id.label("series_id"), Series.title.label("title"),
-                        sa.literal("Favorita").label("motivo"))
-                 .join(con_archivos, con_archivos.c.series_id == Series.id)
-                 .where(Series.favorite.is_(True), ~Series.id.in_(actividad)))
-    casi = (select(Series.id, Series.title, sa.literal("Casi completa"))
-            .join(con_archivos, con_archivos.c.series_id == Series.id)
-            .where(Series.total_issues.is_not(None))
-            .where(con_archivos.c.con_archivo >= Series.total_issues - 2)
-            .where(con_archivos.c.con_archivo < Series.total_issues))
-    antiguas = (select(Series.id, Series.title, sa.literal("Antigua sin abrir"))
-                .join(con_archivos, con_archivos.c.series_id == Series.id)
-                .join(Issue, Issue.series_id == Series.id)
-                .join(File, File.issue_id == Issue.id)
-                .where(~Series.id.in_(actividad))
-                .group_by(Series.id, Series.title)
-                .having(func.min(File.imported_at) < func.now() - sa.text("interval '365 days'")))
-    por_empezar = (select(Series.id, Series.title, sa.literal("Por empezar"))
-                   .join(con_archivos, con_archivos.c.series_id == Series.id)
-                   .where(~Series.id.in_(actividad)))
-    consulta = favoritas.union_all(casi, antiguas, por_empezar).subquery()
-    # Una serie puede encajar en varias heurísticas: se queda una sola vez,
-    # con el primer motivo por orden estable.
-    numeradas = (select(consulta.c.series_id, consulta.c.title, consulta.c.motivo,
-                        func.row_number().over(
-                            partition_by=consulta.c.series_id,
-                            order_by=(consulta.c.motivo, consulta.c.title)).label("rn"))
-                 .subquery())
-    filas = (await db.execute(
-        select(numeradas.c.series_id, numeradas.c.title, numeradas.c.motivo)
-        .where(numeradas.c.rn == 1)
-        .order_by(numeradas.c.motivo, numeradas.c.title, numeradas.c.series_id)
-        .offset(max(0, offset)).limit(limite)
-    )).all()
-    return [Sugerencia(str(sid), title, str(motivo)) for sid, title, motivo in filas]
 
 
 async def mas_de_la_serie(db: AsyncSession, series_id, limite: int = 4) -> list[dict]:
