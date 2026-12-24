@@ -105,7 +105,7 @@ from zascarr.services.fandom import (
 )
 from zascarr.services.tebeosfera import TebeosferaClient
 from zascarr.utils.cortesia import CortesiaEnEspera, FuenteApagada
-from zascarr.utils.peticiones import ErrorDePeticion
+from zascarr.utils.peticiones import CuerpoDemasiadoGrande, ErrorDePeticion
 from zascarr.utils.texto_html import sinopsis_de_fuente, texto_de_wiki, texto_plano
 
 logger = structlog.get_logger()
@@ -618,6 +618,8 @@ class EnrichmentService:
         for serie in series:
             try:
                 ficha = await client.get_volume(int(serie.comic_vine_id))
+            except CuerpoDemasiadoGrande:
+                ficha = None        # se anota: si no, bloquearía el paso en cada ciclo
             except (CortesiaEnEspera, FuenteApagada, ErrorDePeticion, httpx.HTTPError,
                     RuntimeError, ValueError) as exc:
                 logger.warning("enricher.sinopsis_cv_cortada", error=type(exc).__name__)
