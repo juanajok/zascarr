@@ -1,7 +1,6 @@
 # Especificación BL-BIB7: redescubrir tu tebeoteca
 
-> **Estado:** pendiente de aprobación del PO (D-1 a D-5). El 2026-12-24 el PO aceptó las recomendaciones y pidió seguir de forma autónoma: se
-> programa con lo recomendado, **sin fusionar**; las decisiones siguen siendo suyas.
+> **Estado: APROBADA por el PO el 2026-12-24** (D-1 a D-5, con la recomendación).
 > **Referencia:** `main` en `bfcf79be`. Revisa el bloque «Redescubre tu estantería» de #1101. Sin IA, sin red, sin migración y sin JavaScript.
 
 ## 1. Historia
@@ -88,7 +87,7 @@ Todo sale de la base de datos propia, al abrir la página. Sin red, sin IA, sin 
 - Parecidos por autor, género o puntuación: faltan datos (§2).
 - Llevarlo al Inicio (D-5) y cualquier uso de IA.
 
-## 7. Decisiones del PO
+## 7. Decisiones del PO (aprobadas con la recomendación)
 
 - **D-1.** Quitar «Casi completa» de este bloque. *Recomendación: sí*; los números que faltan ya están en la ficha y en el Inicio.
 - **D-2.** Dejar fuera los anuales (20 sin empezar). *Recomendación: sí*; acompañan a su serie.
