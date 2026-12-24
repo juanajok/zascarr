@@ -22,7 +22,8 @@ def _serie(**kw):
 
 
 def _bd(*series):
-    resultado = SimpleNamespace(scalars=lambda: SimpleNamespace(all=lambda: list(series)))
+    resultado = SimpleNamespace(scalars=lambda: SimpleNamespace(all=lambda: list(series)),
+                                all=lambda: [])
     return SimpleNamespace(execute=AsyncMock(return_value=resultado), flush=AsyncMock())
 
 
