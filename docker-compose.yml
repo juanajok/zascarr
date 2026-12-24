@@ -110,6 +110,9 @@ services:
         ZASCARR_BUILD_SHA: ${ZASCARR_BUILD_SHA:-}
     container_name: zascarr-orquestador
     restart: unless-stopped
+    # BL-LEC11-D2: uvicorn corta las peticiones a los 5 s de pedirle parar (`CMD` del Dockerfile); el resto es para el
+    # cierre de la app. Docker solo la mata si no ha terminado al cumplirse este plazo.
+    stop_grace_period: 20s
     logging: *logging
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -224,7 +227,7 @@ services:
     # #418 (ADR 0015): esta app abre con `unar` archivos de terceros que llegan por P2P. Sin
     # `no-new-privileges` ningún proceso del contenedor puede ganar privilegios (setuid); el tope de
     # procesos (`deploy.resources.limits.pids`, abajo) acota una bifurcación descontrolada. El arranque
-    # como root + `runuser` no los necesita.
+    # como root + `setpriv` no los necesita.
     security_opt:
       - no-new-privileges:true
     depends_on:
