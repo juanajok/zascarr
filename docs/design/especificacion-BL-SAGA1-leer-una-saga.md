@@ -247,6 +247,23 @@ Además, comprobación en navegador del recorrido A #1 → final a 360 px y en e
 
 - **La serie sigue fiándose de una marca de tomo obsoleta** (D-2): hasta corregirlo, serie y saga pueden discrepar si el tomo desapareció. Es un
   arreglo aparte, porque afecta a los huecos y a las búsquedas automáticas.
-- **`POST /ui/arcos/{id}/pedir` no exige la aceptación legal**, a diferencia de las demás rutas que añaden a Deseados a mano. Esta historia no lo
-  cambia: hay que revisarlo aparte y decidir si es intencionado.
+- ~~`POST /ui/arcos/{id}/pedir` no exige la aceptación legal~~: el PO decidió el 2026-12-24 que la exija (§8).
 - **Las listas de lectura no reconocen tomos.** Podrán reutilizar `lecturas_por_numero` en otra historia.
+
+## 8. Enmienda: pedir una saga exige el aviso legal (2026-12-24)
+
+**Decisión del PO:** «Pedir los números que faltan» exige haber aceptado el aviso legal, como las demás rutas que añaden a Deseados a mano.
+
+- `POST /ui/arcos/{id}/pedir` lleva `require_legal_acknowledgment`. Sin aceptar, el formulario responde 303 a `/ui/legal`, **no crea ningún deseo** y no
+  consulta la saga. Con el aviso aceptado no cambia nada.
+- La ficha de la saga entra en la lista cerrada de destinos de vuelta (`services/legal.py`), sin parámetros: al aceptar se vuelve a ella, con el aviso de
+  siempre («Tu acción no se ha ejecutado; vuelve a pulsarla»). El enlace dice «a la saga».
+- Con una bandera de un solo uso en la URL (`?guardado=…`) se vuelve a la biblioteca, igual que en Mejoras.
+- Ver la saga, leerla, editarla y ordenarla **no** piden el aviso. `LEGAL.md` no cambia, así que nadie tiene que volver a aceptarlo.
+
+| L | Dado / cuando | Entonces | Prueba |
+|---|---|---|---|
+| L-1 | Pedir sin aceptar | 303 al aviso, con vuelta a la saga; no se llama a `pedir_arco` | `test_pedir_saga_sin_aviso_legal_no_pide_nada` |
+| L-2 | Pedir con el aviso aceptado | Como antes | `test_pedir_saga_muestra_boton_y_redirige_con_recuento` |
+| L-3 | Vuelta a la ficha de la saga | Permitida sin parámetros; con otros, no; etiqueta «a la saga» | `tests/test_legal.py` |
+| L-4 | Inventario de acciones protegidas | Incluye esta ruta | `test_las_acciones_de_riesgo_protegidas_son_las_de_siempre` |
