@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.config import get_settings
 from zascarr.core.matcher import normalize_title
+from zascarr.core.numero_para_revisar import numero_para_revisar
 from zascarr.database import get_db
 from zascarr.models import EDITION_KIND_A_FORMAT, File, IssueFormat, Series
 from zascarr.services import registro_biblioteca
@@ -79,7 +80,8 @@ def _detected_label(filename: str) -> str:
     parsed = parse_comic_filename(filename)
     if not parsed.series:
         return "Sin detectar"
-    return f"{parsed.series} #{parsed.issue_number}" if parsed.issue_number else parsed.series
+    numero = numero_para_revisar(filename, parsed).numero
+    return f"{parsed.series} #{numero}" if numero else parsed.series
 
 
 def _suggestion(file: File, por_carpeta: SugerenciaCarpeta | None = None) -> dict | None:
@@ -89,7 +91,7 @@ def _suggestion(file: File, por_carpeta: SugerenciaCarpeta | None = None) -> dic
     número de issue se prefilla del propio nombre de archivo cuando el
     parser lo detectó; si no, el coleccionista lo escribe a mano igual
     que en una búsqueda manual."""
-    parsed = parse_comic_filename(file.file_name)
+    numero = numero_para_revisar(file.file_name, parse_comic_filename(file.file_name)).numero or ""
     if por_carpeta is not None:
         # BL-PARSE3 R3: la carpeta manda sobre el candidato del matcher, con su motivo.
         return {
@@ -98,7 +100,7 @@ def _suggestion(file: File, por_carpeta: SugerenciaCarpeta | None = None) -> dic
             "start_year": por_carpeta.start_year,
             "score_pct": None,
             "por_carpeta": por_carpeta.hermanos,
-            "issue_number": parsed.issue_number or "",
+            "issue_number": numero,
         }
     candidatos = (file.metadata_ or {}).get("candidates") or []
     if not candidatos:
@@ -109,7 +111,7 @@ def _suggestion(file: File, por_carpeta: SugerenciaCarpeta | None = None) -> dic
         "title": mejor["title"],
         "start_year": mejor.get("start_year"),
         "score_pct": round(mejor["score"] * 100),
-        "issue_number": parsed.issue_number or "",
+        "issue_number": numero,
     }
 
 
@@ -156,6 +158,9 @@ def _card(f: File, por_carpeta: SugerenciaCarpeta | None = None) -> dict:
         "propuesta": "organizar" if fiable else "buscar",
         "file": f,
         "detected": _detected_label(f.file_name),
+        # BL-INT7b-4: el número no sale de la lectura de siempre; la tarjeta pide comprobarlo.
+        "numero_recuperado": numero_para_revisar(
+            f.file_name, parse_comic_filename(f.file_name)).recuperado,
         "formato": ((f.file_format.value.upper()
                      if getattr(f, "file_format", None) is not None else
                      Path(f.file_name).suffix.lstrip(".").upper()) or "?"),

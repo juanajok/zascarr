@@ -59,7 +59,7 @@ from zascarr.services.tomo_sin_numero import (
     vincular_sin_numero,
 )
 from zascarr.services.tradicion_clara import tradicion_clara
-from zascarr.services.vinculacion_previa import numero_acreditado_de_un_archivo
+from zascarr.services.vinculacion_previa import estado_del_numero_de_un_archivo
 from zascarr.web.descubrir_texto import detalles_visibles
 from zascarr.web.discovery import preparar_vista_previa
 from zascarr.web.library import _TRADICION_LABEL
@@ -416,12 +416,14 @@ async def alta_resultado(
     pendientes = None if grupo is None else len(grupo[1])
     # BL-ALTA1 (R5): con alcance «un archivo», lo que sigue depende de si su número está acreditado. «Usar esta serie»
     # (una serie que ya tienes) llega aquí sin alta: `hechos` solo dice que la serie existe.
-    acreditado = await numero_acreditado_de_un_archivo(db, id_) if id_ else None
+    estado = await estado_del_numero_de_un_archivo(db, id_) if id_ else None
+    acreditado = None if estado is None else estado == "acreditado"
     # BL-UX2: si el nombre no trae número, se ofrece decir qué es (obra entera o tomo suelto).
     opciones = (await opciones_sin_numero(db, id_, sid)
                 if acreditado is False and sid is not None else None)
     return _sin_cache(templates.TemplateResponse(request, "asistente_alta_resultado.html", {
-        "clave": clave, "archivo": id_ or "", "acreditado": acreditado, "opciones": opciones,
+        "clave": clave, "archivo": id_ or "", "acreditado": acreditado,
+        "por_comprobar": estado == "por_comprobar", "opciones": opciones,
         "series_id": series_id, "hechos": hechos, "pendientes": pendientes}))
 
 

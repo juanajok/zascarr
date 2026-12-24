@@ -57,6 +57,7 @@ from zascarr.services.tomo_sin_numero import (
 )
 from zascarr.services.vinculacion_previa import (
     VistaPreviaDeVinculacion,
+    estado_del_numero_de_un_archivo,
     numero_acreditado_de_un_archivo,
 )
 from zascarr.utils.cover import cached_image_response, fetch_and_cache_cover
@@ -416,6 +417,11 @@ MENSAJE_RESULTADO_DESCONOCIDO = (
     "seguro: si ya se creó verás la misma serie y no se duplica.")
 
 
+MENSAJE_NUMERO_POR_COMPROBAR = (
+    "Hay que comprobar el número de este archivo: repite la vista previa, crea la serie y revisa después el vínculo. "
+    "No se ha creado ni vinculado nada.")
+
+
 @router.post("/crear", response_class=HTMLResponse)
 async def crear(
     request: Request,
@@ -462,13 +468,14 @@ async def crear(
     # BL-ALTA1 (R5): con alcance «un archivo» (lo dice el token firmado, no el formulario), el siguiente paso depende de
     # si el número de ese archivo está acreditado.
     archivo_firmado = archivo_de_un_token(token, secreto)
-    acreditado = await numero_acreditado_de_un_archivo(db, archivo_firmado) if archivo_firmado else None
+    estado = await estado_del_numero_de_un_archivo(db, archivo_firmado) if archivo_firmado else None
+    acreditado = None if estado is None else estado == "acreditado"
     # BL-UX2: si el nombre no trae número, se ofrece decir qué es (obra entera o tomo suelto).
     opciones = (await opciones_sin_numero(db, archivo_firmado, UUID(str(resultado.serie.series_id)))
                 if acreditado is False else None)
     return templates.TemplateResponse(request, "_alta_resultado.html", {
         "r": resultado, "grupo": grupo, "archivo": archivo_firmado or "", "acreditado": acreditado,
-        "opciones": opciones})
+        "por_comprobar": estado == "por_comprobar", "opciones": opciones})
 
 
 @router.post("/crear-y-vincular", response_class=HTMLResponse)
@@ -489,6 +496,9 @@ async def crear_y_vincular(
     grupo, archivo = grupo_de_un_token(token, secreto), archivo_de_un_token(token, secreto)
     if not grupo or not archivo:
         return _error(request, "Esta acción solo vale para un archivo de «Por revisar»: repite la vista previa.")
+    # BL-INT7b-4 (E5): se comprueba ANTES de crear la serie; la página pudo abrirse antes, o la petición ser directa.
+    if await estado_del_numero_de_un_archivo(db, archivo) == "por_comprobar":
+        return _error(request, MENSAJE_NUMERO_POR_COMPROBAR)
     try:
         resultado = await servicio.confirmar(token)
     except ParecidasNuevasError:

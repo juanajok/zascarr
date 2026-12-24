@@ -19,6 +19,7 @@
     <div class="pending-cabecera">
       <div class="filename" role="heading" aria-level="2" title="{{ c.file.file_name }}">{{ c.file.file_name }}</div>
       <div class="detected">Detectado: {{ c.detected }}<span class="pending-sep"> · </span>{{ c.formato }}</div>
+      {% if c.numero_recuperado %}<div class="detected">Leído del nombre: compruébalo</div>{% endif %}
       {% if c.motivo %}<div class="detected motivo">{{ c.motivo }}</div>{% endif %}
     </div>
 
