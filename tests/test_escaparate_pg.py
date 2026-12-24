@@ -42,7 +42,7 @@ async def _serie_con_archivo(s, titulo, numero="1"):
 
 
 @pytest.mark.asyncio
-async def test_vistos_autores_y_redescubre_determinista(entorno):
+async def test_vistos_y_autores(entorno):
     async with entorno.banco.fabrica() as s:
         sid, iid = await _serie_con_archivo(s, "Visible")
         s.add(SeriesRecentView(series_id=sid, last_viewed_at=datetime(2024, 5, 1, tzinfo=UTC)))
@@ -54,14 +54,9 @@ async def test_vistos_autores_y_redescubre_determinista(entorno):
     async with entorno.banco.fabrica() as s:
         vistos = await actividad.vistos_recientemente(s)
         autores = await actividad.autores_destacados(s)
-        uno = await actividad.redescubre(s, 1, 0)
-        dos = await actividad.redescubre(s, 1, 0)
-        siguiente = await actividad.redescubre(s, 1, 4)
         escrituras = len(entorno.banco.sentencias)
     assert [v.series_title for v in vistos] == ["Visible"]
     assert autores[0].nombre == "Autora" and autores[0].total == 1
-    assert [x.series_id for x in uno] == [x.series_id for x in dos]
-    assert [x.series_id for x in uno] != [x.series_id for x in siguiente] or len(siguiente) == 1
     assert escrituras >= 4  # solo SELECT
 
 
@@ -79,11 +74,10 @@ async def test_pagina_escaparate_y_sugerencias_http(entorno):
 
 
 @pytest.mark.asyncio
-async def test_redescubre_completo_y_tradiciones_y_mas_de_la_serie(entorno):
+async def test_tradiciones_y_mas_de_la_serie(entorno):
     from zascarr.models import ComicTradition, Genre, series_genres
     from zascarr.services.actividad import (
         mas_de_la_serie,
-        redescubre_completo,
         tradiciones_con_conteo,
     )
 
@@ -105,15 +99,10 @@ async def test_redescubre_completo_y_tradiciones_y_mas_de_la_serie(entorno):
         s.add(IssueCreator(issue_id=iid2, creator_id=autor.id, role="writer"))
         await s.commit()
     async with entorno.banco.fabrica() as s:
-        sug = await redescubre_completo(s, 10, 0)
         trad = await tradiciones_con_conteo(s)
         mas = await mas_de_la_serie(s, sid)
-        vacio = await redescubre_completo(s, 10, 9999)
-    motivos = {x.motivo for x in sug}
-    assert "Favorita" in motivos or "Casi completa" in motivos or "Por empezar" in motivos
     assert any(t.tradition == "tebeo" and t.total == 1 for t in trad)
     assert any(x["series_id"] == str(sid2) for x in mas)
-    assert vacio == []
 
 
 @pytest.mark.asyncio
@@ -124,7 +113,7 @@ async def test_sugerencias_offset_vacio_y_solo_select(entorno):
     antes = len(entorno.banco.sentencias)
     async with cliente() as c:
         r = await c.get("/ui/biblioteca/sugerencias?offset=9999")
-    assert r.status_code == 200 and "No hay más sugerencias" in r.text
+    assert r.status_code == 200 and "Única" in r.text  # BL-BIB7: da la vuelta
     import re
     escrituras = [x for x in entorno.banco.sentencias[antes:]
                   if re.search(r"\b(INSERT|UPDATE|DELETE)\b", x, re.I)]
@@ -134,6 +123,10 @@ async def test_sugerencias_offset_vacio_y_solo_select(entorno):
 @pytest.mark.asyncio
 async def test_sugerencias_propaga_offset_siguiente(entorno):
     from tests.test_vinculacion_previa_pg import cliente
+    async with entorno.banco.fabrica() as s:
+        for n in range(5):
+            await _serie_con_archivo(s, f"Serie {n}")
+        await s.commit()
     async with cliente() as c:
         r0 = await c.get("/ui/biblioteca/sugerencias?offset=0")
         r4 = await c.get("/ui/biblioteca/sugerencias?offset=4")
@@ -145,7 +138,7 @@ async def test_redescubre_no_duplica_series(entorno):
     from uuid import uuid4
 
     from zascarr.models import File, FileFormat, Issue, Series
-    from zascarr.services.actividad import redescubre_completo
+    from zascarr.services.actividad import redescubre
     async with entorno.banco.fabrica() as s:
         sid = uuid4()
         s.add(Series(id=sid, title="Repetida", favorite=True, total_issues=2))
@@ -156,5 +149,5 @@ async def test_redescubre_no_duplica_series(entorno):
                    is_missing=False))
         await s.commit()
     async with entorno.banco.fabrica() as s:
-        sug = await redescubre_completo(s, 10, 0)
+        sug = (await redescubre(s)).lista
     assert [x.series_title for x in sug].count("Repetida") == 1

@@ -43,7 +43,7 @@ Una serie entra en un grupo como mucho. Solo cuentan los números con un CBZ o C
 
 | Grupo | Condición | Motivo que se lee |
 |---|---|---|
-| **Retomar** | Empezada, con algo por leer según `continuar_leyendo`, sin leer desde hace **30 días o más** y fuera de las 6 de «Continuar leyendo» | «La dejaste hace 5 semanas» |
+| **Retomar** | Empezada, con algo por leer según `continuar_leyendo`, sin leer desde hace **30 días o más** y fuera de las 6 de «Continuar leyendo» | «La dejaste hace 5 semanas» (`primeros_pasos.hace_cuanto`) |
 | **Un solo tebeo** | Sin empezar y con un único número, que es el 0, el 1 o no lleva número | «Un solo tebeo» |
 | **Desde el principio** | Sin empezar, con varios números, y tienes el 0 o el 1 (o ninguno lleva número) | «Sin empezar · 12 números» |
 
@@ -74,14 +74,13 @@ Todo sale de la base de datos propia, al abrir la página. Sin red, sin IA, sin 
 | P | Comprueba | Prueba |
 |---|---|---|
 | P-1 | Los tres grupos y sus motivos | `test_cada_grupo_con_su_motivo` |
-| P-2 | Fuera: anual, sin principio, sin archivo, PDF, leída hace poco y la de «Continuar leyendo» | `test_lo_que_no_se_propone` |
+| P-2 | Fuera: anual, sin principio, sin archivo, PDF, terminada, leída hace poco y la de «Continuar leyendo» | `test_lo_que_no_se_propone`, `test_lo_que_ya_esta_en_continuar_leyendo_no_se_repite` |
 | P-3 | «Casi completa» deja de ser un motivo | `test_casi_completa_no_es_un_motivo_para_leer` |
 | P-4 | Igual en el día, distinto al siguiente | `test_cambia_cada_dia_y_no_al_recargar` |
 | P-5 | Reparto 1-1-2 y relleno | `test_reparto_y_relleno` |
 | P-6 | Da la vuelta sin repetir antes de tiempo | `test_cambiar_sugerencias_da_la_vuelta` |
 | P-7 | Botón solo con más de cuatro; frase del bloque | `test_boton_solo_si_hay_mas` |
 | P-8 | Solo lectura | `test_sugerencias_offset_vacio_y_solo_select` (existente) |
-| P-9 | Texto del tiempo, con singular y plural | `test_texto_de_la_dejaste` |
 
 ## 6. Fuera de alcance
 
