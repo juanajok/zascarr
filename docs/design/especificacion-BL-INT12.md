@@ -1,6 +1,6 @@
 # BL-INT12, fase 1 — Marcar de una vez los archivos de un título
 
-> **Estado:** redactada el 2026-12-24 por delegación del PO («actúa de forma autónoma»). **Pendiente de su aprobación, que es condición para fusionar.**
+> **Estado:** aprobada por el PO el 2026-12-24. Se redactó por delegación y se implementó antes de esta aprobación. La fusión necesita su orden expresa.
 > **Benchmark:** [`benchmark-BL-INT12-altas-por-carpeta.md`](benchmark-BL-INT12-altas-por-carpeta.md). Los nombres son inventados.
 
 ## 1. Historia
