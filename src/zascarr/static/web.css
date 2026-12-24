@@ -1437,6 +1437,10 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
 .ajustes-indice ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); }
 .ajustes-indice a { display: inline-flex; align-items: center; min-height: 44px; }
 .ajustes-pagina :is(h2, fieldset)[id] { scroll-margin-top: var(--space-4); }
+/* BL-UX27: en el móvil la cabecera es fija (71 px) y tapaba el título al llegar por un enlace. */
+@media (max-width: 860px) {
+  .ajustes-pagina :is(h2, fieldset)[id] { scroll-margin-top: 5.5rem; }
+}
 .ajustes-pagina fieldset[id]:target { outline: var(--border-panel) solid var(--ink); outline-offset: 2px; }
 .ajustes-card { grid-column: span 6; }
 .ajustes-card--ancha { grid-column: span 8; }
