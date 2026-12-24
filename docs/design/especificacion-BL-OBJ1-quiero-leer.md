@@ -1,6 +1,6 @@
 # Especificación BL-OBJ1: «Quiero leer», objetivos de lectura
 
-> **Estado:** pendiente de aprobación del PO (D-1 a D-6). No hay código.
+> **Estado: APROBADA por el PO el 2026-12-24** (D-1 a D-6, con la recomendación).
 > **Referencia:** `main` en `0552d4b5`; datos de la Pi del 2026-12-24, en solo lectura.
 > Sin IA y sin acciones automáticas. El ADR 0031 deja fuera los «objetivos persistentes» de un sistema de agentes; esto es una lista que la persona
 > escribe y ZascArr solo muestra. Que ZascArr actúe por un objetivo exigiría otra decisión.
@@ -99,7 +99,7 @@ Además: Chrome a 320, 360 y 1 280 px en los dos temas y con teclado, y la cifra
 - Apuntar colecciones: la mayor tiene 963 números; sería una meta que no se mueve.
 - Fechas, rachas, estadísticas, avisos e IA.
 
-## 7. Decisiones del PO
+## 7. Decisiones del PO (aprobadas con la recomendación)
 - **D-1.** Hacer solo objetivos de **leer** y aparcar los de completar. *Recomendación: sí*, por §2.
 - **D-2.** Series y sagas, no colecciones. *Recomendación: sí.*
 - **D-3.** Cinco como máximo. *Recomendación: sí*; con más, vuelve a ser una lista larga.
