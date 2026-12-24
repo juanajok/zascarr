@@ -96,8 +96,9 @@ Todo sale de la base de datos propia, al abrir la página. Sin red, sin IA, sin 
 - **D-4.** La tarjeta lleva a la ficha, no al lector. *Recomendación: sí*; quien no recuerda la serie quiere verla antes.
 - **D-5.** Solo en el Escaparate por ahora. *Recomendación: sí*; el Inicio ya va cargado.
 
-## 8. Simulación previa
+## 8. Comprobado con el código (2026-12-24)
 
-Con los datos de la Pi y esta regla (solo lectura): en 60 días salen **124 series distintas**, frente a las 4 de hoy; la que más se repite, 9 veces, es
-de «Retomar», que solo tiene 11. La simulación contaba también los tomos sueltos sin su principio; el recuento final se repetirá con el código.
-La consulta tarda unos 40 ms y la de lecturas empezadas, unos 130 ms.
+Con el código de la rama y los datos de la Pi, en solo lectura y sin desplegar: **223 series** que proponer (11 por retomar, 50 de un solo tebeo y 162 desde
+el principio). En 60 días salen **135 distintas**, frente a las 4 de hoy; la que más se repite sale 9 veces y es de «Retomar», que solo tiene 11.
+Buscar las propuestas tarda unos 30 ms, y las lecturas empezadas, entre 40 y 140 ms (antes 22, al mirar solo 6 series). «Continuar leyendo» enseña las
+mismas seis.
