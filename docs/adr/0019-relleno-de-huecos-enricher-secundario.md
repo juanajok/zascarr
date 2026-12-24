@@ -51,3 +51,11 @@ obligan a atribución visible (no se escriben en el XML). Una fila nueva en `LEG
 
 **Revisión:** si el PO pide rellenar series **sin** identificador previo (búsqueda por título), o que Metron/OL aporten portadas, se
 reabre este ADR con un benchmark §13 y una decisión de producto explícita; no se implementa como añadido silencioso.
+
+## Enmienda de 2026-12-24 (BL-SINOP4): la sinopsis de Comic Vine, también por identificador
+
+Adoptada dentro del encargo del PO de seguir de forma autónoma. Mismas reglas (identificador ya guardado, solo vacíos, 30 días,
+5 por ciclo, fuente apagada = cero tráfico), con dos límites: solo `description`, y solo en series cuyo `metadata_source` ya es
+`comic_vine`, así que ni la fuente ni la atribución de la serie cambian. Motivo: 90 series de la Pi con `comic_vine_id` estaban
+sin sinopsis y ningún paso la pedía. La búsqueda por título sigue descartada para el relleno. Ver
+[especificación](../design/especificacion-BL-SINOP4.md).
