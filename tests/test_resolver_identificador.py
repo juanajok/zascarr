@@ -129,3 +129,14 @@ async def test_anilist_no_soporta_resolucion_por_id(monkeypatch):
     r = await servicio.resolver_identificador("al:99")
     assert r.camino == "error" and r.estado.estado == "sin_metodo_autorizado"
     assert "búscala por título" in r.motivo
+
+
+@pytest.mark.asyncio
+async def test_encontrada_no_lleva_motivo(monkeypatch):
+    """BL-UX30: el motivo explica un fallo; al encontrarla llevaba el nombre interno."""
+    class _Cliente(_Abrible):
+        async def get_volume(self, _volume_id):
+            return _volumen()
+
+    r = await _servicio(monkeypatch, cliente=_Cliente()).resolver_identificador("cv:12345")
+    assert r.camino == "identificador" and r.motivo is None

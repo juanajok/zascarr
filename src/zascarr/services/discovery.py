@@ -661,8 +661,7 @@ class DiscoveryService:
         resultado = self._resultado_desde_identificador(ident, detalle)
         return ResolucionIdentificador(
             camino="identificador", identificador=ident, resultado=resultado,
-            estado=_estado_detalle(fuente, FUENTE_OK),
-            motivo=f"Encontrada por identificador en {nombre}.")
+            estado=_estado_detalle(fuente, FUENTE_OK))
 
     async def _serie_local_por_identificador(self, ident: Identificador) -> Series | None:
         columna = CAMPO_ID_EXTERNO[ident.fuente]
