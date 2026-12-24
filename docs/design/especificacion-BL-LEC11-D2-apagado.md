@@ -44,8 +44,8 @@ arrancar (ADR 0006). No se ha revisado aquí el resto.
    que la mate. Ya está en la imagen (util-linux 2.41.5); no hay dependencia nueva.
 
    ```sh
-   ulimit -Sn 1024 2>/dev/null || true
    export HOME=/home/zascarr USER=zascarr LOGNAME=zascarr
+   ulimit -Sn 1024 2>/dev/null || true
    exec setpriv --reuid zascarr --regid zascarr --init-groups -- "$@"
    ```
 

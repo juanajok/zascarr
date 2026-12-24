@@ -75,4 +75,7 @@ umask 002
 # contenedor, la mataba a los 2 s aunque Docker esperase más (BL-LEC11-D2). A diferencia de él, no fija
 # estas variables; `--reset-env` no vale: borraría la configuración que pasa Compose.
 export HOME=/home/zascarr USER=zascarr LOGNAME=zascarr
+# `runuser` también dejaba en 1024 los archivos y conexiones abiertos; `setpriv` hereda lo que dé Docker,
+# que puede ser muchísimo más (H1 de SecOps). Si el máximo de Docker es menor, se queda el suyo.
+ulimit -Sn 1024 2>/dev/null || true
 exec setpriv --reuid zascarr --regid zascarr --init-groups -- "$@"
