@@ -1,6 +1,6 @@
 # BL-INT12, fase 2 — Lista de series que faltan
 
-> **Estado:** borrador del 2026-12-24, **pendiente de aprobación del PO**. No hay código hasta entonces.
+> **Estado:** **aprobada por el PO el 2026-12-24**, con D-1 a D-4 según las recomendaciones. La fusión necesita su orden expresa.
 > **Antes:** [benchmark](benchmark-BL-INT12-altas-por-carpeta.md) (orden de fases, D-2) y [fase 1](especificacion-BL-INT12.md), ya en `main`.
 > Contrastada con `bfcf79be`. Los nombres son inventados.
 
@@ -126,9 +126,11 @@ pendientes sin serie en la biblioteca. No es una serie incompleta; esa «tiene n
 **Para aceptarla**, con despliegue y autorización aparte: el PO resuelve una serie real desde la lista, y la pantalla tarda 3 s o menos en la Pi. Si tarda más, se
 replantea R10.
 
-## 9. Decisiones para el PO
+## 9. Decisiones del PO
 
-| Id | Decisión | Recomendación |
+Aprobadas el 2026-12-24.
+
+| Id | Decisión | Resolución |
 |---|---|---|
 | **D-1** | Mínimo de archivos por título | **3**, como en la medición. Con 1 habría unas cuatro veces más filas |
 | **D-2** | Incluir los archivos sueltos | **Sí.** En el ensayo, 57 de los 122 títulos tienen alguno |
