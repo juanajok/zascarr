@@ -49,7 +49,8 @@ Al medir ha aparecido un **fallo** en la búsqueda por identificador (`/ui/descu
 - **R4.** Sin fuentes activas, todo sigue como hoy: aviso con enlace a Ajustes y alta a mano abierta.
 - **R5 (B1).** Tras buscar por identificador, «No hay ninguna fuente activa» sale solo si es verdad, y el alta a mano se
   abre solo en ese caso.
-- **R6 (B1).** El motivo de un identificador no válido, sin resultado o con error se dice una vez.
+- **R6 (B1).** El motivo de un identificador no válido, sin resultado o con error se dice una vez. También «Esa serie ya
+  está en tu biblioteca», que hoy sale dos veces (hallado al escribir las pruebas).
 - **R7 (B1).** Tras buscar por identificador, su desplegable queda abierto con lo escrito, salvo que se haya encontrado la
   serie.
 - **R8 (B1).** La región de resultados existe siempre, también cuando la serie ya está en la biblioteca.
