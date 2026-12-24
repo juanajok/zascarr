@@ -12,7 +12,7 @@ ninguna umask cambia. Lo vio SecOps al revisar la primera versión de #1156 (F-1
 - `utils/fs.py`: carpetas nuevas `0o775` (conservando el setgid heredado, `_crear_carpeta`) y archivos `0o664`
   con `fchmod` DESPUÉS de verificar tamaño y sha256 y ANTES de publicarlos; el temporal sigue naciendo `0600`.
   Vale con cualquier umask.
-- `docker-entrypoint.sh` fija `umask 002` antes de ceder el proceso (`runuser` la hereda): el resto de lo que crea
+- `docker-entrypoint.sh` fija `umask 002` antes de ceder el proceso (la app la hereda): el resto de lo que crea
   el contenedor (portadas, huellas, carpetas auxiliares) nace `2775`/`664`.
 - `tests/test_entrypoint_umask.py` fija ambos.
 
