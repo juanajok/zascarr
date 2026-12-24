@@ -2658,8 +2658,8 @@ No añade alcance a BL-INT7 ni se programa nada con ella.
   Un número recuperado se avisa, no se preselecciona y no abre los atajos del alta (enmienda E5, también en el servidor).
   - **Deuda obligatoria: validación humana de los 15 pendientes.** Aplazada por excepción expresa del PO al fusionar. **Bloquea cualquier integración
     automática** (matcher, importador). El cruce técnico (15 de 15, 4 provisionales) **no cuenta** como validación humana.
-- **BL-INT8 (identificar serie, edición y número contra el catálogo, en modo sombra). Iniciativa aprobada con E1–E5; contrato pendiente de revisión, sin
-  programar:** `docs/design/especificacion-BL-INT8.md` y su benchmark. Con E2, las lecturas nuevas afectan como mucho a 31 pendientes de 11
+- **BL-INT8 (identificar serie, edición y número contra el catálogo, en modo sombra). Aprobada (2026-12-24) solo la fase de
+  diagnóstico; B y C, sin autorizar:** `docs/design/especificacion-BL-INT8.md` y su benchmark. Con E2, las lecturas nuevas afectan como mucho a 31 pendientes de 11
   carpetas; la aportación principal es el diagnóstico de por qué no se identifica cada pendiente.
 
 ## Fuera de alcance (parking lot honesto)

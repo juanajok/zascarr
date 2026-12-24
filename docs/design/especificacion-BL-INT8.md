@@ -1,7 +1,7 @@
 # Especificación BL-INT8 — Identificar serie, edición y número contra el catálogo, en modo sombra
 
-> **Estado: iniciativa APROBADA con las enmiendas E1–E5** (PO, 2026-12-24, sobre `c5161293`). **Contrato definitivo pendiente de revisión**: no se programa
-> nada hasta que el PO lo revise y resuelva D-6 (§9). La ejecución en la Pi, el despliegue y cualquier integración necesitan autorización aparte.
+> **Estado: APROBADA** (PO, 2026-12-24, sobre `0760978b`) con E1–E8 y **D-6, opción a: solo el diagnóstico**. Se programan la decisión A, la
+> estabilidad y el diagnóstico. **B y C quedan especificadas y sin autorizar.** Sin desplegar, sin ejecutar en la Pi y sin modelo de lenguaje.
 > **Benchmark:** [`benchmark-BL-INT8-identificacion-conjunta.md`](benchmark-BL-INT8-identificacion-conjunta.md).
 > **Depende de** BL-INT4 y BL-INT7b-1…3, fusionadas.
 > **Medido** en local sobre los 6.182 nombres guardados el 2026-12-21, con el código de `71ab00c6` para el resolutor. Sin tocar la Pi.
@@ -30,6 +30,17 @@ Recuento local de los 1.414 pendientes, con el resolutor completo:
 - En el embudo del 2026-12-02, 336 de 589 archivos sin vínculo no tenían ninguna serie candidata. En la captura del 2026-12-21, 945 pendientes están en
   115 carpetas con tres o más archivos del mismo título leído; no se sabe cuántas de esas series faltan en el catálogo.
 
+**Beneficio incremental (E6).** Lo que falta por ganar, contando con lo que ya enseña «Por revisar»:
+
+| Población | Techo |
+|---|---:|
+| Pendientes totales | 1.414 |
+| Con lectura numérica adicional admisible | 31 |
+| De ellos, ya beneficiados por BL-INT7b-4 en la interfaz | 15 |
+| Restantes con lectura adicional | 16 |
+
+Una automatización podría beneficiar a los 31; solo 16 recibirían un número que la interfaz no enseña ya.
+
 Por eso la aportación principal es el **diagnóstico** (§3.4): en qué se queda cada pendiente.
 
 ## 3. Contrato
@@ -45,10 +56,10 @@ zascarr-interpretar --registrados --sombra [--casos RUTA]
 | Opción | Efecto |
 |---|---|
 | `--registrados` | La población son las filas de `files` que no están desaparecidas ni ignoradas, no una carpeta del disco |
-| `--sombra` | Calcula las tres formas de §3.2 e imprime solo recuentos |
-| `--casos RUTA` | Escribe los casos que cambian: id del archivo y decisión de cada forma, **sin nombres ni rutas**. Fichero nuevo, creado con permisos `600`; si ya existe, se niega |
+| `--sombra` | En esta fase, calcula la forma A, su estabilidad y el diagnóstico, e imprime solo recuentos. Exige `--registrados` |
+| `--casos RUTA` | Escribe un JSON con un caso por pendiente: id del archivo, causa, subcausa, estabilidad, si tiene lectura adicional y grupo de carpeta (un ordinal), **sin nombres ni rutas**. Exige `--sombra`. Fichero nuevo, creado con permisos `600`; si ya existe, se niega |
 
-La comparación es una función pura en `core/identificacion_sombra.py`. La decisión la sigue tomando `decidir_por_nombre`: no se escribe otro matcher.
+Las reglas son funciones puras en `core/identificacion_sombra.py`; las lecturas de la base, en `services/identificacion_sombra.py`. La decisión la sigue tomando `decidir_por_nombre`: no se escribe otro matcher.
 
 ### 3.2 Las tres formas que se comparan
 
@@ -118,10 +129,37 @@ Un **destino** es una publicación que existe: serie y número del catálogo.
 | 7 | `informacion_insuficiente` | Lo demás: sin título, sin número, o el número ya tiene archivos con otro título |
 
 - **«Sin serie candidata» no significa que la serie no exista:** el matcher no la encontró. El informe usa esas palabras.
+- **Subcausas de `numeracion_incompatible` (E8)**, porque llevan a mejoras distintas:
+
+| Subcausa | Cuándo |
+|---|---|
+| `acreditada` | El nombre lo dice con un marcador: otro volumen, un anual sin serie anual, un especial sin su número, o un número de hoy que es un año, un volumen, una parte, un extremo de rango o de la edición original |
+| `ambigua` | 7b ve más de una función posible: número o posición, número o volumen, título o rango, número propio o de la serie, o un sistema de numeración desconocido |
+| `sin_funcion` | Nada respalda ni contradice el número de hoy: 7b no sabe qué es |
+
 - La causa sale de los motivos que ya da el matcher. Una nota desconocida va a `sin_clasificar`, que debe ser 0.
 - En `sin_serie_candidata` se cuentan también los títulos leídos distintos y las carpetas con tres o más archivos del mismo título.
 - `obra_entera_posible` es un recuento dentro de `informacion_insuficiente`: obra sin número cuya única serie candidata tiene una sola publicación sin
   número. No propone destino (D-4).
+
+**Beneficio incremental (E6).** El informe da la tabla de §2 con los datos del momento y añade cuántos de los que tienen lectura adicional **tienen ya
+una serie candidata**, y en cuántos grupos independientes. Ese es el máximo que podrían alcanzar B y C (§9). La lectura adicional se cuenta; **no se consulta** al catálogo con ella.
+
+**Oportunidades de alta por carpeta (E7).** Con los pendientes en `sin_serie_candidata`. Cada carpeta cae en **una** clase:
+
+| Clase | Cuándo |
+|---|---|
+| `homogenea` | Todos los pendientes de la carpeta tienen esa causa y el mismo título normalizado, sin señales contradictorias |
+| `senales_contradictorias` | Mismo título, pero declaran volúmenes distintos, formatos distintos, o mezclan anuales o especiales con números normales |
+| `mezclada` | Más de un título, o pendientes con otra causa |
+
+- **Tramos que no se solapan:** 1–2, 3–4, 5–9 y 10 o más archivos, con sus carpetas y archivos. Los acumulados (≥ 3, ≥ 5, ≥ 10) se dan aparte y rotulados
+  como «acumulado»: no se suman entre sí.
+- **Títulos normalizados distintos:** cuántas decisiones serían. Un mismo título en dos carpetas cuenta una vez.
+- **Numeración** de las homogéneas de 3 o más: `correlativa` (todos con número entero y ningún hueco), `irregular` (huecos, o archivos sin número entero) o
+  `sin_numeros`. Las copias del mismo número no rompen la correlación.
+- En las carpetas mezcladas se cuentan los grupos de 3 o más archivos con el mismo título: una decisión con excepciones.
+- **Es una estimación:** el mismo título no prueba la misma serie, y la persona tendría que confirmarla.
 
 **Estabilidad (E4).** El matcher corta en cinco series parecidas sin desempate (`ORDER BY score DESC LIMIT 5`, hallazgo H1 de BL-INT4). Antes de comparar:
 
@@ -185,6 +223,8 @@ optimista, porque los archivos de una carpeta se parecen. El informe da siempre 
 
 ## 6. Pruebas (SDD + TDD)
 
+**En esta fase:** P1–P9, P26–P33 y P34–P40. Las demás quedan para cuando se autoricen B y C.
+
 | Id | Prueba | Cubre |
 |---|---|---|
 | P1 | `test_a_es_la_decision_del_importador` | §3.2 A, G-2; con Postgres |
@@ -196,6 +236,13 @@ optimista, porque los archivos de una carpeta se parecen. El informe da siempre 
 | P7 | `test_titulo_quiza_mal_leido_no_afirma_el_titulo` | E5 |
 | P8 | `test_toda_nota_del_matcher_tiene_causa` | E5: `sin_clasificar` es 0 |
 | P9 | `test_obra_entera_posible_no_propone_destino` | D-4 |
+| P34 | `test_beneficio_incremental_separa_lo_que_ya_da_la_interfaz` | E6 |
+| P35 | `test_maximo_alcanzable_exige_serie_candidata` | E6: grupos independientes |
+| P36 | `test_tramos_de_carpetas_no_se_solapan` | E7 |
+| P37 | `test_carpetas_con_senales_contradictorias_van_aparte` | E7 |
+| P38 | `test_numeracion_correlativa_e_irregular` | E7 |
+| P39 | `test_un_titulo_en_dos_carpetas_es_una_decision` | E7 |
+| P40 | `test_subcausas_de_numeracion_incompatible` | E8 |
 | P10 | `test_b_solo_cambia_el_numero` | §3.2 B |
 | P11 | `test_unanime_exige_todas_las_lecturas` | E1; con el desglose por número de lecturas |
 | P12 | `test_unico_por_disponibilidad_se_mide_aparte` | E1: admite 3 y 40, y solo existe el 3 |
@@ -250,18 +297,23 @@ Catálogo: `Zorvak` (2001), con los números 1 a 6, y `Zorvak Vol. 2` (2015), co
 | D-3 | 30 pendientes, 10 carpetas y 95 % | Aprobada con las precisiones de E3 (§4) |
 | D-4 | Contar las obras enteras aparte | Aprobada |
 | D-5 | `--casos`, privado | Aprobada |
-| **D-6** | **¿Programar todo a la vez o empezar por el diagnóstico?** | **Pendiente** |
+| D-6 | ¿Programar todo a la vez o empezar por el diagnóstico? | **Opción a**: solo el diagnóstico |
 
-**D-6.** E2 deja como mucho 31 pendientes en 11 carpetas, y D-3 exige 30 en 10. Con ese techo, B y C casi seguro no llegan. Opciones:
-
-- **a) Primero A, la estabilidad y el diagnóstico (recomendada).** P1–P9 y P26–P33. Da ya la respuesta sobre el catálogo. B y C
-  quedan especificadas y se programan solo si el diagnóstico muestra que esos 31 tienen serie en el catálogo.
-- **b) Todo a la vez.** Confirma el resultado de C con datos, a cambio de programar y validar a mano una vía que probablemente no se conecte.
+**Cuándo retomar B y C (PO, 2026-12-24).** Los umbrales de §4 no se rebajan. Si el diagnóstico muestra que el máximo alcanzable queda por debajo de 30
+pendientes o de 10 grupos independientes, **se aparcan**. La precisión que cuenta es la humana.
 
 ## 10. Lo que viene después
 
-Si el diagnóstico confirma que el catálogo es el cuello de botella, el PO orienta la historia siguiente a **identificar series ausentes y proponer altas por
-carpeta**. Para no empezar de cero ya existe `scripts/medicion/proponer_series_ausentes.py`, y Kapowarr agrupa archivos antes de buscar su volumen.
+Orientación del PO (2026-12-24): el siguiente salto puede ser ayudar al coleccionista a construir el catálogo que necesita. Una carpeta de 40 archivos debería
+pedir confirmar una serie y revisar sus excepciones, no 40 decisiones.
 
-**El identificador BL-INT9 está reservado** en `especificacion-corpus-regresion-parser.md` §6 para «compatibilidad bibliográfica y catálogo incompleto». Al
-abrirla, el PO decide si la amplía o usa otro número.
+| Iniciativa | Función |
+|---|---|
+| BL-INT8 | Diagnosticar por qué no se identifican |
+| BL-INT9 | Compatibilidad bibliográfica y catálogo incompleto |
+| **BL-INT12** (primer número libre) | Identificación y propuesta de altas por carpeta. Exige antes su propio benchmark de descubrimiento y alta de series |
+| BL-IA posterior | Investigar las ediciones que el motor determinista no distingue |
+
+BL-INT10 y BL-INT11 **no están libres**: `especificacion-corpus-regresion-parser.md` §6 los reserva para la gramática de carpetas y complementarios, y para la
+identificación parcial y agrupación de decisiones. BL-INT11 roza las altas por carpeta: al abrir la historia, el PO decide si se unen. Para no empezar de cero ya
+existe `scripts/medicion/proponer_series_ausentes.py`, y Kapowarr agrupa archivos antes de buscar su volumen.
