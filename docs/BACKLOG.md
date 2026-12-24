@@ -2656,8 +2656,16 @@ No añade alcance a BL-INT7 ni se programa nada con ella.
   50 archivos. Los anuales se cuentan aparte. H-12 (dos volúmenes con un orden común), corregido con D-8. **Experimental y sin conectar.** Validación
   humana de 38 archivos (§11): 33 coinciden a ciegas y 35 con una segunda revisión; `RS-D6` sigue apoyada en una sola carpeta. Última historia de
   reglas basadas solo en nombres y carpetas; conectar el módulo es decisión pendiente del PO.
-- **BL-INT7b-4 (conectar la lectura del número a «Por revisar»). Implementada con la enmienda E5, sin fusionar (2026-12-24, PR 1596); cruce técnico de los 15 pendientes: 15 de 15 (no es validación humana); pendiente de la revisión del PO:**
+- **BL-INT7b-4 (conectar la lectura del número a «Por revisar»). Cómo se cerró (2026-12-24, PR 1596, `79a19033`); sin desplegar:**
   `docs/design/especificacion-BL-INT7b-4.md`. Solo cuando hoy no hay número o sale un año; corrige 15 pendientes. Sin matcher, importador ni E4.
+  Un número recuperado se avisa, no se preselecciona y no abre los atajos del alta (enmienda E5, también en el servidor).
+  - **Deuda obligatoria: validación humana de los 15 pendientes.** Aplazada por excepción expresa del PO al fusionar. **Bloquea cualquier integración
+    automática** (matcher, importador). El cruce técnico (15 de 15, 4 provisionales) **no cuenta** como validación humana.
+- **BL-INT8 (identificar serie, edición y número contra el catálogo, en modo sombra). Aprobada (2026-12-24) solo la fase de
+  diagnóstico; B y C, sin autorizar:** `docs/design/especificacion-BL-INT8.md` y su benchmark. Con E2, las lecturas nuevas afectan como mucho a 31 pendientes de 11
+  carpetas; la aportación principal es el diagnóstico de por qué no se identifica cada pendiente. **Cómo:** `zascarr-interpretar --registrados --sombra`
+  pregunta dos veces al matcher real en una transacción de solo lectura, clasifica cada pendiente en una causa y cuenta las carpetas que se resolverían con una
+  sola alta. **Sin medir en la biblioteca real**, que exige despliegue y autorización.
 
 ## Fuera de alcance (parking lot honesto)
 
