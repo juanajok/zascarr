@@ -271,6 +271,8 @@ async def test_volver_lleva_a_la_lista_en_todo_el_recorrido(entorno, monkeypatch
             assert r.status_code == 200, r.text
             t = r.text
     assert "vinculacion-resultado" in t and vuelta in t and "Volver a las carpetas" not in t
+    # Mecanismo: la página de esta lista se colaba en «Pendientes por carpeta», que es otra lista.
+    assert re.findall(rf'href="({CARPETAS}\?serie=[^"]+)"', t) == [f"{CARPETAS}?serie={serie}"]
 
 
 @pytest.mark.parametrize("origen", ["", "otro", "https://malo.example", "FALTAN", "/ui/"])
