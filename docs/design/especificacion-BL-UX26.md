@@ -1,6 +1,6 @@
 # Especificación BL-UX26: Descubrir, el campo de búsqueda primero (H9)
 
-**Estado:** propuesta, pendiente de que el PO la apruebe y decida A y B. Origen: hallazgo H9 de la
+**Estado:** aprobada por el PO el 2026-12-24, con A1 y B1. Origen: hallazgo H9 de la
 [revisión UX](revision-ux-coleccionista-2026-12-17.md).
 
 **Benchmark (§13 de CLAUDE.md):** no aplica. Se reordena una pantalla y se corrige un aviso falso: sin modelo de datos,
@@ -25,7 +25,7 @@ Al medir ha aparecido un **fallo** en la búsqueda por identificador (`/ui/descu
 4. Si la serie ya está en la biblioteca, falta la región donde se pintan los resultados y una búsqueda por título desde
    esa misma página no tiene dónde mostrarse (leído en el código, sin reproducir).
 
-## Decisiones que toma el PO
+## Decisiones del PO (A1 y B1)
 
 **A. Frase de entrada**
 
