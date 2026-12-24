@@ -29,6 +29,8 @@ formularios de servicios que la persona no usa y nueve desplegables para reparti
 - **R4.** En Discos, el reparto de tradiciones va en un `<details>` cerrado, «Repartir las tradiciones entre los discos».
   La lista de discos, con las tradiciones que tiene cada uno, sigue a la vista.
 - **R5.** Los `id` de las tarjetas siguen fuera de lo plegado: todo enlace `/ui/ajustes#…` llega a un título visible.
+  Hasta 860 px de ancho, el destino se detiene por debajo de la cabecera fija (71 px): antes paraba a 16 px y la cabecera
+  tapaba el título (fallo anterior, hallado en el navegador).
 - **R6.** Todos los campos, textos, botones, rutas y destinos de HTMX se conservan. Los resúmenes miden 44 px de alto.
 
 **No cambia:** `web/ajustes.py`, Seguridad, «Investigar con IA», el índice, rutas, ajustes guardados ni migraciones. Sin
@@ -50,5 +52,5 @@ JavaScript.
 | R2 | `test_un_servicio_encendido_se_pinta_abierto` |
 | R3 | `test_la_marca_desactivado_solo_donde_esta_su_casilla`, `test_la_marca_se_oculta_al_marcar_la_casilla` |
 | R4 | `test_el_reparto_por_discos_va_plegado_y_los_discos_no` |
-| R5 | `test_ninguna_ancla_de_tarjeta_queda_dentro_de_lo_plegado` |
+| R5 | `test_ninguna_ancla_de_tarjeta_queda_dentro_de_lo_plegado`, `test_en_movil_la_cabecera_no_tapa_el_destino` |
 | R6 | `test_plegado_o_no_estan_los_mismos_campos_y_acciones`, `test_los_resumenes_miden_44_px` |

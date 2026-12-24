@@ -105,3 +105,10 @@ def test_plegado_o_no_estan_los_mismos_campos_y_acciones(monkeypatch):
 def test_los_resumenes_miden_44_px():
     regla = re.search(r"\.ajustes-servicio > summary \{([^}]*)\}", CSS)
     assert regla and "min-height: 44px" in regla.group(1)
+
+
+def test_en_movil_la_cabecera_no_tapa_el_destino():
+    """Regresión: el destino paraba a 16 px y la cabecera fija del móvil mide 71."""
+    m = re.search(r"@media \(max-width: 860px\) \{\s*\.ajustes-pagina :is\(h2, fieldset\)\[id\] "
+                  r"\{ scroll-margin-top: ([\d.]+)rem; \}", CSS)
+    assert m and float(m.group(1)) * 16 >= 71 + 8
