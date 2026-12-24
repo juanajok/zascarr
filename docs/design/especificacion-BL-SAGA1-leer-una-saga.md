@@ -1,6 +1,6 @@
 # Especificación — BL-SAGA1: leer una saga de principio a fin
 
-> **Estado: APROBADA por el PO el 2026-12-23** con las propuestas D-1 a D-7 de §5. Siguiente paso: ficha corta (D-7) y pruebas en rojo.
+> **Estado: APROBADA por el PO el 2026-12-23** con las propuestas D-1 a D-7 de §5. **Implementada y desplegada** el 2026-12-24 (PR #1592, `3f93f646`).
 > **Ajustada el 2026-12-24** tras la revisión de la PR 1592 (R-1 a R-5, §3.1), a petición del PO.
 > **Base contrastada:** `origin/main` `bc72a1c1` (2026-12-23).
 > **Origen:** idea 3 («itinerarios de lectura») de las cinco propuestas de producto, en versión sin IA.
