@@ -87,7 +87,7 @@ Todo es local: sin red, sin avisos, sin fechas límite ni rachas. No cambia «Qu
 | P-5 | Empezar, continuar, terminada y sin nada legible | `test_estados_de_la_tarjeta` |
 | P-6 | Un número nuevo reabre una terminada | `test_un_numero_nuevo_la_reabre` |
 | P-7 | Borrar la serie o la saga borra lo apuntado, no al revés | `test_borrado_en_cascada` |
-| P-8 | Sin nada apuntado, el Inicio no cambia; si el bloque falla, el Inicio se pinta | `test_inicio_sin_bloque_o_con_fallo` |
+| P-8 | Sin nada apuntado, el Inicio no cambia; si el bloque falla, el Inicio se pinta; «Quitar» vuelve al Inicio | `test_inicio_sin_bloque_o_con_fallo`, `test_inicio_ensena_y_quita` |
 | P-9 | Un solo botón principal; botones con nombre propio para lector de pantalla | `test_accesibilidad_del_bloque` |
 | P-10 | El número de consultas no crece con las tarjetas de serie | `test_consultas_acotadas` |
 | P-11 | La migración sube y baja | `test_migracion_reading_goals` |
