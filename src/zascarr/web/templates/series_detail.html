@@ -93,6 +93,7 @@
       {% endif %}
     </p>
     {% if aviso_guardado %}{{ ui.aviso("ok", aviso_guardado) }}{% endif %}
+    {% if aviso_quiero %}{{ ui.aviso(aviso_quiero[0], aviso_quiero[1], foco=true) }}{% endif %}
   </div>
   <div class="series-acciones-cabecera">
     <div class="series-acciones">
@@ -102,6 +103,7 @@
       <a class="btn sm" href="/ui/series/{{ series.id }}/datos">Completar datos</a>
       {% if hay_descargables %}<a class="btn sm" href="/ui/series/{{ series.id }}/descargar">Descargar la serie al dispositivo</a>{% endif %}
       {% set compacto = false %}{% include "_favorito_boton.html" %}
+      {% if destino_lectura or quiero_leer %}{% set quiero_ruta = "/ui/series/%s" % series.id %}{% include "_quiero_leer_boton.html" %}{% endif %}
     </div>
     <div id="anuncio-favorito" class="sr" role="status" aria-live="polite" aria-atomic="true"></div>
     <p class="muted" id="series-garantia">Abre las carpetas pendientes con esta serie fijada. Vincular no mueve ni renombra el archivo.</p>

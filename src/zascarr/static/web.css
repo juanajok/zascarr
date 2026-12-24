@@ -1273,6 +1273,16 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
 .continuar-numero { margin: 0 0 10px; color: var(--ink-soft); }
 .continuar-acciones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; padding-top: 12px; }
 .continuar-acciones .btn { min-height: 44px; }
+/* BL-OBJ1: «Quiero leer», de una a cinco tarjetas. */
+.quiero-leer h2 { margin: 0 0 var(--space-2); }
+.quiero-leer-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.quiero-leer-tarjeta { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: var(--space-3); padding: var(--space-3); border: var(--border-panel) solid var(--ink); border-radius: var(--radius-panel); background: var(--paper-2); }
+.quiero-leer-portada { width: 72px; height: auto; aspect-ratio: 2 / 3; object-fit: cover; }
+.quiero-leer-datos { display: flex; flex-direction: column; gap: var(--space-1); overflow-wrap: anywhere; }
+.quiero-leer-datos h3, .quiero-leer-datos p { margin: 0; }
+.quiero-leer-acciones { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: auto; padding-top: var(--space-2); }
+.quiero-leer-acciones form, .quiero-leer-form { margin: 0; }
+.quiero-leer-acciones .btn { min-height: 44px; }
 .primeros-pasos { margin: 22px 0 var(--space-2); }
 .row-pasos { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 14px; }
 .row-pasos h2, .seccion { font-size: var(--text-titulo-seccion); margin: 0; }
