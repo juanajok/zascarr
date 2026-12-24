@@ -33,6 +33,11 @@ Se descartó relajar la propuesta inicial o «Marcar todos»: la primera marcar�
 | **R10** | Si al volver a mirar algún archivo ya no se puede vincular, no se cuenta y se avisa con la frase que ya usa «Marcar todos» |
 | **R11** | El botón es el principal solo si no hay nada listo para vincular |
 
+Un número recuperado entra, como en «Marcar todos»: es una acción de la persona, y el resumen lo señala para que lo compruebe.
+
+**Límite conocido:** la guarda del año descarta también los años posteriores. En una serie larga con el año de cada número en el nombre, quedan fuera los que se
+alejan más de uno, con su motivo a la vista. La simulación de la fase 0 los admitía, así que su techo es algo más alto que el de esta regla.
+
 El volumen se lee con `volumen_para_la_guarda` y `volumen_explicito`, los del matcher (BL-MATCH1). No hay otra lectura.
 
 **Datos:** no toca el esquema, el disco ni las fuentes. La acción solo cambia la selección de la página. La API no gana campos.
