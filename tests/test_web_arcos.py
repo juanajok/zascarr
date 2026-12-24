@@ -351,7 +351,7 @@ def test_pedir_saga_sin_aviso_legal_no_pide_nada():
         with patch("zascarr.services.legal.is_acknowledged", AsyncMock(return_value=False)), \
                 patch("zascarr.web.arcos.pedir_arco", pedir):
             r = c.post(f"/ui/arcos/{aid}/pedir", follow_redirects=False, headers={
-                "Accept": "text/html", "Referer": f"http://testserver/ui/arcos/{aid}"})
+                "Accept": "text/html", "Referer": str(c.base_url.join(f"/ui/arcos/{aid}"))})
     finally:
         _cerrar()
     assert r.status_code == 303
