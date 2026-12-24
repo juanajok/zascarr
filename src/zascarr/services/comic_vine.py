@@ -188,7 +188,8 @@ class ComicVineClient:
             data = await self._get(
                 f"/volume/4050-{int(volume_id)}/",
                 {"field_list": ("id,name,publisher,start_year,count_of_issues,"
-                                "first_issue,last_issue")},
+                                "first_issue,last_issue,description,deck,image,"
+                                "site_detail_url")},
             )
         except RespuestaNoTransitoria as exc:
             if exc.codigo == 404:
