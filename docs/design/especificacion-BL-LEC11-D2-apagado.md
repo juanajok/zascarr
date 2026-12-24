@@ -1,6 +1,7 @@
 # Especificación — BL-LEC11-D2: apagado ordenado con una descarga en curso
 
-> **Estado: APROBADA por el PO el 2026-12-24** (D1–D4, con la recomendación).
+> **Estado: APROBADA por el PO el 2026-12-24** (D1–D4, con la recomendación). Fusionada en juanajok/zascarr#1599.
+> **Enmienda del 2026-12-24 (H1 del dictamen de SecOps):** límite de archivos abiertos en §2.1, y P7–P8.
 > **Base contrastada:** `origin/main` = `71ab00c6` (2026-12-24). **Tarjeta:** juanajok/zascarr#1589.
 > **Origen:** hallazgo S2 del dictamen de BL-LEC11 y B2 del de BL-LEC13.
 
@@ -43,12 +44,16 @@ arrancar (ADR 0006). No se ha revisado aquí el resto.
    que la mate. Ya está en la imagen (util-linux 2.41.5); no hay dependencia nueva.
 
    ```sh
+   ulimit -Sn 1024 2>/dev/null || true
    export HOME=/home/zascarr USER=zascarr LOGNAME=zascarr
    exec setpriv --reuid zascarr --regid zascarr --init-groups -- "$@"
    ```
 
-   Comparado dentro de la imagen con `no-new-privileges`: mismo usuario, grupos, `umask` y límites, sin capacidades
-   efectivas. La única diferencia era el entorno: sin el `export`, `HOME` queda en `/root` y faltan `USER` y `LOGNAME`.
+   Comparado dentro de la imagen con `no-new-privileges`: mismo usuario, grupos y `umask`, sin capacidades efectivas. Hay
+   dos diferencias, y las dos se compensan. Sin el `export`, `HOME` queda en `/root` y faltan `USER` y `LOGNAME`. Y
+   `runuser` dejaba en 1.024 el límite de archivos y conexiones abiertos (`nofile`, el blando), mientras que `setpriv`
+   conserva el de Docker, que puede ser mucho mayor (H1 de SecOps): el arranque lo fija antes con `ulimit -Sn 1024`. Si
+   Docker da un máximo menor, se queda el suyo y la app arranca igual.
    `--reset-env` **no** sirve: borraría la configuración que pasa Compose.
 2. **`Dockerfile`:** el `CMD` añade `--timeout-graceful-shutdown 5`.
 3. **`docker-compose.yml`:** el servicio `zascarr` añade `stop_grace_period: 20s`.
@@ -88,8 +93,10 @@ cancele o la red la dé por perdida: unos 400 KB cada una y, como mucho, unas 12
 | P4 | Imagen real, en `scripts/ci_arranque_imagen.sh` | Con una descarga lenta: cierre ordenado en el registro y código distinto de 137 |
 | P5 | Imagen real, en el mismo script | En reposo se para en menos de 5 s; la app corre como `zascarr`, con `HOME` correcto y sin capacidades |
 | P6 | Imagen real, en el mismo script | Con `PUID`/`PGID` distintos de 1000, la app corre con esos identificadores |
+| P7 | `test_apagado_limita_los_archivos_abiertos_como_antes` | El entrypoint fija 1.024 antes de ceder el proceso y no impide arrancar si no puede |
+| P8 | Imagen real, en el mismo script, con Docker a 65.536 | La app corre con 1.024 y el máximo de Docker no cambia |
 
-P1–P3 van en `tests/test_apagado.py`. P4–P6 corren en la CI para amd64 y ARM64. `tests/test_entrypoint_umask.py` busca
+P1–P3 y P7 van en `tests/test_apagado.py`. P4–P6 y P8 corren en la CI para amd64 y ARM64. `tests/test_entrypoint_umask.py` busca
 `exec runuser`: se adapta sin perder lo que comprueba (la `umask` va antes).
 
 **A mano en la Pi, tras desplegar y con permiso del PO:** M1, parar con una descarga en marcha y ver el cierre en el
