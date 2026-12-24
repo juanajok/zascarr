@@ -11,7 +11,7 @@
 **Construir sobre lo propio.** ZascArr ya busca la serie de una carpeta, la crea con vista previa y vincula sus archivos sin moverlos. Faltan tres cosas:
 
 1. **Que una confirmación valga para la carpeta.** Hoy, si ningún año ni volumen respalda la serie, no se marca ningún archivo: una carpeta de 40
-   obliga a marcar 40. Es lo que más separa el recorrido actual del objetivo.
+   obliga a marcar 40. Pasa en 49 de las 67 carpetas medidas. Es lo que más separa el recorrido actual del objetivo.
 2. **Una lista de series que faltan.** Hoy se ven carpetas, no títulos ausentes.
 3. **Trabajar un título dentro de una carpeta mezclada.** Hoy solo se puede elegir la carpeta entera o un archivo.
 
@@ -62,7 +62,22 @@ Simulación con las funciones reales y 40 nombres inventados (`Zorvak 01` a `Zor
 - **Año de cada número:** se compara con el de inicio de la serie, con un margen de ±1, así que una serie larga pierde los números posteriores.
 - **Carpeta mezclada** `Heroes varios (2019)` con tres títulos: al elegir uno se marcan bien solo los suyos (10 de 18), pero la consulta propuesta es
   siempre «Heroes varios», y hay que escribir a mano la buena para cada título.
-- **No medido:** cuántas de las 67 carpetas caen en cada fila.
+
+### Medición de la fase 0 (2026-12-24)
+
+Solo lectura en la instalación real (`1b9da29d`), autorizada por el PO. Misma población que BL-INT8 (huella `a65c1649fecc`, módulos `9b7e6b9938c3`); los
+recuentos del catálogo no cambiaron. Se probó, para cada grupo, el título y el año **que más archivos marcan**: es el mejor caso de hoy.
+
+| Grupos de 3 archivos o más sin serie candidata | Grupos | Archivos | Hoy, nada marcado | Hoy, todo marcado |
+|---|---:|---:|---:|---:|
+| Carpetas de un solo título | 67 | 382 | **49 (297 archivos)** | 15 (71) |
+| Títulos dentro de carpetas mezcladas | 27 | 178 | **26 (175)** | 0 |
+
+- «Marcar todos» no mejora ninguna cifra. En las carpetas de un título, 2 no tienen nada que se pueda marcar y 1 se marca en parte.
+- **Por qué:** 48 de las 67 carpetas y 25 de los 27 grupos no llevan ni año ni volumen, ni en la carpeta ni en los nombres.
+- **Techo de la regla propuesta:** 64 carpetas completas (363 archivos) y 25 grupos mezclados (160). Es una simulación de marcas, no de aciertos.
+- La consulta que se propone hoy ya coincide con el título en 50 de las 67 carpetas y en 25 de los 27 grupos mezclados.
+- No mira si los archivos siguen en su sitio ni si un número ya existe en la serie elegida.
 
 ## Cómo lo resuelve cada referencia
 
@@ -116,8 +131,8 @@ Las notas son un juicio técnico, no una medida.
 
 | Fase | Qué cambia | Requisito |
 |---|---|---|
-| **0. Medir** | Cuántas de las 67 carpetas y de los 27 grupos quedarían hoy sin marcar, y por qué señal. Solo lectura | Autorización del PO |
-| **1. Una confirmación por carpeta** | Cuando la persona elige la serie para esa carpeta, se ofrecen juntos los archivos que comparten título y no se contradicen. Las excepciones quedan aparte, con su motivo | Decisión D-3 y la fase 0 |
+| **0. Medir** | Hecha el 2026-12-24: 49 de 67 carpetas y 26 de 27 grupos, sin nada marcado | — |
+| **1. Una confirmación por carpeta** | Cuando la persona elige la serie para esa carpeta, se ofrecen juntos los archivos que comparten título y no se contradicen. Las excepciones quedan aparte, con su motivo | Decisión D-3 |
 | **2. Lista de series que faltan** | Títulos ausentes ordenados por archivos, que abren el asistente de hoy | Fase 1 |
 | **3. Un título dentro de una carpeta mezclada** | El asistente trabaja con «carpeta y título» y propone ese título como consulta | Fase 1 |
 
@@ -149,10 +164,13 @@ Comparten pantalla, pero no datos ni riesgo. La fase 1 servirá a las dos.
 
 ## Decisiones para el PO
 
+> El 2026-12-24 el PO pidió seguir de forma autónoma. Se avanza con las recomendaciones, **sin fusionar**; siguen siendo suyas y se pueden cambiar.
+
 - **D-1.** ¿Se separan BL-INT11 y BL-INT12 como se propone, y BL-INT12 absorbe BL-ASIS2? *Recomendación: sí.*
 - **D-2.** ¿Se acepta el orden de fases 0, 1, 2 y 3, con la cola de búsquedas aplazada? *Recomendación: sí.*
 - **D-3.** Que la persona elija la serie, ¿vale como respaldo para los archivos que comparten título y no se contradicen? *Recomendación: sí, solo en ese
-  recorrido y con la lista a la vista antes de confirmar.* Relaja una guarda, así que conviene decidirlo con la fase 0 delante.
+  recorrido y con la lista a la vista antes de confirmar.* La
+  [especificación](especificacion-BL-INT12.md) lo resuelve con una acción explícita, sin relajar ninguna guarda automática.
 
 ## Límites
 
