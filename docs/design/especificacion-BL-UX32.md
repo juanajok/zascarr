@@ -59,7 +59,7 @@ la acción delicada. La cabecera, las acciones y el formulario de lectura de la 
    | Ninguna encendida | «Ninguna fuente de datos está encendida. Puedes leer la información de tus archivos o encender una fuente.», con el enlace «Elegir fuentes» |
    | Solo fuentes que no traen sinopsis (GCD, Tebeosfera) | «Las fuentes que tienes encendidas no traen sinopsis. Puedes leer la información de tus archivos o encender otra fuente.», con el enlace «Elegir fuentes» |
    | Solo Comic Vine y sin clave | «Comic Vine está encendida, pero le falta la clave gratuita.», con el enlace «Añadir la clave» |
-   | Solo Metron y sin token | «Metron está encendida, pero le falta el token.», con el enlace «Añadir el token» |
+   | Solo Metron y sin token | «Metron está encendido, pero le falta el token.», con el enlace «Añadir el token» |
    | Alguna que se puede consultar | «ZascArr va completando estos datos con Comic Vine y AniList, unas pocas series en cada ciclo.» (las que estén) |
    | No falta ninguna sinopsis | Nada, como hoy |
 
