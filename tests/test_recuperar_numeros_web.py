@@ -68,6 +68,12 @@ def test_la_vista_previa_dice_numeros_originales_y_lo_que_no_se_toca(web):
     assert web.confirmados == [] and web.retirados == []
 
 
+def test_la_carpeta_del_original_se_parte_en_pantallas_estrechas(web):
+    """A 375 px una ruta larga ensanchaba la página entera: va con la clase que permite partirla."""
+    html = web.client.get(URL).text
+    assert '<span class="nombre-archivo muted">/media/library/Comics/Superman/2008</span>' in html
+
+
 def test_con_un_solo_archivo_los_textos_van_en_singular(web):
     web.previa = _previa(1, sin_numero=0, normal=False)
     t = _texto(web.client.get(URL).text)

@@ -390,6 +390,14 @@ la tabla extrae los **literales** de estado; detecta cambiar qué estados incluy
 `NOT IN` con los mismos literales. No es una comparación semántica completa, y el autogenerate de Alembic
 tampoco compara predicados.
 
+## Nota del 2026-12-25 (BL-ASIG1): por qué no se relaja la comprobación antes de borrar
+
+`_bd_apunta_al_destino` exige que la publicación tenga **el número de la operación**. En las series de tomo único se guardaba sin
+número, la comprobación fallaba siempre y la operación no se cerraba. Se valoró aceptar también «sin número» y se descartó: la
+comprobación hizo su trabajo, porque el dato guardado no era el pedido, y aceptarlo habría borrado los originales al arrancar sin
+que nadie lo decidiera. Se corrige el dato: la publicación nace siempre con el número y el formato de la operación. Las operaciones
+ya abiertas solo se cierran cuando la persona confirma la recuperación, y entonces por este mismo camino.
+
 ## Consecuencias
 
 - **Historias nuevas, en este orden:** (1) migración `0017` con `asignacion_operaciones` (**hecha**: ver «Esquema»); (2a) el servicio de

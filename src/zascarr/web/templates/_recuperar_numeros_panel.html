@@ -35,7 +35,7 @@
     <ul class="desv-lista">
       {% for a in p.elegibles %}
       <li><strong>Nº {{ a.numero }}</strong> · <span class="nombre-archivo">{{ a.original | nombre_de_ruta }}</span>
-        <span class="muted">{{ a.original | carpeta_visible }}</span><br>
+        <span class="nombre-archivo muted">{{ a.original | carpeta_visible }}</span><br>
         En tu biblioteca: <span class="nombre-archivo">{{ a.nombre }}</span></li>
       {% endfor %}
     </ul>
