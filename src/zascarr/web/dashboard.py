@@ -27,10 +27,12 @@ router = APIRouter(prefix="/ui", tags=["ui"])
 
 
 @router.get("/", response_class=HTMLResponse)
-async def dashboard(request: Request, db: AsyncSession = Depends(get_db)) -> HTMLResponse:
+async def dashboard(request: Request, quitada: str = Query(default=""),
+                    db: AsyncSession = Depends(get_db)) -> HTMLResponse:
     """Inicio: primeros pasos derivados del estado y las cifras de la colección."""
     vista = await cargar_inicio(db)
-    return templates.TemplateResponse(request, "dashboard.html", {"v": vista})
+    return templates.TemplateResponse(request, "dashboard.html",
+                                      {"v": vista, "quitada": quitada == "1"})
 
 
 def _descarga(contenido: str, ahora: str) -> Response:

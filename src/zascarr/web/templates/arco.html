@@ -4,6 +4,7 @@
 {% from "_atribucion_fandom.html" import aviso_de_atribucion %}
 <p><a class="back-link" href="/ui/arcos">← Volver a sagas</a></p>
 {% if aviso %}{{ ui.aviso("ok", aviso, foco=(not importada and not pedido)) }}{% endif %}
+{% if aviso_quiero %}{{ ui.aviso(aviso_quiero[0], aviso_quiero[1], foco=true) }}{% endif %}
 {% if importada %}
 {{ ui.aviso("ok", "Guía importada: " ~ importada.enlazados ~ " números enlazados, " ~ importada.omitidos ~ " omitidos." ~ (" Motivos: " ~ importada.motivos ~ "." if importada.motivos else ""), foco=(not pedido)) }}
 {% endif %}
@@ -50,6 +51,7 @@
     <button class="btn{% if not d %} primary{% endif %}" type="submit">Pedir los números que faltan</button>
   </form>
   {% endif %}
+  {% if d or quiero_leer %}{% set quiero_ruta = "/ui/arcos/%s" % arco.id %}{% include "_quiero_leer_boton.html" %}{% endif %}
   <a class="btn ghost sm" href="/ui/arcos/{{ arco.id }}/editar">Editar la saga</a>
   <a class="btn btn-ignorar sm" href="/ui/arcos/{{ arco.id }}/eliminar">Eliminar la saga</a>
 </div>

@@ -817,31 +817,29 @@ def elegir_destino_de_serie(candidatos: list[CandidatoDeLectura]) -> DestinoDeSe
                           elegido.pagina if tipo == CONTINUAR else 0)
 
 
-async def destino_de_lectura_de_serie(db: AsyncSession, series_id: UUID) -> DestinoDeSerie | None:
-    """Destino de lectura de la serie o `None` si ningún número tiene un archivo legible.
-
-    Dos consultas (archivos y progresos de toda la serie), no una por número.
-    """
+async def candidatos_de_series(
+        db: AsyncSession, series_ids: list) -> dict[UUID, list[CandidatoDeLectura]]:
+    """Números legibles de cada serie, con su progreso. Dos consultas, sea cual sea el número de
+    series; una serie sin nada legible no sale."""
     filas = (await db.execute(
         select(Issue, File).join(File, File.issue_id == Issue.id)
-        .where(Issue.series_id == series_id, File.is_missing.is_(False))
+        .where(Issue.series_id.in_(series_ids), File.is_missing.is_(False))
         .order_by(File.file_name)
     )).all()
+    legibles = {f.id for f in await _solo_legibles([f for _, f in filas])}
     por_numero: dict = {}
     for issue, f in filas:
-        if _es_legible(f):
-            por_numero.setdefault(issue.id, (issue, []))[1].append(
-                ArchivoDeLectura(str(f.id), f.file_name,
-                                 f.file_format.value.upper() if f.file_format else "?"))
+        if f.id in legibles:
+            por_numero.setdefault(issue.id, (issue, []))[1].append(_como_archivo(f))
     if not por_numero:
-        return None
+        return {}
     progresos = {p.issue_id: p for p in (await db.execute(
         select(ReadingProgress).where(ReadingProgress.issue_id.in_(list(por_numero)))
     )).scalars().all()}
-    candidatos = []
+    candidatos: dict[UUID, list[CandidatoDeLectura]] = {}
     for issue_id, (issue, archivos) in por_numero.items():
         p = progresos.get(issue_id)
-        candidatos.append(CandidatoDeLectura(
+        candidatos.setdefault(issue.series_id, []).append(CandidatoDeLectura(
             issue_id=str(issue_id), numero=issue.issue_number, orden=issue.sort_order,
             archivos=archivos, preferido=preferido_guardado(issue),
             estado=p.status if p is not None else ReadingStatus.UNREAD,
@@ -850,7 +848,13 @@ async def destino_de_lectura_de_serie(db: AsyncSession, series_id: UUID) -> Dest
             ultima_lectura=p.last_read_at if p is not None else None,
             total_paginas=issue.page_count,
             origen_total=(issue.metadata_ or {}).get("page_count_origen")))
-    return elegir_destino_de_serie(candidatos)
+    return candidatos
+
+
+async def destino_de_lectura_de_serie(db: AsyncSession, series_id: UUID) -> DestinoDeSerie | None:
+    """Destino de lectura de la serie o `None` si ningún número tiene un archivo legible."""
+    por_serie = await candidatos_de_series(db, [series_id])
+    return elegir_destino_de_serie([c for cs in por_serie.values() for c in cs])
 
 
 # ── Destino de «Continuar leyendo» (BL-UX4) ──────────────────────────────────────────────

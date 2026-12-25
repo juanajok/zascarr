@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.database import async_session_factory, get_db
 from zascarr.models import StoryArc
+from zascarr.services import objetivos
 from zascarr.services.arcos import (
     agregar_numero,
     crear_arco,
@@ -63,6 +64,7 @@ from zascarr.utils.cortesia import (
 from zascarr.utils.peticiones import ErrorDePeticion
 from zascarr.utils.robots import AccesoProhibidoPorRobots
 from zascarr.web.atribucion import atribucion_de_arco
+from zascarr.web.objetivos import AVISOS as AVISOS_QUIERO
 from zascarr.web.routes import crear_templates
 
 logger = structlog.get_logger()
@@ -468,6 +470,9 @@ async def arco(arco_id: UUID, request: Request, guardado: str = Query(default=""
                       "motivos": motivos[:400]} if importada == "1" else None,
         "pedido": {"anadidos": anadidos, "ya_pedidos": ya_pedidos,
                    "en_biblioteca": en_biblioteca} if guardado == "pedido" else None,
+        # BL-OBJ1
+        "quiero_leer": await objetivos.esta_apuntada(db, objetivos.SAGA, arco_id),
+        "aviso_quiero": AVISOS_QUIERO.get(guardado),
     })
 
 
@@ -563,6 +568,7 @@ async def anadir_numero(arco_id: UUID, request: Request,
             "aviso": "",
             "errores": resultado.errores,
             "valores": {"serie": serie, "numero": numero, "orden": orden},
+            "quiero_leer": await objetivos.esta_apuntada(db, objetivos.SAGA, arco_id),
         })
     await db.commit()
     return _redirigir(f"/ui/arcos/{arco_id}?guardado=numero")

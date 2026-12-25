@@ -64,6 +64,8 @@ class FilaArco:
     fecha: str | None
     disponible: bool
     leido: bool = False
+    #: BL-OBJ1: «Leído» o en su última página (`terminado_para_seguir`).
+    terminado: bool = False
     #: BL-SAGA1: archivo que abre «Leer»; None si ninguno es legible.
     archivo_id: str | None = None
     #: BL-SAGA1: no hay archivo propio, pero sí un tomo que lo recopila.
@@ -296,6 +298,8 @@ async def detalle_arco(db: AsyncSession, arco_id: UUID) -> DetalleArco | None:
             numero=f.issue_number or SIN_NUMERO, titulo=f.issue_title,
             fecha=f.release_date.isoformat() if f.release_date else None,
             disponible=x.disponible, leido=x.leido,
+            terminado=x.leido or terminado_para_seguir(
+                x.estado, x.pagina, x.total_paginas, x.origen_total),
             archivo_id=x.archivo.id if x.archivo is not None else None,
             en_tomo=x.disponible and not x.propio)
         for f, x in zip(filas, lecturas, strict=True)

@@ -1,0 +1,24 @@
+{#- BL-OBJ1: lo que la persona se propone leer (`objetivos`), cinco como mucho. -#}
+<section class="quiero-leer inicio-ancha" aria-labelledby="h-quiero-leer">
+  <h2 id="h-quiero-leer">Quiero leer</h2>
+  <ul class="quiero-leer-lista">
+    {% for x in objetivos %}
+    <li class="quiero-leer-tarjeta">
+      {{ ui.portada(x.titulo, x.id, x.ficha ~ ("/portada" if x.tipo == "serie" else "/portada.jpg"), clase="quiero-leer-portada", carga="lazy") }}
+      <div class="quiero-leer-datos">
+        <h3 class="titulo-frase"><a href="{{ x.ficha }}">{{ x.titulo }}</a></h3>
+        {% if x.total %}{{ ui.progreso(x.terminados, x.total, "Terminados de " ~ x.titulo) }}{% endif %}
+        <p class="barra-lectura-texto">{% if x.terminada %}{{ ui.chip("ok", "Terminada") }} {% endif %}{{ x.progreso }}</p>
+        <div class="quiero-leer-acciones">
+          {% if x.enlace %}<a class="btn sm" href="{{ x.enlace }}">{{ x.accion }}<span class="sr"> de {{ x.titulo }}</span></a>{% endif %}
+          <form method="post" action="{{ x.ficha }}/quiero-leer">
+            <input type="hidden" name="accion" value="quitar">
+            <input type="hidden" name="origen" value="inicio">
+            <button type="submit" class="btn ghost sm">Quitar<span class="sr"> de «Quiero leer»: {{ x.titulo }}</span></button>
+          </form>
+        </div>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>

@@ -40,6 +40,7 @@
   <div class="dashboard-cabecera">
     <h1>Inicio</h1>
   </div>
+  {% if quitada %}{{ ui.aviso("ok", "Quitada de «Quiero leer».", foco=true) }}{% endif %}
 
   {#- Una sola cuenta que cuadra (caso real, 2026-10-20: «encontramos 1542 · registrados 1325», paso 1 «Hecho»
       y «Revisa 1322» sin decir cómo encajaban): lo registrado y en qué punto está, con partes que suman el
@@ -229,6 +230,11 @@
         {% endfor %}
       </ul>
     </section>
+    {% endif %}
+
+    {% if v.objetivos %}
+    {% set objetivos = v.objetivos %}
+    {% include "_quiero_leer.html" %}
     {% endif %}
 
     <section class="latest-updates {{ "inicio-par" if v.continuar else "inicio-ancha" }}" aria-labelledby="h-ultimas">
