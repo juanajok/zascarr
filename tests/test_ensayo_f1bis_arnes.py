@@ -307,6 +307,10 @@ def _doble_anfitrion(dir_ensayo: Path, tmp_path: Path, *, prep: str, extra: str 
     guion = f"""
         source "{ANFITRION}"
         cmd_verificar() {{ return 0; }}
+        # La máquina donde corren las pruebas no decide: ni su disco ni las VM de otra suite. Las dos funciones reales
+        # tienen sus propias pruebas; aquí, quien quiera otro valor lo pone en `extra`.
+        libre_gb() {{ echo 400; }}
+        procesos_qemu() {{ :; }}
         iniciar_proxy() {{ PROXY_PUERTO=3128; return 0; }}
         leer_estado_proxy() {{ echo "${{PROXY_DOBLE:-123 0}}"; }}
         crear_bundle() {{ : > "${{DIR}}/candidato.bundle"; : > "${{DIR}}/bootstrap.sh"; }}
