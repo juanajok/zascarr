@@ -110,6 +110,9 @@ services:
         ZASCARR_BUILD_SHA: ${ZASCARR_BUILD_SHA:-}
     container_name: zascarr-orquestador
     restart: unless-stopped
+    # BL-LEC11-D2: uvicorn corta las peticiones a los 5 s de pedirle parar (`CMD` del Dockerfile); el resto es para el
+    # cierre de la app. Docker solo la mata si no ha terminado al cumplirse este plazo.
+    stop_grace_period: 20s
     logging: *logging
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -177,8 +180,8 @@ services:
       - LECTOR_RAR_ENABLED=${LECTOR_RAR_ENABLED:-true}
       # BL-LEC6/BL-LEC7 (ADR 0028, 0029): segundo lector de .cbr con `bsdtar` cuando `unar` no puede (por defecto, encendido)
       - LECTOR_RAR_LIBARCHIVE_ENABLED=${LECTOR_RAR_LIBARCHIVE_ENABLED:-true}
-      # UXA-08b (#1205): prueba controlada de la barra inferior del móvil («a» = la de siempre)
-      - NAV_MOVIL_VARIANTE=${NAV_MOVIL_VARIANTE:-a}
+      # UXA-08b: Biblioteca en la barra móvil; «a» conserva la distribución anterior.
+      - NAV_MOVIL_VARIANTE=${NAV_MOVIL_VARIANTE:-b}
       - TZ=${TZ:-Europe/Madrid}
       # Observabilidad: nivel real de structlog y formato JSON/consola.
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
@@ -224,7 +227,7 @@ services:
     # #418 (ADR 0015): esta app abre con `unar` archivos de terceros que llegan por P2P. Sin
     # `no-new-privileges` ningún proceso del contenedor puede ganar privilegios (setuid); el tope de
     # procesos (`deploy.resources.limits.pids`, abajo) acota una bifurcación descontrolada. El arranque
-    # como root + `runuser` no los necesita.
+    # como root + `setpriv` no los necesita.
     security_opt:
       - no-new-privileges:true
     depends_on:

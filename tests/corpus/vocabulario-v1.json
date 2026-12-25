@@ -1,0 +1,43 @@
+{
+  "estructurales": [
+    "serie",
+    "vol",
+    "de",
+    "of",
+    "anos",
+    "digital",
+    "traduccion",
+    "aficionados",
+    "grupo",
+    "otro",
+    "escaneo",
+    "panini",
+    "comics",
+    "raiz",
+    "editorial",
+    "original",
+    "jamas",
+    "xxx",
+    "a",
+    "b"
+  ],
+  "titulos_publicos": [
+    "x men",
+    "catwoman"
+  ],
+  "notas": {
+    "numero-en-titulo": "Un número dentro del título se toma como entrega.",
+    "anio-en-titulo": "Un año suelto como parte del título se toma como entrega.",
+    "prefijo-anio-posicion": "Un prefijo de año y posición se toma como título de la serie.",
+    "n-de-m-con-subtitulo": "Con subtítulo y «N de M», el parseo pierde el número y el piloto, el subtítulo.",
+    "n-de-m": "«N de M» deja el número sin leer; «N of M» lo lee en el parseo pero no en el piloto.",
+    "pegados-sin-acreditar": "Nombre pegado: la función de cada trozo (año, posición, relleno, número) es ambigua y no se acredita.",
+    "sufijo-b-correcto": "El sufijo pegado al número se conserva íntegro; su significado editorial sigue abierto.",
+    "sufijo-b-espacio": "Con un espacio ante el sufijo se lee el número principal y se pierde el sufijo.",
+    "volumen-y-posicion": "Una posición con volumen: la abstención es prudente, pero entre las alternativas figura el volumen como si fuera entrega.",
+    "etiquetas-orden": "El orden de las etiquetas cambia la clasificación de la copia.",
+    "etiquetas-correcto": "Traducción de aficionados reconocida cuando va en la última etiqueta.",
+    "negativo-habitual": "Nombre corriente que no debe cambiar al tocar una regla.",
+    "editorial-habitual": "Veredicto editorial ya especificado (BL-INT2 y BL-INT3) que no debe cambiar."
+  }
+}

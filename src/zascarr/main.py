@@ -292,7 +292,9 @@ async def _orchestrator_loop(interval_minutes: int, limit: int) -> None:
                 # recién generados entran en el mismo ciclo.
                 politica = await orchestrator.sync_policy_items()
                 sent = await orchestrator.process_wishlist(limit=limit)
-                imported = await orchestrator.check_completions(limit=limit)
+                # BL-CICLO1: un fallo al cerrar no deshace lo generado ni lo buscado.
+                await session.commit()
+                imported = await orchestrator.check_completions()
                 await session.commit()
             if politica.generados or politica.retirados or sent or imported:
                 logger.info(
@@ -585,6 +587,8 @@ def create_app() -> FastAPI:
     from zascarr.web.dashboard import router as dashboard_router
     from zascarr.web.datos import router as datos_ui_router
     from zascarr.web.decisiones_reutilizables import router as decisiones_router
+    from zascarr.web.descarga_dispositivo import router as descarga_dispositivo_router
+    from zascarr.web.descarga_serie import router as descarga_serie_router
     from zascarr.web.desvinculacion import router as desvinculacion_ui_router
     from zascarr.web.desvinculacion_lote import router as desvinculacion_lote_ui_router
     from zascarr.web.discovery import router as discovery_router
@@ -665,6 +669,8 @@ def create_app() -> FastAPI:
     app.include_router(busquedas_guardadas_ui_router)
     app.include_router(library_router)
     app.include_router(lector_router)
+    app.include_router(descarga_dispositivo_router)
+    app.include_router(descarga_serie_router)
     app.include_router(mejoras_ui_router)
     app.include_router(arcos_ui_router)
     app.include_router(novedades_ui_router)

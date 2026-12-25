@@ -242,7 +242,10 @@ def test_summary_es_un_boton_con_chevron_y_estado_abierto():
 def test_vista_es_segmentada_con_aria_current_y_oob():
     html = _index()
     assert '<div id="control-vista" class="barra-vista barra-vista-grupo" role="group"' in html
-    assert html.count('class="barra-vista-opcion') == 2
+    # BL-UX5: el selector de modo también usa barra-vista-opcion; se cuenta solo el de vista.
+    vista = html[html.index('id="control-vista"'):]
+    vista = vista[:vista.index("</div>")]
+    assert vista.count('class="barra-vista-opcion') == 2
     assert 'aria-current="page"' in html
     assert ">Tarjetas</span>" in html and ">Lista</span>" in html
     fragmento = _index(path="/ui/biblioteca/resultados?vista=lista")
@@ -286,9 +289,9 @@ def test_cabecera_accion_es_boton_y_no_enlace_subrayado():
     from pathlib import Path
     html = _index()
     assert 'class="biblioteca-acciones"' in html
-    # Tres enlaces y «Actualizar la biblioteca» (#1160).
+    # BL-UX17: el único botón es «Actualizar la biblioteca» (#1160); lo demás son enlaces, no botones.
     # Botón neutro del sistema de diseño (`.btn.sm`: borde, papel y sombra), no un `ghost` repintado.
-    assert html.count('class="btn sm biblioteca-accion"') == 4
+    assert html.count('class="btn sm biblioteca-accion"') == 1
     assert "ghost" not in html.split('class="biblioteca-acciones"', 1)[1].split("</div>", 1)[0]
     assert 'href="/ui/mejoras"' in html
     css = Path("src/zascarr/static/web.css").read_text(encoding="utf-8")

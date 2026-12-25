@@ -104,6 +104,7 @@ mientras no esté, el destino cae al respaldo.
 | `/ui/series/<uuid>` | Enlaces «Aceptar el aviso legal» de seguimiento y política de la ficha | `volver` (contexto BL-IT03, validado por `web/retorno.py`; no se confía en su valor) |
 | `/ui/series/<uuid>/numero/<uuid>` | «Buscar una edición mejor», «Descargar esta edición» | **ninguno** |
 | `/ui/leer/<uuid>` | «Añadir a Deseados» al terminar el número | **ninguno** |
+| `/ui/arcos/<uuid>` | «Pedir los números que faltan» de una saga (BL-SAGA1 §8, 2026-12-24) | **ninguno** |
 
 - `<uuid>` es el UUID canónico de 36 caracteres con guiones (hex en cualquier caja). La ruta se
   compara con `fullmatch`: no vale con barra final, subruta ni sufijo (`.jpg`, `/pagina`, etc.).
@@ -187,7 +188,7 @@ El gate distingue el tipo de cliente de la petición gateada (no el destino):
   `tabindex="-1" autofocus` en la página. Copy exacto: «Faltan casillas por marcar: marca las tres
   y vuelve a pulsar «Aceptar y continuar».» (UXA-07: antes decía «No has aceptado nada», que confundía con 1 o 2 casillas marcadas); si el destino se conservó, añade «Después
   volverás <etiqueta>.» con `a Deseados`, `a Descubrir`, `a Mejoras`, `a la serie`, `al número`,
-  `al lector` o `a la biblioteca` (respaldo). El texto viejo «tu destino se conserva» no se usa.
+  `al lector`, `a la saga` o `a la biblioteca` (respaldo). El texto viejo «tu destino se conserva» no se usa.
 - **Rama «ya aceptado»:** el enlace es `← Volver <etiqueta>` con la misma etiqueta del destino
   validado (o `a la biblioteca` si no lo hay), no siempre «Volver a la biblioteca».
 - `POST /ui/legal/accept`:

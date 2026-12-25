@@ -73,7 +73,7 @@ def test_varios_sin_numero_conservan_enlaces_distintos_junto_a_los_numerados(mon
     for publicacion in publicaciones:
         assert publicacion.titulo in html
         assert f'href="/ui/series/{serie.id}/numero/{publicacion.issue_id}"' in html
-    assert html.count("<h2>En tu biblioteca</h2>") == 1
+    assert html.count("<h2>En tu biblioteca (1)</h2>") == 1  # BL-UX18: lleva el total
 
 
 @pytest.mark.parametrize("titulo", ["", "<script>alert(1)</script>"])

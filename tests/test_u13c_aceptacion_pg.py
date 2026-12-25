@@ -25,10 +25,12 @@ from sqlalchemy import text
 
 from tests.test_asistente_confirmar_pg import (
     confirmar,
-    enviar as enviar_confirmacion,
     numero_de,
     operaciones,
     vinculados,
+)
+from tests.test_asistente_confirmar_pg import (
+    enviar as enviar_confirmacion,
 )
 from tests.test_asistente_vinculacion_pg import (  # noqa: F401  (fixtures y ayudas compartidas)
     CLAVE,
@@ -36,6 +38,7 @@ from tests.test_asistente_vinculacion_pg import (  # noqa: F401  (fixtures y ayu
     Pagina,
     _secreto_en_el_asistente,
     abrir,
+    abrir_editor,
     archivos,
     entorno,
     estado_de_la_base,
@@ -65,7 +68,7 @@ async def preparada(entorno) -> tuple[Pagina, object, dict]:
     """Carpeta mixta con los dos de la serie marcados y un token vigente; el ajeno queda sin marcar."""
     serie = await serie_de_prueba(entorno, "Flash", 1987)
     ids = await archivos(entorno, FLASH_1, FLASH_2, AJENO)
-    p = await abrir(serie)
+    p = await abrir_editor(serie)
     p = await p.reenviar(marcar=[FLASH_1, FLASH_2])
     assert p.token is not None
     return p, serie, ids
@@ -89,7 +92,7 @@ async def test_ca5_confirmar_dos_de_tres_deja_al_ajeno_accesible_con_su_estado_r
 
     # Los dos vinculados dejan de ser pendientes de la carpeta; el excluido sigue accesible en la revisión
     # y con su estado real: no vinculado, con su conflicto y marcable.
-    q = await abrir(serie)
+    q = await abrir_editor(serie)
     assert [f.nombre for f in q.filas] == [AJENO]
     ajeno = q.fila(AJENO)
     assert ajeno.estado == "con_conflicto_de_carpeta" and ajeno.marcable and not ajeno.marcado
@@ -103,7 +106,7 @@ async def test_ca6_volver_sin_confirmar_no_vincula_nada_y_no_consume_la_preparac
     antes = (await estado_de_la_base(entorno.banco), huella_disco(entorno.lib))
 
     # «Volver» o «cancelar»: la persona sale y regresa a la revisión sin pulsar «Vincular».
-    nueva = await abrir(serie)
+    nueva = await abrir_editor(serie)
 
     assert nueva.token is None and not any(f.marcado for f in nueva.filas)
     assert await vinculados(entorno.banco) == 0 and await operaciones(entorno.banco) == 0
@@ -135,11 +138,10 @@ async def test_ca8_con_cero_marcados_no_hay_preparacion_y_se_explica(entorno):
 
     p = await abrir(serie)
 
-    assert p.total("marcados") == 0 and p.total("a_vincular") == 0
+    assert "No hay archivos listos para vincular" in p.visible
     assert p.token is None
-    assert "No has marcado ningún archivo." in p.visible
     # No se ofrece vincular una selección vacía.
-    assert 'class="vinculacion-confirmar"' not in p.t and "Listo para vincular" not in p.visible
+    assert 'class="vinculacion-confirmar"' not in p.t
     assert (await estado_de_la_base(entorno.banco), huella_disco(entorno.lib)) == antes
 
 
@@ -147,6 +149,7 @@ async def test_ca8_confirmar_sin_token_no_ejecuta_ninguna_vinculacion_vacia(ento
     serie = await serie_de_prueba(entorno, "Flash", 1987)
     await archivos(entorno, FLASH_1, FLASH_2, AJENO)
     p = await abrir(serie)
+    assert p.token is None
     antes = await estado_de_la_base(entorno.banco)
 
     r = await enviar_confirmacion([("token", ""), ("cursor_actual", ""), ("pagina_desde", ""), ("pagina_hasta", "")])

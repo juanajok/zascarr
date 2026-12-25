@@ -46,7 +46,9 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.config import get_settings
+from zascarr.core.identidad_descarga import ObjetivoDeDeseo, es_seguro
 from zascarr.core.matcher import normalize_title
+from zascarr.core.volumen import volumen_explicito
 from zascarr.models import (
     Collection,
     CollectionAutoSearch,
@@ -55,6 +57,7 @@ from zascarr.models import (
     Issue,
     LocalAlias,
     Series,
+    SeriesKind,
     Wishlist,
     WishlistOrigin,
     WishlistPolicy,
@@ -151,10 +154,18 @@ MOTIVO_CANDIDATO_RECHAZADO = (
 #: decir "ninguno era el número" cuando el descarte fue por título sería
 #: engañoso, y D9 existe justo para no dar motivos que no son ciertos.
 MOTIVO_NUMERO_DISTINTO = (
+    "Se encontraron resultados, pero ninguno coincide con este número de esta serie."
+)
+#: Texto anterior a BL-UX1, aún guardado en deseos antiguos: se muestra y clasifica como el nuevo.
+TEXTO_ANTERIOR_NUMERO_DISTINTO = (
     "Se encontraron resultados, pero ninguno coincide con este número de esta serie. "
     "Si el release usa otro nombre para la serie, importa un fichero y asígnalo una vez "
     "en Pendientes: ZascArr aprenderá ese nombre para la próxima búsqueda"
 )
+#: BL-CICLO1: hay opciones que enseñar en «Buscar ahora», pero ninguna se envía sola.
+MOTIVO_ELIGE_TU = "Hay opciones, pero ninguna coincide sin duda con lo que pediste"
+#: BL-CICLO1: las fuentes respondieron, pero con otras series (o con esta bajo otro nombre).
+MOTIVO_OTRO_NOMBRE = "Se encontraron resultados, pero con otro nombre de serie"
 MOTIVO_CLIENTE_INACCESIBLE = (
     "No se pudo enviar al cliente de descarga — se reintentará más tarde"
 )
@@ -296,6 +307,8 @@ class Orchestrator:
         self._prowlarr     = ProwlarrClient()
         self._transmission = TransmissionClient()
         self._amule        = AMuleClient()
+        # BL-CICLO1: lo que pide cada deseo, leído al buscar y usado al decidir qué se envía.
+        self._objetivos: dict[object, ObjetivoDeDeseo] = {}
 
     async def process_wishlist(self, limit: int = 10) -> int:
         # Blindaje legal: nada de esto se ejecuta hasta que se acepte el
@@ -331,7 +344,11 @@ class Orchestrator:
                     ),
                 ),
             ))
-            .order_by(Wishlist.priority.asc(), Wishlist.added_at.asc())
+            # BL-CICLO1 (R1): primero el que lleva más sin buscarse, y los nunca buscados delante.
+            # Con prioridad y antigüedad por delante, los primeros volvían a colarse cada 6 h y
+            # los demás no se buscaban nunca.
+            .order_by(Wishlist.last_searched_at.asc().nulls_first(),
+                      Wishlist.priority.asc(), Wishlist.added_at.asc())
         )
         # C6 (FR-18): lo MANUAL conserva su lote por ciclo (`limit` = max_concurrent_downloads); lo
         # que genera la política va aparte y solo lo limita el techo por hora
@@ -356,6 +373,9 @@ class Orchestrator:
                 item.status = WishlistStatus.FAILED
                 item.last_error = MOTIVO_ERROR_INESPERADO
                 await self.db.flush()
+            # BL-CICLO1 (R2.5): lo hecho con este deseo no depende de lo que venga después. Una
+            # descarga ya enviada que se deshiciera en la BD se enviaría otra vez.
+            await self.db.commit()
         return sent
 
     async def _queda_cupo_de_politica(self) -> bool:
@@ -435,6 +455,15 @@ class Orchestrator:
         if not candidates:
             return False  # ya se dejó constancia del motivo dentro de _search_and_rank
 
+        # BL-CICLO1 (R3): el ciclo solo envía lo que coincide sin duda; lo demás, la persona.
+        objetivo = self._objetivos.pop(item.id, None) or await self._objetivo_de(item)
+        candidates = [c for c in candidates if es_seguro(c.title, objetivo)]
+        if not candidates:
+            item.status = WishlistStatus.WANTED
+            item.last_error = MOTIVO_ELIGE_TU
+            await self.db.flush()
+            return False
+
         # D1 (Mylar3): si el mejor candidato falla al enviarse, se prueba
         # el siguiente del pool rankeado antes de rendirse.
         for candidate in candidates:
@@ -472,6 +501,11 @@ class Orchestrator:
         """
         query = await self._build_query(item)
         if not query:
+            # BL-CICLO1 (R1.5): también gasta su turno, o se quedaría siempre en cabeza.
+            estado = item.status
+            await self._marcar_busqueda(item)
+            item.status = estado
+            await self.db.flush()
             return None
 
         # D1/H2: marca el intento ya aquí, con o sin resultado — es lo que
@@ -494,18 +528,11 @@ class Orchestrator:
             return []
 
         results: list[SearchResult] = []
-        titulo_serie = ""
-        alias_serie: set[str] = set()
-        if item.series_id:
-            serie = (await self.db.execute(
-                select(Series).where(Series.id == item.series_id))).scalar_one_or_none()
-            titulo_serie = serie.title if serie else ""
-            # B13: alias confirmados a mano. Se cargan antes de las fuentes para que el
-            # feed RSS también pueda aceptar un release con el nombre español.
-            alias_serie = set((await self.db.execute(
-                select(LocalAlias.pattern_norm)
-                .where(LocalAlias.series_id == item.series_id,
-                       LocalAlias.estado == EstadoAlias.ACTIVO))).scalars().all())
+        # Se carga antes de las fuentes para que el feed RSS también pueda aceptar un release con
+        # el nombre español (B13).
+        objetivo = await self._objetivo_de(item)
+        self._objetivos[item.id] = objetivo
+        titulo_serie, alias_serie = objetivo.titulo, set(objetivo.alias)
 
         # Prowlarr y foro se consultan SIEMPRE juntos (no en cascada): el
         # coleccionista ve en una sola lista lo que hay en cada fuente. En
@@ -587,16 +614,18 @@ class Orchestrator:
 
         # La relevancia se resuelve con el título local (sin el número) y los alias;
         # titulo_serie/alias_serie se cargaron antes de consultar las fuentes.
+        antes = len(candidates)
         candidates = self._relevantes(
             candidates, item.search_query or titulo_serie or query, alias_serie)
+        descartados_por_nombre = antes - len(candidates)
 
         descartados_por_numero = 0
-        if item.numero is not None:
+        if objetivo.numero is not None:
             antes = len(candidates)
             candidates = [
                 c
                 for c in candidates
-                if self._candidato_es_del_numero(c, item.numero, titulo_serie, alias_serie)
+                if self._candidato_es_del_numero(c, objetivo.numero, titulo_serie, alias_serie)
             ]
             descartados_por_numero = antes - len(candidates)
 
@@ -632,11 +661,41 @@ class Orchestrator:
             elif descartados_por_numero:
                 item.last_error = MOTIVO_NUMERO_DISTINTO
             else:
-                item.last_error = motivo_prowlarr or motivo_blog or MOTIVO_SIN_RESULTADOS
+                item.last_error = motivo_prowlarr or motivo_blog or (
+                    MOTIVO_OTRO_NOMBRE if descartados_por_nombre else MOTIVO_SIN_RESULTADOS)
             await self.db.flush()
             return []
 
         return candidates
+
+    async def _objetivo_de(self, item: Wishlist) -> ObjetivoDeDeseo:
+        """BL-CICLO1 (R3): qué pide este deseo. En uno de saga (solo `issue_id`), la serie, sus
+        alias y su volumen se toman del número pedido."""
+        issue = None
+        issue_id = getattr(item, "issue_id", None)
+        if issue_id:
+            issue = (await self.db.execute(
+                select(Issue).where(Issue.id == issue_id))).scalar_one_or_none()
+        series_id = item.series_id or (issue.series_id if issue else None)
+        if not series_id:
+            return ObjetivoDeDeseo(
+                titulo=getattr(item, "search_query", None) or "", numero=item.numero)
+        serie = (await self.db.execute(
+            select(Series).where(Series.id == series_id))).scalar_one_or_none()
+        alias = frozenset((await self.db.execute(
+            select(LocalAlias.pattern_norm)
+            .where(LocalAlias.series_id == series_id,
+                   LocalAlias.estado == EstadoAlias.ACTIVO))).scalars().all())
+        titulo = serie.title if serie else ""
+        unica = bool(serie and serie.kind == SeriesKind.ONE_SHOT)
+        numero = item.numero
+        elige_persona = False
+        if numero is None and issue is not None and not unica:
+            numero = numero_de_grapa(issue.issue_number, issue.format)
+            elige_persona = numero is None
+        return ObjetivoDeDeseo(
+            titulo=titulo, alias=alias, unica=unica, numero=numero, elige_persona=elige_persona,
+            volumen=volumen_explicito(serie.volume if serie else None, titulo))
 
     # ── D10: búsqueda manual con confirmación explícita ──────────────────────
 
@@ -990,12 +1049,11 @@ class Orchestrator:
         El título se compara por **igualdad** del normalizado, no por contención:
         la contención acepta series distintas que comparten prefijo —"Batman" en
         "Batman Beyond", "Spider-Man" en "Spider-Man 2099", "Superman" en
-        "Superman Batman"— en los dos sentidos. Medido con el banco de rutas
-        reales (`scripts/medicion/muestra81_etiquetada.csv`, 81 rutas): igualdad
-        acierta 71 y los 5 casos que solo pasaban con contención **no eran
-        series distintas legítimas sino sobre-captura del parser** ("Taxus La
-        Historia completa" para "Taxus", "Jim Starlin's Dreadstar" para
-        "Dreadstar"). Un subtítulo tras " - " ("Asterix T01 - Asterix el Galo")
+        "Superman Batman"— en los dos sentidos. Medido con una muestra de rutas
+        reales (81; no se versiona): igualdad acierta 71 y los 5 casos que solo
+        pasaban con contención **no eran series distintas legítimas sino
+        sobre-captura del parser** (una coletilla pegada al título, o el autor
+        delante de la obra). Un subtítulo tras " - " ("Asterix T01 - Asterix el Galo")
         lo separa ya el parser (RF-04), así que la igualdad no lo pierde.
 
         Esa holgura **ya existe y no se toca**: los alias locales de B13 que el
@@ -1281,16 +1339,20 @@ class Orchestrator:
 
     # ── Cierre del círculo: descargado → en tu biblioteca (D1) ───────────────
 
-    async def check_completions(self, limit: int = 50) -> int:
+    async def check_completions(self) -> int:
         """Para cada item DOWNLOADING, ¿ya existe un File enlazado a lo que
         pedía? El import loop periódico ya existente es quien de verdad
-        clasifica el archivo; esto solo refleja ese hecho en la wishlist."""
+        clasifica el archivo; esto solo refleja ese hecho en la wishlist.
+
+        BL-CICLO1 (R2): sin límite, porque es consulta local y dos descargas atascadas tapaban a
+        las demás. Las filas se bloquean durante la pasada y se saltan las que alguien esté
+        tocando (p. ej. «Quitar»): quedan para la siguiente."""
         global _tarea_descargas
         try:
             items = list((await self.db.execute(
                 select(Wishlist)
                 .where(Wishlist.status == WishlistStatus.DOWNLOADING)
-                .limit(limit)
+                .with_for_update(skip_locked=True)
             )).scalars().all())
 
             if items and _tarea_descargas is None:

@@ -335,7 +335,7 @@ class VistaCopias:
     extra: dict = field(default_factory=dict)
 
 
-MSG_NO_ACTIVADO = "Hacer copias desde aquí no está activado en este equipo. Las copias de cada noche siguen funcionando."
+MSG_NO_ACTIVADO = "Hacer copias desde aquí no está activado en este equipo."
 MSG_EN_MARCHA = "Copia en marcha. Puede tardar unos minutos."
 MSG_NO_ARRANCO = "No se pudo hacer la copia: había otra tarea en marcha. Vuelve a pedirla cuando termine."
 MSG_SIN_NOTICIAS = ("No hay noticias de la copia. Revisa el resumen de arriba; si no dice nada, avisa a quien instaló ZascArr.")

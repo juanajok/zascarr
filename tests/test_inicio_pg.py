@@ -123,7 +123,7 @@ async def test_las_copias_descartadas_son_las_del_ultimo_registro_no_las_del_inf
 
 
 @pytest.mark.asyncio
-async def test_continuar_leyendo_elige_el_ultimo_y_solo_estado_reading(fabrica):
+async def test_continuar_leyendo_es_la_primera_del_escaparate(fabrica):
     async with fabrica() as s:
         serie = Series(id=uuid4(), title="Thorgal", tradition=ComicTradition.FRANCO_BELGIAN)
         s.add(serie)
@@ -134,12 +134,15 @@ async def test_continuar_leyendo_elige_el_ultimo_y_solo_estado_reading(fabrica):
         await s.flush()
         s.add_all([
             ReadingProgress(issue_id=uno.id, status=ReadingStatus.READING,
-                            started_at=datetime(2026, 11, 15, tzinfo=UTC)),
+                            last_read_at=datetime(2026, 11, 16, tzinfo=UTC)),
             ReadingProgress(issue_id=dos.id, status=ReadingStatus.READING,
-                            started_at=datetime(2026, 11, 16, tzinfo=UTC)),
+                            last_read_at=datetime(2026, 11, 15, tzinfo=UTC)),
         ])
+        s.add_all([File(id=uuid4(), issue_id=n.id, file_path=f"/tmp/{uuid4()}.cbz",
+                        file_name=f"{n.issue_number}.cbz", file_format=FileFormat.CBZ,
+                        metadata_={}, is_missing=False) for n in (uno, dos)])
         await s.commit()
     async with fabrica() as s:
         v = await continuar_leyendo(s)
         assert v is not None
-        assert v.series_title == "Thorgal" and v.issue_number == "2"
+        assert v.series_title == "Thorgal" and v.issue_number == "1"

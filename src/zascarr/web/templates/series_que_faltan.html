@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Series que faltan — Por revisar — ZascArr{% endblock %}
+{% block content %}
+{#- BL-INT12, fase 2. Solo lectura: cada enlace abre el asistente de UNA carpeta, que pide sus propias confirmaciones. -#}
+<h1>Series que faltan</h1>
+<p class="muted"><a href="/ui/pendientes">Por revisar</a> › Series que faltan</p>
+{% if error %}
+<p class="caption" role="alert">No se han podido leer los pendientes. No se muestran recuentos parciales. Vuelve a intentarlo en unos segundos.</p>
+<p><a class="btn primary" href="/ui/pendientes/series-que-faltan">Reintentar</a></p>
+{% elif not l.pendientes %}
+{{ ui.estado_vacio("Nada pendiente", "No hay archivos por revisar.") }}
+{% else %}
+{% macro donde(clave) -%}{% if clave == "." %}la carpeta principal de tu biblioteca{% else %}«{{ clave }}»{% endif %}{%- endmacro %}
+{% macro elegir(t, c, texto, principal=true) -%}
+<a class="btn{% if not principal %} ghost{% endif %} sm" href="/ui/pendientes/carpetas/asistente?clave={{ c.clave | urlencode }}&amp;consulta={{ t.titulo[:200] | urlencode }}{{ sufijo }}">{{ texto }} <span class="sr">de «{{ t.titulo }}» en {{ donde(c.clave) }}</span></a>
+{%- endmacro %}
+{% macro carpeta(t, c) -%}
+<li>
+  <p class="carpeta-resumen">
+    {%- if c.n == c.n_carpeta %}{% if c.n == 1 %}El único pendiente{% else %}Los {{ c.n | miles }} pendientes{% endif %}{% else %}{{ c.n | miles }} de los {{ c.n_carpeta | miles }} pendientes{% endif %} de {{ donde(c.clave) }}</p>
+  <p class="carpeta-accion">
+    {% if t.estado == "ya_la_tienes" and t.series | length == 1 %}
+    {% set s = t.series[0] %}
+    <a class="btn sm" href="/ui/pendientes/carpetas/asistente/vinculacion?clave={{ c.clave | urlencode }}&amp;series_id={{ s.series_id }}&amp;preparar=1{{ sufijo }}">Preparar los archivos para «{{ s.title }}»{% if s.start_year %} ({{ s.start_year }}){% endif %} <span class="sr">en {{ donde(c.clave) }}</span></a>
+    {{ elegir(t, c, "Es otra serie", principal=false) }}
+    {% else %}
+    {{ elegir(t, c, "Elegir la serie") }}
+    {% endif %}
+  </p>
+</li>
+{%- endmacro %}
+{% macro fila(t, nivel) -%}
+<section class="card carpeta" data-estado="{{ t.estado }}">
+  <h{{ nivel }} class="carpeta-titulo titulo-frase">{{ t.titulo }}</h{{ nivel }}>
+  <p class="carpeta-resumen">{{ t.n | miles }} archivos en {{ t.carpetas | length }} carpeta{{ "s" if t.carpetas | length != 1 }}</p>
+  {% if t.estado == "parecida" %}
+  {{ ui.aviso("info", "Tienes una parecida: «" ~ t.series[0].title ~ "»" ~ (" (" ~ t.series[0].start_year ~ ")" if t.series[0].start_year else "") ~ ".") }}
+  {% elif t.series | length > 1 %}
+  <p>Tienes {{ t.series | length }} series con este título.</p>
+  {% endif %}
+  <ul class="sueltos-lista" role="list">{% for c in t.carpetas[:5] %}{{ carpeta(t, c) }}{% endfor %}</ul>
+  {% if t.carpetas | length > 5 %}
+  <details class="carpeta-detalle">
+    <summary>Ver {% if t.carpetas | length == 6 %}la otra carpeta{% else %}las otras {{ t.carpetas | length - 5 }} carpetas{% endif %}</summary>
+    <ul class="sueltos-lista" role="list">{% for c in t.carpetas[5:] %}{{ carpeta(t, c) }}{% endfor %}</ul>
+  </details>
+  {% endif %}
+</section>
+{%- endmacro %}
+<p class="subtitle">Títulos de tus archivos pendientes que no encontramos entre tus series.</p>
+<details class="carpeta-explicacion">
+  <summary>¿De dónde salen estos datos?</summary>
+  <p>El título se lee del nombre de los archivos y puede estar mal escrito. Que no lo encontremos no prueba que no tengas la serie: puede llamarse de otra forma.</p>
+</details>
+{% if l.filas %}
+<p class="carpetas-pagina">Títulos {{ l.desplazamiento + 1 }}–{{ l.desplazamiento + l.filas | length }} de {{ l.total | miles }}.</p>
+{% for t in l.filas %}{{ fila(t, 2) }}{% endfor %}
+{% if l.anterior is not none or l.siguiente is not none %}
+<nav class="carpetas-paginas" aria-label="Páginas de títulos">
+  {% if l.anterior is not none %}<a class="btn ghost sm" rel="prev" href="{{ ruta }}{% if l.anterior %}?desplazamiento={{ l.anterior }}{% endif %}">← Anteriores</a>{% endif %}
+  {% if l.siguiente is not none %}<a class="btn ghost sm" rel="next" href="{{ ruta }}?desplazamiento={{ l.siguiente }}">Siguientes →</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+{{ ui.estado_vacio("No faltan series con 3 archivos o más") }}
+{% endif %}
+{% if l.tope %}<p class="muted">Se han mirado los {{ l.tope }} títulos con más archivos. Al resolverlos aparecerán los demás.</p>{% endif %}
+{% if l.titulos_menores or l.sin_titulo %}
+<p class="muted">
+  {%- if l.titulos_menores == 1 %}Otro título, con 1 o 2 archivos, sigue en «Por revisar».
+  {%- elif l.titulos_menores %}Otros {{ l.titulos_menores | miles }} títulos, con 1 o 2 archivos, siguen en «Por revisar».{% endif %}
+  {% if l.sin_titulo %}De {{ l.sin_titulo | miles }} archivo{{ "s" if l.sin_titulo != 1 }} no se pudo leer el título.{% endif %}</p>
+{% endif %}
+{% if l.ya_las_tienes %}
+<details class="carpeta-detalle">
+  <summary>Títulos que ya tienes ({{ l.ya_las_tienes | length }})</summary>
+  <p>Hay una serie con el mismo título. Comprueba que sea la misma edición.</p>
+  {% for t in l.ya_las_tienes %}{{ fila(t, 2) }}{% endfor %}
+</details>
+{% endif %}
+{% endif %}
+{% endblock %}

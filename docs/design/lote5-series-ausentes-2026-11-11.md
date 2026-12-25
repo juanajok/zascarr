@@ -57,4 +57,4 @@ Los Issues antiguos no se borraron; simplemente dejan de tener esos archivos.
 - `Bad Weekend`, `Lobo y Sovereign Seven`, `Lobo - Año 1`: especiales sin
   número canónico; no se inventan Issues.
 - `Horizontes Lejanos`: se añadió alias de catálogo
-  `Horizontes Lejanos` → `Las aventuras del Capitán Torrezno`.
+  `Horizontes Lejanos` → `Las aventuras del Capitán Cebolleta`.

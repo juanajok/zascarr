@@ -16,7 +16,7 @@
 {% if ev and ev.aceptacion %}
 {% call ui.aviso("info", rol="", foco=recien) %}<strong>Biblioteca registrada con {{ ev.aceptacion.count }} sin leer
   el {{ ev.aceptacion.accepted_at | fecha_llana }}.</strong>
-  Se aceptó el registro sin leerlos; no están en el catálogo y no se ha borrado ni movido nada.{% endcall %}
+  Se aceptó el registro sin leerlos; no están en la biblioteca y no se ha borrado ni movido nada.{% endcall %}
 {% endif %}
 {%- endmacro -%}
 
@@ -24,7 +24,7 @@
 {% if ev and ev.oferta %}
 <div class="audit-item">
   <p><strong>También puedes dar la biblioteca por registrada sin leer lo que falta.</strong></p>
-  <p class="audit-why" id="aceptar-ilegibles-consecuencia">Quedarán fuera del catálogo hasta que se puedan
+  <p class="audit-why" id="aceptar-ilegibles-consecuencia">Quedarán fuera de la biblioteca hasta que se puedan
     leer. No se borra ni se mueve nada. Si ya has arreglado el acceso, usa Continuar el registro.</p>
   <div class="audit-acciones">
     {{ boton("Continuar el registro") }}
@@ -49,7 +49,7 @@
   <progress class="progress" value="{{ reg.procesados }}" max="{{ reg.total }}">
     {{ reg.procesados }} de {{ reg.total }}</progress>
   <p class="audit-why"><strong>{{ reg.procesados }}</strong> de <strong>{{ reg.total }}</strong> tebeos mirados;
-    <strong>{{ reg.anadidos }}</strong> ya guardados en el catálogo (el resto del grupo en curso se guarda al
+    <strong>{{ reg.anadidos }}</strong> ya guardados en la biblioteca (el resto del grupo en curso se guarda al
     terminarlo). Puedes cerrar esta página: sigue en segundo plano. Ni un archivo se mueve ni se renombra.</p>
   {% else %}
   <p class="audit-why">Mirando qué hay en la carpeta… Puedes cerrar esta página: sigue en segundo plano.
@@ -60,7 +60,7 @@
 {% elif inc %}
 <section id="registro" class="audit-block audit-adoptar">
   {{ aviso_aceptacion(adopcion, false) }}
-  <h2 class="titulo-frase">Archivos encontrados sin registrar</h2>
+  <h2 class="titulo-frase">Archivos nuevos encontrados</h2>
   {% if cambio %}{% call ui.aviso("amber") %}Lo que hay en la carpeta ha cambiado desde que lo revisaste, así que no se ha registrado
     nada. Esta es la lista de ahora: míralo y confirma de nuevo.{% endcall %}{% endif %}
   {% if not inc.carpeta_accesible %}
@@ -89,17 +89,17 @@
     ningún archivo por perdido.{% endcall %}
   {% endif %}
   {% if inc.se_puede_confirmar %}
-  <p class="audit-why">Al registrarlos se <strong>lee cada archivo</strong> para reconocerlo, y en una colección grande o en un disco lento puede
+  <p class="audit-why">Al registrarlos se <strong>lee cada archivo</strong> para reconocerlo, y en una biblioteca grande o en un disco lento puede
     tardar. Sigue en segundo plano: puedes cerrar la página. Cada uno acabará como una ficha nueva (con serie sugerida o en
     <a href="/ui/pendientes">Por revisar</a>), como repetido de otro que ya tienes (no se añade) o como el reenlace de uno que ya conocías y que ha
     cambiado de sitio. Si alguno cambia mientras se lee, no se registra. No se mueve, renombra ni borra ningún archivo, no se consulta ninguna
     fuente de internet y no se vincula nada solo por el nombre de su carpeta.</p>
   <form hx-post="/ui/auditoria/registrar-nuevos" hx-target="#registro" hx-swap="outerHTML" hx-disable="find button">
     <input type="hidden" name="huella" value="{{ inc.huella }}">
-    <button type="submit" class="btn primary">Registrar los {{ inc.nuevos }} archivos sin registrar</button>
+    <button type="submit" class="btn primary">Registrar los {{ inc.nuevos }} archivos nuevos</button>
   </form>
   {% elif inc.recorrido_completo and inc.en_disco %}
-  {{ ui.aviso("ok", "No hay archivos sin registrar: todo lo que hay en la carpeta ya está registrado.") }}
+  {{ ui.aviso("ok", "No hay archivos nuevos: todo lo que hay en la carpeta ya está registrado.") }}
   {% endif %}
   {% endif %}
 </section>
@@ -107,11 +107,11 @@
 {% elif reg.fase.value == "ocupado" %}
 <section id="registro" class="audit-block audit-adoptar">
   {{ aviso_aceptacion(adopcion, false) }}
-  <h2 class="titulo-frase">El catálogo estaba ocupado</h2>
-  {% call ui.aviso("amber") %}Otro registro de la biblioteca, o una importación de descargas, estaba usando el catálogo y no ha terminado a tiempo.
+  <h2 class="titulo-frase">La biblioteca estaba ocupada</h2>
+  {% call ui.aviso("amber") %}Otro registro de la biblioteca, o una importación de descargas, estaba en marcha y no ha terminado a tiempo.
     El registro se ha detenido sin esperar más. Lo que ya estuviera guardado se conserva; el resto no se ha registrado. Espera a que termine
     y busca de nuevo: solo se intentará lo que falte, sin duplicar nada.{% endcall %}
-  {{ buscar("Buscar archivos sin registrar") }}
+  {{ buscar("Ver archivos nuevos (solo lectura)") }}
 </section>
 
 {% elif reg.fase.value in ("terminado", "interrumpido") and reg.incremental %}
@@ -120,7 +120,7 @@
   {{ aviso_aceptacion(adopcion, recien_aceptado) }}
   {#- Registro de archivos NUEVOS (#326). Cada archivo cae en UNA sola categoría; «mirados» no es «añadidos». -#}
   {% if reg.completo %}
-  <h2>Archivos sin registrar revisados</h2>
+  <h2>Archivos nuevos revisados</h2>
   <p class="audit-why">Ni un archivo se ha movido, renombrado ni borrado.</p>
   {% else %}
   <h2 class="titulo-frase">El registro de los archivos encontrados ha quedado incompleto</h2>
@@ -140,7 +140,7 @@
     <li><strong>{{ reg.procesados }}</strong> de <strong>{{ reg.total }}</strong> archivos mirados</li>
     {% if reg.omitidos %}<li><strong>{{ reg.omitidos | length }}</strong> de la lista que confirmaste no se han tratado: ya no estaban pendientes
       o desaparecieron antes de leerlos. No son un error, pero tampoco están registrados (la lista de detalle dice cuáles y por qué)</li>{% endif %}
-    <li><strong>{{ reg.filas_nuevas }}</strong> filas nuevas en el catálogo:
+    <li><strong>{{ reg.filas_nuevas }}</strong> tebeos nuevos en la biblioteca:
       <strong>{{ reg.registrados - reg.reenlazados }}</strong> con serie sugerida (falta confirmar número y edición) y
       <strong>{{ reg.sin_identificar }}</strong> sin identificar, que te esperan en <a href="/ui/pendientes">Por revisar</a></li>
     {% if reg.reenlazados %}<li><strong>{{ reg.reenlazados }}</strong> eran un archivo que ya conocías y que ha cambiado de sitio: se ha reenlazado su ficha
@@ -181,7 +181,7 @@
     </ul>
   </details>
   {% endif %}
-  {{ buscar("Buscar archivos sin registrar otra vez") }}
+  {{ buscar("Ver archivos nuevos (solo lectura)") }}
 </section>
 
 {% elif reg.fase.value in ("terminado", "interrumpido") %}
@@ -223,7 +223,7 @@
   <ul class="audit-resumen">
     <li><strong>{{ reg.procesados }}</strong> de <strong>{{ reg.total }}</strong> tebeos nuevos mirados{% if reg.ya_registrados %}
       (otros <strong>{{ reg.ya_registrados }}</strong> ya estaban registrados y no se han tocado){% endif %}</li>
-    <li><strong>{{ reg.anadidos }}</strong> añadidos al catálogo:
+    <li><strong>{{ reg.anadidos }}</strong> añadidos a la biblioteca:
       {%- if reg.registrados %}
       <strong>{{ reg.registrados }}</strong> con serie sugerida (falta confirmar número y edición: <em>no están
       clasificados</em> y todavía no aparecen en «Por revisar») y{% endif %}
@@ -240,7 +240,7 @@
       llegaron a guardarse. No se cuentan como añadidos; al continuar se comprueba</li>{% endif %}
   </ul>
   {% if reg.fase.value == "interrumpido" %}
-  <p class="audit-why">«Añadidos» cuenta solo lo que se ha comprobado guardado en el catálogo. Al continuar se vuelve a
+  <p class="audit-why">«Añadidos» cuenta solo lo que se ha comprobado guardado en la biblioteca. Al continuar se vuelve a
     mirar qué falta de verdad.</p>
   {% endif %}
   {% if reg.errores %}
@@ -258,7 +258,7 @@
     {{ boton("Continuar el registro") }}
     {% endif %}
   {% elif adopcion and adopcion.aceptacion %}
-  {{ buscar("Buscar archivos sin registrar") }}
+  {{ buscar("Ver archivos nuevos (solo lectura)") }}
   {% endif %}
 </section>
 
@@ -291,9 +291,14 @@
   {% call ui.aviso("amber") %}{{ adopcion.aviso }}{% endcall %}
   {% endif %}
   {{ aviso_aceptacion(adopcion, recien_aceptado) }}
-  <p class="audit-why">Si has añadido tebeos a tus carpetas después, ZascArr no los ve solo: pídele que busque los que aún no tiene registrados. Buscar solo mira
-    nombres y rutas; no cambia nada.</p>
-  {{ buscar("Buscar archivos sin registrar") }}
+  <p class="audit-why">Si has añadido tebeos a tus carpetas después, usa <a href="#rescan-biblioteca">Actualizar la biblioteca</a>
+    para registrarlos. La actualización hace el recorrido completo.</p>
+  <details class="audit-avanzado">
+    <summary>Ver archivos nuevos (solo lectura)</summary>
+    <p class="audit-why">Esta vista solo mira nombres y rutas; no cambia nada. Si encuentras archivos nuevos,
+      después te pide confirmar cuáles registrar.</p>
+    {{ buscar("Ver archivos nuevos (solo lectura)") }}
+  </details>
 </section>
 
 {% else %}
@@ -306,7 +311,7 @@
   {% call ui.aviso("amber") %}{{ adopcion.aviso }}{% endcall %}
   {% endif %}
   <h2>Registrar mi biblioteca</h2>
-  <p class="audit-why">Registrar mete tus tebeos en el catálogo de ZascArr <strong>sin mover ni renombrar
+  <p class="audit-why">Registrar mete tus tebeos en la biblioteca de ZascArr <strong>sin mover ni renombrar
     ni un archivo</strong>: se quedan exactamente donde los tienes.
     {% if series %}Tus <strong>{{ series }}</strong> {{ "serie" if series == 1 else "series" }} y lo que ya hayas asignado
     se conservan tal cual.{% endif %}</p>
@@ -324,7 +329,7 @@
   {{ decision_aceptar(adopcion) }}
   {% elif inv.hay_que_registrar %}
   <p class="audit-why">Los que no sepamos clasificar quedarán registrados y te esperarán en
-    <a href="/ui/pendientes">Por revisar</a>. En una colección grande puede tardar varios minutos.</p>
+    <a href="/ui/pendientes">Por revisar</a>. En una biblioteca grande puede tardar varios minutos.</p>
   {{ boton("Registrar los " ~ inv.nuevos ~ " tebeos nuevos") }}
   {% else %}
   {{ ui.aviso("ok", "Todo lo que hay en la carpeta ya está registrado.") }}
