@@ -64,7 +64,11 @@ services:
       dockerfile: Dockerfile
     image: zascarr-uxlab-app:local
     restart: "no"
-    networks: [test-only]
+    networks:
+      test-only:
+        # El navegador entra por este nombre: Chromium exige HTTPS a una máquina llamada «app»
+        # (el dominio .app está en su lista HSTS precargada).
+        aliases: [uxlab-app]
     depends_on:
       seed:
         condition: service_completed_successfully
@@ -73,7 +77,7 @@ services:
       LIBRARY_PATH: /media/library
       COVERS_CACHE_PATH: /config/covers
       LECTOR_CACHE_PATH: /tmp/uxlab-lector
-      ALLOWED_HOSTS: app
+      ALLOWED_HOSTS: uxlab-app
       RESCAN_INTERVAL_MINUTES: "0"
       LOG_JSON: "false"
     volumes:
@@ -93,7 +97,7 @@ services:
       app:
         condition: service_healthy
     environment:
-      BASE_URL: http://app:8000
+      BASE_URL: http://uxlab-app:8000
     volumes:
       - ./results:/work/results
     command: ["npx", "playwright", "test"]
