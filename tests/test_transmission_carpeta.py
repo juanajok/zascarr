@@ -1,6 +1,7 @@
 """BL-CICLO2: Transmission recibe la carpeta con su nombre en la Pi, no en el contenedor."""
 from __future__ import annotations
 
+import asyncio
 from html import unescape
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,6 +15,7 @@ from fastapi.testclient import TestClient
 from zascarr.config import get_settings
 from zascarr.main import app
 from zascarr.services import paquetes_publicacion
+from zascarr.services.compartidos import carpeta_para_transmission, carpeta_transmission_local
 from zascarr.services.importer import Importer
 from zascarr.services.orchestrator import DownloadBackend, Orchestrator
 from zascarr.services.paquetes import _raices_descargas
@@ -168,6 +170,43 @@ async def test_ciclo_buscar_ahora_y_mejoras_usan_la_misma_carpeta(ajustes):
     assert [a["download-dir"] for a in falso.anadidos] == [f"{PI}/comics"] * 2
 
 
+@pytest.mark.parametrize("carpeta", [
+    "/media/downloads/completos", "/media/downloads/completos/comics"])
+def test_traducir_dos_veces_no_cambia_nada(ajustes, monkeypatch, carpeta):
+    """B2 de SecOps: cada guardado en Ajustes añadía otro «completos»."""
+    monkeypatch.setattr(ajustes, "host_downloads_dir", "/media/downloads/completos")
+    assert carpeta_para_transmission(carpeta, ajustes) == carpeta
+    una = carpeta_para_transmission(CONTENEDOR, ajustes)
+    assert una == "/media/downloads/completos/comics"
+    assert carpeta_para_transmission(una, ajustes) == una
+
+
+def test_la_carpeta_de_la_pi_puede_contener_la_del_contenedor(ajustes, monkeypatch):
+    monkeypatch.setattr(ajustes, "host_downloads_dir", "/media")
+    assert carpeta_para_transmission(CONTENEDOR, ajustes) == "/media/comics"
+    assert carpeta_transmission_local(ajustes) == CONTENEDOR
+    monkeypatch.setattr(ajustes, "transmission_download_dir", "/media/comics")
+    assert carpeta_transmission_local(ajustes) == CONTENEDOR
+
+
+@pytest.mark.asyncio
+async def test_un_transmission_lento_no_alarga_el_envio(ajustes, monkeypatch):
+    """B1 de SecOps: cada pregunta tenía su plazo, pero la suma no."""
+    monkeypatch.setattr("zascarr.services.transmission.PLAZO_PREGUNTAS_S", 0.2, raising=False)
+    falso = TransmissionFalso()
+
+    async def lento(metodo, argumentos=None, **_):
+        if metodo == "free-space":
+            await asyncio.sleep(0.15)
+        return falso.contestar(metodo, argumentos or {})
+
+    cliente = TransmissionClient()
+    cliente._rpc = lento
+    await cliente.add_torrent(MAGNET)
+    assert len(falso.preguntas) < 4
+    assert falso.anadidos[0]["download-dir"] == f"{PI}/comics"
+
+
 # ── R2: Ajustes dice la verdad ───────────────────────────────────────────
 
 def test_ajustes_ensena_la_ruta_de_la_pi(ajustes):
@@ -262,3 +301,11 @@ def test_publicar_un_paquete_no_se_va_a_la_carpeta_de_amule(
 def test_el_importador_mira_la_ruta_del_contenedor(con_ruta_de_la_pi):
     assert Importer(MagicMock())._scan_dirs[0] == con_ruta_de_la_pi / "comics"
     assert _raices_descargas()[0] == con_ruta_de_la_pi / "comics"
+
+
+def test_la_ruta_local_no_pasa_por_la_biblioteca(ajustes, monkeypatch):
+    """B3 de SecOps: con las descargas dentro de la biblioteca daba una ruta de la biblioteca."""
+    monkeypatch.setattr(ajustes, "host_library_dir", "/media/data")
+    monkeypatch.setattr(ajustes, "host_downloads_dir", "/media/data/downloads")
+    monkeypatch.setattr(ajustes, "transmission_download_dir", "/media/data/downloads/comics")
+    assert carpeta_transmission_local(ajustes) == CONTENEDOR
