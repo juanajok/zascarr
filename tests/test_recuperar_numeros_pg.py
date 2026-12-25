@@ -201,6 +201,7 @@ async def test_si_algo_cambio_desde_la_vista_previa_no_escribe(mundo):
 
 async def test_un_token_de_otra_serie_o_falso_no_escribe(mundo):
     from zascarr.services.recuperar_numeros import PROPOSITO, TokenNoValidoError
+
     from zascarr.services.tokens_revision import crear_token
     await _afectar(mundo)
     antes = await _foto(mundo)

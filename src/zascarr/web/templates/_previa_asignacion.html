@@ -3,6 +3,13 @@
 <div class="previa-asignacion" role="region" aria-label="Vista previa de organizar">
 {% if previa.estado == "ok" %}
   <h3 class="titulo-frase">Esto es lo que pasará si confirmas</h3>
+  {% if previa.tomo_unico %}
+  {#- BL-ASIG1: el número no cabe en un tomo único; se decide aquí, no en silencio. -#}
+  <div class="aviso warn" role="status">
+    <p><strong>«{{ previa.serie }}» está marcada como tomo único</strong></p>
+    <p>Un tomo único no lleva números. Si organizas aquí el nº {{ previa.numero }}, pasará a ser una serie normal. Lo que ya tiene no cambia.</p>
+  </div>
+  {% endif %}
   <dl class="previa-datos">
     <div><dt>Serie</dt><dd>{{ previa.serie }}</dd></div>
     <div><dt>Número</dt><dd>{{ previa.numero }}</dd></div>
@@ -15,7 +22,8 @@
         hx-target="#card-{{ file_id }}" hx-swap="outerHTML">
     <input type="hidden" name="series_id" value="{{ series_id }}">
     <input type="hidden" name="issue_number" value="{{ issue_number }}">
-    <button type="submit" class="btn primary">Confirmar y organizar</button>
+    {% if previa.tomo_unico %}<input type="hidden" name="serie_normal" value="true">{% endif %}
+    <button type="submit" class="btn primary">{{ "Pasar a serie normal y organizar" if previa.tomo_unico else "Confirmar y organizar" }}</button>
     <a class="btn ghost" href="/ui/pendientes">Cancelar</a>
   </form>
 {% else %}
