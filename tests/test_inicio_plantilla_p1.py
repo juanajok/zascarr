@@ -8,6 +8,7 @@ verificaron en el navegador (1280, 375 y 320 px) al hacer el prototipo.
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from html.parser import HTMLParser
 from pathlib import Path
 from uuid import uuid4
@@ -15,6 +16,7 @@ from uuid import uuid4
 from tests.test_web_dashboard import pagina, vista
 from zascarr.services.inicio import ContinuarLeyendo
 from zascarr.services.library_adopter import EstadoAdopcion
+from zascarr.services.objetivos import Objetivo
 from zascarr.services.resumen import ULTIMAS_SERIES
 
 CSS = Path(__file__).resolve().parents[1] / "src" / "zascarr" / "static" / "web.css"
@@ -76,8 +78,8 @@ def _bloque(v) -> list[str]:
     """Las viñetas por su función, en el orden del HTML."""
     orden = []
     for clases in _analiza(pagina(v)).vinetas:
-        for nombre in ("primeros-pasos", "inicio-cifras", "continuar-leyendo", "latest-updates",
-                       "discover"):
+        for nombre in ("primeros-pasos", "quiero-leer", "inicio-cifras", "continuar-leyendo",
+                       "latest-updates", "discover"):
             if nombre in clases:
                 orden.append(nombre)
     return orden
@@ -89,6 +91,16 @@ def test_el_orden_del_html_es_el_de_lectura():
         "discover"]  # BL-UX11: buscar en la biblioteca, y después en las fuentes
     assert _bloque(ESTADOS["instalación nueva"]) == [
         "primeros-pasos", "latest-updates", "discover", "discover"]
+
+
+def test_quiero_leer_va_entre_los_pasos_y_las_cifras():
+    """BL-OBJ1: detrás de las cifras quedaba a más de dos pantallas en el móvil."""
+    x = Objetivo(tipo="serie", id=str(uuid4()), titulo="Faros", terminados=1, total=3,
+                 accion="Continuar · #2", enlace="/ui/leer/abc")
+    con_lectura = replace(ESTADOS["lo básico hecho, leyendo"], objetivos=(x,))
+    assert _bloque(con_lectura) == [
+        "primeros-pasos", "quiero-leer", "inicio-cifras", "continuar-leyendo", "latest-updates",
+        "discover", "discover"]
 
 
 def test_cada_vineta_usa_un_reparto_del_catalogo_y_los_pares_van_de_dos_en_dos():
