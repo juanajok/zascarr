@@ -87,6 +87,9 @@ leyendo» y las de los pasos dentro de la losa se quitaron: la losa es la única
 **Cambio del 2026-12-24 (BL-UX29):** la losa pasa de 8 + 4 a todo el ancho, con las cuatro cifras debajo. Con los pasos
 plegados, la losa se estiraba hasta el alto de las cifras y quedaba casi vacía, y las cajas de 150 px partían las palabras.
 
+**Cambio del 2026-12-25 (BL-OBJ1):** «Quiero leer», si hay algo apuntado, va entre la losa y las cifras: es lo que la persona
+eligió leer, y más abajo quedaba a más de dos pantallas en el móvil.
+
 Coste visto en el navegador: con una lectura en curso, la fila 6 + 6 iguala su alto al de la rejilla de
 portadas (2 × 3), y la tarjeta de lectura queda con hueco entre el progreso y sus botones, que bajan al
 pie (regla 3). Si molesta, la alternativa es mostrar 3 portadas a media fila.
