@@ -1,6 +1,6 @@
 # Especificación BL-UX31: Duplicados enseña primero lo que pide una decisión
 
-**Estado:** 2026-12-24, pendiente del visto bueno del PO. Origen: la mirada al escritorio de la
+**Estado:** aprobada por el PO el 2026-12-25 con A1 y B1. Origen: la mirada al escritorio de la
 [revisión del 2026-12-17](revision-ux-coleccionista-2026-12-17.md).
 
 **Benchmark (§13 de CLAUDE.md):** no aplica. Cambia cómo se presenta un informe que ya existe; no toca modelo de datos,
@@ -60,7 +60,7 @@ Alto previsto con los datos de la Pi: unos 9.250 px a 1280 (cálculo, se medirá
 Las pruebas actuales de la pantalla siguen en verde sin tocarlas. Además, en el navegador a 375 y 1280 px: sin desborde y
 desplegable con teclado.
 
-## Decisiones del PO
+## Decisiones del PO (2026-12-25: A1 y B1)
 
 - **A. Qué se hace con el bloque.** Recomendado, **A1:** plegarlo y pasarlo al final. A2: plegarlo sin moverlo.
 - **B. Fecha del informe.** Recomendado, **B1:** decirla (criterio 4). B2: dejarla para U8.
