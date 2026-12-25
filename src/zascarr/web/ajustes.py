@@ -34,6 +34,7 @@ from zascarr.services.auth import (
     crear_cookie_sesion,
 )
 from zascarr.services.blog_feed import estado_feed
+from zascarr.services.compartidos import carpeta_para_transmission, dentro_de
 from zascarr.services.cortesia_estado import texto_politica_ajustes
 from zascarr.services.forum_scraper import (
     ForumFloodControl,
@@ -53,6 +54,7 @@ from zascarr.services.seguridad import (
     fijar_seguridad,
     hay_contrasena,
 )
+from zascarr.services.transmission import TransmissionClient
 from zascarr.utils.cortesia import (
     CortesiaEnEspera,
     FuenteApagada,
@@ -160,7 +162,9 @@ def _contexto() -> dict:
         "prowlarr_indexer_ids": getattr(s, "prowlarr_indexer_ids", ""),
         "prowlarr_indexers_elegidos": _ids_prowlarr(s),
         "transmission_url": s.transmission_url,
-        "transmission_download_dir": getattr(s, "transmission_download_dir", ""),
+        # BL-CICLO2: la ruta como la ve Transmission; lo guardado no cambia por mirarlo.
+        "transmission_download_dir": carpeta_para_transmission(
+            getattr(s, "transmission_download_dir", "") or "", s),
         "transmission_username": s.transmission_username,
         "transmission_password_configurada": bool(s.transmission_password),
         "transmission_enabled": s.transmission_enabled,
@@ -850,7 +854,8 @@ async def guardar_transmission(
     })
     contexto = _contexto_transmission_campos(
         transmission_url=transmission_url.rstrip("/"), transmission_username=transmission_username,
-        transmission_download_dir=carpeta, transmission_enabled=transmission_enabled, errores={},
+        transmission_download_dir=carpeta_para_transmission(carpeta, get_settings()),
+        transmission_enabled=transmission_enabled, errores={},
     )
     contexto["nombre"] = "Transmission"
     return templates.TemplateResponse(request, "_ajustes_guardado.html", contexto)
@@ -1393,6 +1398,30 @@ def _aviso_de_carpeta_transmission(esperada: str, real: str | None) -> str | Non
             "los torrents a la primera: si no existe en la Pi, el envío fallará.")
 
 
+async def _aviso_de_carpeta(
+    cliente: TransmissionClient, configurada: str, real: str | None
+) -> str | None:
+    """BL-CICLO2: qué pasará con lo que se descargue en esa carpeta, preguntando a Transmission."""
+    if not configurada:
+        return None
+    s = get_settings()
+    traducida = carpeta_para_transmission(configurada, s)
+    carpeta, sirve = await cliente.elegir_carpeta(configurada)
+    if sirve is None:
+        return _aviso_de_carpeta_transmission(traducida, real)
+    if not sirve:
+        ejemplo = f", por ejemplo la suya: «{real}»" if real else ""
+        return (f"Conexión correcta, pero Transmission no encuentra la carpeta «{traducida}». "
+                f"Pon una que exista en la Pi{ejemplo}.")
+    host = getattr(s, "host_downloads_dir", "")
+    visibles = (host, getattr(s, "downloads_path", None),
+                getattr(s, "host_amule_incoming_dir", ""), getattr(s, "amule_incoming_dir", ""))
+    if host and all(dentro_de(carpeta, raiz) is None for raiz in visibles):
+        return (f"Conexión correcta, pero ZascArr no ve la carpeta «{carpeta}»: lo que se "
+                f"descargue ahí no llegará a la biblioteca. Usa una que esté dentro de «{host}».")
+    return None
+
+
 async def _test_transmission(
     url: str, username: str, password: str, download_dir: str = ""
 ) -> tuple[bool, str, bool]:
@@ -1428,7 +1457,7 @@ async def _test_transmission(
             real = argumentos.get("download-dir")
             if real is not None and not isinstance(real, str):
                 return False, "Transmission devolvió una respuesta inesperada.", False
-            aviso = _aviso_de_carpeta_transmission(download_dir, real)
+            aviso = await _aviso_de_carpeta(TransmissionClient(url, auth), download_dir, real)
             if aviso:
                 return True, aviso, True
             return True, "Conexión correcta.", False

@@ -218,7 +218,8 @@ class Settings(BaseSettings):
     host_library_dir: str = Field(default="")
     # Rutas REALES del host para traducir las que devuelven los clientes de descargas
     # (HOST_DOWNLOADS_DIR/HOST_AMULE_INCOMING_DIR del .env). No se usan para acceder a
-    # nada: solo para reconocer un archivo compartido (#488).
+    # nada: solo para reconocer un archivo compartido (#488) y para decirle a Transmission su
+    # carpeta con el nombre que tiene en la Pi (BL-CICLO2).
     host_downloads_dir: str = Field(default="")
     host_amule_incoming_dir: str = Field(default="")
     downloads_path: Path = Field(default=Path("/media/downloads"))

@@ -15,6 +15,7 @@ async def test_si_la_carpeta_no_existe_reintenta_con_la_de_transmission():
     se reintenta sin download-dir para no dejar el deseo colgado."""
     cliente = TransmissionClient()
     cliente._rpc = AsyncMock(side_effect=[
+        {"result": "success", "arguments": {"size-bytes": 1}},   # BL-CICLO2: «¿existe?»
         {"result": "invalid download dir", "arguments": {}},
         {"result": "success",
          "arguments": {"torrent-added": {"name": "Absolute Wonder Woman #20"}}},
@@ -24,7 +25,9 @@ async def test_si_la_carpeta_no_existe_reintenta_con_la_de_transmission():
         añadido = await cliente.add_torrent("magnet:?xt=urn:btih:abc")
 
     assert añadido["name"] == "Absolute Wonder Woman #20"
-    assert cliente._rpc.await_count == 2
+    envios = [c for c in cliente._rpc.await_args_list if c.args[0] == "torrent-add"]
+    assert len(envios) == 2
+    assert "download-dir" not in envios[1].args[1]
     assert any(r["event"] == "transmission.download_dir_invalido" for r in registros)
     assert any(r["event"] == "transmission.added_carpeta_por_defecto"
                for r in registros)

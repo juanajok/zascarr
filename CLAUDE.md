@@ -78,6 +78,9 @@ Sigue las guías oficiales con estas precisiones locales:
   y la rechazan el servicio `credenciales` de Compose y la propia app; **nunca** un `:-valor` real en el compose. El `.env`
   se escribe SOLO con `env_escribir` (atómico, sin copias) y es de root `600`; el usuario de servicio no es dueño del
   código ni de la carpeta del `.env`. Los scripts de operación no imprimen credenciales.
+- **Una carpeta de descargas tiene dos nombres** (BL-CICLO2, 2026-12-25): el del contenedor (`downloads_path`) y
+  el de la Pi (`host_downloads_dir`). A Transmission se le da el de la Pi (`carpeta_para_transmission`); dentro de
+  ZascArr se usa el del contenedor (`carpeta_transmission_local`). Nunca se le pasa `transmission_download_dir` tal cual.
 - Integraciones P2P deshabilitadas por defecto (`FORUM_ENABLED=false` y
   análogos): el usuario opta, la app no facilita por defecto. Patrón
   explicado en `LEGAL.md`.

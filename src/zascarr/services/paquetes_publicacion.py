@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from zascarr.config import get_settings
 from zascarr.models import PaqueteEstado, PaqueteOperacion
 from zascarr.services.asignacion import _renameat2_noreplace
+from zascarr.services.compartidos import carpeta_transmission_local
 from zascarr.services.importer import Importer
 
 logger = structlog.get_logger()
@@ -33,7 +34,7 @@ class PaquetePublicacionError(Exception):
 
 def _descargas() -> Path:
     a = get_settings()
-    for valor in (a.transmission_download_dir, a.amule_incoming_dir, a.downloads_path):
+    for valor in (carpeta_transmission_local(a), a.downloads_path, a.amule_incoming_dir):
         if valor:
             p = Path(valor)
             if p.is_dir():

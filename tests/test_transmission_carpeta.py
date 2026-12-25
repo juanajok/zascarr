@@ -1,4 +1,4 @@
-"""BL-CICLO2: Transmission recibe la carpeta con el nombre que tiene en la Pi, no en el contenedor."""
+"""BL-CICLO2: Transmission recibe la carpeta con su nombre en la Pi, no en el contenedor."""
 from __future__ import annotations
 
 from html import unescape
@@ -199,10 +199,10 @@ def _probar(monkeypatch, falso: TransmissionFalso, carpeta: str) -> str:
     return " ".join(unescape(r.text).split())
 
 
-NO_EXISTE = ("Conexión correcta, pero Transmission no encuentra la carpeta «/srv/nada». Pon una que "
-             f"exista en la Pi, por ejemplo la suya: «{PI}».")
-NO_SE_VE = ("Conexión correcta, pero ZascArr no ve la carpeta «/srv/torrents»: lo que se descargue ahí "
-            f"no llegará a la biblioteca. Usa una que esté dentro de «{PI}».")
+NO_EXISTE = ("Conexión correcta, pero Transmission no encuentra la carpeta «/srv/nada». Pon una "
+             f"que exista en la Pi, por ejemplo la suya: «{PI}».")
+NO_SE_VE = ("Conexión correcta, pero ZascArr no ve la carpeta «/srv/torrents»: lo que se descargue "
+            f"ahí no llegará a la biblioteca. Usa una que esté dentro de «{PI}».")
 
 
 @pytest.mark.parametrize(("existen", "carpeta", "texto"), [
@@ -211,7 +211,8 @@ NO_SE_VE = ("Conexión correcta, pero ZascArr no ve la carpeta «/srv/torrents»
     ((PI,), "/srv/nada", NO_EXISTE),
     ((PI, "/srv/torrents"), "/srv/torrents", NO_SE_VE),
 ], ids=["existe_y_se_ve", "ruta_del_contenedor", "no_existe", "no_se_ve"])
-def test_probar_conexion_dice_que_pasa_con_la_carpeta(ajustes, monkeypatch, existen, carpeta, texto):
+def test_probar_conexion_dice_que_pasa_con_la_carpeta(
+        ajustes, monkeypatch, existen, carpeta, texto):
     html = _probar(monkeypatch, TransmissionFalso(*existen), carpeta)
     assert texto in html
     if texto == "Conexión correcta.":
@@ -244,7 +245,8 @@ def con_ruta_de_la_pi(ajustes, monkeypatch, tmp_path):
     return descargas
 
 
-def test_publicar_un_paquete_no_se_va_a_la_carpeta_de_amule(con_ruta_de_la_pi, ajustes, monkeypatch):
+def test_publicar_un_paquete_no_se_va_a_la_carpeta_de_amule(
+        con_ruta_de_la_pi, ajustes, monkeypatch):
     assert paquetes_publicacion._descargas() == con_ruta_de_la_pi / "comics"
     # Una ruta que ZascArr no sabe traducir: la carpeta de descargas, tampoco la de aMule.
     monkeypatch.setattr(ajustes, "transmission_download_dir", "/srv/torrents")

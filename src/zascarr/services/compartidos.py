@@ -19,7 +19,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from enum import StrEnum
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import structlog
 
@@ -148,6 +148,33 @@ def traducir_a_contenedor(ruta: str | Path, settings) -> str | None:
         if raiz is not None and _bajo(real, _real(str(raiz)) or ""):
             return real
     return None
+
+
+def dentro_de(ruta: str, raiz: object) -> PurePosixPath | None:
+    """Lo que queda de `ruta` bajo `raiz`, o `None`. Por carpetas enteras, sin mirar el disco."""
+    if not raiz or not isinstance(raiz, (str, PurePosixPath)):
+        return None
+    try:
+        return PurePosixPath(ruta).relative_to(PurePosixPath(raiz))
+    except ValueError:
+        return None
+
+
+def carpeta_para_transmission(carpeta: str, settings) -> str:
+    """BL-CICLO2: la carpeta con el nombre que tiene en la Pi. Si no es del contenedor, tal cual."""
+    host = getattr(settings, "host_downloads_dir", "")
+    resto = dentro_de(carpeta, getattr(settings, "downloads_path", None))
+    if resto is None or not host or not isinstance(host, str):
+        return carpeta
+    return str(PurePosixPath(host) / resto)
+
+
+def carpeta_transmission_local(settings) -> str:
+    """BL-CICLO2: la misma carpeta vista por ZascArr. Si no se sabe traducir, tal cual."""
+    carpeta = getattr(settings, "transmission_download_dir", None) or ""
+    if dentro_de(str(carpeta), getattr(settings, "host_downloads_dir", "")) is None:
+        return carpeta
+    return traducir_a_contenedor(carpeta, settings) or carpeta
 
 
 def _causa_de_transmission(torrent: dict) -> str:
