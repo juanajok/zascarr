@@ -48,6 +48,22 @@ MODO_CARPETA = 0o775
 MODO_ARCHIVO = 0o664
 
 
+def heredar_permisos(fd: int, original: os.stat_result) -> bool:
+    """Deja el fichero abierto en `fd` con el grupo y los permisos de `original` (BL-PERM1).
+
+    Para quien sustituye un fichero por un temporal de `mkstemp`, que nace `0600` con cualquier
+    umask. Por descriptor y no por nombre: la carpeta es escribible por el grupo y un nombre
+    cambiado por un enlace haría `chmod` sobre otro archivo (SecOps, F-2). El dueño no se copia:
+    exige ser root. Nunca lanza por permisos: devuelve si el modo quedó igual, porque hay discos
+    que no lo admiten y eso no puede impedir guardar."""
+    modo = original.st_mode & 0o777
+    with contextlib.suppress(OSError):
+        os.fchown(fd, -1, original.st_gid)
+    with contextlib.suppress(OSError):
+        os.fchmod(fd, modo)
+    return os.fstat(fd).st_mode & 0o777 == modo
+
+
 @dataclass(frozen=True)
 class CopiaEnRaiz:
     """Temporal copiado dentro de la raíz; el fd se mantiene abierto hasta publicar."""

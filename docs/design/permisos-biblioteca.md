@@ -23,10 +23,12 @@ estricto, se añade una variable `UMASK` con 022 por defecto.
 
 **Límites.**
 - No cambia lo que ya existía: eso se arregla una vez con un `chmod`/`chown` acotado a las rutas afectadas.
-- Un archivo creado con `tempfile.mkstemp` nace `0600` aunque la umask sea 002; quien lo cree dentro de la
-  biblioteca debe copiar el modo (como hace `services/conversion.py::_copiar_permisos`). Pendiente de revisar,
-  fuera de #1156: `services/exportacion_kavita.py` (cuatro `mkstemp` en carpetas que Kavita lee) y
-  `utils/cbz.py` (`mkstemp` + `os.replace` sin copiar el modo).
+- Un archivo creado con `tempfile.mkstemp` nace `0600` aunque la umask sea 002. **Regla:** quien sustituya con él un
+  archivo de la biblioteca copia los permisos del original por descriptor, con `utils/fs.py::heredar_permisos`; quien
+  cree uno nuevo le da `MODO_ARCHIVO`. `services/conversion.py::_copiar_permisos` hace lo primero, pero por nombre.
+- Guardar la ficha en un CBZ (`utils/cbz.py`) y exportar con ficha para Kavita dejaban el archivo en `0600` hasta
+  BL-PERM1 ([especificación](especificacion-BL-PERM1.md)). Los que quedaron así antes no se reparan solos: se cuentan y se
+  corrigen una vez, como el resto de lo que ya existía.
 - `safe_move_en_raiz` (lo usa el importador) enlaza en el mismo dispositivo SOLO si el archivo es del proceso (o root): tras el `os.link` se le da `0664` antes de borrar el origen. Si es de otro usuario (p. ej. Transmission) no se puede cambiar su modo, así que se copia y la copia nace con el modo de la biblioteca (cuesta espacio y tiempo extra en ese caso).
 - Con origen de otro usuario que el grupo no puede leer (p. ej. `0600` de Transmission), antes se enlazaba sin leer el
   contenido; ahora se intenta copiar y falla con un mensaje de permisos (ya no habla de symlink). Las descargas
