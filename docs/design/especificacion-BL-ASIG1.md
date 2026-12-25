@@ -94,6 +94,11 @@ carpeta «Superman Vol. 3»). La vista previa los enseña con su nombre original
     afectados comparten número, esos quedan fuera con el motivo «ya hay otro nº N en esta serie». En la Pi no hay ninguno.
 15. **Repetir es inocuo:** una segunda confirmación contesta que ya no hay nada que recuperar.
 
+*Precisado al escribir las pruebas (2026-12-25), sin cambiar el contrato:* los textos llevan su singular; si ningún original sigue en
+el disco, la página no habla de borrar; y los avisos de fallo son «Esta página ha caducado o no es válida. No se ha cambiado nada:
+ábrela de nuevo.», «Algo ha cambiado desde que abriste esta página. No se ha cambiado nada: revísalo otra vez.» y «No se pudo
+comprobar si se guardó. Vuelve a abrir esta página para ver cómo está.»
+
 ### 4. Lo que no cambia
 
 El esquema de la base de datos, el alta de tomos únicos sin número (ADR 0022, BL-UX2), «Vincular en su sitio», las sugerencias de
