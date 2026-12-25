@@ -416,6 +416,24 @@ class TestCicloDeVidaDelAnfitrion:
         assert r.returncode == 0, r.stdout + r.stderr
         assert not (dir_ensayo / ".parada").exists()
 
+    def test_una_vm_ajena_en_la_maquina_no_decide_el_resultado(self, dir_ensayo, tmp_path):
+        """`cmd_ejecutar` busca QEMU en toda la máquina: otra suite en paralelo paraba esta, sin relación con lo que prueba."""
+        prep = dir_ensayo / "f1bis-prep.qcow2"
+        prep.write_text("overlay")
+        otro = tmp_path / "otro-ensayo"
+        otro.mkdir()
+        pid = _lanzar_falsa(otro)
+        try:
+            _, env = _doble_anfitrion(dir_ensayo, tmp_path, prep=PREP_BIEN)
+            (dir_ensayo / "preparacion.ok").write_text(
+                f"CANDIDATO={env['CANDIDATO']}\nRC=0\nPREP_BYTES={prep.stat().st_size}\nPREP_MTIME={int(prep.stat().st_mtime)}\n")
+            guion, env = _doble_anfitrion(dir_ensayo, tmp_path, prep=PREP_BIEN, orden="cmd_ejecutar")
+            r = _bash(guion, env=env, timeout=60)
+            assert "hay un proceso QEMU en marcha" not in r.stdout + r.stderr
+            assert "INICIO ejecutar" in (dir_ensayo / "cronologia.txt").read_text()
+        finally:
+            os.kill(pid, signal.SIGKILL)
+
     def test_si_el_pidfile_apunta_a_otro_proceso_no_se_toca_y_se_avisa(self, dir_ensayo, tmp_path):
         ajeno = subprocess.Popen(["sleep", "60"])
         try:
