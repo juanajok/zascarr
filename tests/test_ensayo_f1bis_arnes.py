@@ -410,6 +410,12 @@ class TestCicloDeVidaDelAnfitrion:
         assert not (dir_ensayo / "preparacion.ok").exists(), "una preparación interrumpida por un límite se dio por buena"
         assert self._sin_vm_viva(dir_ensayo)
 
+    def test_el_espacio_libre_real_de_la_maquina_no_decide_el_resultado(self, dir_ensayo, tmp_path):
+        """El doble dejaba medir el disco de verdad: con menos de 10 GiB libres en el temporal (un `tmpfs`) fallaban cinco pruebas ajenas."""
+        r, _ = self._correr(dir_ensayo, tmp_path, 'sleep 1; ' + PREP_BIEN, extra='df() { printf "Avail\\n2G\\n"; }')
+        assert r.returncode == 0, r.stdout + r.stderr
+        assert not (dir_ensayo / ".parada").exists()
+
     def test_si_el_pidfile_apunta_a_otro_proceso_no_se_toca_y_se_avisa(self, dir_ensayo, tmp_path):
         ajeno = subprocess.Popen(["sleep", "60"])
         try:
