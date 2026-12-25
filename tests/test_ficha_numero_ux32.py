@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """BL-UX32: la ficha de un número dice de qué serie es y de qué trata, arriba.
 
 Especificación: docs/design/especificacion-BL-UX32.md, contrato 8 a 12.

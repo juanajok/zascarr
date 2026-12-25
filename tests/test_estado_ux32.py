@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """BL-UX32: Estado enseña primero lo que falla y no dice nada que no sea verdad.
 
 Especificación: docs/design/especificacion-BL-UX32.md, contrato 1 a 7. El punto 3 (lo que no cambia no
