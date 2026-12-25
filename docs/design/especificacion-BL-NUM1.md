@@ -1,6 +1,6 @@
 # Especificación BL-NUM1: que la cuenta de números de una serie cuadre
 
-**Estado:** 2026-12-25, **propuesta; pendiente de que el PO la apruebe**. Sale del hallazgo E1 de la
+**Estado:** **aprobada por el PO el 2026-12-25**, con D1 a D4 según lo recomendado. Sale del hallazgo E1 de la
 [revisión UX](revision-ux-coleccionista-2026-12-17.md) y cierra la deuda del rango `1..total_issues` anotada en
 [`BACKLOG.md`](../BACKLOG.md) y en el [benchmark D8](benchmark-D8-politica-busqueda.md). Enmienda el
 [ADR 0019](../adr/0019-relleno-de-huecos-enricher-secundario.md).
@@ -56,7 +56,7 @@ Leídas en el código: Kapowarr `c191dda6` (2026-09-14; `volumes.py`, `comicvine
    y ordenados), `otros` (los que no son enteros, como «½»; saneados, 20 caracteres y 50 como mucho), `fecha` y
    `ultimo_intento`. Sin migración.
 4. A la vez, `total_issues` pasa a ser el total que da la fuente. Es el mismo dato que hoy, puesto al día.
-5. Una lista vacía, incompleta o por encima del tope **no cambia nada**: solo se anota el intento. Un fallo de red, de
+5. Una lista vacía, incompleta, sin ningún entero o por encima del tope **no cambia nada**: solo se anota el intento. Un fallo de red, de
    cortesía o de la API corta el paso en ese ciclo sin anotar. Con Comic Vine apagada o sin clave no se consulta ni la
    base de datos.
 
@@ -78,7 +78,7 @@ Leídas en el código: Kapowarr `c191dda6` (2026-09-14; `volumes.py`, `comicvine
 
 | Caso | Texto |
 |---|---|
-| Normal | «5 números en total — 5 en tu biblioteca, 0 te faltan.» (el de hoy) |
+| Normal | «5 números en total — 5 en tu biblioteca, 0 te faltan.» (el de hoy; con uno solo, «1 número en total») |
 | Con lista y de 1 a 5 números fuera de ella | Se añade: «Además tienes el #0, que Comic Vine no tiene en esta serie.» / «Además tienes 2 números que Comic Vine no tiene en esta serie: #68 y #69.» |
 | Con lista y más de 5 fuera | Se añade: «Además tienes 17 números que Comic Vine no tiene en esta serie.» |
 | Sin lista todavía y números fuera del 1..total | Se añade: «Además tienes el #0, que esta cuenta no incluye.» (y su plural) |
