@@ -52,7 +52,7 @@ Solo se han leído esos ficheros. No se copia código.
 - Repetir la acción no duplica ni da error. No pide el aviso legal: no busca ni descarga nada.
 
 ### R2. En el Inicio
-Bloque «Quiero leer», detrás de «Continuar leyendo» y solo si hay algo apuntado. De la más antigua a la más reciente, cada tarjeta lleva:
+Bloque «Quiero leer», justo detrás de los pasos y antes de «Tu tebeoteca ahora» (cambio del PO del 2026-12-25: detrás de «Continuar leyendo» había que bajar más de dos pantallas en el móvil), y solo si hay algo apuntado. De la más antigua a la más reciente, cada tarjeta lleva:
 - portada y título;
 - barra y texto «18 de 35 terminados»;
 - «Empezar» o «Continuar», con lo que toca: «Continuar · #19». En una saga, nombra la serie y abre el lector dentro de la saga;
@@ -91,6 +91,7 @@ Todo es local: sin red, sin avisos, sin fechas límite ni rachas. No cambia «Qu
 | P-9 | Un solo botón principal; botones con nombre propio para lector de pantalla | `test_accesibilidad_del_bloque` |
 | P-10 | El número de consultas no crece con las tarjetas de serie | `test_consultas_acotadas` |
 | P-11 | La migración sube y baja | `test_migracion_reading_goals` |
+| P-12 | El bloque va entre los pasos y las cifras, también con lectura en curso | `test_quiero_leer_va_entre_los_pasos_y_las_cifras` |
 
 Además: Chrome a 320, 360 y 1 280 px en los dos temas y con teclado, y la cifra de *AIDP* y *Forever Evil* con datos de la Pi en solo lectura.
 

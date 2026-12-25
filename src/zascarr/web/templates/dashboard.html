@@ -61,8 +61,8 @@
 
 
   {#- Plantilla P1 «Losa y satélites» (docs/design/plantillas-de-pagina.md): retícula de 12 columnas.
-      El orden del HTML es el de lectura (WCAG 2.4.3): la tarea que toca, sus cifras, la lectura en
-      curso, lo último que ha entrado y la búsqueda. La losa es la única viñeta con sombra y lleva el
+      El orden del HTML es el de lectura (WCAG 2.4.3): la tarea que toca, lo que quiere leer, las cifras, la
+      lectura en curso, lo último que ha entrado y la búsqueda. La losa es la única viñeta con sombra y lleva el
       único botón principal; sin cifras que enseñar ocupa todo el ancho. -#}
   {% set hay_cifras = r.total_series or d.total %}
   <div class="inicio-pagina">
@@ -111,6 +111,12 @@
       {{ lista_de_pasos() }}
       {% endif %}
     </section>
+
+    {#- BL-OBJ1: lo que la persona eligió leer, antes que las cifras. -#}
+    {% if v.objetivos %}
+    {% set objetivos = v.objetivos %}
+    {% include "_quiero_leer.html" %}
+    {% endif %}
 
     {#- Sin nada registrado no hay «colección» que medir: el subtítulo ya dice lo que se encontró. -#}
     {% if hay_cifras %}
@@ -230,11 +236,6 @@
         {% endfor %}
       </ul>
     </section>
-    {% endif %}
-
-    {% if v.objetivos %}
-    {% set objetivos = v.objetivos %}
-    {% include "_quiero_leer.html" %}
     {% endif %}
 
     <section class="latest-updates {{ "inicio-par" if v.continuar else "inicio-ancha" }}" aria-labelledby="h-ultimas">
