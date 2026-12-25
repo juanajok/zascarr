@@ -7,6 +7,7 @@ un `ImportRun` auditable. El parche ComicInfo es fase 2 y se rechaza aquí.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import errno
 import hashlib
 import json
@@ -47,6 +48,7 @@ from zascarr.models import (
 )
 from zascarr.services.tagger import TaggerService
 from zascarr.utils.cbz import leer_comicinfo, reescribir_con_xml
+from zascarr.utils.fs import MODO_ARCHIVO
 
 logger = structlog.get_logger()
 
@@ -437,6 +439,8 @@ def _escribir_manifiesto(plan: PlanExportacion, root: Path, collection: Collecti
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(datos, f, ensure_ascii=False, indent=2)
             f.flush()
+            with contextlib.suppress(OSError):  # hay discos que no admiten permisos
+                os.fchmod(f.fileno(), MODO_ARCHIVO)
             os.fsync(f.fileno())
         os.replace(temp, destino)
         _fsync_directorio(carpeta)
