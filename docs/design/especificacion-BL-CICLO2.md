@@ -38,7 +38,8 @@ Visto en la Pi el 2026-12-25 (solo lectura; Transmission 4.1.0-beta.2):
 
 1. Si la carpeta configurada está dentro de `downloads_path` y se conoce `host_downloads_dir`, se cambia un prefijo por
    el otro: `/media/downloads/comics` pasa a `/media/Descargas/torrents/completos/comics`. Por carpetas enteras, no
-   por texto: `/media/downloads2` no se traduce.
+   por texto: `/media/downloads2` no se traduce. Si una de las dos carpetas contiene a la otra, manda la más concreta: una
+   ruta que ya es de la Pi no se traduce dos veces.
 2. Cualquier otra ruta se usa como está: la escribió la persona, tal como la ve Transmission.
 3. Antes de enviar se pregunta a Transmission si la carpeta existe (`free-space`: `size-bytes` negativo significa que
    no). Se prueba la traducida y, si no existe, la configurada: así sigue funcionando un Transmission en otro contenedor
@@ -48,7 +49,7 @@ Visto en la Pi el 2026-12-25 (solo lectura; Transmission 4.1.0-beta.2):
 5. Si no existe ninguna, se envía **sin carpeta** y Transmission usa la suya, como ya se decidió el 2026-11-16. Se
    registra `transmission.download_dir_invalido`, sin rutas.
 6. Si no se puede preguntar (versión sin `free-space`, respuesta rara o fallo), se envía a la traducida. La pregunta
-   nunca impide un envío. El reintento actual ante un rechazo se conserva.
+   nunca impide un envío, y todas juntas tienen 10 s: si se agotan, cuenta como «no se puede preguntar». El reintento actual ante un rechazo se conserva.
 7. Vale para todos los envíos, porque pasan por `add_torrent`: el ciclo, «Buscar ahora» y las mejoras.
 
 ## R2. Ajustes dice la verdad
@@ -71,7 +72,7 @@ carpeta de aMule, que ZascArr también ve.
 
 `importer.py`, `paquetes.py`, `paquetes_extraccion.py` y `paquetes_publicacion.py` usan el mismo dato como carpeta propia.
 Con una ruta de la Pi, el importador no pierde nada, porque también mira `downloads_path`; pero la publicación de paquetes
-se iría a la carpeta de aMule. Los cuatro la traducen al contenedor con `traducir_a_contenedor` (#488); si no se puede,
+se iría a la carpeta de aMule. Los cuatro la traducen a `downloads_path`, nunca a la biblioteca aunque la contenga; si no se puede,
 usan `downloads_path` antes que la de aMule.
 
 ## R4. Lo que ya se envió mal
@@ -142,17 +143,19 @@ En `tests/test_transmission_carpeta.py`, primero en rojo. Transmission, simulado
 | Regla | Prueba |
 |---|---|
 | R1.1 | `test_la_ruta_del_contenedor_se_envia_como_la_ve_la_pi` · `test_un_prefijo_parecido_no_se_traduce` |
+| R1.1, anidadas | `test_traducir_dos_veces_no_cambia_nada` · `test_la_carpeta_de_la_pi_puede_contener_la_del_contenedor` |
 | R1.2 | `test_una_ruta_de_la_pi_se_envia_como_esta` · `test_sin_carpeta_del_host_no_se_traduce` |
 | R1.3 | `test_si_la_traducida_no_existe_se_usa_la_configurada` |
 | R1.4 | `test_una_subcarpeta_que_falta_vale_si_existe_la_de_descargas` |
 | R1.5 | `test_si_no_existe_ninguna_se_envia_sin_carpeta` · `test_el_registro_no_lleva_rutas` |
 | R1.6 | `test_sin_respuesta_de_free_space_se_envia_igual` (método desconocido, respuesta rara y fallo de red) |
+| R1.6, plazo | `test_un_transmission_lento_no_alarga_el_envio` |
 | R1.7 | `test_ciclo_buscar_ahora_y_mejoras_usan_la_misma_carpeta` |
 | R2.1 | `test_ajustes_ensena_la_ruta_de_la_pi` · `test_ver_ajustes_no_cambia_lo_guardado` |
 | R2.1, ayuda | `test_la_ayuda_del_campo_dice_que_pasa_si_no_existe` |
 | R2.2 | `test_probar_conexion_dice_que_pasa_con_la_carpeta` (uno por fila) |
 | R2.2, límites | `test_probar_conexion_sin_poder_comprobar_da_el_aviso_de_siempre` · `test_sin_carpeta_del_host_no_se_afirma_que_no_se_ve` |
-| R3 | `test_publicar_un_paquete_no_se_va_a_la_carpeta_de_amule` · `test_el_importador_mira_la_ruta_del_contenedor` |
+| R3 | `test_publicar_un_paquete_no_se_va_a_la_carpeta_de_amule` · `test_el_importador_mira_la_ruta_del_contenedor` · `test_la_ruta_local_no_pasa_por_la_biblioteca` |
 
 Deben seguir en verde `test_transmission_add.py` y `test_compartidos.py`. La primera simula respuestas en orden y habrá que
 añadirle la de `free-space`, sin tocar lo que exige. `test_avisa_si_la_carpeta_no_es_la_de_transmission` sigue igual: ese aviso
