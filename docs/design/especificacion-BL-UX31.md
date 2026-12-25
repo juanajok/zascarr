@@ -38,7 +38,8 @@ ficheros, seguridad ni el ciclo de descargas.
 
 **Medido al terminar** (demo local con 200 casos guardados de 202, 2026-12-25): el bloque plegado ocupa 158 px a 1280 y
 243 px a 375, y la página ya no se desborda a 375 (375 px de ancho; sin el arreglo de la ruta, los mismos 393 que en la
-Pi). Con eso, la página de la Pi quedaría en unos 9.200 px a 1280 y 14.900 a 375 (cálculo, falta comprobarlo allí).
+Pi). En la Pi, ya desplegado: 9.162 px a 1280 y
+14.833 a 375, sin desborde.
 
 ## Fuera, a propósito
 

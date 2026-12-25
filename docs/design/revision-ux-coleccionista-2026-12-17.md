@@ -43,13 +43,31 @@ coherencia o accesibilidad; **B** pulido.
 ## El escritorio (añadido el 2026-12-24)
 
 Mirado en la Pi a 1280 × 800, solo lectura, con todos los lotes de abajo ya desplegados: Inicio, Biblioteca, Por revisar,
-Deseados, Novedades, Mejoras, Duplicados, Descubrir y la parte alta de Ajustes. Sin mirar: Estado, las fichas y el lector.
+Deseados, Novedades, Mejoras, Duplicados, Descubrir y la parte alta de Ajustes. Estado, las fichas y el lector se miraron
+el 2026-12-25, con `045bcef7` desplegado.
 
 - **Resuelto en [BL-UX29](especificacion-BL-UX29.md):** el menú no cabía, la losa de Inicio quedaba casi vacía, sobraba una
   franja arriba, «Saltar a los resultados» asomaba siempre y dos campos cortaban su propio texto.
 - **Resuelto en [BL-UX31](especificacion-BL-UX31.md):** Duplicados abría con 200 casos de «El mismo número, en dos
   ediciones», que no piden nada («esto es solo para que lo sepas»). Ahora van plegados y al final.
 - **Anotado, sin historia:** el campo «Buscar…» del menú mide unos 130 px.
+
+### Estado, fichas y lector (2026-12-25)
+
+| # | Gravedad | Hallazgo | Dónde |
+|---|---|---|---|
+| E1 | A | **La cuenta de números no suma** en 9 de las 58 series que la enseñan. Flashpoint: «6 números en total — 6 en tu biblioteca, 1 te falta», y pide el #6 aunque la portada del #5 dice «5 of 5». En 8 hay un #0: la cuenta de lo que tienes lo incluye y la de lo que falta va de 1 al total. En Runaways el total es 1 y hay 18. Con «Completar la serie», esos números se buscan. Es la deuda ya anotada en `BACKLOG.md` (rango `1..total_issues`), ahora medida. | `services/series.py::compute_missing_issues`, `series_detail.html` |
+| E2 | M | **Estado dice algo que no es verdad, y en rojo.** «ZascArr no ha hecho nada por su cuenta» sale siempre que falte alguna sinopsis, haya o no fuentes encendidas. En la Pi hay una encendida y rellena sinopsis sola (BL-SINOP4). | `services/cobertura.py::texto_accion` |
+| E3 | M | **Estado deja para el final lo que promete.** La página es «Cómo están las piezas», pero la tabla de piezas y los avisos empiezan a unos 1.600 px, detrás de versión, cobertura, esperas y copias. | `estado.html` |
+| E4 | M | **La ficha de un número no dice de qué serie es.** El título es «Número 5» y el enlace, «Volver a la serie»; «Flashpoint» aparece a 1.089 px. La sinopsis, a 1.285 px, va detrás del formulario de lectura. | `issue_detail.html` |
+| E5 | B | «Márcalo cuando lo termines; ZascArr no lee el archivo» se quedó atrás: el lector propio ya guarda el progreso. | `services/lectura.py` |
+| E6 | B | Éxitos viejos en verde como si fueran de hoy: la actualización y la restauración del 5 de diciembre. | `estado.html` |
+| E7 | B | Estado mezcla dos letras en títulos del mismo nivel (Archivo y Anton) y dos anchos de caja. | `estado.html` |
+| E8 | B | Lector, en la primera página: con los controles ocultos se ve la flecha de atrás, que no sirve, y no la de avanzar. Lo demás del lector está bien. | `web.css`, `.lector-flecha[aria-disabled="true"]` |
+| E9 | B | La ayuda de «Añadir números del disco» va bajo «Marcar como favorita», lejos de su botón. | `series_detail.html` |
+
+**Ojo con E1:** un #0 no demuestra que el último número no exista. El #0 puede ser de otra edición y estar mal vinculado,
+así que la regla se decide midiendo serie por serie, no dándolo por hecho.
 
 ## Propuesta, por lotes
 
