@@ -48,7 +48,7 @@ from zascarr.models import (
     WishlistStatus,
     collection_series,
 )
-from zascarr.services import actividad, tareas
+from zascarr.services import actividad, objetivos, tareas
 from zascarr.services.archivos_por_numero import archivos_por_numero
 from zascarr.services.arcos import sagas_de_serie
 from zascarr.services.calidad import buscar_mejoras
@@ -232,6 +232,7 @@ from zascarr.utils.portada_rar import (
 )
 from zascarr.web.asistente_vinculacion import FORMATOS_LEGIBLES
 from zascarr.web.atribucion import atribucion_de_relleno, atribucion_fandom
+from zascarr.web.objetivos import AVISOS as AVISOS_QUIERO
 from zascarr.web.retorno import volver_segura
 from zascarr.web.routes import crear_templates
 
@@ -737,6 +738,15 @@ async def cambiar_obra_unica(
     return templates.TemplateResponse(request, "_obra_unica_serie.html", contexto)
 
 
+async def _quiero_leer(db: AsyncSession, series_id: UUID) -> bool:
+    """¿Está en «Quiero leer»? (BL-OBJ1); un fallo no puede romper la ficha."""
+    try:
+        return await objetivos.esta_apuntada(db, objetivos.SERIE, series_id)
+    except Exception:  # noqa: BLE001
+        logger.warning("serie.quiero_leer_fallo", series_id=str(series_id), exc_info=True)
+        return False
+
+
 async def _destino_de_lectura(db: AsyncSession, series_id: UUID):
     """Botón de lectura de la ficha de serie (UXA-09); un fallo no puede romper la ficha."""
     try:
@@ -835,6 +845,9 @@ async def detalle(series_id: UUID, request: Request, volver: str = Query(default
         "portada_version": await _version_de_portada(db, series),
         # UXA-09: va la última, como el resto de consultas añadidas después de las históricas.
         "destino_lectura": await _destino_de_lectura(db, series_id),
+        # BL-OBJ1
+        "quiero_leer": await _quiero_leer(db, series_id),
+        "aviso_quiero": AVISOS_QUIERO.get(guardado),
     })
     # #233/BL-R4: el aviso de una propuesta sin aplicar y sus acciones no se sirven de caché.
     respuesta.headers["Cache-Control"] = "no-store"
