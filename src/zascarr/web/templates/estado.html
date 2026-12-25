@@ -2,7 +2,7 @@
 {% block title %}Estado — ZascArr{% endblock %}
 {% block content %}
 <h1>Estado</h1>
-<p class="subtitle">Cómo están las piezas de las que depende ZascArr. Se actualiza sola cada 10 segundos.</p>
+<p class="subtitle">Cómo están las piezas de las que depende ZascArr.</p>
 <div class="pending-card estado-summary">
   <div id="summary-dot" class="estado-dot estado-neutral"></div>
   <div>
@@ -10,6 +10,29 @@
     <div id="summary-detail" class="estado-summary-detail"></div>
   </div>
 </div>
+
+{#- BL-UX32: primero lo que falla. Las filas llegan pintadas, con los nombres y el orden de CHECK_LABELS
+    (lo comprueba una prueba), para que la página no salte cuando responde el sondeo. -#}
+<section id="piezas" aria-labelledby="piezas-titulo">
+  <h2 id="piezas-titulo" class="seccion titulo-frase">Piezas</h2>
+  <p class="muted">Se comprueban solas cada 10 segundos.</p>
+  <div class="pending-card estado-checks" id="checks">
+    {% for clave, nombre in [("database", "Base de datos"), ("transmission", "Transmission"),
+                             ("amule", "aMule"), ("vpn", "VPN"), ("backup", "Copias de seguridad"),
+                             ("restore", "Comprobación de restauración"), ("disk", "Disco")] %}
+    <div id="check-{{ clave }}" class="estado-check-row">
+      <div class="estado-dot estado-dot-sm estado-neutral"></div>
+      <div class="estado-check-name">{{ nombre }}</div>
+      <div class="estado-check-status">Comprobando…</div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section id="warnings" class="estado-warnings" aria-labelledby="warnings-titulo">
+  <h2 id="warnings-titulo" class="seccion titulo-frase">Avisos</h2>
+  <div class="caption estado-ancho"><ul id="warnings-list"></ul></div>
+</section>
 
 {#- P-1…P-5 (especificacion-ops4-progreso.md): versión y actualización, un solo bloque tras el resumen.
     Dos `section`: la de versión nunca lleva acciones (puerta de #443 A). -#}
@@ -74,8 +97,8 @@
   {% elif cobertura %}
     <p class="cobertura-linea">{{ cobertura.texto_series }}</p>
     <p class="cobertura-linea">{{ cobertura.texto_numeros }}</p>
-    {% if cobertura.texto_accion %}
-      {% call ui.aviso("warn") %}{{ cobertura.texto_accion }}{% endcall %}
+    {% if datos_faltan %}
+    <p>{{ datos_faltan.texto }}{% if datos_faltan.enlace %} <a href="{{ datos_faltan.enlace }}">{{ datos_faltan.accion }}</a>{% endif %}</p>
     {% endif %}
     <details>
       <summary>De dónde sale cada dato</summary>
@@ -148,7 +171,7 @@
 </section>
 
 <section id="disponibilidad" aria-labelledby="disponibilidad-titulo">
-  <h2 id="disponibilidad-titulo" class="seccion">Tu biblioteca en disco</h2>
+  <h2 id="disponibilidad-titulo" class="seccion titulo-frase">Tu biblioteca en disco</h2>
   {% if disponibilidad_error %}
     {% call ui.aviso("warn") %}
       <strong>No se ha podido leer el resultado de la última comprobación de archivos.</strong>
@@ -167,18 +190,11 @@
 
 {% if v is defined %}{% include "_copias_bloque.html" %}{% endif %}
 
-<p class="caption"><a class="btn ghost sm" href="/ui/exportar">Descargar tebeoteca y deseados (CSV)</a>
+<p class="caption estado-ancho"><a class="btn ghost sm" href="/ui/exportar">Descargar tebeoteca y deseados (CSV)</a>
   Esto no es una copia de seguridad.</p>
 
-<div id="warnings" class="caption estado-warnings">
-  <div class="estado-warnings-title">Avisos</div>
-  <ul id="warnings-list"></ul>
-</div>
-
-<div class="pending-card estado-checks" id="checks"></div>
-
 <section id="diagnostico" class="estado-diagnostico" aria-labelledby="h-diagnostico">
-  <h2 id="h-diagnostico" class="titulo-frase">Registro de la aplicación</h2>
+  <h2 id="h-diagnostico" class="seccion titulo-frase">Registro de la aplicación</h2>
   <p class="muted">Si algo no funciona, descarga los últimos registros para compartirlos.
     Están saneados: sin rutas, nombres, contraseñas ni tokens.</p>
   <a class="btn ghost sm" href="/ui/logs/visor">Ver/descargar registros por fecha</a>
@@ -273,14 +289,25 @@
     unreachable:  { level: "neutral", label: "ZascArr no responde" },
   };
 
+  // Lo último pintado: con la misma respuesta no se toca nada (si no, «Detalle técnico» se cerraba solo).
+  let pintado = null;
+  const detalles = {};
+
   function renderHealth(data) {
+    const version = data && data.version ? "v" + data.version + " · " : "";
+    document.getElementById("footer").textContent =
+      version + "Última comprobación: " + new Date().toLocaleTimeString("es-ES");
     // PR-5: durante una actualización la app se reinicia; que no responda es lo esperado.
     if ((!data || data.status === "unreachable") && window.zascarrActualizando && window.zascarrActualizando()) {
       document.getElementById("summary-dot").className = "estado-dot estado-neutral";
       document.getElementById("summary-label").textContent = "Actualizando…";
       document.getElementById("summary-detail").textContent = "";
+      pintado = null;
       return;
     }
+    const respuesta = JSON.stringify(data ? [data.status, data.checks, data.warnings] : null);
+    if (respuesta === pintado) return;
+    pintado = respuesta;
     const meta = SUMMARY_META[data && data.status] || SUMMARY_META.unreachable;
     document.getElementById("summary-dot").className = "estado-dot estado-" + meta.level;
     document.getElementById("summary-label").textContent = meta.label;
@@ -344,6 +371,8 @@
           pre.className = "estado-detalle";
           pre.textContent = raw;
           det.append(sum, pre);
+          det.open = Boolean(detalles[key] && detalles[key].open);
+          detalles[key] = det;
           li.appendChild(det);
         }
         warningsList.appendChild(li);
@@ -352,10 +381,6 @@
     } else {
       warningsEl.classList.remove("visible");
     }
-
-    const footer = document.getElementById("footer");
-    const version = data && data.version ? "v" + data.version + " · " : "";
-    footer.textContent = version + "Última comprobación: " + new Date().toLocaleTimeString("es-ES");
   }
 
   async function poll() {

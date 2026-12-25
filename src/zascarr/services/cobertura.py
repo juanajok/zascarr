@@ -74,13 +74,6 @@ class Cobertura:
                 f"{self.numeros_fecha} de {self.numeros_total} con fecha de portada.")
 
     @property
-    def texto_accion(self) -> str | None:
-        if not self.baja:
-            return None
-        return ("Puedes leer la información de tus archivos o encender una fuente "
-                "en Ajustes; ZascArr no ha hecho nada por su cuenta.")
-
-    @property
     def texto_fecha(self) -> str:
         return f"Calculado el {self.calculado.astimezone().strftime('%d/%m/%Y a las %H:%M')}."
 
@@ -172,6 +165,21 @@ async def calcular(db: AsyncSession) -> Cobertura:
         series_por_fuente=_mapa(fila["series_fuentes"]),
         numeros_por_fuente=_mapa(fila["numeros_fuentes"]),
     )
+
+
+def fuentes_de_sinopsis(ajustes) -> list[str]:
+    """Las fuentes que el enriquecedor consulta de verdad y traen sinopsis, por su nombre visible.
+
+    Sin su clave o su token no se consultan. GCD y Tebeosfera no traen sinopsis."""
+    consultadas = {
+        "Comic Vine": ajustes.comicvine_enabled and (ajustes.comicvine_api_key or "").strip(),
+        "AniList": ajustes.anilist_enabled,
+        "Metron": ajustes.metron_enabled and (ajustes.metron_token or "").strip(),
+        "Open Library": ajustes.open_library_enabled,
+        "DC Database": ajustes.fandom_dc_enabled,
+        "Marvel Database": ajustes.fandom_marvel_enabled,
+    }
+    return [nombre for nombre, activa in consultadas.items() if activa]
 
 
 # ── BL-UX23: el paso que falta para tener sinopsis (aviso del Inicio) ─────────────────────────

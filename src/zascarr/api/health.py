@@ -35,6 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from zascarr.config import get_settings
 from zascarr.database import get_db
 from zascarr.services import salud_resumen
+from zascarr.services.ops_host import BACKUP_WARN_AFTER_S
 from zascarr.services.salud_resumen import registro_ausente
 from zascarr.services.seguridad import aviso_de_exposicion, estado_de_seguridad
 from zascarr.utils import lector_rar
@@ -61,9 +62,8 @@ _EXTERNAL_CHECK_TIMEOUT_S = 3.0
 # "stale": el script del host probablemente ha muerto sin avisar.
 VPN_STALE_AFTER_S = 300  # 5 minutos (el timer corre cada minuto)
 
-# #334: la copia diaria corre una vez al día. 26 h tolera un ciclo perdido;
-# 48 h ya es un fallo visible (dos ciclos sin copia completa).
-BACKUP_WARN_AFTER_S = 26 * 3600
+# #334: la copia diaria corre una vez al día. 26 h (`ops_host.BACKUP_WARN_AFTER_S`) tolera un ciclo
+# perdido; 48 h ya es un fallo visible (dos ciclos sin copia completa).
 BACKUP_FAIL_AFTER_S = 48 * 3600
 
 _BACKUP_ERRORES = {

@@ -265,6 +265,9 @@ como marco permanente.
   «Sí, organizar» (aceptar una sugerencia).
 - **Un aviso no parece un botón** (decidido el 2026-10-20): la sombra dura desplazada es de los botones
   (y del rótulo girado); `.caption` y `.aviso` van sin ella, con el canto de panel.
+- **Un éxito caduca; un fallo o una duda, no** (decidido el 2026-12-25, BL-UX32): el verde dura 24 horas
+  (`ops_host.EXITO_RECIENTE_S`) y después queda una línea de texto normal con su fecha. El rojo es solo para
+  lo que falla: un dato que falta va en texto normal.
 - **Títulos que son frases o rutas, en Archivo** (decidido el 2026-10-20): clase `.titulo-frase` para
   cualquier título de más de 3 palabras o que muestre una ruta de carpeta (en mayúsculas perdería su
   caja). Los `h1` de pantalla siguen siendo rótulos en Anton.
@@ -274,7 +277,8 @@ como marco permanente.
   diferencia (copias idénticas que el registro dejó fuera). Un paso no añade cifras sueltas.
 - **Presupuesto de texto** (historia U21, decidido el 2026-10-15; los umbrales
   son provisionales hasta validarlos en U10):
-  - Una frase de entrada por pantalla, de ≤ 20 palabras, que diga qué se hace aquí.
+  - Una frase de entrada por pantalla, de ≤ 20 palabras, que diga qué se hace aquí. Excepción (PO,
+    2026-12-25, BL-UX32): la ficha de número, que enseña ahí su fecha y sus páginas.
   - ≤ 50 palabras visibles antes de la primera acción. El resto va en
     `<details>` («¿De dónde salen estos datos?», «Avanzado»).
   - La garantía («no se mueve ni se renombra nada») va **junto a la acción

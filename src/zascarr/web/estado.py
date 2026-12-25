@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+from dataclasses import dataclass
 
 import structlog
 from fastapi import APIRouter, Depends, Request
@@ -28,6 +29,7 @@ from zascarr.services import cobertura, disponibilidad
 from zascarr.services.aviso_version import aviso_version
 from zascarr.services.cortesia_estado import filas_cortesia, snapshot_publico
 from zascarr.web.copias import contexto_bloque as contexto_copias
+from zascarr.web.descubrir_texto import enumerar
 from zascarr.web.disponibilidad import registrar_filtros
 from zascarr.web.progreso_actualizacion import texto_actualizacion, vista_actualizacion
 from zascarr.web.routes import crear_templates
@@ -40,6 +42,38 @@ router = APIRouter(tags=["ui"])
 
 # Textos y vista de la actualización: `web/progreso_actualizacion.py` (los comparte el fragmento de progreso).
 _texto_actualizacion = texto_actualizacion
+
+
+@dataclass(frozen=True)
+class DatosQueFaltan:
+    """Qué pasa con los datos que faltan: texto normal, nunca un aviso (BL-UX32)."""
+
+    texto: str
+    accion: str = ""
+    enlace: str = ""
+
+
+def datos_que_faltan(cob: cobertura.Cobertura | None, ajustes) -> DatosQueFaltan | None:
+    """Pura. Quién los está completando o, si no lo hace nadie, el paso que falta; `None` si no falta nada."""
+    if cob is None or not cob.baja:
+        return None
+    fuentes = cobertura.fuentes_de_sinopsis(ajustes)
+    if fuentes:
+        return DatosQueFaltan(f"ZascArr va completando estos datos con {enumerar(fuentes)}, "
+                              "unas pocas series en cada ciclo.")
+    if ajustes.comicvine_enabled:
+        return DatosQueFaltan("Comic Vine está encendida, pero le falta la clave gratuita.",
+                              "Añadir la clave", "/ui/ajustes#ajustes-comic-vine")
+    if ajustes.metron_enabled:
+        return DatosQueFaltan("Metron está encendido, pero le falta el token.",
+                              "Añadir el token", "/ui/ajustes#ajustes-metron")
+    otras = (ajustes.gcd_enabled, ajustes.tebeosfera_enabled, ajustes.reading_orders_enabled,
+             ajustes.continuity_guide_enabled, ajustes.comic_book_herald_enabled)
+    texto = ("Las fuentes que tienes encendidas no traen sinopsis. Puedes leer la información de tus "
+             "archivos o encender otra fuente." if any(otras) else
+             "Ninguna fuente de datos está encendida. Puedes leer la información de tus archivos o "
+             "encender una fuente.")
+    return DatosQueFaltan(texto, "Elegir fuentes", "/ui/ajustes#ajustes-metadatos")
 
 
 @router.get("/ui/version/estado")
@@ -75,6 +109,7 @@ async def estado(request: Request, db: AsyncSession = Depends(get_db)) -> HTMLRe
             await db.rollback()
     try:
         contexto["cobertura"] = await cobertura.calcular(db)
+        contexto["datos_faltan"] = datos_que_faltan(contexto["cobertura"], get_settings())
     except Exception as exc:  # noqa: BLE001 — Estado no puede caerse por una cifra
         logger.warning("estado.cobertura_no_leida", error=type(exc).__name__)
         contexto["cobertura_error"] = True

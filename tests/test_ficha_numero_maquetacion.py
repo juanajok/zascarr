@@ -81,6 +81,8 @@ def test_la_garantia_va_junto_al_boton_de_guardar():
 
 def test_solo_la_garantia_va_en_caja_amarilla():
     """La ayuda es texto secundario; el amarillo, solo para la garantía (PO, 2026-11-20)."""
-    assert '<p class="muted">{{ textos_lectura.ayuda }}</p>' in LECTURA
+    # BL-UX32: la ayuda depende de si hay archivo que leer y va en la ficha, fuera de lo que htmx recambia.
+    assert '<p class="muted">{{ textos_lectura.ayuda if lector_archivo else' in FICHA
+    assert "textos_lectura.ayuda" not in LECTURA
     assert LECTURA.count('class="caption"') == 1
     assert '<p class="caption">{{ textos_lectura.garantia }}</p>' in LECTURA

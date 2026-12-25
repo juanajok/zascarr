@@ -336,6 +336,7 @@ Vacío:
 
 1. **H2 «Tu lectura»**.
 2. Frase de ayuda: «Márcalo cuando lo termines; ZascArr no lee el archivo.» (9 palabras).
+   *Sustituida el 2026-12-25 por [BL-UX32](especificacion-BL-UX32.md): ZascArr ya tiene lector y guarda la página.*
 3. **Estado**: mismo grupo de tres radios; etiqueta visible «Estado» o `legend`; por defecto
    `Sin leer`.
 4. **Puntuación (1–5)**: `<select>` con «Sin puntuación», 1, 2, 3, 4, 5. La opción vacía permite
@@ -567,7 +568,7 @@ conservar un estado que la pantalla no sabe explicar. No hay migración ni cuart
 3. **«Quitar «Leído» no borra tu nota ni tu puntuación»** se dice de forma visible en las dos
    pantallas. Es la decisión que evita que el coleccionista tenga miedo de tocar el estado.
 4. **«ZascArr no lee el archivo»** aparece en «Tu lectura» para separar «leído» de una integración
-   con Kavita que no existe. No se promete sincronización.
+   con Kavita que no existe. No se promete sincronización. *(Sustituido por BL-UX32, 2026-12-25.)*
 5. **«3 de 12 series con algún número leído.»**, no «3 de 12 leídos»: la pantalla cuenta series, no
    números. El filtro es de series; el recuento de números exigiría otro concepto.
 6. **«Sin leídos»** es el valor `no`: series sin ningún número terminado. No se llama «Sin empezar»

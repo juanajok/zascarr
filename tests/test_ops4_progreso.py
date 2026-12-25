@@ -47,10 +47,14 @@ def _activa(ruta: Path, fase: str = "build", **kw) -> None:
     _escribir(ruta, estado=estado, fase=fase, **kw)
 
 
+#: Un éxito reciente: el de más de 24 horas cambia de texto (BL-UX32, `test_estado_ux32.py`).
+_HACE_UN_RATO = int(time.time()) - 600
+
+
 def _hecha(ruta: Path, *, cambio: bool) -> None:
     _escribir(ruta, estado="hecha", fase="fin", resultado="hecha", codigo="success:exited:0",
               head0=_HEAD0, sha_actual=_SHA if cambio else _HEAD0,
-              inicio=1_796_465_240, actualizado=1_796_465_265)
+              inicio=_HACE_UN_RATO - 25, actualizado=_HACE_UN_RATO)
 
 
 def _preparar(monkeypatch, ruta: Path, *, version: str = "actualizada") -> None:
@@ -221,8 +225,8 @@ def test_hecha_sin_cambios_dice_que_ya_estaba_al_dia(cliente, tmp_path, monkeypa
     _hecha(ruta, cambio=False)
     _preparar(monkeypatch, ruta)
     texto = _visible(_seccion(cliente.get("/estado").text, "actualizacion"))
-    fecha = time.strftime("%d/%m/%Y", time.localtime(1_796_465_265))
-    hora = time.strftime("%H:%M", time.localtime(1_796_465_265))
+    fecha = time.strftime("%d/%m/%Y", time.localtime(_HACE_UN_RATO))
+    hora = time.strftime("%H:%M", time.localtime(_HACE_UN_RATO))
     assert (f"Ya tenías la versión más reciente. Se ha revisado y reiniciado ZascArr el {fecha} "
             f"a las {hora}.") in texto
     assert "Recargar la página" not in texto
