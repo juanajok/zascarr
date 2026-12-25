@@ -132,6 +132,7 @@ la especificación recoge su decisión.
 | Ediciones, ficheros, metadatos de cómic | Kapowarr / Mylar3 |
 | Capítulos, fuentes de manga, lectura, interoperabilidad | Suwayomi; Kaizoku (`oae/kaizoku`, **archivado**: patrón histórico de descarga y de aviso a Komga/Kavita, no referencia viva) |
 | Lectura propia, visor, UX de lector y clientes OPDS/OPDS-PSE | YACReader y OpenComic (gestión y trato de imágenes); Panels, Chunky y KOReader (UX de lector y clientes OPDS-PSE); Komga y Kavita (servidor, OPDS/OPDS-PSE y API). Ficha: `docs/design/benchmark-BL-LEC-mercado-lectores-2026.md` |
+| IA opcional y MCP de solo lectura | Sonarr y Radarr (sin MCP oficial; la propuesta de Sonarr #9157 se cerró), Kapowarr, Mylar3, Komga y Kavita (sin IA ni MCP oficial a 2026-12-09). Ficha: [`benchmark-BL-IA00-referencias-ia-mcp.md`](benchmark-BL-IA00-referencias-ia-mcp.md) |
 
 ## Qué nos habría ahorrado
 

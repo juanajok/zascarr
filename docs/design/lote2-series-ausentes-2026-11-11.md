@@ -13,7 +13,7 @@
 - duplicados del mismo número se enlazan al mismo Issue.
 
 Se descartan para este lote: `Flash`/`The Flash`, `Catwoman`, `Injustice
-Año N`, `JLD`, `OP`/`One Piece`, `Monstress`, `Dreadstar` y `The Sandman`
+Año N`, `JLD`, `OP`/`One Piece`, `Monstress`, `Brumalia` y `The Sandman`
 (varias carpetas/arcos). `Teen Titans`, `Birds of Prey`, `Action Comics`,
 `Superboy` y `Batgirl` quedan para el lote 3.
 

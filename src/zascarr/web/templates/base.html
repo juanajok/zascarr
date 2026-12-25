@@ -6,6 +6,7 @@
 {#- Tras un envío con errores el título empieza por «Error: » (GOV.UK; benchmark-designsystems-surf, A2):
     es lo primero que anuncia un lector de pantalla y lo que se ve en la pestaña. -#}
 <title>{% if errores is defined and errores %}Error: {% endif %}{% block title %}ZascArr{% endblock %}</title>
+<script src="/static/tema.js"></script>
 <link rel="stylesheet" href="/static/web.css">
 <link rel="icon" href="/static/brand/zascarr-favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/static/brand/zascarr-favicon-32.png" type="image/png" sizes="32x32">
@@ -17,12 +18,12 @@
   <div class="app">
     <div class="side">
       <a href="/ui/" class="brand">ZascArr</a>
-      {{ ui.menu(request.url.path) }}
+      {% set tema_id = "navegacion" %}
+      {% include "_selector_tema.html" %}
+      {{ ui.menu(request.url.path, auth_activo()) }}
       {% if auth_activo() %}
       <div class="side-foot">
-        <form method="post" action="/logout" class="nav-logout">
-          <button type="submit" class="btn-logout">Cerrar sesión</button>
-        </form>
+        {{ ui.cerrar_sesion() }}
       </div>
       {% endif %}
     </div>

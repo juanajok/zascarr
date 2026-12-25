@@ -17,6 +17,7 @@ from zascarr.services.novedades import (
     etiqueta_semana,
     filtrar_editorial,
     semana_iso,
+    solo_propias,
 )
 from zascarr.web.routes import crear_templates
 
@@ -31,6 +32,7 @@ async def novedades(
     request: Request,
     semana: str | None = Query(default=None),
     editorial: str | None = Query(default=None),
+    todo: str | None = Query(default=None),
     db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     hoy = date.today()
@@ -45,13 +47,23 @@ async def novedades(
         error = str(exc)
     except NovedadesError as exc:
         error = str(exc)
-    visible = filtrar_editorial(completa, editorial) if completa else None
+    ver_todo = todo == "1"
+    # BL-UX16: por defecto solo lo mío; el alcance va antes que el filtro de editorial.
+    alcance = (completa if ver_todo else solo_propias(completa)) if completa else None
+    visible = filtrar_editorial(alcance, editorial) if alcance else None
+    de_la_semana = filtrar_editorial(completa, editorial) if completa else None
+    editoriales = list(alcance.editoriales) if alcance else []
+    if editorial and editorial not in editoriales:
+        editoriales.append(editorial)  # el filtro activo nunca se oculta
     contexto = {
         "hoy": hoy,
         "inicio": inicio,
         "semana": visible,
         "editorial": editorial or "",
-        "editoriales": completa.editoriales if completa else [],
+        "editoriales": editoriales,
+        "ver_todo": ver_todo,
+        "hay_semana": bool(completa and completa.total),
+        "total_semana": de_la_semana.total if de_la_semana else 0,
         "error": error,
         "apagada": apagada,
         "etiqueta_semana": etiqueta_semana(inicio),

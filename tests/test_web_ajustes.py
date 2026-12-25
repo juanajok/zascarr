@@ -92,6 +92,31 @@ class TestIndex:
             assert jerga not in visible, jerga
         assert "BASE_URL" in main and "127.0.0.1" in main          # plegado, no perdido
 
+    def test_dice_cuantas_fuentes_de_metadatos_estan_activas(self):
+        r = TestClient(app).get("/ui/ajustes")
+        assert re.search(r"\b\d+ de 11 fuentes de metadatos activas\.", r.text)
+
+    def test_dice_una_vez_que_cada_tarjeta_se_guarda_por_separado(self):
+        r = TestClient(app).get("/ui/ajustes")
+        assert "Cada tarjeta se guarda por separado" in r.text
+        assert "«Guardar» aplica solo los cambios de esta tarjeta" not in r.text
+
+    def test_avisa_de_la_credencial_que_falta_en_una_fuente_activa(self, restaurar_settings, monkeypatch):
+        s = get_settings()
+        monkeypatch.setattr(s, "comicvine_enabled", True)
+        monkeypatch.setattr(s, "comicvine_api_key", "")
+        monkeypatch.setattr(s, "metron_enabled", True)
+        monkeypatch.setattr(s, "metron_token", "")
+        r = TestClient(app).get("/ui/ajustes")
+        assert "Comic Vine está activa, pero le falta la clave" in r.text
+        assert "Metron está activo, pero le falta el token" in r.text
+
+    def test_el_indice_de_secciones_es_un_objetivo_tactil_comodo(self):
+        from pathlib import Path
+
+        css = (Path(__file__).resolve().parents[1] / "src" / "zascarr" / "static" / "web.css").read_text(encoding="utf-8")
+        assert ".ajustes-indice a { display: inline-flex; align-items: center; min-height: 44px; }" in css
+
     def test_cada_casilla_va_junto_a_su_texto(self):
         from zascarr.main import STATIC_DIR
         css = (STATIC_DIR / "web.css").read_text(encoding="utf-8")

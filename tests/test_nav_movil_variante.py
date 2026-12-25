@@ -1,6 +1,6 @@
 """UXA-08b (#1205): variante «b» de la barra inferior del móvil, detrás de `NAV_MOVIL_VARIANTE`.
 
-Por defecto no cambia nada («a»). «b» pone Biblioteca en la barra y Estado dentro de «Más», con un
+Por defecto se usa «b»: Biblioteca en la barra y Estado dentro de «Más», con un
 punto de aviso sobre «Más» (el `cnt-estado` sigue en la barra lateral del escritorio).
 """
 from __future__ import annotations
@@ -21,8 +21,13 @@ def _principales(variante):
     return [e.clave for e in entradas_para(variante) if e.movil_principal]
 
 
-def test_por_defecto_es_la_variante_a_y_no_cambia_nada():
-    assert Settings.model_fields["nav_movil_variante"].default == "a"
+def test_por_defecto_es_la_variante_b():
+    assert Settings.model_fields["nav_movil_variante"].default == "b"
+    assert _principales(Settings.model_fields["nav_movil_variante"].default) == [
+        "inicio", "revisar", "biblioteca", "deseados"]
+
+
+def test_la_variante_a_conserva_la_distribucion_anterior():
     assert entradas_para("a") is ENTRADAS
     assert entradas_para("desconocida") is ENTRADAS
     assert _principales("a") == ["inicio", "revisar", "deseados", "estado"]

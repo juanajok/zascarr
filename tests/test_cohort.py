@@ -17,12 +17,12 @@ from zascarr.core.cohort import (
 class TestDetectarOrdenesDeLectura:
 
     def test_prefijo_que_varia_con_evidencia_suficiente_se_detecta(self):
-        """El caso real que motivó el módulo: "Dreadstar" con prefijos
+        """El caso real que motivó el módulo: "Brumalia" con prefijos
         distintos y el resto del nombre estable."""
         nombres = [
-            "42 Dreadstar (First Comics) 30 USA.cbr",
-            "65 Dreadstar (First Comics) 53 USA.cbz",
-            "74 Dreadstar (First Comics) 62 USA.cbz",
+            "42 Brumalia (First Comics) 30 USA.cbr",
+            "65 Brumalia (First Comics) 53 USA.cbz",
+            "74 Brumalia (First Comics) 62 USA.cbz",
         ]
         pistas = detectar_ordenes_de_lectura(nombres)
 
@@ -61,9 +61,9 @@ class TestDetectarOrdenesDeLectura:
         una cohorte de ~70 en decenas de grupos de 1-2, todos por
         debajo del umbral."""
         nombres = [
-            "42 Dreadstar (First Comics) 30 USA [Traducido porke yo lo valgo][CRG].cbr",
-            "65 Dreadstar (First Comics) 53 USA [Trad por Skullpirates y Howard][CRG].cbz",
-            "74 Dreadstar (First Comics) 62 USA [Trad por Otro Cualquiera][CRG].cbz",
+            "42 Brumalia (First Comics) 30 USA [Traducido porke yo lo valgo][CRG].cbr",
+            "65 Brumalia (First Comics) 53 USA [Trad por Skullpirates y Howard][CRG].cbz",
+            "74 Brumalia (First Comics) 62 USA [Trad por Otro Cualquiera][CRG].cbz",
         ]
         pistas = detectar_ordenes_de_lectura(nombres)
         assert len(pistas) == 3
@@ -71,9 +71,9 @@ class TestDetectarOrdenesDeLectura:
 
     def test_creditos_sueltos_sin_corchetes_tampoco_fragmentan(self):
         nombres = [
-            "42 Dreadstar (First Comics) 30 USA por Fulano.cbr",
-            "65 Dreadstar (First Comics) 53 USA por Mengano.cbz",
-            "74 Dreadstar (First Comics) 62 USA por Zutano.cbz",
+            "42 Brumalia (First Comics) 30 USA por Fulano.cbr",
+            "65 Brumalia (First Comics) 53 USA por Mengano.cbz",
+            "74 Brumalia (First Comics) 62 USA por Zutano.cbz",
         ]
         pistas = detectar_ordenes_de_lectura(nombres)
         assert len(pistas) == 3
@@ -82,20 +82,20 @@ class TestDetectarOrdenesDeLectura:
         """Dos familias reales distintas (First Comics / Malibu Comics)
         deben quedar como dos cohortes separadas, no una."""
         nombres = [
-            "42 Dreadstar (First Comics) 30 USA.cbr",
-            "65 Dreadstar (First Comics) 53 USA.cbz",
-            "74 Dreadstar (First Comics) 62 USA.cbz",
-            "77 Jim Starlin's Dreadstar (Malibu Comics) 01.cbr",
-            "78 Jim Starlin's Dreadstar (Malibu Comics) 02.cbr",
-            "79 Jim Starlin's Dreadstar (Malibu Comics) 03.cbr",
+            "42 Brumalia (First Comics) 30 USA.cbr",
+            "65 Brumalia (First Comics) 53 USA.cbz",
+            "74 Brumalia (First Comics) 62 USA.cbz",
+            "77 Jim Starlin's Brumalia (Malibu Comics) 01.cbr",
+            "78 Jim Starlin's Brumalia (Malibu Comics) 02.cbr",
+            "79 Jim Starlin's Brumalia (Malibu Comics) 03.cbr",
         ]
         pistas = detectar_ordenes_de_lectura(nombres)
         cohortes = {p.cohorte for p in pistas.values()}
         assert len(cohortes) == 2
 
     def test_nombre_sin_prefijo_numerico_se_ignora(self):
-        nombres = ["Dreadstar sin numero A.cbr", "Dreadstar sin numero B.cbr",
-                   "Dreadstar sin numero C.cbr"]
+        nombres = ["Brumalia sin numero A.cbr", "Brumalia sin numero B.cbr",
+                   "Brumalia sin numero C.cbr"]
         assert detectar_ordenes_de_lectura(nombres) == {}
 
     def test_no_crea_ninguna_nocion_de_serie(self):
@@ -123,9 +123,9 @@ class TestQuitarPrefijoDeCohorte:
         from zascarr.core.cohort import PistaDeCohorte
 
         pista = PistaDeCohorte(prefijo="42", cohorte="x", evidencia=3, explicacion="x")
-        resultado = quitar_prefijo_de_cohorte("42 Dreadstar (First Comics) 30 USA.cbr", pista)
+        resultado = quitar_prefijo_de_cohorte("42 Brumalia (First Comics) 30 USA.cbr", pista)
 
-        assert resultado == "Dreadstar (First Comics) 30 USA.cbr"
+        assert resultado == "Brumalia (First Comics) 30 USA.cbr"
 
     def test_no_toca_nada_si_el_prefijo_no_coincide(self):
         """Nunca corta a ciegas: si la pista no es de ESTE archivo, no
@@ -133,7 +133,7 @@ class TestQuitarPrefijoDeCohorte:
         from zascarr.core.cohort import PistaDeCohorte
 
         pista = PistaDeCohorte(prefijo="99", cohorte="x", evidencia=3, explicacion="x")
-        original = "42 Dreadstar (First Comics) 30 USA.cbr"
+        original = "42 Brumalia (First Comics) 30 USA.cbr"
 
         assert quitar_prefijo_de_cohorte(original, pista) == original
 
@@ -172,7 +172,7 @@ class TestCohorteNoQuitaElUnicoNumero:
         assert quitar_prefijo_de_cohorte(original, self._pista("01")) == "Catwoman The New 52!.cbr"
 
     def test_cohorte_sigue_quitando_el_prefijo_si_queda_otro_numero(self):
-        """C4: Dreadstar (decisión de 2026-09-26) no cambia."""
+        """C4: Brumalia (decisión de 2026-09-26) no cambia."""
         resultado = quitar_prefijo_de_cohorte(
-            "42 Dreadstar (First Comics) 30 USA.cbr", self._pista("42"), carpeta="Dreadstar")
-        assert resultado == "Dreadstar (First Comics) 30 USA.cbr"
+            "42 Brumalia (First Comics) 30 USA.cbr", self._pista("42"), carpeta="Brumalia")
+        assert resultado == "Brumalia (First Comics) 30 USA.cbr"

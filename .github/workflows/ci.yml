@@ -65,11 +65,17 @@ jobs:
       - name: Exigir que las pruebas de RAR real se ejecutaron
         run: uv run --locked python scripts/ci_rar_real.py suite.xml
 
-  postgres:
-    name: Pruebas con Postgres real
+  # La suite de Postgres ya agotaba los 30 min en un solo job: se reparte en partes paralelas
+  # (`scripts/ci_postgres.py parte`) y el job `postgres` de abajo acredita que entre todas se ejecutó todo.
+  postgres-parte:
+    name: Postgres real (parte ${{ matrix.parte }} de 3)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Base de datos NUEVA y dedicada a este job (la misma imagen que el docker-compose del proyecto).
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3]
+    # Base de datos NUEVA y dedicada a cada parte (la misma imagen que el docker-compose del proyecto).
     # Las pruebas de Postgres se saltan solas sin TEST_DATABASE_URL: este job existe para que NO se
     # salten, y `scripts/ci_postgres.py` falla si no se ejecutaron de verdad.
     services:
@@ -122,12 +128,44 @@ jobs:
           done
       - name: Comprobar que Postgres contesta y la variable está definida
         run: uv run --locked python scripts/ci_postgres.py esperar
-      - name: Pruebas que usan Postgres real
+      - name: Pruebas que usan Postgres real (esta parte)
         run: |
-          uv run --locked pytest -q -rs --junitxml=pg.xml $(grep -l TEST_DATABASE_URL tests/*.py | grep -v conftest | sort)
+          uv run --locked python scripts/ci_postgres.py parte ${{ matrix.parte }} 3 > ficheros.txt
+          uv run --locked pytest -q -rs --durations=20 --junitxml=pg-${{ matrix.parte }}.xml $(cat ficheros.txt)
       - name: Exigir que se ejecutaron (ninguna saltada, ninguna con fallo)
         if: always()
-        run: uv run --locked python scripts/ci_postgres.py junit pg.xml
+        run: uv run --locked python scripts/ci_postgres.py junit pg-${{ matrix.parte }}.xml --parte ${{ matrix.parte }} --de 3
+      - name: Guardar el informe de la parte
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pg-${{ matrix.parte }}
+          path: pg-${{ matrix.parte }}.xml
+          if-no-files-found: error
+          overwrite: true
+
+  postgres:
+    name: Pruebas con Postgres real
+    needs: postgres-parte
+    # `always()`: un job saltado contaría como correcto en una comprobación obligatoria.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Todas las partes en verde
+        env:
+          RESULTADO: ${{ needs.postgres-parte.result }}
+        run: test "$RESULTADO" = success || { echo "::error::las partes terminaron en «$RESULTADO»"; exit 1; }
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: pg-*
+          path: informes
+      - name: Exigir que la unión de las partes cubre todos los ficheros
+        run: python scripts/ci_postgres.py cobertura informes --de 3
 
   lint:
     # 2026-11-13 (#211): el lint está en 0 en `src/` y en `--select S`, así que
