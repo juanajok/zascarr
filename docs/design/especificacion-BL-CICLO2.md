@@ -54,6 +54,7 @@ Visto en la Pi el 2026-12-25 (solo lectura; Transmission 4.1.0-beta.2):
 ## R2. Ajustes dice la verdad
 
 1. El campo «Carpeta de descargas (en la Pi)» enseña la ruta traducida. Lo guardado no cambia hasta que la persona guarda.
+   La ayuda del campo deja de decir que el envío falla si no existe: Transmission usará la suya (R1.5).
 2. «Probar conexión» comprueba la carpeta de verdad, en lugar de compararla con la de Transmission:
 
 | Caso | Texto |
@@ -148,6 +149,7 @@ En `tests/test_transmission_carpeta.py`, primero en rojo. Transmission, simulado
 | R1.6 | `test_sin_respuesta_de_free_space_se_envia_igual` (método desconocido, respuesta rara y fallo de red) |
 | R1.7 | `test_ciclo_buscar_ahora_y_mejoras_usan_la_misma_carpeta` |
 | R2.1 | `test_ajustes_ensena_la_ruta_de_la_pi` · `test_ver_ajustes_no_cambia_lo_guardado` |
+| R2.1, ayuda | `test_la_ayuda_del_campo_dice_que_pasa_si_no_existe` |
 | R2.2 | `test_probar_conexion_dice_que_pasa_con_la_carpeta` (uno por fila) |
 | R2.2, límites | `test_probar_conexion_sin_poder_comprobar_da_el_aviso_de_siempre` · `test_sin_carpeta_del_host_no_se_afirma_que_no_se_ve` |
 | R3 | `test_publicar_un_paquete_no_se_va_a_la_carpeta_de_amule` · `test_el_importador_mira_la_ruta_del_contenedor` |

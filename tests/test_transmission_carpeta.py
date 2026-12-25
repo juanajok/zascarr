@@ -181,6 +181,12 @@ def test_ver_ajustes_no_cambia_lo_guardado(ajustes):
     assert ajustes.transmission_download_dir == CONTENEDOR
 
 
+def test_la_ayuda_del_campo_dice_que_pasa_si_no_existe(ajustes):
+    texto = " ".join(TestClient(app).get("/ui/ajustes").text.split())
+    assert "si no existe, Transmission usará la suya" in texto
+    assert "el envío falla" not in texto
+
+
 def _probar(monkeypatch, falso: TransmissionFalso, carpeta: str) -> str:
     import json
 
