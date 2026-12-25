@@ -5,10 +5,10 @@
   <h3 class="titulo-frase">Esto es lo que pasará si confirmas</h3>
   {% if previa.tomo_unico %}
   {#- BL-ASIG1: el número no cabe en un tomo único; se decide aquí, no en silencio. -#}
-  <div class="aviso warn" role="status">
+  {% call ui.aviso("warn") %}
     <p><strong>«{{ previa.serie }}» está marcada como tomo único</strong></p>
     <p>Un tomo único no lleva números. Si organizas aquí el nº {{ previa.numero }}, pasará a ser una serie normal. Lo que ya tiene no cambia.</p>
-  </div>
+  {% endcall %}
   {% endif %}
   <dl class="previa-datos">
     <div><dt>Serie</dt><dd>{{ previa.serie }}</dd></div>

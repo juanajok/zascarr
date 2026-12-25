@@ -186,6 +186,7 @@ from zascarr.services.propuestas_comicinfo_sesion import (
     ALMACEN,
     SesionCaducadaError,
 )
+from zascarr.services.recuperar_numeros import contar_afectados
 from zascarr.services.relacion_confirmada import (
     es_protegida,
     estado_de_relacion,
@@ -768,6 +769,15 @@ async def _quiero_leer(db: AsyncSession, series_id: UUID) -> bool:
         return False
 
 
+async def _numeros_perdidos(db: AsyncSession, series_id: UUID) -> int:
+    """Archivos organizados sin guardar su número (BL-ASIG1); un fallo no puede romper la ficha."""
+    try:
+        return await contar_afectados(db, series_id)
+    except Exception:  # noqa: BLE001
+        logger.warning("serie.numeros_perdidos_fallo", series_id=str(series_id), exc_info=True)
+        return 0
+
+
 async def _destino_de_lectura(db: AsyncSession, series_id: UUID):
     """Botón de lectura de la ficha de serie (UXA-09); un fallo no puede romper la ficha."""
     try:
@@ -869,6 +879,8 @@ async def detalle(series_id: UUID, request: Request, volver: str = Query(default
         # BL-OBJ1
         "quiero_leer": await _quiero_leer(db, series_id),
         "aviso_quiero": AVISOS_QUIERO.get(guardado),
+        # BL-ASIG1
+        "numeros_perdidos": await _numeros_perdidos(db, series_id),
     })
     # #233/BL-R4: el aviso de una propuesta sin aplicar y sus acciones no se sirven de caché.
     respuesta.headers["Cache-Control"] = "no-store"

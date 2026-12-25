@@ -15,7 +15,7 @@ URL = f"/ui/series/{SERIE}/recuperar-numeros"
 
 
 def _texto(html: str) -> str:
-    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)).replace(" .", ".").replace(" ,", ",")
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)).replace(" .", ".").replace(" ,", ",").replace(" :", ":")
 
 
 def _previa(n=25, *, originales=None, sin_numero=1, fuera=(), por_retirar=0, normal=True):

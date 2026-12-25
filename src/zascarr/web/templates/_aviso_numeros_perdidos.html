@@ -1,0 +1,7 @@
+{#- BL-ASIG1 §3: solo si hay archivos organizados sin su número. Informa y enlaza; aquí no se cambia nada. -#}
+{% if numeros_perdidos %}
+{% call ui.aviso("warn") %}
+<p>{{ "1 archivo se organizó" if numeros_perdidos == 1 else numeros_perdidos ~ " archivos se organizaron" }} sin guardar su número, y su original sigue ocupando sitio.</p>
+<p><a href="/ui/series/{{ series.id }}/recuperar-numeros">Recuperar los números</a></p>
+{% endcall %}
+{% endif %}

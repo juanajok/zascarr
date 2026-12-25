@@ -199,9 +199,21 @@ async def test_si_algo_cambio_desde_la_vista_previa_no_escribe(mundo):
     assert (await _foto(mundo)) == antes and antes.kind == SeriesKind.ONE_SHOT
 
 
+async def test_un_original_que_aparece_despues_de_la_vista_previa_no_se_borra_sin_avisar(mundo):
+    """El disco no respondía al abrir la página y no se habló de borrar: confirmar tiene que volver a enseñarlo."""
+    originales = await _afectar(mundo, ("672",))
+    ruta = originales["672"][0]
+    apartado = ruta.with_name("apartado")
+    ruta.rename(apartado)
+    p = await _previa(mundo)
+    assert p.originales == 0
+    apartado.rename(ruta)
+    assert (await _confirmar(mundo, p.token)).resultado == "cambio"
+    assert (await _foto(mundo)).kind == SeriesKind.ONE_SHOT and ruta.exists()
+
+
 async def test_un_token_de_otra_serie_o_falso_no_escribe(mundo):
     from zascarr.services.recuperar_numeros import PROPOSITO, TokenNoValidoError
-
     from zascarr.services.tokens_revision import crear_token
     await _afectar(mundo)
     antes = await _foto(mundo)
