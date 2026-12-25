@@ -1,8 +1,16 @@
 """B20: planificación pura de la exportación a Kavita."""
 from __future__ import annotations
 
+import errno
 import hashlib
+import json
+import os
+import stat
+import zipfile
 from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
 
 from zascarr.core.exportacion_kavita import (
     ArchivoFuente,
@@ -131,3 +139,60 @@ def test_exportacion_no_solapa_ninguna_raiz_de_biblioteca(tmp_path):
         carpetas_compartidas=[])
     with pytest.raises(ExportacionError):
         _resolver_raiz(ajustes, (str(lib2),))
+
+
+# ── BL-PERM1 (#1162): lo exportado lo tiene que poder abrir Kavita ──────────────────────────────
+
+def _modo(ruta: Path) -> int:
+    return stat.S_IMODE(ruta.stat().st_mode)
+
+
+@pytest.mark.parametrize("sobre_un_enlace", [False, True], ids=["copia_nueva", "sustituye_enlace"])
+def test_la_copia_exportada_con_ficha_conserva_los_permisos(tmp_path, sobre_un_enlace):
+    from zascarr.services.exportacion_kavita import _materializar
+
+    origen = tmp_path / "biblioteca" / "Zorvak 001.cbz"
+    origen.parent.mkdir()
+    with zipfile.ZipFile(origen, "w") as zf:
+        zf.writestr("p001.jpg", b"pagina")
+    origen.chmod(0o664)
+    root = tmp_path / "export"
+    root.mkdir()
+    plan = plan_export([fuente(source_path=str(origen), size_bytes=origen.stat().st_size)],
+                       root, folder="Grapas")
+    relativo = plan.archivos[0].destino_relativo
+    previos = None
+    if sobre_un_enlace:
+        _materializar(plan, root)
+        previos = {relativo: {"sha256": hashlib.sha256(origen.read_bytes()).hexdigest(),
+                              "mode": "hardlink"}}
+
+    entradas, *_ = _materializar(
+        plan, root, previos=previos, patch_comicinfo=True,
+        datos_parche={"f1": ({"Series": "Zorvak"}, set(), {})})
+
+    destino = root / relativo
+    assert entradas[0]["patched"] is True
+    assert destino.stat().st_ino != origen.stat().st_ino
+    assert oct(_modo(destino)) == oct(0o664)
+    assert oct(_modo(origen)) == oct(0o664)
+
+
+def _manifiesto_de_prueba(root: Path) -> Path:
+    from zascarr.services.exportacion_kavita import _escribir_manifiesto
+
+    return _escribir_manifiesto(plan_export([], root, folder="Grapas"), root,
+                                SimpleNamespace(id="c1", name="Grapas"), [], "copy")
+
+
+def test_el_manifiesto_exportado_lo_puede_leer_el_grupo(tmp_path):
+    """Con cualquier umask: `mkstemp` fija 0600 y la umask no lo cambia."""
+    assert oct(_modo(_manifiesto_de_prueba(tmp_path))) == oct(0o664)
+
+
+def test_el_manifiesto_se_escribe_aunque_el_disco_no_admita_permisos(tmp_path, monkeypatch):
+    def _no_admite(*_a):
+        raise PermissionError(errno.EPERM, "Operation not permitted")
+
+    monkeypatch.setattr(os, "fchmod", _no_admite)
+    assert json.loads(_manifiesto_de_prueba(tmp_path).read_text())["collection_id"] == "c1"
