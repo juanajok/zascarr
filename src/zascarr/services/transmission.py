@@ -1,4 +1,6 @@
 """Cliente Transmission JSON-RPC."""
+import asyncio
+
 import httpx
 import structlog
 
@@ -6,6 +8,9 @@ from zascarr.config import get_settings
 from zascarr.services.compartidos import carpeta_para_transmission, dentro_de
 
 logger = structlog.get_logger()
+
+#: BL-CICLO2: lo que pueden durar, todas juntas, las preguntas sobre la carpeta.
+PLAZO_PREGUNTAS_S = 10.0
 
 
 class TransmissionClient:
@@ -64,12 +69,16 @@ class TransmissionClient:
     async def elegir_carpeta(self, configurada: str) -> tuple[str | None, bool | None]:
         """BL-CICLO2: a qué carpeta se envía y si sirve (`None`: no se ha podido comprobar)."""
         traducida = carpeta_para_transmission(configurada, get_settings())
-        for carpeta in dict.fromkeys((traducida, configurada)):
-            sirve = await self.carpeta_sirve(carpeta)
-            if sirve is None:
-                return traducida, None
-            if sirve:
-                return carpeta, True
+        try:
+            async with asyncio.timeout(PLAZO_PREGUNTAS_S):
+                for carpeta in dict.fromkeys((traducida, configurada)):
+                    sirve = await self.carpeta_sirve(carpeta)
+                    if sirve is None:
+                        return traducida, None
+                    if sirve:
+                        return carpeta, True
+        except TimeoutError:
+            return traducida, None
         return None, False
 
     async def add_torrent(self, url: str, download_dir: str | None = None) -> dict | None:
