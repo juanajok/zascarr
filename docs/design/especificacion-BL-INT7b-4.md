@@ -2,7 +2,7 @@
 
 > **Estado: APROBADA por el PO (2026-12-24), sobre `db00c605`**, con las enmiendas E1–E4, la decisión D-5 y dos precisiones (`num` en N1b y el
 > contenido de la caché). Implementada, medida (§10) y **fusionada** el 2026-12-24 (PR 1596, `79a19033`), con la validación
-> humana de los 15 pendientes aplazada como excepción expresa del PO: es **obligatoria antes de cualquier integración automática**.
+> humana de los 15 pendientes aplazada como excepción expresa del PO; **hecha el 2026-12-25** (final de §10). No autoriza ninguna integración automática.
 > **Depende de** BL-INT7b-1…3, fusionadas. Validación humana de 38 archivos: `especificacion-BL-INT7b-3.md` §11 (PR 1595).
 > **Medido** en local sobre los 6.182 nombres guardados el 2026-12-21, con el código de `54effaea`. Sin tocar la Pi.
 > **Datos:** nombres sintéticos (`Zorvak`, `Quendel`); de la biblioteca, solo recuentos.
@@ -153,7 +153,7 @@ Se aplica lo ya leído en `especificacion-BL-INT7b.md` §1 y `especificacion-BL-
 |---|---|---|
 | **D-1** | Conectar solo en «Por revisar» | aprobada (2026-12-24) |
 | **D-2** | Solo lecturas `unica`, sin reglas de carpeta | aprobada (2026-12-24) |
-| **D-3** | Revisar los 15 pendientes antes de fusionar el código | aprobada (2026-12-24); hoja privada preparada, sin rellenar |
+| **D-3** | Revisar los 15 pendientes antes de fusionar el código | aprobada (2026-12-24); aplazada para fusionar y **hecha el 2026-12-25** |
 | **D-4** | Aplazar los umbrales de precisión S-7 y S-8 | aprobada **en parte**: el rendimiento (S-9) se sustituye por el control de §3.3 |
 | **D-5** | «Marcar todos» incluye los números recuperados | aprobada (2026-12-24) |
 
@@ -235,4 +235,11 @@ nombres dan el mismo resultado: 16 cambios, 15 pendientes. Los tiempos de pantal
 **Cruce técnico de los 15 pendientes:** 15 de 15 números coinciden (7 números y 8 tomos). Es una adjudicación **técnica**, hecha con los nombres y las carpetas
 y conociendo los ejemplos de la PR; **no es validación humana**. Cuatro son provisionales, por si el impreso distingue número y parte.
 
-**Deuda abierta:** la validación humana de los 15 pendientes. El PO aceptó aplazarla para fusionar (2026-12-24). El cruce técnico no la sustituye.
+**Validación humana de los 15 pendientes** (2026-12-25). El PO rellenó la hoja sin ver la clave. Se compara el valor, sin ceros a la izquierda.
+
+- **A ciegas coinciden 14 de 15.** En el otro, el PO escribió un número distinto del que lleva el nombre. Al preguntarle confirmó el que propone ZascArr:
+  es una segunda mirada, no ciega, y se cuenta aparte.
+- El PO reconoce 7 números y 8 tomos, el mismo reparto que el cruce técnico. En los cuatro que este dejó provisionales, eligió número.
+- **Límite:** en los 15 se basó en el nombre del archivo, no en un catálogo ni en el tebeo abierto. Confirma que ZascArr lee el nombre como una persona, no que
+  el nombre sea correcto.
+- Salda la deuda de D-3. **No autoriza** conectar el matcher ni el importador: eso pide su propia especificación y decisión del PO.

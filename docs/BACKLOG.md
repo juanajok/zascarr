@@ -2664,11 +2664,12 @@ No añade alcance a BL-INT7 ni se programa nada con ella.
   50 archivos. Los anuales se cuentan aparte. H-12 (dos volúmenes con un orden común), corregido con D-8. **Experimental y sin conectar.** Validación
   humana de 38 archivos (§11): 33 coinciden a ciegas y 35 con una segunda revisión; `RS-D6` sigue apoyada en una sola carpeta. Última historia de
   reglas basadas solo en nombres y carpetas; conectar el módulo es decisión pendiente del PO.
-- **BL-INT7b-4 (conectar la lectura del número a «Por revisar»). Cómo se cerró (2026-12-24, PR 1596, `79a19033`); sin desplegar:**
+- **BL-INT7b-4 (conectar la lectura del número a «Por revisar»). Cómo se cerró (2026-12-24, PR 1596, `79a19033`); desplegada en la Pi:**
   `docs/design/especificacion-BL-INT7b-4.md`. Solo cuando hoy no hay número o sale un año; corrige 15 pendientes. Sin matcher, importador ni E4.
   Un número recuperado se avisa, no se preselecciona y no abre los atajos del alta (enmienda E5, también en el servidor).
-  - **Deuda obligatoria: validación humana de los 15 pendientes.** Aplazada por excepción expresa del PO al fusionar. **Bloquea cualquier integración
-    automática** (matcher, importador). El cruce técnico (15 de 15, 4 provisionales) **no cuenta** como validación humana.
+  - **Validación humana de los 15 pendientes: hecha por el PO (2026-12-25).** 14 de 15 coinciden a ciegas; el otro, que era un desliz al rellenar la hoja,
+    lo aclaró el PO después, ya sin ser a ciegas. Se basó siempre en el nombre del archivo, así que no prueba que el nombre sea correcto. La deuda queda
+    saldada, pero **no autoriza ninguna integración automática** (matcher, importador): exige su propia especificación y decisión del PO.
 - **BL-INT8 (identificar serie, edición y número contra el catálogo, en modo sombra). Diagnóstico hecho y medido
   en la Pi (2026-12-24); B y C, aparcadas:** `docs/design/especificacion-BL-INT8.md` y su benchmark. Con E2, las lecturas nuevas afectan como mucho a 31 pendientes de 11
   carpetas; la aportación principal es el diagnóstico de por qué no se identifica cada pendiente. **Cómo:** `zascarr-interpretar --registrados --sombra`
