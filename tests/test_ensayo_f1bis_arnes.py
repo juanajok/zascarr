@@ -263,6 +263,14 @@ class TestPresupuestoDeDescarga:
 
 class TestVigilanteDelAnfitrion:
 
+    def test_libre_gb_lee_los_gib_libres_del_disco_del_ensayo(self, dir_ensayo):
+        """La función real, que los dobles sustituyen: consulta el disco donde vive el ensayo y devuelve solo la cifra."""
+        r = _bash(f'''source "{ANFITRION}"
+            df() {{ echo "$*" > "{dir_ensayo}/df.txt"; printf "Avail\\n  63G\\n"; }}
+            libre_gb''', env={"ZASCARR_ENSAYO_DIR": str(dir_ensayo)})
+        assert r.stdout.strip() == "63", r.stdout + r.stderr
+        assert (dir_ensayo / "df.txt").read_text().split()[-1] == str(dir_ensayo.parent)
+
     def test_poco_espacio_libre_para_la_vm_y_deja_el_motivo(self, dir_ensayo):
         pid = _lanzar_falsa(dir_ensayo)
         r = _lib(f"""libre_gb() {{ echo 3; }}
