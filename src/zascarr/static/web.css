@@ -1682,6 +1682,7 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
 .estado-warnings ul { margin: 0; padding-left: 18px; }
 /* La caja, tan ancha como las demás de Estado; el renglón sigue en su medida de lectura. */
 .caption.estado-ancho { max-width: none; }
+.estado-warnings .caption { margin-top: var(--space-2); }
 .estado-warnings li { max-width: 70ch; }
 .estado-warnings li + li { margin-top: var(--space-2); }
 .estado-warnings details { margin-top: var(--space-1); font-weight: 400; }
@@ -2380,7 +2381,7 @@ progress.progress::-moz-progress-bar { background: var(--yellow); }
   /* Mismo alto que sus vecinos en escritorio; el alto táctil lo pone la regla general. */
   .issue-acciones .anadir-a-lista > summary { min-height: 40px; }
 }
-.issue-serie { margin: 0; overflow-wrap: anywhere; }
+.issue-serie { margin: 0 0 var(--space-1); overflow-wrap: anywhere; }
 .subtitulo-numero { margin: 2px 0 var(--space-2); font-weight: 700; overflow-wrap: anywhere; }
 .issue-archivos { margin: var(--space-2) 0 var(--space-2) 1.1rem; padding: 0; }
 .issue-archivos li { margin: 6px 0; overflow-wrap: anywhere; }
