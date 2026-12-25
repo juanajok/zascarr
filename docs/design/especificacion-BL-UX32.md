@@ -50,19 +50,23 @@ la acción delicada. La cabecera, las acciones y el formulario de lectura de la 
 2. **Sin saltos.** Las siete filas de «Piezas» llegan ya pintadas con «Comprobando…», con los mismos nombres y en el mismo
    orden que después.
 3. **Lo que no cambia no se repinta** (E10). Si la respuesta es igual que la anterior, solo se actualiza la hora de la
-   última comprobación. Lo que se haya abierto sigue abierto.
+   última comprobación. Lo que se haya abierto sigue abierto, también si cambia otra cosa.
 4. **La frase de los 10 segundos** pasa del subtítulo a «Piezas», porque el resto de la página no se actualiza sola.
 5. **Datos que faltan** (E2). Deja de ser un aviso rojo y pasa a texto normal, según lo que esté encendido:
 
    | Fuentes que traen estos datos | Texto |
    |---|---|
    | Ninguna encendida | «Ninguna fuente de datos está encendida. Puedes leer la información de tus archivos o encender una fuente.», con el enlace «Elegir fuentes» |
+   | Solo fuentes que no traen sinopsis (GCD, Tebeosfera) | «Las fuentes que tienes encendidas no traen sinopsis. Puedes leer la información de tus archivos o encender otra fuente.», con el enlace «Elegir fuentes» |
    | Solo Comic Vine y sin clave | «Comic Vine está encendida, pero le falta la clave gratuita.», con el enlace «Añadir la clave» |
+   | Solo Metron y sin token | «Metron está encendida, pero le falta el token.», con el enlace «Añadir el token» |
    | Alguna que se puede consultar | «ZascArr va completando estos datos con Comic Vine y AniList, unas pocas series en cada ciclo.» (las que estén) |
    | No falta ninguna sinopsis | Nada, como hoy |
 
-   Cuentan las que el enriquecedor consulta y traen sinopsis: Comic Vine con clave, AniList, Metron con usuario, Open
-   Library y Fandom. GCD y Tebeosfera no traen sinopsis y no se nombran.
+   Cuentan las que el enriquecedor consulta y traen sinopsis: Comic Vine con clave, AniList, Metron con token, Open
+   Library y Fandom. GCD y Tebeosfera no traen sinopsis y no se nombran. *Precisado al programar (2026-12-25):* las filas
+   de GCD, Tebeosfera y Metron sin token no estaban en la propuesta aprobada; sin ellas, «Ninguna fuente de datos está
+   encendida» sería falso.
 6. **Éxitos antiguos** (E6). Un éxito va en verde durante 24 horas. Después pasa a texto normal:
 
    | Qué | Pasadas 24 horas |
@@ -78,8 +82,8 @@ la acción delicada. La cabecera, las acciones y el formulario de lectura de la 
 
 ### 2. Ficha de un número
 
-8. **La serie, encima del título** (E4): «Flashpoint (2011)», en Archivo y con enlace a su ficha; sin año si no lo hay. El título
-   sigue siendo «Número 5».
+8. **La serie, encima del título** (E4): «Flashpoint (2011)», en Archivo y con enlace a su ficha; sin año si no lo hay o si
+   el título ya lo lleva (en la Pi, «Forever Evil (2013)»). El título sigue siendo «Número 5».
 9. **«Todo lo que ZascArr sabe de este número.»** deja su sitio a la fecha y las páginas: «31 de agosto de 2011 · 43 páginas».
    Si falta una, sale la otra; si faltan las dos, no se pinta nada.
 10. **La sinopsis, justo después de la cabecera**, si la hay. El aviso de Fandom, cuando toca, la acompaña y sale una sola vez.
@@ -120,7 +124,7 @@ Cada una se escribe antes que el código y tiene que fallar por su motivo.
 | 5 | `::test_texto_de_los_datos_que_faltan` (un caso por fila y por fuente), `::test_no_es_un_aviso_rojo` |
 | 6 | `::test_un_exito_de_mas_de_24_horas_no_va_en_verde` (actualización, sin cambios y restauración; a las 23 y a las 25 horas), `::test_un_fallo_antiguo_sigue_en_rojo`, `::test_la_copia_atrasada_no_va_en_verde` |
 | 7 | `::test_los_titulos_de_estado_son_todos_iguales`, `::test_ningun_bloque_de_estado_va_en_caja_estrecha` |
-| 8, 9 | `test_ficha_numero_ux32.py::test_la_serie_va_encima_y_enlaza`, `::test_fecha_y_paginas_en_la_cabecera` (las cuatro combinaciones) |
+| 8, 9 | `test_ficha_numero_ux32.py::test_la_serie_va_encima_y_enlaza`, `::test_el_ano_no_se_repite`, `::test_fecha_y_paginas_en_la_cabecera` (las cuatro combinaciones) |
 | 10 | `::test_con_sinopsis_va_tras_la_cabecera`, `::test_sin_sinopsis_se_queda_en_su_sitio`, `::test_el_aviso_de_fandom_acompana_a_la_sinopsis_una_vez` |
 | 11 | `::test_colecciones_al_final_y_solo_si_hay` |
 | 12 | `::test_la_ayuda_de_lectura_segun_haya_archivo_legible` |
