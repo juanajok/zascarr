@@ -825,6 +825,18 @@ async def alta_manual(ent) -> tuple[UUID, str]:
     return UUID(c["serie"]["series_id"]), c["deshacer"]["operacion_id"]
 
 
+async def esperar_a_una_sesion_bloqueada(ent, espera: float = 20.0) -> None:
+    """Hasta que Postgres dice que una sesión de esta base espera un candado (sin suponer cuánto tarda en llegar)."""
+    consulta = text("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
+    hasta = time.monotonic() + espera
+    while time.monotonic() < hasta:
+        async with ent.banco.fabrica() as s:
+            if (await s.execute(consulta)).scalar_one():
+                return
+        await asyncio.sleep(0.05)
+    raise AssertionError("ninguna sesión llegó a esperar un candado")
+
+
 class TestConcurrencia:
 
     async def test_tokens_distintos_sobre_el_mismo_archivo_el_segundo_no_reasigna(self, ent):
@@ -1014,7 +1026,7 @@ class TestConcurrencia:
         async with ent.banco.fabrica() as x:
             await x.execute(text("SELECT id FROM files WHERE id = :f FOR UPDATE"), {"f": segundo})      # X retiene el 2.º
             servicio = asyncio.create_task(confirmar_con_retraso())                                       # bloquea el 1.º y espera el 2.º
-            await asyncio.sleep(0.5)
+            await esperar_a_una_sesion_bloqueada(ent)
             try:
                 await asyncio.wait_for(x.execute(text("SELECT id FROM files WHERE id = :f FOR UPDATE"), {"f": primero}), 20)
                 await x.commit()
