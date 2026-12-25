@@ -364,4 +364,5 @@ aquí porque cambia el contrato, no porque sea un detalle.
     que empieza en el #1. Una serie que arranca en el #0 pediría un #5 inexistente
     y nunca pediría el #0. Es previo a D8 (vive en `huecos_de_serie`), pero D8 lo
     hereda; medirlo con la biblioteca real dirá si hace falta una regla de
-    numeración por serie.
+    numeración por serie. **Medido y resuelto el 2026-12-25 (BL-NUM1):** se cuenta sobre
+    la lista de números de Comic Vine cuando la hay.

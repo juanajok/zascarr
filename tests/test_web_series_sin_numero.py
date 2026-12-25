@@ -13,6 +13,7 @@ from tests.test_web_series import FakeExecResult, FakeSession, make_series, use_
 from zascarr.models import FileFormat
 from zascarr.services.archivos_por_numero import ArchivoDeNumero, NumeroConArchivos
 from zascarr.services.ficha_numero import FichaSerie, NumeroEnlace
+from zascarr.services.series import Huecos
 from zascarr.web import series as web_series
 
 
@@ -35,7 +36,7 @@ def _numeros(monkeypatch, publicaciones, *, numerada=False):
     monkeypatch.setattr(
         web_series, "numeros_poseidos", AsyncMock(return_value={"1"} if numerada else set()),
     )
-    monkeypatch.setattr(web_series, "huecos_de_serie", AsyncMock(return_value=SimpleNamespace(
+    monkeypatch.setattr(web_series, "huecos_de_serie", AsyncMock(return_value=Huecos(
         computable=True, faltantes=[], motivo=None,
     )))
     monkeypatch.setattr(

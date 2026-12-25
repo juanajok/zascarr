@@ -16,7 +16,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from uuid import UUID
 
-from sqlalchemy import Integer, and_, case, cast, exists, func, or_, select, text
+from sqlalchemy import Integer, String, and_, case, cast, exists, func, or_, select, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.core.matcher import normalize_title
@@ -39,6 +40,7 @@ from zascarr.models import (
     issue_characters,
     series_tags,
 )
+from zascarr.services.numeros_fuente import CLAVE, Cuenta, contar
 
 
 def pagina_efectiva(page: int, total: int, page_size: int) -> int:
@@ -481,9 +483,11 @@ UNIDAD_DE_GRAPA = {MetadataSource.COMIC_VINE.value}
 def condicion_estado_coleccion(tipo: str):
     """Condición SQL del estado derivado de #340, sin cargar la biblioteca.
 
-    La posesión se cuenta en una subconsulta correlada por serie (grapas con
-    archivo disponible); el total y la unidad de la fuente salen de la propia
-    fila. Así el filtro entra en la misma query paginada y en su COUNT.
+    La posesión se cuenta en subconsultas correladas por serie, con la misma
+    regla que `numeros_poseidos` (archivo disponible o cubierto por un tomo); la
+    lista de la fuente, el total y la unidad salen de la propia fila. Así el
+    filtro entra en la misma query paginada y en su COUNT. Es `contar` (BL-NUM1)
+    escrito en SQL: `test_cuenta_numeros_pg` comprueba que dicen lo mismo.
     """
     decidida = (func.coalesce(
         Series.metadata_["coleccion"]["no_completar"].astext, "false") == "true")
@@ -510,26 +514,43 @@ def condicion_estado_coleccion(tipo: str):
         Series.total_issues.is_(None), Series.total_issues <= 0,
         Series.metadata_source.is_(None),
         Series.metadata_source.not_in(UNIDAD_DE_GRAPA))
-    computable = or_(and_(es_obra_unica, _tiene_publicacion()),
-                     and_(~es_obra_unica, regular_computable))
-    no_computable = or_(and_(es_obra_unica, _sin_publicacion()),
-                        and_(~es_obra_unica, regular_no_computable))
+    entrada = Series.metadata_[CLAVE]
+    lista = entrada["numeros"]
+    # Con `coalesce`: sin lista la comparación da NULL y ni ella ni su negación se cumplirían.
+    con_lista = func.coalesce(and_(
+        entrada["volumen"].astext == cast(Series.comic_vine_id, String),
+        func.jsonb_typeof(lista) == "array",
+        lista != cast([], JSONB),
+        ~Series.locked_fields.contains(["total_issues"])), False)
+    total = case((con_lista, func.jsonb_array_length(lista)), else_=Series.total_issues)
     numero = case((Issue.issue_number.op("~")("^[0-9]+$"), Issue.issue_number),
                   else_=None)
     numero_int = cast(numero, Integer)
-    poseidos = (
-        select(func.count(func.distinct(numero_int)))
-        .select_from(Issue)
-        .join(File, File.issue_id == Issue.id)
-        .where(Issue.series_id == Series.id,
-               File.is_missing.is_(False),
-               Issue.format == IssueFormat.SINGLE_ISSUE,
-               numero_int.isnot(None),
-               numero_int.between(1, Series.total_issues))
-        .correlate(Series)
-        .scalar_subquery()
-    )
-    faltan = Series.total_issues - func.coalesce(poseidos, 0)
+    esperado = case(
+        (con_lista, lista.op("@>")(func.to_jsonb(numero_int, type_=JSONB))),
+        else_=numero_int.between(1, Series.total_issues))
+
+    def _poseidos(condicion):
+        return (
+            select(func.count(func.distinct(numero_int)))
+            .select_from(Issue)
+            .where(Issue.series_id == Series.id,
+                   or_(exists().where(File.issue_id == Issue.id, File.is_missing.is_(False)),
+                       Issue.metadata_.has_key("cubierto_por_tomo")),
+                   Issue.format == IssueFormat.SINGLE_ISSUE,
+                   numero_int.isnot(None),
+                   condicion)
+            .correlate(Series)
+            .scalar_subquery()
+        )
+
+    tienes = _poseidos(esperado)
+    faltan = total - tienes
+    otra_edicion = and_(con_lista, _poseidos(~esperado) > tienes)
+    computable = or_(and_(es_obra_unica, _tiene_publicacion()),
+                     and_(~es_obra_unica, regular_computable, ~otra_edicion))
+    no_computable = or_(and_(es_obra_unica, _sin_publicacion()),
+                        and_(~es_obra_unica, or_(regular_no_computable, otra_edicion)))
     if tipo == "no_completar":
         return decidida
     if tipo == "no_calculable":
@@ -557,18 +578,33 @@ class Huecos:
     #: Valor interno de `metadata_source` (solo si es un `MetadataSource` válido y la causa es la UNIDAD de la fuente);
     #: nunca se imprime fuera del `<details>` «Ver el dato técnico» (C6, FR-11/FR-26).
     fuente: str | None = None
+    #: BL-NUM1: números de la serie, cuántos de ellos tienes y los tuyos que no están entre ellos.
+    #: `tienes + len(faltantes) == total` siempre que sea computable.
+    total: int = 0
+    tienes: int = 0
+    fuera: tuple[int, ...] = ()
+    #: `True` si se contó sobre la lista de la fuente; `False`, del 1 al total.
+    con_lista: bool = False
+    #: D2: la mayoría de tus números no están en la serie asignada.
+    otra_edicion: bool = False
 
 
-def compute_missing_issues(total_issues: int | None, numeros_poseidos: set[int]) -> list[int]:
-    """Números 1..total_issues que la serie NO posee. Función pura.
+def cuenta_de_serie(series: Series, poseidos: set[int]) -> Cuenta:
+    """La cuenta de una serie (`numeros_fuente.contar`) a partir de su fila.
 
     C2 (peer review): un Annual/especial no "cubre" el hueco de la grapa con
     el mismo número — eso lo garantiza `numero_de_grapa`, que exige
     `format=SINGLE_ISSUE` y un número entero, en vez de comparar floats.
     """
-    if not total_issues:
-        return []
-    return [i for i in range(1, total_issues + 1) if i not in numeros_poseidos]
+    return contar(series.total_issues, poseidos,
+                  metadata=getattr(series, "metadata_", None),
+                  comic_vine_id=getattr(series, "comic_vine_id", None),
+                  protegidos=getattr(series, "locked_fields", None))
+
+
+def numeros_esperados(series: Series) -> frozenset[int]:
+    """Qué números tiene la serie: la lista de su fuente o, si no la hay, del 1 al total."""
+    return frozenset(cuenta_de_serie(series, set()).faltantes)
 
 
 def numero_de_grapa(issue_number: str | None, formato) -> int | None:
@@ -617,7 +653,7 @@ async def numeros_poseidos(db: AsyncSession, series_id: UUID) -> set[int]:
     escribe ese campo** — la única derivación que existió (`_derive_sort_order`)
     se quedó en una rama abandonada. Medido con `scripts/medicion/censo_huecos.py`
     sobre una muestra: 0/18 issues con `sort_order` y **52 huecos inventados**
-    en 5 series, porque `compute_missing_issues(N, ∅)` devuelve `[1..N]`.
+    en 5 series, porque con el conjunto vacío faltaban todos, `[1..N]`.
 
     Ahora la posesión sale de lo que hay en disco — un `File` con
     `is_missing=false`, el mismo criterio que ya usan los demás consumidores
@@ -655,6 +691,8 @@ NOMBRE_PUBLICO_DE_FUENTE = {
 }
 NOMBRE_SIN_FUENTE = "sin fuente"
 MOTIVO_SIN_TOTAL = "la serie no tiene un total de números conocido"
+MOTIVO_OTRA_EDICION = ("la mayoría de tus números no están en la serie de Comic Vine que tiene "
+                       "asignada; puede ser otra edición")
 
 
 def razon_de_no_calculable(series: Series) -> Huecos | None:
@@ -708,4 +746,8 @@ async def huecos_de_serie(db: AsyncSession, series: Series,
         return no_calculable
     if poseidos is None:
         poseidos = await numeros_poseidos(db, series.id)
-    return Huecos(compute_missing_issues(series.total_issues, poseidos), True, None)
+    cuenta = cuenta_de_serie(series, poseidos)
+    otra = cuenta.otra_edicion
+    return Huecos([] if otra else cuenta.faltantes, not otra, MOTIVO_OTRA_EDICION if otra else None,
+                  total=cuenta.total, tienes=cuenta.tienes, fuera=cuenta.fuera,
+                  con_lista=cuenta.con_lista, otra_edicion=otra)

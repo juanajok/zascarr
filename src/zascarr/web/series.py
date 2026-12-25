@@ -150,6 +150,7 @@ from zascarr.services.notas import (
     notas_de_serie,
     numero_existe,
 )
+from zascarr.services.ops_host import miles
 from zascarr.services.orchestrator import (
     Orchestrator,
     crear_token_candidato,
@@ -190,7 +191,7 @@ from zascarr.services.relacion_confirmada import (
     estado_de_relacion,
     relacion_actual,
 )
-from zascarr.services.series import alternar_favorita, razon_de_no_calculable
+from zascarr.services.series import Huecos, alternar_favorita, razon_de_no_calculable
 from zascarr.services.tagger import _LOCK_DE
 from zascarr.services.tokens_revision import (
     MAX_TOKEN_CONVERSION,
@@ -362,6 +363,9 @@ PRESUPUESTO_PORTADA_S = 20.0
 #: (la ficha y la rejilla se solapan) espera a la primera en vez de abrir otra vez los archivos.
 _GENERANDO: dict[UUID, asyncio.Future] = {}
 templates = crear_templates()
+templates.env.filters["miles"] = miles
+#: Con más números fuera de la cuenta que estos, la ficha dice cuántos son y no cuáles (BL-NUM1).
+MAX_EXTRAS_NOMBRADOS = 5
 
 router = APIRouter(prefix="/ui/series", tags=["ui"])
 
@@ -539,14 +543,15 @@ async def _portada_de_archivos(series_id: UUID, archivos: list[tuple[UUID, str, 
 
 
 async def _veredicto(db: AsyncSession, series: Series, querer, politica: WishlistPolicy,
-                     aviso_pendiente: bool) -> dict:
+                     aviso_pendiente: bool, otra_edicion: bool = False) -> dict:
     """Qué dice el veredicto de la política (C6, FR-09/27/28/29). Precedencia con la política ACTIVA, donde cada nivel
     anula los siguientes: aviso legal pendiente > R = 0 > serie no calculable > cota de tiempo."""
     k = len(querer.numeros)
     ajustes = get_settings()
     r = ajustes.politica_busquedas_por_hora
     if politica == WishlistPolicy.NONE:
-        return {"tipo": "ninguno", "no_calculable": razon_de_no_calculable(series) is not None}
+        return {"tipo": "ninguno",
+                "no_calculable": otra_edicion or razon_de_no_calculable(series) is not None}
     if k >= 1 and aviso_pendiente:
         return {"tipo": "aviso_legal", "k": k}
     if k >= 1 and r == 0:
@@ -617,7 +622,7 @@ def _contexto_seguimiento(series: Series, *,
 async def _contexto_politica(db: AsyncSession, series: Series,
                              querer=None, retirados_ahora: int | None = None,
                              aviso_legal_pendiente: bool | None = None,
-                             volver: str | None = None) -> dict:
+                             volver: str | None = None, otra_edicion: bool = False) -> dict:
     """Lo que la ficha de serie enseña sobre D8.
 
     Usa el MISMO predicado que genera (`services/politica.querer_de_serie`) — si
@@ -643,7 +648,8 @@ async def _contexto_politica(db: AsyncSession, series: Series,
         "politica_actual_etiqueta": etiqueta_politica(politica_actual),
         "politica_efectiva_etiqueta": etiqueta_politica(efectiva),
         "coleccion_causa": causa,
-        "veredicto": await _veredicto(db, series, querer, efectiva, pendiente_de_aviso),
+        "veredicto": await _veredicto(
+            db, series, querer, efectiva, pendiente_de_aviso, otra_edicion),
         "querer": querer,
         "politica_actual": politica_actual,
         "politicas_ofrecidas": _POLITICAS_OFRECIDAS,
@@ -658,6 +664,21 @@ async def _contexto_politica(db: AsyncSession, series: Series,
         # mismo `volver` que la página, o el enlace al aviso lo pierde.
         "volver": volver,
     }
+
+
+def _frase_de_extras(huecos: Huecos) -> str:
+    """BL-NUM1: los números que tienes y no entran en la cuenta, dichos aparte para que sume."""
+    if not huecos.computable or not huecos.fuera:
+        return ""
+    porque = ("que Comic Vine no tiene en esta serie" if huecos.con_lista
+              else "que esta cuenta no incluye")
+    nombres = [f"#{miles(n)}" for n in huecos.fuera]
+    if len(nombres) == 1:
+        return f"Además tienes el {nombres[0]}, {porque}."
+    frase = f"Además tienes {len(nombres)} números {porque}"
+    if len(nombres) > MAX_EXTRAS_NOMBRADOS:
+        return f"{frase}."
+    return f"{frase}: {', '.join(nombres[:-1])} y {nombres[-1]}."
 
 
 def _otras_publicaciones(archivos, poseidos: set[int], formatos: dict[str, str]) -> list[dict]:
@@ -790,7 +811,7 @@ async def detalle(series_id: UUID, request: Request, volver: str = Query(default
                              "No se ha cambiado nada en esta pestaña: vuelve a intentarlo.",
     }.get(coleccion, "")
 
-    politica = await _contexto_politica(db, series)
+    politica = await _contexto_politica(db, series, otra_edicion=huecos.otra_edicion)
     archivos_de_serie = await archivos_por_numero(db, series.id)
     # Las consultas de la ficha van AL FINAL: no desplazan las colas de los dobles de prueba
     # que ya consumían las consultas históricas de esta ruta.
@@ -806,7 +827,7 @@ async def detalle(series_id: UUID, request: Request, volver: str = Query(default
         "lecturas": lecturas,
         "sinopsis_visible": sinopsis_visible, "sinopsis_resto": sinopsis_resto,
         "serie_vacia": serie_vacia,
-        "missing": huecos.faltantes, "huecos": huecos,
+        "missing": huecos.faltantes, "huecos": huecos, "extras": _frase_de_extras(huecos),
         "nota_serie": nota_serie,
         "mas_serie": await actividad.mas_de_la_serie(db, series_id),
         "notas_numeros": notas_numeros,

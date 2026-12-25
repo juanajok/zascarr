@@ -15,9 +15,11 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.models import File, Issue, Series, SeriesKind, WishlistPolicy
+from zascarr.services.numeros_fuente import contar
 from zascarr.services.series import (
+    MOTIVO_OTRA_EDICION,
     UNIDAD_DE_GRAPA,
-    compute_missing_issues,
+    cuenta_de_serie,
     huecos_de_serie,
     numeros_poseidos_por_serie,
     razon_de_no_calculable,
@@ -156,10 +158,12 @@ def estado_puro(series: Series, poseidos: set[int], *,
     no_calculable = razon_de_no_calculable(series)
     if no_calculable is not None:
         return EstadoColeccion(NO_CALCULABLE, motivo=no_calculable.motivo)
-    faltantes = compute_missing_issues(series.total_issues, poseidos)
-    if not faltantes:
+    cuenta = cuenta_de_serie(series, poseidos)
+    if cuenta.otra_edicion:
+        return EstadoColeccion(NO_CALCULABLE, motivo=MOTIVO_OTRA_EDICION)
+    if not cuenta.faltantes:
         return EstadoColeccion(COMPLETA)
-    return EstadoColeccion(FALTAN, tuple(faltantes))
+    return EstadoColeccion(FALTAN, tuple(cuenta.faltantes))
 
 
 async def estado_de_coleccion(db: AsyncSession, series: Series,
@@ -193,7 +197,7 @@ async def ids_por_estado(db: AsyncSession, tipo: str) -> set[UUID]:
         return set()
     filas = (await db.execute(
         select(Series.id, Series.total_issues, Series.metadata_source, Series.metadata_,
-               Series.kind)
+               Series.kind, Series.comic_vine_id, Series.locked_fields)
     )).all()
     if tipo == NO_COMPLETAR:
         return {fila[0] for fila in filas
@@ -227,13 +231,17 @@ async def ids_por_estado(db: AsyncSession, tipo: str) -> set[UUID]:
             continue
         # Réplica exacta de `razon_de_no_calculable` sin cargar la Serie entera.
         no_calculable = not total or fuente not in UNIDAD_DE_GRAPA
+        cv_id, protegidos = fila[5:7] if len(fila) > 6 else (None, None)
+        cuenta = contar(total, poseidos.get(sid, set()), metadata=metadata,
+                        comic_vine_id=cv_id, protegidos=protegidos)
+        no_calculable = no_calculable or cuenta.otra_edicion
         if tipo == NO_CALCULABLE:
             if no_calculable:
                 salida.add(sid)
             continue
         if no_calculable:
             continue
-        faltan = bool(compute_missing_issues(total, poseidos.get(sid, set())))
+        faltan = bool(cuenta.faltantes)
         if (tipo == FALTAN and faltan) or (tipo == COMPLETA and not faltan):
             salida.add(sid)
     return salida
