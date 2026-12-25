@@ -131,6 +131,8 @@ def _bloque(fuente, destino):
     acciones = acciones[:acciones.index("</div>") + 6]
     favorita = '{% set compacto = false %}{% include "_favorito_boton.html" %}'
     acciones = acciones.replace(favorita, "")
+    # BL-OBJ1: «Quiero leerla» es neutro y tiene sus pruebas en `test_quiero_leer_pg.py`.
+    acciones = acciones.replace('{% include "_quiero_leer_boton.html" %}', "")
     return Environment(autoescape=True).from_string(leer + acciones).render(
         series=type("S", (), {"id": "sid"})(), destino_lectura=destino)
 

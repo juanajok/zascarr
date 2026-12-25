@@ -23,6 +23,16 @@ class _Resultado:
         return self._valor
 
 
+class _Abrible:
+    """BL-UX28: el servicio abre el cliente con `async with`, como exigen los reales."""
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *_):
+        return None
+
+
 class _Sesion:
     def __init__(self, local=None):
         self._local = local
@@ -55,7 +65,7 @@ def _servicio(monkeypatch, *, local=None, cliente=None, ajustes=None):
 async def test_resuelve_un_volumen_de_comic_vine_por_id(monkeypatch):
     llamadas = []
 
-    class _Cliente:
+    class _Cliente(_Abrible):
         async def get_volume(self, volume_id):
             llamadas.append(volume_id)
             return _volumen()
@@ -73,7 +83,7 @@ async def test_resuelve_un_volumen_de_comic_vine_por_id(monkeypatch):
 async def test_una_fuente_apagada_no_consulta(monkeypatch):
     llamadas = []
 
-    class _Cliente:
+    class _Cliente(_Abrible):
         async def get_volume(self, volume_id):
             llamadas.append(volume_id)
             return _volumen()
@@ -87,7 +97,7 @@ async def test_una_fuente_apagada_no_consulta(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_un_fallo_de_la_fuente_no_dice_que_no_existe(monkeypatch):
-    class _Cliente:
+    class _Cliente(_Abrible):
         async def get_volume(self, volume_id):
             raise RuntimeError("caída")
 
@@ -101,7 +111,7 @@ async def test_un_fallo_de_la_fuente_no_dice_que_no_existe(monkeypatch):
 async def test_si_la_serie_ya_esta_local_no_consulta_la_fuente(monkeypatch):
     llamadas = []
 
-    class _Cliente:
+    class _Cliente(_Abrible):
         async def get_volume(self, volume_id):
             llamadas.append(volume_id)
             return _volumen()
@@ -119,3 +129,14 @@ async def test_anilist_no_soporta_resolucion_por_id(monkeypatch):
     r = await servicio.resolver_identificador("al:99")
     assert r.camino == "error" and r.estado.estado == "sin_metodo_autorizado"
     assert "búscala por título" in r.motivo
+
+
+@pytest.mark.asyncio
+async def test_encontrada_no_lleva_motivo(monkeypatch):
+    """BL-UX30: el motivo explica un fallo; al encontrarla llevaba el nombre interno."""
+    class _Cliente(_Abrible):
+        async def get_volume(self, _volume_id):
+            return _volumen()
+
+    r = await _servicio(monkeypatch, cliente=_Cliente()).resolver_identificador("cv:12345")
+    assert r.camino == "identificador" and r.motivo is None

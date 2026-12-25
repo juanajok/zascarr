@@ -72,7 +72,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN dpkg -L gnustep-base-runtime \
         | grep -E '^/(usr/bin|usr/sbin|etc/init\.d|etc/default)/[^/]+$' | xargs -r rm -f \
     && find /usr /etc /var/lib/systemd -type f \( -name 'gdomap*' -o -name gdnc -o -name gpbs -o -name 'gpbs*' \) -delete
-# usermod/groupmod (paquete "passwd") y runuser (paquete "util-linux") ya
+# usermod/groupmod (paquete "passwd") y setpriv (paquete "util-linux") ya
 # vienen en python:3.11-slim-trixie — sin dependencia nueva.
 # #530 C2: trixie arrastra por `gnustep-base-runtime` y sus dependencias herramientas de
 # construcción (dpkg-dev, make, patch, binutils, perl) y utilidades que el runtime no usa
@@ -115,13 +115,15 @@ HEALTHCHECK --interval=30s --timeout=10s --retries=3 \
     CMD python -c "import httpx; r = httpx.get('http://localhost:8000/api/health'); r.raise_for_status()"
 
 # Se queda como root a propósito: /entrypoint.sh ajusta PUID/PGID y hace
-# `runuser` a zascarr antes de ejecutar el CMD real — nunca corre la app
+# `setpriv` a zascarr antes de ejecutar el CMD real — nunca corre la app
 # como root. Ver docker-entrypoint.sh para el porqué (bug real de permisos
 # entre el UID fijo del contenedor y el usuario de servicio del host).
 ENTRYPOINT ["tini", "--", "/entrypoint.sh"]
 
 # 0.0.0.0 ES INTENCIONAL: ver cabecera. La exposición real la decide el
 # compose ("127.0.0.1:8000:8000" = solo loopback del host).
+# Al parar, las peticiones en curso tienen 5 s; después se cortan y la app se cierra
+# (BL-LEC11-D2). Debe quedar bastante por debajo de `stop_grace_period` del compose.
 CMD ["python", "-m", "uvicorn", \
      "zascarr.main:app", \
      "--host", "0.0.0.0", \
@@ -129,6 +131,7 @@ CMD ["python", "-m", "uvicorn", \
      "--workers", "1", \
      "--loop", "uvloop", \
      "--ws", "none", \
-     "--log-level", "info"]
+     "--log-level", "info", \
+     "--timeout-graceful-shutdown", "5"]
 
 EXPOSE 8000

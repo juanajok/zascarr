@@ -13,6 +13,7 @@ pantallas):
 - adopción → `LibraryAdopter.estado` (marcador explícito de B11, no inferido de que haya filas)
 - informe de duplicados → último `ImportRun` con `details.kind == "audit"`
 - aviso legal → `services/legal.is_acknowledged`
+- aviso de sinopsis (BL-UX23) → `services/cobertura.py`, con la misma cuenta que Estado
 - fuente de búsqueda → `orchestrator.hay_fuente_de_busqueda` (la misma definición que usa D9)
 
 Solo lee.
@@ -24,6 +25,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
+import structlog
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -32,7 +34,7 @@ from zascarr.models import (
     File,
     ImportRun,
 )
-from zascarr.services import actividad
+from zascarr.services import actividad, cobertura, objetivos
 from zascarr.services.lector import anotar_destinos
 from zascarr.services.legal import is_acknowledged
 from zascarr.services.library_adopter import LibraryAdopter
@@ -52,6 +54,8 @@ from zascarr.services.wishlist import WishlistService
 
 if TYPE_CHECKING:
     from zascarr.services.lector import DestinoDeNumero
+
+logger = structlog.get_logger()
 
 
 @dataclass(frozen=True)
@@ -124,6 +128,10 @@ class VistaInicio:
     continuar: ContinuarLeyendo | None = None
     #: BL-UX20: con dos o más lecturas, todas ellas (y `continuar` queda en `None`).
     continuar_fila: tuple[actividad.ContinuarLeyendo, ...] = ()
+    #: BL-UX23: qué fuente daría sinopsis; `None` si no hace falta o no hay nada que ofrecer.
+    metadatos: cobertura.PasoMetadatos | None = None
+    #: BL-OBJ1: «Quiero leer».
+    objetivos: tuple[objetivos.Objetivo, ...] = ()
 
 
 async def ultimo_informe(db: AsyncSession) -> InformeDisco | None:
@@ -199,6 +207,24 @@ async def _copias_registradas() -> bool:
     return not await asyncio.to_thread(registro_ausente, ruta)
 
 
+async def _aviso_metadatos(db: AsyncSession) -> cobertura.PasoMetadatos | None:
+    """Un aviso opcional: si no se puede calcular, el Inicio se pinta sin él."""
+    try:
+        return await cobertura.aviso_metadatos(db, get_settings())
+    except Exception as exc:  # noqa: BLE001 — un aviso no puede romper el Inicio
+        logger.warning("inicio.metadatos_no_leido", error=type(exc).__name__)
+        return None
+
+
+async def _quiero_leer(db: AsyncSession) -> tuple[objetivos.Objetivo, ...]:
+    """Si no se puede calcular, el Inicio se pinta sin el bloque."""
+    try:
+        return tuple(await objetivos.cargar(db))
+    except Exception as exc:  # noqa: BLE001 — un bloque opcional no puede romper el Inicio
+        logger.warning("inicio.objetivos_no_leidos", error=type(exc).__name__)
+        return ()
+
+
 async def cargar_inicio(db: AsyncSession) -> VistaInicio:
     resumen = await resumen_biblioteca(db)
     desglose = await desglose_registrados(db)
@@ -212,11 +238,13 @@ async def cargar_inicio(db: AsyncSession) -> VistaInicio:
     lecturas = await actividad.continuar_leyendo(db)
     varias = len(lecturas) > 1
     continuar = _tarjeta_unica(lecturas[0]) if len(lecturas) == 1 else None
-    # BL-UX4: la última consulta del Inicio; si falla, las tarjetas enlazan como antes.
+    # BL-UX4: si falla, las tarjetas enlazan como antes.
     anotadas = await anotar_destinos(db, lecturas if varias else [continuar] if continuar else [])
     continuar_fila = tuple(anotadas) if varias else ()
     if continuar is not None:
         [continuar] = anotadas
+    metadatos = await _aviso_metadatos(db)      # BL-UX23
+    quiero_leer = await _quiero_leer(db)        # BL-OBJ1: las últimas consultas del Inicio
     pasos = calcular_primeros_pasos(EstadoInicio(
         adopcion=adopcion,
         archivos_registrados=desglose.total,
@@ -233,4 +261,5 @@ async def cargar_inicio(db: AsyncSession) -> VistaInicio:
                        registrados=desglose, copias_descartadas=copias,
                        informe_hace=hace_cuanto(informe.fecha, ahora) if informe else None,
                        informe_antiguo=bool(informe and informe_antiguo(informe.fecha, ahora)),
-                       continuar=continuar, continuar_fila=continuar_fila)
+                       continuar=continuar, continuar_fila=continuar_fila,
+                       metadatos=metadatos, objetivos=quiero_leer)

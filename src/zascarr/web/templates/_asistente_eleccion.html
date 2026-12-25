@@ -13,5 +13,5 @@
   {% if tradicion_clara %}<p class="caption">{{ {"fuente": "La fuente la clasifica como " ~ eleccion_tradicion ~ ".", "carpeta": "La carpeta «" ~ tradicion_clara.carpeta ~ "» solo guarda " ~ eleccion_tradicion ~ ".", "ambas": "La fuente y la carpeta coinciden en " ~ eleccion_tradicion ~ "."}[tradicion_clara.motivo] }} Puedes cambiarla en la vista previa.</p>{% endif %}
   {% include plantilla %}
   <p><a class="btn ghost sm" href="{{ con_contexto('/ui/pendientes/carpetas/asistente?clave=' ~ (clave | urlencode) ~ ('&archivo=' ~ archivo if archivo else '') ~ ('&consulta=' ~ (consulta | urlencode) if consulta else '')) }}">Elegir otra</a>
-     {% if archivo %}<a class="btn ghost sm" href="/ui/pendientes">Volver a «Por revisar»</a>{% else %}<a class="btn ghost sm" href="{{ con_contexto('/ui/pendientes/carpetas') }}">Volver a las carpetas</a>{% endif %}</p>
+     {% if archivo %}<a class="btn ghost sm" href="/ui/pendientes">Volver a «Por revisar»</a>{% else %}<a class="btn ghost sm" href="{{ lista_de_origen.url_de_la_lista() }}">{% if lista_de_origen.desde_faltan %}Volver a «Series que faltan»{% else %}Volver a las carpetas{% endif %}</a>{% endif %}</p>
 </div>

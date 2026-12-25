@@ -1,7 +1,7 @@
 # Especificación BL-INT7b-2 — Recuperar números que 7a descartó por su forma, con respaldo de la carpeta
 
-> **Estado: decisiones D-1…D-6 aprobadas por el PO (2026-12-22, §9). Solo especificación y pruebas previstas:** sin código.
-> La implementación necesita otra autorización. Sin matcher, importador, E4, escrituras ni despliegue.
+> **Estado: decisiones D-1…D-6 aprobadas por el PO (2026-12-22, §9). Implementación experimental autorizada ese mismo día.**
+> D-5 cambió el 2026-12-23 (§9.1): **la validación humana es una deuda que bloquea conectar el módulo**. Sin matcher, importador, E4, escrituras ni despliegue.
 > **Depende de** BL-INT7b-1 ([PR 1575](https://github.com/juanajok/zascarr/pull/1575), fusionada en `655dd7ee`): las cifras son de `3105f597`.
 > **Relacionada:** [`especificacion-BL-INT7b.md`](especificacion-BL-INT7b.md) (vocabulario, invariantes y `RS-*`),
 > [`benchmark-INT7b-fase2-semantica.md`](benchmark-INT7b-fase2-semantica.md), [`benchmark-parsers-nombres-BL-INT7.md`](benchmark-parsers-nombres-BL-INT7.md).
@@ -145,6 +145,55 @@ serie, 17 llevan sufijo (X5), 7 tienen otro marcador (X4), 3 tienen otra cifra d
   tienen dictamen y ninguno es humano. Los grupos son pocos y desiguales: uno solo aporta 63 archivos.
 - **Las reglas se escribieron viendo la muestra.** Hace falta comprobarlas con archivos no vistos (§9, D-5).
 
+### 6.1 Medición de la implementación (2026-12-22)
+
+Mismos 6.182 nombres y misma muestra. Solo lectura, en local.
+
+| | Previsto | Implementado |
+|---|---:|---:|
+| Archivos que pasan a `preferida` | 132 | **131** |
+| `RS-D1` / `D2` / `D3` / `D4` / `D5` | 71 / 9 / 26 / 22 / 4 | 70 / 9 / 26 / 22 / 4 |
+| Selecciones coincidentes en la muestra, de 68 | 43 | **43** (26 del PO, 17 técnicas) |
+| Selecciones discrepantes | 0 | 0 |
+| Archivos sin número dictaminado que reciben uno | 0 | 0 de 29 |
+| Selecciones de 7b-1 que cambian | 0 | 0 |
+
+- **El que falta** tiene otra cifra suelta detrás, entre guiones bajos (`Zorvak v2 209__Tavira_09__por Quendel`). Es X3; el prototipo no la veía.
+- **La cifra de un alias no es otra cifra.** La primera versión se abstenía con `por Olmeque5000`. Va pegada a letras y ya no cuenta para X3.
+- **Totales:** 5.066 `unica`, 179 `preferida` y 937 `indeterminada`. Violaciones de R4: 0. Números del parser perdidos: 0.
+
+**Qué aporta cada contradicción** (archivos que se elegirían además al quitarla):
+
+| Se quita | Se elegirían de más | En la muestra |
+|---|---:|---|
+| X2 | 4 | ninguno |
+| X3 | 7 | 3, y el dictamen técnico coincide con la cifra: X3 cuesta aciertos |
+| X4 | 7 | ninguno |
+| X5 | 17 | 2 sin número dictaminado |
+| X1, X6 o X8 | 0 | ninguno |
+| X1, X2 y X3 a la vez | 49 | los 3 anteriores y 1 sin número dictaminado |
+
+X1 es hoy un respaldo: los archivos con dos numeraciones paralelas también caen por X2 o X3. Se conserva porque esa coincidencia es de esta
+biblioteca. X3 no se afloja con tres casos vistos; se revisará con archivos nuevos.
+
+### 6.2 Adjudicación técnica de archivos no vistos (2026-12-23)
+
+Codex dictaminó los 28 archivos de D-5 sin ver la clave, solo con el nombre y la carpeta. **No es la validación humana de D-5, que sigue
+pendiente (§9.1).**
+
+| | Coinciden | Discrepan |
+|---|---:|---:|
+| Número | 28 de 28 | 0 |
+| Función, antes de P-6 | 25 de 28 | 3: `Zorvak..Integral.5`, número para la herramienta y tomo para Codex |
+| Función, con P-6 | 28 de 28 | 0; ya no es una comprobación independiente, porque P-6 nace de estos casos |
+
+- P-6 cambia la función de 6 archivos, todos de un grupo. Ningún número, ni ninguna otra resolución, cambia.
+- **Tres casos de menor confianza** (`RS-D3`): la cifra podría ser de una división digital. Ambos coinciden, pero ven el mismo nombre; solo lo
+  aclara el impreso o un catálogo.
+- **Límite:** los 28 salen de 13 grupos, y las dos lecturas podrían equivocarse igual.
+- **Límite conocido, sin corregir:** si el número es igual al volumen (`Zorvak Vol1 01`), se abstiene. El parser da un 1 y se atribuye al
+  volumen (clase C1). Hay 2 archivos.
+
 ## 7. Diseño previsto
 
 1. **Primero, separar.** `numeracion_resuelta.py` está en 600 líneas, su límite. Un `refactor:` previo mueve la resolución por carpeta a
@@ -155,7 +204,23 @@ serie, 17 llevan sufijo (X5), 7 tienen otro marcador (X4), 3 tienen otra cifra d
 5. **Razones:** la elegida lleva `patron_de_carpeta` y una `Evidencia` con fuente `carpeta`. Una abstención por X1…X9 no cambia el resultado de
    7b-1, y su causa queda en `Lectura.detalle.contradiccion`.
 
-## 8. Pruebas previstas (una por criterio; aún sin escribir)
+### 7.1 Precisiones al implementar (2026-12-22)
+
+La especificación aprobada no fijaba estos puntos. Ninguno amplía lo que se elige.
+
+- **P-1. X1, X7 y X8 rigen siempre que haya prefijo**, sea cual sea la forma de la cifra (`41 - Zorvak.05`), no solo en `RS-D1`.
+- **P-2. Un número protegido por X7 tampoco completa la serie**, igual que los de X2…X6 y como en C7b-140.
+- **P-3. X1 cuenta parejas distintas de prefijo y cifra:** las copias no suman.
+- **P-4. La elegida es una lectura nueva del mismo fragmento.** La descartada de 7a y la del parser se conservan, y se retira la duda
+  `solo_parser_actual`, que ya no es cierta. Las dudas `numero_o_posicion` y `numero_o_volumen` siguen.
+- **P-5. La clase de acuerdo sigue siendo C2a** en el informe de sombra: que la carpeta respalde la cifra no cambia lo que dijeron 7a y el
+  parser. Exige un ajuste de una línea en `numeracion_sombra.py`.
+
+- **P-6. Si el título acaba en `Integral`, la elegida es `tomo`** (`Zorvak..Integral.5`), sea cual sea la forma. El número y el respaldo de la
+  carpeta no cambian. Aprobado por el PO el 2026-12-23, tras la adjudicación técnica de §6.2. Solo esa palabra: es la única vista. No toca lo
+  que 7b-1 ya resuelve (`Zorvak Integral #5` sigue `unica` como número).
+
+## 8. Pruebas (una por criterio)
 
 | Id | Prueba | Aserción |
 |---|---|---|
@@ -171,6 +236,7 @@ serie, 17 llevan sufijo (X5), 7 tienen otro marcador (X4), 3 tienen otra cifra d
 | C7b2-10 | `test_d4_marcador_deteriorado_lista_cerrada` | cada signo de la lista cuando el parser coincide; `n-09` y `n+09` no son marcador |
 | C7b2-11 | `test_d4_no_corrige_al_parser` | `n░09` tras volumen (clase C1) sigue igual que en 7b-1 |
 | C7b2-12 | `test_d5_t_pegada_es_tomo` | función `tomo`; `T-1000` y `T1000` no |
+| C7b2-22 | `test_integral_es_tomo` | P-6: función `tomo` con el mismo número; `integral` en otro sitio del título no cambia nada; un nombre solo, tampoco |
 | C7b2-13 | `test_especial_corto_se_abstiene` | dos o tres números de un especial: `indeterminada`, sin asignarlos a la serie madre |
 | C7b2-14 | `test_contradicciones_por_archivo_no_afectan_al_grupo` | X2…X6 y X9: solo se abstiene ese archivo y no completa la serie |
 | C7b2-15 | `test_metamorfica_orden_copias_y_ruido` | barajar, duplicar o añadir archivos ajenos no cambia nada |
@@ -195,8 +261,21 @@ autorizan la implementación ni la conexión con matcher, importador o E4, y PM-
 | D-2 | ¿Los hermanos de clase A cuentan para la serie? Sin ellos se pierden 8 archivos, uno de la muestra (42 de 68) | sí: son nombres distintos, luego evidencia distinta |
 | D-3 | Añadir la familia `T` + cifra, que no estaba en el encargo | sí, con función `tomo` |
 | D-4 | Aceptar palabras detrás de la cifra (`Zorvak _65 Quendel`). Sin ellas se pierden 17 archivos, 3 de la muestra (40 de 68) | sí: la ranura la acredita el grupo, no lo que sigue |
-| D-5 | Validación humana ciega antes de fusionar la implementación: hay 122 archivos sin dictamen en 13 grupos; con 3 por grupo como máximo salen 28 | sí; es lo único que mide aciertos |
+| D-5 | Validación humana ciega antes de fusionar la implementación: hay 122 archivos sin dictamen en 13 grupos; con 3 por grupo como máximo salen 28 | sí; es lo único que mide aciertos. **Cambiada el 2026-12-23: §9.1** |
 | D-6 | Separar antes la resolución por carpeta (§7) | sí, como primer commit de la implementación |
+
+### 9.1 Cambio de D-5 (2026-12-23)
+
+**Decisión del PO:** acepta una revisión simulada para fusionar el módulo experimental, en lugar de la validación humana que pedía D-5.
+
+- **Qué se hizo:** la hoja de los 28 archivos se rellenó simulando el criterio de un coleccionista. Coincide con la herramienta en 28 números
+  y, antes de P-6, en 25 funciones.
+- **Qué no es:** una segunda opinión. Repite la adjudicación de §6.2 en números, funciones y notas, así que las dos cuentan como **una sola
+  evidencia**. Ninguna persona ha dictaminado estos archivos.
+- **Deuda, obligatoria antes de conectar el módulo** al matcher, al importador, a E4 o a cualquier pantalla: validación humana de los 28
+  archivos. Los tres casos de menor confianza (`RS-D3`) necesitan el tebeo impreso o un catálogo.
+- **Actualización (2026-12-23):** el PO revisó los 28 dentro de la muestra de 38. Resultado en
+  [`especificacion-BL-INT7b-3.md`](especificacion-BL-INT7b-3.md) §11: 25 coinciden, 2 no y 1 quedó en blanco. El módulo sigue sin conectar.
 
 ## 10. Fuera de alcance y riesgos
 

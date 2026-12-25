@@ -70,7 +70,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import httpx
 import structlog
-from sqlalchemy import exists, func, or_, select, update
+from sqlalchemy import String, case, cast, exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -86,6 +86,7 @@ from zascarr.models import (
     IssueCreator,
     MetadataSource,
     Series,
+    SeriesKind,
     StoryArc,
     StoryArcIssue,
     Tag,
@@ -105,7 +106,7 @@ from zascarr.services.fandom import (
 )
 from zascarr.services.tebeosfera import TebeosferaClient
 from zascarr.utils.cortesia import CortesiaEnEspera, FuenteApagada
-from zascarr.utils.peticiones import ErrorDePeticion
+from zascarr.utils.peticiones import CuerpoDemasiadoGrande, ErrorDePeticion
 from zascarr.utils.texto_html import sinopsis_de_fuente, texto_de_wiki, texto_plano
 
 logger = structlog.get_logger()
@@ -435,6 +436,10 @@ class EnrichmentService:
             if any(c is not None for c in (gcd_client, metron_client, open_library_client)):
                 await self._enrich_huecos_por_id(
                     gcd_client, metron_client, open_library_client, limit, report)
+            con_clave = bool((getattr(settings, "comicvine_api_key", "") or "").strip())
+            cv_con_clave = cv_client if con_clave else None
+            await self._rellenar_sinopsis_cv(cv_con_clave, limit, report)
+            await self._actualizar_numeros_cv(cv_con_clave, limit, report)
             await self._enrich_issues_batch(cv_client, limit, report)
             await self._enrich_issues_fandom(
                 fandom_dc_client, fandom_marvel_client, limit, report)
@@ -583,6 +588,94 @@ class EnrichmentService:
                     logger.info("enricher.huecos_rellenados", serie=str(serie.id),
                                 fuente=fuente, campos=len(campos))
                 await self.db.flush()
+
+    async def _rellenar_sinopsis_cv(self, client: ComicVineClient | None, limit: int,
+                                    report: EnrichmentReport) -> None:
+        """BL-SINOP4: sinopsis por `comic_vine_id` de las series de Comic Vine que no la tienen.
+
+        Solo `description`, vacía y no protegida; nunca busca por título. Un fallo corta el paso
+        en este ciclo sin anotar el intento.
+        """
+        if client is None:
+            return
+        from zascarr.services.relleno_huecos import (
+            MAX_PETICIONES_FUENTE_POR_CICLO,
+            TTL_RELLENO,
+            aplicar_relleno,
+        )
+
+        ahora = datetime.now(UTC)
+        fuente = MetadataSource.COMIC_VINE.value
+        ultimo = Series.metadata_["relleno"][fuente]["ultimo_intento"].astext
+        series = (await self.db.execute(
+            select(Series)
+            .where(Series.metadata_source == fuente)
+            .where(Series.comic_vine_id.is_not(None))
+            .where(func.btrim(func.coalesce(Series.description, "")) == "")
+            .where(~Series.locked_fields.contains(["description"]))
+            # Fechas ISO en UTC, siempre con el mismo formato: se comparan como texto.
+            .where(or_(ultimo.is_(None), ultimo < (ahora - TTL_RELLENO).isoformat()))
+            .order_by(Series.id)
+            .limit(min(limit, MAX_PETICIONES_FUENTE_POR_CICLO))
+        )).scalars().all()
+        for serie in series:
+            try:
+                ficha = await client.get_volume(int(serie.comic_vine_id))
+            except CuerpoDemasiadoGrande:
+                ficha = None        # se anota: si no, bloquearía el paso en cada ciclo
+            except (CortesiaEnEspera, FuenteApagada, ErrorDePeticion, httpx.HTTPError,
+                    RuntimeError, ValueError) as exc:
+                logger.warning("enricher.sinopsis_cv_cortada", error=type(exc).__name__)
+                return
+            if aplicar_relleno(serie, fuente, ficha, ahora):
+                report.series_rellenadas.append(str(serie.id))
+                logger.info("enricher.sinopsis_cv_rellenada", serie=str(serie.id))
+            await self.db.flush()
+
+    async def _actualizar_numeros_cv(self, client: ComicVineClient | None, limit: int,
+                                     report: EnrichmentReport) -> None:
+        """BL-NUM1: la lista de números de las series de Comic Vine que ya enseñan su cuenta.
+
+        Por `comic_vine_id`, nunca por título. Primero las nunca consultadas (o consultadas con otro
+        identificador) y luego las más antiguas. Un fallo corta el paso en este ciclo sin anotar.
+        """
+        if client is None:
+            return
+        from zascarr.services.numeros_fuente import CLAVE, TTL_NUMEROS, aplicar_numeros
+        from zascarr.services.relleno_huecos import MAX_PETICIONES_FUENTE_POR_CICLO
+
+        ahora = datetime.now(UTC)
+        entrada = Series.metadata_[CLAVE]
+        # El intento con otro identificador no cuenta: la serie se ha vuelto a asociar.
+        ultimo = case((entrada["volumen"].astext == cast(Series.comic_vine_id, String),
+                       entrada["ultimo_intento"].astext), else_=None)
+        no_completar = Series.metadata_["coleccion"]["no_completar"].astext
+        series = (await self.db.execute(
+            select(Series)
+            .where(Series.metadata_source == MetadataSource.COMIC_VINE.value)
+            .where(Series.comic_vine_id.is_not(None))
+            .where(Series.total_issues > 0)
+            .where(Series.kind != SeriesKind.ONE_SHOT)
+            .where(func.coalesce(no_completar, "false") != "true")
+            .where(~Series.locked_fields.contains(["total_issues"]))
+            # Fechas ISO en UTC, siempre con el mismo formato: se comparan como texto.
+            .where(or_(ultimo.is_(None), ultimo < (ahora - TTL_NUMEROS).isoformat()))
+            .order_by(ultimo.asc().nulls_first(), Series.id)
+            .limit(min(limit, MAX_PETICIONES_FUENTE_POR_CICLO))
+        )).scalars().all()
+        for serie in series:
+            try:
+                numeros = await client.get_volume_issue_numbers(int(serie.comic_vine_id))
+            except CuerpoDemasiadoGrande:
+                numeros = None      # se anota: si no, bloquearía el paso en cada ciclo
+            except (CortesiaEnEspera, FuenteApagada, ErrorDePeticion, httpx.HTTPError,
+                    RuntimeError, ValueError) as exc:
+                logger.warning("enricher.numeros_cv_cortados", error=type(exc).__name__)
+                return
+            if aplicar_numeros(serie, numeros, ahora):
+                logger.info("enricher.numeros_cv_actualizados", serie=str(serie.id),
+                            total=serie.total_issues)
+            await self.db.flush()
 
     # ── Backfill de identidad estructurada (#565 task-171) ───────────────
 

@@ -20,7 +20,7 @@
 {% call ui.aviso("warn") %}<strong>Aviso legal pendiente.</strong> Las búsquedas automáticas están en
   pausa hasta que lo aceptes. <a href="/ui/legal?volver={{ volver_legal }}">Aceptarlo ahora</a>.{% endcall %}
 {% endif %}
-{{ legal_disclaimer("wishlist") }}
+{{ legal_disclaimer("wishlist" if aviso_legal_pendiente else "wishlist_aceptado") }}
 
 <label class="sr" for="q-deseados">Buscar serie para añadir a Deseados</label>
 <input type="search" class="series-search" placeholder="Buscar serie para añadir…"
@@ -50,9 +50,12 @@
       hx-target="#resultado-lote" hx-swap="innerHTML"
       hx-indicator="#buscando-lote" hx-disable="find #boton-buscar-lote">
   <div class="wishlist-lote-controles" id="seleccion-lote" hidden>
-    <button type="button" class="btn ghost" id="marcar-lote">Marcar todos</button>
+    <button type="button" class="btn ghost" id="marcar-lote"{% if explica_tope %} aria-describedby="porque-tope-lote"{% endif %}>Marcar todos</button>
     <button type="button" class="btn ghost" id="desmarcar-lote">Desmarcar todos</button>
     <p class="muted" id="estado-seleccion-lote" role="status" aria-atomic="true"></p>
+    {% if explica_tope %}
+    <p class="muted" id="porque-tope-lote">Se buscan uno tras otro y cada uno puede tardar hasta 2 minutos; por eso, {{ max_lote }} como máximo por tanda.</p>
+    {% endif %}
   </div>
   <button type="submit" class="btn ghost" id="boton-buscar-lote">Buscar seleccionados</button>
 </form>

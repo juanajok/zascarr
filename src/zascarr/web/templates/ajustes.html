@@ -4,6 +4,16 @@
 {% macro nota_probar() -%}
 <p class="ajustes-hint ajustes-alcance">La prueba usa lo que ves ahora en el formulario, aunque aún no lo hayas guardado; no guarda nada.</p>
 {%- endmacro %}
+{#- BL-UX27: el formulario de un servicio apagado va plegado; encendido, se pinta tal cual. `marca` solo si la casilla que
+    lo enciende está dentro: el CSS la oculta al marcarla. El `id` de la tarjeta queda siempre fuera de lo plegado. -#}
+{% macro plegable(resumen, abierto, marca=true) -%}
+{% if abierto %}{{ caller() }}{% else %}
+<details class="ajustes-servicio">
+  <summary>{{ resumen }}{% if marca %} <span class="ajustes-apagado">· desactivado</span>{% endif %}</summary>
+{{ caller() }}
+</details>
+{% endif %}
+{%- endmacro %}
 <h1>Ajustes</h1>
 <p class="subtitle">Conecta ZascArr con las webs de datos y tus programas de descarga. Cada tarjeta se guarda por separado.</p>
 
@@ -118,6 +128,7 @@
     <fieldset class="ajustes-card ajustes-card--estrecha" id="ajustes-comic-vine">
       <legend>Comic Vine</legend>
       <p class="ajustes-desc">Datos de grapa americana y británica. Necesita una clave gratuita de Comic Vine.</p>
+      {% call plegable("Configurar Comic Vine", comicvine_enabled, marca=false) %}
       <form hx-post="/ui/ajustes/guardar/comic-vine" hx-target="#resultado-comic-vine" hx-swap="innerHTML">
         <label>Clave de Comic Vine
           <input type="password" name="comicvine_api_key" autocomplete="off"
@@ -138,12 +149,14 @@
         <summary>Qué hace «Probar conexión»</summary>
         <p class="ajustes-hint">Hace una búsqueda de prueba con tu clave. No descarga nada ni cambia tu biblioteca.</p>
       </details>
+      {% endcall %}
     </fieldset>
 
 
     <fieldset class="ajustes-card ajustes-card--estrecha" id="ajustes-metron">
       <legend>Metron</legend>
       <p class="ajustes-desc">Cómic en inglés e italiano. Necesita un token propio de tu cuenta de Metron; sin él no se consulta.</p>
+      {% call plegable("Configurar Metron", metron_enabled, marca=false) %}
       <form hx-post="/ui/ajustes/guardar/metron" hx-target="#resultado-metron" hx-swap="innerHTML">
         <label>Token de Metron
           <input type="password" name="metron_token" autocomplete="off"
@@ -163,6 +176,7 @@
         <summary>Qué hace «Probar conexión»</summary>
         <p class="ajustes-hint">Hace una búsqueda de prueba con el token del formulario o el guardado. No descarga nada ni cambia tu biblioteca.</p>
       </details>
+      {% endcall %}
     </fieldset>
 
 
@@ -173,6 +187,7 @@
     <fieldset class="ajustes-card ajustes-card--tercio" id="ajustes-prowlarr">
       <legend>Prowlarr</legend>
       <p class="ajustes-desc">Busca dónde descargar lo que tienes en Deseados.</p>
+      {% call plegable("Configurar Prowlarr", prowlarr_enabled) %}
       <form hx-post="/ui/ajustes/guardar/prowlarr" hx-target="#resultado-prowlarr" hx-swap="innerHTML">
         <label>Dirección
           <input type="text" name="prowlarr_url" value="{{ prowlarr_url }}" placeholder="http://host.docker.internal:9696">
@@ -208,11 +223,13 @@
         </p>
         <div id="prowlarr-indexers" aria-live="polite"></div>
       </details>
+      {% endcall %}
     </fieldset>
 
     <fieldset class="ajustes-card ajustes-card--tercio" id="ajustes-transmission">
       <legend>Transmission</legend>
       <p class="ajustes-desc">Programa que descarga los torrents.</p>
+      {% call plegable("Configurar Transmission", transmission_enabled) %}
       <form hx-post="/ui/ajustes/guardar/transmission" hx-target="#resultado-transmission" hx-swap="innerHTML">
         <div id="campos-transmission" class="ajustes-campos">{% include "_ajustes_campos_transmission.html" %}</div>
         <div class="ajustes-actions">
@@ -224,11 +241,13 @@
       </form>
       <div id="resultado-transmission" aria-live="polite"></div>
       <div id="prueba-transmission" aria-live="polite"></div>
+      {% endcall %}
     </fieldset>
 
     <fieldset class="ajustes-card ajustes-card--tercio" id="ajustes-amule">
       <legend>aMule</legend>
       <p class="ajustes-desc">Programa que descarga de la red de eMule, a través de su página web (amuleweb).</p>
+      {% call plegable("Configurar aMule", amule_enabled) %}
       <form hx-post="/ui/ajustes/guardar/amule" hx-target="#resultado-amule" hx-swap="innerHTML">
         <label>Dirección de amuleweb
           <input type="text" name="amule_url" value="{{ amule_url }}" placeholder="http://host.docker.internal:4711">
@@ -255,11 +274,13 @@
       </form>
       <div id="resultado-amule" aria-live="polite"></div>
       <div id="prueba-amule" aria-live="polite"></div>
+      {% endcall %}
     </fieldset>
 
     <fieldset class="ajustes-card ajustes-card--tercio" id="ajustes-foro">
       <legend>Foro</legend>
       <p class="ajustes-desc">Busca enlaces de descarga en un foro IPB que configures tú.</p>
+      {% call plegable("Configurar el foro", forum_enabled) %}
       <form hx-post="/ui/ajustes/guardar/foro" hx-target="#resultado-foro" hx-swap="innerHTML">
         <div id="campos-foro" class="ajustes-campos">{% include "_ajustes_campos_foro.html" %}</div>
         <div class="ajustes-actions">
@@ -277,17 +298,20 @@
         <summary>Qué hace «Probar conexión»</summary>
         <p class="ajustes-hint">Solo inicia sesión en el foro: no busca ni descarga nada. Puede pedir esperar por cortesía; si el foro está apagado en Ajustes, la prueba funciona igual.</p>
       </details>
+      {% endcall %}
     </fieldset>
 
 
     <fieldset class="ajustes-card ajustes-card--ancha" id="blog-rss">
       <legend>Blog o RSS</legend>
       <p class="ajustes-desc">Un feed RSS o Atom que tú aportas. Solo enlaces directos del propio feed.</p>
+      {% call plegable("Configurar el blog o RSS", blog_feed_enabled) %}
       <form hx-post="/ui/ajustes/guardar/blog" hx-target="#resultado-blog" hx-swap="innerHTML">
         <div id="campos-blog" class="ajustes-campos">{% include "_ajustes_campos_blog.html" %}</div>
         <div class="ajustes-actions"><button type="submit">Guardar blog o RSS</button></div>
       </form>
       <div id="resultado-blog" aria-live="polite"></div>
+      {% endcall %}
     </fieldset>
 
     <fieldset class="ajustes-card ajustes-card--ancha" id="calidad-ediciones">
@@ -393,6 +417,7 @@
       </div>
       {% endfor %}
 
+      {% call plegable("Repartir las tradiciones entre los discos", false, marca=false) %}
       <form hx-post="/ui/ajustes/guardar/raices" hx-target="#resultado-discos" hx-swap="innerHTML">
         <div role="group" aria-labelledby="mapa-tradiciones">
           <h3 id="mapa-tradiciones" class="ajustes-subgrupo">Tradición → disco</h3>
@@ -409,6 +434,7 @@
         </div>
         <div class="ajustes-actions"><button type="submit">Guardar reparto</button></div>
       </form>
+      {% endcall %}
 
       {% if montajes_disponibles %}
       <form hx-post="/ui/ajustes/raices/crear" hx-target="#resultado-discos" hx-swap="innerHTML">
@@ -459,6 +485,7 @@
     <fieldset class="ajustes-card" id="ajustes-avisos">
       <legend>Avisos</legend>
       <p class="ajustes-desc">Un aviso en el móvil cuando ZascArr importa tebeos nuevos (Gotify, ntfy, Telegram o tu dirección). Viene apagado.</p>
+      {% call plegable("Configurar los avisos", webhook_enabled) %}
       <form hx-post="/ui/ajustes/guardar/avisos" hx-target="#resultado-avisos" hx-swap="innerHTML">
         <div id="campos-avisos" class="ajustes-campos">{% include "_ajustes_campos_avisos.html" %}</div>
         <div class="ajustes-actions">
@@ -470,6 +497,7 @@
       </form>
       <div id="prueba-avisos" aria-live="polite"></div>
       <div id="resultado-avisos" aria-live="polite"></div>
+      {% endcall %}
     </fieldset>
 
     <fieldset class="ajustes-card ajustes-card--ancha" id="ajustes-ia">

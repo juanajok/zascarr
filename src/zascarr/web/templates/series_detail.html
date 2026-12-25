@@ -18,10 +18,10 @@
      href="/ui/series/{{ series.id }}/numero/{{ enlace.id }}{% if volver %}?volver={{ volver|urlencode }}{% endif %}"
      hx-get="/ui/series/{{ series.id }}/numero/{{ enlace.id }}/previa"
      hx-trigger="mouseenter delay:150ms, focusin delay:150ms" hx-target="#previa-{{ enlace.id }}" hx-swap="innerHTML"
-     hx-sync="closest .chip-previa:replace">{% if lectura and lectura.estado == "completed" %}{{ ui.chip("neutro", "#" ~ n) }}<span class="sr"> leído</span>{% elif lectura and lectura.estado == "reading" %}{{ ui.chip("info", "#" ~ n) }}<span class="sr"> leyendo</span>{% else %}{{ ui.chip("ok", "#" ~ n) }}{% endif %}<span class="sr"> ver información del número {{ n }}{% if enlace.titulo %}, «{{ enlace.titulo }}»{% endif %}</span></a>
+     hx-sync="closest .chip-previa:replace">{% if lectura and lectura.estado == "completed" %}{{ ui.chip("neutro", "#" ~ n|miles) }}<span class="sr"> leído</span>{% elif lectura and lectura.estado == "reading" %}{{ ui.chip("info", "#" ~ n|miles) }}<span class="sr"> leyendo</span>{% else %}{{ ui.chip("ok", "#" ~ n|miles) }}{% endif %}<span class="sr"> ver información del número {{ n|miles }}{% if enlace.titulo %}, «{{ enlace.titulo }}»{% endif %}</span></a>
   <span class="previa-numero" id="previa-{{ enlace.id }}" role="status" aria-live="polite" aria-atomic="true"></span>
 </span>
-{% else %}{{ ui.chip("ok", "#" ~ n) }}<span class="sr"> ver información del número {{ n }}</span>{% endif %}
+{% else %}{{ ui.chip("ok", "#" ~ n|miles) }}<span class="sr"> ver información del número {{ n|miles }}</span>{% endif %}
 {%- endmacro %}
 {% macro publicacion_sin_numero(n) -%}
 <li>
@@ -82,17 +82,20 @@
       {% elif estado_coleccion.tipo == "no_completar" %}
         No la vas a completar. Sus huecos no cuentan como faltas en el Inicio ni en esta ficha.
       {% elif huecos.computable %}
-        {{ series.total_issues }} números en total —
-        {{ present|length }} en tu biblioteca,
+        {{ huecos.total }} {{ "número" if huecos.total == 1 else "números" }} en total —
+        {{ huecos.tienes }} en tu biblioteca,
         {{ missing|length }} te {{ "falta" if missing|length == 1 else "faltan" }}.
+        {{ extras }}
       {% elif series.total_issues %}
-        {{ series.total_issues }} números según la fuente — {{ present|length }} en tu biblioteca.
+        {{ series.total_issues }} {{ "número" if series.total_issues == 1 else "números" }} según la fuente — {{ present|length }} en tu biblioteca.
         No sabemos cuáles faltan: {{ huecos.motivo }}.
+        {% if huecos.otra_edicion %}<a href="/ui/series/{{ series.id }}/asociar">Buscar en otra fuente</a>{% endif %}
       {% else %}
         Número total de la serie desconocido todavía: no se puede calcular huecos.
       {% endif %}
     </p>
     {% if aviso_guardado %}{{ ui.aviso("ok", aviso_guardado) }}{% endif %}
+    {% if aviso_quiero %}{{ ui.aviso(aviso_quiero[0], aviso_quiero[1], foco=true) }}{% endif %}
   </div>
   <div class="series-acciones-cabecera">
     <div class="series-acciones">
@@ -100,7 +103,9 @@
       <a class="btn sm{% if not destino_lectura %} primary{% endif %}" href="/ui/pendientes/carpetas?serie={{ series.id }}" aria-describedby="series-garantia">Añadir números del disco</a>
       <a class="btn sm" href="/ui/series/{{ series.id }}/editar">Editar la ficha</a>
       <a class="btn sm" href="/ui/series/{{ series.id }}/datos">Completar datos</a>
+      {% if hay_descargables %}<a class="btn sm" href="/ui/series/{{ series.id }}/descargar">Descargar la serie al dispositivo</a>{% endif %}
       {% set compacto = false %}{% include "_favorito_boton.html" %}
+      {% if destino_lectura or quiero_leer %}{% set quiero_ruta = "/ui/series/%s" % series.id %}{% include "_quiero_leer_boton.html" %}{% endif %}
     </div>
     <div id="anuncio-favorito" class="sr" role="status" aria-live="polite" aria-atomic="true"></div>
     <p class="muted" id="series-garantia">Abre las carpetas pendientes con esta serie fijada. Vincular no mueve ni renombra el archivo.</p>
@@ -161,7 +166,7 @@
 <h2>Te faltan ({{ missing|length }})</h2>
 <div class="issue-grid">
   {% for n in missing[:limite] %}
-  {{ ui.chip("neutro", "#" ~ n, clase="chip-falta") }}
+  {{ ui.chip("neutro", "#" ~ n|miles, clase="chip-falta") }}
   {% endfor %}
 </div>
 {% if missing|length > limite %}
@@ -169,7 +174,7 @@
   <summary>Ver los {{ missing|length - limite }} números restantes</summary>
   <div class="issue-grid">
     {% for n in missing[limite:] %}
-    {{ ui.chip("neutro", "#" ~ n, clase="chip-falta") }}
+    {{ ui.chip("neutro", "#" ~ n|miles, clase="chip-falta") }}
     {% endfor %}
   </div>
 </details>
@@ -485,6 +490,12 @@
           <div id="resultado-conversion-{{ a.id }}"></div>
           {% endif %}
           {% if a.formato == "cbz" %}
+          {% if a.puede_deshacer_conversion %}
+          <a class="btn ghost sm" href="/ui/series/{{ series.id }}/archivos/{{ a.id }}/convertir/deshacer"
+             hx-get="/ui/series/{{ series.id }}/archivos/{{ a.id }}/convertir/deshacer"
+             hx-target="#resultado-conversion-{{ a.id }}" hx-swap="innerHTML">Deshacer conversión<span class="sr"> {{ a.nombre }}</span></a>
+          <div id="resultado-conversion-{{ a.id }}"></div>
+          {% endif %}
           <a class="btn ghost sm" href="/ui/series/{{ series.id }}/archivos/{{ a.id }}/comicinfo"
              hx-get="/ui/series/{{ series.id }}/archivos/{{ a.id }}/comicinfo"
              hx-target="#resultado-comicinfo-{{ a.id }}" hx-swap="innerHTML">Revisar ComicInfo<span class="sr"> {{ a.nombre }}</span></a>
