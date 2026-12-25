@@ -1,7 +1,7 @@
 # Especificación BL-ASIG1: organizar en un tomo único no pierde el número
 
-**Estado:** **propuesta (2026-12-25); pendiente de aprobación del PO.** No se programa nada hasta entonces. Código revisado en
-`origin/main` `70c50042`.
+**Estado:** **aprobada por el PO el 2026-12-25 («Aprobada tal cual»)**, con D1 a D3 según lo recomendado y sin casillas para apartar
+archivos. Código revisado en `origin/main` `70c50042`.
 
 **Historia.** Como coleccionista, quiero que ZascArr guarde el número que elijo aunque la serie esté marcada como tomo único, y
 que me deje arreglar lo que ya guardó mal, para no perder datos ni tener tebeos repetidos en el disco.
