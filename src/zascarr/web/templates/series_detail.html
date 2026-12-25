@@ -100,6 +100,7 @@
       <a class="btn sm{% if not destino_lectura %} primary{% endif %}" href="/ui/pendientes/carpetas?serie={{ series.id }}" aria-describedby="series-garantia">Añadir números del disco</a>
       <a class="btn sm" href="/ui/series/{{ series.id }}/editar">Editar la ficha</a>
       <a class="btn sm" href="/ui/series/{{ series.id }}/datos">Completar datos</a>
+      {% if hay_descargables %}<a class="btn sm" href="/ui/series/{{ series.id }}/descargar">Descargar la serie al dispositivo</a>{% endif %}
       {% set compacto = false %}{% include "_favorito_boton.html" %}
     </div>
     <div id="anuncio-favorito" class="sr" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -149,7 +150,7 @@
   <a class="btn ghost sm" href="#politica-serie">Búsqueda</a>
   <a class="btn ghost sm" href="#seguimiento-serie">Seguimiento</a>
   <a class="btn ghost sm" href="#coleccion-serie">Completitud</a>
-  {% if archivos_por_numero %}<a class="btn ghost sm" href="#archivos-por-numero">Archivos</a>{% endif %}
+  {% if archivos_por_numero %}<a class="btn ghost sm" href="/ui/series/{{ series.id }}?archivos=1#archivos-por-numero">Archivos</a>{% endif %}
 </nav>
 
 <p class="series-intro">Consulta tus números y ajusta la búsqueda automática.</p>
@@ -158,7 +159,7 @@
 {% set limite = 30 %}
 {% set sin_numero = archivos_por_numero|selectattr("numero", "equalto", "(sin número)")|list %}
 {% if estado_coleccion.tipo != "no_completar" and missing %}
-<h2>Te faltan</h2>
+<h2>Te faltan ({{ missing|length }})</h2>
 <div class="issue-grid">
   {% for n in missing[:limite] %}
   {{ ui.chip("neutro", "#" ~ n, clase="chip-falta") }}
@@ -166,7 +167,7 @@
 </div>
 {% if missing|length > limite %}
 <details class="ficha-mas">
-  <summary>Ver los {{ missing|length - limite }} números que faltan</summary>
+  <summary>Ver los {{ missing|length - limite }} números restantes</summary>
   <div class="issue-grid">
     {% for n in missing[limite:] %}
     {{ ui.chip("neutro", "#" ~ n, clase="chip-falta") }}
@@ -179,20 +180,21 @@
 {% endif %}
 
 {% if present or sin_numero %}
-<h2>En tu biblioteca</h2>
+<h2>En tu biblioteca{% if present %} ({{ present|length }}){% endif %}</h2>
 {% endif %}
-{% if present %}
-<div class="issue-grid">
-  {% for n in present[:limite] %}{{ numero_presente(n) }}{% endfor %}
-</div>
-{% if present|length > limite %}
+{#- BL-UX18: lo accionable es «Te faltan»; lo que ya tienes se consulta, así que con más de `limite` números va
+    entero plegado (con el total en el resumen) y con `limite` o menos se enseña entero. -#}
+{% if present and present|length > limite %}
 <details class="ficha-mas">
-  <summary>Ver los {{ present|length - limite }} números que tienes</summary>
+  <summary>Ver los {{ present|length }} números que tienes</summary>
   <div class="issue-grid">
-    {% for n in present[limite:] %}{{ numero_presente(n) }}{% endfor %}
+    {% for n in present %}{{ numero_presente(n) }}{% endfor %}
   </div>
 </details>
-{% endif %}
+{% elif present %}
+<div class="issue-grid">
+  {% for n in present %}{{ numero_presente(n) }}{% endfor %}
+</div>
 {% endif %}
 {% if sin_numero %}
 <ul class="archivos-lista">
@@ -409,8 +411,9 @@
 {% if archivos_por_numero %}
 {#- BL-R1b (#254, D10): los archivos de cada número y, cuando el servicio lo permite (D9), «Deshacer esta vinculación». -#}
 <section class="archivos-serie card ficha-bloque" id="archivos-por-numero" aria-labelledby="archivos-titulo">
-  <h2 id="archivos-titulo">Archivos por número</h2>
+  <h2 id="archivos-titulo">Archivos por número ({{ archivos_por_numero|length }})</h2>
   <p>Cada número de la serie con sus archivos.</p>
+  <p class="caption">«Revisar ComicInfo» abre una vista previa; no se guarda nada hasta confirmar.</p>
   <p class="archivos-lote">
     <button class="btn sm" type="button"
             hx-get="/ui/series/{{ series.id }}/convertir"
@@ -418,6 +421,14 @@
     <span class="muted">De 5 en 5; los bloqueados y compartidos no se tocan. El original se aparta y se puede deshacer.</span>
   </p>
   <div id="conversion-lote"></div>
+  {#- BL-UX19: es una sección de gestión (desvincular, convertir, ComicInfo): con más de `limite` números, la
+      lista no se pinta hasta que se pide (`?archivos=1`, como «Ver todo» de Novedades). Con `limite` o menos,
+      o ya pedida, es la de siempre. -#}
+  {% set muchos_archivos = archivos_por_numero|length > limite %}
+  {% if muchos_archivos and not ver_archivos %}
+  <p><a class="btn ghost sm" href="/ui/series/{{ series.id }}?archivos=1#archivos-por-numero">Ver los archivos de cada número</a></p>
+  {% else %}
+  {% if muchos_archivos %}<p><a class="btn ghost sm" href="/ui/series/{{ series.id }}#archivos-por-numero">Ocultar los archivos</a></p>{% endif %}
   {#- Como «En tu biblioteca»: los primeros números a la vista y el resto plegado (una serie de 100
       números desplegaba 100 bloques, el 80 % de la página). Un solo bucle: el visor de portadas sigue
       pasando de un número al siguiente a través del pliegue. -#}
@@ -483,7 +494,7 @@
           {% endif %}
           <a class="btn ghost sm" href="/ui/series/{{ series.id }}/archivos/{{ a.id }}/comicinfo"
              hx-get="/ui/series/{{ series.id }}/archivos/{{ a.id }}/comicinfo"
-             hx-target="#resultado-comicinfo-{{ a.id }}" hx-swap="innerHTML">Actualizar ComicInfo<span class="sr"> {{ a.nombre }}</span></a>
+             hx-target="#resultado-comicinfo-{{ a.id }}" hx-swap="innerHTML">Revisar ComicInfo<span class="sr"> {{ a.nombre }}</span></a>
           <div id="resultado-comicinfo-{{ a.id }}"></div>
           {% endif %}
           {% include "_discrepancias_serie.html" %}
@@ -494,6 +505,7 @@
     {% endfor %}
   </ul>
   {% if restantes_archivos > 0 %}</details>{% endif %}
+  {% endif %}
 </section>
 {% endif %}
 

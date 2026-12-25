@@ -97,7 +97,7 @@ CREDITS_PATTERN = re.compile(
 
 # Ediciones de aniversario de la escena ("Integral 20 aniversario", "8º
 # Aniversario"): el número es de la efeméride, no del tebeo. Sin esto,
-# "Iberia Inc. - Integral 20 aniversario" se registraba como el nº 20.
+# "Meseta Corp. - Integral 20 aniversario" se registraba como el nº 20.
 ANIVERSARIO_PATTERN = re.compile(
     r"\b(?P<numero>\d+|[IVXL]+)\s*(?:º|ª|°|o|mo|er|to)?\s*aniversario\b",
     re.IGNORECASE,
@@ -110,7 +110,7 @@ def _quitar_numero_de_aniversario(texto: str) -> str:
     Bug real de la biblioteca (2026-11-11): «Batman #400 Aniversario» se
     quedaba sin número porque el patrón borraba «400 Aniversario» entero. Si
     delante del número hay un marcador de grapa (#, nº, num.), el número es
-    del cómic; solo se quita la palabra «aniversario». En «Iberia Inc. -
+    del cómic; solo se quita la palabra «aniversario». En «Meseta Corp. -
     Integral 20 aniversario» no hay marcador y se quita la efeméride completa,
     que es lo que se pretendía.
     """
@@ -417,7 +417,7 @@ def _separar_prefijo_numerico(working: str) -> tuple[str, str | None]:
         return resto, None
     sin_volumen = _MARCADOR_DE_VOLUMEN.sub(" ", resto)
     if re.search(r"#\s*\d", sin_volumen) or re.search(r"(?<!New )\b\d{1,3}\b", sin_volumen):
-        # "14 JLD #11" / "73 Dreadstar ... 61": hay otro número en el resto.
+        # "14 JLD #11" / "73 Brumalia ... 61": hay otro número en el resto.
         return resto, None
     if sin_volumen != resto:
         # BL-PARSE1 R2: "05 Catwoman Vol 02": el único otro número es el volumen de la
@@ -660,7 +660,7 @@ def parse_comic_filename(
     # Entidad HTML literal en el propio nombre de archivo (no es que el
     # navegador la deje sin decodificar: el fichero en disco se llama así,
     # "&amp;" tal cual). Cosmético pero real — sin esto "Jrgandalf &amp;
-    # Tildoras" queda en el título de una serie mal cortada en vez de "&".
+    # Rotuladores" queda en el título de una serie mal cortada en vez de "&".
     working = working.replace("&amp;", "&")
 
     # Partes+número de un grupo concreto ("[P1N1]"): se captura ANTES de
@@ -876,7 +876,7 @@ def parse_comic_filename(
         # Ningún otro número en el nombre: el propio tomo/volumen ES el
         # identificador de este archivo (B15, 2026-09-26 — medido: 8/81
         # archivos reales de la muestra oficial perdían el número así,
-        # "Nancy in Hell Tomo 1", "En un rayo de sol Vol.1/2" — se
+        # "Berta in Hell Tomo 1", "En una gota de mar Vol.1/2" — se
         # guardaba solo en `volume`, y el matcher exige TAMBIÉN un número
         # para no mandar el archivo a Pendientes). Se marca `edition_kind`
         # para que quien cree el Issue (ReviewService) le ponga el

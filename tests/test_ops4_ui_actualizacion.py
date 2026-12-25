@@ -80,8 +80,9 @@ async def test_servicio_aceptado_y_rechazado_sin_filtrar_secretos(monkeypatch) -
 
     monkeypatch.setattr(actualizacion, "solicitar_actualizacion_v4", servicio)
     respuesta = await actualizacion.actualizar(None, "secreto", "si")
-    assert respuesta.status_code == 200
-    assert b"aceptada" in respuesta.body.lower()
+    # PR-8: aceptada vuelve a Estado, donde se ve el progreso (especificacion-ops4-progreso.md).
+    assert respuesta.status_code == 303
+    assert respuesta.headers["location"] == "/estado#actualizacion"
     assert llamadas and llamadas[0]["contrasena"] == "secreto"
     assert llamadas[0]["habilitada"] is True
     assert b"secreto" not in respuesta.body
@@ -202,8 +203,8 @@ async def test_ruta_hasta_socket_real_con_consumo_durable(tmp_path, monkeypatch)
     try:
         async with server:
             respuesta = await actualizacion.actualizar(None, "secreta", "si")
-        assert respuesta.status_code == 200
-        assert b"aceptada" in respuesta.body.lower()
+        assert respuesta.status_code == 303  # PR-8: aceptada → Estado con el progreso
+        assert respuesta.headers["location"] == "/estado#actualizacion"
         assert any(p.name.startswith("autorizacion-") for p in consumidos.iterdir())
     finally:
         reiniciar_estado()
@@ -277,10 +278,11 @@ async def test_resultado_se_pinta_en_el_layout_normal(monkeypatch) -> None:
     ))
     monkeypatch.setattr(actualizacion, "leer_clave_autorizacion", lambda *a, **k: b"k" * 32)
 
-    async def aceptada(_settings, **_kwargs):
-        return SolicitudV4(ResultadoSolicitudV4.ACEPTADA, id="a" * 32)
+    async def rechazada(_settings, **_kwargs):
+        # PR-8: aceptada ya no pinta página propia; el resto de resultados sí.
+        return SolicitudV4(ResultadoSolicitudV4.RECHAZADA)
 
-    monkeypatch.setattr(actualizacion, "solicitar_actualizacion_v4", aceptada)
+    monkeypatch.setattr(actualizacion, "solicitar_actualizacion_v4", rechazada)
     request = Request({
         "type": "http", "http_version": "1.1", "method": "POST",
         "path": "/ui/actualizar", "raw_path": b"/ui/actualizar",
@@ -291,7 +293,7 @@ async def test_resultado_se_pinta_en_el_layout_normal(monkeypatch) -> None:
     assert respuesta.status_code == 200
     assert b"<html" in respuesta.body
     assert b"Volver a Estado" in respuesta.body
-    assert b"Solicitud aceptada" in respuesta.body
+    assert b"La solicitud fue rechazada" in respuesta.body
 
 
 @pytest.mark.asyncio
@@ -323,9 +325,12 @@ async def test_estado_fallido_no_se_pinta_como_exito(monkeypatch, tmp_path) -> N
         "server": ("test", 80), "scheme": "http", "root_path": "",
     })
     respuesta = await actualizacion.actualizar(request, "clave", "si")
-    assert respuesta.status_code == 200
-    assert b"no termin\xc3\xb3 bien" in respuesta.body
-    assert b'href="/estado"' in respuesta.body
+    # PR-8: se vuelve a Estado, que pinta el intento fallido como aviso, nunca como éxito.
+    assert respuesta.status_code == 303
+    assert respuesta.headers["location"] == "/estado#actualizacion"
+    from zascarr.web.progreso_actualizacion import vista_actualizacion
+    vista = vista_actualizacion(str(ruta))
+    assert vista.clase == "warn" and not vista.activa
 
 
 @pytest.mark.asyncio

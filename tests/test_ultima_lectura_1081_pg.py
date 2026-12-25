@@ -49,3 +49,22 @@ async def test_orden_por_ultima_lectura_y_nulls_al_final(entorno):
     assert total == 3
     assert [x.title for x in items] == ["Reciente", "Antigua", "Sin lectura"]
     assert antes is None or antes <= 2
+
+
+@pytest.mark.asyncio
+async def test_la_tarjeta_distingue_lectura_en_curso_de_terminados(entorno):
+    async with entorno.banco.fabrica() as s:
+        _, i_curso = await _serie(s, "Con curso")
+        _, i_hecho = await _serie(s, "Terminada")
+        s.add_all([
+            ReadingProgress(id=uuid4(), issue_id=i_curso, status=ReadingStatus.READING),
+            ReadingProgress(id=uuid4(), issue_id=i_hecho, status=ReadingStatus.COMPLETED),
+        ])
+        await s.commit()
+    async with entorno.banco.fabrica() as s:
+        items, _, _ = await SeriesService(s).list_series_paginado(page_size=10)
+    by_title = {x.title: x for x in items}
+    assert by_title["Con curso"].lectura_en_curso is True
+    assert by_title["Con curso"].lectura_leidos == 0
+    assert by_title["Terminada"].lectura_en_curso is False
+    assert by_title["Terminada"].lectura_leidos == 1

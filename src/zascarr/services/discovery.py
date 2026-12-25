@@ -200,6 +200,12 @@ class DiscoveryResult:
     editorial: str | None = None
     pais: str | None = None
     idioma: str | None = None
+    # BL-IA08a: solo los lee el agente (`Ficha.desde_resultado`). `editorial` NO cambia para
+    # ninguna fuente (C17): la editorial leída del catálogo de Tebeosfera va aparte.
+    # `numeros_declarados` es una CANTIDAD, no numeración (C16).
+    anio_fin: int | None = None
+    numeros_declarados: int | None = None
+    editorial_catalogo: str | None = None
 
     @property
     def procedencia(self) -> ProcedenciaTradicion | None:
@@ -220,6 +226,11 @@ def _editorial_desde_raw(raw: dict) -> str | None:
         elif isinstance(publisher, str) and not publisher.startswith("http"):
             valor = publisher
     return str(valor).strip() if valor else None
+
+
+def _cantidad(valor: object) -> int | None:
+    """Un entero no negativo de la fuente, o `None` (booleanos y textos no cuentan)."""
+    return valor if isinstance(valor, int) and not isinstance(valor, bool) and valor >= 0 else None
 
 
 def _clasificar_outcome(fuente: MetadataSource, nombre: str,
@@ -622,11 +633,14 @@ class DiscoveryService:
         detalle = None
         try:
             if fuente is MetadataSource.COMIC_VINE:
-                detalle = await ComicVineClient().get_volume(int(ident.valor))
+                async with ComicVineClient() as cliente:
+                    detalle = await cliente.get_volume(int(ident.valor))
             elif fuente is MetadataSource.GCD:
-                detalle = await GCDClient().get_series(int(ident.valor))
+                async with GCDClient() as cliente:
+                    detalle = await cliente.get_series_por_id(int(ident.valor))
             elif fuente is MetadataSource.TEBEOSFERA:
-                detalle = await TebeosferaClient().get_collection(ident.valor)
+                async with TebeosferaClient() as cliente:
+                    detalle = await cliente.get_collection(ident.valor)
         except Exception as exc:  # noqa: BLE001 — #133 clasifica, nunca «no existe»
             estado, _r, _a = _clasificar_outcome(fuente, nombre, exc)
             estado = _estado_detalle(fuente, estado.estado, estado.motivo)
@@ -634,18 +648,20 @@ class DiscoveryService:
                 camino="error", identificador=ident, estado=estado, motivo=estado.motivo)
 
         if detalle is None:
-            estado = _estado_detalle(
-                fuente, FUENTE_SIN_RESULTADOS,
-                "La fuente ha respondido, pero ese identificador no existe.")
+            explicacion = "La fuente ha respondido, pero ese identificador no existe."
+            motivo = "Ese identificador no existe en la fuente."
+            if fuente is MetadataSource.TEBEOSFERA:
+                # Su cliente devuelve None tanto en un 404 como en un fallo de red: no se afirma.
+                explicacion = motivo = ("Tebeosfera no ha dado esa ficha: puede que no exista "
+                                        "o que no haya respondido.")
+            estado = _estado_detalle(fuente, FUENTE_SIN_RESULTADOS, explicacion)
             return ResolucionIdentificador(
-                camino="sin_resultado", identificador=ident, estado=estado,
-                motivo="Ese identificador no existe en la fuente.")
+                camino="sin_resultado", identificador=ident, estado=estado, motivo=motivo)
 
         resultado = self._resultado_desde_identificador(ident, detalle)
         return ResolucionIdentificador(
             camino="identificador", identificador=ident, resultado=resultado,
-            estado=_estado_detalle(fuente, FUENTE_OK),
-            motivo=f"Encontrada por identificador en {nombre}.")
+            estado=_estado_detalle(fuente, FUENTE_OK))
 
     async def _serie_local_por_identificador(self, ident: Identificador) -> Series | None:
         columna = CAMPO_ID_EXTERNO[ident.fuente]
@@ -746,6 +762,8 @@ class DiscoveryService:
                 source=MetadataSource.COMIC_VINE, external_id=str(h.cv_id),
                 title=h.name, start_year=h.start_year, description=h.description,
                 cover_url=h.image_url, site_url=h.site_url,
+                editorial=_editorial_desde_raw(getattr(h, "raw", None) or {}),
+                numeros_declarados=_cantidad(h.count_of_issues),
                 tradition_guess=ComicTradition.AMERICAN,
                 # Comic Vine no devuelve una tradición: es el valor de partida del producto.
                 tradition_provenance=ProcedenciaTradicion.POR_DEFECTO,
@@ -755,7 +773,7 @@ class DiscoveryService:
 
     async def _search_anilist(self, query: str, limit: int) -> list[DiscoveryResult]:
         async with AniListClient() as client:
-            hits = await client.search_manga(query, limit=limit)
+            hits = await client.search_manga(query, limit=limit, sin_adultos=True)
         return [
             DiscoveryResult(
                 source=MetadataSource.ANILIST, external_id=str(h.anilist_id),
@@ -782,6 +800,8 @@ class DiscoveryService:
                 tradition_guess=ComicTradition.TEBEO,
                 tradition_provenance=ProcedenciaTradicion.POR_DEFECTO,
                 kind=h.kind,
+                anio_fin=h.end_year, numeros_declarados=_cantidad(h.count_of_issues),
+                editorial_catalogo=h.editorial,
             )
             for h in hits
         ]
@@ -812,6 +832,8 @@ class DiscoveryService:
                 # Sin país ni idioma no se descarta: se conserva y se marca (#464).
                 idioma_no_informado=clasificacion is None,
                 pais=h.country, idioma=h.language,
+                anio_fin=_cantidad(h.year_ended),
+                numeros_declarados=_cantidad((h.raw or {}).get("issue_count")),
             ))
         return resultados
 

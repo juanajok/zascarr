@@ -19,6 +19,7 @@ from tests.test_asistente_vinculacion_pg import (  # noqa: F401
     Pagina,
     _secreto_en_el_asistente,
     abrir,
+    abrir_editor,
     archivos,
     cliente,
     entorno,
@@ -59,7 +60,7 @@ class TestOcupado:
         serie = await serie_de_prueba(entorno)
         await archivos(entorno, "Flash 02 (1987).cbz")
         iid = await _numero_ocupado(entorno, serie)
-        p = await abrir(serie)
+        p = await abrir_editor(serie)
         fila = p.fila("Flash 02 (1987).cbz")
         assert fila.estado == "numero_ya_existe" and not fila.marcable
         bloque = _bloque(p, "Flash 02 (1987).cbz")
@@ -71,7 +72,7 @@ class TestOcupado:
         serie = await serie_de_prueba(entorno)
         await archivos(entorno, "Flash 02 (1987).cbz")
         await _numero_ocupado(entorno, serie)
-        bloque = _bloque(await abrir(serie), "Flash 02 (1987).cbz")
+        bloque = _bloque(await abrir_editor(serie), "Flash 02 (1987).cbz")
         assert "corregir el número" in bloque and "dejarlo en Pendientes" in bloque
         assert "comparar los dos archivos" in bloque
         assert "otra copia o una calidad distinta" in bloque and "no es una edición nueva" in bloque
@@ -82,7 +83,7 @@ class TestOcupado:
         serie = await serie_de_prueba(entorno)
         await archivos(entorno, "Flash 02 (1987).cbz")
         await _numero_ocupado(entorno, serie, ocupantes=("A 02.cbz", "B 02.cbz", "C 02.cbz"))
-        bloque = _bloque(await abrir(serie), "Flash 02 (1987).cbz")
+        bloque = _bloque(await abrir_editor(serie), "Flash 02 (1987).cbz")
         assert "A 02.cbz" in bloque and "y 2 más" in bloque
 
     async def test_una_colision_de_edicion_tambien_muestra_al_ocupante(self, entorno):
@@ -90,7 +91,7 @@ class TestOcupado:
         await archivos(entorno, "Flash Omnigold 03.cbz")
         iid = await sembrar_issue(entorno.banco, serie, "3", formato=IssueFormat.SINGLE_ISSUE)
         await archivos(entorno, "Otro 03.cbz", carpeta="Comics/Otra", issue_id=iid)
-        p = await abrir(serie)
+        p = await abrir_editor(serie)
         assert p.fila("Flash Omnigold 03.cbz").estado == "colision_de_edicion"
         bloque = _bloque(p, "Flash Omnigold 03.cbz")
         assert "Otro 03.cbz" in bloque and f'/numero/{iid}"' in bloque
@@ -103,20 +104,20 @@ class TestLibreYMixto:
     async def test_un_numero_libre_no_muestra_bloque_de_ocupado(self, entorno):
         serie = await serie_de_prueba(entorno)
         await archivos(entorno, "Flash 01 (1987).cbz")
-        p = await abrir(serie)
+        p = await abrir_editor(serie)
         assert 'class="vinc-ocupado"' not in p.t
 
     async def test_un_numero_con_issue_sin_archivos_no_cuenta_como_ocupado(self, entorno):
         serie = await serie_de_prueba(entorno)
         await archivos(entorno, "Flash 01 (1987).cbz")
         await sembrar_issue(entorno.banco, serie, "1")        # existe, pero vacío
-        assert 'class="vinc-ocupado"' not in (await abrir(serie)).t
+        assert 'class="vinc-ocupado"' not in (await abrir_editor(serie)).t
 
     async def test_mixto_solo_la_fila_ocupada_lleva_el_bloque_y_los_botones_masivos_siguen_activos(self, entorno):
         serie = await serie_de_prueba(entorno)
         await archivos(entorno, "Flash 01 (1987).cbz", "Flash 02 (1987).cbz")
         await _numero_ocupado(entorno, serie)
-        p = await abrir(serie)
+        p = await abrir_editor(serie)
         assert 'class="vinc-ocupado"' in _bloque(p, "Flash 02 (1987).cbz")
         assert 'class="vinc-ocupado"' not in _bloque(p, "Flash 01 (1987).cbz")
         assert p.fila("Flash 01 (1987).cbz").marcable
@@ -130,7 +131,7 @@ class TestSinCandidatos:
         serie = await serie_de_prueba(entorno)
         await archivos(entorno, "Flash 02 (1987).cbz")
         await _numero_ocupado(entorno, serie)
-        p = await abrir(serie)
+        p = await abrir_editor(serie)
         assert 'id="vinc-sin-candidatos"' in p.t
         assert "ninguno de los archivos de esta página se puede marcar" in html.unescape(p.t)
         assert re.search(r'name="accion" value="marcar_todos"[^>]*disabled', p.t)
@@ -144,7 +145,7 @@ class TestSoloLecturaYConcurrencia:
         await archivos(entorno, "Flash 01 (1987).cbz", "Flash 02 (1987).cbz")
         await _numero_ocupado(entorno, serie)
         antes, disco = await estado_de_la_base(entorno.banco), huella_disco(entorno.lib)
-        a, b = await asyncio.gather(abrir(serie), abrir(serie))
+        a, b = await asyncio.gather(abrir_editor(serie), abrir_editor(serie))
         assert _bloque(a, "Flash 02 (1987).cbz") == _bloque(b, "Flash 02 (1987).cbz")
         assert await estado_de_la_base(entorno.banco) == antes and huella_disco(entorno.lib) == disco
 
@@ -152,8 +153,8 @@ class TestSoloLecturaYConcurrencia:
         serie = await serie_de_prueba(entorno)
         await archivos(entorno, "Flash 02 (1987).cbz")
         iid = await sembrar_issue(entorno.banco, serie, "2")
-        assert 'class="vinc-ocupado"' not in (await abrir(serie)).t          # libre
+        assert 'class="vinc-ocupado"' not in (await abrir_editor(serie)).t          # libre
         await archivos(entorno, "Llegó después 02.cbz", carpeta="Comics/Otra", issue_id=iid)
-        p = await abrir(serie)                                              # ahora ocupado
+        p = await abrir_editor(serie)                                              # ahora ocupado
         assert p.fila("Flash 02 (1987).cbz").estado == "numero_ya_existe"
         assert "Llegó después 02.cbz" in _bloque(p, "Flash 02 (1987).cbz")

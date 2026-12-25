@@ -18,6 +18,10 @@ hundía artificialmente la cifra.
 
 ## Método
 
+**Los datos medidos no se versionan** (el repositorio es público): `muestra_bruta.csv`,
+`muestra81_etiquetada.csv` y `etiquetas.py` llevan rutas y títulos de la biblioteca de quien mide; se generan en local y
+están en `.gitignore`.
+
 1. **`muestreo_estratificado.py`** — muestra estratificada por tamaño de
    cohorte (carpeta contenedora), sobremuestreando el long tail y
    ponderando después por el tamaño real de cada estrato. Semilla fija
@@ -69,22 +73,18 @@ resuelve.
 
 **+10 puntos por `core/cohort.py`** (detección de prefijos de orden de
 lectura por evidencia de cohorte — ver `docs/BACKLOG.md`): un prefijo
-numérico suelto ("42 Dreadstar...", "65 Dreadstar...") es la MISMA
-forma que un título que empieza por cifra ("100 Balas...") — ninguna
-regla local del parser los distingue sin inventar. Los propios datos
-sí: "Dreadstar" aparece con ~70 prefijos distintos y el resto del
-nombre estable; "100 Balas" aparece siempre con el mismo "100". Solo 5
-de las 81 filas de la muestra usaron la vía cohorte (el resto de
-Dreadstar en la muestra ya caía por otras vías o no estaba en la
-muestra), y aun así el salto es de 10 puntos — la palanca es real en
-población, no solo en la muestra.
+numérico suelto ("42 Serie...", "65 Serie...") es la MISMA forma que un
+título que empieza por cifra ("100 Algo...") — ninguna regla local del
+parser los distingue sin inventar. Los propios datos sí: el primero
+aparece con muchos prefijos distintos y el resto del nombre estable; el
+segundo, siempre con el mismo. Solo 5 de las 81 filas de la muestra
+usaron la vía cohorte, y aun así el salto es de 10 puntos — la palanca
+es real en población, no solo en la muestra.
 
-Lo que queda sin resolver tras la cohorte es, en su mayoría, el
-techo ya documentado: abreviaturas de carpeta (`Avras Cap Torrezno`),
-autor delante de la obra (`Hiroaki Samura`) y ediciones cuyo nombre de
-línea editorial diverge del de la serie real (`Jim Starlin's
-Dreadstar` — la cohorte SÍ quitó el prefijo correctamente; lo que
-queda es una cuestión de alias/matcher, no de la cohorte).
+Lo que queda sin resolver tras la cohorte es, en su mayoría, el techo ya
+documentado: abreviaturas de carpeta, autor delante de la obra y
+ediciones cuyo nombre de línea editorial diverge del de la serie real
+(eso es una cuestión de alias/matcher, no de la cohorte).
 
 **La primera versión de este informe reportaba 74%/76% sobre 81
 *rutas*, no sobre contenido.** 19 de esas 81 rutas eran copias
@@ -110,7 +110,7 @@ archivos RAR sólidos.)
 
 El estrato `C_media` (cohortes de 11-50 archivos) no aparece: no existía
 en la población en el momento del muestreo. La biblioteca tiene una
-carpeta plana `Tebeos/Tebeos/` con 711 archivos sueltos sin subcarpetas
+carpeta plana con 711 archivos sueltos sin subcarpetas
 (volcado de descargas, no una biblioteca organizada por carpetas) que
 colapsa en la macro-cohorte `D_grande`, y el resto son carpetas temáticas
 de 2-10 archivos (`B_pequena`). No es una omisión del muestreo.

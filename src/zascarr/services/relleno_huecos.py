@@ -24,6 +24,8 @@ CAMPOS_POR_FUENTE: dict[str, tuple[str, ...]] = {
     "gcd": ("start_year", "end_year"),
     "metron": ("description", "start_year", "end_year"),
     "open_library": ("description", "start_year"),
+    # BL-SINOP4: su propio paso (`_rellenar_sinopsis_cv`), solo en series de Comic Vine.
+    "comic_vine": ("description",),
 }
 FUENTES_CON_RELLENO = ("metron", "open_library", "gcd")
 #: Días que no se vuelve a pedir una fuente ya consultada (negativa o ya rellenada).
@@ -58,6 +60,7 @@ _ATRIBUTOS = {
     "metron": {"description": "descripcion", "start_year": "year_began",
                "end_year": "year_ended"},
     "open_library": {"description": "description", "start_year": "start_year"},
+    "comic_vine": {"description": "description"},
 }
 
 
@@ -78,6 +81,10 @@ def _id_y_url(fuente: str, ficha: object | None) -> tuple[str | None, str | None
         ident = _leer(ficha, "gcd_id")
         return (str(ident) if ident is not None else None,
                 f"https://www.comics.org/series/{ident}/" if ident is not None else None)
+    if fuente == "comic_vine":
+        ident = _leer(ficha, "cv_id")
+        return (str(ident) if ident else None,
+                f"https://comicvine.gamespot.com/volume/4050-{ident}/" if ident else None)
     if fuente == "metron":
         ident = _leer(ficha, "metron_id")
         return (str(ident) if ident is not None else None,

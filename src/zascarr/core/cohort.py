@@ -1,15 +1,15 @@
 """
 Detección de prefijos de orden de lectura por evidencia de cohorte.
 
-Un prefijo numérico suelto al principio del nombre ("42 Dreadstar...",
-"65 Dreadstar...") no lleva ningún marcador (ni punto, ni guion) que lo
+Un prefijo numérico suelto al principio del nombre ("42 Brumalia...",
+"65 Brumalia...") no lleva ningún marcador (ni punto, ni guion) que lo
 distinga de un título que empieza por cifra ("100 Balas...", "52...").
 Son la MISMA forma — ninguna regla local de naming.py puede
 distinguirlos sin inventar (medido en producción, 2026-09-26: 6 de 7
 errores del estrato dominante de la biblioteca real son justo esto).
 
 Los propios datos del coleccionista sí distinguen los dos casos:
-  - "Dreadstar" aparece con ~70 prefijos DISTINTOS y el resto del
+  - "Brumalia" aparece con ~70 prefijos DISTINTOS y el resto del
     nombre estable → el prefijo es orden de lectura suyo, no del tebeo.
   - "100 Balas" aparece siempre con el mismo "100" → es parte del
     título.
@@ -60,14 +60,14 @@ _EXTENSION = re.compile(r"\.\w{2,4}$")
 # en sí — es donde vive el crédito del traductor/scanner ("[Trad por
 # Skullpirates...]", "[Traducido porke yo lo valgo]"), que varía de
 # archivo a archivo DENTRO de la misma cohorte real. Dejarlo como texto
-# suelto fragmentaba una cohorte de ~70 Dreadstar en decenas de
+# suelto fragmentaba una cohorte de ~70 Brumalia en decenas de
 # cohortes de 1-2 archivos, cada una por debajo del umbral — bug real
 # encontrado verificando este módulo contra la biblioteca real antes de
 # integrarlo en el pipeline.
 _CORCHETES = re.compile(r"\[[^\]]*\]")
 # El mismo prefijo "bare" que SORT_PREFIX_PATTERN en naming.py no cubre
 # hoy: dígitos al principio seguidos de una PALABRA, sin punto ni guion
-# de por medio ("42 Dreadstar", no "42.- Dreadstar" ni "42 - Dreadstar").
+# de por medio ("42 Brumalia", no "42.- Brumalia" ni "42 - Brumalia").
 _PREFIJO_BARE = re.compile(r"^(\d{1,4}[a-z]?)\s+(?=[^\W\d_])", re.IGNORECASE)
 
 

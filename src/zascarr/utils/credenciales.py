@@ -11,6 +11,9 @@ La lista es la misma que la de `scripts/_credenciales.sh` y la del servicio `cre
 """
 from __future__ import annotations
 
+import os
+from collections.abc import Mapping
+
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import ArgumentError
 
@@ -84,3 +87,13 @@ def url_bd_compose(password: str) -> URL:
         "postgresql+asyncpg", username="comics_admin", password=password,
         host="postgres", port=5432, database="zascarr",
     )
+
+
+def resolver_url_bd(url_ajustes: str, entorno: Mapping[str, str] | None = None) -> str | URL:
+    """La URL de la BD que usa la aplicación: la de Compose si hay `ZASCARR_DB_PASSWORD` y no hay `DATABASE_URL`;
+    en otro caso, la de `Settings`. Única fuente de esta regla (`database.py` y las herramientas de operador)."""
+    entorno = os.environ if entorno is None else entorno
+    password = entorno.get("ZASCARR_DB_PASSWORD")
+    if password is not None and not entorno.get("DATABASE_URL"):
+        return url_bd_compose(password)
+    return url_ajustes

@@ -13,7 +13,11 @@ import structlog
 
 from zascarr.config import get_settings
 from zascarr.utils.cortesia import PoliticaFuente, politica_de
-from zascarr.utils.peticiones import RespuestaNoTransitoria, pedir_con_cortesia
+from zascarr.utils.peticiones import (
+    ErrorDePeticion,
+    RespuestaNoTransitoria,
+    pedir_con_cortesia,
+)
 
 logger = structlog.get_logger()
 
@@ -66,6 +70,8 @@ class CVVolume:
     count_of_issues: int | None = None
     first_issue: dict | None = None
     last_issue: dict | None = None
+    #: Sinopsis tal como la da la API (con HTML); si no hay, el resumen corto (`deck`).
+    description: str | None = None
     raw: dict | None = None
     peticiones: int = 1
 
@@ -111,6 +117,8 @@ CVIssue = CVIssueResult
 #: 401 «Invalid API Key» si la clave no vale). Lo usan el cliente real y la prueba de conexión
 #: de Ajustes: si se separan, el botón da un 403 engañoso con una clave buena.
 USER_AGENT = "ZascArr/0.1"
+#: `status_code` del cuerpo de la API cuando el objeto no existe.
+_CV_NO_ENCONTRADO = 101
 
 
 class ComicVineClient:
@@ -162,7 +170,8 @@ class ComicVineClient:
         # inútil en la Pi. Se pide `limit` y se recorta por si la API devuelve más.
         data = await self._get("/search/", {
             "query": query, "resources": "volume", "limit": limit,
-            "field_list": "id,name,description,image,start_year,count_of_issues,site_detail_url",
+            "field_list": ("id,name,description,image,start_year,count_of_issues,"
+                           "site_detail_url,publisher"),
         })
         resultados = [CVResult(
             cv_id=item["id"], name=item.get("name", ""),
@@ -187,12 +196,16 @@ class ComicVineClient:
             data = await self._get(
                 f"/volume/4050-{int(volume_id)}/",
                 {"field_list": ("id,name,publisher,start_year,count_of_issues,"
-                                "first_issue,last_issue")},
+                                "first_issue,last_issue,description,deck,image,"
+                                "site_detail_url")},
             )
         except RespuestaNoTransitoria as exc:
             if exc.codigo == 404:
                 return None
             raise
+        # BL-SINOP4: clave no válida o límite llegan con HTTP 200; no es lo mismo que «no existe».
+        if data.get("error") not in (None, "OK") and data.get("status_code") != _CV_NO_ENCONTRADO:
+            raise ErrorDePeticion("Comic Vine ha respondido con un error de su API")
         item = data.get("results")
         if not isinstance(item, dict) or not item:
             return None
@@ -318,6 +331,7 @@ def _parse_cv_volume(item: dict) -> CVVolume:
         count_of_issues=_safe_int(item.get("count_of_issues")),
         first_issue=first if isinstance(first, dict) else None,
         last_issue=last if isinstance(last, dict) else None,
+        description=item.get("description") or item.get("deck") or None,
         raw=item,
         peticiones=1,
     )

@@ -2,12 +2,14 @@
     nunca un vacío que parezca real. -#}
 {% set oob = ' hx-swap-oob="outerHTML"'|safe if fuera_de_banda else '' %}
 {% if fallo %}
-<div id="busquedas-guardadas"{{ oob }}><a href="/ui/biblioteca/busquedas">Búsquedas guardadas</a></div>
+<div id="busquedas-guardadas"{{ oob }}><a aria-describedby="ayuda-busquedas" href="/ui/biblioteca/busquedas">Búsquedas guardadas</a>
+  <p id="ayuda-busquedas" class="caption">{{ ui.frase_agrupacion("busquedas") }}</p></div>
 {% elif not busquedas %}
 <div id="busquedas-guardadas"{{ oob }}></div>
 {% else %}
 <details id="busquedas-guardadas" class="busquedas-guardadas"{{ oob }}>
   <summary>Búsquedas guardadas ({{ busquedas|length }})</summary>
+  <p class="caption">{{ ui.frase_agrupacion("busquedas") }}</p>
   <ul>
     {% for b in busquedas %}
     <li><a href="{{ b.url }}">{{ b.nombre }}</a>

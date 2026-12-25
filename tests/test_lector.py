@@ -181,6 +181,18 @@ def test_la_ficha_tiene_el_enlace_de_leer_sin_escribir():
     assert "Continuar (pág." in t
 
 
+def test_la_leyenda_de_archivos_anuncia_la_misma_accion_que_el_boton():
+    """U27: no se anuncia «Leer» si el botón real dice «Continuar (pág. N)»."""
+    from pathlib import Path
+    t = (Path(__file__).resolve().parents[1] / "src" / "zascarr" / "web"
+         / "templates" / "issue_detail.html").read_text(encoding="utf-8")
+    assert '{% set accion_lectura = "Continuar" if lector_pagina > 1 else "Leer" %}' in t
+    assert "El botón «{{ accion_lectura }}» abrirá" in t
+    assert "Ahora «{{ accion_lectura }}» abrirá" in t
+    assert "«{{ accion_lectura }}» abrirá {{ lector_archivo.nombre }}" in t
+    assert "El botón «Leer» abrirá" not in t
+
+
 def test_comicinfo_lee_manga():
     info = parse_comic_info(b'<ComicInfo><Manga>YesAndRightToLeft</Manga></ComicInfo>')
     assert info.manga == "YesAndRightToLeft"
@@ -872,11 +884,9 @@ class TestUatp03AsaYFoco:
         assert "body:has(.lector-escena) .skip" in css
         assert "[data-chrome=\"oculto\"] .lector-asa" in css
 
-    def test_el_asa_sale_del_centro_y_el_rotulo_se_recoge(self):
-        """Regresión 2026-11-23: el rótulo «Controles» dejaba una caja de 117×44 sobre la
-        viñeta, en el centro del borde. La lengüeta va a la esquina y el rótulo —etiqueta
-        aparte, sin cambiar el tamaño del botón— se recoge; el control de 44×44 sigue visible
-        y el rótulo vuelve al pasar el ratón o al enfocar."""
+    def test_el_asa_sale_del_centro_y_el_rotulo_no_caduca_por_tiempo(self):
+        """U27: «Controles» dejaba de verse a los 6 s aunque nadie hubiera interactuado. El
+        control de 44×44 sigue en la esquina y el rótulo no se oculta por tiempo."""
         from pathlib import Path
 
         css = Path("src/zascarr/static/web.css").read_text(encoding="utf-8")
@@ -889,13 +899,23 @@ class TestUatp03AsaYFoco:
         assert "position: absolute" in rotulo
         assert "right: calc(100% + 6px)" in rotulo
         assert "color-mix(in srgb, var(--paper) 75%, transparent)" in rotulo
-        assert "animation: lector-asa-rotulo 6s" in rotulo
-        assert "@keyframes lector-asa-rotulo" in css
-        assert ".lector-asa:hover .lector-asa-texto" in css
-        assert ".lector-asa:focus-visible .lector-asa-texto" in css
-        cierre = css.split("@keyframes lector-asa-rotulo {", 1)[1].split("@media", 1)[0]
-        assert "opacity: 0" in cierre and "visibility: hidden" in cierre
-        assert "animation-timing-function: step-end" in css
+        assert "animation" not in rotulo
+        assert "lector-asa-rotulo" not in css
+
+
+    def test_el_lector_tiene_la_pista_de_avance_tactil_sin_tapar_la_pagina(self):
+        from pathlib import Path
+
+        html = (Path(__file__).resolve().parents[1] / "src" / "zascarr" / "web"
+                / "templates" / "lector.html").read_text(encoding="utf-8")
+        css = (Path(__file__).resolve().parents[1] / "src" / "zascarr" / "static"
+               / "web.css").read_text(encoding="utf-8")
+        assert 'id="lector-ayuda-avance"' in html
+        assert "Toca los lados o desliza para pasar de página." in html
+        assert 'id="lector-ayuda-avance" hidden' in html
+        regla = css.split(".lector-ayuda-avance {", 1)[1].split("}", 1)[0]
+        assert "pointer-events: none" in regla
+        assert "position: absolute" in regla
 
     @pytest.mark.parametrize(("guardada", "esperada"), [
         (None, "1"), (2, "2"), (99, "3"), (0, "1"), (-5, "1"),
@@ -1203,3 +1223,189 @@ def test_nombre_de_lista_escapado_en_el_fin(tmp_path, monkeypatch):
     fin = _bloque_fin(r.text)
     assert "Siguiente en la lista «&lt;script&gt;x&lt;/script&gt;»" in fin
     assert "<script>x</script>" not in r.text
+
+
+# ── BL-SAGA1: el «siguiente» sigue la saga ───────────────────────────────────────────────────
+def _lector_con_saga(tmp_path, monkeypatch, *, titulo="Crisis", siguientes=(("B", "7", True),),
+                     tomo=None, valida=True, progreso=None):
+    """Lector abierto en A #1 desde una saga. `siguientes`: (serie, número, ¿legible?).
+
+    Con `tomo` (su título), el archivo es un tomo que cubre A #1.
+    """
+    from zascarr.models import StoryArc
+    from zascarr.services.lector import SIN_SIGUIENTE, ArchivoDeLectura, LecturaDeNumero, Siguiente
+    from zascarr.web import lector as wlector
+
+    f = _file(tmp_path)
+    serie = SimpleNamespace(id=uuid4(), title="A", metadata_={},
+                            tradition=SimpleNamespace(value="american"))
+    abierto = SimpleNamespace(id=f.issue_id, issue_number=None if tomo else "1", title=tomo,
+                              series_id=serie.id, metadata_={})
+    a1 = SimpleNamespace(id=uuid4(), issue_number="1", title=None, series_id=serie.id,
+                         metadata_={}) if tomo else abierto
+    saga = SimpleNamespace(id=uuid4(), title=titulo)
+    propio = ArchivoDeLectura(str(f.id), "x.cbz", "CBZ")
+    lecturas = {a1.id: LecturaDeNumero(disponible=True, propio=not tomo, por_tomo=bool(tomo),
+                                       tomo_id=str(f.id) if tomo else None, archivo=propio)}
+    filas = [(SimpleNamespace(issue_id=a1.id, reading_order=1), a1, serie)]
+    for pos, (nombre, n, legible) in enumerate(siguientes, 2):
+        otra = SimpleNamespace(id=uuid4(), title=nombre)
+        numero = SimpleNamespace(id=uuid4(), issue_number=n, title=None, series_id=otra.id)
+        filas.append((SimpleNamespace(issue_id=numero.id, reading_order=pos), numero, otra))
+        if legible:
+            en_tomo = legible == "tomo"
+            lecturas[numero.id] = LecturaDeNumero(
+                disponible=True, propio=not en_tomo, por_tomo=en_tomo,
+                archivo=ArchivoDeLectura(str(uuid4()), "y.cbz", "CBZ"))
+
+    async def _serie(*_a, **_k):
+        return Siguiente(SIN_SIGUIENTE, serie=serie)
+
+    async def _ack(*_a, **_k):
+        return True
+
+    async def _lecturas(_db, ids):
+        return {i: lecturas.get(i, LecturaDeNumero()) for i in ids}
+
+    monkeypatch.setattr(wlector, "siguiente_numero", _serie)
+    monkeypatch.setattr(wlector, "is_acknowledged", _ack)
+    monkeypatch.setattr(lector, "lecturas_por_numero", _lecturas, raising=False)
+
+    def sesion(*, post=False):
+        cola = [] if post else [FakeExecResult([progreso])]
+        if valida:
+            cola.append(FakeExecResult(filas))
+        return FakeSession(get_map={(File, f.id): f, (Issue, abierto.id): abierto,
+                                    (Series, serie.id): serie, (StoryArc, saga.id): saga},
+                           exec_queue=cola)
+
+    return SimpleNamespace(f=f, saga=saga, en=a1, filas=filas, lecturas=lecturas, sesion=sesion,
+                           url=f"/ui/leer/{f.id}?saga={saga.id}&en={a1.id}")
+
+
+def test_lector_con_saga_propone_el_siguiente_y_conserva_el_contexto(tmp_path, monkeypatch):
+    """CA-1: B #7, de otra serie, con la saga y su número en el enlace."""
+    m = _lector_con_saga(tmp_path, monkeypatch)
+    db = m.sesion()
+    with use_fake_session(db) as client:
+        r = client.get(m.url)
+    assert r.status_code == 200
+    fin = _bloque_fin(r.text)
+    b7 = m.filas[1][1]
+    assert ("Has terminado el #1. Siguiente en la saga «Crisis»: <strong>B #7</strong>." in fin)
+    assert (f'href="/ui/leer/{m.lecturas[b7.id].archivo.id}?saga={m.saga.id}&amp;en={b7.id}">'
+            "Leer el #7</a>") in fin
+    assert f'name="saga" value="{m.saga.id}"' in fin and f'name="en" value="{m.en.id}"' in fin
+    assert f'href="/ui/arcos/{m.saga.id}">Volver a la saga</a>' in fin
+    assert "Volver a la serie" not in fin and fin.count("btn primary") == 1
+    assert db.commit.await_count == 0
+
+
+def test_lector_con_saga_desde_un_tomo_y_hacia_un_tomo(tmp_path, monkeypatch):
+    m = _lector_con_saga(tmp_path, monkeypatch, tomo="Año uno", siguientes=(("B", "7", "tomo"),))
+    with use_fake_session(m.sesion()) as client:
+        fin = _bloque_fin(client.get(m.url).text)
+    assert "Has terminado el tomo «Año uno». Siguiente en la saga" in fin
+    assert "Está en un tomo: se abrirá el tomo entero." in fin
+
+
+def test_lector_con_saga_nombra_los_saltados(tmp_path, monkeypatch):
+    """CA-3 y §2.7: singular con nombre, plural con cuenta."""
+    m = _lector_con_saga(tmp_path, monkeypatch, siguientes=(("B", "7", False), ("A", "2", True)))
+    with use_fake_session(m.sesion()) as client:
+        fin = _bloque_fin(client.get(m.url).text)
+    assert "Te saltas B #7: no tiene archivo para leer." in fin
+    m = _lector_con_saga(tmp_path, monkeypatch, siguientes=(
+        ("B", "7", False), ("B", "8", False), ("A", "2", True)))
+    with use_fake_session(m.sesion()) as client:
+        fin = _bloque_fin(client.get(m.url).text)
+    assert "Te saltas 2 números sin archivo para leer: B #7 y B #8." in fin
+
+
+@pytest.mark.parametrize(("siguientes", "frase"), [
+    pytest.param((), "Has llegado al final de la saga «Crisis».", id="final"),
+    pytest.param((("B", "8", False),),
+                 "No queda nada más que puedas leer en la saga «Crisis».", id="sin_archivo"),
+])
+def test_fin_de_saga_no_cae_en_la_serie(tmp_path, monkeypatch, siguientes, frase):
+    """CA-7."""
+    m = _lector_con_saga(tmp_path, monkeypatch, siguientes=siguientes)
+    with use_fake_session(m.sesion()) as client:
+        fin = _bloque_fin(client.get(m.url).text)
+    assert frase in fin and "Volver a la saga" in fin
+    for ausente in ("Leer el #", "Añadir a Deseados", "Volver a la serie", "No hay un número"):
+        assert ausente not in fin
+
+
+@pytest.mark.parametrize("consulta", [
+    "saga=abc&en=abc", "saga={saga}", "en={en}", "saga={otro}&en={en}",
+    "saga={saga}&en=" + "9" * 80,
+])
+def test_lector_con_saga_invalida_responde_igual(tmp_path, monkeypatch, consulta):
+    """CA-8: sin 422 y sin pistas de qué falló."""
+    m = _lector_con_saga(tmp_path, monkeypatch, valida=False)
+    consulta = consulta.format(saga=m.saga.id, en=m.en.id, otro=uuid4())
+    with use_fake_session(m.sesion()) as client:
+        sin = client.get(f"/ui/leer/{m.f.id}")
+    with use_fake_session(m.sesion()) as client:
+        con = client.get(f"/ui/leer/{m.f.id}?{consulta}")
+    assert con.status_code == 200 and con.text == sin.text
+
+
+def test_la_lista_manda_sobre_la_saga(tmp_path, monkeypatch):
+    """CA-9."""
+    f, lista, _, sesion, _ = _lector_con_lista(tmp_path, monkeypatch)
+    with use_fake_session(sesion()) as client:
+        r = client.get(f"/ui/leer/{f.id}?lista={lista.id}&saga={uuid4()}&en={f.issue_id}")
+    fin = _bloque_fin(r.text)
+    assert "Siguiente en la lista «Crisis»" in fin and "saga" not in fin
+
+
+def test_marcar_leido_conserva_la_saga(tmp_path, monkeypatch):
+    """CA-10."""
+    from zascarr.web import lector as wlector
+
+    m = _lector_con_saga(tmp_path, monkeypatch)
+    monkeypatch.setattr(wlector, "marcar", AsyncMock(return_value=None))
+    datos = {"operacion": "marcar", "saga": str(m.saga.id), "en": str(m.en.id)}
+    with use_fake_session(m.sesion(post=True)) as client:
+        r = client.post(f"/ui/leer/{m.f.id}/leido", data=datos, headers={"HX-Request": "true"})
+    assert "Guardado: Leído" in r.text and "Siguiente en la saga «Crisis»" in r.text
+    assert f'name="saga" value="{m.saga.id}"' in r.text and f'name="en" value="{m.en.id}"' in r.text
+    with use_fake_session(m.sesion(post=True)) as client:
+        r = client.post(f"/ui/leer/{m.f.id}/leido", data=datos, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == m.url
+
+
+def test_nombres_de_saga_escapados_en_el_fin(tmp_path, monkeypatch):
+    """CA-18."""
+    m = _lector_con_saga(tmp_path, monkeypatch, titulo="<script>x</script>",
+                         siguientes=(("<b>B</b>", "7", False), ("<i>C</i>", "1", True)))
+    with use_fake_session(m.sesion()) as client:
+        r = client.get(m.url)
+    fin = _bloque_fin(r.text)
+    assert "«&lt;script&gt;x&lt;/script&gt;»" in fin
+    assert "&lt;b&gt;B&lt;/b&gt; #7" in fin and "&lt;i&gt;C&lt;/i&gt; #1" in fin
+    assert "<script>x</script>" not in r.text
+
+
+@pytest.mark.parametrize(("tomo", "con_saga", "estado", "guardada", "abre"), [
+    pytest.param("Año uno", True, "reading", 999, "1", id="tomo_en_la_ultima"),
+    pytest.param("Año uno", True, "completed", 999, "1", id="tomo_leido"),
+    pytest.param("Año uno", True, "reading", 2, "2", id="tomo_a_medias"),
+    pytest.param("Año uno", False, "reading", 999, "ultima", id="tomo_sin_saga"),
+    pytest.param(None, True, "reading", 999, "ultima", id="numero_suelto"),
+])
+def test_un_tomo_terminado_se_abre_por_el_principio_desde_la_saga(
+        tmp_path, monkeypatch, tomo, con_saga, estado, guardada, abre):
+    """R-1: «Leer el #2» abría el tomo ya terminado en su última página."""
+    from zascarr.models import ReadingStatus
+
+    progreso = SimpleNamespace(current_page=guardada, status=ReadingStatus(estado))
+    m = _lector_con_saga(tmp_path, monkeypatch, tomo=tomo, valida=con_saga, progreso=progreso)
+    with use_fake_session(m.sesion()) as client:
+        html = client.get(m.url if con_saga else f"/ui/leer/{m.f.id}").text
+    total = html.split('data-total="')[1].split('"')[0]
+    assert int(total) > 2
+    esperada = total if abre == "ultima" else abre
+    assert html.split('data-pagina="')[1].split('"')[0] == esperada

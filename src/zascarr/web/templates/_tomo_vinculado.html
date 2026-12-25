@@ -1,0 +1,15 @@
+{#- BL-UX2: recibo. «Desvincular» solo quita el vínculo (abre su vista previa); no deshace la marca de tomo único. -#}
+<div class="sin-numero-destino" role="status">
+  {% if error %}
+  {{ ui.aviso("warn", error) }}
+  <p><a class="btn ghost sm" href="/ui/pendientes">Volver a «Por revisar»</a></p>
+  {% else %}
+  <p><strong>Vinculado. No se ha movido ni renombrado nada.</strong></p>
+  <p>
+    <a class="btn ghost sm" href="/ui/series/{{ series_id }}">Ver la ficha de la serie</a>
+    <a class="btn ghost sm" href="/ui/series/{{ series_id }}/archivos/{{ archivo }}/deshacer">Desvincular</a>
+    <a class="btn ghost sm" href="/ui/pendientes">Volver a «Por revisar»</a>
+  </p>
+  {% endif %}
+</div>
+{%- if recontar_menu %}{{ recontar_menu | safe }}{% endif %}

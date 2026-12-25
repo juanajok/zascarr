@@ -31,7 +31,7 @@ composiciones aleatorias, ni el desalineamiento de planchas fuera de la página 
 | 8 + 4 | Resumen con un dato al lado (Estado: semáforo + versión) |
 | 6 + 6 | Dos secciones cortas emparejadas |
 | 4 + 4 + 4 | Bloques de control del mismo peso |
-| Losa 8 × 2 filas + 2 + 2 / 2 + 2 | La tarea que manda con cuatro cifras al lado (Inicio) |
+| Losa 12 + cifras 3 + 3 + 3 + 3 | La tarea que manda y, debajo, sus cuatro cifras (Inicio, desde BL-UX29) |
 
 Otro reparto exige decidirlo antes (y añadirlo a esta tabla).
 
@@ -39,7 +39,7 @@ Otro reparto exige decidirlo antes (y añadirlo a esta tabla).
 
 | Plantilla | Pantallas | Composición (≥ 1100 px) | Sombra y principal |
 |---|---|---|---|
-| **P1 Losa y satélites** | Inicio | Losa «Toca ahora» 8 × 2 filas + 4 cifras de 2; «Sigue leyendo» 6 + «Últimas actualizaciones» 6; «Buscar una serie» 12 | Solo la losa: única sombra y único botón principal |
+| **P1 Losa y satélites** | Inicio | Losa «Toca ahora» 12; 4 cifras de 3 en una fila; «Sigue leyendo» 6 + «Últimas actualizaciones» 6; «Buscar una serie» 12 | Solo la losa: única sombra y único botón principal |
 | **P2 Ficha** | Ficha de serie y de número | Portada (140 px) + títulos y una fila de acciones; Números 12; Sagas 12; Sobre esta serie 12; parejas 6 + 6 (Etiquetas · Colecciones, Búsqueda · Seguimiento, Completitud · Notas); Archivos 12 | El principal de la cabecera (Leer o Añadir números del disco) |
 | **P3 Panel** | Estado, Ajustes | 8 + 4 · 4 + 4 + 4 · 6 + 6 · 12, con la cinta de acto de Ajustes | Ninguna sombra: no hay una tarea que mande |
 | **P4 Catálogo** | Biblioteca, Por revisar, Deseados, listas | **Sin retícula de 12**: `auto-fill` con mínimos de 130–230 px según la densidad que elige la persona; la composición solo toca el marco | Según la pantalla |
@@ -48,7 +48,7 @@ Otro reparto exige decidirlo antes (y añadirlo a esta tabla).
 
 1. **Orden del DOM = orden de lectura** (izquierda a derecha, arriba abajo). Sin `order` ni áreas que
    lo contradigan (WCAG 2.4.3). La barra de secciones sigue ese orden.
-2. **Reflujo:** ≥ 1100 px, 12 columnas; 860–1100, la losa a todo el ancho y lo demás en pares;
+2. **Reflujo:** ≥ 1100 px, 12 columnas; 860–1100, las cifras de dos en dos;
    ≤ 860, una viñeta por fila (las cifras siguen de dos en dos hasta 320 px). Sin desplazamiento
    horizontal a 320 px (WCAG 1.4.10). *Corregido con el prototipo:* la propuesta decía «dos carriles»
    por debajo de 860 px, pero a media fila las portadas de «Últimas actualizaciones» quedaban por
@@ -83,6 +83,9 @@ Cómo quedó: `dashboard.html` (clases `inicio-pagina`, `inicio-losa`, `inicio-c
 `inicio-ancha`) y el bloque 15c de `web.css`. Sin cifras que enseñar (instalación nueva) la losa ocupa
 las 12 columnas; sin lectura en curso, «Últimas actualizaciones» también. La sombra de «Continuar
 leyendo» y las de los pasos dentro de la losa se quitaron: la losa es la única viñeta con sombra.
+
+**Cambio del 2026-12-24 (BL-UX29):** la losa pasa de 8 + 4 a todo el ancho, con las cuatro cifras debajo. Con los pasos
+plegados, la losa se estiraba hasta el alto de las cifras y quedaba casi vacía, y las cajas de 150 px partían las palabras.
 
 Coste visto en el navegador: con una lectura en curso, la fila 6 + 6 iguala su alto al de la rejilla de
 portadas (2 × 3), y la tarjeta de lectura queda con hueco entre el progreso y sus botones, que bajan al

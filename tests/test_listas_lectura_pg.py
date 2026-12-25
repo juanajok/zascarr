@@ -206,3 +206,37 @@ async def test_siguiente_de_la_lista_consultas_acotadas(entorno):
         return siguiente, detalle
 
     assert await _medir(3) == await _medir(200)
+
+
+@pytest.mark.asyncio
+async def test_casacion_hace_consultas_acotadas(entorno):
+    """BL-BIB6 §2.3: como mucho 4 consultas, sea cual sea el número de entradas; la clave de
+    número la calcula Postgres y los cinco niveles casan contra columnas reales."""
+    from tests._cbl import cbl, libro
+    from zascarr.core.cbl import leer_cbl
+    from zascarr.services import listas_cbl
+
+    ids = {}
+    async with entorno.banco.fabrica() as s:
+        aqua = Series(id=uuid4(), title="Aquaman", start_year=1986, comic_vine_id=2050)
+        spider = Series(id=uuid4(), title="Spider-Man")
+        s.add_all([aqua, spider])
+        await s.flush()
+        for clave, serie, numero, cv in (("a1", aqua, "7", 111), ("a2", aqua, "8", None),
+                                         ("s1", spider, "1", None)):
+            ids[clave] = uuid4()
+            s.add(Issue(id=ids[clave], series_id=serie.id, issue_number=numero, volume=1,
+                        comic_vine_id=cv))
+        await s.commit()
+    entradas = leer_cbl(cbl(
+        libro("x", "1", cv_numero=111), libro("x", "008", cv_serie=2050),
+        libro("Aquaman", "007", 1986), libro("Spiderman", "1", 1963),
+        *[libro(f"Nada {n}", str(n), cv_numero=900000 + n) for n in range(200)])).entradas
+    async with entorno.banco.fabrica() as s:
+        antes = len(entorno.banco.sentencias)
+        resultado = await listas_cbl.vista_previa(s, entradas)
+        assert len(entorno.banco.sentencias) - antes <= 4
+    assert [(c.nivel, c.candidatos[0].issue_id) for c in resultado[:4]] == [
+        (1, str(ids["a1"])), (2, str(ids["a2"])), (3, str(ids["a1"])),
+        (5, str(ids["s1"]))]
+

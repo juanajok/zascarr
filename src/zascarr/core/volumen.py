@@ -63,3 +63,19 @@ def volumen_para_la_guarda(
                 volumen = int(m.group(1)) if habla_de(ruta.parent.name, titulo) else None
                 break
     return None if volumen is None or volumen in _ANIOS else volumen
+
+
+_ANIO_ENTRE_PARENTESIS = re.compile(r"\((\d{4})\)")
+
+
+def pistas_de_carpeta(carpeta: str | None, nombre: str,
+                      titulo: str | None) -> tuple[int | None, int | None]:
+    """BL-IA05 C3: (volumen, año) que dice la carpeta INMEDIATA, solo si habla de la serie.
+
+    Nunca mira una carpeta superior. El año vale si es el único entre paréntesis."""
+    carpeta = Path(carpeta or "").name
+    if not carpeta or not habla_de(carpeta, titulo or ""):
+        return None, None
+    volumen = volumen_para_la_guarda(Path(carpeta) / nombre, titulo or "", None)
+    anios = {int(a) for a in _ANIO_ENTRE_PARENTESIS.findall(carpeta) if int(a) in _ANIOS}
+    return volumen, anios.pop() if len(anios) == 1 else None

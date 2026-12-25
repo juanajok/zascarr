@@ -1407,8 +1407,9 @@ def test_serie_larga_colapsa_los_numeros_y_deja_los_primeros_visibles():
         r = client.get(f"/ui/series/{series.id}")
     assert r.status_code == 200
     assert r.text.count('class="ficha-mas"') == 2
-    assert "Ver los 70 números que faltan" in r.text
-    assert "Ver los 70 números que tienes" in r.text
+    # BL-UX18: lo que queda se llama «restantes»; lo plegado entero lleva el total.
+    assert "Ver los 70 números restantes" in r.text
+    assert "Ver los 100 números que tienes" in r.text
     assert "#1" in r.text and "#100" in r.text
     assert "#101" in r.text and "#200" in r.text
 

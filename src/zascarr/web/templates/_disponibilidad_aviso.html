@@ -5,13 +5,13 @@
 {% set sin_dato_valida = "Sin dato de última comprobación válida." %}
 {% if d.sin_dato %}
   {% call ui.aviso("nota") %}
-    <strong>{{ sin_dato_valida }}</strong> ZascArr todavía no ha guardado el resultado de ninguna revisión de tu
+    <strong>{{ sin_dato_valida }}</strong> ZascArr todavía no ha guardado el resultado de ninguna comprobación de tu
     biblioteca (los ciclos anteriores a esta versión no lo anotaban). Se guardará en el próximo ciclo.
     {% if no_disponibles %}Los archivos que ya figuraban como no disponibles se conservan.{% endif %}
   {% endcall %}
 {% elif d.comprobada %}
   {% call ui.aviso("ok") %}
-    <strong>Última revisión de la biblioteca:</strong> {{ d.fecha | fecha_con_antiguedad if d.fecha else "fecha desconocida" }}.
+    <strong>Última comprobación de archivos:</strong> {{ d.fecha | fecha_con_antiguedad if d.fecha else "fecha desconocida" }}.
     Se miraron las {{ d.archivos_registrados if d.archivos_registrados is not none else "?" }} rutas registradas
     {%- if d.ausentes %}; {{ d.ausentes }} no estaban{% endif %}.
   {% endcall %}
@@ -19,17 +19,17 @@
   {% call ui.aviso("amber") %}
     <strong>Disponibilidad actual sin verificar.</strong>
     {% if d.resultado.value == "raiz_inaccesible" -%}
-      En la última revisión, {{ d.fecha | fecha_con_antiguedad if d.fecha else "de fecha desconocida" }}, la carpeta de la
+      En la última comprobación, {{ d.fecha | fecha_con_antiguedad if d.fecha else "de fecha desconocida" }}, la carpeta de la
       biblioteca no existía o no era una carpeta.
     {%- elif d.resultado.value == "raiz_vacia" -%}
-      En la última revisión, {{ d.fecha | fecha_con_antiguedad if d.fecha else "de fecha desconocida" }}, la carpeta de la
+      En la última comprobación, {{ d.fecha | fecha_con_antiguedad if d.fecha else "de fecha desconocida" }}, la carpeta de la
       biblioteca estaba vacía.
     {%- elif d.resultado.value == "desaparicion_masiva" -%}
-      En la última revisión, {{ d.fecha | fecha_con_antiguedad if d.fecha else "de fecha desconocida" }}, no se encontraron
+      En la última comprobación, {{ d.fecha | fecha_con_antiguedad if d.fecha else "de fecha desconocida" }}, no se encontraron
       {{ d.ausentes if d.ausentes is not none else "muchos" }} de los {{ d.archivos_registrados if d.archivos_registrados is not none else "" }}
       archivos registrados: más de la mitad.
     {%- else -%}
-      La última revisión, {{ d.fecha | fecha_con_antiguedad if d.fecha else "de fecha desconocida" }}, no se pudo completar.
+      La última comprobación, {{ d.fecha | fecha_con_antiguedad if d.fecha else "de fecha desconocida" }}, no se pudo completar.
     {%- endif %}
     <strong>No se han marcado archivos como no encontrados en esta comprobación.</strong>
     Lo que ya figuraba como no disponible se conserva tal como estaba.

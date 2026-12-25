@@ -13,7 +13,8 @@
     <fieldset class="duplicado-grupo">
       <legend>Grupo {{ loop.index }}: {{ g.size_bytes | tamano }} por copia</legend>
       <p class="audit-detail">
-        Se liberarían <strong>{{ g.bytes_recuperables | tamano }}</strong> si se apartan todas menos una.
+        Las copias que no dejes se apartan a la cuarentena; siguen ocupando
+        <strong>{{ g.bytes_recuperables | tamano }}</strong> allí. Apartarlas no libera espacio por sí solo.
         Ninguna copia viene marcada: decides tú.
       </p>
       {% for c in g.copias %}
@@ -23,7 +24,7 @@
           <span class="duplicado-ruta">{{ c.ruta_rel }}</span>
           <span class="audit-detail">
             Carpeta: {{ c.carpeta }} · Modificado: {{ c.mtime }} ·
-            Catálogo: {{ c.catalogo }} · Nombre: {{ c.nombre }}
+            En tu biblioteca: {{ c.catalogo }} · Nombre: {{ c.nombre }}
           </span>
         </span>
       </label>
