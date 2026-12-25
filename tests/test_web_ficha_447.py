@@ -168,7 +168,6 @@ def test_procedencia_de_autores_muestra_nombres_y_origen(monkeypatch):
 
 
 def test_hrefs_de_chip_y_archivo_por_numero(monkeypatch):
-    from types import SimpleNamespace
 
     from zascarr.services.archivos_por_numero import NumeroConArchivos
     from zascarr.services.ficha_numero import FichaSerie, NumeroEnlace
@@ -224,7 +223,6 @@ def test_ficha_de_numero_ofrece_convertir_solo_para_cbr():
 
 
 def test_especial_sin_numero_se_pinta_con_titulo_no_con_hashtag_vacio(monkeypatch):
-    from types import SimpleNamespace
 
     from zascarr.services.archivos_por_numero import NumeroConArchivos
     from zascarr.services.ficha_numero import FichaSerie
@@ -249,7 +247,6 @@ def test_especial_sin_numero_se_pinta_con_titulo_no_con_hashtag_vacio(monkeypatc
 
 def test_cierre_con_escape_en_los_chips_de_la_ficha(monkeypatch):
     """UATP-05 (#1143): Escape/clic vacían el hueco sin sustituir enlace ni botón."""
-    from types import SimpleNamespace
 
     from zascarr.services.archivos_por_numero import NumeroConArchivos
     from zascarr.services.ficha_numero import FichaSerie, NumeroEnlace
