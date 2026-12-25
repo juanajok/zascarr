@@ -83,6 +83,7 @@ from zascarr.services.paquetes_extraccion import (
     extraer_y_verificar,
 )
 from zascarr.services.paquetes_publicacion import PaquetePublicacionError, publicar_e_importar
+from zascarr.services.primeros_pasos import fecha_llana
 from zascarr.utils.naming import parse_comic_filename
 from zascarr.web.disponibilidad import registrar_filtros
 from zascarr.web.routes import crear_templates
@@ -131,6 +132,7 @@ def _motivo_apartado(motivo: str | None) -> str:
 
 
 templates.env.filters["motivo_apartado"] = _motivo_apartado
+templates.env.filters["fecha_llana"] = fecha_llana
 
 router = APIRouter(prefix="/ui/auditoria", tags=["ui"])
 
@@ -147,7 +149,15 @@ async def _ultimo_informe(db: AsyncSession) -> dict | None:
     detalles = dict(run.details or {})
     detalles["started_at"] = run.started_at
     detalles["files_scanned"] = run.files_scanned
+    # Las listas se guardan recortadas (`LibraryAudit._persistir`); el total va en la fila (BL-UX31).
+    detalles["total_mismo_contenido"] = _total(run, "duplicate_count", detalles.get("mismo_contenido"))
+    detalles["total_misma_obra"] = _total(run, "unsorted_count", detalles.get("misma_obra"))
     return detalles
+
+
+def _total(run: ImportRun, contador: str, guardados: list | None) -> int:
+    """Total de casos de un tipo; nunca menos que los que se enseñan."""
+    return max(getattr(run, contador, None) or 0, len(guardados or []))
 
 
 

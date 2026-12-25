@@ -47,8 +47,9 @@ Deseados, Novedades, Mejoras, Duplicados, Descubrir y la parte alta de Ajustes. 
 
 - **Resuelto en [BL-UX29](especificacion-BL-UX29.md):** el menú no cabía, la losa de Inicio quedaba casi vacía, sobraba una
   franja arriba, «Saltar a los resultados» asomaba siempre y dos campos cortaban su propio texto.
-- **Anotado, sin historia:** Duplicados abre con 200 casos de «El mismo número, en dos ediciones», que no piden nada
-  («esto es solo para que lo sepas»); convendría plegarlo. El campo «Buscar…» del menú mide unos 130 px.
+- **Resuelto en [BL-UX31](especificacion-BL-UX31.md):** Duplicados abría con 200 casos de «El mismo número, en dos
+  ediciones», que no piden nada («esto es solo para que lo sepas»). Ahora van plegados y al final.
+- **Anotado, sin historia:** el campo «Buscar…» del menú mide unos 130 px.
 
 ## Propuesta, por lotes
 
