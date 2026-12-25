@@ -333,7 +333,7 @@ class Settings(BaseSettings):
     # `last_searched_at` no distingue quién disparó la búsqueda (ciclo o «Buscar ahora») y el
     # reintento manual la pone a None, así que el techo es APROXIMADO. 0 desactiva estas búsquedas
     # automáticas. Es un ajuste propio: `max_concurrent_downloads` no cambia (sigue acotando lo
-    # manual del ciclo y `check_completions`).
+    # manual del ciclo; el cierre de lo que ya llegó no lleva límite, BL-CICLO1).
     politica_busquedas_por_hora: int = Field(default=2, ge=0, le=10)
     # BL-D2/D3: perfil de calidad y escaneo de mejoras. "mejor" solo propone
     # calidad alta; "equilibrado", media o alta; "cualquiera" no propone.

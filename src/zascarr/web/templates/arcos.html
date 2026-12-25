@@ -3,7 +3,7 @@
 {% block content %}
 <p><a class="back-link" href="/ui/biblioteca">← Volver a Biblioteca</a></p>
 <h1>Sagas en orden</h1>
-<p class="subtitle">La historia de un arco, en el orden en que ocurre; puede cruzar series.</p>
+<p class="subtitle">Sagas que cruzan series, en su orden de lectura.</p>
 <p class="caption">¿Quieres tu propio orden? <a href="/ui/listas">Mira Listas</a>.</p>
 {% if aviso %}{{ ui.aviso("ok", aviso) }}{% endif %}
 <nav class="arcos-acciones" aria-label="Acciones de sagas">
@@ -12,7 +12,7 @@
   <a class="btn ghost" href="/ui/arcos/importar-guia">Importar una guía</a>
 </nav>
 {% if pagina.total == 0 %}
-{{ ui.estado_vacio("Todavía no hay sagas registradas", "Cuando ZascArr tenga arcos con números enlazados, aparecerán aquí en su orden de lectura.", ("Nueva saga", "/ui/arcos/nueva")) }}
+{{ ui.estado_vacio("Todavía no hay sagas registradas", "Cuando ZascArr tenga sagas con números enlazados, aparecerán aquí en su orden de lectura.", ("Nueva saga", "/ui/arcos/nueva")) }}
 <p class="arcos-acciones-secundarias"><a class="btn ghost" href="/ui/arcos/buscar">Buscar en fuentes</a> <a class="btn ghost" href="/ui/arcos/importar-guia">Importar una guía</a></p>
 {% else %}
 <p class="muted">{{ pagina.total }} {{ "saga" if pagina.total == 1 else "sagas" }} · mostrando {{ pagina.desde + 1 }}–{{ pagina.hasta }}</p>

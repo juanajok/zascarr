@@ -1,13 +1,14 @@
 # ruff: noqa: E501
 """Qué bloquea un deseo y qué se puede hacer (UXA-13a, #1130). Funciones puras, sin BD ni red.
 
-El orquestador deja en `Wishlist.last_error` un motivo en español (D9). Aquí se clasifica en las cuatro
+El orquestador deja en `Wishlist.last_error` un motivo en español (D9). Aquí se clasifica en las cinco
 causas que la persona necesita distinguir y se le dice **qué hacer y adónde ir**:
 
 - **Sin configurar**: falta una fuente o un cliente de descarga; se arregla en Ajustes.
 - **En espera**: el foro o una fuente pidió esperar; se reintenta sola, no hay que hacer nada.
 - **Falló**: algo no respondió o falló al enviar; se puede reintentar.
 - **Sin resultados**: se buscó y no hay nada utilizable; no es un fallo de ZascArr.
+- **Necesita que elijas** (BL-CICLO1): hay opciones, pero ninguna segura; decide la persona.
 
 Un motivo que no se reconoce **no se clasifica** (`None`): se muestra tal cual, no se inventa una causa."""
 from __future__ import annotations
@@ -27,7 +28,7 @@ PENDIENTES = "/ui/pendientes"
 
 @dataclass(frozen=True)
 class CausaDeDeseo:
-    tipo: str            # sin_configurar | en_espera | fallo | sin_resultados
+    tipo: str            # sin_configurar | en_espera | fallo | sin_resultados | elegir
     etiqueta: str        # lo que ve la persona
     aspecto: str         # aspecto de `ui.chip`
     accion: str          # qué puede hacer (frase corta)
@@ -51,6 +52,11 @@ def _sin_resultados(accion: str, destino: str | None = None, enlace: str | None 
     return CausaDeDeseo("sin_resultados", "Última búsqueda: sin resultados", "neutro", accion, destino, enlace)
 
 
+_ENSENAR_EL_NOMBRE = _sin_resultados(
+    "Si en las descargas la serie se llama de otra forma, asigna un archivo suyo una vez "
+    "en «Por revisar» y ZascArr aprenderá el nombre.",
+    PENDIENTES, "Ir a Por revisar")
+
 _POR_MOTIVO: dict[str, CausaDeDeseo] = {
     o.MOTIVO_SIN_FUENTE: _sin_configurar(
         "Enciende Prowlarr, el foro o un blog/RSS para que pueda buscar."),
@@ -73,10 +79,11 @@ _POR_MOTIVO: dict[str, CausaDeDeseo] = {
     o.MOTIVO_CANDIDATO_INVALIDO: _fallo("Pulsa «Buscar ahora» y elige uno de la lista nueva."),
     o.MOTIVO_SIN_RESULTADOS: _sin_resultados(
         "Prueba «Buscar ahora» para ver las opciones, o enciende otra fuente.", DESCARGAS, "Ver las fuentes"),
-    o.MOTIVO_NUMERO_DISTINTO: _sin_resultados(
-        "Si en las descargas la serie se llama de otra forma, asigna un archivo suyo una vez "
-        "en «Por revisar» y ZascArr aprenderá el nombre.",
-        PENDIENTES, "Ir a Por revisar"),
+    o.MOTIVO_NUMERO_DISTINTO: _ENSENAR_EL_NOMBRE,
+    o.MOTIVO_OTRO_NOMBRE: _ENSENAR_EL_NOMBRE,
+    o.MOTIVO_ELIGE_TU: CausaDeDeseo(
+        "elegir", "Necesita que elijas", "amber",
+        "No se ha descargado nada. Pulsa «Buscar ahora» y elige la que quieres."),
 }
 
 

@@ -4,17 +4,20 @@
 <h1>Elegir la serie de una carpeta</h1>
 {% from "_asistente_macros.html" import indicador_de_pasos %}{{ indicador_de_pasos(1) }}
 <p class="subtitle">Busca la serie en las fuentes. No se crea ni se vincula nada hasta que lo confirmes.</p>
-<p>{% if archivo %}<a class="back-link" href="/ui/pendientes">← Volver a «Por revisar»</a>{% else %}<a class="back-link" href="{{ con_contexto('/ui/pendientes/carpetas') }}">← Volver a «Pendientes por carpeta»</a>{% endif %}</p>
+<p>{% if archivo %}<a class="back-link" href="/ui/pendientes">← Volver a «Por revisar»</a>{% else %}<a class="back-link" href="{{ lista_de_origen.url_de_la_lista() }}">← Volver a «{{ lista_de_origen.nombre_de_la_lista }}»</a>{% endif %}</p>
 
 {% if apertura is none %}
 {% if archivo %}
 {{ ui.aviso("warn", "Ese archivo ya no está pendiente.") }}
 <p><a class="btn ghost sm" href="/ui/pendientes">Volver a «Por revisar»</a></p>
 {% else %}
-{{ ui.aviso("warn", "Esa carpeta ya no tiene pendientes: puede que se hayan vinculado o descartado. Vuelve a «Pendientes por carpeta» para ver lo que queda.") }}
+{{ ui.aviso("warn", "Esa carpeta ya no tiene pendientes: puede que se hayan vinculado o descartado. Vuelve a «" ~ lista_de_origen.nombre_de_la_lista ~ "» para ver lo que queda.") }}
 {% endif %}
 {% else %}
 {% set g = apertura.grupo %}
+{#- BL-INT12, fase 2: desde «Series que faltan», el título de la fila llega escrito a las tres entradas. -#}
+{% set titulo_de_la_lista = consulta_escrita if lista_de_origen.desde_faltan else "" %}
+{% set titulo_en_manual = "&titulo=" ~ (titulo_de_la_lista | urlencode) if titulo_de_la_lista else "" %}
 <section class="card" aria-labelledby="asistente-carpeta">
   <h2 id="asistente-carpeta" class="titulo-frase">{{ clave }}</h2>
   {% if archivo %}
@@ -50,7 +53,9 @@
     <input id="asistente-consulta" type="search" name="consulta" maxlength="200"
            value="{{ consulta_escrita or apertura.consulta_propuesta }}"
            placeholder="Título de la serie…" autocomplete="off">
-    {% if consulta_escrita %}
+    {% if consulta_escrita and lista_de_origen.desde_faltan %}
+    <p class="caption">Es el título que dicen los archivos. Puedes cambiarlo.</p>
+    {% elif consulta_escrita %}
     <p class="muted">Búsqueda escrita. Los resultados no se guardan: pulsa «Buscar en las fuentes» para repetirla.</p>
     {% elif apertura.consulta_propuesta %}
     <p class="caption">Propuesta a partir del nombre de la carpeta o de los archivos. Puedes cambiarla.</p>
@@ -74,7 +79,7 @@
     {% if archivo %}<input type="hidden" name="archivo" value="{{ archivo }}">{% endif %}
     {% for n, v in contexto_campos %}<input type="hidden" name="{{ n }}" value="{{ v }}">{% endfor %}
     <label for="asistente-local-q">Título de tu serie</label>
-    <input id="asistente-local-q" type="search" name="q" maxlength="200" autocomplete="off" placeholder="Parte del título…">
+    <input id="asistente-local-q" type="search" name="q" maxlength="200"{% if titulo_de_la_lista %} value="{{ titulo_de_la_lista }}"{% endif %} autocomplete="off" placeholder="Parte del título…">
     <button type="submit"{% if local_primero %} class="primary"{% endif %}>Buscar en mi biblioteca</button>
   </form>
   <div id="asistente-locales" class="series-results" aria-live="polite"></div>
@@ -97,8 +102,8 @@
 <section class="card" aria-labelledby="asistente-manual-titulo">
   <h2 id="asistente-manual-titulo" class="titulo-frase">¿No aparece? Crear la serie a mano</h2>
   <p>No hace falta ninguna fuente ni clave: solo el título y la tradición.</p>
-  <a class="btn ghost sm" href="{{ con_contexto('/ui/pendientes/carpetas/asistente/manual?clave=' ~ (clave | urlencode) ~ ('&archivo=' ~ archivo if archivo else '')) }}"
-     hx-get="{{ con_contexto('/ui/pendientes/carpetas/asistente/manual?clave=' ~ (clave | urlencode) ~ ('&archivo=' ~ archivo if archivo else '')) }}"
+  <a class="btn ghost sm" href="{{ con_contexto('/ui/pendientes/carpetas/asistente/manual?clave=' ~ (clave | urlencode) ~ ('&archivo=' ~ archivo if archivo else '') ~ titulo_en_manual) }}"
+     hx-get="{{ con_contexto('/ui/pendientes/carpetas/asistente/manual?clave=' ~ (clave | urlencode) ~ ('&archivo=' ~ archivo if archivo else '') ~ titulo_en_manual) }}"
      hx-target="#asistente-manual" hx-swap="innerHTML">Abrir el formulario a mano</a>
   <div id="asistente-manual" aria-live="polite">{% if manual_abierto %}{% include "_asistente_manual.html" %}{% endif %}</div>
 </section>

@@ -147,7 +147,7 @@ class _Plegados(HTMLParser):
 
 class TestFraseVisibleConEnlace:
 
-    @pytest.mark.parametrize("tipo", ["footer", "wishlist", "ajustes"])
+    @pytest.mark.parametrize("tipo", ["footer", "wishlist", "wishlist_aceptado", "ajustes"])
     def test_es_una_frase_visible_con_enlace_a_aviso_legal(self, tipo):
         h = macro(tipo)
         assert re.search(r'<a href="/legal">Aviso legal</a>', h), f"{tipo}: falta el enlace a «Aviso legal»"
@@ -204,6 +204,8 @@ class TestLaAceptacionProtegeLoMismo:
              "/ui/series/{series_id}/numero/{issue_id}/mejorar/descargar"),
             ("mejoras", "POST", "/ui/mejoras/escanear"),
             ("mejoras", "POST", "/ui/mejoras/{propuesta_id}/descargar"),
+            # Decisión del PO de 2026-12-24 (BL-SAGA1 §8): pedir una saga añade a Deseados.
+            ("arcos", "POST", "/ui/arcos/{arco_id}/pedir"),
         }
 
     def test_ni_el_asistente_ni_el_texto_legal_estan_protegidos(self):

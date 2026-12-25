@@ -8,6 +8,7 @@ nada y no decide qué significa una letra: la persona decide.
 Especificación: `docs/design/especificacion-BL-INT7.md` (criterios C-01…C-69; enmiendas K y L).
 BL-INT7a.1 amplía el reconocimiento sin atribuir significado: `docs/design/especificacion-BL-INT7a1.md`
 (criterios C-A1-01…54; enmiendas M «Tomo», N «rangos ambiguos» y O «codificación URL»).
+BL-INT7a.2 (`especificacion-BL-INT7a2.md`): rangos `#` entre corchetes y enmienda P (rangos invertidos o iguales).
 """
 from __future__ import annotations
 
@@ -202,6 +203,9 @@ _RE_RANGO_CON = re.compile(r"#\s*((\d{1,4})\s*(?:[-–]|\s+(?:a|al)\s+)\s*(\d{1,
 _RE_RANGO_SIN = re.compile(r"(?<![\w.,#\-–])((\d{1,4})(?:\s*[-–]\s*|\s+(?:a|al)\s+)(\d{1,4})([a-z]{1,2})?)(?![\w])")
 #: Tres o más cifras unidas por guiones con espacios (`12 - 14 - 16`): se conservan sin elegir ninguna (enmienda N).
 _RE_CADENA = re.compile(r"(?<![\w.,#\-–])(\d{1,4}(?:\s+[-–]\s+\d{1,4}){2,})(?![\w])")
+#: Lecturas posibles (sin elegir) de cada par ambiguo: enmienda N (sin `#`) y enmienda P (con `#` en un grupo).
+_LECTURAS_N = ("rango_invertido", "titulo_y_numero")
+_LECTURAS_P = {"decreciente": ("rango_invertido", "numero_y_secundaria"), "igual": ("rango_degenerado", "numero_y_secundaria")}
 _RE_URL = re.compile(r"%25[0-9A-Fa-f]{2}|%[0-9A-Fa-f]{2}")  # enmienda O: `%XX` (y la doble codificación `%25XX`) es una unidad
 _RE_V_CORTO = re.compile(r"(?:(?<!\S)|(?<=\s-))v(\.?)(\d{1,3})(?![\w]|[.,]\d)")
 _RE_TOMO = re.compile(r"\btomo\s+(\d{1,4})(?![\w]|[.,]\d)")
@@ -383,6 +387,12 @@ class _Observador:
         for m in _RE_N_DE_M.finditer(self.f):
             if self.libre(m.start(), m.end()):
                 parte = int(m.group(1)) if m.group(1) else None
+                if parte is None and (_es_anio(m.group(2)) or not self.f[:m.start()].rstrip().endswith(("(", "["))):
+                    # BL-INT7a.3 (H-11): «The Spirit of 2000» es un título. El año lo observa `anios`; otra cifra, sin atribuir
+                    if not _es_anio(m.group(2)):
+                        self.emitir(m.start(2), m.end(2), "candidato", Estado.SIN_ATRIBUIR, "CAND-DE-M",
+                                    {"entero": int(m.group(2))})
+                    continue
                 self.emitir(m.start(), m.end(), "entrega", Estado.OBSERVACION, "D11-N-DE-M",
                             {"parte": parte, "total": int(m.group(2))})
         for m in _RE_VOLUMEN.finditer(self.f):
@@ -467,6 +477,31 @@ class _Observador:
             for x, y in cifras:
                 self.emitir(x, y, "candidato", Estado.SIN_ATRIBUIR, "AMB-CIFRAS-GUION")
 
+    def _varias_almohadillas(self, pos: int) -> bool:
+        return any(s < pos < e and self.w.count("#", s, e) > 1 for s, e, _ in self.grupos)
+
+    def _par_ambiguo(self, m: re.Match[str], orden: str, lecturas: tuple[str, str]) -> None:
+        """Conserva los dos extremos como candidatos sin atribuir; ninguno se promueve."""
+        for g, posicion, otro in ((2, "primera", 3), (3, "segunda", 2)):
+            self.emitir(m.start(g), m.end(g), "candidato", Estado.SIN_ATRIBUIR, "AMB-RANGO-DECRECIENTE",
+                        {"orden": orden, "posicion": posicion, "par": self.t[m.start(otro):m.end(otro)],
+                         "lecturas": list(lecturas)})
+
+    def _no_creciente(self, m: re.Match[str], *, con_almohadilla: bool, en_grupo: bool, espaciado: bool) -> None:
+        """Un par que no crece nunca es un rango; solo dos formas se conservan como ambiguas.
+
+        Enmienda P: con `#` dentro de un grupo, `(#5-1)` o `[#1-1]`. Enmienda N: sin `#` y con espacios,
+        `169 - 164`. El resto queda para los pasos siguientes.
+        """
+        if m.group(4):
+            return
+        orden = "igual" if int(m.group(3)) == int(m.group(2)) else "decreciente"
+        if con_almohadilla and en_grupo:
+            self._par_ambiguo(m, orden, _LECTURAS_P[orden])
+            self.reclamado.append((m.start(), m.start(1)))
+        elif not con_almohadilla and espaciado and orden == "decreciente":
+            self._par_ambiguo(m, orden, _LECTURAS_N)
+
     def rangos(self) -> None:
         for er in (_RE_RANGO_CON, _RE_RANGO_SIN):
             for m in er.finditer(self.f):
@@ -474,18 +509,15 @@ class _Observador:
                 x, y = m.group(2), m.group(3)
                 if not self.libre(m.start(), b) or _es_anio(x) or _es_anio(y):
                     continue
-                if self.en_grupo(a) == "[":
-                    continue
+                grupo = self.en_grupo(a)
+                if grupo == "[" and (er is _RE_RANGO_SIN or self._varias_almohadillas(a)):
+                    continue  # la etiqueta se protege; solo un rango con `#` se lee como entre paréntesis
                 union = self.f[m.end(2):m.start(3)]
                 espaciado = bool(re.search(r"\s", union))
                 if er is _RE_RANGO_SIN and espaciado and re.search(r"[-–]\s*$", self.f[:m.start()]):
                     continue  # forma parte de una cadena de guiones (fecha, `1 - 12 - 3`): no es un rango
                 if int(y) <= int(x):
-                    if er is _RE_RANGO_SIN and espaciado and int(y) < int(x) and not m.group(4):
-                        # enmienda N: `169 - 164` queda ambiguo; ninguna cifra se promueve
-                        for g in (2, 3):
-                            self.emitir(m.start(g), m.end(g), "candidato", Estado.SIN_ATRIBUIR, "AMB-RANGO-DECRECIENTE",
-                                        {"orden": "decreciente"})
+                    self._no_creciente(m, con_almohadilla=er is _RE_RANGO_CON, en_grupo=grupo is not None, espaciado=espaciado)
                     continue
                 if er is _RE_RANGO_SIN and a == 0 and espaciado and re.search(r"[-–]", union):
                     continue  # `051 - 052 Zorvak`: el prefijo manda (A3); se conserva como ambigüedad en `prefijo`

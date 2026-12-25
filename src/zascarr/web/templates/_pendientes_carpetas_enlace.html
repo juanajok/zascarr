@@ -1,3 +1,11 @@
-{#- El acceso a las carpetas CON su recuento (criterio 5 de U12). N cuenta CARPETAS, con la misma definición de grupo que
-    la pantalla de carpetas. Sin atributos hx-*: es lo que sustituye al enlace de la lista, no vuelve a pedirse. -#}
-<a class="btn primary pend-carpetas" href="/ui/pendientes/carpetas">Revisar por carpeta ({{ carpetas }} carpeta{{ "s" if carpetas != 1 }})</a>
+{#- U26: el recuento (diferido) decide el principal. Si no hay carpetas con contexto, no se
+    ofrece una puerta que lleva a una vista vacía: el principal pasa a ser la cola de sueltos. -#}
+{% if carpetas %}
+<span id="pend-acciones-carpetas" class="pend-acciones-carpetas">
+  <a class="btn primary pend-carpetas" href="/ui/pendientes/carpetas">Revisar por carpeta ({{ carpetas }} carpeta{{ "s" if carpetas != 1 }})</a>
+</span>
+{% else %}
+<span id="pend-acciones-carpetas" class="pend-acciones-carpetas">
+  <a class="btn primary" href="/ui/pendientes/sueltos">Ver los pendientes sueltos ({{ sueltos }})</a>
+</span>
+{% endif %}

@@ -21,6 +21,7 @@ from zascarr.database import get_db
 from zascarr.main import app
 from zascarr.models import ComicTradition, MetadataSource, Series
 from zascarr.services.inicio import ContinuarLeyendo, Desglose, VistaInicio
+from zascarr.services.lector import DestinoDeNumero
 from zascarr.services.library_adopter import EstadoAdopcion
 from zascarr.services.primeros_pasos import (
     EstadoInicio,
@@ -167,6 +168,20 @@ def test_continuar_leyendo_aparece_solo_si_hay_lectura_en_curso():
     assert "5 de 20 páginas" in html
     assert f"/ui/series/{c.series_id}/numero/{c.issue_id}" in html
     assert f"/ui/series/{c.series_id}" in html
+
+
+def test_continuar_leyendo_con_archivo_claro_abre_el_lector():
+    """U27: si el número tiene un destino al lector, el botón no pasa por la ficha."""
+    archivo = str(uuid4())
+    c = ContinuarLeyendo(series_id=str(uuid4()), series_title="Thorgal",
+                         issue_id=str(uuid4()), issue_number="3",
+                         issue_title=None, current_page=5, page_count=20,
+                         destino=DestinoDeNumero("leer", archivo))
+    html = pagina(vista(registrados=1, continuar=c))
+    acciones = html.split('class="continuar-acciones"', 1)[1].split("</div>", 1)[0]
+    assert f'href="/ui/leer/{archivo}"' in acciones
+    assert f'href="/ui/series/{c.series_id}/numero/{c.issue_id}"' not in acciones
+    assert f'href="/ui/series/{c.series_id}"' in acciones
 
 
 def test_sin_lectura_en_curso_no_pinta_la_tarjeta():

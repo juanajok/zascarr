@@ -59,7 +59,7 @@ from zascarr.services.tomo_sin_numero import (
     vincular_sin_numero,
 )
 from zascarr.services.tradicion_clara import tradicion_clara
-from zascarr.services.vinculacion_previa import numero_acreditado_de_un_archivo
+from zascarr.services.vinculacion_previa import estado_del_numero_de_un_archivo
 from zascarr.web.descubrir_texto import detalles_visibles
 from zascarr.web.discovery import preparar_vista_previa
 from zascarr.web.library import _TRADICION_LABEL
@@ -147,7 +147,7 @@ def _pista_de_carpeta(clave: str, tradiciones: list[str]) -> dict | None:
 
 
 async def _pagina(request: Request, db: AsyncSession, clave: str, *, manual_abierto: bool = False,
-                  consulta: str = "", archivo: str = "", buscar: bool = False) -> HTMLResponse:
+                  consulta: str = "", archivo: str = "", buscar: bool = False, titulo: str = "") -> HTMLResponse:
     contexto, id_ = _alcance(clave, archivo)
     apertura = None
     if contexto is not None:
@@ -170,7 +170,7 @@ async def _pagina(request: Request, db: AsyncSession, clave: str, *, manual_abie
         "apertura": apertura, "clave": clave, "archivo": id_ or "",
         "pista": _pista_de_carpeta(clave, apertura.tradiciones_de_la_carpeta),
         "manual_abierto": manual_abierto, "tradiciones": _tradiciones(),
-        "titulo": apertura.consulta_propuesta, "anio": "", "error": None, "tradicion_elegida": "",
+        "titulo": titulo or apertura.consulta_propuesta, "anio": "", "error": None, "tradicion_elegida": "",
         "consulta_escrita": consulta,
         # BL-UX3 R1: solo con alcance «un archivo», alguna fuente encendida y un título que proponer. La búsqueda la pide la
         # propia página al cargarse; abrir no consulta nada en el servidor.
@@ -251,7 +251,7 @@ async def manual(
     """El formulario a mano. **No consulta fuentes ni necesita sus claves**; solo lee el grupo para precargar el título."""
     if "hx-request" not in request.headers:
         # Un enlace directo (sin htmx): la página completa con el formulario ya abierto, no un fragmento suelto.
-        return await _pagina(request, db, clave, manual_abierto=True, archivo=archivo)
+        return await _pagina(request, db, clave, manual_abierto=True, archivo=archivo, titulo=titulo)
     contexto, id_ = _alcance(clave, archivo)
     if contexto is None:
         return _fragmento_error(request, MENSAJE_ARCHIVO_NO_PENDIENTE)
@@ -416,12 +416,14 @@ async def alta_resultado(
     pendientes = None if grupo is None else len(grupo[1])
     # BL-ALTA1 (R5): con alcance «un archivo», lo que sigue depende de si su número está acreditado. «Usar esta serie»
     # (una serie que ya tienes) llega aquí sin alta: `hechos` solo dice que la serie existe.
-    acreditado = await numero_acreditado_de_un_archivo(db, id_) if id_ else None
+    estado = await estado_del_numero_de_un_archivo(db, id_) if id_ else None
+    acreditado = None if estado is None else estado == "acreditado"
     # BL-UX2: si el nombre no trae número, se ofrece decir qué es (obra entera o tomo suelto).
     opciones = (await opciones_sin_numero(db, id_, sid)
                 if acreditado is False and sid is not None else None)
     return _sin_cache(templates.TemplateResponse(request, "asistente_alta_resultado.html", {
-        "clave": clave, "archivo": id_ or "", "acreditado": acreditado, "opciones": opciones,
+        "clave": clave, "archivo": id_ or "", "acreditado": acreditado,
+        "por_comprobar": estado == "por_comprobar", "opciones": opciones,
         "series_id": series_id, "hechos": hechos, "pendientes": pendientes}))
 
 

@@ -633,11 +633,14 @@ class DiscoveryService:
         detalle = None
         try:
             if fuente is MetadataSource.COMIC_VINE:
-                detalle = await ComicVineClient().get_volume(int(ident.valor))
+                async with ComicVineClient() as cliente:
+                    detalle = await cliente.get_volume(int(ident.valor))
             elif fuente is MetadataSource.GCD:
-                detalle = await GCDClient().get_series(int(ident.valor))
+                async with GCDClient() as cliente:
+                    detalle = await cliente.get_series_por_id(int(ident.valor))
             elif fuente is MetadataSource.TEBEOSFERA:
-                detalle = await TebeosferaClient().get_collection(ident.valor)
+                async with TebeosferaClient() as cliente:
+                    detalle = await cliente.get_collection(ident.valor)
         except Exception as exc:  # noqa: BLE001 — #133 clasifica, nunca «no existe»
             estado, _r, _a = _clasificar_outcome(fuente, nombre, exc)
             estado = _estado_detalle(fuente, estado.estado, estado.motivo)
@@ -645,18 +648,20 @@ class DiscoveryService:
                 camino="error", identificador=ident, estado=estado, motivo=estado.motivo)
 
         if detalle is None:
-            estado = _estado_detalle(
-                fuente, FUENTE_SIN_RESULTADOS,
-                "La fuente ha respondido, pero ese identificador no existe.")
+            explicacion = "La fuente ha respondido, pero ese identificador no existe."
+            motivo = "Ese identificador no existe en la fuente."
+            if fuente is MetadataSource.TEBEOSFERA:
+                # Su cliente devuelve None tanto en un 404 como en un fallo de red: no se afirma.
+                explicacion = motivo = ("Tebeosfera no ha dado esa ficha: puede que no exista "
+                                        "o que no haya respondido.")
+            estado = _estado_detalle(fuente, FUENTE_SIN_RESULTADOS, explicacion)
             return ResolucionIdentificador(
-                camino="sin_resultado", identificador=ident, estado=estado,
-                motivo="Ese identificador no existe en la fuente.")
+                camino="sin_resultado", identificador=ident, estado=estado, motivo=motivo)
 
         resultado = self._resultado_desde_identificador(ident, detalle)
         return ResolucionIdentificador(
             camino="identificador", identificador=ident, resultado=resultado,
-            estado=_estado_detalle(fuente, FUENTE_OK),
-            motivo=f"Encontrada por identificador en {nombre}.")
+            estado=_estado_detalle(fuente, FUENTE_OK))
 
     async def _serie_local_por_identificador(self, ident: Identificador) -> Series | None:
         columna = CAMPO_ID_EXTERNO[ident.fuente]

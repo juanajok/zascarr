@@ -40,6 +40,7 @@
   <div class="dashboard-cabecera">
     <h1>Inicio</h1>
   </div>
+  {% if quitada %}{{ ui.aviso("ok", "Quitada de «Quiero leer».", foco=true) }}{% endif %}
 
   {#- Una sola cuenta que cuadra (caso real, 2026-10-20: «encontramos 1542 · registrados 1325», paso 1 «Hecho»
       y «Revisa 1322» sin decir cómo encajaban): lo registrado y en qué punto está, con partes que suman el
@@ -155,6 +156,20 @@
     </section>
     {% endif %}
 
+    {#- BL-UX23: neutro y sin región viva (no es un cambio que anunciar); el principal es el de la losa.
+        Franja propia: dentro de la columna de cifras estiraba la losa en escritorio. -#}
+    {% if v.metadatos %}
+    {% set m = v.metadatos %}
+    <section class="aviso-metadatos inicio-ancha" aria-labelledby="h-metadatos">
+      {% call ui.aviso("info", viva=false) %}
+        <h2 id="h-metadatos" class="titulo-frase">Faltan sinopsis en tu tebeoteca</h2>
+        <p>{{ m.texto_cifra }} {{ m.texto_paso }}</p>
+        <p class="muted">{{ m.garantia }}</p>
+        <a class="btn sm" href="{{ m.enlace }}">{{ m.accion }}</a>
+      {% endcall %}
+    </section>
+    {% endif %}
+
     {#- BL-UX10 R5: la procedencia, detrás de la losa. -#}
     {% if informe or d.total %}
     <div class="inicio-ancha">
@@ -177,7 +192,7 @@
         <p class="rotulo">Continuar leyendo</p>
         <h2 id="h-continuar" class="titulo-frase">{{ c.series_title }}</h2>
         {% set ficha_numero = "/ui/series/%s/numero/%s" % (c.series_id, c.issue_id) %}
-        <p class="continuar-numero"><a href="{{ ficha_numero }}">#{{ c.issue_number }}{% if c.issue_title %} · {{ c.issue_title }}{% endif %}</a></p>
+        <p class="continuar-numero"><a href="{{ ficha_numero }}">{% if c.issue_number != "Sin número" %}#{% endif %}{{ c.issue_number }}{% if c.issue_title %} · {{ c.issue_title }}{% endif %}</a></p>
         {% if c.page_count and c.current_page %}
         {% set pct = (c.current_page * 100 / c.page_count)|round|int %}
         <div class="barra-lectura" role="progressbar" aria-valuemin="0" aria-valuemax="100"
@@ -202,6 +217,24 @@
         </div>
       </div>
     </section>
+    {% endif %}
+
+    {#- BL-UX20: con dos o más lecturas, una fila como la del Escaparate, a todo el ancho. -#}
+    {% if v.continuar_fila %}
+    <section class="continuar-fila escaparate-bloque inicio-ancha" aria-labelledby="h-continuar">
+      <h2 id="h-continuar">Continuar leyendo</h2>
+      <ul class="escaparate-lista" tabindex="0" aria-label="Continuar leyendo">
+        {% for x in v.continuar_fila %}
+        {% set posicion = loop.index %}
+      {% include "_continuar_tarjeta.html" %}
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
+    {% if v.objetivos %}
+    {% set objetivos = v.objetivos %}
+    {% include "_quiero_leer.html" %}
     {% endif %}
 
     <section class="latest-updates {{ "inicio-par" if v.continuar else "inicio-ancha" }}" aria-labelledby="h-ultimas">
@@ -251,4 +284,8 @@
   </div>
 
 </div>
+{% if v.continuar_fila %}
+{% include "_flechas_carrusel.html" %}
+<script src="/static/biblioteca-escaparate.js" defer></script>
+{% endif %}
 {% endblock %}

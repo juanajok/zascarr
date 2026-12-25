@@ -48,7 +48,7 @@ from zascarr.models import (
     WishlistStatus,
     collection_series,
 )
-from zascarr.services import actividad, tareas
+from zascarr.services import actividad, objetivos, tareas
 from zascarr.services.archivos_por_numero import archivos_por_numero
 from zascarr.services.arcos import sagas_de_serie
 from zascarr.services.calidad import buscar_mejoras
@@ -77,6 +77,7 @@ from zascarr.services.consolidacion.consulta_issue import (
 )
 from zascarr.services.consolidacion.recolector import Recolector
 from zascarr.services.conversion import ConversionDeArchivo
+from zascarr.services.descarga_dispositivo import explicar_aviso_de_http
 from zascarr.services.discrepancias import (
     clave_valida,
     mantener_lo_mio,
@@ -149,6 +150,7 @@ from zascarr.services.notas import (
     notas_de_serie,
     numero_existe,
 )
+from zascarr.services.ops_host import miles
 from zascarr.services.orchestrator import (
     Orchestrator,
     crear_token_candidato,
@@ -189,7 +191,7 @@ from zascarr.services.relacion_confirmada import (
     estado_de_relacion,
     relacion_actual,
 )
-from zascarr.services.series import alternar_favorita, razon_de_no_calculable
+from zascarr.services.series import Huecos, alternar_favorita, razon_de_no_calculable
 from zascarr.services.tagger import _LOCK_DE
 from zascarr.services.tokens_revision import (
     MAX_TOKEN_CONVERSION,
@@ -231,6 +233,7 @@ from zascarr.utils.portada_rar import (
 )
 from zascarr.web.asistente_vinculacion import FORMATOS_LEGIBLES
 from zascarr.web.atribucion import atribucion_de_relleno, atribucion_fandom
+from zascarr.web.objetivos import AVISOS as AVISOS_QUIERO
 from zascarr.web.retorno import volver_segura
 from zascarr.web.routes import crear_templates
 
@@ -360,6 +363,9 @@ PRESUPUESTO_PORTADA_S = 20.0
 #: (la ficha y la rejilla se solapan) espera a la primera en vez de abrir otra vez los archivos.
 _GENERANDO: dict[UUID, asyncio.Future] = {}
 templates = crear_templates()
+templates.env.filters["miles"] = miles
+#: Con más números fuera de la cuenta que estos, la ficha dice cuántos son y no cuáles (BL-NUM1).
+MAX_EXTRAS_NOMBRADOS = 5
 
 router = APIRouter(prefix="/ui/series", tags=["ui"])
 
@@ -537,14 +543,15 @@ async def _portada_de_archivos(series_id: UUID, archivos: list[tuple[UUID, str, 
 
 
 async def _veredicto(db: AsyncSession, series: Series, querer, politica: WishlistPolicy,
-                     aviso_pendiente: bool) -> dict:
+                     aviso_pendiente: bool, otra_edicion: bool = False) -> dict:
     """Qué dice el veredicto de la política (C6, FR-09/27/28/29). Precedencia con la política ACTIVA, donde cada nivel
     anula los siguientes: aviso legal pendiente > R = 0 > serie no calculable > cota de tiempo."""
     k = len(querer.numeros)
     ajustes = get_settings()
     r = ajustes.politica_busquedas_por_hora
     if politica == WishlistPolicy.NONE:
-        return {"tipo": "ninguno", "no_calculable": razon_de_no_calculable(series) is not None}
+        return {"tipo": "ninguno",
+                "no_calculable": otra_edicion or razon_de_no_calculable(series) is not None}
     if k >= 1 and aviso_pendiente:
         return {"tipo": "aviso_legal", "k": k}
     if k >= 1 and r == 0:
@@ -615,7 +622,7 @@ def _contexto_seguimiento(series: Series, *,
 async def _contexto_politica(db: AsyncSession, series: Series,
                              querer=None, retirados_ahora: int | None = None,
                              aviso_legal_pendiente: bool | None = None,
-                             volver: str | None = None) -> dict:
+                             volver: str | None = None, otra_edicion: bool = False) -> dict:
     """Lo que la ficha de serie enseña sobre D8.
 
     Usa el MISMO predicado que genera (`services/politica.querer_de_serie`) — si
@@ -641,7 +648,8 @@ async def _contexto_politica(db: AsyncSession, series: Series,
         "politica_actual_etiqueta": etiqueta_politica(politica_actual),
         "politica_efectiva_etiqueta": etiqueta_politica(efectiva),
         "coleccion_causa": causa,
-        "veredicto": await _veredicto(db, series, querer, efectiva, pendiente_de_aviso),
+        "veredicto": await _veredicto(
+            db, series, querer, efectiva, pendiente_de_aviso, otra_edicion),
         "querer": querer,
         "politica_actual": politica_actual,
         "politicas_ofrecidas": _POLITICAS_OFRECIDAS,
@@ -656,6 +664,21 @@ async def _contexto_politica(db: AsyncSession, series: Series,
         # mismo `volver` que la página, o el enlace al aviso lo pierde.
         "volver": volver,
     }
+
+
+def _frase_de_extras(huecos: Huecos) -> str:
+    """BL-NUM1: los números que tienes y no entran en la cuenta, dichos aparte para que sume."""
+    if not huecos.computable or not huecos.fuera:
+        return ""
+    porque = ("que Comic Vine no tiene en esta serie" if huecos.con_lista
+              else "que esta cuenta no incluye")
+    nombres = [f"#{miles(n)}" for n in huecos.fuera]
+    if len(nombres) == 1:
+        return f"Además tienes el {nombres[0]}, {porque}."
+    frase = f"Además tienes {len(nombres)} números {porque}"
+    if len(nombres) > MAX_EXTRAS_NOMBRADOS:
+        return f"{frase}."
+    return f"{frase}: {', '.join(nombres[:-1])} y {nombres[-1]}."
 
 
 def _otras_publicaciones(archivos, poseidos: set[int], formatos: dict[str, str]) -> list[dict]:
@@ -736,6 +759,15 @@ async def cambiar_obra_unica(
     return templates.TemplateResponse(request, "_obra_unica_serie.html", contexto)
 
 
+async def _quiero_leer(db: AsyncSession, series_id: UUID) -> bool:
+    """¿Está en «Quiero leer»? (BL-OBJ1); un fallo no puede romper la ficha."""
+    try:
+        return await objetivos.esta_apuntada(db, objetivos.SERIE, series_id)
+    except Exception:  # noqa: BLE001
+        logger.warning("serie.quiero_leer_fallo", series_id=str(series_id), exc_info=True)
+        return False
+
+
 async def _destino_de_lectura(db: AsyncSession, series_id: UUID):
     """Botón de lectura de la ficha de serie (UXA-09); un fallo no puede romper la ficha."""
     try:
@@ -757,6 +789,7 @@ async def _destino_de_lectura(db: AsyncSession, series_id: UUID):
 async def detalle(series_id: UUID, request: Request, volver: str = Query(default=""),
                   coleccion: str = Query(default=""), nota: str = Query(default=""),
                   guardado: str = Query(default=""),
+                  archivos: str = Query(default=""),
                   db: AsyncSession = Depends(get_db)) -> HTMLResponse:
     series = (await db.execute(
         select(Series)
@@ -778,8 +811,8 @@ async def detalle(series_id: UUID, request: Request, volver: str = Query(default
                              "No se ha cambiado nada en esta pestaña: vuelve a intentarlo.",
     }.get(coleccion, "")
 
-    politica = await _contexto_politica(db, series)
-    archivos = await archivos_por_numero(db, series.id)
+    politica = await _contexto_politica(db, series, otra_edicion=huecos.otra_edicion)
+    archivos_de_serie = await archivos_por_numero(db, series.id)
     # Las consultas de la ficha van AL FINAL: no desplazan las colas de los dobles de prueba
     # que ya consumían las consultas históricas de esta ruta.
     ficha = await cargar_ficha_serie(db, series_id)
@@ -794,7 +827,7 @@ async def detalle(series_id: UUID, request: Request, volver: str = Query(default
         "lecturas": lecturas,
         "sinopsis_visible": sinopsis_visible, "sinopsis_resto": sinopsis_resto,
         "serie_vacia": serie_vacia,
-        "missing": huecos.faltantes, "huecos": huecos,
+        "missing": huecos.faltantes, "huecos": huecos, "extras": _frase_de_extras(huecos),
         "nota_serie": nota_serie,
         "mas_serie": await actividad.mas_de_la_serie(db, series_id),
         "notas_numeros": notas_numeros,
@@ -813,9 +846,10 @@ async def detalle(series_id: UUID, request: Request, volver: str = Query(default
         "fuentes_descarga_activas": _fuentes_de_seguimiento_activas(),
         **_contexto_obra_unica(series, estado_coleccion),
         # BL-R1b: los archivos de cada número (consulta fija, no una por archivo).
-        "archivos_por_numero": archivos,
+        "archivos_por_numero": archivos_de_serie, "ver_archivos": archivos == "1",
+        "hay_descargables": hay_algo_que_descargar(archivos_de_serie),
         "otras_publicaciones": _otras_publicaciones(
-            archivos, poseidos, FORMATOS_LEGIBLES),
+            archivos_de_serie, poseidos, FORMATOS_LEGIBLES),
         "formatos_legibles": FORMATOS_LEGIBLES,
         "procedencia": procedencia_de_serie(series),
         # SCR2: doble enlace visible (artículo + CC-BY-SA 3.0) cuando la identifica Fandom.
@@ -832,6 +866,9 @@ async def detalle(series_id: UUID, request: Request, volver: str = Query(default
         "portada_version": await _version_de_portada(db, series),
         # UXA-09: va la última, como el resto de consultas añadidas después de las históricas.
         "destino_lectura": await _destino_de_lectura(db, series_id),
+        # BL-OBJ1
+        "quiero_leer": await _quiero_leer(db, series_id),
+        "aviso_quiero": AVISOS_QUIERO.get(guardado),
     })
     # #233/BL-R4: el aviso de una propuesta sin aplicar y sus acciones no se sirven de caché.
     respuesta.headers["Cache-Control"] = "no-store"
@@ -1903,6 +1940,11 @@ async def elegir_archivo_lectura(series_id: UUID, issue_id: UUID, request: Reque
     return RedirectResponse(destino, status_code=303)
 
 
+def hay_algo_que_descargar(numeros: list) -> bool:
+    """¿Hay algún archivo disponible para «Descargar la serie al dispositivo»? (BL-LEC13)"""
+    return any(not a.falta_en_disco for n in numeros for a in n.archivos)
+
+
 def destino_de_volver_numero(volver: str, series_id: UUID) -> str:
     """Destino de vuelta de la ficha de número, validado o la ficha de la serie."""
     return volver_segura(volver, series_id) or f"/ui/series/{series_id}"
@@ -1965,6 +2007,7 @@ async def detalle_numero(series_id: UUID, issue_id: UUID, request: Request,
         "preferido_id": preferido_id,
         "preferido_invalido": preferido_invalido,
         "lector_pagina": lector_pagina,
+        "explicar_http": explicar_aviso_de_http(request.url.hostname, get_settings().base_url),
         "estados_lectura": ((ReadingStatus.UNREAD, "Sin leer"),
                             (ReadingStatus.READING, "Leyendo"),
                             (ReadingStatus.COMPLETED, "Leído")),
@@ -2037,7 +2080,7 @@ async def marcar_leido(series_id: UUID, issue_id: UUID, request: Request,
                  (ReadingStatus.COMPLETED, "Leído"))})
     else:
         destino = (f"/ui/series/{series_id}/numero/{issue_id}" if modo == "bloque"
-                   else f"/ui/series/{series_id}#archivos-por-numero")
+                   else f"/ui/series/{series_id}?archivos=1#archivos-por-numero")
         respuesta = RedirectResponse(url=destino, status_code=303)
     respuesta.headers["Cache-Control"] = "no-store"
     return respuesta

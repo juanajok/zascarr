@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import dataclasses
 import hashlib
 from typing import Literal
 from urllib.parse import urlsplit
@@ -57,6 +58,7 @@ from zascarr.services.tomo_sin_numero import (
 )
 from zascarr.services.vinculacion_previa import (
     VistaPreviaDeVinculacion,
+    estado_del_numero_de_un_archivo,
     numero_acreditado_de_un_archivo,
 )
 from zascarr.utils.cover import cached_image_response, fetch_and_cache_cover
@@ -130,12 +132,14 @@ def _tradiciones() -> list[tuple[str, str]]:
 def _contexto_identificador(resolucion: ResolucionIdentificador,
                             identificador: str) -> dict:
     """Contexto de la página de Descubrir para una resolución por identificador."""
+    fuentes = fuentes_que_se_consultan(get_settings())
     base = {
         "q": "", "clave": None, "titulo": "", "anio": "", "error": None,
         "tradicion_elegida": "", "tradiciones": _tradiciones(), "pista": None,
-        "buscando_en": None, "identificador": identificador,
+        "buscando_en": enumerar(fuentes) if fuentes else None, "identificador": identificador,
         "camino": resolucion.camino, "serie_local": resolucion.ya_local,
-        "camino_texto": resolucion.motivo or "",
+        # BL-UX26: si no se ha encontrado, lo escrito queda a la vista para corregirlo.
+        "por_corregir": resolucion.camino not in ("identificador", "ya_local"),
         "pagina_completa": True,
     }
     if resolucion.camino == "identificador" and resolucion.resultado is not None:
@@ -149,8 +153,6 @@ def _contexto_identificador(resolucion: ResolucionIdentificador,
         firmados, omitidas = firmar_resultados([resolucion.resultado], secreto)
         avisos = [] if not omitidas else [
             "El resultado no se puede guardar: falta un identificador o título válido."]
-        if resolucion.motivo:
-            avisos.insert(0, resolucion.motivo)
         detalles = detalles_visibles(
             {resolucion.identificador.fuente.value: resolucion.estado}) if resolucion.estado else []
         fuente = etiqueta_fuente(resolucion.identificador.fuente.value)
@@ -166,12 +168,15 @@ def _contexto_identificador(resolucion: ResolucionIdentificador,
     detalles = []
     if resolucion.estado is not None:
         detalles = detalles_visibles({resolucion.estado.fuente: resolucion.estado})
+        if resolucion.motivo:   # el motivo ya sale en el aviso: junto a la fuente se diría dos veces
+            detalles = [dataclasses.replace(d, motivo=None) for d in detalles]
     base.update({
         "resultados": [], "hay_resultados": False,
         "avisos": [resolucion.motivo] if resolucion.motivo else [],
         "anuncio": resolucion.motivo or "", "clase_aviso": tipo_aviso("amber").clase,
         "detalles": detalles, "consultadas": "",
-        "hay_consultadas": resolucion.camino == "sin_resultado",
+        # El recuento «Sin coincidencias en…» es de la búsqueda por título; aquí ya lo dice el aviso.
+        "hay_consultadas": False,
     })
     return base
 
@@ -416,6 +421,11 @@ MENSAJE_RESULTADO_DESCONOCIDO = (
     "seguro: si ya se creó verás la misma serie y no se duplica.")
 
 
+MENSAJE_NUMERO_POR_COMPROBAR = (
+    "Hay que comprobar el número de este archivo: repite la vista previa, crea la serie y revisa después el vínculo. "
+    "No se ha creado ni vinculado nada.")
+
+
 @router.post("/crear", response_class=HTMLResponse)
 async def crear(
     request: Request,
@@ -462,13 +472,14 @@ async def crear(
     # BL-ALTA1 (R5): con alcance «un archivo» (lo dice el token firmado, no el formulario), el siguiente paso depende de
     # si el número de ese archivo está acreditado.
     archivo_firmado = archivo_de_un_token(token, secreto)
-    acreditado = await numero_acreditado_de_un_archivo(db, archivo_firmado) if archivo_firmado else None
+    estado = await estado_del_numero_de_un_archivo(db, archivo_firmado) if archivo_firmado else None
+    acreditado = None if estado is None else estado == "acreditado"
     # BL-UX2: si el nombre no trae número, se ofrece decir qué es (obra entera o tomo suelto).
     opciones = (await opciones_sin_numero(db, archivo_firmado, UUID(str(resultado.serie.series_id)))
                 if acreditado is False else None)
     return templates.TemplateResponse(request, "_alta_resultado.html", {
         "r": resultado, "grupo": grupo, "archivo": archivo_firmado or "", "acreditado": acreditado,
-        "opciones": opciones})
+        "por_comprobar": estado == "por_comprobar", "opciones": opciones})
 
 
 @router.post("/crear-y-vincular", response_class=HTMLResponse)
@@ -489,6 +500,9 @@ async def crear_y_vincular(
     grupo, archivo = grupo_de_un_token(token, secreto), archivo_de_un_token(token, secreto)
     if not grupo or not archivo:
         return _error(request, "Esta acción solo vale para un archivo de «Por revisar»: repite la vista previa.")
+    # BL-INT7b-4 (E5): se comprueba ANTES de crear la serie; la página pudo abrirse antes, o la petición ser directa.
+    if await estado_del_numero_de_un_archivo(db, archivo) == "por_comprobar":
+        return _error(request, MENSAJE_NUMERO_POR_COMPROBAR)
     try:
         resultado = await servicio.confirmar(token)
     except ParecidasNuevasError:

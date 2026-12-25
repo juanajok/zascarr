@@ -6,7 +6,7 @@
 {% else %}
 
 <p class="subtitle">
-  Se han mirado <strong>{{ informe.files_scanned }}</strong> tebeos del disco.
+  Se han mirado <strong>{{ informe.files_scanned }}</strong> tebeos del disco el {{ informe.started_at | fecha_llana }}.
   {% if informe.files_hashed %}De ellos, {{ informe.files_hashed }} se han comparado a fondo porque coincidían en tamaño con algún otro.{% endif %}
 </p>
 
@@ -48,28 +48,14 @@
 
 {% if informe.mismo_contenido %}
 <section class="audit-block">
-  <h2 class="titulo-frase">El mismo tebeo, dos veces <span class="audit-count">{{ informe.mismo_contenido|length }}</span></h2>
+  <h2 class="titulo-frase">El mismo tebeo, dos veces <span class="audit-count">{{ informe.total_mismo_contenido }}</span></h2>
   <p class="audit-why">Archivos idénticos en sitios distintos. <strong>Esto es solo la detección:
-    no se ha movido ni borrado nada.</strong> Liberar {{ informe.bytes_recuperables | tamano }}
-    exige una acción aparte; más adelante puedes revisarla antes de confirmar.</p>
+    no se ha movido ni borrado nada.</strong> Apartar copias exige una acción aparte; moverlas
+    a la cuarentena no libera espacio por sí solo. Puedes revisarlo antes de confirmar.</p>
   {% for d in informe.mismo_contenido %}
   <div class="audit-item">
     {% for r in d.rutas %}<div class="audit-path">{{ r | ruta_visible }}</div>{% endfor %}
     <div class="audit-detail">{{ d.size_bytes | tamano }} cada uno.</div>
-  </div>
-  {% endfor %}
-</section>
-{% endif %}
-
-{% if informe.misma_obra %}
-<section class="audit-block">
-  <h2 class="titulo-frase">El mismo número, en dos ediciones <span class="audit-count">{{ informe.misma_obra|length }}</span></h2>
-  <p class="audit-why">Mismo título y número, pero archivos distintos: otra calidad, otro idioma u otra
-    edición. <strong>Puede que los quieras los dos</strong> — esto es solo para que lo sepas.</p>
-  {% for d in informe.misma_obra %}
-  <div class="audit-item">
-    <div class="audit-detail"><strong>{{ d.obra }}</strong></div>
-    {% for r in d.rutas %}<div class="audit-path">{{ r | ruta_visible }}</div>{% endfor %}
   </div>
   {% endfor %}
 </section>
@@ -101,6 +87,31 @@
     <div class="audit-detail">{{ n.motivo }}</div>
   </div>
   {% endfor %}
+</section>
+{% endif %}
+
+{#- BL-UX31: solo informa, así que va al final y plegado; la cifra es el total, no los casos guardados. #}
+{% if informe.misma_obra %}
+{% set ensenados = informe.misma_obra|length %}
+<section class="audit-block">
+  <h2 class="titulo-frase">El mismo número, en dos ediciones <span class="audit-count">{{ informe.total_misma_obra }}</span></h2>
+  <p class="audit-why">Mismo título y número, pero archivos distintos: otra calidad, otro idioma u otra
+    edición. No son copias idénticas y no se ofrecen para apartar.
+    <strong>Puede que los quieras los dos</strong> — esto es solo para que lo sepas.</p>
+  <details class="audit-plegado">
+    <summary>
+      {%- if informe.total_misma_obra > ensenados %}Ver los primeros {{ ensenados }} de {{ informe.total_misma_obra }}
+      {%- elif ensenados == 1 %}Ver el número
+      {%- else %}Ver los {{ ensenados }} números
+      {%- endif -%}
+    </summary>
+    {% for d in informe.misma_obra %}
+    <div class="audit-item">
+      <div class="audit-detail"><strong>{{ d.obra }}</strong></div>
+      {% for r in d.rutas %}<div class="audit-path">{{ r | ruta_visible }}</div>{% endfor %}
+    </div>
+    {% endfor %}
+  </details>
 </section>
 {% endif %}
 

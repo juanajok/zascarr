@@ -1,0 +1,37 @@
+"""Ruta para descargar un tebeo al dispositivo (BL-LEC11)."""
+from __future__ import annotations
+
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import FileResponse, Response
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from zascarr.database import get_db
+from zascarr.services.descarga_dispositivo import NoDescargableError, preparar_descarga
+from zascarr.web.errores import pagina_error
+
+router = APIRouter(prefix="/ui/archivos", tags=["ui"])
+
+NO_DISPONIBLE = ("No se puede descargar este archivo. Puede que ya no esté en el disco o que "
+                 "no esté vinculado a un número.")
+
+
+@router.get("/{file_id}/descargar", response_class=Response)
+async def descargar(
+    request: Request, file_id: UUID,
+    # `scope="function"`: la conexión se devuelve ANTES de enviar. Con el alcance normal, una
+    # descarga lenta la retendría hasta el último byte y el grupo solo tiene unas pocas.
+    db: AsyncSession = Depends(get_db, scope="function"),
+) -> Response:
+    try:
+        descarga = await preparar_descarga(db, file_id)
+    except NoDescargableError:
+        return pagina_error(request, 404, mensaje=NO_DISPONIBLE,
+                            headers={"Cache-Control": "no-store"})
+    # `octet-stream` está excluido de gzip en `main.py`; un tipo propio de cómic se comprimiría
+    # (CPU de la Pi y sin `Content-Length`).
+    return FileResponse(
+        descarga.ruta, media_type="application/octet-stream", filename=descarga.nombre,
+        stat_result=descarga.estado,
+        headers={"Cache-Control": "private, no-cache", "X-Content-Type-Options": "nosniff"})

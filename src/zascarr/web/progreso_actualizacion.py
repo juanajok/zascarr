@@ -19,6 +19,7 @@ from zascarr.services.estado_actualizacion import (
     IntentoActualizacion,
     leer_ultimo_intento,
 )
+from zascarr.services.ops_host import EXITO_RECIENTE_S
 
 logger = structlog.get_logger()
 
@@ -89,16 +90,24 @@ def _lleva(segundos: int) -> str:
     return f"lleva {segundos // 60} min"
 
 
-def texto_actualizacion(intento: IntentoActualizacion) -> tuple[str, str]:
-    """Traduce un intento a texto cerrado y clase de aviso.
+def texto_actualizacion(intento: IntentoActualizacion,
+                        ahora_epoch: int | None = None) -> tuple[str, str]:
+    """Traduce un intento a texto cerrado y clase de aviso (vacía: texto normal).
 
-    Nunca pinta id, rutas, SHA ni comandos."""
+    Nunca pinta id, rutas, SHA ni comandos. Un éxito de hace más de un día deja de ir en verde y de
+    decir «la versión más reciente», que ya no se sabe (BL-UX32); un fallo o una duda no caducan."""
+    ahora = int(time.time()) if ahora_epoch is None else ahora_epoch
     if (intento.estado is EstadoActualizacion.HECHA
             and intento.codigo == "success:exited:0"):
         cuando = f"el {_fecha(intento.actualizado_epoch)} a las {_hora(intento.actualizado_epoch)}"
+        antigua = ahora - intento.actualizado_epoch > EXITO_RECIENTE_S
         if intento.head0 and intento.sha_actual and intento.head0 == intento.sha_actual:
+            if antigua:
+                return f"Última revisión desde esta página: {cuando}. No había nada nuevo.", ""
             return (f"Ya tenías la versión más reciente. Se ha revisado y reiniciado ZascArr "
                     f"{cuando}."), "ok"
+        if antigua:
+            return f"Última actualización desde esta página: {cuando}.", ""
         return f"ZascArr se ha actualizado a la versión más reciente {cuando}.", "ok"
     if intento.estado is EstadoActualizacion.HECHA:
         return (
@@ -173,7 +182,7 @@ def vista_actualizacion(ruta: object, ahora_epoch: int | None = None) -> VistaAc
             lleva=_lleva(max(0, ahora - intento.inicio_epoch)),
             aviso_build=intento.fase == "build",
         )
-    texto, clase = texto_actualizacion(intento)
+    texto, clase = texto_actualizacion(intento, ahora)
     return VistaActualizacion(
         texto=texto, clase=clase, detalle=_detalle(intento), terminada_bien=clase == "ok",
     )

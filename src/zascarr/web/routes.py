@@ -54,6 +54,7 @@ def crear_templates() -> Jinja2Templates:
             "contexto_query": contexto.query,
             "contexto_campos": contexto.campos,
             "con_contexto": _con_contexto,
+            "lista_de_origen": contexto,
         }
 
     templates = Jinja2Templates(

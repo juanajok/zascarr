@@ -27,7 +27,7 @@
   {% if grupo and archivo %}
   {#- BL-ALTA1 (R5): alcance «un archivo». Con número acreditado se ofrece revisar el vínculo; si no, la serie queda y el archivo sigue pendiente. -#}
   <div class="alta-entrega">
-    {% if acreditado %}
+    {% if acreditado or por_comprobar %}
     <p>Siguiente paso, que <strong>todavía no se ha hecho</strong>: revisar el vínculo de este archivo con la serie.
       Confirmar el alta no vincula nada; la revisión y su confirmación son pasos aparte.</p>
     <a class="btn primary" href="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion?clave=' ~ (grupo | urlencode) ~ '&series_id=' ~ r.serie.series_id ~ '&archivo=' ~ archivo) }}">Revisar el vínculo de este archivo</a>

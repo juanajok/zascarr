@@ -50,6 +50,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.config import get_settings
 from zascarr.core.carpetas import analizar_carpeta
+from zascarr.core.numero_para_revisar import numero_para_revisar
+from zascarr.core.volumen import volumen_explicito, volumen_para_la_guarda
 from zascarr.models import (
     ASIGNACION_ESTADOS_VIVOS,
     EDITION_KIND_A_FORMAT,
@@ -202,7 +204,8 @@ class ArchivoVinculacion(BaseModel):
     formato: str | None
     numero: str | None
     numero_del_nombre: str | None
-    numero_origen: Literal["nombre", "persona", "ninguno"]
+    #: `recuperado` (BL-INT7b-4): se enseña y se puede marcar a mano, pero nunca se preselecciona.
+    numero_origen: Literal["nombre", "recuperado", "persona", "ninguno"]
     estado: EstadoArchivo
     #: TODOS los impedimentos, por orden de precedencia (el primero es `estado`).
     motivos: list[str]
@@ -251,10 +254,28 @@ class TotalesVinculacion(BaseModel):
     por_estado: dict[str, int]
 
 
+@dataclass(frozen=True)
+class TituloDelGrupo:
+    """BL-INT12 R2: el título que comparten los archivos y lo que hace falta para marcarlos de una vez."""
+    titulo: str
+    #: Falso si los nombres dicen otro título que la serie: la pantalla lo avisa antes de marcar (R7).
+    es_el_de_la_serie: bool
+    archivos: frozenset[str]
+    #: Volumen que declara cada archivo de la página, si declara alguno (el del matcher, BL-MATCH1).
+    volumenes: dict[str, int]
+    volumen_de_la_serie: int | None
+
+    def otro_volumen(self, fid: str) -> bool:
+        return (self.volumen_de_la_serie is not None
+                and self.volumenes.get(fid, self.volumen_de_la_serie) != self.volumen_de_la_serie)
+
+
 class RespuestaVinculacion(BaseModel):
     # Solo para comparar dos lecturas del mismo servicio; no se serializa ni se acepta del cliente.
     _origenes_internos: dict = PrivateAttr(default_factory=dict)
     _ausentes_preparacion: set[str] = PrivateAttr(default_factory=set)
+    # BL-INT12: solo para el asistente; la API no lo devuelve.
+    _titulo_del_grupo: TituloDelGrupo | None = PrivateAttr(default=None)
 
     clave: str
     serie: SerieLocal
@@ -301,6 +322,30 @@ def elegibles_para_marcar_todos(r: RespuestaVinculacion) -> tuple[list[str], int
         else:
             elegidos.append(a.id)
     return elegidos, repetidos
+
+
+def elegibles_por_titulo(r: RespuestaVinculacion) -> list[str]:
+    """BL-INT12 R1-R5: los archivos sin marcar que son del título del grupo, o ninguno si son menos de dos.
+
+    Es una acción explícita de la persona, que ve el título antes de pulsar: por eso la falta de año o volumen no los
+    deja fuera. Cualquier otra señal en contra, sí. No la usa ninguna selección automática.
+    """
+    grupo: TituloDelGrupo | None = getattr(r, "_titulo_del_grupo", None)
+    if grupo is None:
+        return []
+    admitidas = {"titulo_exacto_sin_corroboracion"} | (set() if grupo.es_el_de_la_serie else {"titulo_distinto"})
+    ya = {a.id for a in r.archivos if a.marcado}
+    candidatos = [
+        a for a in r.archivos if a.id in grupo.archivos and a.marcable and not a.marcado
+        and (a.numero_origen == "persona"
+             or (not grupo.otro_volumen(a.id)
+                 and all(c.codigo in admitidas for c in a.conflictos if c.severidad == "conflicto")))]
+    if grupo.volumen_de_la_serie is None and len({grupo.volumenes[a.id] for a in candidatos
+                                                  if a.id in grupo.volumenes}) > 1:
+        return []
+    conjunto = ya | {a.id for a in candidatos}
+    elegidos = [a.id for a in candidatos if not any(otro in conjunto for otro in a.repetido_con)]
+    return elegidos if len(elegidos) > 1 else []
 
 
 # ── Comprobación de los orígenes (solo `stat`) ───────────────────────────────────────────────────
@@ -536,17 +581,22 @@ class VistaPreviaDeVinculacion:
 
         # ── Número y edición de cada archivo: del nombre, salvo lo que la persona haya editado ──
         propuesta: dict[str, tuple[str | None, str | None, str, str, bool, bool]] = {}
+        volumenes: dict[str, int] = {}
         descartados: set[str] = set()        # archivos cuyo número del nombre no cumple la regla (se trata como ausente)
         for a in tratados + fuera:
             p = parse_comic_filename(a.nombre)
-            del_nombre, descartado = self._numero_del_nombre(p.issue_number)
+            leido = numero_para_revisar(a.nombre, p)
+            volumen = volumen_para_la_guarda(Path(*a.carpetas, a.nombre), serie.title, p.volume, p.volumen_es_el_numero)
+            if volumen is not None:
+                volumenes[a.id] = volumen
+            del_nombre, descartado = self._numero_del_nombre(leido.numero)
             if descartado and a.id not in numeros:
                 descartados.add(a.id)
             formato = elegido or EDITION_KIND_A_FORMAT.get(p.edition_kind, IssueFormat.SINGLE_ISSUE).value
             if a.id in numeros:
                 numero, origen = numeros[a.id] or None, "persona"
             else:
-                numero, origen = del_nombre, "nombre" if del_nombre else "ninguno"
+                numero, origen = del_nombre, leido.procedencia if del_nombre else "ninguno"
             propuesta[a.id] = (numero, del_nombre, formato, origen, p.is_pack, p.is_special)
 
         existentes = await self._issues_de_la_serie(serie.id, {n for n, *_ in propuesta.values() if n})
@@ -707,7 +757,23 @@ class VistaPreviaDeVinculacion:
             avisos_de_grupo=avisos, token=token, motivo_sin_token=motivo)
         respuesta._origenes_internos = origenes
         respuesta._ausentes_preparacion = desaparecidos
+        respuesta._titulo_del_grupo = self._titulo_del_grupo(serie, todos, senales, volumenes)
         return respuesta
+
+    @staticmethod
+    def _titulo_del_grupo(serie: Series, todos: list, senales: list[Senal],
+                          volumenes: dict[str, int]) -> TituloDelGrupo | None:
+        """BL-INT12 R2: el de la serie si algún archivo lo lleva; si no, el único que haya en toda la carpeta."""
+        distintos = {i for s in senales if s.codigo == "titulo_distinto" for i in s.archivos}
+        suyos = frozenset(a.id for a in todos if a.id not in distintos)
+        titulo = serie.title
+        if not suyos:
+            patron = RevisionCarpetas._patron(todos)
+            if patron.titulos_distintos != 1:
+                return None
+            titulo = patron.titulo_dominante
+        return TituloDelGrupo(titulo, bool(suyos), suyos or frozenset(a.id for a in todos if a.titulo_norm),
+                              volumenes, volumen_explicito(serie.volume, serie.title))
 
     # ── Piezas ───────────────────────────────────────────────────────────────────────────────────
 
@@ -1004,10 +1070,13 @@ class VistaPreviaDeVinculacion:
             return {"ruta_actual": ruta, "fuera_de_la_biblioteca": True}
 
 
-async def numero_acreditado_de_un_archivo(db: AsyncSession, archivo_id: str | UUID | None) -> bool | None:
-    """BL-ALTA1 (R5): ¿el número de este archivo pendiente está ACREDITADO? Sí si sale del nombre con la misma regla que
-    usa la revisión de vinculación (`_numero_del_nombre`: pasa la validación del número) y el archivo no es un paquete ni
-    una publicación especial. `None` si el archivo ya no existe o ya no está pendiente. Solo lee."""
+async def estado_del_numero_de_un_archivo(
+    db: AsyncSession, archivo_id: str | UUID | None,
+) -> Literal["acreditado", "por_comprobar", "sin_acreditar"] | None:
+    """BL-ALTA1 (R5) y BL-INT7b-4 (E5): qué vale el número de este archivo pendiente. `acreditado` si sale del nombre con la
+    misma regla que usa la revisión de vinculación (`_numero_del_nombre`: pasa la validación del número) y el archivo no es
+    un paquete ni una publicación especial; `por_comprobar` si es un número recuperado: solo lo confirma la persona en la
+    revisión. `None` si el archivo ya no existe o ya no está pendiente. Solo lee."""
     try:
         fid = UUID(str(archivo_id))
     except (ValueError, TypeError):
@@ -1016,5 +1085,16 @@ async def numero_acreditado_de_un_archivo(db: AsyncSession, archivo_id: str | UU
     if archivo is None or archivo.issue_id is not None or archivo.review_dismissed:
         return None
     p = parse_comic_filename(archivo.file_name)
-    numero, _ = VistaPreviaDeVinculacion._numero_del_nombre(p.issue_number)
-    return bool(numero) and not p.is_pack and not p.is_special
+    leido = numero_para_revisar(archivo.file_name, p)
+    numero, _ = VistaPreviaDeVinculacion._numero_del_nombre(leido.numero)
+    if not numero or p.is_pack or p.is_special:
+        return "sin_acreditar"
+    return "por_comprobar" if leido.recuperado else "acreditado"
+
+
+async def numero_acreditado_de_un_archivo(
+    db: AsyncSession, archivo_id: str | UUID | None,
+) -> bool | None:
+    """¿El número de este archivo pendiente está ACREDITADO? `None` si ya no está pendiente."""
+    estado = await estado_del_numero_de_un_archivo(db, archivo_id)
+    return None if estado is None else estado == "acreditado"

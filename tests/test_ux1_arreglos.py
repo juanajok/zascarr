@@ -111,8 +111,9 @@ def test_duplicados_no_habla_del_catalogo():
     plantilla = (PLANTILLAS / "auditoria.html").read_text("utf-8")
     entrada = plantilla[plantilla.index('<p class="subtitle">'):]
     t = visible(entrada[:entrada.index("</p>")])
-    assert t == ("ZascArr mira tu disco y te enseña lo repetido o lo que parece incompleto. "
-                 "Solo mira: no borra, no mueve y no renombra nada.")
+    assert t == ("ZascArr mira qué hay en el disco y te enseña lo repetido o lo que parece incompleto. "
+                 "La revisión no borra, no mueve y no renombra nada; apartar copias sí las mueve a "
+                 "la cuarentena y se confirma aparte.")
 
 
 def test_el_motivo_antiguo_se_muestra_con_el_texto_nuevo():

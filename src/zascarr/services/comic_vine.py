@@ -13,7 +13,11 @@ import structlog
 
 from zascarr.config import get_settings
 from zascarr.utils.cortesia import PoliticaFuente, politica_de
-from zascarr.utils.peticiones import RespuestaNoTransitoria, pedir_con_cortesia
+from zascarr.utils.peticiones import (
+    ErrorDePeticion,
+    RespuestaNoTransitoria,
+    pedir_con_cortesia,
+)
 
 logger = structlog.get_logger()
 
@@ -66,6 +70,8 @@ class CVVolume:
     count_of_issues: int | None = None
     first_issue: dict | None = None
     last_issue: dict | None = None
+    #: Sinopsis tal como la da la API (con HTML); si no hay, el resumen corto (`deck`).
+    description: str | None = None
     raw: dict | None = None
     peticiones: int = 1
 
@@ -111,6 +117,10 @@ CVIssue = CVIssueResult
 #: 401 «Invalid API Key» si la clave no vale). Lo usan el cliente real y la prueba de conexión
 #: de Ajustes: si se separan, el botón da un 403 engañoso con una clave buena.
 USER_AGENT = "ZascArr/0.1"
+#: `status_code` del cuerpo de la API cuando el objeto no existe.
+_CV_NO_ENCONTRADO = 101
+#: Páginas de 100 que se piden como mucho para la lista de números de una serie (BL-NUM1).
+_MAX_PAGINAS_NUMEROS = 20
 
 
 class ComicVineClient:
@@ -188,12 +198,16 @@ class ComicVineClient:
             data = await self._get(
                 f"/volume/4050-{int(volume_id)}/",
                 {"field_list": ("id,name,publisher,start_year,count_of_issues,"
-                                "first_issue,last_issue")},
+                                "first_issue,last_issue,description,deck,image,"
+                                "site_detail_url")},
             )
         except RespuestaNoTransitoria as exc:
             if exc.codigo == 404:
                 return None
             raise
+        # BL-SINOP4: clave no válida o límite llegan con HTTP 200; no es lo mismo que «no existe».
+        if data.get("error") not in (None, "OK") and data.get("status_code") != _CV_NO_ENCONTRADO:
+            raise ErrorDePeticion("Comic Vine ha respondido con un error de su API")
         item = data.get("results")
         if not isinstance(item, dict) or not item:
             return None
@@ -216,6 +230,37 @@ class ComicVineClient:
         if not isinstance(item, dict) or not item:
             return None
         return _parse_issue(item)
+
+    async def get_volume_issue_numbers(self, volume_id: int) -> list[str] | None:
+        """Los números que Comic Vine tiene en una serie, tal cual los escribe (BL-NUM1).
+
+        `None` si no hay lista o no llegó ENTERA (tantas entradas distintas como dice la fuente):
+        con una lista a medias se inventarían o se perderían números.
+        """
+        if not self._api_key:
+            raise RuntimeError("Comic Vine sin clave: no se puede pedir la lista de números.")
+        tamano = 100
+        entradas: dict[object, str] = {}
+        for pagina in range(_MAX_PAGINAS_NUMEROS):
+            data = await self._get("/issues/", {
+                "filter": f"volume:{int(volume_id)}", "field_list": "id,issue_number",
+                "limit": tamano, "offset": pagina * tamano,
+            })
+            # Clave no válida o límite llegan con HTTP 200: no es una serie sin números.
+            if (data.get("error") not in (None, "OK")
+                    and data.get("status_code") != _CV_NO_ENCONTRADO):
+                raise ErrorDePeticion("Comic Vine ha respondido con un error de su API")
+            total = _safe_int(data.get("number_of_total_results")) or 0
+            filas = data.get("results")
+            if (not isinstance(filas, list) or not filas
+                    or total > _MAX_PAGINAS_NUMEROS * tamano):
+                return None
+            for fila in filas:
+                if isinstance(fila, dict) and fila.get("id") is not None:
+                    entradas[fila["id"]] = str(fila.get("issue_number") or "")
+            if (pagina + 1) * tamano >= total:
+                return list(entradas.values()) if len(entradas) == total else None
+        return None
 
     async def issues_by_cover_date(self, desde: str, hasta: str,
                                    limit: int = 100) -> list[dict[str, Any]]:
@@ -319,6 +364,7 @@ def _parse_cv_volume(item: dict) -> CVVolume:
         count_of_issues=_safe_int(item.get("count_of_issues")),
         first_issue=first if isinstance(first, dict) else None,
         last_issue=last if isinstance(last, dict) else None,
+        description=item.get("description") or item.get("deck") or None,
         raw=item,
         peticiones=1,
     )
