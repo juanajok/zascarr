@@ -56,6 +56,7 @@ from zascarr.models import (
 )
 from zascarr.services import tareas
 from zascarr.services.comicinfo import aplicar_a_issue
+from zascarr.services.compartidos import carpeta_transmission_local
 from zascarr.services.etiquetas_comicinfo import aplicar_comicinfo
 from zascarr.services.raices import (
     FotoDeRaices,
@@ -554,7 +555,7 @@ class Importer:
         s = get_settings()
         self._library = s.library_path
         self._scan_dirs = [
-            Path(s.transmission_download_dir),
+            Path(carpeta_transmission_local(s)),
             Path(s.amule_incoming_dir),
             s.downloads_path,
         ]

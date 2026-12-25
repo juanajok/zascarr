@@ -29,6 +29,7 @@ from zascarr.core.formato_contenedor import (
     firma_de_bytes,
     leer_cabecera_zip,
 )
+from zascarr.services.compartidos import carpeta_transmission_local
 from zascarr.utils import lector_rar
 
 logger = structlog.get_logger()
@@ -100,7 +101,7 @@ def _raices_descargas(ajustes=None) -> list[Path]:
     a = ajustes or get_settings()
     raices: list[Path] = []
     for valor in (
-        getattr(a, "transmission_download_dir", None),
+        carpeta_transmission_local(a),
         getattr(a, "amule_incoming_dir", None),
         getattr(a, "downloads_path", None),
     ):

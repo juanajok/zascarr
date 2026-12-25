@@ -19,7 +19,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from enum import StrEnum
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import structlog
 
@@ -148,6 +148,48 @@ def traducir_a_contenedor(ruta: str | Path, settings) -> str | None:
         if raiz is not None and _bajo(real, _real(str(raiz)) or ""):
             return real
     return None
+
+
+def dentro_de(ruta: str, raiz: object) -> PurePosixPath | None:
+    """Lo que queda de `ruta` bajo `raiz`, o `None`. Por carpetas enteras, sin mirar el disco."""
+    if not raiz or not isinstance(raiz, (str, PurePosixPath)):
+        return None
+    try:
+        return PurePosixPath(ruta).relative_to(PurePosixPath(raiz))
+    except ValueError:
+        return None
+
+
+def _resto_en_descargas(carpeta: str, settings) -> tuple[bool, PurePosixPath] | None:
+    """`(es_de_la_pi, resto)` según qué carpeta de descargas la contiene, o `None` si ninguna.
+
+    Si una carpeta contiene a la otra, manda la más concreta: así lo ya traducido no se
+    vuelve a traducir (B2 de SecOps).
+    """
+    host = dentro_de(carpeta, getattr(settings, "host_downloads_dir", ""))
+    contenedor = dentro_de(carpeta, getattr(settings, "downloads_path", None))
+    if host is not None and (contenedor is None or len(host.parts) <= len(contenedor.parts)):
+        return True, host
+    return None if contenedor is None else (False, contenedor)
+
+
+def carpeta_para_transmission(carpeta: str, settings) -> str:
+    """BL-CICLO2: la carpeta con el nombre que tiene en la Pi. Si no es del contenedor, tal cual."""
+    host = getattr(settings, "host_downloads_dir", "")
+    lugar = _resto_en_descargas(carpeta, settings)
+    if lugar is None or lugar[0] or not host or not isinstance(host, str):
+        return carpeta
+    return str(PurePosixPath(host) / lugar[1])
+
+
+def carpeta_transmission_local(settings) -> str:
+    """BL-CICLO2: la misma carpeta vista por ZascArr. Si no se sabe traducir, tal cual."""
+    carpeta = getattr(settings, "transmission_download_dir", None) or ""
+    lugar = _resto_en_descargas(str(carpeta), settings)
+    local = getattr(settings, "downloads_path", None)
+    if lugar is None or not lugar[0] or not local:
+        return carpeta
+    return str(PurePosixPath(local) / lugar[1])
 
 
 def _causa_de_transmission(torrent: dict) -> str:
