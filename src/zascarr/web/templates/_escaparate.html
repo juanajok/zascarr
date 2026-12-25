@@ -6,13 +6,9 @@
   <section class="escaparate-bloque" aria-labelledby="escaparate-continuar">
     <h2 id="escaparate-continuar">Continuar leyendo</h2>
     <ul class="escaparate-lista" tabindex="0" aria-label="Continuar leyendo">
-      {#- Solo la primera fila se pide al abrir; el resto, al acercarse (benchmark-calidad-front, hallazgo 6). -#}
       {% for x in continuar %}
-      <li><a class="escaparate-tarjeta" href="/ui/series/{{ x.series_id }}">
-        {{ ui.portada(x.series_title, x.series_id, "/ui/series/%s/portada" % x.series_id, clase="escaparate-portada", carga="lazy" if loop.index > 6 else none) }}
-        <span class="escaparate-titulo">{{ x.series_title }}</span>
-        <span class="muted">#{{ x.numero }}{% if x.total_paginas %} · {{ x.pagina }} de {{ x.total_paginas }}{% endif %}</span>
-      </a></li>
+      {% set posicion = loop.index %}
+      {% include "_continuar_tarjeta.html" %}
       {% endfor %}
     </ul>
   </section>
@@ -49,9 +45,9 @@
   {% if redescubre %}
   <section class="escaparate-bloque" id="redescubre" aria-labelledby="escaparate-redescubre">
     <h2 id="escaparate-redescubre">Redescubre tu estantería</h2>
+    <p class="muted">Cambian cada día, según lo que has leído en ZascArr.</p>
     <div id="sugerencias">
       {% set sugerencias = redescubre %}
-      {% set offset_siguiente = offset_sugerencias + 4 %}
       {% include "_sugerencias_escaparate.html" %}
     </div>
   </section>
@@ -90,6 +86,4 @@
   {% endif %}
 </section>
 
-{#- Plantillas para el JS de flechas (clase y SVG del sistema). -#}
-<template id="tpl-escaparate-nav"><div class="escaparate-nav"></div></template>
-<template id="tpl-escaparate-flecha">{{ "chevron_down"|icono }}</template>
+{% include "_flechas_carrusel.html" %}

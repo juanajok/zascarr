@@ -1178,15 +1178,17 @@ class TestMedicionD8ContraElBancoReal:
     sobre-captura del parser, y el filtro tiene que rechazarlos. Así los números
     del docstring no se quedan viejos."""
 
-    @staticmethod
-    def _banco():
-        import csv
-        from pathlib import Path
-        ruta = (Path(__file__).resolve().parents[1]
-                / "scripts" / "medicion" / "muestra81_etiquetada.csv")
-        assert ruta.exists(), "el banco real de medición tiene que estar en el repo"
-        with ruta.open(encoding="utf-8") as f:
-            return list(csv.DictReader(f))
+    #: (serie_real, parser_serie): banco **sintético** (el repo es público; las rutas medidas no se versionan).
+    #: Reproduce los dos mecanismos vistos: coletilla pegada al título y autor delante de la obra.
+    _SOBRE_CAPTURA = [("Zarpa", "Zarpa La Historia completa"), ("Nebulon", "Ana Ruiz's Nebulon"),
+                      ("Faro", "Faro Edicion definitiva")]
+    _IGUALES = ["Brumas", "El Pozo", "La Torre Verde", "Marea Alta", "Pico de Hierro", "Ronda", "Salitre",
+                "Umbral", "Vega Roja", "El Último Tren", "Cuervos", "Los Nadies"]
+
+    @classmethod
+    def _banco(cls):
+        filas = [{"serie_real": real, "parser_serie": leido} for real, leido in cls._SOBRE_CAPTURA]
+        return filas + [{"serie_real": t, "parser_serie": t} for t in cls._IGUALES]
 
     def test_la_sobre_captura_del_parser_se_rechaza(self):
         """El rechazo tiene que ser POR TÍTULO. Si el parser leyera otro número
@@ -1211,12 +1213,12 @@ class TestMedicionD8ContraElBancoReal:
                 f"«{parseado}» no debería valer para «{real}» (mismo número, distinto título)"
         # Suelo alto a propósito: si el parser cambia y solo un caso sigue
         # cumpliendo la precondición, la prueba pasaría casi vacía sin que nadie
-        # se enterara. Se exigen los tres que cumplen hoy y, por nombre, los dos
+        # se enterara. Se exigen los tres y, por nombre, los dos mecanismos
         # de sobre-captura que justifican la decisión en el docstring.
         assert len(comprobados) >= 3, \
             f"solo {len(comprobados)} caso(s) demuestran el rechazo por título: {comprobados}"
-        assert any("taxus" in c.lower() for c in comprobados), comprobados
-        assert any("dreadstar" in c.lower() for c in comprobados), comprobados
+        assert any("zarpa" in c.lower() for c in comprobados), comprobados
+        assert any("nebulon" in c.lower() for c in comprobados), comprobados
 
     def test_la_igualdad_es_la_mayoria_del_banco(self):
         """La medición que justifica elegir igualdad: si esto baja mucho, la

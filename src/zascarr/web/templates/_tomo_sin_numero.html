@@ -1,0 +1,35 @@
+{#- BL-UX2: el nombre del archivo no trae número. `opciones` dice cuáles caben en esta serie; ninguna llega abierta. -#}
+<div class="alta-entrega sin-numero">
+  {% if opciones.obra or opciones.suelto %}
+  <p>El nombre de este archivo no trae número. ¿Qué es?</p>
+  {% for que, visible, rotulo in [("obra", opciones.obra, "Es la obra entera (un solo tomo)"),
+                                  ("suelto", opciones.suelto, "Es un especial o un tomo suelto de la serie")] %}
+  {% if visible %}
+  <details class="sin-numero-opcion">
+    <summary>{{ rotulo }}</summary>
+    <form method="post" action="/ui/pendientes/carpetas/asistente/sin-numero"
+          hx-post="/ui/pendientes/carpetas/asistente/sin-numero" hx-target="closest .sin-numero-destino"
+          hx-swap="outerHTML" hx-disable="find button">
+      <input type="hidden" name="clave" value="{{ clave }}">
+      <input type="hidden" name="archivo" value="{{ archivo }}">
+      <input type="hidden" name="series_id" value="{{ series_id }}">
+      <input type="hidden" name="que" value="{{ que }}">
+      <label>Título
+        <input type="text" name="titulo" required maxlength="500" value="{{ opciones.titulo }}">
+      </label>
+      <label>Formato
+        <select name="formato">
+          {% for valor, etiqueta in opciones.formatos[que] %}<option value="{{ valor }}">{{ etiqueta }}</option>{% endfor %}
+        </select>
+      </label>
+      <p class="efecto-asignacion">El archivo se vincula sin moverlo ni renombrarlo.{% if que == "obra" %} La serie queda como tomo único (completa).{% endif %}</p>
+      <button type="submit">Vincular</button>
+    </form>
+  </details>
+  {% endif %}
+  {% endfor %}
+  {% else %}
+  <p>Esta serie ya tiene su tomo vinculado.</p>
+  {% endif %}
+  <p><a class="btn ghost sm" href="/ui/pendientes">Volver a «Por revisar»</a></p>
+</div>

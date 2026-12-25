@@ -553,6 +553,41 @@ def test_la_fila_descargando_ofrece_ya_lo_tengo():
     assert "/marcar-conseguido" in r.text
 
 
+def test_quitar_confirma_segun_el_estado_del_deseo():
+    """U25: la confirmación no puede ser la misma para un deseo parado y para una descarga viva."""
+    series_parada = Series(id=uuid4(), title="Sandman", tradition=ComicTradition.AMERICAN)
+    parada = make_wishlist_item(series_parada, status=WishlistStatus.WANTED)
+    parada.series = series_parada
+    parada.issue = None
+    series_viva = Series(id=uuid4(), title="Flash", tradition=ComicTradition.AMERICAN)
+    viva = make_wishlist_item(series_viva, status=WishlistStatus.DOWNLOADING)
+    viva.series = series_viva
+    viva.issue = None
+    sesion = FakeSession(exec_queue=[FakeExecResult([parada, viva]), FakeExecResult([])])
+    with use_fake_session(sesion) as client:
+        r = client.get("/ui/wishlist")
+    assert r.status_code == 200
+    assert "¿Quitar «Sandman» de Deseados? No se descarga ni se borra nada." in r.text
+    assert "¿Quitar «Flash» de Deseados? No se cancela la descarga ni se borra el archivo; si llega, se importará." in r.text
+
+
+def test_el_panel_de_progreso_no_contradice_la_etiqueta_de_la_fila(monkeypatch):
+    """U25: el mismo deseo no se ve como «En cola» y «Descargando» a la vez."""
+    series = Series(id=uuid4(), title="Sandman", tradition=ComicTradition.AMERICAN)
+    item = make_wishlist_item(series, status=WishlistStatus.DOWNLOADING)
+    item.series = series
+    item.issue = None
+    item.download_backend = ""
+    item.download_ref = None
+    ajustes = get_settings().model_copy(update={"transmission_enabled": False})
+    monkeypatch.setattr("zascarr.web.wishlist.get_settings", lambda: ajustes)
+    sesion = FakeSession(exec_queue=[FakeExecResult([item])])
+    with use_fake_session(sesion) as client:
+        r = client.get("/ui/wishlist/progreso")
+    assert "Descargando…" in r.text
+    assert "En cola de descarga" not in r.text
+
+
 def test_la_pagina_explica_sin_ruido_y_resume_la_lista():
     """Pasada UI/UX 2026-11-16: introducción corta, «cómo funciona» plegado,
     indicador del buscador y resumen de la lista."""
@@ -754,6 +789,22 @@ class TestUatp04Referencias:
 
     def _index(self, *items):
         return FakeSession(exec_queue=[FakeExecResult(list(items)), _accepted()])
+
+    def test_indice_distingue_numeros_guardados_en_el_deseo(self):
+        serie = Series(id=uuid4(), title="Green Lantern", tradition=ComicTradition.AMERICAN)
+        items = []
+        for numero in (0, 26, 27):
+            item = make_wishlist_item(serie)
+            item.series = serie
+            item.issue = None
+            item.numero = numero
+            items.append(item)
+        with use_fake_session(self._index(*items)) as client:
+            respuesta = client.get("/ui/wishlist")
+        for numero in (0, 26, 27):
+            referencia = f"Green Lantern #{numero}"
+            assert f'aria-label="Seleccionar {referencia}"' in respuesta.text
+            assert f'aria-label="Quitar {referencia} de Deseados"' in respuesta.text
 
     def test_row_usa_reference_name_con_fallback_title(self):
         from zascarr.web.wishlist import _row

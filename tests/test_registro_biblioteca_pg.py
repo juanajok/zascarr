@@ -348,7 +348,7 @@ class TestFalloDespuesDeConfirmarUnLote:
             r = await c.get("/ui/auditoria/registro")
         assert "El registro ha quedado incompleto" in r.text and "Continuar el registro" in r.text
         assert "Biblioteca registrada" not in r.text
-        assert "<strong>1</strong> añadidos al catálogo" in r.text            # el 1.º lote, no los 3 intentos
+        assert "<strong>1</strong> añadidos a la biblioteca" in r.text            # el 1.º lote, no los 3 intentos
         assert "<strong>3</strong> añadidos" not in r.text
         assert "<strong>2</strong> del último grupo no llegaron a guardarse" in r.text
         assert "secreta" not in r.text and "10.0.0.5" not in r.text
@@ -373,7 +373,7 @@ class TestFalloDespuesDeConfirmarUnLote:
                                      headers={"Origin": "http://localhost"}) as c:
             r = await c.get("/ui/auditoria/registro")
         assert "no se ha podido comprobar si" in r.text and "llegaron a guardarse" in r.text
-        assert "<strong>1</strong> añadidos al catálogo" in r.text
+        assert "<strong>1</strong> añadidos a la biblioteca" in r.text
         assert "Biblioteca registrada" not in r.text
 
     async def test_el_contraste_no_depende_de_la_sesion_que_acaba_de_fallar(self, mundo, monkeypatch):
@@ -761,7 +761,7 @@ class TestPantalla:
             await asyncio.wait_for(registro_biblioteca._tarea, 60)
             r2 = await c.get("/ui/auditoria/registro")
         assert "<strong>8</strong> de <strong>8</strong> tebeos nuevos mirados" in r2.text
-        assert "<strong>7</strong> añadidos al catálogo" in r2.text        # añadidos ≠ mirados (hay 1 repetido)
+        assert "<strong>7</strong> añadidos a la biblioteca" in r2.text        # añadidos ≠ mirados (hay 1 repetido)
         assert "<strong>1</strong> repetido (" in r2.text                # singular (revisión UX 2026-11-12)
         # Aquí no hay ninguno «con serie sugerida» y desde la revisión UX de 2026-11-12 un cero no se nombra. Cuando
         # los hay, el texto sigue diciendo que NO están clasificados ni en «Por revisar» (lo fija
@@ -789,7 +789,7 @@ class TestPantalla:
         assert "El registro ha quedado incompleto" in r.text and "Continuar el registro" in r.text
         assert "Biblioteca registrada" not in r.text
         assert "<strong>8</strong> de <strong>8</strong> tebeos nuevos mirados" in r.text   # miró todo…
-        assert "<strong>6</strong> añadidos al catálogo" in r.text                          # …pero no añadió todo
+        assert "<strong>6</strong> añadidos a la biblioteca" in r.text                          # …pero no añadió todo
         assert "<strong>1</strong> con error: no se han añadido" in r.text
         assert "Obra rara 04.cbz" in r.text                       # dice cuál
 

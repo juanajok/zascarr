@@ -15,7 +15,7 @@ def test_el_entrypoint_fija_umask_002_antes_de_ceder_el_proceso():
     lineas = [ln.strip() for ln in ENTRYPOINT.read_text(encoding="utf-8").splitlines()]
     assert "umask 002" in lineas
     assert lineas.index("umask 002") < next(
-        i for i, ln in enumerate(lineas) if ln.startswith("exec runuser"))
+        i for i, ln in enumerate(lineas) if ln.startswith("exec "))
 
 
 def test_copiar_y_publicar_en_raiz_dejan_escritura_de_grupo_con_cualquier_umask(tmp_path):

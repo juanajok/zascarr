@@ -57,3 +57,42 @@ binding del socket.
 `OPS4_AUTORIZACION_KEY_FILE` y `OPS4_SOCKET_FILE`/`OPS4_ESTADO_FILE`. No activa
 nada por sí mismo: sin clave, socket y unidades la ruta responde 404 o
 `no_disponible`; el socket solo lo arranca root con el instalador.
+
+## Adenda (2026-12-05): clave legible por el grupo compartido `media`
+
+**Hecho.** En la Pi, el instalador asigna `actualizar.key` (`0440`) y el socket
+de OPS4 al grupo del `PGID` del `.env`, que es `media` (gid 1001). El mismo
+grupo tiene `ops.key` de OPS1. Se comprobó en solo lectura el 2026-12-05:
+
+- miembros de `media`: `pi`, `debian-transmission`, `calibre`, `plex`, `amule`, `kavita`;
+- procesos que corren con el grupo `media`: Sonarr, Radarr, Lidarr, Readarr,
+  Whisparr, Prowlarr, minidlna y tres procesos `python`.
+
+Con el socket activo, cualquiera de esos servicios, incluidos los expuestos a
+P2P, puede firmar una petición válida y lanzar `update.sh --rama main` como
+root sin la contraseña de ZascArr. Esto amplía el riesgo residual descrito
+arriba («cualquier proceso del grupo con acceso a la clave») a servicios ajenos
+a ZascArr, y deja de limitarse a la función deshabilitada. En OPS1 el auxiliar
+comprueba la contraseña en el host, así que con `ops.key` sola el alcance es
+lanzar copias.
+
+**Decisión del PO.** «Acepto el riesgo» (2026-12-05), tras el dictamen de SecOps
+que lo calificó de bloqueante (media-alta) y recomendó un grupo dedicado. Se
+habilita OPS4 en la Pi con la clave en `media`.
+
+**Lo que acota el daño:** la acción es fija (`main`), así que la clave no
+permite elegir código. `update.sh` hace una copia verificada antes de migrar.
+Hay consumo único, cerrojo de operaciones y estado durable. `--activar` no es
+persistente: tras un reinicio el socket no vuelve.
+
+**Vigilancia (condición de SecOps C-4).** Con el socket activo, revisar `/estado`
+y `journalctl -u 'zascarr-actualizar*'` de vez en cuando. Un intento que el PO
+no lanzó es un incidente: apagar la bandera (`env_escribir … false`), parar el
+socket y rotar `actualizar.key` y `ops.key`.
+
+**Mitigación recomendada, pendiente.** Un grupo dedicado sin miembros, por
+ejemplo `zascarr-ops`, para las dos claves y los dos sockets
+(`SocketGroup=`), que el contenedor reciba como grupo suplementario
+(`group_add`) conservando `PGID=media` para la biblioteca. Al desplegarlo se
+rotan ambas claves. Es una historia aparte, con especificación, pruebas y
+pasada de SecOps.

@@ -13,6 +13,7 @@ pantallas):
 - adopción → `LibraryAdopter.estado` (marcador explícito de B11, no inferido de que haya filas)
 - informe de duplicados → último `ImportRun` con `details.kind == "audit"`
 - aviso legal → `services/legal.is_acknowledged`
+- aviso de sinopsis (BL-UX23) → `services/cobertura.py`, con la misma cuenta que Estado
 - fuente de búsqueda → `orchestrator.hay_fuente_de_busqueda` (la misma definición que usa D9)
 
 Solo lee.
@@ -22,7 +23,9 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
+import structlog
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -30,11 +33,9 @@ from zascarr.config import get_settings
 from zascarr.models import (
     File,
     ImportRun,
-    Issue,
-    ReadingProgress,
-    ReadingStatus,
-    Series,
 )
+from zascarr.services import actividad, cobertura
+from zascarr.services.lector import anotar_destinos
 from zascarr.services.legal import is_acknowledged
 from zascarr.services.library_adopter import LibraryAdopter
 from zascarr.services.orchestrator import hay_fuente_de_busqueda
@@ -50,6 +51,11 @@ from zascarr.services.resumen import ResumenBiblioteca, resumen_biblioteca
 from zascarr.services.review import ReviewService
 from zascarr.services.salud_resumen import registro_ausente
 from zascarr.services.wishlist import WishlistService
+
+if TYPE_CHECKING:
+    from zascarr.services.lector import DestinoDeNumero
+
+logger = structlog.get_logger()
 
 
 @dataclass(frozen=True)
@@ -101,6 +107,9 @@ class ContinuarLeyendo:
     issue_title: str | None
     current_page: int = 0
     page_count: int | None = None
+    #: BL-UX4: adónde lleva «Continuar leyendo» (`services.lector.anotar_destinos`); `None` si no
+    #: se pudo calcular, y entonces la plantilla enlaza como antes.
+    destino: DestinoDeNumero | None = None
 
 
 @dataclass(frozen=True)
@@ -117,6 +126,10 @@ class VistaInicio:
     #: Si la mirada es vieja, el Inicio ofrece repetirla junto a la fecha.
     informe_antiguo: bool = False
     continuar: ContinuarLeyendo | None = None
+    #: BL-UX20: con dos o más lecturas, todas ellas (y `continuar` queda en `None`).
+    continuar_fila: tuple[actividad.ContinuarLeyendo, ...] = ()
+    #: BL-UX23: qué fuente daría sinopsis; `None` si no hace falta o no hay nada que ofrecer.
+    metadatos: cobertura.PasoMetadatos | None = None
 
 
 async def ultimo_informe(db: AsyncSession) -> InformeDisco | None:
@@ -127,11 +140,12 @@ async def ultimo_informe(db: AsyncSession) -> InformeDisco | None:
             ImportRun.files_scanned,
             ImportRun.details["files_hashed"].astext,
         )
-        .where(ImportRun.details["kind"].astext == "audit")
+        .where(ImportRun.details["kind"].astext == "audit", ImportRun.files_scanned > 0)
         .order_by(ImportRun.started_at.desc())
         .limit(1)
     )).first()
-    if fila is None:
+    # BL-UX15: una revisión de 0 archivos (disco sin montar) no es un informe, esté o no guardada.
+    if fila is None or not fila[1]:
         return None
     fecha, leidos, comparados = fila
     return InformeDisco(
@@ -168,25 +182,17 @@ async def copias_descartadas(db: AsyncSession) -> int:
     return (fila[0] or 0) if fila else 0
 
 
-async def continuar_leyendo(db: AsyncSession) -> ContinuarLeyendo | None:
-    """Una sola consulta: el número en «Leyendo» más reciente, con serie y número."""
-    fila = (await db.execute(
-        select(ReadingProgress, Issue, Series)
-        .join(Issue, Issue.id == ReadingProgress.issue_id)
-        .join(Series, Series.id == Issue.series_id)
-        .where(ReadingProgress.status == ReadingStatus.READING)
-        .order_by(ReadingProgress.started_at.desc().nullslast(),
-                  ReadingProgress.id.desc())
-        .limit(1)
-    )).first()
-    if fila is None:
-        return None
-    progreso, issue, serie = fila
+def _tarjeta_unica(t: actividad.ContinuarLeyendo) -> ContinuarLeyendo:
     return ContinuarLeyendo(
-        series_id=str(serie.id), series_title=serie.title,
-        issue_id=str(issue.id), issue_number=issue.issue_number or "Sin número",
-        issue_title=issue.title, current_page=int(progreso.current_page or 0),
-        page_count=issue.page_count)
+        series_id=t.series_id, series_title=t.series_title, issue_id=t.issue_id,
+        issue_number=t.numero or "Sin número", issue_title=t.titulo,
+        current_page=t.pagina, page_count=t.total_paginas)
+
+
+async def continuar_leyendo(db: AsyncSession) -> ContinuarLeyendo | None:
+    """La primera tarjeta de «Continuar leyendo» del Escaparate (BL-UX9, D2): misma lista."""
+    tarjetas = await actividad.continuar_leyendo(db)
+    return _tarjeta_unica(tarjetas[0]) if tarjetas else None
 
 
 async def _copias_registradas() -> bool:
@@ -199,6 +205,15 @@ async def _copias_registradas() -> bool:
     return not await asyncio.to_thread(registro_ausente, ruta)
 
 
+async def _aviso_metadatos(db: AsyncSession) -> cobertura.PasoMetadatos | None:
+    """Un aviso opcional: si no se puede calcular, el Inicio se pinta sin él."""
+    try:
+        return await cobertura.aviso_metadatos(db, get_settings())
+    except Exception as exc:  # noqa: BLE001 — un aviso no puede romper el Inicio
+        logger.warning("inicio.metadatos_no_leido", error=type(exc).__name__)
+        return None
+
+
 async def cargar_inicio(db: AsyncSession) -> VistaInicio:
     resumen = await resumen_biblioteca(db)
     desglose = await desglose_registrados(db)
@@ -208,7 +223,16 @@ async def cargar_inicio(db: AsyncSession) -> VistaInicio:
     informe = await ultimo_informe(db)
     copias = await copias_descartadas(db)
     legal = await is_acknowledged(db)
-    continuar = await continuar_leyendo(db)
+    # BL-UX20: una lectura se pinta como tarjeta grande; dos o más, en fila.
+    lecturas = await actividad.continuar_leyendo(db)
+    varias = len(lecturas) > 1
+    continuar = _tarjeta_unica(lecturas[0]) if len(lecturas) == 1 else None
+    # BL-UX4: si falla, las tarjetas enlazan como antes.
+    anotadas = await anotar_destinos(db, lecturas if varias else [continuar] if continuar else [])
+    continuar_fila = tuple(anotadas) if varias else ()
+    if continuar is not None:
+        [continuar] = anotadas
+    metadatos = await _aviso_metadatos(db)      # BL-UX23: la última consulta del Inicio
     pasos = calcular_primeros_pasos(EstadoInicio(
         adopcion=adopcion,
         archivos_registrados=desglose.total,
@@ -225,4 +249,5 @@ async def cargar_inicio(db: AsyncSession) -> VistaInicio:
                        registrados=desglose, copias_descartadas=copias,
                        informe_hace=hace_cuanto(informe.fecha, ahora) if informe else None,
                        informe_antiguo=bool(informe and informe_antiguo(informe.fecha, ahora)),
-                       continuar=continuar)
+                       continuar=continuar, continuar_fila=continuar_fila,
+                       metadatos=metadatos)

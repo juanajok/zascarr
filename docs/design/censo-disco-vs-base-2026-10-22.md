@@ -1,6 +1,6 @@
 # Censo del disco frente a la base (Pi, 2026-10-22) — ficha del spike #297
 
-> **Estado: medición completa; decisiones PROPUESTAS, nada ejecutado.** Solo lectura: no se registró, renombró, movió, borró ni apartó ningún fichero. Herramienta: `scripts/medicion/censo_disco_vs_base.py` (más `stat`, `file`, `sha256sum` y `awk` en la Pi). Entorno: la Pi del PO, ZascArr `245402e`, biblioteca `/media/WDElements/Tebeos`, datos del 2026-10-22. **NOT RUN:** abrir los contenedores para confirmar que contienen imágenes de tebeo; el contenido de los 14 ficheros desaparecidos.
+> **Estado: medición completa; decisiones PROPUESTAS, nada ejecutado.** Solo lectura: no se registró, renombró, movió, borró ni apartó ningún fichero. Herramienta: `scripts/medicion/censo_disco_vs_base.py` (más `stat`, `file`, `sha256sum` y `awk` en la Pi). Entorno: la Pi del PO, ZascArr `245402e`, biblioteca `/media/disco/Tebeos`, datos del 2026-10-22. **NOT RUN:** abrir los contenedores para confirmar que contienen imágenes de tebeo; el contenido de los 14 ficheros desaparecidos.
 
 ## Pregunta
 El inventario del disco da **1577** ficheros y la base tiene **1339** archivos. ¿Faltan tebeos en ZascArr? ¿Por qué hay ficheros del disco sin fila?
@@ -22,7 +22,7 @@ Los 252 se reparten así, **por contenido (SHA-256)**:
 | Grupo | Ficheros | Qué son |
 |---|---|---|
 | Tebeos `.cbr`/`.cbz` sin registrar | 217 | **Copias exactas** de un archivo registrado (217/217 con la misma huella; 0 con contenido nuevo) |
-| Sin extensión | 12 | **5 copias** (Carlos Gimenez: Barrio, Dani Futuro, Delta 99, España Una-Grande-Libre, Paracuellos) y **7 contenido nuevo** (Batman DK2, Beto Hernandez, Hard Boiled, Jaime Hernandez, Neil Gaiman, Paul Pope, Tillie Walden). `file` los identifica como contenedores comprimidos: 9 RAR, 2 ZIP y 1 7-zip (20–250 MB cada uno) |
+| Sin extensión | 12 | **5 copias** (Carlos Gimenez: Barrio, Dani Futuro, Delta 99, España Una-Grande-Libre, Paracuellos) y **7 contenido nuevo** (Batman DK2, Beto Hernandez, Hard Boiled, Jaime Hernandez, Neil Gaiman, Paul Pope, Ana Ruiz). `file` los identifica como contenedores comprimidos: 9 RAR, 2 ZIP y 1 7-zip (20–250 MB cada uno) |
 | `.rar` | 21 | **Contenido nuevo:** 21 volúmenes de *One Piece* (Manga/One Piece, vols. 76–96; el 76 se llama `….cbz.rar`) |
 | `.tar` | 1 | **Contenido nuevo:** *Paracuellos (Glenat)(1999-2022)* completo |
 | Descarga a medias (`.part`) | 1 | No se hashea: es un fichero incompleto |

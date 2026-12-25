@@ -64,3 +64,5 @@ testpaths = ["tests"]
 
 [project.scripts]
 zascarr-originales = "zascarr.cli.originales:main"
+zascarr-reclasificar = "zascarr.cli.reclasificar:main"
+zascarr-interpretar = "zascarr.cli.interpretar:main"

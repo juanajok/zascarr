@@ -100,6 +100,14 @@ def test_la_pagina_tiene_barra_de_lote_y_resultado():
     assert "htmx.trigger('#form-lote', 'htmx:abort')" in r.text
 
 
+def test_el_tope_del_servidor_se_publica_en_el_formulario(monkeypatch):
+    monkeypatch.setattr("zascarr.web.wishlist.MAX_LOTE", 5)
+    sesion = FakeSession(exec_queue=[FakeExecResult([_item()]), _accepted()])
+    with use_fake_session(sesion) as client:
+        r = client.get("/ui/wishlist")
+    assert r.status_code == 200 and 'data-max-lote="5"' in r.text
+
+
 def test_el_boton_buscar_ahora_se_puede_cancelar():
     item = _item()
     with use_fake_session(FakeSession(exec_queue=[FakeExecResult([item]), _accepted()])) as client:

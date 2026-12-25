@@ -56,6 +56,10 @@
   <p class="muted" role="status">Esta lista está vacía. Añade números desde la ficha de cada número.</p>
   {% endif %}
 </section>
+<p class="acciones-fila">
+  <a class="btn ghost sm" href="/ui/listas?destino={{ lista.id }}#importar">Añadir desde un fichero CBL</a>
+  <a class="btn ghost sm" href="/ui/listas/{{ lista.id }}/exportar.cbl" download>Exportar a CBL</a>
+</p>
 <form method="post" action="/ui/listas/{{ lista.id }}/borrar" class="lista-borrar">
   <button type="submit" class="btn ghost sm">Borrar lista</button>
 </form>

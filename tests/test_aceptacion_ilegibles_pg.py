@@ -886,4 +886,4 @@ class TestAvisoPermanenteEIntegridad:
 
         assert respuesta.status_code == 200
         assert "sin leer" in respuesta.text and "Biblioteca registrada con 1" in respuesta.text
-        assert "Archivos encontrados sin registrar" in respuesta.text
+        assert "Archivos nuevos encontrados" in respuesta.text

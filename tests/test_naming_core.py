@@ -1093,9 +1093,9 @@ class TestRealWorldFilenames:
         # ("Astérix 01"), así que ninguna serie igualaba jamás.
         ("Astérix (DI) 01 - Astérix el galo [Raven Co.][CRG].cbr", "Astérix", "1"),
         ("AIDP 05 - La Llama Negra [SC][por R.I.P.][CRG].cbr", "AIDP", "5"),
-        ("Gideon Falls 01 - El Granero Negro [SC][por jbabylon5][CRG].cbr", "Gideon Falls", "1"),
+        ("Gideon Falls 01 - El Granero Negro [SC][por usuario3][CRG].cbr", "Gideon Falls", "1"),
         ("Fatale 04 - Reza Para que Llueva [por Aluci][CRG].cbr", "Fatale", "4"),
-        ("Parker 04 - Matadero [SC][por Jbabylon5][CRG].cbr", "Parker", "4"),
+        ("Parker 04 - Matadero [SC][por usuario3][CRG].cbr", "Parker", "4"),
     ])
     def test_numero_antes_del_subtitulo_no_se_queda_pegado_al_titulo(
         self, filename, expected_series, expected_num
@@ -1121,7 +1121,7 @@ class TestRealWorldFilenames:
 
     @pytest.mark.parametrize("filename,expected_series,expected_num", [
         # El «no» final del título NO es un marcador «nº»: truncaba la serie en «Infer» y «La Cosa del Panta».
-        ("Inferno 01 [SC][por Auror y Tildoras][CRG].cbr", "Inferno", "1"),
+        ("Inferno 01 [SC][por Auror y Rotuladores][CRG].cbr", "Inferno", "1"),
         ("La Cosa del Pantano 06 [por The RockJR][CRG].cbr", "La Cosa del Pantano", "6"),
         ("Vino 12.cbz", "Vino", "12"),
         # …y los marcadores de verdad, tras un espacio, un signo o el principio, siguen funcionando.
@@ -1234,7 +1234,7 @@ class TestRealWorldFilenames:
 
         result = parse_comic_filename(
             "El.departamento.de.la.verdad.3.-.James.Tynion.IV.&.Martin.Simmonds."
-            "[jbabylon5][CRG].cbr"
+            "[usuario3][CRG].cbr"
         )
         assert result.series == "El departamento de la verdad"
         assert result.issue_number == "3"
@@ -1247,7 +1247,7 @@ class TestRealWorldFilenames:
         from zascarr.utils.naming import parse_comic_filename
 
         result = parse_comic_filename(
-            "La.Mazmorra..Integral.6.-.Sfar.&.Trondheim.&.Larcenet.[jbabylon5][CRG].cbr"
+            "La.Mazmorra..Integral.6.-.Sfar.&.Trondheim.&.Larcenet.[usuario3][CRG].cbr"
         )
         assert result.series == "La Mazmorra Integral"
         assert result.issue_number == "6"
@@ -1294,7 +1294,7 @@ class TestRealWorldFilenames:
         assert result.issue_number == "4"
 
     @pytest.mark.parametrize("filename,expected_series,expected_num", [
-        ("100 Balas - Integral (Ed.Planeta) 02 [por capdiajo y ntellez][CRG].cbz", "100 Balas", "2"),
+        ("100 Balas - Integral (Ed.Planeta) 02 [por usuario1 y ntellez][CRG].cbz", "100 Balas", "2"),
         ("52 (Integral) 01 [SC][por Elessarsquall y Funkspider][CRGfunding-CRG].cbr", "52", "1"),
     ])
     def test_serie_que_empieza_por_cifra(self, filename, expected_series, expected_num):
@@ -1307,21 +1307,21 @@ class TestRealWorldFilenames:
         assert result.issue_number == expected_num
 
     def test_etiqueta_de_linea_editorial_no_es_el_titulo(self):
-        """"EVENTOS - La Era de Ultrón": igual que "Marvel Gold - X", lo
+        """"EVENTOS - La Era de Zarpa": igual que "Marvel Gold - X", lo
         de delante del guion es la colección, no la obra."""
         from zascarr.utils.naming import parse_comic_filename
 
-        assert parse_comic_filename("EVENTOS - La Era de Ultrón(1).cbr").series == "La Era de Ultrón"
+        assert parse_comic_filename("EVENTOS - La Era de Zarpa(1).cbr").series == "La Era de Zarpa"
 
     def test_credito_entre_parentesis_tambien_es_credito(self):
-        """"Daytripper (por Aruso) CRG 8º Aniversario": el crédito iba
+        """"Mediodia (por Aruso) CRG 8º Aniversario": el crédito iba
         entre paréntesis, así que no se reconocía y el título arrastraba
         la firma del grupo entera."""
         from zascarr.utils.naming import parse_comic_filename
 
         assert parse_comic_filename(
-            "Daytripper (por Aruso) CRG 8º Aniversario.cbr"
-        ).series == "Daytripper"
+            "Mediodia (por Aruso) CRG 8º Aniversario.cbr"
+        ).series == "Mediodia"
 
     def test_guardar_serie_completa_antes_del_subtitulo(self):
         from zascarr.utils.naming import parse_comic_filename
@@ -1370,13 +1370,13 @@ class TestRealWorldFilenames:
     @pytest.mark.parametrize("filename,serie,numero", [
         ("13. Nightwing #73.cbr", "Nightwing", "73"),
         ("14  JLD #11.cbr", "JLD", "11"),
-        ("73 Dreadstar (First Comics) 61 USA.cbz", "Dreadstar", "61"),
+        ("73 Brumalia (First Comics) 61 USA.cbz", "Brumalia", "61"),
         ("22.1 Catwoman Vol 02 Year One (1995).cbr", "Catwoman Year One", "22.1"),
     ])
     def test_prefijo_numerico_de_orden_no_es_la_serie_ni_el_numero(
         self, filename, serie, numero
     ):
-        """`13. Nightwing #73` y `73 Dreadstar ... 61`: el prefijo numérico
+        """`13. Nightwing #73` y `73 Brumalia ... 61`: el prefijo numérico
         es orden de lectura, no parte de la serie."""
         from zascarr.utils.naming import parse_comic_filename
 
@@ -1598,7 +1598,7 @@ class TestRealWorldFilenames:
         assert result.series == "Batman"
         assert result.issue_number == "400"
         # La efeméride sin marcador de grapa sigue sin ser número.
-        sin_marcador = parse_comic_filename("Iberia Inc. - Integral 20 aniversario.cbr")
+        sin_marcador = parse_comic_filename("Meseta Corp. - Integral 20 aniversario.cbr")
         assert sin_marcador.issue_number == ""
 
     def test_edicion_de_aniversario_no_es_el_numero(self):
@@ -1611,9 +1611,9 @@ class TestRealWorldFilenames:
         from zascarr.utils.naming import parse_comic_filename
 
         result = parse_comic_filename(
-            "Iberia Inc. - Integral 20 aniversario (Dolmen) [por capdiajo & redvirux] [CRG].cbr"
+            "Meseta Corp. - Integral 20 aniversario (Dolmen) [por usuario1 & usuario2] [CRG].cbr"
         )
-        assert result.series == "Iberia Inc"
+        assert result.series == "Meseta Corp"
         assert result.issue_number == ""
         assert result.edition_kind is None
 
@@ -1637,8 +1637,8 @@ class TestRealWorldFilenames:
         # El sufijo "(1)" que deja el navegador al descargar dos veces —
         # en la biblioteca real hay ~20 pares así. No debe convertirse en
         # el número 1 del tebeo.
-        "Estudio en Esmeralda [traducido por Gb, Letho y Vander][Infinity Cómics](1).cb7",
-        "Arrowsmith (ECC) [Tildoras, CRG](1).cbr",
+        "Estudio en Cobalto [traducido por Gb, Letho y Vander][Infinity Cómics](1).cb7",
+        "Ferrowing (ECC) [Rotuladores, CRG](1).cbr",
     ])
     def test_sufijo_de_copia_duplicada_no_es_un_numero(self, filename):
         from zascarr.utils.naming import parse_comic_filename
@@ -1682,7 +1682,7 @@ class TestRealWorldFilenames:
         from zascarr.utils.naming import parse_comic_filename
 
         result = parse_comic_filename(
-            "WildC.A.T.S 01 (Planeta) [Cnavalon, Jrgandalf &amp; Tildoras, CRG].cbr"
+            "WildC.A.T.S 01 (Planeta) [Cnavalon, Jrgandalf &amp; Rotuladores, CRG].cbr"
         )
         assert "&amp;" not in result.series
         assert result.issue_number == "1"
@@ -1733,7 +1733,7 @@ class TestRealWorldFilenames:
 
         result = parse_comic_filename(
             "Transmetropolitan - #01 - De Nuevo en la Calle 1 de 4."
-            "howtoarsenio.blogspot.com.cbr"
+            "ejemplo.blogspot.com.cbr"
         )
         assert result.series == "Transmetropolitan"
         assert result.issue_number == "1"
@@ -1745,7 +1745,7 @@ class TestRealWorldFilenames:
         de issue separada" — pero "Astro Boy Tomo 5" no tiene ningún otro
         número en el nombre). B15 (2026-09-26), medido sobre la biblioteca
         real: 8 de 81 archivos de la muestra oficial perdían así su único
-        número ("Nancy in Hell Tomo 1", "En un rayo de sol Vol.1/2", "Los
+        número ("Berta in Hell Tomo 1", "En una gota de mar Vol.1/2", "Los
         Inhumanos vol.3") — se guardaba en `volume` pero el matcher exige
         TAMBIÉN un `issue_number` para no mandar el archivo a Pendientes
         sin necesidad. Ahora el propio tomo/volumen hace de identificador
@@ -1762,9 +1762,9 @@ class TestRealWorldFilenames:
     @pytest.mark.parametrize("filename,expected_series,expected_num,expected_kind", [
         # Casos reales de la biblioteca del coleccionista que motivaron
         # el cambio de postura de arriba.
-        ("Nancy in Hell Tomo 1.cbr", "Nancy in Hell", "1", "tomo"),
-        ("En un rayo de sol Vol.1 - Tillie Walden [xavib].cbr", "En un rayo de sol", "1", "volumen"),
-        ("En un rayo de sol Vol.2 - Tillie Walden [xavib].cbr", "En un rayo de sol", "2", "volumen"),
+        ("Berta in Hell Tomo 1.cbr", "Berta in Hell", "1", "tomo"),
+        ("En una gota de mar Vol.1 - Ana Ruiz [xavib].cbr", "En una gota de mar", "1", "volumen"),
+        ("En una gota de mar Vol.2 - Ana Ruiz [xavib].cbr", "En una gota de mar", "2", "volumen"),
         ("Los Inhumanos vol.3 por Jiman(CRG).cbr", "Los Inhumanos", "3", "volumen"),
         ("Berserk Vol.01.cbz", "Berserk", "1", "volumen"),
     ])
@@ -1855,7 +1855,7 @@ def test_otros_numeros_ignora_volumen_anio_corchetes_creditos_y_carpeta():
     assert otros_numeros_candidatos("Catwoman Vol 02.cbr") == []
     assert otros_numeros_candidatos("Flash v2 Tomo 3 Volume 4 Volumen 5 Vol. 6 7.cbr") == ["7"]
     assert otros_numeros_candidatos("Serie (1987) [CRG 2] por Fulano 3.cbr") == []
-    assert otros_numeros_candidatos("Dreadstar (First Comics) 30 USA.cbr") == ["30"]
+    assert otros_numeros_candidatos("Brumalia (First Comics) 30 USA.cbr") == ["30"]
     # El «52» de «The New 52» es parte del título: lo dice la carpeta.
     assert otros_numeros_candidatos("Catwoman The New 52!.cbr") == ["52"]
     assert otros_numeros_candidatos(
@@ -1885,7 +1885,7 @@ def test_volumen_no_se_convierte_en_numero_si_habia_prefijo():
     ("22.1 Catwoman.cbr", "Catwoman", "22.1"),         # decimal: número del tebeo
     ("12 Monkeys.cbr", "12 Monkeys", ""),              # sin evidencia: no se inventa
     ("14 JLD #11.cbr", "JLD", "11"),                   # otro número explícito
-    ("Nancy in Hell Tomo 1.cbr", "Nancy in Hell", "1"),  # el tomo es el identificador
+    ("Berta in Hell Tomo 1.cbr", "Berta in Hell", "1"),  # el tomo es el identificador
 ])
 def test_prefijos_que_no_cambian_con_bl_parse1(nombre, serie, numero):
     """C7: lo que R1–R3 no deben tocar."""

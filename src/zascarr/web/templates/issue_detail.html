@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{% if issue.issue_number %}Número {{ issue.issue_number }}{% else %}Número{% endif %} — {{ series.title }} — ZascArr{% endblock %}
 {% block content %}
+{% set accion_lectura = "Continuar" if lector_pagina > 1 else "Leer" %}
 {% from "_atribucion_fandom.html" import aviso_de_atribucion %}
 <a class="back-link" href="{{ volver }}">{{ volver_etiqueta }}</a>
 <div class="issue-header">
@@ -99,6 +100,11 @@
 <section aria-labelledby="issue-archivos-titulo">
   <h2 id="issue-archivos-titulo">{{ textos.archivos }}</h2>
   {% if ficha.archivos %}
+  {% set descargables = ficha.archivos | rejectattr("falta_en_disco") | list %}
+  {% if descargables %}
+  <p class="muted">Descarga una copia para leerla sin conexión con una app de cómics. Lo que leas fuera no se marca en ZascArr.{% if descargables | selectattr("formato", "equalto", "cbr") | list %} Si tu app no abre CBR, usa antes «Convertir a CBZ».{% endif %}</p>
+  {% include "_aviso_descarga_http.html" %}
+  {% endif %}
   {% if ficha.archivos | length > 1 %}
   <p class="caption">Este número tiene varios archivos. <strong>Copia exacta</strong> es el mismo contenido; <strong>variante</strong> es otra digitalización del mismo número. La ficha enseña formato y tamaño; la calidad solo si consta. «Separar del número» lo devuelve a «Por revisar» sin borrar ni mover nada.</p>
   {% endif %}
@@ -107,7 +113,7 @@
         class="archivo-preferido">
     <fieldset>
       <legend>Archivo para leer</legend>
-      <p class="caption">El botón «Leer» abrirá el archivo marcado. Puedes cambiarlo cuando quieras.</p>
+      <p class="caption">El botón «{{ accion_lectura }}» abrirá el archivo marcado. Puedes cambiarlo cuando quieras.</p>
       {% for a in archivos_lectura %}
       <label class="archivo-preferido-opcion">
         <input type="radio" name="file_id" value="{{ a.id }}"
@@ -123,12 +129,15 @@
   </form>
   {% endif %}
   {% if preferido_invalido %}
-  {{ ui.aviso("amber", "El archivo preferido ya no está disponible; «Leer» abrirá otro archivo.") }}
+  {{ ui.aviso("amber", "El archivo preferido ya no está disponible; «" ~ accion_lectura ~ "» abrirá otro archivo.") }}
   {% endif %}
   {% if archivos_lectura | length > 1 and lector_archivo %}
-  <p class="caption">Ahora «Leer» abrirá: <strong>{{ lector_archivo.nombre }}</strong>.</p>
+  <p class="caption">Ahora «{{ accion_lectura }}» abrirá: <strong>{{ lector_archivo.nombre }}</strong>.</p>
   {% elif archivos_lectura | length == 1 and lector_archivo %}
-  <p class="caption">«Leer» abrirá {{ lector_archivo.nombre }}.</p>
+  <p class="caption">«{{ accion_lectura }}» abrirá {{ lector_archivo.nombre }}.</p>
+  {% endif %}
+  {% if ficha.archivos | selectattr("formato", "equalto", "cbz") | list %}
+  <p class="caption">«Revisar ComicInfo» abre una vista previa; no se guarda nada hasta confirmar.</p>
   {% endif %}
   <ul class="archivos-lista issue-archivos">
     {% for a in ficha.archivos %}
@@ -139,6 +148,9 @@
       {% elif a.clasificacion == "variante" %}{{ ui.chip("info", "Variante del mismo número") }}
       {% elif a.clasificacion == "sin_comprobar" %}{{ ui.chip("neutro", "Contenido sin comprobar") }}{% endif %}
       {% if a.falta_en_disco %}{{ ui.chip("amber", "Por confirmar") }} <span class="muted">Quizá no esté en el disco</span>{% else %}{{ ui.chip("ok", "En el disco") }}{% endif %}
+      {% if not a.falta_en_disco %}
+      <a class="btn ghost sm" href="/ui/archivos/{{ a.id }}/descargar">Descargar al dispositivo<span class="sr"> {{ a.nombre }}</span></a>
+      {% endif %}
       {% if a.formato == "cbr" %}
       <a class="btn ghost sm" href="/ui/series/{{ series.id }}/archivos/{{ a.id }}/convertir"
          hx-get="/ui/series/{{ series.id }}/archivos/{{ a.id }}/convertir"
@@ -148,7 +160,7 @@
       {% if a.formato == "cbz" %}
       <a class="btn ghost sm" href="/ui/series/{{ series.id }}/archivos/{{ a.id }}/comicinfo"
          hx-get="/ui/series/{{ series.id }}/archivos/{{ a.id }}/comicinfo"
-         hx-target="#resultado-comicinfo-{{ a.id }}" hx-swap="innerHTML">Actualizar ComicInfo<span class="sr"> {{ a.nombre }}</span></a>
+         hx-target="#resultado-comicinfo-{{ a.id }}" hx-swap="innerHTML">Revisar ComicInfo<span class="sr"> {{ a.nombre }}</span></a>
       <div id="resultado-comicinfo-{{ a.id }}"></div>
       {% endif %}
       {% if ficha.archivos | length > 1 %}

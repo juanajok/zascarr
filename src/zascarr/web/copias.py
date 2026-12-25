@@ -14,7 +14,7 @@ from __future__ import annotations
 import asyncio
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.config import get_settings
@@ -182,6 +182,14 @@ async def restaurar_confirmar(copia: str, request: Request) -> HTMLResponse:
     })
     respuesta.headers["Cache-Control"] = "no-store"
     return respuesta
+
+
+@router.get("/ui/copias/restaurar")
+async def restaurar_sin_formulario() -> RedirectResponse:
+    """TR-2: abrir o recargar la URL del formulario solo lleva a Estado; nunca restaura."""
+    return RedirectResponse(
+        "/estado#copias", status_code=303, headers={"Cache-Control": "no-store"},
+    )
 
 
 @router.post("/ui/copias/restaurar", response_class=HTMLResponse)

@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import os
+from contextlib import asynccontextmanager
 from datetime import date
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -15,6 +17,7 @@ from zascarr.models import (
     File,
     FileFormat,
     Issue,
+    IssueFormat,
     ReadingProgress,
     ReadingStatus,
     Series,
@@ -238,3 +241,234 @@ async def test_pedir_saga_anade_solo_lo_que_falta_y_respeta_orden():
                 assert len(politica) == 1 and politica[0].issue_id is None
         finally:
             await motor.dispose()
+
+
+# ── BL-SAGA1: leer una saga, también desde un tomo ───────────────────────────────────────────
+
+@asynccontextmanager
+async def _sesion():
+    async with bd_efimera(TEST_DATABASE_URL) as url:
+        alembic(url, "upgrade", "head")
+        motor = create_async_engine(url_asyncpg(url), poolclass=NullPool)
+        try:
+            async with async_sessionmaker(motor, expire_on_commit=False)() as s:
+                yield s, motor
+        finally:
+            await motor.dispose()
+
+
+def _cbz(issue, nombre):
+    return File(id=uuid4(), file_path=f"/lib/{nombre}.cbz", file_name=f"{nombre}.cbz",
+                file_format=FileFormat.CBZ, issue_id=issue.id, is_missing=False)
+
+
+async def _mundo_con_tomo(s, propios=(), total=3, prefijo=""):
+    """Saga con Batman #1..#total; un tomo de la misma serie cubre #1 y #2."""
+    serie = Series(id=uuid4(), title="Batman")
+    s.add(serie)
+    await s.flush()
+    tomo = Issue(id=uuid4(), series_id=serie.id, issue_number=None, title="Año uno", volume=1,
+                 format=IssueFormat.TRADE_PAPERBACK)
+    s.add(tomo)
+    await s.flush()
+    archivo = _cbz(tomo, f"{prefijo}tomo")
+    numeros = [Issue(id=uuid4(), series_id=serie.id, issue_number=str(n), volume=1,
+                     metadata_={"cubierto_por_tomo": str(archivo.id)} if n <= 2 else {})
+               for n in range(1, total + 1)]
+    arco = StoryArc(id=uuid4(), title="Crisis")
+    s.add_all([archivo, arco, *numeros])
+    await s.flush()
+    s.add_all([StoryArcIssue(story_arc_id=arco.id, issue_id=i.id, reading_order=p)
+               for p, i in enumerate(numeros, 1)])
+    s.add_all([_cbz(numeros[n - 1], f"b{n}") for n in propios])
+    await s.commit()
+    return SimpleNamespace(serie=serie, tomo=tomo, archivo=archivo, numeros=numeros, arco=arco)
+
+
+async def test_saga_reconoce_un_numero_en_un_tomo_pg():
+    """CA-11."""
+    async with _sesion() as (s, _):
+        m = await _mundo_con_tomo(s)
+        d = await detalle_arco(s, m.arco.id)
+        assert [(f.disponible, f.en_tomo, f.archivo_id) for f in d.filas] == [
+            (True, True, str(m.archivo.id)), (True, True, str(m.archivo.id)), (False, False, None)]
+        assert d.destino.tipo == "empezar" and d.destino.en_tomo is True
+        assert d.destino.archivo_id == str(m.archivo.id)
+
+
+@pytest.mark.parametrize("caso", ["no_uuid", "inexistente", "desaparecido", "desvinculado",
+                                  "otra_serie"])
+async def test_marca_de_tomo_obsoleta_no_cuenta_pg(caso):
+    """CA-12: se ignora, sin error y sin tocar la marca."""
+    async with _sesion() as (s, _):
+        m = await _mundo_con_tomo(s)
+        if caso in ("no_uuid", "inexistente"):
+            for i in m.numeros[:2]:
+                i.metadata_ = {"cubierto_por_tomo": "abc" if caso == "no_uuid" else str(uuid4())}
+        elif caso == "desaparecido":
+            m.archivo.is_missing = True
+        elif caso == "desvinculado":
+            m.archivo.issue_id = None
+        else:
+            otra = Series(id=uuid4(), title="Superman")
+            s.add(otra)
+            await s.flush()
+            m.tomo.series_id = otra.id
+        await s.commit()
+        marcas = [dict(i.metadata_) for i in m.numeros]
+        d = await detalle_arco(s, m.arco.id)
+        assert not any(f.disponible or f.archivo_id for f in d.filas)
+        assert d.destino is None
+        assert [i.metadata_ for i in m.numeros] == marcas and not s.dirty
+
+
+async def test_el_archivo_propio_gana_al_tomo_pg():
+    """CA-13."""
+    async with _sesion() as (s, _):
+        m = await _mundo_con_tomo(s, propios=(1,))
+        f1, f2, _f3 = (await detalle_arco(s, m.arco.id)).filas
+        assert f1.archivo_id not in (None, str(m.archivo.id)) and f1.en_tomo is False
+        assert f2.archivo_id == str(m.archivo.id) and f2.en_tomo is True
+
+
+async def test_tomo_leido_cuenta_en_la_saga_sin_escribir_pg():
+    """CA-14: ficha y listado dan la misma cifra; no se marca ningún número."""
+    async with _sesion() as (s, _):
+        m = await _mundo_con_tomo(s, propios=(3,))
+        s.add(ReadingProgress(issue_id=m.tomo.id, status=ReadingStatus.COMPLETED))
+        # También leído por su cuenta: no se cuenta dos veces.
+        s.add(ReadingProgress(issue_id=m.numeros[0].id, status=ReadingStatus.COMPLETED))
+        await s.commit()
+        d = await detalle_arco(s, m.arco.id)
+        assert d.leidos == 2 and d.destino.tipo == "continuar" and d.destino.nombre == "Batman #3"
+        assert (await listar_arcos(s)).filas[0].leidos == 2
+        assert len((await s.execute(select(ReadingProgress))).scalars().all()) == 2
+
+
+async def test_destino_de_saga_retoma_el_tomo_a_medias_y_relee_pg():
+    """§2.3: a medias gana; con todo leído, vuelve al primero; lo ilegible previo se cuenta."""
+    async with _sesion() as (s, _):
+        m = await _mundo_con_tomo(s, propios=(3,))
+        p = ReadingProgress(issue_id=m.tomo.id, status=ReadingStatus.READING, current_page=40)
+        s.add(p)
+        await s.commit()
+        d = (await detalle_arco(s, m.arco.id)).destino
+        assert (d.tipo, d.nombre, d.pagina, d.en_tomo) == ("continuar", "Batman #1", 40, True)
+        p.status = ReadingStatus.COMPLETED
+        s.add(ReadingProgress(issue_id=m.numeros[2].id, status=ReadingStatus.COMPLETED))
+        await s.commit()
+        d = (await detalle_arco(s, m.arco.id)).destino
+        assert (d.tipo, d.nombre, d.pagina) == ("releer", "Batman #1", 0)
+        m.archivo.is_missing = True
+        for fila in (await s.execute(select(ReadingProgress))).scalars().all():
+            await s.delete(fila)
+        await s.commit()
+        d = (await detalle_arco(s, m.arco.id)).destino
+        assert (d.tipo, d.nombre, d.previos) == ("empezar", "Batman #3", 2)
+
+
+async def test_pedir_saga_no_pide_lo_que_esta_en_un_tomo_pg():
+    """CA-15."""
+    async with _sesion() as (s, _):
+        m = await _mundo_con_tomo(s)
+        r = await pedir_arco(s, m.arco.id)
+        await s.commit()
+        assert (r.anadidos, r.en_biblioteca) == (1, 2)
+        assert (await s.execute(select(Wishlist.issue_id))).scalars().all() == [m.numeros[2].id]
+
+
+async def test_saga_consultas_constantes_pg():
+    """CA-19 y CA-20: ni más consultas con más números, ni escrituras."""
+    from zascarr.services.lector import siguiente_de_la_saga
+
+    async with _sesion() as (s, motor):
+        chica = await _mundo_con_tomo(s, total=5)
+        grande = await _mundo_con_tomo(s, total=200, prefijo="g")
+        sentencias: list[str] = []
+        event.listen(motor.sync_engine, "before_cursor_execute",
+                     lambda _c, _cur, sql, *_a: sentencias.append(sql))
+        cuentas = []
+        for m in (chica, grande):
+            s.expunge_all()
+            sentencias.clear()
+            await detalle_arco(s, m.arco.id)
+            ficha = len(sentencias)
+            s.expunge_all()
+            sentencias.clear()
+            r = await siguiente_de_la_saga(s, m.archivo.id, m.arco.id, m.numeros[0].id)
+            assert r is not None
+            cuentas.append((ficha, len(sentencias)))
+            assert all(x.lstrip().upper().startswith("SELECT") for x in sentencias)
+        assert cuentas[0] == cuentas[1]
+        assert not s.dirty and not s.new
+
+
+async def test_contexto_de_saga_no_escribe_pg():
+    """CA-20: la ficha y el siguiente no dejan nada pendiente de guardar."""
+    from zascarr.services.lector import siguiente_de_la_saga
+
+    async with _sesion() as (s, _):
+        m = await _mundo_con_tomo(s, propios=(3,))
+        await detalle_arco(s, m.arco.id)
+        r = await siguiente_de_la_saga(s, m.archivo.id, m.arco.id, m.numeros[0].id)
+        assert r.issue.id == m.numeros[2].id
+        assert not s.dirty and not s.new and not s.deleted
+
+
+async def _tomo_intercalado(s):
+    """Batman #1 (tomo) → Batman #3 (propio) → Batman #2 (el mismo tomo)."""
+    m = await _mundo_con_tomo(s, propios=(3,))
+    filas = {f.issue_id: f for f in (await s.execute(select(StoryArcIssue))).scalars().all()}
+    for posicion, n in enumerate((0, 2, 1), 1):
+        filas[m.numeros[n].id].reading_order = posicion
+    await s.commit()
+    return m
+
+
+async def test_continuar_no_retrocede_a_la_primera_aparicion_del_tomo_pg():
+    """R-2: el tomo tiene un solo progreso; lo leído en medio dice por dónde se iba."""
+    async with _sesion() as (s, _):
+        m = await _tomo_intercalado(s)
+        s.add(ReadingProgress(issue_id=m.tomo.id, status=ReadingStatus.READING, current_page=5))
+        await s.commit()
+        d = (await detalle_arco(s, m.arco.id)).destino
+        assert (d.tipo, d.nombre, d.pagina) == ("continuar", "Batman #1", 5)
+        medio = ReadingProgress(issue_id=m.numeros[2].id, status=ReadingStatus.COMPLETED)
+        s.add(medio)
+        await s.commit()
+        d = (await detalle_arco(s, m.arco.id)).destino
+        assert (d.tipo, d.nombre, d.pagina) == ("continuar", "Batman #2", 5)
+        assert d.issue_id == str(m.numeros[1].id) and d.archivo_id == str(m.archivo.id)
+        medio.status = ReadingStatus.DROPPED
+        await s.commit()
+        assert (await detalle_arco(s, m.arco.id)).destino.nombre == "Batman #2"
+
+
+async def test_un_numero_abandonado_no_empieza_la_saga_pg():
+    """R-4."""
+    async with _sesion() as (s, _):
+        m = await _mundo_con_tomo(s, propios=(3,))
+        p = ReadingProgress(issue_id=m.numeros[2].id, status=ReadingStatus.DROPPED)
+        s.add(p)
+        await s.commit()
+        assert (await detalle_arco(s, m.arco.id)).destino.tipo == "empezar"
+        p.status = ReadingStatus.ON_HOLD
+        await s.commit()
+        assert (await detalle_arco(s, m.arco.id)).destino.tipo == "continuar"
+
+
+async def test_leidos_en_un_tomo_puede_usar_la_clave_de_files_pg():
+    """R-5: se compara `files.id` sin convertirlo; convertido a texto no usa su clave primaria."""
+    from sqlalchemy.dialects import postgresql
+
+    from zascarr.services.arcos import _leidos_en_un_tomo
+
+    sql = str(_leidos_en_un_tomo([uuid4()]).compile(dialect=postgresql.dialect()))
+    assert "JOIN files ON files.id = " in sql and "CAST(files.id" not in sql
+    async with _sesion() as (s, _):
+        m = await _mundo_con_tomo(s)
+        # Una marca que no es un id no rompe el listado, y la válida sigue contando.
+        m.numeros[1].metadata_ = {"cubierto_por_tomo": "abc"}
+        s.add(ReadingProgress(issue_id=m.tomo.id, status=ReadingStatus.COMPLETED))
+        await s.commit()
+        assert (await listar_arcos(s)).filas[0].leidos == 1

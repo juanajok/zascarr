@@ -30,7 +30,9 @@ from tests.test_asistente_confirmar_pg import confirmar, enviar, listo, numero_d
 from tests.test_asistente_vinculacion_pg import (  # noqa: F401
     CLAVE,
     SECRETO,
+    Pagina,
     abrir,
+    abrir_editor,
     archivos,
     cliente,
     entorno,
@@ -118,10 +120,10 @@ class TestSeleccionLocal:
         antes, disco = await instantanea(ent.banco), huella_disco(ent.lib)
         r = await get(f"{A}/locales", clave=CLAVE, q="flash")
         assert r.status_code == 200
-        enlace = re.search(r'href="([^"]*vinculacion\?clave=[^"]+series_id=([0-9a-f-]{36}))"', r.text)
+        enlace = re.search(r'href="([^"]*vinculacion\?clave=[^"]+series_id=([0-9a-f-]{36})[^"]*)"', r.text)
         assert enlace and enlace.group(2) == str(sid)
         v = await get(V, clave=CLAVE, series_id=str(sid))                         # elegirla es abrir la revisión
-        assert v.status_code == 200 and "Vas a preparar los archivos" in visible(v.text)
+        assert v.status_code == 200 and "Vincula los archivos listos" in visible(v.text)
         assert await instantanea(ent.banco) == antes and huella_disco(ent.lib) == disco
         assert (await numero_de("series", ent.banco)) == 1 and (await numero_de("alta_operaciones", ent.banco)) == 0
         sin_fuentes()
@@ -208,7 +210,7 @@ class TestContinuidadDesdeCandidata:
         p = await get(f"{A}/alta", clave=CLAVE, candidata=candidata(), tradition="american")
         c = await post("/ui/descubrir/crear", {"token": token_de_crear(p.text)})
         assert "ya estaba en tu biblioteca" in visible(c.text)
-        enlace = re.search(r'href="[^"]*vinculacion\?clave=[^"]+series_id=([^"&]+)"', c.text)
+        enlace = re.search(r'href="[^"]*vinculacion\?clave=[^"]+series_id=([^"&]+)[^"]*"', c.text)
         assert enlace and enlace.group(1) == str(sid)                                   # a la revisión va el id LOCAL
         assert "4050" not in sin_el_id_local(enlace.group(0), sid)                      # nunca el identificador externo
         assert (await numero_de("series", ent.banco)) == 1
@@ -231,7 +233,7 @@ class TestContinuidadDesdeCandidata:
         await archivos(ent, UNO, DOS)
         c = await crear_alta(ent)
         sid = (await series(ent))[0][0]
-        enlace = re.search(r'href="([^"]*vinculacion\?clave=[^"]+series_id=([^"&]+))"', c.text)
+        enlace = re.search(r'href="([^"]*vinculacion\?clave=[^"]+series_id=([^"&]+)[^"]*)"', c.text)
         assert enlace and enlace.group(2) == str(sid) and "4050" not in sin_el_id_local(enlace.group(1), sid)
         async with cliente() as k:
             assert (await k.get(html.unescape(enlace.group(1)))).status_code == 200
@@ -250,7 +252,7 @@ def pasos(t: str) -> list[tuple[str, str, bool]]:
 class TestProgreso:
 
     async def _pantallas(self, ent):
-        p = await listo(ent, UNO, DOS)                                  # siembra los archivos y prepara una revisión
+        p = await listo(ent, UNO, DOS, TRES, marcar=[UNO, DOS])          # deja TRES pendiente para volver a la revisión
         sid = p.serie
         r = await confirmar(p)
         return {
@@ -465,10 +467,10 @@ class TestLimites:
         await archivos(ent, UNO, DOS)
         a = await serie_de_prueba(ent, titulo="Flash", anio=1987)
         b = await serie_de_prueba(ent, titulo="Flash", anio=1959)
-        pa = await abrir(a)
+        pa = await abrir_editor(a)
         pa = await pa.reenviar(marcar=[UNO, DOS], numeros={UNO: "7"})
-        assert pa.token is not None and pa.fila(UNO).numero == "7"
-        pb = await abrir(b)                                                                  # otra serie: revisión limpia
+        assert pa.token is not None and re.search(r'name="numero:[^"]+" value="7"', pa.t)
+        pb = await abrir_editor(b)                                                           # otra serie: revisión limpia
         assert pb.token is None and all(not f.marcado for f in pb.filas)
         assert pb.fila(UNO).numero != "7"
 

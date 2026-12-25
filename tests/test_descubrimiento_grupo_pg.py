@@ -190,7 +190,7 @@ class TestNadaPreseleccionado:
         assert prohibidas.isdisjoint(cuerpo) and prohibidas.isdisjoint(cuerpo["candidatas"][0])
         assert re.search(r"\b(recomendad\w*|mejor|elegid\w*)\b", str(cuerpo["avisos"]), re.I) is None
 
-    async def test_el_orden_es_el_fijo_de_las_fuentes_y_luego_el_titulo(self, entorno):
+    async def test_el_orden_es_por_parecido_y_los_empates_el_fijo_de_las_fuentes(self, entorno):
         carpeta = await sembrar_flash(entorno.banco)
         entorno.fuentes.resultados = [
             res(MetadataSource.GCD, "9", "Zeta", 1990), res(MetadataSource.TEBEOSFERA, "t1", "Flash", 1987),
@@ -198,8 +198,9 @@ class TestNadaPreseleccionado:
             res(MetadataSource.COMIC_VINE, "2", "Flash", 1987), res(MetadataSource.GCD, "8", "Alfa", 1991),
         ]
         a = [(c["fuente"], c["titulo"]) for c in (await descubrir(carpeta)).json()["candidatas"]]
-        assert a == [("comic_vine", "Flash"), ("comic_vine", "flash vol 2"), ("anilist", "Flash"),
-                     ("tebeosfera", "Flash"), ("gcd", "Alfa"), ("gcd", "Zeta")]
+        # BL-UX3 R4 (D4 = B, cambia #276): por parecido a «Flash (1987)»; los empates, el orden fijo (fuente, título).
+        assert a == [("comic_vine", "Flash"), ("tebeosfera", "Flash"), ("anilist", "Flash"),
+                     ("comic_vine", "flash vol 2"), ("gcd", "Alfa"), ("gcd", "Zeta")]
         entorno.fuentes.resultados.reverse()
         api_revision.reiniciar_ritmo_para_pruebas()
         assert a == [(c["fuente"], c["titulo"]) for c in (await descubrir(carpeta)).json()["candidatas"]]

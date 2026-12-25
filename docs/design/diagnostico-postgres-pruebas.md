@@ -61,6 +61,19 @@ variable no está definida, si el servidor no contesta o si el informe junit tie
 alguna saltada, con fallo o con error. Se simularon tres averías (sin variable → salida 2; servidor
 inalcanzable → 3; pytest sin variable, 141 saltadas → 1) y el camino bueno (170 ejecutadas, 0 saltadas).
 
+### Reparto en partes (2026-12-23)
+
+Con 2.874 pruebas el job único agotaba sus 30 minutos. Ahora una matriz de tres partes
+(`postgres-parte`), cada una con su propio servidor y su base `zascarr_test`, reparte los ficheros con
+`ci_postgres.py parte N 3` (equilibrado por `ci_postgres_pesos.json`, segundos medidos por fichero; uno
+sin medida entra con un peso estimado). El job `Pruebas con Postgres real` espera a las tres, y
+`ci_postgres.py cobertura` falla si falta un informe, si algún fichero con `TEST_DATABASE_URL` no ejecutó
+ninguna prueba o se ejecutó en dos partes, o si hay saltadas, fallos o errores.
+
+Medida local de la suite entera (1.910 s): 351 llamadas a Alembic suman 747 s (39 %), de ellas 262
+`upgrade head` (612 s). Una base plantilla ya migrada (`CREATE DATABASE … TEMPLATE`, 0,08 s frente a
+2,4 s de migrar) ahorraría en torno al 23 % de la suite; **no está hecho**.
+
 ## Lo que sigue sin hacerse
 
 El primer resultado del job en GitHub (Python 3.11, SQLAlchemy 2.1.3, alembic 1.20.0, Postgres 15.19) fue verde con **170 pruebas ejecutadas y 0 saltadas**; antes de eso solo se había comprobado con Python 3.14.

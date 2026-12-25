@@ -138,7 +138,7 @@ router = APIRouter(prefix="/ui/auditoria", tags=["ui"])
 async def _ultimo_informe(db: AsyncSession) -> dict | None:
     run = (await db.execute(
         select(ImportRun)
-        .where(ImportRun.details["kind"].astext == "audit")
+        .where(ImportRun.details["kind"].astext == "audit", ImportRun.files_scanned > 0)
         .order_by(ImportRun.started_at.desc())
         .limit(1)
     )).scalar_one_or_none()
@@ -435,10 +435,10 @@ async def _filas_catalogo(db: AsyncSession, rutas: list[str]) -> dict[str, tuple
 
 def _texto_catalogo(fila: tuple[File, Issue | None, Series | None] | None) -> str:
     if fila is None:
-        return "No está en el catálogo"
+        return "No está en la biblioteca"
     _f, issue, series = fila
     if issue is None:
-        return "En el catálogo, sin número vinculado"
+        return "Sin número vinculado"
     numero = f"#{issue.issue_number}" if issue.issue_number else "sin número"
     if series is not None and series.title:
         return f"Vinculada a «{series.title}» {numero}"
@@ -763,9 +763,11 @@ async def paquete_extraer(request: Request, token: str = Form("", alias="clave")
 @router.post("/analizar", response_class=HTMLResponse)
 async def analizar(request: Request, db: AsyncSession = Depends(get_db)) -> HTMLResponse:
     """Relanza el análisis. Solo lectura del disco (ver LibraryAudit)."""
-    await LibraryAudit(db).run()
-    return _no_store(templates.TemplateResponse(
-        request, "_auditoria_informe.html", await _contexto_pagina(db)))
+    informe = await LibraryAudit(db).run()
+    contexto = await _contexto_pagina(db)
+    # BL-UX15: sin tebeos en la carpeta no se guarda informe; se dice por qué en vez de callar.
+    contexto["sin_archivos"] = getattr(informe, "files_scanned", 1) == 0
+    return _no_store(templates.TemplateResponse(request, "_auditoria_informe.html", contexto))
 
 
 @router.post("/duplicados/previsualizar", response_class=HTMLResponse)

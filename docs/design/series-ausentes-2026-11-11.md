@@ -27,7 +27,7 @@ ediciones por carpeta: `Flash (1987)` no es lo mismo que `The Flash`,
 |---:|---|---|---|---|
 | 121 | Flash (1987) | regular | american | alta |
 | 88 | Superman - Batman | regular | american | alta |
-| 64 | Dreadstar | regular | american | alta |
+| 64 | Brumalia | regular | american | alta |
 | 59 | Justice League Vol. 2 | regular | american | alta |
 | 56 | Detective Comics Vol. 2 | regular | american | alta |
 | 55 | Aquaman Vol. 7 | regular | american | alta |

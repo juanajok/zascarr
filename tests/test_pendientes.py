@@ -68,7 +68,7 @@ def cola_de(files: list, hermanos: list | None = None) -> list:
     if not files:
         return [FakeExecResult(0), FakeExecResult([])]
     return [FakeExecResult(len(files)), FakeExecResult(files), FakeExecResult(0),
-            FakeExecResult(hermanos or [])]
+            FakeExecResult(hermanos or []), FakeExecResult([])]      # BL-UX10: vinculables
 
 
 class FakeSession:
@@ -135,6 +135,9 @@ class TestPendientesIndex:
             r = client.get("/ui/pendientes")
         assert r.status_code == 200
         assert "batman misterioso 12.cbz" in r.text
+        assert 'id="pend-acciones-carpetas"' in r.text
+        assert 'hx-target="#pend-acciones-carpetas"' in r.text
+        assert 'class="btn primary pend-carpetas"' in r.text
 
     def test_pagina_sin_pendientes_muestra_mensaje_vacio(self):
         with use_fake_session(FakeSession(exec_queue=cola_de([]))) as client:
@@ -173,8 +176,8 @@ class TestPendientesIndex:
         assert f'value="{sid}"' in r.text
         # En `_Unsorted` no se ofrece Vincular: fallaría siempre. Solo Organizar.
         assert "Vincular en su sitio" not in r.text
-        # #723: la búsqueda manual no compite con la sugerencia; vive en un desplegable.
-        assert '<details class="elegir-otra-serie">' in r.text
+        # #723, BL-UX10: la búsqueda manual no compite con lo propuesto; vive en «Otras opciones».
+        assert '<div class="elegir-otra-serie">' in r.text.split('<details class="otras-opciones"')[1]
         assert "Elegir otra serie" in r.text
 
     def test_archivo_dentro_de_la_biblioteca_si_ofrece_vincular_en_sitio(self):
@@ -267,6 +270,7 @@ class TestLaAsignacionSeRotulaOrganizar:
 
     def test_todo_formulario_que_asigna_se_rotula_organizar_y_su_plantilla_lo_explica(self):
         """Si alguien añade otro formulario que llame a `/asignar` con un texto engañoso, esto lo detecta."""
+        import re
         from pathlib import Path
 
         import zascarr.web as web
@@ -276,7 +280,10 @@ class TestLaAsignacionSeRotulaOrganizar:
         assert {p.name for p in con_previa} == {"_tarjeta_pendiente.html", "_resultados_serie.html"}
         for p in con_previa:
             html = p.read_text(encoding="utf-8")
-            botones = self._botones_de_asignar(html)
+            # BL-UX10: en la tarjeta los botones son macros, fuera del texto del `<form>`.
+            botones = self._botones_de_asignar(html) or [
+                " ".join(re.sub(r"<[^>]+>", "", b).split())
+                for b in re.findall(r'<button[^>]*type="submit".*?</button>', html, re.S)]
             assert botones, p.name
             assert any("organizar" in b.lower() for b in botones), p.name
             assert "mueve y renombra el archivo" in self._texto_visible(html), p.name
@@ -489,12 +496,44 @@ def test_tamano_de_pagina_25_conserva_el_cursor_y_el_filtro():
 
 
 def test_si_el_filtro_queda_vacio_se_puede_quitar():
-    with use_fake_session(FakeSession(exec_queue=cola_de([]))) as client:
+    # 1) total filtrado (0), 2) lista vacía, 3) total sin filtro para explicar el «0 de 5».
+    with use_fake_session(FakeSession(exec_queue=cola_de([]) + [FakeExecResult(5)])) as client:
         r = client.get("/ui/pendientes?solo_sugerencia=1")
     assert r.status_code == 200
-    assert "No hay pendientes con sugerencia" in r.text
-    assert "Ver todos los pendientes" in r.text
+    assert "0 de 5 pendientes con sugerencia" in r.text
+    assert "Quitar filtro" in r.text
     assert "Nada pendiente" not in r.text
+
+
+class TestAccionPrincipalDeCarpetas:
+    """U26: el recuento (diferido) decide si el principal lleva a carpetas o a sueltos."""
+
+    def _fragmento(self, monkeypatch, carpetas, sueltos=None):
+        monkeypatch.setattr(
+            "zascarr.web.pendientes.contar_carpetas", AsyncMock(return_value=carpetas))
+        if sueltos is not None:
+            monkeypatch.setattr(
+                "zascarr.services.review.ReviewService.count_pending",
+                AsyncMock(return_value=sueltos))
+        with use_fake_session(FakeSession()) as client:
+            return client.get("/ui/pendientes/carpetas/recuento")
+
+    def test_sin_carpetas_prioriza_sueltos_y_dice_cuantos(self, monkeypatch):
+        r = self._fragmento(monkeypatch, 0, sueltos=5)
+        assert r.status_code == 200
+        assert "Ver los pendientes sueltos (5)" in r.text
+        assert 'class="btn primary"' in r.text
+        assert "pend-carpetas" not in r.text
+
+    def test_con_carpetas_mantiene_carpetas_como_principal(self, monkeypatch):
+        r = self._fragmento(monkeypatch, 3)
+        assert r.status_code == 200
+        assert "Revisar por carpeta (3 carpetas)" in r.text
+        assert 'class="btn primary pend-carpetas"' in r.text
+
+    def test_sin_pendientes_no_devuelve_fragmento(self, monkeypatch):
+        r = self._fragmento(monkeypatch, 0, sueltos=0)
+        assert r.status_code == 204
 
 
 def test_el_filtro_con_sugerencia_usa_metadata_candidates():

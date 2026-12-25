@@ -16,7 +16,7 @@
 | `docs/design/ui-u7/capturas-205-2026-11-14/` | 6 | Biblioteca real con portadas comerciales. |
 | `docs/design/ui-u13/` + `capturas-pi-2026-11-14/` | 15 | Rutas, nombres de carpetas, series y recuentos reales. |
 | `docs/design/ui-u15/capturas/` | 11 | Resultados con portadas comerciales (Mortadelo, etc.). |
-| `docs/design/ui-156/` | 1 | Ruta `/media/WDElements/Tebeos` y recuento real de la biblioteca. |
+| `docs/design/ui-156/` | 1 | Ruta `/media/disco/Tebeos` y recuento real de la biblioteca. |
 
 La lista exacta, con sha256 y decisión por fichero, está en
 [`evidencia-retirada-E2-2026-11-17.csv`](evidencia-retirada-E2-2026-11-17.csv). Los originales
