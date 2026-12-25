@@ -63,14 +63,15 @@ Visto en la Pi el 2026-12-25 (solo lectura; Transmission 4.1.0-beta.2):
 | Existe, pero fuera de la carpeta de descargas de ZascArr | «Conexión correcta, pero ZascArr no ve la carpeta «X»: lo que se descargue ahí no llegará a la biblioteca. Usa una que esté dentro de «Z».» |
 | No se puede comprobar | El aviso de hoy |
 
-«Existe» sigue R1.4. «Z» es `host_downloads_dir`; si no se conoce, el tercer aviso no sale.
+«Existe» sigue R1.3 y R1.4. «Z» es `host_downloads_dir`; si no se conoce, el tercer aviso no sale. Tampoco sale con la
+carpeta de aMule, que ZascArr también ve.
 
 ## R3. Dentro de ZascArr, la ruta del contenedor
 
 `importer.py`, `paquetes.py`, `paquetes_extraccion.py` y `paquetes_publicacion.py` usan el mismo dato como carpeta propia.
 Con una ruta de la Pi, el importador no pierde nada, porque también mira `downloads_path`; pero la publicación de paquetes
 se iría a la carpeta de aMule. Los cuatro la traducen al contenedor con `traducir_a_contenedor` (#488); si no se puede,
-usan `downloads_path`.
+usan `downloads_path` antes que la de aMule.
 
 ## R4. Lo que ya se envió mal
 
@@ -148,11 +149,12 @@ En `tests/test_transmission_carpeta.py`, primero en rojo. Transmission, simulado
 | R1.7 | `test_ciclo_buscar_ahora_y_mejoras_usan_la_misma_carpeta` |
 | R2.1 | `test_ajustes_ensena_la_ruta_de_la_pi` · `test_ver_ajustes_no_cambia_lo_guardado` |
 | R2.2 | `test_probar_conexion_dice_que_pasa_con_la_carpeta` (uno por fila) |
+| R2.2, límites | `test_probar_conexion_sin_poder_comprobar_da_el_aviso_de_siempre` · `test_sin_carpeta_del_host_no_se_afirma_que_no_se_ve` |
 | R3 | `test_publicar_un_paquete_no_se_va_a_la_carpeta_de_amule` · `test_el_importador_mira_la_ruta_del_contenedor` |
 
 Deben seguir en verde `test_transmission_add.py` y `test_compartidos.py`. La primera simula respuestas en orden y habrá que
-añadirle la de `free-space`, sin tocar lo que exige. Cambia por D3 `test_avisa_si_la_carpeta_no_es_la_de_transmission`. Si
-choca otra, se para y se consulta.
+añadirle la de `free-space`, sin tocar lo que exige. `test_avisa_si_la_carpeta_no_es_la_de_transmission` sigue igual: ese aviso
+queda para cuando no se puede comprobar. Si choca alguna, se para y se consulta.
 
 **En el navegador:** la tarjeta de Transmission a 1280, 375 y 320 px, en los dos temas.
 
