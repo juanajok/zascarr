@@ -36,7 +36,9 @@ ficheros, seguridad ni el ciclo de descargas.
 6. **No cambian** la revisión, lo que se guarda, el orden de los casos, las acciones, las rutas ni los demás textos. Sin
    migración ni JavaScript. La lista plegada sigue en el HTML, así que funciona igual sin red.
 
-Alto previsto con los datos de la Pi: unos 9.250 px a 1280 (cálculo, se medirá al terminar).
+**Medido al terminar** (demo local con 200 casos guardados de 202, 2026-12-25): el bloque plegado ocupa 158 px a 1280 y
+243 px a 375, y la página ya no se desborda a 375 (375 px de ancho; sin el arreglo de la ruta, los mismos 393 que en la
+Pi). Con eso, la página de la Pi quedaría en unos 9.200 px a 1280 y 14.900 a 375 (cálculo, falta comprobarlo allí).
 
 ## Fuera, a propósito
 
