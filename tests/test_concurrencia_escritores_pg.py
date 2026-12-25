@@ -12,7 +12,7 @@ import os
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from tests.test_rescan_biblioteca_pg import (  # noqa: F401  (fixtures/ayudas)
     _cbz,
@@ -32,6 +32,7 @@ from zascarr.services import tagger as tagger_mod
 from zascarr.services.discrepancias import mantener_lo_mio
 from zascarr.services.tagger import TaggerService
 from zascarr.services.tokens_revision import MantenerFirmada, crear_token_mantener
+from zascarr.utils.bloqueo_archivo import clave_de_fichero
 from zascarr.utils.cbz import leer_comicinfo
 
 URL = os.environ.get("TEST_DATABASE_URL")
@@ -75,6 +76,25 @@ def _pausar_escribir(monkeypatch):
     return entro, seguir
 
 
+async def _hasta_que_espere_el_lock(mundo, file_id, tarea):
+    """Vuelve cuando `tarea` está parada en el lock de ese archivo.
+
+    Se pregunta a Postgres en vez de dormir un rato fijo: en una máquina lenta la tarea aún no había
+    mirado el archivo cuando el tagger terminaba, y la prueba fallaba sin que hubiera ningún error.
+    """
+    esperando = text(
+        "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted "
+        "AND database = (SELECT oid FROM pg_database WHERE datname = current_database()) "
+        "AND ((classid::bigint << 32) | objid::bigint) = :clave")
+    async with asyncio.timeout(20):
+        while True:
+            assert not tarea.done(), "debía esperar el lock del tagger y ha terminado sin él"
+            async with mundo.fabrica() as s:
+                if (await s.execute(esperando, {"clave": clave_de_fichero(file_id)})).scalar_one():
+                    return
+            await asyncio.sleep(0.02)
+
+
 async def test_tagger_relee_la_fila_y_no_pierde_mantenida(mundo):
     """El `File` cargado antes del lock no sirve: tras el lock se relee y conserva `mantenida`."""
     ruta, file_id, issue_actual, _ = await _crear_relacion(mundo)
@@ -110,8 +130,7 @@ async def test_mantener_espera_al_tagger_y_no_pierde_su_marca(mundo, monkeypatch
     await asyncio.wait_for(entro.wait(), 10)
     tarea_mantener = asyncio.create_task(_mantener(mundo, token))
     try:
-        await asyncio.sleep(0.4)
-        assert not tarea_mantener.done(), "«Mantener» debe esperar el lock del tagger"
+        await _hasta_que_espere_el_lock(mundo, file_id, tarea_mantener)
     finally:
         seguir.set()
     await tarea_tagger
@@ -164,8 +183,7 @@ async def test_rescan_espera_al_tagger_y_conserva_su_marca(mundo, monkeypatch):
     _cbz(ruta, "contenido-cambiado-mientras-el-tagger-escribe")
     tarea_rescan = asyncio.create_task(_rescan(mundo))
     try:
-        await asyncio.sleep(0.4)
-        assert not tarea_rescan.done(), "el rescan debe esperar el lock del tagger"
+        await _hasta_que_espere_el_lock(mundo, file_id, tarea_rescan)
     finally:
         seguir.set()
     await tarea_tagger
