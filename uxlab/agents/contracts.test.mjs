@@ -6,17 +6,17 @@ import { DeepSeekFlash } from './deepseek.mjs';
 import { readFileSync } from 'node:fs';
 
 test('el agente nunca recibe UUID, query ni fragmentos de URL', () => {
-  const url = publicUrl('http://app:8000/ui/series/123e4567-e89b-12d3-a456-426614174000?author_id=secret#fragment');
+  const url = publicUrl('http://uxlab-app:8000/ui/series/123e4567-e89b-12d3-a456-426614174000?author_id=secret#fragment');
   assert.equal(url,'/ui/series/:id');
   assert.equal(accessibleText('id 123e4567-e89b-12d3-a456-426614174000'), 'id [id]');
 });
 
 test('ninguna petición del navegador accede a API DeepSeek o a otro dominio', () => {
   assert.equal(allowedRequest('https://api.deepseek.com/chat/completions','POST'),false);
-  assert.equal(allowedRequest('http://app:8000/ui/biblioteca','GET'),true);
-  assert.equal(allowedRequest('http://app:8000/ui/series/123e4567-e89b-12d3-a456-426614174000/retirar','POST'),false);
-  assert.equal(allowedRequest('http://app:8000/ui/leer/123e4567-e89b-12d3-a456-426614174000/progreso','POST'),true);
-  assert.equal(allowedRequest('http://app:8000/api/admin','DELETE'),false);
+  assert.equal(allowedRequest('http://uxlab-app:8000/ui/biblioteca','GET'),true);
+  assert.equal(allowedRequest('http://uxlab-app:8000/ui/series/123e4567-e89b-12d3-a456-426614174000/retirar','POST'),false);
+  assert.equal(allowedRequest('http://uxlab-app:8000/ui/leer/123e4567-e89b-12d3-a456-426614174000/progreso','POST'),true);
+  assert.equal(allowedRequest('http://uxlab-app:8000/api/admin','DELETE'),false);
 });
 
 test('teclado rechaza clic y pulsaciones fuera de whitelist', () => {
