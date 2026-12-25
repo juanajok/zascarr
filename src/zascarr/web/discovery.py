@@ -153,8 +153,6 @@ def _contexto_identificador(resolucion: ResolucionIdentificador,
         firmados, omitidas = firmar_resultados([resolucion.resultado], secreto)
         avisos = [] if not omitidas else [
             "El resultado no se puede guardar: falta un identificador o título válido."]
-        if resolucion.motivo:
-            avisos.insert(0, resolucion.motivo)
         detalles = detalles_visibles(
             {resolucion.identificador.fuente.value: resolucion.estado}) if resolucion.estado else []
         fuente = etiqueta_fuente(resolucion.identificador.fuente.value)
@@ -177,7 +175,8 @@ def _contexto_identificador(resolucion: ResolucionIdentificador,
         "avisos": [resolucion.motivo] if resolucion.motivo else [],
         "anuncio": resolucion.motivo or "", "clase_aviso": tipo_aviso("amber").clase,
         "detalles": detalles, "consultadas": "",
-        "hay_consultadas": resolucion.camino == "sin_resultado",
+        # El recuento «Sin coincidencias en…» es de la búsqueda por título; aquí ya lo dice el aviso.
+        "hay_consultadas": False,
     })
     return base
 

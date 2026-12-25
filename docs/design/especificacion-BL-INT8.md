@@ -3,7 +3,8 @@
 > **Estado: APROBADA** (PO, 2026-12-24, sobre `0760978b`) con E1–E8 y **D-6, opción a: solo el diagnóstico**. Se programan la decisión A, la
 > estabilidad y el diagnóstico. **B y C quedan especificadas y sin autorizar.** Sin desplegar, sin ejecutar en la Pi y sin modelo de lenguaje.
 > **Benchmark:** [`benchmark-BL-INT8-identificacion-conjunta.md`](benchmark-BL-INT8-identificacion-conjunta.md).
-> **Fase de diagnóstico: programada** (PR 1598), sin medir en la biblioteca real. Lo que falta está en §11.
+> **Fase de diagnóstico: programada (PR 1598) y medida** en la Pi el 2026-12-24: [`medicion-BL-INT8-2026-12-24.md`](medicion-BL-INT8-2026-12-24.md).
+> **B y C, aparcadas:** alcanzarían como máximo 5 pendientes en 5 grupos (§9).
 > **Depende de** BL-INT4 y BL-INT7b-1…3, fusionadas.
 > **Medido** en local sobre los 6.182 nombres guardados el 2026-12-21, con el código de `71ab00c6` para el resolutor. Sin tocar la Pi.
 > **Datos:** nombres sintéticos (`Zorvak`); de la biblioteca, solo recuentos.
@@ -339,4 +340,4 @@ existe `scripts/medicion/proponer_series_ausentes.py`, y Kapowarr agrupa archivo
 - **El catálogo del ensayo no es el real:** uno estaba vacío y el otro se derivó de los archivos ya asignados. Las causas y el máximo alcanzable **no se
   conocen** hasta medir contra el catálogo de verdad. El segundo ensayo solo sirvió para recorrer todas las causas y medir el tiempo.
 - **G-5 no está comprobado.** Con 52 s en un portátil, los 3 minutos en la Pi no se pueden dar por hechos.
-- **Pendiente, con autorización aparte:** desplegar una versión que lo incluya y ejecutar la medición en la Pi. Con ese resultado se aplica la regla de §9.
+- **Resuelto después:** la medición en la Pi (2026-12-24) dio las causas reales y 51 s, así que G-5 se cumple.
