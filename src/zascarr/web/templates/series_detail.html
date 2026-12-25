@@ -95,6 +95,7 @@
       {% endif %}
     </p>
     {% if aviso_guardado %}{{ ui.aviso("ok", aviso_guardado) }}{% endif %}
+    {% include "_aviso_numeros_perdidos.html" %}
     {% if aviso_quiero %}{{ ui.aviso(aviso_quiero[0], aviso_quiero[1], foco=true) }}{% endif %}
   </div>
   <div class="series-acciones-cabecera">

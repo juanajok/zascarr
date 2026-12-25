@@ -736,6 +736,9 @@ RESPUESTAS: dict[EstadoResultado, Respuesta] = {
              "(por ejemplo una grapa y un recopilatorio). Elige otro número o revísalo a mano."),
     _R.NO_ENCONTRADO: Respuesta(400, "El archivo o la serie ya no existen. Recarga la página."),
     _R.DATOS_NO_VALIDOS: Respuesta(400, "Escribe el número del tebeo antes de confirmar."),
+    _R.OBRA_UNICA: Respuesta(
+        409, "Esta serie está marcada como tomo único y no lleva números. No se ha tocado nada: "
+             "pulsa «Ver antes de organizar» para decidir."),
     _R.DESTINO_OCUPADO: Respuesta(
         409, "Otro archivo ocupó el nombre de destino mientras se copiaba. No se ha tocado nada; "
              "inténtalo de nuevo."),
@@ -811,7 +814,7 @@ async def previa_asignar(request: Request, file_id: UUID, series_id: UUID = Quer
 
 @router.post("/{file_id}/asignar", response_class=HTMLResponse)
 async def asignar(request: Request, file_id: UUID, series_id: UUID = Form(...),
-                  issue_number: str = Form(...),
+                  issue_number: str = Form(...), serie_normal: bool = Form(default=False),
                   db: AsyncSession = Depends(get_db)) -> HTMLResponse:
     """Asigna con el servicio RECUPERABLE (ADR 0006): copia verificada, confirmación en la BD y
     después se retira el original. El movimiento NO usa la sesión de la petición: el servicio
@@ -821,7 +824,8 @@ async def asignar(request: Request, file_id: UUID, series_id: UUID = Form(...),
         r = Resultado(EstadoResultado.DATOS_NO_VALIDOS, "número vacío")
     else:
         try:
-            r = await servicio_por_defecto().asignar(file_id, series_id, issue_number)
+            r = await servicio_por_defecto().asignar(
+                file_id, series_id, issue_number, serie_normal=serie_normal)
         except Exception as exc:  # noqa: BLE001 — nada llega al coleccionista como un 500 sin explicar
             logger.error("pendientes.asignar_fallo", error=type(exc).__name__)
             r = None
