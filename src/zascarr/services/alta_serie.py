@@ -67,6 +67,7 @@ from zascarr.services.tokens_revision import (
     MAX_TITULO,
     AltaFirmada,
     crear_token_alta,
+    separar_alcance,
     texto_firmable,
     verificar_token_alta,
     verificar_token_candidata,
@@ -505,7 +506,8 @@ class AltaDeSerie:
             "version": VERSION_PROCEDENCIA, "origen": alta.origen, "fuente": alta.fuente,
             "id_externo": alta.id_externo,
             # `null` si no partió de una carpeta; la clave reservada (con NUL) nunca se guarda: JSONB no la admite.
-            "desde_grupo": None if alta.clave == CLAVE_SIN_GRUPO else alta.clave,
+            # Con alcance «un archivo» (BL-ALTA1) el contexto lleva además el archivo: se guarda solo la carpeta.
+            "desde_grupo": None if alta.clave == CLAVE_SIN_GRUPO else separar_alcance(alta.clave)[0],
             "fecha": datetime.fromtimestamp(inicio, UTC).isoformat(), "tradicion_elegida": True,
             "operacion_id": alta.operacion,
         }

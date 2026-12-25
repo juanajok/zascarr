@@ -301,12 +301,36 @@ def _contexto_del_token(token: str, secret: str) -> str | None:
     return contexto if isinstance(contexto, str) and contexto else None
 
 
+#: BL-ALTA1: el asistente puede trabajar con UN archivo de la carpeta. Su alcance se firma dentro del contexto del token:
+#: `<clave>␀archivo=<id>`. Lleva un NUL, que ninguna ruta de carpeta puede tener, así que un token de un archivo no vale
+#: para otro archivo ni para la carpeta, ni al revés. Nunca se guarda en la base (JSONB no admite el NUL).
+SEPARADOR_DE_ALCANCE = "\x00archivo="
+
+
+def contexto_de_alcance(clave: str, archivo: str | None = None) -> str:
+    """El contexto que se firma: la `clave` del grupo, o la `clave` más el archivo si el alcance es «un archivo»."""
+    return clave if not archivo else f"{clave}{SEPARADOR_DE_ALCANCE}{archivo}"
+
+
+def separar_alcance(contexto: str) -> tuple[str, str | None]:
+    """Lo contrario de `contexto_de_alcance`: (clave del grupo, id del archivo o `None`)."""
+    clave, separador, archivo = contexto.partition(SEPARADOR_DE_ALCANCE)
+    return (clave, archivo) if separador else (contexto, None)
+
+
 def grupo_de_un_token(token: str, secret: str) -> str | None:
     """La clave del GRUPO de carpeta con la que se firmó un token (el de alta, el de candidata…), o `None` si no tiene
     grupo (`CLAVE_SIN_GRUPO`) o la firma no vale. Solo LEE el contexto firmado —no comprueba propósito ni caducidad—:
     sirve para decidir a dónde llevar a la persona tras una confirmación, nunca para autorizar nada."""
-    clave = _contexto_del_token(token, secret)
-    return None if clave is None or clave == CLAVE_SIN_GRUPO else clave
+    contexto = _contexto_del_token(token, secret)
+    return None if contexto is None or contexto == CLAVE_SIN_GRUPO else separar_alcance(contexto)[0]
+
+
+def archivo_de_un_token(token: str, secret: str) -> str | None:
+    """El id del archivo con el que se firmó un token (alcance «un archivo»), o `None` si es de una carpeta entera, no
+    tiene grupo o la firma no vale. Como `grupo_de_un_token`, solo lee: no autoriza nada."""
+    contexto = _contexto_del_token(token, secret)
+    return None if contexto is None or contexto == CLAVE_SIN_GRUPO else separar_alcance(contexto)[1]
 
 
 def _uuid_texto(v: object) -> bool:

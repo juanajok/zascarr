@@ -22,9 +22,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.config import get_settings
 from zascarr.core.matcher import normalize_title
+from zascarr.core.numero_para_revisar import numero_para_revisar
 from zascarr.database import get_db
-from zascarr.models import File, Series
-from zascarr.services import registro_biblioteca
+from zascarr.models import EDITION_KIND_A_FORMAT, File, IssueFormat, Series
+from zascarr.services import registro_biblioteca, series_que_faltan
 from zascarr.services.asignacion import (
     EstadoResultado,
     PreviaAsignacion,
@@ -38,19 +39,26 @@ from zascarr.services.obras_autoconclusivas import (
     ObraAutoconclusivaError,
     crear_obra_autoconclusiva,
 )
-from zascarr.services.review import MOTIVO_COLISION_EDICION, ClavePendiente, ReviewService
+from zascarr.services.review import (
+    MOTIVO_COLISION_EDICION,
+    ClavePendiente,
+    ReviewService,
+    sugerencia_fiable,
+)
 from zascarr.services.revision_carpetas import (
     LIMITE_MAXIMO,
     RespuestaCarpetas,
     RevisionCarpetas,
     Suelto,
+    clave_de_grupo,
 )
 from zascarr.services.runtime_settings import RuntimeSettingsService
 from zascarr.services.sugerencia_carpeta import SugerenciaCarpeta, sugerencias_por_carpeta
-from zascarr.services.vinculacion_en_sitio import vincular_en_sitio
+from zascarr.services.vinculacion_en_sitio import vinculables, vincular_en_sitio
 from zascarr.utils.cover import cached_image_response, extract_cover_thumbnail, puede_tener_portada
 from zascarr.utils.naming import parse_comic_filename
-from zascarr.web.contexto_carpetas import ContextoCarpetas
+from zascarr.web.contexto_carpetas import ORIGEN_FALTAN, RUTA_FALTAN, ContextoCarpetas
+from zascarr.web.library import _TRADICION_LABEL
 from zascarr.web.routes import crear_templates
 
 
@@ -61,6 +69,8 @@ def _miles(n: int) -> str:
 
 templates = crear_templates()
 templates.env.filters["miles"] = _miles
+#: BL-UX1: «Es un tomo único» ofrece todas las tradiciones, con las etiquetas de la Biblioteca.
+templates.env.globals["tradiciones"] = [(t.value, n) for t, n in _TRADICION_LABEL.items()]
 logger = structlog.get_logger()
 
 router = APIRouter(prefix="/ui/pendientes", tags=["ui"])
@@ -70,7 +80,8 @@ def _detected_label(filename: str) -> str:
     parsed = parse_comic_filename(filename)
     if not parsed.series:
         return "Sin detectar"
-    return f"{parsed.series} #{parsed.issue_number}" if parsed.issue_number else parsed.series
+    numero = numero_para_revisar(filename, parsed).numero
+    return f"{parsed.series} #{numero}" if numero else parsed.series
 
 
 def _suggestion(file: File, por_carpeta: SugerenciaCarpeta | None = None) -> dict | None:
@@ -80,7 +91,7 @@ def _suggestion(file: File, por_carpeta: SugerenciaCarpeta | None = None) -> dic
     número de issue se prefilla del propio nombre de archivo cuando el
     parser lo detectó; si no, el coleccionista lo escribe a mano igual
     que en una búsqueda manual."""
-    parsed = parse_comic_filename(file.file_name)
+    numero = numero_para_revisar(file.file_name, parse_comic_filename(file.file_name)).numero or ""
     if por_carpeta is not None:
         # BL-PARSE3 R3: la carpeta manda sobre el candidato del matcher, con su motivo.
         return {
@@ -89,7 +100,7 @@ def _suggestion(file: File, por_carpeta: SugerenciaCarpeta | None = None) -> dic
             "start_year": por_carpeta.start_year,
             "score_pct": None,
             "por_carpeta": por_carpeta.hermanos,
-            "issue_number": parsed.issue_number or "",
+            "issue_number": numero,
         }
     candidatos = (file.metadata_ or {}).get("candidates") or []
     if not candidatos:
@@ -100,7 +111,7 @@ def _suggestion(file: File, por_carpeta: SugerenciaCarpeta | None = None) -> dic
         "title": mejor["title"],
         "start_year": mejor.get("start_year"),
         "score_pct": round(mejor["score"] * 100),
-        "issue_number": parsed.issue_number or "",
+        "issue_number": numero,
     }
 
 
@@ -114,25 +125,49 @@ def _puede_vincular(f: File) -> bool:
 
 
 async def _cards(db: AsyncSession, archivos: list[File]) -> list[dict]:
-    """Las tarjetas de una página, con la sugerencia por la carpeta (una consulta, BL-PARSE3)."""
+    """Las tarjetas de una página, con la sugerencia por la carpeta (una consulta, BL-PARSE3) y,
+    en las fiables, si la publicación se puede vincular (otra, BL-UX10)."""
     por_carpeta = await sugerencias_por_carpeta(db, archivos)
-    return [_card(f, por_carpeta.get(f.id)) for f in archivos]
+    cards = [_card(f, por_carpeta.get(f.id)) for f in archivos]
+    pedidos = {}
+    for c in cards:
+        s = c["suggestion"]
+        if c["propuesta"] == "organizar" and c["puede_vincular"] and s["issue_number"]:
+            edicion = parse_comic_filename(c["file"].file_name).edition_kind
+            pedidos[c["file"].id] = (
+                UUID(str(s["series_id"])), str(s["issue_number"]),
+                EDITION_KIND_A_FORMAT.get(edicion, IssueFormat.SINGLE_ISSUE))
+    listos = await vinculables(db, pedidos)
+    for c in cards:
+        if c["file"].id in listos:
+            c["propuesta"] = "vincular"
+    return cards
 
 
-async def _card_sola(db: AsyncSession, f: File) -> dict:
-    """La tarjeta que se repinta sola (tras un error) conserva su sugerencia por la carpeta."""
-    return (await _cards(db, [f]))[0]
+async def _card_sola(db: AsyncSession, f: File, accion: str) -> dict:
+    """La tarjeta que se repinta sola (tras un error) conserva su sugerencia por la carpeta, y
+    abre «Otras opciones» si la `accion` que falló no era la propuesta (BL-UX10 R2)."""
+    card = (await _cards(db, [f]))[0]
+    return {**card, "abrir": card["propuesta"] != accion}
 
 
 def _card(f: File, por_carpeta: SugerenciaCarpeta | None = None) -> dict:
+    fiable = por_carpeta is not None or sugerencia_fiable(f)
     return {
+        # BL-UX10 R1: la única acción que la tarjeta pone delante.
+        "propuesta": "organizar" if fiable else "buscar",
         "file": f,
         "detected": _detected_label(f.file_name),
+        # BL-INT7b-4: el número no sale de la lectura de siempre; la tarjeta pide comprobarlo.
+        "numero_recuperado": numero_para_revisar(
+            f.file_name, parse_comic_filename(f.file_name)).recuperado,
         "formato": ((f.file_format.value.upper()
                      if getattr(f, "file_format", None) is not None else
                      Path(f.file_name).suffix.lstrip(".").upper()) or "?"),
         "suggestion": _suggestion(f, por_carpeta),
         "puede_vincular": _puede_vincular(f),
+        # BL-ALTA1: la carpeta (grupo) del archivo, para «Buscar edición en las fuentes».
+        "clave_carpeta": clave_de_grupo(f.file_path),
         # U12: ausencia CONOCIDA (por la extensión, sin I/O): ni `<img>` ni petición ni bloque.
         "con_portada": puede_tener_portada(f.file_path,
                                            (f.metadata_ or {}).get("formato_contenido")),
@@ -191,6 +226,12 @@ def _rango(desde: int, hasta: int, total: int) -> dict:
     return {"desde": desde, "hasta": hasta, "total": total}
 
 
+def _clave_de_cola(texto: str) -> ClavePendiente | None:
+    """El cursor de «Por revisar» lleva grupo; sin él (dirección antigua o de sueltos) no vale."""
+    clave = ClavePendiente.desde_texto(texto)
+    return clave if clave and clave.grupo is not None else None
+
+
 @router.get("", response_class=HTMLResponse)
 async def index(
     request: Request,
@@ -203,17 +244,23 @@ async def index(
     """La cola de pendientes, por cursor (U12). `despues` / `antes` son claves
     `imported_at|id`; una que no vale, o las dos a la vez, dan la primera página: una URL
     manipulada o vieja nunca es un error."""
-    k_despues, k_antes = ClavePendiente.desde_texto(despues), ClavePendiente.desde_texto(antes)
+    k_despues, k_antes = _clave_de_cola(despues), _clave_de_cola(antes)
     if k_despues and k_antes:
         k_despues = k_antes = None
     limite = tamano if tamano in TAMANOS_DE_PAGINA else 50
     pagina = await ReviewService(db).pagina_de_pendientes(
         despues=k_despues, antes=k_antes, limite=limite,
         solo_sugerencia=solo_sugerencia)
+    # U26: el filtro vacío explica cuántos hay en total. Es una sola consulta y solo aparece
+    # en ese caso; no se paga en la lista normal.
+    total_todos = None
+    if not pagina.archivos and solo_sugerencia:
+        total_todos = await ReviewService(db).count_pending()
     contexto: dict = {
         "cards": await _cards(db, pagina.archivos),
         "rango": _rango(pagina.desde, pagina.hasta, pagina.total),
         "solo_sugerencia": solo_sugerencia,
+        "total_todos": total_todos,
         "tamano": limite,
         "url_solo": _url_inicio(solo_sugerencia=True, tamano=limite),
         "url_todos": _url_inicio(solo_sugerencia=False, tamano=limite),
@@ -244,20 +291,29 @@ async def index(
 async def recuento_de_carpetas(
     request: Request, db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
-    """El enlace «Verlos por carpeta (N carpetas)», que la lista pide DESPUÉS de pintarse.
+    """La acción principal de la bandeja, que la lista pide DESPUÉS de pintarse.
 
     Contar carpetas agrupa todos los pendientes en memoria (medido: ~100 ms con 1.322, frente a
-    ~13 ms de toda la lista), así que no bloquea la carga de la bandeja. Si falla, o no hay
-    carpetas, responde 204 y el enlace se queda como estaba, sin número: es un adorno del
-    enlace, no puede romper nada."""
+    ~13 ms de toda la lista), así que no bloquea la carga de la bandeja. Con cero carpetas, el
+    principal pasa a ser la cola de sueltos: para eso solo hace falta el total de pendientes
+    (una consulta barata), no materializar los grupos. Si falla, responde 204 y la lista se
+    queda con sus dos enlaces neutros: el recuento es una mejora, no puede romper la bandeja."""
     try:
         n = await contar_carpetas(db)
     except Exception as exc:  # noqa: BLE001 — no debe afectar a la bandeja
         logger.warning("pendientes.recuento_de_carpetas_fallo", error=type(exc).__name__)
         return HTMLResponse(status_code=204)
+    contexto = {"carpetas": n, "sueltos": None}
     if not n:
-        return HTMLResponse(status_code=204)
-    resp = templates.TemplateResponse(request, "_pendientes_carpetas_enlace.html", {"carpetas": n})
+        try:
+            total = await ReviewService(db).count_pending()
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("pendientes.recuento_de_sueltos_fallo", error=type(exc).__name__)
+            return HTMLResponse(status_code=204)
+        if not total:
+            return HTMLResponse(status_code=204)
+        contexto = {"carpetas": 0, "sueltos": total}
+    resp = templates.TemplateResponse(request, "_pendientes_carpetas_enlace.html", contexto)
     resp.headers["Cache-Control"] = "no-store"
     return resp
 
@@ -273,7 +329,7 @@ async def rango(
     """«Mostrando X–Y de N» recalculado sobre el conjunto ACTUAL, para refrescar tras
     resolver una tarjeta sin recargar. `primero` y `ultimo` son las claves de los extremos
     de la página que se ve. Solo lectura."""
-    k1, k2 = ClavePendiente.desde_texto(primero), ClavePendiente.desde_texto(ultimo)
+    k1, k2 = _clave_de_cola(primero), _clave_de_cola(ultimo)
     if k1 is None or k2 is None:
         return HTMLResponse(status_code=204)        # htmx no intercambia un 204
     servicio = ReviewService(db)
@@ -537,6 +593,31 @@ async def carpetas(
     return resp
 
 
+@router.get("/series-que-faltan", response_class=HTMLResponse)
+async def lista_de_series_que_faltan(
+    request: Request,
+    desplazamiento: int = Query(default=0, ge=0),
+    db: AsyncSession = Depends(get_db),
+) -> HTMLResponse:
+    """BL-INT12, fase 2: títulos de los pendientes que no están entre las series, SOLO LECTURA.
+    No consulta fuentes ni mira el disco: cada enlace abre el asistente de una carpeta con el
+    título ya escrito."""
+    try:
+        lista = await series_que_faltan.series_que_faltan(db, desplazamiento)
+    except Exception as exc:  # noqa: BLE001 — un fallo no puede dejar recuentos a medias
+        logger.warning("pendientes.series_que_faltan_fallo", error=type(exc).__name__)
+        resp = templates.TemplateResponse(
+            request, "series_que_faltan.html", {"error": True}, status_code=503)
+    else:
+        # `sufijo` y no `contexto_query`: ese nombre lo fija la petición, que aquí no trae origen.
+        sufijo = ContextoCarpetas(
+            origen=ORIGEN_FALTAN, desplazamiento=str(lista.desplazamiento or "")).query
+        resp = templates.TemplateResponse(request, "series_que_faltan.html", {
+            "error": False, "l": lista, "sufijo": sufijo, "ruta": RUTA_FALTAN})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 @router.get("/sueltos", response_class=HTMLResponse)
 async def sueltos(
     request: Request,
@@ -772,7 +853,8 @@ async def asignar(request: Request, file_id: UUID, series_id: UUID = Form(...),
         return templates.TemplateResponse(
             request, "_asignacion_aviso.html", {"aviso": aviso}, status_code=resp.status)
     return templates.TemplateResponse(
-        request, "_tarjeta_pendiente.html", {"c": await _card_sola(db, file), "aviso": aviso},
+        request, "_tarjeta_pendiente.html",
+        {"c": await _card_sola(db, file, "organizar"), "aviso": aviso},
         status_code=resp.status)
 
 
@@ -799,7 +881,8 @@ async def vincular(
         return templates.TemplateResponse(
             request, "_asignacion_aviso.html", {"aviso": aviso}, status_code=409)
     return templates.TemplateResponse(
-        request, "_tarjeta_pendiente.html", {"c": await _card_sola(db, file), "aviso": aviso},
+        request, "_tarjeta_pendiente.html",
+        {"c": await _card_sola(db, file, "vincular"), "aviso": aviso},
         status_code=409)
 
 
@@ -831,7 +914,8 @@ async def vincular_especial(
             return templates.TemplateResponse(
                 request, "_asignacion_aviso.html", {"aviso": aviso}, status_code=400)
         return templates.TemplateResponse(
-            request, "_tarjeta_pendiente.html", {"c": await _card_sola(db, file), "aviso": aviso},
+            request, "_tarjeta_pendiente.html",
+            {"c": await _card_sola(db, file, "especial"), "aviso": aviso},
             status_code=400)
     return templates.TemplateResponse(request, "_accion_ok.html", {
         "titulo": "Guardado como especial.",
@@ -869,7 +953,8 @@ async def crear_one_shot(
             return templates.TemplateResponse(
                 request, "_asignacion_aviso.html", {"aviso": aviso}, status_code=400)
         return templates.TemplateResponse(
-            request, "_tarjeta_pendiente.html", {"c": await _card_sola(db, file), "aviso": aviso},
+            request, "_tarjeta_pendiente.html",
+            {"c": await _card_sola(db, file, "one-shot"), "aviso": aviso},
             status_code=400)
     return templates.TemplateResponse(request, "_accion_ok.html", {
         "titulo": "Creado como tomo único.",

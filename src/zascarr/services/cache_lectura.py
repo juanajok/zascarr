@@ -17,6 +17,7 @@ from pathlib import Path
 import structlog
 
 from zascarr.config import Settings, get_settings
+from zascarr.core.formato_contenedor import VERSION_PAGINAS
 from zascarr.models import File, MotivoRar
 from zascarr.utils.lector_rar import ErrorRar, borrar_arbol, extraer_completo
 
@@ -78,7 +79,7 @@ class CacheLectura:
 
     def clave(self, file: File) -> str:
         base = file.sha256_hash or str(file.file_mtime_ns or file.id)
-        return f"{file.id}-{base[:12]}"
+        return f"{file.id}-{base[:12]}-{VERSION_PAGINAS}"
 
     def ruta(self, file: File) -> Path:
         return self.base / self.clave(file)

@@ -1,0 +1,58 @@
+{#- BL-IA03 (pieza A): «Investigar con IA». Especificación §3 y §3.1; ADR 0031 (puntos 3, 4 y 11).
+    La clave y la contraseña NUNCA llevan `value`. El aviso del punto 4 lleva la marca `aviso_mostrado` de su
+    origen: sin la del origen enviado no se activa. Sin proveedor sugerido ni dominios reales en los ejemplos.
+    El `fieldset` con su `id` estable vive en ajustes.html (prueba de anclas). -#}
+      <p class="ajustes-desc">Opcional: un servicio de IA que tú eliges te ayuda a identificar un pendiente difícil. Viene apagado.</p>
+      <form hx-post="/ui/ajustes/guardar/ia" hx-target="#resultado-ia" hx-swap="innerHTML">
+        {% with host=ia_proveedor_host, marca=ia_marca_aviso, oob=false %}{% include "_ajustes_ia_aviso.html" %}{% endwith %}
+        <div class="ajustes-campos">
+          <label class="legal-checkbox">
+            <input type="checkbox" name="enabled" value="true" {% if ia_enabled %}checked{% endif %}>
+            Activar «Investigar con IA»
+          </label>
+          <label>Dirección del proveedor
+            <input type="url" name="base_url" value="{{ ia_base_url }}" maxlength="500" placeholder="https://…">
+          </label>
+          {% if ia_http %}<p class="ajustes-hint">Con http:// los datos viajan sin cifrar por tu red.</p>{% endif %}
+          <label>Clave del proveedor
+            <input id="ia-api-key" type="password" name="api_key" autocomplete="off"
+                   placeholder="{{ 'ya guardada — deja en blanco para no cambiarla' if ia_clave_configurada else 'sin configurar' }}">
+          </label>
+          <label>Modelo
+            <input type="text" name="modelo" value="{{ ia_modelo }}" maxlength="100">
+          </label>
+          <label>Cómo pagas
+            <select name="modo_coste">
+              <option value="por_uso" {% if ia_modo_coste == "por_uso" %}selected{% endif %}>Por uso</option>
+              <option value="cuota_fija" {% if ia_modo_coste == "cuota_fija" %}selected{% endif %}>Cuota fija (suscripción con tope de peticiones)</option>
+            </select>
+          </label>
+          <label>Precio de lo que se envía (€ por millón, como lo publica tu proveedor)
+            <input type="text" inputmode="decimal" name="tarifa_entrada" value="{{ ia_tarifa_entrada }}" maxlength="12">
+          </label>
+          <label>Precio de lo que responde (€ por millón, como lo publica tu proveedor)
+            <input type="text" inputmode="decimal" name="tarifa_salida" value="{{ ia_tarifa_salida }}" maxlength="12">
+          </label>
+          {% if ia_tarifas_fecha %}<p class="ajustes-hint">Precios apuntados el {{ ia_tarifas_fecha }}.</p>{% endif %}
+          <label>Peticiones al mes (solo con cuota fija)
+            <input type="text" inputmode="numeric" name="peticiones_mes" value="{{ ia_peticiones_mes or '' }}" maxlength="6">
+          </label>
+          <label>Presupuesto al mes (€)
+            <input type="text" inputmode="decimal" name="presupuesto" value="{{ ia_presupuesto }}" maxlength="12">
+          </label>
+          <p class="ajustes-hint">El presupuesto es una estimación de ZascArr y no es una garantía del importe facturado: fija también un límite en tu proveedor.</p>
+          {#- Pieza E (E2): gasto del mes, solo lectura; distingue presupuesto agotado y parada por cobro mayor. -#}
+          {% if ia_gasto_consumo %}<p class="ajustes-hint">{{ ia_gasto_consumo }}</p>{% endif %}
+          {% if ia_gasto_aviso %}{{ ui.aviso(ia_gasto_aviso_tipo, ia_gasto_aviso, viva=false) }}{% endif %}
+          {% if hay_contrasena %}
+          <label>Tu contraseña actual
+            <input id="ia-contrasena-actual" type="password" name="contrasena_actual" autocomplete="current-password">
+          </label>
+          <p class="ajustes-hint">Se pide al activar y al cambiar la dirección o la clave.</p>
+          {% else %}
+          <p class="ajustes-hint">Para pedir tu contraseña al activar o cambiar la dirección o la clave, primero ponle una contraseña a ZascArr (Seguridad).</p>
+          {% endif %}
+        </div>
+        <div class="ajustes-actions"><button type="submit">Guardar</button></div>
+      </form>
+      <div id="resultado-ia" aria-live="polite"></div>

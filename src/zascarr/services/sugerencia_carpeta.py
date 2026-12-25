@@ -23,6 +23,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from zascarr.core.numero_para_revisar import numero_para_revisar
 from zascarr.models import File, Issue, Series
 from zascarr.utils.naming import es_titulo_de_anual, parse_comic_filename
 
@@ -83,10 +84,15 @@ async def sugerencias_por_carpeta(
         # R2: un anual solo con una serie anual, y al revés (la misma regla que el matcher).
         if parsed.is_annual != es_titulo_de_anual(fila.title):
             continue
+        leido = numero_para_revisar(f.file_name, parsed)
         # R2b: lo que queda pendiente en una carpeta homogénea suele ser lo que no encaja
         # (especiales, promocionales, otras obras): sin número, especial o con un año por número.
-        if (not parsed.issue_number or parsed.is_special
-                or _NUMERO_CON_FORMA_DE_ANIO.fullmatch(parsed.issue_number)):
+        if (not leido.numero or parsed.is_special
+                or _NUMERO_CON_FORMA_DE_ANIO.fullmatch(leido.numero)):
+            continue
+        # BL-INT7b-4 (E2): un número recuperado no cambia la serie que ya se sugería.
+        guardadas = (f.metadata_ or {}).get("candidates") or []
+        if leido.recuperado and guardadas and str(guardadas[0]["series_id"]) != str(fila.series_id):
             continue
         sugerencias[f.id] = SugerenciaCarpeta(
             series_id=UUID(str(fila.series_id)), title=fila.title,

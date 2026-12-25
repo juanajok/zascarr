@@ -156,7 +156,7 @@ La garantía y el **único camino verificado** van **una vez**, en la cabecera d
 Comando (solo lectura, ~2 min en el disco USB):
 
 ```bash
-python3 censo_zip_por_contenido.py /media/WDElements/Tebeos --tsv ~/eval-rar/salida/zip-por-contenido.tsv
+python3 censo_zip_por_contenido.py /media/disco/Tebeos --tsv ~/eval-rar/salida/zip-por-contenido.tsv
 ```
 
 ## 10. Pruebas (se escriben con la implementación; PASS/FAIL/NOT RUN separados)

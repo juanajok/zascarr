@@ -241,7 +241,8 @@ class TestClientesApagados:
         html = (TEMPLATES_DIR / "estado.html").read_text(encoding="utf-8")
         assert 'disabled: "Desactivado"' in html
         assert 'disabled: "neutral"' in html
-        assert 'if (level === "warn" || level === "bad") detailParts.push' in html
+        assert 'if (level === "bad") {' in html
+        assert '} else if (level === "warn") {' in html
 
 
 class TestHealthDisk:
@@ -387,10 +388,10 @@ class TestHealthBackup:
         assert body["checks"]["backup"] == esperado
         assert body["status"] == "degraded"
 
-    def test_fichero_ausente_es_error_sin_500(self, tmp_path, monkeypatch):
+    def test_fichero_ausente_es_no_record_sin_500(self, tmp_path, monkeypatch):
         monkeypatch.setattr(get_settings(), "backup_status_file", str(tmp_path / "no-existe.json"))
         body = self._pedir()
-        assert body["checks"]["backup"] == "error"
+        assert body["checks"]["backup"] == "no_record"
         assert body["status"] == "degraded"
         assert "No hay registro" in body["warnings"]["backup"]
 
@@ -421,6 +422,8 @@ class TestHealthBackup:
         assert 'backup: "Copias de seguridad"' in html
         assert "Copia reciente verificada" in html
         assert "La última copia falló" in html
+        assert "Sin copias registradas" in html
+        assert "no_record" in html
 
 
 class TestHealthRestore:
@@ -490,10 +493,10 @@ class TestHealthRestore:
         assert body["checks"]["restore"] == esperado
         assert body["status"] == "degraded"
 
-    def test_fichero_ausente_es_error_sin_500(self, tmp_path, monkeypatch):
+    def test_fichero_ausente_es_no_record_sin_500(self, tmp_path, monkeypatch):
         monkeypatch.setattr(get_settings(), "restore_status_file", str(tmp_path / "no-existe.json"))
         body = self._pedir()
-        assert body["checks"]["restore"] == "error"
+        assert body["checks"]["restore"] == "no_record"
         assert body["status"] == "degraded"
         assert "No hay registro" in body["warnings"]["restore"]
 
@@ -524,6 +527,7 @@ class TestHealthRestore:
         assert 'restore: "Comprobación de restauración"' in html
         assert "Comprobación de restauración reciente verificada" in html
         assert "La última comprobación de restauración falló" in html
+        assert "Sin comprobación de restauración" in html
 
 
 class TestDiscoFueraDelBucle:

@@ -89,6 +89,11 @@ class Semana:
     def interesantes(self) -> int:
         return sum(1 for n in self.novedades if n.interes)
 
+    @property
+    def propias(self) -> int:
+        """Novedades que casan con una serie de la biblioteca (BL-UX16)."""
+        return sum(1 for n in self.novedades if n.series_id is not None)
+
 
 def lunes_de(fecha: date) -> date:
     return fecha - timedelta(days=fecha.weekday())
@@ -319,6 +324,13 @@ def filtrar_editorial(semana: Semana, editorial: str | None) -> Semana:
         return semana
     return Semana(inicio=semana.inicio, fin=semana.fin,
                   novedades=[n for n in semana.novedades if n.editorial == editorial],
+                  fuentes_fallidas=semana.fuentes_fallidas)
+
+
+def solo_propias(semana: Semana) -> Semana:
+    """Solo las novedades de series de la biblioteca (BL-UX16, D8)."""
+    return Semana(inicio=semana.inicio, fin=semana.fin,
+                  novedades=[n for n in semana.novedades if n.series_id is not None],
                   fuentes_fallidas=semana.fuentes_fallidas)
 
 

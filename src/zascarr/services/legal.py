@@ -110,6 +110,10 @@ _RETORNOS_LEGALES: tuple[tuple[re.Pattern[str], frozenset[str]], ...] = (
     (re.compile(
         r"/ui/leer/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
         r"[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"), frozenset()),
+    # Ficha de la saga: «Pedir los números que faltan» (BL-SAGA1 §8).
+    (re.compile(
+        r"/ui/arcos/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
+        r"[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"), frozenset()),
 )
 
 #: Límites que ya impone la ruta GET del destino. Un valor fuera de rango

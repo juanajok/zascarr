@@ -21,7 +21,7 @@ from sqlalchemy.orm import selectinload
 from zascarr.config import get_settings
 from zascarr.database import get_db
 from zascarr.models import Issue, Wishlist, WishlistStatus
-from zascarr.services.causa_deseo import causa_de_motivo, cliente_de_descarga
+from zascarr.services.causa_deseo import causa_de_motivo, cliente_de_descarga, motivo_visible
 from zascarr.services.estado_deseo import aspecto_de_deseo
 from zascarr.services.legal import is_acknowledged, require_legal_acknowledgment
 from zascarr.services.orchestrator import (
@@ -62,14 +62,21 @@ _ESTADO_LABEL = {
 _EAGER = (selectinload(Wishlist.series), selectinload(Wishlist.issue).selectinload(Issue.series))
 
 
+#: BL-UX24: causas que piden algo a la persona; su explicación sale abierta. El resto, plegada.
+_CAUSAS_QUE_PIDEN_ALGO = frozenset({"sin_configurar", "fallo", "elegir"})
+
+
 def _row(item: Wishlist) -> dict:
     series = item.series or (item.issue.series if item.issue else None)
     referencia = ((getattr(series, "reference_name", None) or series.title)
                   if series else "?")
-    if item.issue:
-        numero = item.issue.number_key or item.issue.issue_number
-        if numero:
-            referencia = f"{referencia} #{numero}"
+    numero = (item.issue.number_key or item.issue.issue_number) if item.issue else None
+    if not numero and item.numero is not None:
+        numero = item.numero
+    if numero is not None and numero != "":
+        referencia = f"{referencia} #{numero}"
+    causa = causa_de_motivo(item.last_error)
+    buscable = item.status in (WishlistStatus.WANTED, WishlistStatus.FAILED)
     return {
         "item": item,
         "referencia": referencia,
@@ -81,7 +88,7 @@ def _row(item: Wishlist) -> dict:
         # D10: "Buscar ahora" solo tiene sentido en un estado accionable —
         # una vez descargando/en biblioteca, esto no es la herramienta
         # para tocarlo (no hay override manual de una descarga en curso).
-        "puede_buscar_ahora": item.status in (WishlistStatus.WANTED, WishlistStatus.FAILED),
+        "puede_buscar_ahora": buscable,
         # Descargas manuales que no enlazan (p. ej. _Unsorted → especial): se
         # pueden dar por conseguidas a mano para no dejar el deseo colgado.
         "puede_marcar_conseguido": item.status == WishlistStatus.DOWNLOADING,
@@ -89,9 +96,12 @@ def _row(item: Wishlist) -> dict:
         # y ya no aplica) — escrito por el orquestador, nunca inventado
         # aquí. "Sin resultados" en el badge de estado ya no es lo único
         # que ve el coleccionista cuando algo se estanca.
-        "motivo": item.last_error,
+        "motivo": motivo_visible(item.last_error),
         # UXA-13a (#1130): la causa clasificada y qué hacer; `None` si el motivo no se reconoce.
-        "causa": causa_de_motivo(item.last_error),
+        "causa": causa,
+        # BL-UX24: por buscar y con causa, una sola etiqueta con el detalle en un desplegable.
+        "causa_plegable": buscable and causa is not None,
+        "causa_abierta": causa is not None and causa.tipo in _CAUSAS_QUE_PIDEN_ALGO,
     }
 
 
@@ -139,6 +149,8 @@ async def index(
                 safe=""),
             "series_list": series_list,
             "rows": rows,
+            "max_lote": MAX_LOTE,
+            "explica_tope": sum(r["puede_buscar_ahora"] for r in rows) > MAX_LOTE,
             "total": len(rows),
             "en_descarga": en_descarga,
             "aviso_legal_pendiente": aviso_legal_pendiente,
@@ -216,7 +228,7 @@ async def progreso(request: Request, db: AsyncSession = Depends(get_db)) -> HTML
         row = _row(item)
         backend = (item.download_backend or "").lower()
         pct: int | None = None
-        detalle = "En cola de descarga"
+        detalle = "Descargando…"
         if backend == "transmission" and item.download_ref:
             torrent = torrents.get(str(item.download_ref).lower())
             if torrent is not None:
@@ -327,7 +339,7 @@ async def buscar_ahora(
         "candidatos": filas,
         "no_se_pudo_buscar": no_se_pudo_buscar,
         "sin_candidatos": sin_candidatos,
-        "motivo": item.last_error if sin_candidatos else None,
+        "motivo": motivo_visible(item.last_error) if sin_candidatos else None,
     })
 
 
@@ -390,7 +402,8 @@ async def buscar_lote(
             candidatos=filas,
             no_se_pudo_buscar=resultado is None,
             sin_candidatos=resultado is not None and not resultado,
-            motivo=item.last_error if resultado is not None and not resultado else None,
+            motivo=(motivo_visible(item.last_error)
+                    if resultado is not None and not resultado else None),
         )
         # El root del parcial ya tiene el id vivo: se le añade el swap OOB para que htmx
         # sustituya ESE panel y no todo el contenedor del lote.

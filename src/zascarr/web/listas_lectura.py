@@ -82,17 +82,18 @@ def _aviso_importada(n: str, f: str) -> str:
 
 
 async def _indice(request: Request, db: AsyncSession, *, aviso: str = "", error: str = "",
-                  destino: str = "", status: int = 200) -> HTMLResponse:
+                  destino: str = "", abrir: str = "",
+                  status: int = 200) -> HTMLResponse:
     identificador = _uuid(destino)
     return _respuesta(request, "listas.html", {
         "listas": await servicio.listar(db), "aviso": aviso, "error": error,
-        "destino": str(identificador) if identificador else ""}, status=status)
+        "destino": str(identificador) if identificador else "", "abrir": abrir}, status=status)
 
 
 @router.get("", response_class=HTMLResponse)
 async def indice(request: Request, guardado: str = "", destino: str = "",
-                 db: AsyncSession = Depends(get_db)):
-    return await _indice(request, db, destino=destino, aviso={
+                 abrir: str = "", db: AsyncSession = Depends(get_db)):
+    return await _indice(request, db, destino=destino, abrir=abrir, aviso={
         "creada": "Lista creada.",
         "guardada": "Lista guardada.",
         "borrada": "Lista borrada. Los números siguen en tu biblioteca.",

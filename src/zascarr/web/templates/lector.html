@@ -13,6 +13,8 @@
      data-volver="/ui/series/{{ serie.id }}/numero/{{ numero.id }}"{% endif %}>
   <header class="lector-barra" id="lector-barra" role="group" aria-label="Controles del lector">
     <a class="back-link lector-volver" href="/ui/series/{{ serie.id }}/numero/{{ numero.id }}">← Volver al número</a>
+    {% set tema_id = "lector" %}
+    {% include "_selector_tema.html" %}
     <p class="lector-identidad">
       <strong>{{ serie.title }}</strong>
       {% if numero.issue_number %}<span>número {{ numero.issue_number }}</span>{% endif %}
@@ -25,6 +27,7 @@
       <button type="button" class="btn ghost sm" id="lector-zoom-mas" aria-label="Aumentar el zoom">+</button>
       <button type="button" class="btn ghost sm" id="lector-zoom-reset">Ajustar</button>
     </div>
+    <button type="button" class="btn ghost sm" id="lector-pantalla-completa" hidden>Pantalla completa</button>
     <button type="button" class="btn ghost sm" id="lector-menu-boton"
             aria-expanded="false" aria-controls="lector-menu">Opciones</button>
     <div class="lector-menu" id="lector-menu" hidden>
@@ -47,7 +50,6 @@
       </form>
       <button type="button" class="btn ghost" id="lector-desplazar" hidden>Desplazar la pareja una página</button>
       <button type="button" class="btn ghost" id="lector-sentido">Sentido: {{ "derecha a izquierda" if sentido == "rtl" else "izquierda a derecha" }}</button>
-      <button type="button" class="btn ghost" id="lector-pantalla-completa" hidden>Pantalla completa</button>
       <fieldset class="lector-imagen">
         <legend>Imagen</legend>
         <label>Brillo
@@ -100,6 +102,7 @@
           aria-label="Mostrar los controles" aria-controls="lector-barra" hidden>
     {{ "chevron_down"|icono }}<span class="lector-asa-texto">Controles</span>
   </button>
+  <p class="lector-ayuda-avance" id="lector-ayuda-avance" hidden>Toca los lados o desliza para pasar de página.</p>
   <div class="lector-lienzo" id="lector-lienzo" tabindex="0" role="group" aria-label="Zona de lectura">
     <button type="button" class="lector-flecha lector-flecha-anterior" id="lector-anterior"
             aria-label="{{ etiqueta_avance if not avanza_derecha else 'Página anterior' }}"

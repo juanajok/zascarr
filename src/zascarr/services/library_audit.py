@@ -201,7 +201,10 @@ class LibraryAudit:
         await asyncio.to_thread(self._analizar, report)
 
         report.finished_at = datetime.now(UTC)
-        await self._persistir(report)
+        # BL-UX15: una revisión sin archivos (carpeta vacía o disco sin montar) no es un informe:
+        # guardarla ocultaba el último real y dejaba a Inicio diciendo «había 0 tebeos».
+        if report.files_scanned:
+            await self._persistir(report)
         return report
 
     def _analizar(self, report: AuditReport) -> None:

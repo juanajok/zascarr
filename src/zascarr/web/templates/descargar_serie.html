@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{#- BL-LEC13: qué se descarga de una serie y en cuántas partes. Solo enlaces: sin HTMX ni JavaScript. -#}
+{% block title %}Descargar la serie — ZascArr{% endblock %}
+{% block content %}
+{% set n = plan.elementos | length %}
+{% set cuantas = plan.partes | length %}
+<p><a class="back-link" href="/ui/series/{{ series_id }}">← Volver a la serie</a></p>
+<h1>Descargar la serie</h1>
+{% if not n %}
+<p>Ahora mismo no hay archivos de esta serie que se puedan descargar.</p>
+{% else %}
+<p>{{ plan.titulo }}: {{ n }} {{ "número" if n == 1 else "números" }}, {{ tamano(plan.tamano) }} en total. Se descargan los archivos originales.</p>
+{% if n == 1 %}
+<p><a class="btn primary" href="/ui/archivos/{{ plan.elementos[0].file_id }}/descargar">Descargar</a></p>
+{% elif cuantas == 1 %}
+<p><a class="btn primary" href="/ui/series/{{ series_id }}/descargar/1?v={{ plan.partes[0].version }}">Descargar</a>
+  <span class="muted">{{ plan.partes[0].etiqueta }} · {{ tamano(plan.partes[0].tamano) }}</span></p>
+{% elif cuantas %}
+<p>Va en {{ cuantas }} partes para que, si se corta, no tengas que empezar de cero.</p>
+<ul class="archivos-lista">
+  {% for p in plan.partes %}
+  <li class="archivo-fila">
+    <a class="btn sm" href="/ui/series/{{ series_id }}/descargar/{{ loop.index }}?v={{ p.version }}">Descargar la parte {{ loop.index }}</a>
+    <span class="muted">{{ p.etiqueta }} · {{ tamano(p.tamano) }}</span>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if n > 1 and plan.aparte %}
+<ul class="archivos-lista">
+  {% for e in plan.aparte %}
+  <li class="archivo-fila">
+    <span>{{ e.nombre }}{% if e.tamano is not none %} ({{ tamano(e.tamano) }}){% endif %} se descarga aparte</span>
+    <a class="btn ghost sm" href="/ui/archivos/{{ e.file_id }}/descargar">Descargar al dispositivo<span class="sr"> {{ e.nombre }}</span></a>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if n > 1 and cuantas %}
+<p class="muted">Cada descarga es un ZIP. Descomprímelo en tu dispositivo antes de abrir los tebeos con tu app. Lo que leas fuera no se marca en ZascArr.</p>
+{% endif %}
+{% if plan.hay_cbr %}
+<p class="muted">Si tu app no abre CBR, usa antes «Convertir los CBR» en la ficha de la serie.</p>
+{% endif %}
+{% include "_aviso_descarga_http.html" %}
+{% endif %}
+{% if plan.por_confirmar %}
+<p class="muted">{{ plan.por_confirmar }} {{ "número no se incluye porque su archivo" if plan.por_confirmar == 1 else "números no se incluyen porque su archivo" }} quizá no esté en el disco.</p>
+{% endif %}
+{% endblock %}

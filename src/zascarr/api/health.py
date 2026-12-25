@@ -154,8 +154,9 @@ def _backup_status() -> tuple[str, str]:
     state_path = Path(settings.backup_status_file)
 
     if not state_path.exists():
-        return "error", ("No hay registro de copias: el timer no ha corrido "
-                         "o no está instalado.")
+        # U24: no haber ejecutado nunca una copia no es que la última haya fallado.
+        return "no_record", ("No hay registro de copias: el timer no ha corrido "
+                             "o no está instalado.")
 
     try:
         state = json.loads(state_path.read_text(encoding="utf-8"))
@@ -200,8 +201,9 @@ def _restore_status() -> tuple[str, str]:
     state_path = Path(settings.restore_status_file)
 
     if not state_path.exists():
-        return "error", ("No hay registro de restauración: el timer no ha "
-                         "corrido o no está instalado.")
+        # U24: sin registro, el estado es «sin comprobación», no «la última falló».
+        return "no_record", ("No hay registro de restauración: el timer no ha "
+                             "corrido o no está instalado.")
 
     try:
         state = json.loads(state_path.read_text(encoding="utf-8"))
