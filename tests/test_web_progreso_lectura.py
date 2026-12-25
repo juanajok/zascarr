@@ -20,8 +20,8 @@ def test_las_pastillas_distinguen_leido_y_leyendo():
     """V14 (#750): ya no hay `.issue-chip`; el estado va en el chip y en el texto `sr`."""
     assert "issue-chip" not in FICHA
     assert 'lectura.estado == "completed"' in FICHA and 'lectura.estado == "reading"' in FICHA
-    assert 'ui.chip("neutro", "#" ~ n)' in FICHA      # leído
-    assert 'ui.chip("info", "#" ~ n)' in FICHA        # leyendo
+    assert 'ui.chip("neutro", "#" ~ n|miles)' in FICHA      # leído
+    assert 'ui.chip("info", "#" ~ n|miles)' in FICHA        # leyendo
     assert "leído" in FICHA and "leyendo" in FICHA    # texto sr, no solo color
 
 def test_los_colores_usan_los_tokens_de_la_app():

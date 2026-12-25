@@ -11,6 +11,7 @@ from uuid import uuid4
 
 from tests.test_web_series import FakeExecResult, FakeSession, make_series, use_fake_session
 from zascarr.models import CreatorRole, FileFormat
+from zascarr.services.series import Huecos
 
 
 def _issue(**extra):
@@ -177,7 +178,7 @@ def test_hrefs_de_chip_y_archivo_por_numero(monkeypatch):
         NumeroEnlace(id="issue-1", numero="01", tiene_archivos=True)])
     monkeypatch.setattr(web_series, "cargar_ficha_serie", AsyncMock(return_value=ficha))
     monkeypatch.setattr(web_series, "numeros_poseidos", AsyncMock(return_value={"01"}))
-    monkeypatch.setattr(web_series, "huecos_de_serie", AsyncMock(return_value=SimpleNamespace(
+    monkeypatch.setattr(web_series, "huecos_de_serie", AsyncMock(return_value=Huecos(
         computable=True, faltantes=[], motivo=None)))
     monkeypatch.setattr(web_series, "archivos_por_numero", AsyncMock(return_value=[
         NumeroConArchivos(issue_id="issue-1", numero="01", archivos=[])]))
@@ -233,7 +234,7 @@ def test_especial_sin_numero_se_pinta_con_titulo_no_con_hashtag_vacio(monkeypatc
     ficha = FichaSerie(serie=serie, sinopsis="", numeros=[])
     monkeypatch.setattr(web_series, "cargar_ficha_serie", AsyncMock(return_value=ficha))
     monkeypatch.setattr(web_series, "numeros_poseidos", AsyncMock(return_value=set()))
-    monkeypatch.setattr(web_series, "huecos_de_serie", AsyncMock(return_value=SimpleNamespace(
+    monkeypatch.setattr(web_series, "huecos_de_serie", AsyncMock(return_value=Huecos(
         computable=True, faltantes=[], motivo=None)))
     monkeypatch.setattr(web_series, "archivos_por_numero", AsyncMock(return_value=[
         NumeroConArchivos(issue_id="issue-1", numero="(sin número)",
@@ -258,7 +259,7 @@ def test_cierre_con_escape_en_los_chips_de_la_ficha(monkeypatch):
         NumeroEnlace(id="issue-1", numero="01", tiene_archivos=True)])
     monkeypatch.setattr(web_series, "cargar_ficha_serie", AsyncMock(return_value=ficha))
     monkeypatch.setattr(web_series, "numeros_poseidos", AsyncMock(return_value={"01"}))
-    monkeypatch.setattr(web_series, "huecos_de_serie", AsyncMock(return_value=SimpleNamespace(
+    monkeypatch.setattr(web_series, "huecos_de_serie", AsyncMock(return_value=Huecos(
         computable=True, faltantes=[], motivo=None)))
     monkeypatch.setattr(web_series, "archivos_por_numero", AsyncMock(return_value=[
         NumeroConArchivos(issue_id="issue-1", numero="01", archivos=[])]))
