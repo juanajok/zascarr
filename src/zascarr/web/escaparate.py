@@ -8,22 +8,32 @@ from zascarr.services import actividad, lector
 LIMITE = 6
 
 
-async def contexto(db: AsyncSession, *, offset: int = 0) -> dict:
-    continuar = await actividad.continuar_leyendo(db, LIMITE)
+async def contexto(db: AsyncSession) -> dict:
+    # Una sola consulta para «Continuar leyendo» y para lo que se dejó hace tiempo (BL-BIB7).
+    empezadas = await actividad.continuar_leyendo(db, actividad.MAX_EMPEZADAS)
+    continuar = empezadas[:actividad.LIMITE_CONTINUAR]
+    redescubre = await actividad.redescubre(db, empezadas=empezadas)
     datos = {
         "continuar": continuar,
         "vistos": await actividad.vistos_recientemente(db, LIMITE),
         "recien": await actividad.recien_incorporados(db, LIMITE),
-        "redescubre": await actividad.redescubre_completo(db, 4, offset),
+        "redescubre": redescubre.lista,
+        **_boton(redescubre, 0),
         "autores": await actividad.autores_destacados(db, LIMITE),
         "tradiciones": await actividad.tradiciones_con_conteo(db),
         "huecos": [],
-        "offset_sugerencias": offset,
     }
     # BL-UX4: al final, para que un fallo no deje la sesión a medias para los demás bloques.
     datos["continuar"] = await lector.anotar_destinos(db, continuar)
     return datos
 
 
-async def sugerencias(db: AsyncSession, *, offset: int = 0) -> list[actividad.Sugerencia]:
-    return await actividad.redescubre_completo(db, 4, offset)
+def _boton(redescubre: actividad.Redescubrir, offset: int) -> dict:
+    """«Cambiar sugerencias»: solo si hay más de una página, y adónde lleva."""
+    return {"hay_mas_sugerencias": redescubre.total > actividad.SUGERENCIAS_POR_PAGINA,
+            "offset_siguiente": offset + actividad.SUGERENCIAS_POR_PAGINA}
+
+
+async def sugerencias(db: AsyncSession, *, offset: int = 0) -> dict:
+    redescubre = await actividad.redescubre(db, offset=offset)
+    return {"sugerencias": redescubre.lista, **_boton(redescubre, offset)}

@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/playwright:v1.56.1-noble
+FROM mcr.microsoft.com/playwright:v1.66.1-noble
 WORKDIR /work
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund

@@ -62,6 +62,10 @@ _ESTADO_LABEL = {
 _EAGER = (selectinload(Wishlist.series), selectinload(Wishlist.issue).selectinload(Issue.series))
 
 
+#: BL-UX24: causas que piden algo a la persona; su explicación sale abierta. El resto, plegada.
+_CAUSAS_QUE_PIDEN_ALGO = frozenset({"sin_configurar", "fallo", "elegir"})
+
+
 def _row(item: Wishlist) -> dict:
     series = item.series or (item.issue.series if item.issue else None)
     referencia = ((getattr(series, "reference_name", None) or series.title)
@@ -71,6 +75,8 @@ def _row(item: Wishlist) -> dict:
         numero = item.numero
     if numero is not None and numero != "":
         referencia = f"{referencia} #{numero}"
+    causa = causa_de_motivo(item.last_error)
+    buscable = item.status in (WishlistStatus.WANTED, WishlistStatus.FAILED)
     return {
         "item": item,
         "referencia": referencia,
@@ -82,7 +88,7 @@ def _row(item: Wishlist) -> dict:
         # D10: "Buscar ahora" solo tiene sentido en un estado accionable —
         # una vez descargando/en biblioteca, esto no es la herramienta
         # para tocarlo (no hay override manual de una descarga en curso).
-        "puede_buscar_ahora": item.status in (WishlistStatus.WANTED, WishlistStatus.FAILED),
+        "puede_buscar_ahora": buscable,
         # Descargas manuales que no enlazan (p. ej. _Unsorted → especial): se
         # pueden dar por conseguidas a mano para no dejar el deseo colgado.
         "puede_marcar_conseguido": item.status == WishlistStatus.DOWNLOADING,
@@ -92,7 +98,10 @@ def _row(item: Wishlist) -> dict:
         # que ve el coleccionista cuando algo se estanca.
         "motivo": motivo_visible(item.last_error),
         # UXA-13a (#1130): la causa clasificada y qué hacer; `None` si el motivo no se reconoce.
-        "causa": causa_de_motivo(item.last_error),
+        "causa": causa,
+        # BL-UX24: por buscar y con causa, una sola etiqueta con el detalle en un desplegable.
+        "causa_plegable": buscable and causa is not None,
+        "causa_abierta": causa is not None and causa.tipo in _CAUSAS_QUE_PIDEN_ALGO,
     }
 
 
@@ -141,6 +150,7 @@ async def index(
             "series_list": series_list,
             "rows": rows,
             "max_lote": MAX_LOTE,
+            "explica_tope": sum(r["puede_buscar_ahora"] for r in rows) > MAX_LOTE,
             "total": len(rows),
             "en_descarga": en_descarga,
             "aviso_legal_pendiente": aviso_legal_pendiente,
@@ -218,7 +228,7 @@ async def progreso(request: Request, db: AsyncSession = Depends(get_db)) -> HTML
         row = _row(item)
         backend = (item.download_backend or "").lower()
         pct: int | None = None
-        detalle = "En cola de descarga"
+        detalle = "Descargando…"
         if backend == "transmission" and item.download_ref:
             torrent = torrents.get(str(item.download_ref).lower())
             if torrent is not None:

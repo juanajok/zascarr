@@ -113,7 +113,8 @@
       <th scope="col">Título</th>
       <th scope="col">Año</th>
       <th scope="col">Tradición</th>
-      <th scope="col">Números</th>
+      <th scope="col">Números (fuente)</th>
+      <th scope="col">En tu biblioteca</th>
     </tr>
   </thead>
   <tbody>
@@ -138,7 +139,8 @@
       </td>
       <td data-label="Año">{% if series.start_year is not none %}{{ series.start_year }}{% else %}No consta{% endif %}</td>
       <td data-label="Tradición">{{ (series.tradition|tradicion) or "No consta" }}</td>
-      <td data-label="Números">{% if series.total_issues is not none %}{{ series.total_issues }}{% else %}No consta{% endif %}</td>
+      <td data-label="Números (fuente)">{% if series.total_issues is not none %}{{ series.total_issues }}{% else %}No consta{% endif %}</td>
+      <td data-label="En tu biblioteca">{% if series.lectura_total is defined and series.lectura_total is not none %}{{ series.lectura_total }}{% else %}No consta{% endif %}</td>
     </tr>
     {% endfor %}
   </tbody>
@@ -147,32 +149,30 @@
 <div class="library-grid library-grid-{{ densidad }}">
   {% for series in items %}
   <div class="library-card-wrap">
-  <a class="library-card" id="serie-{{ series.id }}" href="{{ url_serie(series.id) }}"{% if foco_objetivo and foco_objetivo == series.id|string %} autofocus{% endif %}>
+  {#- BL-UX22: el progreso solo si hay lectura, y dicho en el nombre del enlace (el `aria-label` tapa su
+      contenido). El año y la tradición van una sola vez, en las píldoras. -#}
+  {% set leidos = series.lectura_leidos|default(0, true) %}
+  {% set total_lectura = series.lectura_total|default(0, true) %}
+  {% set en_curso = series.lectura_en_curso|default(false, true) %}
+  {% set con_lectura = total_lectura and (leidos or en_curso) %}
+  <a class="library-card" id="serie-{{ series.id }}" href="{{ url_serie(series.id) }}" aria-label="{{ series.title }}{% if con_lectura %}{% if en_curso %}, en curso{% endif %}, {{ leidos }} de {{ total_lectura }} números leídos{% endif %}"{% if foco_objetivo and foco_objetivo == series.id|string %} autofocus{% endif %}>
     {#- Carga diferida salvo las dos primeras filas (benchmark-calidad-front, hallazgo 6): una página de
         200 series pedía 200 portadas a la Pi de golpe. -#}
     {{ ui.portada(series.title, series.id, "/ui/series/%s/portada?v=2" % series.id, carga="lazy" if loop.index > 12 else none) }}
-    {% set leidos = series.lectura_leidos|default(0, true) %}
-    {% set total_lectura = series.lectura_total|default(0, true) %}
-    {% if total_lectura %}
+    {% if con_lectura %}
     {% set pct = (leidos * 100 / total_lectura)|round|int %}
     <div class="library-card-progreso">
-      <div class="barra-lectura" role="progressbar" aria-valuemin="0" aria-valuemax="100"
-           aria-valuenow="{{ pct }}" aria-label="Leído: {{ pct }}% ({{ leidos }} de {{ total_lectura }} números)">
+      <div class="barra-lectura" aria-hidden="true">
         <span class="barra-lectura-relleno" style="width: {{ pct }}%"></span>
       </div>
-      <p class="barra-lectura-texto">{{ pct }}% leído · {{ leidos }} de {{ total_lectura }}</p>
+      <p class="barra-lectura-texto">{% if en_curso %}En curso · {% endif %}{% if leidos %}{{ pct }}% leído · {% endif %}{{ leidos }} de {{ total_lectura }} terminados</p>
     </div>
     {% endif %}
     <div class="library-card-body">
       <div class="library-card-title" title="{{ series.title }}">{{ series.title }}</div>
-      {% set tradicion_tarjeta = series.tradition|tradicion %}
-      <div class="library-card-meta">
-        {% if series.start_year %}{{ series.start_year }}{% endif %}
-        {% if series.start_year and tradicion_tarjeta %}·{% endif %}
-        {% if tradicion_tarjeta %}{{ tradicion_tarjeta }}{% endif %}
-      </div>
     </div>
   </a>
+  {% if series.start_year or series.tradition %}
   <div class="library-card-chips">
     {% if series.start_year %}
     {% set u = url_chip("anio_desde", series.start_year|string) %}
@@ -183,6 +183,7 @@
     <a class="chip chip-filtro" href="{{ u }}" hx-get="/ui/biblioteca/resultados?{{ u.split('?', 1)[1] }}" hx-target="#rejilla" hx-swap="innerHTML" aria-label="Filtrar por tradición: {{ series.tradition|tradicion }}">{{ series.tradition|tradicion }}</a>
     {% endif %}
   </div>
+  {% endif %}
   {% set compacto = true %}{% include "_favorito_boton.html" %}
   <a class="btn ghost sm visor-portada-boton visor-tarjeta"
      href="/ui/series/{{ series.id }}/portada-hd.jpg"

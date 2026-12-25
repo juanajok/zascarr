@@ -33,6 +33,7 @@ _UUID = (r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
 _RUTA_NUMERO = re.compile(rf"/ui/series/{_UUID}/numero/{_UUID}")
 _RUTA_SERIE = re.compile(rf"/ui/series/{_UUID}")
 _RUTA_LECTOR = re.compile(rf"/ui/leer/{_UUID}")
+_RUTA_SAGA = re.compile(rf"/ui/arcos/{_UUID}")
 
 
 def con_aviso_legal(destino: str) -> str:
@@ -60,6 +61,8 @@ def etiqueta_de_vuelta(destino: str) -> str:
         return "a la serie"
     if _RUTA_LECTOR.fullmatch(ruta):
         return "al lector"
+    if _RUTA_SAGA.fullmatch(ruta):
+        return "a la saga"
     return "a la biblioteca"
 
 

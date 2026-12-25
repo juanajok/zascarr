@@ -360,12 +360,17 @@ PARAMETROS_DE_QUERY = frozenset({
     "cambio_vista", "limite", "limpiar", "next", "operacion", "page", "page_size", "personaje", "primero", "publisher_id", "q", "ref", "saga",
     "autor", "author_id", "favoritos", "idioma", "edicion", "anio_desde", "anio_hasta",
     "page_title", "search", "serie_id", "serie",
+    # BL-UX19: «archivos=1» pide la lista de archivos de cada número en la ficha de serie (interruptor de la vista).
+    "archivos",
     # BL-FILT1 (#397): filtro de «Pendientes por carpeta» (estado de la vista, no se registra).
     "nombre", "estado", "por_confirmar", "en_conflicto",
     "series_id", "source", "status", "story_arc_id", "titulo", "tradition", "ultimo", "url",
     # BL-IT03 (#286) y UATP-01 (#1124): contexto de vuelta (Biblioteca → ficha o
     # aviso legal → página); solo ruta local validada.
     "volver",
+    # BL-OBJ1: «quitada=1» enseña el aviso en el Inicio al quitar algo de «Quiero leer»; sin datos.
+    "quitada",
+    "v",  # BL-LEC13: huella del contenido de una parte de la serie; no lleva datos de la persona
     # BL-UX3: «buscar=1» al abrir el asistente desde la tarjeta lanza la búsqueda; es una marca de la vista, sin datos.
     "buscar",
     # UATP-01 (#1124): el wizard legal marca «falta=1» cuando no se han marcado las tres
@@ -441,6 +446,7 @@ PARAMETROS_DE_QUERY = frozenset({
     # BL-LEC9 (#1383): id (UUID) de la lista de lectura desde la que se abrió el lector; es
     # contexto de navegación, validado y sin texto ni datos de la persona.
     "lista",
+    "saga", "en",      # BL-SAGA1: ids internos de la saga y del número
     # BL-ALTA1: id (UUID) del archivo al que se acota el asistente («Buscar edición en las fuentes»); no es su nombre ni
     # su ruta, se valida como UUID y, como toda la query, no llega al registro.
     "archivo",

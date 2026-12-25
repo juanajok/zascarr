@@ -4,6 +4,14 @@
 
 ---
 
+## 0. En resumen
+
+ZascArr te ayuda a organizar tu tebeoteca. Eres responsable de usar solo contenido que tengas
+derecho a usar, de respetar las condiciones de las fuentes de datos que actives y de cumplir la
+ley de tu país. El software se ofrece sin garantías y se distribuye bajo GPL-3.0.
+
+---
+
 ## 1. Propósito del software
 
 ZascArr es una herramienta de **gestión de bibliotecas personales de cómics y tebeos**. Su ámbito de uso legítimo es organizar, enriquecer con metadatos y secuenciar contenido que el usuario posee o tiene derecho a utilizar (ej. escaneos propios de obras de dominio público, adquisiciones digitales legales, o material bajo licencias abiertas).
@@ -64,20 +72,20 @@ Implicaciones para ZascArr:
 | **Enricher de metadatos (Comic Vine, AniList, Tebeosfera, GCD, Metron, Open Library)** | ⚠️ Opcional, desactivado por defecto; uso bajo responsabilidad del usuario | **Opcional, desactivado por defecto.** Ninguna fuente de metadatos consulta servicios externos hasta que el usuario la activa en Ajustes. Las instalaciones anteriores conservan las fuentes que tuvieran activadas y muestran un aviso en Ajustes hasta que el usuario revise y guarde esa configuración. Los metadatos se cachean localmente; no se redistribuyen. Respeta `robots.txt` y rate limits conservadores |
 | **Scraper de foros (IPB genérico)** | ⚠️ Plugin opcional, deshabilitado por defecto; **si la URL es `http://`, las credenciales viajan sin cifrar** | El usuario aporta la URL del foro; el proyecto no incluye ni recomienda foros concretos. El foro puede no ofrecer HTTPS: si usas `http://`, tu usuario y contraseña no van protegidos; no reutilices una contraseña que uses en otro sitio y, si puedes, usa un foro con HTTPS. Ajustes muestra este aviso junto a la tarjeta del foro ([aviso legal](/legal)). |
 | **Comic Book Herald (feed RSS)** | ⚠️ Opcional, desactivado por defecto; solo el feed público | Se lee el RSS 2.0 público de WordPress (título, enlace, fecha y categorías); nunca se pide el HTML del artículo, imágenes ni se evade el WAF. Los datos no se redistribuyen: en «Sagas en orden» se muestra el título, la fecha y un enlace de atribución al artículo original (https://www.comicbookherald.com/). |
-| **Investigar con IA (proveedor que elige el usuario)** | ⚠️ Opcional, desactivada por defecto; uso bajo responsabilidad del usuario | Ningún proveedor viene preconfigurado: el usuario elige el servicio, pone su clave y acepta sus condiciones. Al pedir una investigación, ZascArr envía a ese proveedor datos de un tebeo pendiente (el nombre final del archivo, saneado, y datos de catálogo y de las fuentes de metadatos activas); intenta quitar rutas, direcciones y datos de la instalación, pero no puede garantizar que el contenido no los incluya. El nombre de un archivo puede decir quién lo escaneó o de dónde salió. No se envían imágenes ni notas, nada se envía en segundo plano y el proveedor no busca ni propone fuentes de descarga. El presupuesto mensual es una estimación, no el importe facturado: fija también un límite en tu proveedor. Ajustes muestra este aviso antes de activarla. |
+| **Investigar con IA (proveedor que elige el usuario)** | ⚠️ Opcional, desactivada por defecto; uso bajo responsabilidad del usuario | Ningún proveedor viene preconfigurado: el usuario elige el servicio, pone su clave y acepta sus condiciones. Al pedir una investigación, ZascArr envía a ese proveedor datos de un tebeo pendiente (el nombre final del archivo, saneado, y datos de tu biblioteca y de las fuentes de metadatos activas); intenta quitar rutas, direcciones y datos de la instalación, pero no puede garantizar que el contenido no los incluya. El nombre de un archivo puede decir quién lo escaneó o de dónde salió. No se envían imágenes ni notas, nada se envía en segundo plano y el proveedor no busca ni propone fuentes de descarga. El presupuesto mensual es una estimación, no el importe facturado: fija también un límite en tu proveedor. Ajustes muestra este aviso antes de activarla. |
 | **Integración con clientes (Transmission, aMule, Prowlarr)** | ✅ Herramienta neutra | Los clientes son software legítimo; su configuración es responsabilidad del usuario |
 | **Caché de portadas (CDN externos)** | ⚠️ Uso local, no redistribución | Las portadas se descargan una vez y se sirven desde disco; no se hotlinkean ni redistribuyen |
 | **Documentación y ejemplos** | ✅ Sin referencias a fuentes infractoras | No hay capturas, URLs ni flujos que muestren descarga de contenido con copyright |
 
 ---
 
-### 4.1 Registro de aceptación (OCTA-E3)
+### 4.1 Registro de la aceptación
 
-La aceptación del aviso se guarda en `legal_acknowledgments` con `id`, `accepted_at` y
-`legal_version` (sha256 de este fichero). No se guarda IP, user-agent ni identidad: no hay
-cuentas y ZascArr es de un solo operador. La tabla es **append-only** por contrato de la app;
-no hay ruta que borre o actualice aceptaciones. Si cambia este documento, cambia el hash y la
-aceptación anterior deja de ser válida automáticamente.
+La aceptación del aviso se guarda con la fecha de aceptación, la versión del documento y un
+identificador interno. No se guarda la dirección IP, el navegador ni la identidad: no hay
+cuentas y ZascArr es de un solo operador. Las aceptaciones no se borran ni se modifican; si
+cambia este documento, cambia su versión y la aceptación anterior deja de ser válida
+automáticamente.
 
 ## 5. Responsabilidades del usuario
 
@@ -109,7 +117,7 @@ Algunas fuentes de metadatos usadas por ZascArr tienen licencias propias:
 
 | Fuente | Licencia / Términos | Obligaciones |
 |---|---|---|
-| **Gran Catálogo de la Historieta (Tebeosfera)** | Uso personal; base de datos protegida por derecho *sui generis* | No redistribuir extractos; respetar `robots.txt`; uso local del usuario. **No se descargan sus portadas** (OCTA-E5); se leen solo datos factuales y se enlaza a la ficha |
+| **Gran Catálogo de la Historieta (Tebeosfera)** | Uso personal; base de datos protegida por derecho *sui generis* | No redistribuir extractos; respetar `robots.txt`; uso local del usuario. **No se descargan sus portadas**; se leen solo datos factuales y se enlaza a la ficha |
 | **Whakoom** | CC-BY-SA para contenido textual; portadas  editoriales | Atribución requerida si se redistribuye; portadas no incluidas |
 | **Comic Vine** | Términos de uso propios; API con rate limits | Uso conforme a sus términos; no redistribución masiva |
 | **AniList** | API pública con términos de uso | Uso conforme a sus términos |
@@ -122,23 +130,36 @@ Algunas fuentes de metadatos usadas por ZascArr tienen licencias propias:
 
 **ZascArr no redistribuye** contenido de estas fuentes. Todo metadato o portada se cachea localmente para el uso privado del usuario final.
 
-### 7.1 Sinopsis creativa, datos factuales y `comicinfo_propio` (decisión PO 2026-11-10)
+### 7.1 Sinopsis creativa y datos factuales (decisión PO 2026-11-10)
 
-ZascArr **no copia la sinopsis creativa de fuentes externas** al `ComicInfo.xml`. El etiquetador solo escribe `Summary` cuando la ficha local del número es de procedencia `manual` o `comicinfo_xml`, o cuando ZascArr ya escribió antes ese `Summary` (marcador `comicinfo_propio` en `File.metadata_`). Con Comic Vine, AniList, Tebeosfera, GCD o procedencia `None`, `Summary` queda «sin dato» y se **conserva el XML existente**. La procedencia que decide es la del número (`Issue.metadata_source`), no la del archivo (`File.metadata_source`).
+ZascArr **no copia la sinopsis creativa de fuentes externas** a los archivos de metadatos que
+escribe. Solo escribe una sinopsis cuando la ficha local del número la aporta la persona o
+procede de un archivo existente, o cuando ZascArr ya la había escrito antes en ese campo. Con
+Comic Vine, AniList, Tebeosfera, GCD o sin procedencia conocida, la sinopsis queda sin dato y se
+**conserva la que ya tuviera el archivo**. La procedencia que decide es la del número, no la del
+archivo.
 
-El resto de campos del ComicInfo (año, editorial, créditos, género, páginas) son **datos factuales de la ficha local**. Si esa ficha los obtuvo de una fuente, se escribe el dato factual, no la sinopsis creativa; ZascArr no atribuye ni garantiza que el usuario pueda redistribuir esos datos. GCD es CC BY-SA 4.0: si se usa como fuente, la atribución/enlace corresponde a quien lo configure.
+El resto de campos (año, editorial, créditos, género, páginas) son **datos factuales de la ficha
+local**. Si esa ficha los obtuvo de una fuente, se escribe el dato factual, no la sinopsis
+creativa; ZascArr no atribuye ni garantiza que la persona pueda redistribuir esos datos. GCD es
+CC BY-SA 4.0: si se usa como fuente, la atribución y el enlace corresponden a quien lo configure.
 
-El marcador `comicinfo_propio` **no es una prueba de autoría jurídica**: solo indica que ZascArr escribió ese campo en una pasada anterior y puede actualizarlo sin tratar el valor actual como texto manual ajeno. Si la persona comparte el archivo, sigue siendo su decisión y su responsabilidad; ZascArr no controla los programas P2P ni la licitud de la compartición.
+Que ZascArr haya escrito antes un campo **no es una prueba de autoría jurídica**: solo indica que
+puede actualizarlo sin tratar el valor actual como texto manual ajeno. Si la persona comparte el
+archivo, sigue siendo su decisión y su responsabilidad; ZascArr no controla los programas P2P ni
+la licitud de la compartición.
 
-Esta decisión sustituye a la parte de CNV5-4 que iba a aplicar datos de fuentes al archivo. No se crea una base de datos pre-poblada ni se redistribuyen metadatos de terceros; la caché local del usuario no cambia.
+Esta decisión sustituye a la parte de la propuesta anterior que iba a aplicar datos de fuentes al
+archivo. No se crea una base de datos pre-poblada ni se redistribuyen metadatos de terceros; la
+caché local de la persona no cambia.
 
-### 7.2 Reglas de extracción (OCTA-E4)
+### 7.2 Reglas de extracción
 
 Solo se consultan **datos factuales** (título, año, editorial, número, créditos, fecha,
 identificadores y enlace) para uso privado. No se copian sinopsis, reseñas ni prosa creativa, y
 no se publican volcados, CSV completos ni bases pre-pobladas. Cada fuente conserva su límite de
 la tabla de §7; Tebeosfera exige permiso explícito para cualquier reutilización de su base. El
-dictamen completo está en `docs/design/politica-extraccion-fuentes-2026-11-17.md`.
+criterio completo está en la documentación técnica del proyecto.
 
 ---
 
@@ -146,7 +167,7 @@ dictamen completo está en `docs/design/politica-extraccion-fuentes-2026-11-17.m
 
 Si eres titular de derechos y consideras que este proyecto infringe tu propiedad intelectual, por favor contacta antes de emprender acciones legales:
 
-- **Correo:** [tu-email@ejemplo.com]
+- **Contacto:** [incidencias del repositorio oficial](https://github.com/juanajok/zascarr/issues)
 - **Asunto:** Notificación de propiedad intelectual — ZascArr
 
 El autor está dispuesto a retirar funcionalidades específicas que vulneren derechos de terceros, siempre que la notificación sea fundada y conforme a la ley aplicable.
@@ -157,7 +178,7 @@ El autor está dispuesto a retirar funcionalidades específicas que vulneren der
 
 Este aviso legal se rige por la legislación de **España** y la normativa de la **Unión Europea** en materia de propiedad intelectual y protección de bases de datos.
 
-Cualquier controversia se someterá a los juzgados y tribunales de **[tu ciudad, España]**, salvo que la ley aplicable disponga otra cosa.
+Cualquier controversia se someterá a los juzgados y tribunales que resulten competentes conforme a la legislación aplicable, sin perjuicio de los fueros que correspondan a la persona consumidora.
 
 ---
 
@@ -165,7 +186,7 @@ Cualquier controversia se someterá a los juzgados y tribunales de **[tu ciudad,
 
 Este aviso legal puede actualizarse para reflejar cambios en la legislación o en el ámbito del proyecto. La versión vigente es la publicada en el repositorio oficial en el momento de cada descarga o uso del software.
 
-**Última actualización:** 8 de diciembre de 2026
+**Última actualización:** 22 de diciembre de 2026
 
 ---
 

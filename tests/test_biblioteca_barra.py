@@ -289,9 +289,9 @@ def test_cabecera_accion_es_boton_y_no_enlace_subrayado():
     from pathlib import Path
     html = _index()
     assert 'class="biblioteca-acciones"' in html
-    # Tres enlaces y «Actualizar la biblioteca» (#1160).
+    # BL-UX17: el único botón es «Actualizar la biblioteca» (#1160); lo demás son enlaces, no botones.
     # Botón neutro del sistema de diseño (`.btn.sm`: borde, papel y sombra), no un `ghost` repintado.
-    assert html.count('class="btn sm biblioteca-accion"') == 4
+    assert html.count('class="btn sm biblioteca-accion"') == 1
     assert "ghost" not in html.split('class="biblioteca-acciones"', 1)[1].split("</div>", 1)[0]
     assert 'href="/ui/mejoras"' in html
     css = Path("src/zascarr/static/web.css").read_text(encoding="utf-8")

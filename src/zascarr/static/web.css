@@ -299,8 +299,9 @@ h1, h2, h3 {
 /* ── 3b. SHELL (V3): barra lateral en escritorio, barra inferior en móvil ─────
    El MISMO marcado (templates/_componentes.html::menu, datos en web/menu.py) se presenta distinto
    según el ancho. Las reglas de `.topnav` se retiraron en V14 (#750). ───────────────────────── */
+/* Fijo a la ventana: el de Biblioteca vive dentro de `main` y, con `absolute`, asomaba siempre (BL-UX29). */
 .skip {
-  position: absolute; left: 8px; top: -64px; z-index: 100;
+  position: fixed; left: 8px; top: -64px; z-index: 100;
   background: var(--yellow); color: var(--on-yellow);
   padding: 10px 14px; border: var(--border-panel) solid var(--ink); font-weight: 700;
 }
@@ -317,7 +318,7 @@ h1, h2, h3 {
   min-height: 100vh; position: relative; z-index: 1;
 }
 .side {
-  position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  position: sticky; top: 0; height: 100vh; overflow-y: auto; scrollbar-width: thin;
   display: flex; flex-direction: column; gap: 6px;
   padding: 18px 14px;
   background: var(--paper); border-right: var(--border-panel) solid var(--ink);
@@ -428,6 +429,27 @@ h1, h2, h3 {
   border-color: var(--ink); color: var(--ink); transform: none; box-shadow: none;
 }
 
+/* BL-UX29: con ratón, el menú entero cabe en 800 px de alto. En táctil siguen los 44 px de arriba. */
+@media (min-width: 861px) and (pointer: fine) {
+  .side { gap: 2px; padding-block: 10px var(--space-2); }
+  .side .brand { padding-bottom: var(--space-1); }
+  .side .tema-control { min-height: 36px; }
+  .side .tema-control select { min-height: 32px; }
+  .side .nav-buscar { margin-block: var(--space-1); }
+  .side .nav-buscar input[type="search"], .side .nav-buscar .btn { min-height: 36px; padding-block: 5px; }
+  .side .nav-grupo { gap: 0; }
+  .side .grp { padding-block: 6px 0; }
+  .side .nav-enlace { min-height: 32px; padding-block: 2px; }
+  .side .nav-ayuda { margin-top: 0; margin-left: -32px; }     /* bajo el icono: 22 px + 10 px de separación */
+  .side-foot { padding-top: var(--space-1); }
+  .side-foot .btn-logout { min-height: 32px; padding-block: 2px; }
+}
+/* Menos aire arriba: la fila de tareas, cuando sale, ya separa (BL-UX29). */
+@media (min-width: 861px) {
+  .app > .contenido > .content { padding-top: var(--space-2); }
+  .series-search { width: min(100%, 28rem); }
+}
+
 /* El foco de teclado no puede quedar tapado por la barra inferior (WCAG 2.2, 2.4.11). */
 html { scroll-padding-bottom: 96px; }
 
@@ -442,7 +464,8 @@ html { scroll-padding-bottom: 96px; }
     padding: 10px 14px; border-right: 0; border-bottom: var(--border-panel) solid var(--ink);
   }
   .side .brand { padding: 0; font-size: var(--text-marca-movil); }
-  .side-foot { margin: 0; padding: 0; border: 0; }
+  /* BL-UX25: la marca y el selector de tema llenan la línea; aquí «Cerrar sesión» está al final de «Más». */
+  .side-foot { display: none; }
   .side > .tema-control { align-self: center; }
 
   /* Barra inferior: las entradas principales y «Más». Las demás están en el panel de «Más». */
@@ -467,8 +490,12 @@ html { scroll-padding-bottom: 96px; }
   }
   .nav-corto { display: inline; }
   /* El contador va a la derecha del icono, no encima. */
+  /* BL-UX21: con la cifra real («1303») la insignia ya no cabe a la derecha del icono: se coloca sobre su
+     esquina superior (tapa 5 px del icono), compacta, y con `z-index` para que la celda vecina (la activa es
+     amarilla y se pinta después) no la recorte. Medido a 375 y 320 px: no choca con el icono vecino. */
   .nav .badge {
-    position: absolute; top: 2px; left: calc(50% + 10px); margin: 0; min-width: 22px; padding: 0 var(--space-1);
+    position: absolute; top: -2px; left: calc(50% + 6px); z-index: 1; margin: 0; min-width: 0;
+    padding: 0 3px; letter-spacing: -0.02em;
     /* El enlace parte palabras (`overflow-wrap: anywhere`) para que quepa la etiqueta; el contador lo
        heredaba y «22» salía en dos líneas, encima de «Revisar» (caso real, 2026-10-20). */
     white-space: nowrap; overflow-wrap: normal;
@@ -482,8 +509,13 @@ html { scroll-padding-bottom: 96px; }
   .nav-mas-panel {
     position: absolute; right: 0; bottom: 100%; min-width: 220px;
     display: flex; flex-direction: column;
+    /* U23: en una ventana baja (o con zoom) el panel no puede salirse por arriba. Cabe en lo
+       que queda sobre la barra o se recorre dentro; el foco entra en un enlace visible. */
+    max-height: calc(100dvh - 80px); overflow-y: auto; overscroll-behavior: contain;
     background: var(--paper); border: var(--border-panel) solid var(--ink); box-shadow: var(--shadow-ink);
   }
+  /* En una pantalla baja se recorre el panel; sin esto las entradas encogían y sus textos se montaban. */
+  .nav-mas-panel > * { flex: none; }
   .nav-buscar-barra { display: none; }
   .nav-mas-panel .nav-buscar { margin: 0; padding: var(--space-2) 14px; }
   .nav-mas-panel { width: min(20rem, calc(100vw - var(--space-4))); }
@@ -491,6 +523,17 @@ html { scroll-padding-bottom: 96px; }
     flex-direction: row; justify-content: flex-start; gap: 10px;
     min-height: 48px; padding: var(--space-2) 14px; text-align: left; font-size: var(--text-nav);
   }
+  /* BL-UX25: alineado con el texto de las entradas (14 px + icono de 22 + hueco de 10). */
+  .nav-mas-salir { border-top: var(--border-chip) dashed var(--ink-faint); }
+  /* Tres clases para ganar a la regla táctil general (44 px). */
+  .nav-mas-panel .nav-mas-salir .btn-logout {
+    --btn-bg: transparent;
+    width: 100%; min-height: 48px; justify-content: flex-start;
+    padding: var(--space-2) 14px var(--space-2) 46px;
+    border: 0; border-radius: 0; box-shadow: none; color: var(--ink-soft);
+  }
+  .nav-mas-panel .nav-mas-salir .btn-logout:hover { color: var(--ink); transform: none; box-shadow: none; }
+  .nav-mas-panel .nav-mas-salir .btn-logout:focus-visible { outline-offset: -3px; }
 
   /* Hueco para la barra inferior fija. Con `.content` a secas no se aplicaba nunca: la regla base de
      `.content` va DESPUÉS y la de ≤ 768 px fija 48 px, así que el pie quedaba bajo la barra.
@@ -646,6 +689,11 @@ button.primary,
 
 /* UXA-13a: causa clasificada de un deseo (sin configurar / en espera / ha fallado / sin resultados) y qué hacer. */
 .wishlist-causa { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+/* BL-UX24: la causa, plegada en su etiqueta. Cerrado comparte renglón con los botones; abierto ocupa el suyo.
+   El alto de 44 px en móvil o táctil lo pone la regla de U16. */
+.wishlist-detalle[open] { flex: 1 1 100%; }
+.wishlist-detalle > summary { cursor: pointer; align-content: center; }
+.wishlist-detalle > p { margin: var(--space-1) 0 0; overflow-wrap: anywhere; }
 /* UXA-13a: confirmación inline antes de enviar un candidato (sin diálogo nativo). */
 .candidato-confirmar { flex: 1 1 100%; }
 .candidato-confirmar > summary { cursor: pointer; display: inline-block; min-height: 44px; }
@@ -846,6 +894,8 @@ button[type="submit"].btn-sugerencia {
   color: var(--ink);
 }
 .audit-detail { font-size: var(--text-secundario); color: var(--ink-faint); margin-top: 2px; }
+/* BL-UX31: la ruta de la cuarentena se parte dentro de su caja en vez de ensanchar la página. */
+.audit-block code { overflow-wrap: anywhere; }
 .audit-resumen { margin: 6px 0 0; padding-left: 18px; font-size: var(--text-didascalia); }
 .audit-adoptar { border-color: var(--ok); }
 /* BL-VINC1: rutas y nombres largos se parten en vez de ensanchar la página. */
@@ -861,7 +911,8 @@ button[type="submit"].btn-sugerencia {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);
   margin-bottom: var(--space-2);
 }
-#estado-seleccion-lote { margin: 0; }
+#estado-seleccion-lote, #porque-tope-lote { margin: 0; }
+#porque-tope-lote { flex: 1 1 100%; }
 .wishlist-row {
   display: flex; align-items: center; gap: var(--space-3);
   padding: 10px 14px;
@@ -1020,9 +1071,14 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
 /* UXA-09: lectura principal junto al título; el botón es de 44 px de alto como el resto. */
 .series-leer { margin: var(--space-2) 0 0; }
 .series-leer .btn { min-height: 44px; }
+/* BL-UX18: la regla global `.subtitle` sube 6 px (se pega bajo un h1); tras el botón de 44 px lo pisaba. */
+.series-leer + .subtitle { margin-top: var(--space-2); }
 .series-acciones { display: flex; flex-wrap: wrap; gap: var(--space-2) 14px; align-items: center; margin: 10px 0 0; }
 /* Fila de enlaces secundarios bajo la frase de entrada (p. ej. las otras formas de revisar). */
 .acciones-fila { display: flex; flex-wrap: wrap; gap: var(--space-1) 14px; align-items: center; margin: var(--space-1) 0 var(--space-4); }
+/* U26: el envoltorio que sustituye htmx no crea un elemento visual; sus dos botones siguen
+   siendo hijos flex de `.acciones-fila` y conservan el hueco. */
+.pend-acciones-carpetas { display: contents; }
 .series-retirar { margin-top: var(--space-2); }
 .series-fuentes, .politica-detalles { margin-top: var(--space-2); }
 .politica-detalles code { font-size: var(--text-secundario); }
@@ -1061,7 +1117,6 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
   font-size: var(--text-boton); font-weight: 700;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.library-card-meta { font-size: var(--text-secundario); color: var(--ink-faint); }
 
 .pagination { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 22px; }
 .page-link {
@@ -1220,6 +1275,16 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
 .continuar-numero { margin: 0 0 10px; color: var(--ink-soft); }
 .continuar-acciones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; padding-top: 12px; }
 .continuar-acciones .btn { min-height: 44px; }
+/* BL-OBJ1: «Quiero leer», de una a cinco tarjetas. */
+.quiero-leer h2 { margin: 0 0 var(--space-2); }
+.quiero-leer-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.quiero-leer-tarjeta { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: var(--space-3); padding: var(--space-3); border: var(--border-panel) solid var(--ink); border-radius: var(--radius-panel); background: var(--paper-2); }
+.quiero-leer-portada { width: 72px; height: auto; aspect-ratio: 2 / 3; object-fit: cover; }
+.quiero-leer-datos { display: flex; flex-direction: column; gap: var(--space-1); overflow-wrap: anywhere; }
+.quiero-leer-datos h3, .quiero-leer-datos p { margin: 0; }
+.quiero-leer-acciones { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: auto; padding-top: var(--space-2); }
+.quiero-leer-acciones form, .quiero-leer-form { margin: 0; }
+.quiero-leer-acciones .btn { min-height: 44px; }
 .primeros-pasos { margin: 22px 0 var(--space-2); }
 .row-pasos { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 14px; }
 .row-pasos h2, .seccion { font-size: var(--text-titulo-seccion); margin: 0; }
@@ -1254,7 +1319,7 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
 .step.hecho h3 { font-size: var(--text-nav); font-weight: 700; }
 .step.hecho p { font-size: var(--text-secundario); }
 .muted { color: var(--ink-soft); }
-.pasos-plegados summary { cursor: pointer; font-weight: 700; padding: 10px 0; min-height: 44px; }
+.pasos-plegados summary, .audit-plegado summary { cursor: pointer; font-weight: 700; padding: 10px 0; min-height: 44px; }
 .siguiente-paso {
   display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center;
   padding: var(--space-4); margin: 10px 0 6px;
@@ -1276,7 +1341,7 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
 
 /* ── 15c. INICIO: PLANTILLA P1 «LOSA Y SATÉLITES» ────────────────────────────
    docs/design/plantillas-de-pagina.md. Retícula de 12 columnas con el medianil de las viñetas que se
-   tocan (--space-3) y solo los repartos del catálogo: losa 8 + cifras 4 (dos por dos), 6 + 6 y 12.
+   tocan (--space-3) y solo los repartos del catálogo: losa 12, cifras 12 (cuatro en fila), 6 + 6 y 12.
    El orden del HTML es el de lectura: aquí no hay `order` ni áreas con nombre (WCAG 2.4.3). Las
    viñetas de una fila igualan su alto y el contenido empuja las acciones al pie. */
 .inicio-pagina {
@@ -1284,8 +1349,8 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
   gap: var(--space-3); margin-top: var(--space-4);
 }
 .inicio-pagina > * { min-inline-size: 0; margin: 0; }
-.inicio-losa { grid-column: span 8; }
-.inicio-cifras { grid-column: span 4; display: flex; flex-direction: column; gap: var(--space-2); }
+.inicio-losa { grid-column: 1 / -1; }
+.inicio-cifras { grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--space-2); }
 .inicio-par { grid-column: span 6; }
 .inicio-ancha { grid-column: 1 / -1; }
 
@@ -1300,9 +1365,14 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
 
 .inicio-cifras .seccion { margin: 0; }
 .inicio-cifras .metrics-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin: 0; flex: 1;
+  grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); margin: 0; flex: 1;
 }
 .inicio-cifras .metric-card { overflow-wrap: anywhere; }
+
+/* BL-UX23: qué fuente daría sinopsis. Una franja baja, sin estirar la fila de la losa. */
+.aviso-metadatos .aviso { margin: 0; }
+.aviso-metadatos h2 { margin: 0 0 var(--space-1); font-size: var(--text-titulo-bloque); }
+.aviso-metadatos p { margin: 0 0 var(--space-2); }
 
 .continuar-leyendo { display: flex; }
 .continuar-leyendo .continuar-card { flex: 1; display: flex; flex-direction: column; }
@@ -1314,16 +1384,14 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
 .latest-updates.inicio-ancha .series-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .latest-updates.inicio-par .series-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
-/* Reflujo: por debajo de 1100 px la losa y las cifras van a todo el ancho (las cifras, en una fila de
-   cuatro); por debajo de 860 px cada viñeta ocupa su fila (a media fila las portadas quedarían por
-   debajo del mínimo de 130 px de la plantilla P4) y las cifras siguen de dos en dos hasta 320 px. */
+/* Reflujo: hasta 1100 px las cifras van de dos en dos (cuatro en fila partirían las palabras) y siguen así
+   hasta 320 px; por debajo de 860 px cada viñeta ocupa su fila (a media fila las portadas quedarían por
+   debajo del mínimo de 130 px de la plantilla P4). */
 @media (max-width: 1100px) {
-  .inicio-losa, .inicio-cifras { grid-column: 1 / -1; }
-  .inicio-cifras .metrics-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .inicio-cifras .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 860px) {
   .inicio-par { grid-column: 1 / -1; }
-  .inicio-cifras .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .latest-updates.inicio-ancha .series-grid,
   .latest-updates.inicio-par .series-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
@@ -1399,8 +1467,12 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
 .ajustes-indice { margin: 0 0 var(--space-3); }
 .ajustes-indice-titulo { margin: 0 0 var(--space-1); font-weight: 700; }
 .ajustes-indice ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); }
-.ajustes-indice a { display: inline-block; min-height: 24px; }
+.ajustes-indice a { display: inline-flex; align-items: center; min-height: 44px; }
 .ajustes-pagina :is(h2, fieldset)[id] { scroll-margin-top: var(--space-4); }
+/* BL-UX27: en el móvil la cabecera es fija (71 px) y tapaba el título al llegar por un enlace. */
+@media (max-width: 860px) {
+  .ajustes-pagina :is(h2, fieldset)[id] { scroll-margin-top: 5.5rem; }
+}
 .ajustes-pagina fieldset[id]:target { outline: var(--border-panel) solid var(--ink); outline-offset: 2px; }
 .ajustes-card { grid-column: span 6; }
 .ajustes-card--ancha { grid-column: span 8; }
@@ -1465,6 +1537,10 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
 /* #1121: en escritorio medían 22 px (WCAG 2.5.8 pide 24 y el contrato local 40; en táctil ya llegan a 44). */
 .ajustes-mas summary { min-height: 40px; padding: var(--space-2) 0; box-sizing: border-box; }
 .ajustes-mas[open] summary { margin-bottom: 6px; }
+/* BL-UX27: el formulario de un servicio apagado, plegado. La marca se va al marcar la casilla que lo enciende. */
+.ajustes-servicio > summary { cursor: pointer; font-weight: 700; min-height: 44px; padding: var(--space-2) 0; box-sizing: border-box; }
+.ajustes-apagado { font-weight: 400; color: var(--ink-soft); }
+.ajustes-servicio:has([name$="_enabled"]:checked) .ajustes-apagado { display: none; }
 .ajustes-donde { font-weight: 400; color: var(--ink-soft); }
 .ajustes-hint {
   color: var(--ink-faint); font-size: var(--text-secundario); line-height: 1.4;
@@ -1603,8 +1679,11 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
 
 .estado-warnings { display: none; margin-bottom: 18px; }
 .estado-warnings.visible { display: block; }
-.estado-warnings-title { font-weight: 700; margin-bottom: 6px; }
-.estado-warnings ul { margin: 6px 0 0; padding-left: 18px; }
+.estado-warnings ul { margin: 0; padding-left: 18px; }
+/* La caja, tan ancha como las demás de Estado; el renglón sigue en su medida de lectura. */
+.caption.estado-ancho { max-width: none; }
+.estado-warnings .caption { margin-top: var(--space-2); }
+.estado-warnings li { max-width: 70ch; }
 .estado-warnings li + li { margin-top: var(--space-2); }
 .estado-warnings details { margin-top: var(--space-1); font-weight: 400; }
 .estado-warnings summary { cursor: pointer; color: var(--ink-soft); font-size: var(--text-secundario); }
@@ -1654,6 +1733,11 @@ button[disabled], .btn[disabled] {
 .chip-falta { border-style: dashed; }
 /* Un chip que además es enlace (número con ficha) no lleva el subrayado del enlace. */
 .chip-enlace { text-decoration: none; }
+/* BL-UX18: el número de la ficha es un objetivo de 44 × 44 px (la zona pulsable, no el dibujo) en pantalla
+   estrecha o táctil; con ratón en escritorio, el chip de siempre. */
+@media (max-width: 640px), (pointer: coarse) {
+  .chip-enlace { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+}
 
 /* Grupo: caja con cabecera (título + recuento). El contenido va directamente dentro. */
 .group {
@@ -2297,6 +2381,7 @@ progress.progress::-moz-progress-bar { background: var(--yellow); }
   /* Mismo alto que sus vecinos en escritorio; el alto táctil lo pone la regla general. */
   .issue-acciones .anadir-a-lista > summary { min-height: 40px; }
 }
+.issue-serie { margin: 0 0 var(--space-1); overflow-wrap: anywhere; }
 .subtitulo-numero { margin: 2px 0 var(--space-2); font-weight: 700; overflow-wrap: anywhere; }
 .issue-archivos { margin: var(--space-2) 0 var(--space-2) 1.1rem; padding: 0; }
 .issue-archivos li { margin: 6px 0; overflow-wrap: anywhere; }
@@ -2328,6 +2413,9 @@ progress.progress::-moz-progress-bar { background: var(--yellow); }
    UATP-05 (#1143): la tarjeta es zona de puntero —se recorre sin cerrarse y su clic la aparta
    en vez de atravesarla— y solo se pinta una a la vez, con prioridad del foco. */
 .chip-previa { position: relative; display: inline-flex; }
+/* U22: a 320 px los tres controles de un número no caben en una línea; que envuelvan dentro
+   del chip en vez de sacar la ficha por el lado derecho. */
+.chip-previa-lista { flex-wrap: wrap; max-width: 100%; }
 /* La previa fija ya no se abre por hover: su disparador es el foco o el botón «Ver portada»,
    que ahora está disponible también con puntero fino (antes solo en táctil). */
 .chip-previa-boton { display: inline-flex; align-items: center; min-height: 44px; }
@@ -2527,6 +2615,8 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
 .identificador-form form { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: end; }
 .identificador-form label { display: grid; gap: var(--space-1); font-weight: 600; }
 .identificador-form input { flex: 1 1 22rem; min-width: 0; }
+/* BL-UX26: en el móvil, el campo de Descubrir ocupa el ancho; con su tamaño natural usaba 211 de 351 px. */
+@media (max-width: 860px) { #q-descubrir { width: 100%; } }
 
 /* BL-R6 (#235): varias copias/variantes y otras ediciones en la ficha del número. */
 .otras-ediciones { margin-top: 10px; }
@@ -2553,27 +2643,28 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
 }
 .biblioteca-cabecera h1 { grid-area: titulo; margin: 0; }
 .biblioteca-cabecera .subtitle { grid-area: subtitulo; margin: 0; }
-.biblioteca-acciones {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-3);
-}
-/* BL-UX12: un botón del grupo con su frase debajo («Sagas en orden»). */
-.biblioteca-accion-ayuda { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); max-width: 22rem; }
-.biblioteca-accion-ayuda .caption { margin: 0; }
+.biblioteca-acciones { display: flex; flex-direction: column; gap: var(--space-3); margin: 0 0 var(--space-3); }
 
-/* #1160: «Actualizar la biblioteca» en Biblioteca. El botón es una acción más del grupo de acciones (mismo
-   aspecto que sus vecinos, no .primary: el principal de la pantalla es el selector de modo). Justo debajo
-   del grupo, una línea de estado: garantía, «Última vez · Próxima» y «Qué mira» mientras quepan; los avisos
-   debajo, a todo el ancho. El alto táctil de 44 px lo pone la regla general de pantallas estrechas. */
+/* BL-UX17: enlaces a otras pantallas. No son botones (no hacen nada): sin sombra ni fondo, con su frase debajo. */
+.otras-pantallas h2 { font-size: var(--text-secundario); margin: 0 0 var(--space-2); }
+.otras-pantallas ul {
+  list-style: none; margin: 0; padding: 0; max-width: 60rem;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-3); align-items: start;
+}
+.otras-pantallas a { display: inline-flex; align-items: center; gap: var(--space-1); font-weight: 700; }
+.otras-pantallas a .ico-svg { width: 1em; height: 1em; flex: none; }
+.otras-pantallas p { margin: 0; }
+@media (max-width: 640px) { .otras-pantallas a { min-height: 44px; } }
+/* #1160: (BL-UX17) el único botón del grupo y, a su lado, su estado; cuando no cabe, el estado baja entero. */
+.biblioteca-actualizar-fila { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2) var(--space-3); }
 .biblioteca-actualizar-accion { display: contents; }
 .biblioteca-actualizar {
+  flex: 1 1 20rem; min-width: 0;
   display: flex; flex-wrap: wrap; align-items: baseline;
   column-gap: var(--space-3);
-  margin: calc(-1 * var(--space-2)) 0 var(--space-3);
 }
+
 #actualizar-garantia, #actualizar-lineas { margin: 0; }
 /* Sin hueco de fila: la región viva siempre está (aunque vacía) y un hueco la separaría. */
 #actualizar-lineas { font-variant-numeric: tabular-nums; }
@@ -2866,6 +2957,7 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
 .arco-posicion { min-width: 2.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* BL-C4 (#151): gestión manual de sagas. */
+.arco-lectura { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-3) 0 var(--space-2); }
 .arco-acciones { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 10px 0 var(--space-4); }
 /* #854: acciones de Sagas con el mismo tamaño y estado vacío con salida. */
 .arcos-acciones { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 10px 0 var(--space-4); }
@@ -3238,6 +3330,10 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
 .library-grid .library-card-wrap > .library-card:hover { transform: none; box-shadow: none; }
 .library-grid .library-card-wrap:hover { transform: translateY(-3px); box-shadow: var(--shadow-ink); }
 .library-grid .library-card-wrap > .library-card-chips { margin-top: auto; padding: 0 11px var(--space-2); }
+/* BL-UX22: año y tradición son atajos de filtro; en pantalla estrecha o táctil, 44 × 44 px (como `.chip-enlace`). */
+@media (max-width: 640px), (pointer: coarse) {
+  .library-card-chips .chip-filtro { min-height: 44px; min-width: 44px; justify-content: center; }
+}
 /* A 375 px, «Intermedia» daba una tarjeta por fila de ~500 px de alto: una serie y media por pantalla. */
 @media (max-width: 480px) {
   .library-grid-intermedia { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -3337,18 +3433,18 @@ body:has(.lector-escena) .skip { display: none; }
   border: var(--border-chip) solid var(--ink); border-radius: var(--radius-panel);
   background: color-mix(in srgb, var(--paper) 75%, transparent); color: var(--ink);
   font-weight: 800; white-space: nowrap;
-  animation: lector-asa-rotulo 6s ease forwards;
 }
-.lector-asa:hover .lector-asa-texto,
-.lector-asa:focus-visible .lector-asa-texto { animation: none; }
-@keyframes lector-asa-rotulo {
-  0%, 75% { opacity: 1; visibility: visible; }
-  100% { opacity: 0; visibility: hidden; }
+/* U27: la lengüeta no depende de que la persona mire en los primeros 6 s; el rótulo se queda
+   mientras siga siendo la única entrada visible a los controles. */
+.lector-ayuda-avance {
+  position: absolute; left: 50%; bottom: var(--space-4); transform: translateX(-50%);
+  z-index: 3; margin: 0; max-width: calc(100vw - 2 * var(--space-4));
+  padding: var(--space-1) var(--space-3); pointer-events: none; text-align: center;
+  background: var(--paper); color: var(--ink); border: var(--border-chip) solid var(--ink);
+  border-radius: var(--radius-panel); box-shadow: var(--shadow-ink-sm);
+  font-size: var(--text-secundario);
 }
-@media (prefers-reduced-motion: reduce) {
-  /* Se desvanece igual, pero de golpe: sin fundido. */
-  .lector-asa-texto { animation-timing-function: step-end; }
-}
+.lector-ayuda-avance[hidden] { display: none; }
 @media (max-height: 420px) {
   /* UATP-09 P1/QA: a poca altura se oculta solo la identidad; el zoom se conserva. */
   .lector-identidad { display: none; }
@@ -3458,7 +3554,7 @@ body:has(.lector-escena) .skip { display: none; }
 .escaparate { display: grid; gap: var(--space-4); min-width: 0; width: 100%; max-width: 100%; }
 .escaparate-bloque { border-top: var(--border-panel) solid var(--ink); padding-top: var(--space-2); min-width: 0; width: 100%; max-width: 100%; }
 .escaparate-bloque h2 { margin: 0 0 var(--space-2); }
-.escaparate-lista { display: flex; gap: var(--space-2); min-width: 0; width: 100%; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 0 0 var(--space-2); margin: 0; list-style: none; }
+.escaparate-lista { display: flex; gap: var(--space-2); min-width: 0; width: 100%; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: var(--space-1) var(--space-1) var(--space-2); margin: 0; list-style: none; }
 .escaparate-lista::-webkit-scrollbar { display: none; }
 #sugerencias, .mas-serie { min-width: 0; width: 100%; max-width: 100%; }
 .escaparate-nav { display: flex; gap: var(--space-2); justify-content: flex-end; margin: 0 0 var(--space-1); }
@@ -3468,7 +3564,7 @@ body:has(.lector-escena) .skip { display: none; }
 .escaparate-nav button[disabled] { opacity: .45; }
 .escaparate-lista:focus-visible { outline: var(--border-chip) solid var(--ink); outline-offset: 2px; }
 .escaparate-lista > li { flex: 0 0 160px; width: 160px; max-width: 160px; }
-.escaparate-tarjeta { display: grid; gap: var(--space-1); min-width: 0; width: 100%; min-height: 44px; padding: var(--space-2); border: var(--border-chip) solid var(--ink); border-radius: var(--radius-panel); background: var(--paper-2); color: var(--ink); text-decoration: none; }
+.escaparate-tarjeta { position: relative; display: grid; gap: var(--space-1); min-width: 0; width: 100%; min-height: 44px; padding: var(--space-2); border: var(--border-chip) solid var(--ink); border-radius: var(--radius-panel); background: var(--paper-2); color: var(--ink); text-decoration: none; }
 .escaparate-tarjeta:hover, .escaparate-tarjeta:focus-visible { box-shadow: var(--shadow-ink-sm); }
 .escaparate-titulo { font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .escaparate-tarjeta { transition: none !important; } }

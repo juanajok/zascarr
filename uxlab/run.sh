@@ -63,7 +63,8 @@ trap cleanup EXIT
 # Únicamente limpia volúmenes del proyecto dedicado zascarr-uxlab.
 dc down --volumes --remove-orphans
 # Ya existe busybox al iniciarse el servicio de permisos; sin nueva descarga.
-dc up -d --build app
+# --wait: `run --no-deps` no espera a que la aplicación esté lista.
+dc up -d --build --wait app
 # --no-deps evita relanzar el servicio seed y duplicar datos.
 # Salvar exit code incluso cuando hay fallos: el resumen de estabilidad es útil.
 TEST_STATUS=0

@@ -424,7 +424,10 @@ def test_piloto_sigue_siendo_solo_lectura(monkeypatch, tmp_path):  # C24
     assert sentencias[-1] == "ROLLBACK" and "COMMIT" not in db.sentencias
     assert all(s.lower().startswith(("select", "set transaction", "rollback")) for s in sentencias)
     fuente = (SRC / "cli" / "interpretar.py").read_text(encoding="utf-8")
-    assert "open(" not in fuente and "read_bytes" not in fuente and "--aplicar" not in fuente and "--deshacer" not in fuente
+    # BL-INT8 (D-5): la única escritura es el fichero nuevo y privado de `--casos`; no se abre ningún otro.
+    casos = 'os.fdopen(os.open(args.casos, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8")'
+    assert fuente.count(casos) == 1 and "open(" not in fuente.replace(casos, "")
+    assert "read_bytes" not in fuente and "--aplicar" not in fuente and "--deshacer" not in fuente
     with pytest.raises(SystemExit):
         cli.construir_parser().parse_args(["--banco", "x.json", "--aplicar"])
 

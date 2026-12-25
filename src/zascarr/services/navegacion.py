@@ -25,5 +25,5 @@ class Contadores:
 async def contadores(db: AsyncSession) -> Contadores:
     return Contadores(
         pendientes=await ReviewService(db).count_pending(),
-        deseados=await WishlistService(db).count_active(),
+        deseados=await WishlistService(db).count_sin_resultados(),
     )

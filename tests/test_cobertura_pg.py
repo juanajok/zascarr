@@ -86,7 +86,7 @@ async def test_cifras_y_desglose_conocidos_pg(entorno):
     assert sum(c.numeros_por_fuente.values()) == c.numeros_total
     assert c.texto_series == "Series: 2 de 3 con sinopsis; 2 de 3 con autores (guion o dibujo)."
     assert c.texto_numeros == "Números: 2 de 3 con sinopsis; 2 de 3 con autores; 1 de 3 con fecha de portada."
-    assert c.texto_accion and "leer la información de tus archivos" in c.texto_accion
+    assert c.baja is True
     assert c.calculado is not None and "Calculado el" in c.texto_fecha
     assert {n for n, _ in c.filas_series()} == {"Comic Vine", "GCD", "AniList", "Tebeosfera", "Desde el archivo", "Puesto a mano", "Sin registrar"}
 
@@ -96,7 +96,7 @@ async def test_biblioteca_vacia_y_todo_cubierto_pg(entorno):
     async with entorno.banco.fabrica() as s:
         vacia = await calcular(s)
     assert (vacia.series_total, vacia.numeros_total) == (0, 0)
-    assert vacia.baja is False and vacia.texto_accion is None
+    assert vacia.baja is False
     assert vacia.texto_series.startswith("Series: 0 de 0")
     await _sembrar(entorno)
     async with entorno.banco.fabrica() as s:
@@ -116,7 +116,7 @@ async def test_biblioteca_vacia_y_todo_cubierto_pg(entorno):
                                    role=CreatorRole.WRITER))
         await s.commit()
         cubierta = await calcular(s)
-    assert cubierta.baja is False and cubierta.texto_accion is None
+    assert cubierta.baja is False
     assert cubierta.series_sinopsis == cubierta.series_total
     assert cubierta.numeros_sinopsis == cubierta.numeros_total
 

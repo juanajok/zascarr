@@ -34,7 +34,7 @@ from zascarr.models import (
     WishlistStatus,
     collection_series,
 )
-from zascarr.services.series import huecos_de_serie, numero_de_grapa
+from zascarr.services.series import huecos_de_serie, numero_de_grapa, numeros_esperados
 
 #: D8: `futuros` está reservado en el tipo pero no sabe calcularse todavía. No
 #: es un fallo: se declara (D9) en vez de inventar una lista de números.
@@ -164,7 +164,7 @@ async def querer_de_serie(
     if not huecos.computable:
         return Querer(frozenset(), False, huecos.motivo, huecos.fuente)
 
-    numeros = (frozenset(range(1, series.total_issues + 1))
+    numeros = (numeros_esperados(series)
                if politica == WishlistPolicy.ALL else frozenset(huecos.faltantes))
 
     # Un item manual de un NÚMERO concreto ocupa ese número: generarlo también

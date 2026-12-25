@@ -124,3 +124,59 @@ Activar el validador, tocar el matcher, el agente o el prompt, cambiar `parse_co
 ## 12. Fases
 
 E4-3a adaptador y pruebas (puro, sin conectar); E4-3b veredicto en el mensaje del agente (tras la enmienda del ADR 0032 y SecOps); E4-3c validador (apagado por defecto, con su especificación). Cada una, con su autorización.
+
+## 13. Sistema de numeración en el comprobador: contrato exacto (Q-2 de BL-INT7b; APROBADA)
+
+**Decisión del PO (2026-12-22): opción B.** El sistema de numeración es un **campo propio**, no parte de la cadena `ambito`. Confirma el §5 de
+esta especificación y responde a Q-2 (D-1) de BL-INT7b. **Contrato APROBADO por el PO (2026-12-22)**, incluido el cambio de lectura del §13.3;
+SecOps lo dictaminó apto en `bdd35847` (con S1 y S2). Solo documento: sin código ni pruebas todavía; el código necesitará su propio dictamen.
+
+### 13.1 Contrato
+- `Sistema` (`StrEnum`, en `core/compatibilidad_numerica.py`): `portada`, `acumulada`, `de_etapa`, `desconocido`.
+- `Evidencia.sistema: Sistema = desconocido`; `NumeroDeArchivo.sistema: Sistema = desconocido`.
+- `comprobar(numero, funcion, evidencias, *, ambito, sistema=Sistema.DESCONOCIDO)`; `comprobar_numeros` usa el de cada número.
+- `FUNDAMENTOS` gana `sistema_no_identificado`. El ADR 0032 §3.4 **ya lo nombra** entre los fundamentos que no salen hacia el proveedor: no se enmienda.
+- `numeros_coleccion.a_evidencia` no declara sistema (queda `desconocido`).
+
+### 13.2 Reglas (tras función, número canónico y ámbito; antes de los veredictos por evidencia)
+1. Sistema del número `desconocido` → `indeterminada`, `sistema_no_identificado`. **Un `sistema` que no sea un valor válido** (texto suelto, `None`),
+   en el número o en una evidencia, **cuenta como `desconocido`**: nunca es un error ni un sistema conocido (SecOps S2).
+2. Solo cuentan, para confirmar **y** para descartar, las evidencias del mismo ámbito cuyo sistema es **conocido e igual**.
+3. Las de otro sistema conocido dejan el diagnóstico `evidencia_de_otro_sistema:<n>`.
+4. Sin evidencias comparables: `sistema_no_identificado` si alguna es de sistema desconocido; si no, `sin_evidencia_suficiente`.
+5. Las contradicciones se evalúan solo entre evidencias comparables.
+6. **Freno al descarte (SecOps S1).** Si una evidencia del mismo ámbito y de sistema `desconocido` **contiene el número** en su lista, el resultado no
+   puede ser `incompatible`: pasa a `indeterminada`, `sistema_no_identificado`. Puede ser del mismo sistema y desmentir la exhaustiva o los límites.
+   No confirma nada. Con **otro sistema conocido** no aplica: el mismo número puede existir de verdad en dos sistemas.
+
+### 13.3 Cambio sobre lo ya aprobado (hay que aceptarlo expresamente)
+Las filas de [`especificacion-BL-IA08b.md`](especificacion-BL-IA08b.md) §10.2 y las pruebas de E4-1 no declaran sistema. Con estas reglas, todas
+pasarían a `indeterminada`. Pasan a leerse **«para el mismo sistema conocido»** y sus pruebas lo declaran; los veredictos de la tabla no cambian.
+En producción no cambia nada: el comprobador no está conectado.
+Lo mismo vale para la prueba P12 del parser de colecciones (BL-IA08c): declara el sistema en la evidencia y en el número; sin declararlo, la
+evidencia del parser no confirma nada (E4-C17).
+
+### 13.4 Consecuencia práctica
+El sistema del archivo solo lo fija la persona o una clase adjudicada en 0B (§8), y las fuentes quedan `desconocido` hasta que el inventario
+acredite otra cosa (§5). **Hoy, por tanto, el comprobador no confirmaría ni descartaría ningún caso real.** BL-INT7b llama `desconocido` a todo
+número sin palabra de sistema, así que 7b no lo mejora.
+
+**P-S1, resuelta por el PO (2026-12-22): opción A.** Las opciones que se plantearon:
+- **A (elegida):** dejar §5 como está. Es prudente; el coste es que E4 no aporta nada hasta que haya sistemas acreditados.
+- **B:** distinguir «sin palabra de sistema» de «hay varios sistemas y no se sabe cuál», y dejar que el primero confirme (nunca descarte)
+  con una fuente igualmente sin declarar. Cambia §5 y el dictamen B2 de SecOps.
+
+### 13.5 Pruebas (una por regla)
+| Id | Prueba | Qué fija |
+|---|---|---|
+| E4-C12 | `test_numero_sin_sistema_no_confirma_ni_descarta` | regla 1, también con un valor no válido (S2) |
+| E4-C13 | `test_evidencia_sin_sistema_no_cuenta` | reglas 2 y 4 |
+| E4-C14 | `test_otro_sistema_conocido_no_cuenta_y_deja_diagnostico` | reglas 3 y 4 |
+| E4-C15 | `test_mismo_sistema_conocido_conserva_la_tabla_10_2` | §13.3 |
+| E4-C16 | `test_contradiccion_solo_entre_sistemas_comparables` | regla 5 |
+| E4-C17 | `test_la_evidencia_del_parser_de_colecciones_no_declara_sistema` | §13.1 |
+| E4-C18 | `test_presencia_en_evidencia_sin_sistema_impide_descartar` | regla 6, con exhaustiva y con límites editoriales (S1) |
+
+Notas de SecOps para la implementación (no condicionan): la regla 6 solo mira la lista de números (una evidencia de extremos con sistema
+desconocido no frena el descarte; hoy no se genera ninguna con límites acreditados), y E4-C12 debe probar el valor no válido también dentro
+de una `Evidencia`.

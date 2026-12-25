@@ -17,7 +17,7 @@ export function accessibleText(tree) {
   return String(tree).replace(UUID, '[id]').replace(/https?:\/\/[^\s"')]+/g, '[enlace]').slice(0, 11500);
 }
 
-export function allowedRequest(raw, method, appOrigin='http://app:8000') {
+export function allowedRequest(raw, method, appOrigin='http://uxlab-app:8000') {
   let url;
   try { url = new URL(raw); } catch { return false; }
   if (url.origin !== new URL(appOrigin).origin) return false;
