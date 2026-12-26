@@ -22,6 +22,7 @@ from sqlalchemy.orm import selectinload
 
 from zascarr.config import get_settings
 from zascarr.models import ComicTradition, File, LibraryRoot, LibraryRootTradition
+from zascarr.utils.fs import comprobar_escritura
 
 
 class RaizInvalidaError(ValueError):
@@ -143,10 +144,8 @@ def _mismo_inodo(a: Path, b: Path) -> bool:
 
 def _comprobar_escritura(ruta: Path) -> None:
     """Prueba real de lectura/escritura con un temporal creado y borrado."""
-    import tempfile
     try:
-        with tempfile.NamedTemporaryFile(prefix=".zascarr-prueba-", dir=ruta, delete=True):
-            pass
+        comprobar_escritura(ruta)
     except OSError as exc:
         raise RaizInvalidaError(
             f"La raíz no es legible/escribible para el usuario del servicio: {ruta}") from exc

@@ -1,6 +1,6 @@
 # Especificación BL-ASIG1: organizar en un tomo único no pierde el número
 
-**Estado:** **implementada el 2026-12-25; pendiente de desplegar y de comprobar en la Pi.** Aprobada por el PO ese día («Aprobada tal cual»), con D1 a D3 según lo recomendado y sin casillas para apartar
+**Estado:** **hecha y aceptada en la Pi el 2026-12-26** (se recuperaron 30 números, no 25: ver [`BACKLOG.md`](../BACKLOG.md)). Aprobada por el PO ese día («Aprobada tal cual»), con D1 a D3 según lo recomendado y sin casillas para apartar
 archivos. Código revisado en `origin/main` `70c50042`.
 
 **Historia.** Como coleccionista, quiero que ZascArr guarde el número que elijo aunque la serie esté marcada como tomo único, y

@@ -145,7 +145,7 @@ services:
       - LIBRARY_ROOTS=${LIBRARY_ROOTS:-}
       - HOST_LIBRARY_ROOTS=${HOST_LIBRARY_ROOTS:-}
       - EXPORT_PATH=${EXPORT_PATH:-/media/export}
-      - HOST_EXPORT_DIR=${HOST_EXPORT_DIR:-}
+      - HOST_EXPORT_DIR=${HOST_EXPORT_DIR:-/media/data/export}
       # La ruta REAL de la biblioteca en el host: la app solo la usa para MOSTRARLA (la vista previa de «Desvincular»
       # dice dónde está el archivo en tu disco, no en el contenedor). Vacía = se enseña la ruta del contenedor.
       - HOST_LIBRARY_DIR=${HOST_LIBRARY_DIR:-}

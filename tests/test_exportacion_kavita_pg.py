@@ -309,3 +309,25 @@ async def test_cbr_existente_con_patch_queda_no_escribible(db, tmp_path, monkeyp
     resumen = await svc.exportar_coleccion(db, coleccion.id, patch_comicinfo=True)
     cbr_export = [a for a in resumen.archivos if a.get("dest", "").endswith(".cbr")]
     assert cbr_export and cbr_export[0]["patch_status"] == "no_escribible"
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root escribe en cualquier carpeta")
+async def test_sin_permiso_no_exporta_ni_registra_nada(db, tmp_path, monkeypatch):
+    """Regresión (BL-EXP1): la carpeta que crea Docker es de root: salía un `PermissionError`."""
+    ajustes(tmp_path, monkeypatch)
+    coleccion, _ = await sembrar(db, tmp_path)
+    origen = next((tmp_path / "lib").glob("*.cbz"))
+    antes = (hashlib.sha256(origen.read_bytes()).hexdigest(), origen.stat().st_mtime_ns)
+    raiz = tmp_path / "export"
+    raiz.mkdir()
+    raiz.chmod(0o555)
+    try:
+        with pytest.raises(svc.ExportacionError, match="no puede escribir en la carpeta"):
+            await svc.exportar_coleccion(db, coleccion.id)
+        assert list(raiz.iterdir()) == []
+    finally:
+        raiz.chmod(0o755)
+    assert await svc.historial_exportaciones(db, coleccion.id) == []
+    assert (hashlib.sha256(origen.read_bytes()).hexdigest(), origen.stat().st_mtime_ns) == antes
+    resumen = await svc.exportar_coleccion(db, coleccion.id)      # con permiso, sale bien
+    assert resumen.materializados == 1 and resumen.errores == 0
