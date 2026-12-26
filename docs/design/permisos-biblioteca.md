@@ -21,6 +21,10 @@ el grupo `media` (Transmission, Sonarr, Prowlarr, Kavita, Samba) puede alterar u
 (`zipfile`/`unar`, ADR 0015); no contradice CLAUDE.md §5, SECURITY.md ni ADR 0012. Si alguien necesita más
 estricto, se añade una variable `UMASK` con 022 por defecto.
 
+**Carpeta de exportación a Kavita (BL-EXP1).** Docker la crea como root si no existe, y la app no podía escribir en ella.
+`docker-entrypoint.sh` se la cede a ZascArr con `2775` **solo si es de root y está vacía**; en cualquier otro caso no la toca
+y la pantalla de la colección explica qué pasa ([especificación](especificacion-BL-EXP1.md)).
+
 **Límites.**
 - No cambia lo que ya existía: eso se arregla una vez con un `chmod`/`chown` acotado a las rutas afectadas.
 - Un archivo creado con `tempfile.mkstemp` nace `0600` aunque la umask sea 002. **Regla:** quien sustituya con él un

@@ -48,7 +48,8 @@ from zascarr.models import (
 )
 from zascarr.services.tagger import TaggerService
 from zascarr.utils.cbz import leer_comicinfo, reescribir_con_xml
-from zascarr.utils.fs import MODO_ARCHIVO
+from zascarr.utils.fs import MODO_ARCHIVO, comprobar_escritura
+from zascarr.utils.ruta_visible import ruta_visible
 
 logger = structlog.get_logger()
 
@@ -130,6 +131,24 @@ def _comprobar_sin_symlinks(destino: Path, root: Path) -> None:
         if actual.exists() and actual.is_symlink():
             raise ExportacionError("El destino contiene un symlink: no se exporta ahí.")
         actual = actual.parent
+
+
+def _preparar_destino(root: Path, carpeta: Path) -> None:
+    """Crea la carpeta de la colección y comprueba que admite archivos (BL-EXP1)."""
+    _comprobar_sin_symlinks(carpeta, root)
+    try:
+        carpeta.mkdir(parents=True, exist_ok=True)
+        comprobar_escritura(carpeta)
+    except OSError as exc:
+        logger.warning("exportacion_kavita.destino_no_escribible", error=type(exc).__name__)
+        settings = get_settings()
+        visible = ruta_visible(str(settings.export_path), biblioteca=settings.export_path,
+                               host=getattr(settings, "host_export_dir", ""))
+        raise ExportacionError(
+            f"ZascArr no puede escribir en la carpeta de exportación ({visible}), así que no "
+            "se ha exportado nada. Tu biblioteca no ha cambiado. Comprueba que el disco está "
+            "conectado y que ZascArr tiene permiso para escribir en esa carpeta. Después, "
+            "vuelve a intentarlo.") from exc
 
 
 async def _filas(db: AsyncSession, collection: Collection) -> list[tuple[ArchivoFuente, File]]:
@@ -460,7 +479,6 @@ async def exportar_coleccion(db: AsyncSession, collection_id: UUID, *,
     settings = get_settings()
     raices = tuple((await db.execute(select(LibraryRoot.path))).scalars().all())
     root = await asyncio.to_thread(_resolver_raiz, settings, raices)
-    await asyncio.to_thread(root.mkdir, parents=True, exist_ok=True)
     try:
         pares = await _filas(db, collection)
     except Exception as exc:
@@ -476,7 +494,7 @@ async def exportar_coleccion(db: AsyncSession, collection_id: UUID, *,
             datos_parche[archivo.file_id] = (
                 deseados, bloqueados, dict(file.metadata_ or {}).get("comicinfo_propio") or {})
     plan = await asyncio.to_thread(_plan, collection, fuentes, root)
-    await asyncio.to_thread((root / plan.folder).mkdir, parents=True, exist_ok=True)
+    await asyncio.to_thread(_preparar_destino, root, root / plan.folder)
     previos = await asyncio.to_thread(_leer_manifiesto, plan, root)
     (archivos, omitidos, colisiones, deriva, errores,
      copiados, modo) = await asyncio.to_thread(
