@@ -3640,18 +3640,6 @@ body:has(.lector-escena) .skip { display: none; }
 .lista-item-acciones .btn { min-height: 44px; }
 @media (max-width: 480px) { .lista-item-acciones { flex-direction: column; align-items: stretch; } }
 
-@media (prefers-contrast: more), (forced-colors: active) {
-  body::before,
-  .metric-card::before,
-  .empty-state::before,
-  .pagina-error::after { display: none; }
-  .portada-c, .portada-m, .portada-y { background: var(--paper-2); color: var(--ink); }
-  .pagina-error h1 { text-shadow: none; }
-  [data-visibles="2"] .lector-paginas::after { display: none; }
-  /* El velo del lector es decorativo: quien pide más contraste recibe papel opaco. */
-  .lector-asa, .lector-asa-texto { background: var(--paper); }
-}
-
 /* BL-QUIERO1: «¿Qué quieres?». Cada opción y cada casilla, con 44 px de objetivo. */
 .quiero-opciones { border: 0; padding: 0; margin: var(--space-2) 0; min-width: 0; }
 .quiero-opciones legend { font-weight: 800; padding: 0; }
@@ -3673,3 +3661,15 @@ body:has(.lector-escena) .skip { display: none; }
 .quiero:has([value="nuevos"]:checked) .quiero-texto-nuevos { display: block; }
 .quiero:has([name="alcance"][type="radio"]:not([value="todos"]):checked) .quiero-solo-todos,
 .quiero:has([value="tomo"]:checked) .quiero-sustituye { display: none; }
+
+@media (prefers-contrast: more), (forced-colors: active) {
+  body::before,
+  .metric-card::before,
+  .empty-state::before,
+  .pagina-error::after { display: none; }
+  .portada-c, .portada-m, .portada-y { background: var(--paper-2); color: var(--ink); }
+  .pagina-error h1 { text-shadow: none; }
+  [data-visibles="2"] .lector-paginas::after { display: none; }
+  /* El velo del lector es decorativo: quien pide más contraste recibe papel opaco. */
+  .lector-asa, .lector-asa-texto { background: var(--paper); }
+}

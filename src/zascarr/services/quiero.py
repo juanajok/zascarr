@@ -10,6 +10,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
+from types import SimpleNamespace
 from uuid import UUID
 
 import structlog
@@ -99,8 +100,9 @@ class Pregunta:
 
 def pregunta_para_nueva(fuente: str | None, total: int | None) -> Pregunta:
     """Para una serie que todavía no existe: con lo que dijo la fuente."""
-    serie = Series(kind=SeriesKind.REGULAR, total_issues=total,
-                   metadata_source=fuente or MetadataSource.MANUAL.value)
+    # Lo que mira la regla, sin construir una `Series`: las series solo las construye el alta.
+    serie = SimpleNamespace(kind=SeriesKind.REGULAR, total_issues=total,
+                            metadata_source=fuente or MetadataSource.MANUAL.value)
     return Pregunta(total=total if razon_de_no_calculable(serie) is None else None)
 
 

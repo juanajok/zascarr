@@ -691,8 +691,8 @@ async def deshacer(
     if servicio is None:
         return _fragmento_sin_clave(request)
     try:
-        hecho = await servicio.deshacer(series_id, operacion_id, con_deseos=con_deseos,
-                                        ocupada=quiero.en_marcha)
+        extra = {"con_deseos": True, "ocupada": quiero.en_marcha} if con_deseos else {}
+        hecho = await servicio.deshacer(series_id, operacion_id, **extra)
     except NoSePuedeDeshacerError as exc:
         # BL-QUIERO1 (R7): al deshacer un «Lo quiero», la salida es Deseados.
         if con_deseos and exc.motivo != "no_creada_por_esta_operacion":
