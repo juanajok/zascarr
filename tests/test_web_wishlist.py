@@ -202,13 +202,14 @@ class TestBuscarSerie:
         assert "Sin coincidencias" in r.text
 
     def test_el_boton_no_dice_anadido_si_la_peticion_falla(self):
-        """OCTA-C2: el texto de éxito solo se pone con event.detail.successful."""
+        """OCTA-C2: el botón no dice «Añadido» por su cuenta. Desde BL-QUIERO1 (R6) solo abre la
+        pregunta; lo que ha pasado lo dice la respuesta del servidor."""
         series = Series(id=uuid4(), title="Batman", tradition=ComicTradition.AMERICAN)
         with use_fake_session(FakeSession(exec_queue=[FakeExecResult([series])])) as client:
             r = client.get("/ui/wishlist/buscar-serie?q=bat")
         assert r.status_code == 200
-        assert "event.detail.successful" in r.text
-        assert "No se pudo añadir" in r.text
+        assert f'hx-get="/ui/wishlist/pedir?series_id={series.id}"' in r.text
+        assert "Añadido" not in r.text
 
 
 class TestAnadir:
@@ -501,9 +502,9 @@ def test_buscar_ahora_avisa_de_que_puede_tardar_y_se_deshabilita():
     assert "puede tardar hasta 2 minutos" in r.text
 
 
-def test_anadir_deseo_inserta_la_fila_sin_recargar_la_pagina(monkeypatch):
-    """UX 2026-11-16: el botón recargaba con un hook que no se ejecutaba y la fila
-    no aparecía hasta refrescar a mano. Ahora se inserta al final de la lista."""
+def test_anadir_a_deseados_pregunta_sin_recargar_la_pagina(monkeypatch):
+    """UX 2026-11-16: el botón recargaba con un hook que no se ejecutaba. Desde BL-QUIERO1 (R6)
+    abre la pregunta debajo de la serie, sin recargar."""
     series = Series(id=uuid4(), title="DC K.O.", tradition=ComicTradition.AMERICAN)
     monkeypatch.setattr(
         "zascarr.web.wishlist.WishlistService.search_series",
@@ -511,9 +512,9 @@ def test_anadir_deseo_inserta_la_fila_sin_recargar_la_pagina(monkeypatch):
     with use_fake_session(FakeSession()) as client:
         r = client.get("/ui/wishlist/buscar-serie", params={"q": "DC"})
     assert r.status_code == 200
-    assert 'hx-target="#wishlist-list" hx-swap="beforeend"' in r.text
+    assert 'hx-target="next .pedir-paso" hx-swap="innerHTML"' in r.text
     assert "window.location.reload" not in r.text
-    assert "this.disabled = true" in r.text
+    assert "/ui/wishlist/anadir" not in r.text
 
 
 def test_un_deseo_descargado_se_puede_marcar_como_conseguido():
@@ -884,7 +885,6 @@ class TestUatp04Referencias:
         assert "Flash (1987)" in r.text
         assert '<span data-texto>Añadir a deseados</span>' in r.text
         assert "Añadir a deseados</span><span class=\"sr\">: Flash (1987)" in r.text
-        assert "querySelector('[data-texto]')" in r.text
         assert "this.textContent" not in r.text
 
     def test_resultados_es_region_viva(self):

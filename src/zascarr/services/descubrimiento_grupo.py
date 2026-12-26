@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from zascarr.core.carpetas import analizar_carpeta
 from zascarr.core.matcher import normalize_title
 from zascarr.core.volumen import volumen_explicito
-from zascarr.models import ComicTradition, Series
+from zascarr.models import ComicTradition, MetadataSource, Series
 from zascarr.services.comic_vine import es_portada_de_relleno
 from zascarr.services.discovery import (
     CAMPO_ID_EXTERNO,
@@ -410,7 +410,9 @@ class DescubrimientoDeGrupo:
                 r.source.value, r.external_id, r.title, r.start_year,
                 None if r.tradition_guess is None else r.tradition_guess.value, r.description,
                 r.cover_url if portada_ok else None,
-                None if r.procedencia is None else r.procedencia.value)
+                None if r.procedencia is None else r.procedencia.value,
+                # BL-QUIERO1: solo Comic Vine cuenta números; los demás no acreditan la unidad.
+                r.numeros_declarados if r.source == MetadataSource.COMIC_VINE else None)
             if firmable is None:
                 continue
             sitio = r.site_url if r.site_url is None or texto_firmable(r.site_url) else None

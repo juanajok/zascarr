@@ -212,13 +212,12 @@ class TestBuscar:
         assert (c.fuente, c.id_externo, c.titulo, c.anio) == ("comic_vine", "1234", "Batman", 2011)
         assert verificar_token_candidata(token, "Comics/Flash (1987)", SECRETO) is None     # no vale en un grupo
 
-    def test_la_tradicion_no_viene_preseleccionada_y_la_sugerencia_es_solo_un_texto(self):
+    def test_la_tradicion_explicita_sale_preseleccionada_y_se_puede_cambiar(self):
         html = self._buscar([_resultado(tradition_guess=ComicTradition.MANGA,
                                         tradition_provenance=ProcedenciaTradicion.EXPLICITA)])
         select = html[html.index("<select"):html.index("</select>")]
-        assert "required" in select and select.count("selected") == 1          # solo el marcador vacío
-        assert 'value="" selected disabled' in select
-        assert 'value="manga" selected' not in select
+        assert "required" in select and select.count("selected") == 1          # BL-QUIERO1 (R1.2)
+        assert 'value="manga" selected' in select and 'value="" disabled' in select
         assert "La fuente lo clasifica como Manga" in html
         assert "no de la obra: elige tú" in html
 
@@ -258,15 +257,14 @@ class TestEscenariosCA6DeU15:
     def _select(html: str) -> str:
         return html[html.index("<select"):html.index("</select>")]
 
-    def test_dato_explicito_respaldado_se_presenta_como_pista_y_no_se_preselecciona(self):
-        """AniList declara el tipo manga: se conserva la copy original de U15 y no se preselecciona."""
+    def test_dato_explicito_respaldado_se_preselecciona_y_conserva_la_pista(self):
+        """AniList declara el tipo manga: se conserva la copy de U15; desde BL-QUIERO1 sale marcada."""
         html = self._buscar([_resultado(
             source=MetadataSource.ANILIST, external_id="1", title="One Piece", start_year=1997,
             site_url=None, tradition_guess=ComicTradition.MANGA,
             tradition_provenance=ProcedenciaTradicion.EXPLICITA)])
         select = self._select(html)
-        assert select.count("selected") == 1 and 'value="" selected disabled' in select
-        assert 'value="manga" selected' not in select
+        assert select.count("selected") == 1 and 'value="manga" selected' in select
         assert "La fuente lo clasifica como Manga" in html
         assert "no de la obra: elige tú" in html
 

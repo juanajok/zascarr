@@ -34,6 +34,7 @@ from zascarr.services.tokens_revision import (
     MAX_TOKEN_ALTA_SIN_GRUPO,
     MAX_TOKEN_CANDIDATA,
     MAX_TOKEN_CANDIDATA_SIN_GRUPO,
+    MAX_TOTAL_FIRMABLE,
     AltaFirmada,
     CandidataFirmada,
     crear_token_alta,
@@ -53,7 +54,7 @@ def candidata_maxima() -> CandidataFirmada:
     tradicion = max((c.value for c in ComicTradition), key=len)
     procedencia = max((p.value for p in ProcedenciaTradicion), key=len)
     return CandidataFirmada(fuente, CH * MAX_ID_EXTERNO, CH * MAX_TITULO, ANIO_MIN_FIRMABLE, tradicion,
-                            CH * MAX_DESCRIPCION, CH * MAX_COVER_URL, procedencia)
+                            CH * MAX_DESCRIPCION, CH * MAX_COVER_URL, procedencia, MAX_TOTAL_FIRMABLE)
 
 
 def alta_maxima(clave: str, **kw) -> AltaFirmada:
@@ -61,7 +62,7 @@ def alta_maxima(clave: str, **kw) -> AltaFirmada:
     tradicion = max((c.value for c in ComicTradition), key=len)
     base = dict(clave=clave, origen="descubrir", fuente=fuente, id_externo=CH * MAX_ID_EXTERNO, titulo=CH * MAX_TITULO,
                 anio=ANIO_MIN_FIRMABLE, tradicion=tradicion, descripcion=CH * MAX_DESCRIPCION, cover_url=CH * MAX_COVER_URL,
-                operacion=IDENT)
+                operacion=IDENT, total=MAX_TOTAL_FIRMABLE)
     vistas = tuple(f"{i:08d}-0000-4000-8000-000000000000" for i in range(MAX_PARECIDAS_FIRMADAS))
     return AltaFirmada(**{**dict(modo="crear", serie_id=None, vistas=vistas), **base, **kw})
 
@@ -98,8 +99,8 @@ class TestLosLimitesRecalculados:
     def test_los_valores_exactos(self):
         """Documentan el cálculo: el contexto pasa de 1000 controles de seis bytes a diez caracteres (uno de ellos de seis
         bytes), y el token baja `(6000 - 15) * 4 / 3 = 7.980` caracteres."""
-        assert (MAX_TOKEN_CANDIDATA, MAX_TOKEN_ALTA) == (20357, 25685)                       # +40 por la procedencia de #276
-        assert (MAX_TOKEN_CANDIDATA_SIN_GRUPO, MAX_TOKEN_ALTA_SIN_GRUPO) == (12377, 17705)
+        assert (MAX_TOKEN_CANDIDATA, MAX_TOKEN_ALTA) == (20377, 25705)                       # +40 por la procedencia de #276, +20 por el total
+        assert (MAX_TOKEN_CANDIDATA_SIN_GRUPO, MAX_TOKEN_ALTA_SIN_GRUPO) == (12397, 17725)
         assert MAX_TOKEN_CANDIDATA - MAX_TOKEN_CANDIDATA_SIN_GRUPO == MAX_TOKEN_ALTA - MAX_TOKEN_ALTA_SIN_GRUPO == 7980
 
     def test_un_token_sin_grupo_cabe_siempre_en_los_limites_que_ya_tienen_los_puntos_de_entrada(self):

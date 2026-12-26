@@ -291,6 +291,9 @@ async def _orchestrator_loop(interval_minutes: int, limit: int) -> None:
                 # retira lo que ya no), y solo después se busca — así los items
                 # recién generados entran en el mismo ciclo.
                 politica = await orchestrator.sync_policy_items()
+                # BL-QUIERO1: se confirma antes de buscar para no retener filas mientras se espera
+                # al cerrojo (quien pide desde la web no debe quedarse esperando a las fuentes).
+                await session.commit()
                 sent = await orchestrator.process_wishlist(limit=limit)
                 # BL-CICLO1: un fallo al cerrar no deshace lo generado ni lo buscado.
                 await session.commit()

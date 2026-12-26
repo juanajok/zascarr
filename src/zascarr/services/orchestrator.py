@@ -34,6 +34,7 @@ import base64
 import json
 import re
 import time
+import weakref
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
@@ -301,6 +302,29 @@ def _detect_backend(url: str) -> DownloadBackend:
     )
 
 
+#: BL-QUIERO1 (R4.4): un solo cerrojo por proceso (por bucle de eventos, que en la app es uno)
+#: para que el ciclo y la búsqueda inmediata no trabajen a la vez ni envíen dos veces lo mismo.
+_CERROJOS: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+
+
+def cerrojo_de_busqueda() -> asyncio.Lock:
+    bucle = asyncio.get_running_loop()
+    cerrojo = _CERROJOS.get(bucle)
+    if cerrojo is None:
+        cerrojo = _CERROJOS[bucle] = asyncio.Lock()
+    return cerrojo
+
+
+@dataclass
+class Consulta:
+    """Lo que respondieron las fuentes de descarga a una búsqueda, sin filtrar todavía."""
+    resultados: list[SearchResult]
+    motivo_prowlarr: str | None = None
+    motivo_blog: str | None = None
+    foro_flood: bool = False
+    foro_espera: bool = False
+
+
 class Orchestrator:
     def __init__(self, db: AsyncSession):
         self.db = db
@@ -309,6 +333,8 @@ class Orchestrator:
         self._amule        = AMuleClient()
         # BL-CICLO1: lo que pide cada deseo, leído al buscar y usado al decidir qué se envía.
         self._objetivos: dict[object, ObjetivoDeDeseo] = {}
+        #: El foro falló (no «pidió esperar»): el ciclo lo omite; quien enseña resultados lo dice.
+        self.foro_fallo = False
 
     async def process_wishlist(self, limit: int = 10) -> int:
         # Blindaje legal: nada de esto se ejecuta hasta que se acepte el
@@ -319,11 +345,16 @@ class Orchestrator:
             logger.info("orchestrator.cycle_skipped_no_legal_acknowledgment")
             return 0
 
+        async with cerrojo_de_busqueda():
+            return await self._pasada(limit)
+
+    def _elegibles(self):
+        """Los deseos a los que les toca buscarse ahora, en orden de turno (BL-CICLO1)."""
         settings = get_settings()
         ahora = datetime.now(UTC)
         cooldown = timedelta(hours=settings.orchestrator_retry_cooldown_hours)
         cutoff = ahora - cooldown
-        elegibles = (
+        return (
             select(Wishlist)
             .where(Wishlist.status.in_([WishlistStatus.WANTED, WishlistStatus.FAILED]))
             # T-62: un fallo de ENVÍO se rige por su propio backoff (10 min,
@@ -350,6 +381,47 @@ class Orchestrator:
             .order_by(Wishlist.last_searched_at.asc().nulls_first(),
                       Wishlist.priority.asc(), Wishlist.added_at.asc())
         )
+
+    async def elegibles_entre(self, ids: list) -> list[Wishlist]:
+        """De esos deseos, los que ahora mismo se pueden buscar."""
+        return list((await self.db.execute(
+            self._elegibles().where(Wishlist.id.in_(ids))
+            .execution_options(populate_existing=True))).scalars().all())
+
+    async def procesar_deseos(self, ids: list) -> int:
+        """BL-QUIERO1 (R4): la búsqueda inmediata de unos deseos concretos, por el camino del
+        ciclo. Con el cerrojo, y volviendo a mirar DENTRO qué sigue pudiéndose buscar y si queda
+        cupo."""
+        if not await is_acknowledged(self.db):
+            return 0
+        sent = 0
+        async with cerrojo_de_busqueda():
+            for ident in ids:
+                for item in await self.elegibles_entre([ident]):
+                    if (item.origen == WishlistOrigin.POLICY
+                            and not await self._queda_cupo_de_politica()):
+                        continue
+                    sent += await self._procesar_y_confirmar(item)
+        return sent
+
+    async def _procesar_y_confirmar(self, item: Wishlist) -> int:
+        enviado = 0
+        try:
+            if await self._process_item(item):
+                enviado = 1
+        except Exception:
+            logger.exception("orchestrator.item_failed", id=str(item.id))
+            item.status = WishlistStatus.FAILED
+            item.last_error = MOTIVO_ERROR_INESPERADO
+            await self.db.flush()
+        # BL-CICLO1 (R2.5): lo hecho con este deseo no depende de lo que venga después. Una
+        # descarga ya enviada que se deshiciera en la BD se enviaría otra vez.
+        await self.db.commit()
+        return enviado
+
+    async def _pasada(self, limit: int) -> int:
+        settings = get_settings()
+        elegibles = self._elegibles()
         # C6 (FR-18): lo MANUAL conserva su lote por ciclo (`limit` = max_concurrent_downloads); lo
         # que genera la política va aparte y solo lo limita el techo por hora
         # (`politica_busquedas_por_hora`).
@@ -365,22 +437,19 @@ class Orchestrator:
         for item in [*manuales, *de_politica]:
             if item.origen == WishlistOrigin.POLICY and not await self._queda_cupo_de_politica():
                 break          # techo agotado: lo demás espera a un ciclo posterior
-            try:
-                if await self._process_item(item):
-                    sent += 1
-            except Exception:
-                logger.exception("orchestrator.item_failed", id=str(item.id))
-                item.status = WishlistStatus.FAILED
-                item.last_error = MOTIVO_ERROR_INESPERADO
-                await self.db.flush()
-            # BL-CICLO1 (R2.5): lo hecho con este deseo no depende de lo que venga después. Una
-            # descarga ya enviada que se deshiciera en la BD se enviaría otra vez.
-            await self.db.commit()
+            sent += await self._procesar_y_confirmar(item)
         return sent
 
+    async def cupo_de_politica_libre(self) -> int:
+        """Cuántos ítems de política se pueden buscar todavía en la hora en curso."""
+        return max(0, get_settings().politica_busquedas_por_hora - await self._usadas_en_la_hora())
+
     async def _queda_cupo_de_politica(self) -> bool:
-        """FR-05/FR-07: ¿se han buscado menos de R ítems de política en la última hora? Se cuenta
-        con
+        """FR-05/FR-07: ¿se han buscado menos de R ítems de política en la última hora?"""
+        return await self._usadas_en_la_hora() < get_settings().politica_busquedas_por_hora
+
+    async def _usadas_en_la_hora(self) -> int:
+        """Ítems de política buscados en la última hora. Se cuenta con
         las marcas YA CONFIRMADAS en la BD y con la hora de la BD (`now()`), no con el reloj del
         proceso: así vale también en el primer ciclo tras un arranque o un reinicio."""
         usadas = (await self.db.execute(
@@ -388,7 +457,7 @@ class Orchestrator:
             .where(Wishlist.origen == WishlistOrigin.POLICY)
             .where(Wishlist.last_searched_at > func.now() - timedelta(hours=1))
         )).scalar_one()
-        return int(usadas) < get_settings().politica_busquedas_por_hora
+        return int(usadas)
 
     async def _marcar_busqueda(self, item: Wishlist) -> None:
         """Marca el intento con la hora de la BD (FR-23). En ítems de política la marca se CONFIRMA
@@ -527,76 +596,16 @@ class Orchestrator:
             await self.db.flush()
             return []
 
-        results: list[SearchResult] = []
         # Se carga antes de las fuentes para que el feed RSS también pueda aceptar un release con
         # el nombre español (B13).
         objetivo = await self._objetivo_de(item)
         self._objetivos[item.id] = objetivo
         titulo_serie, alias_serie = objetivo.titulo, set(objetivo.alias)
 
-        # Prowlarr y foro se consultan SIEMPRE juntos (no en cascada): el
-        # coleccionista ve en una sola lista lo que hay en cada fuente. En
-        # paralelo para que el foro no espere a que Prowlarr agote su timeout.
-        # Un flood del foro no invalida los resultados de Prowlarr; si no hay
-        # ninguno, se conserva el comportamiento de espera de SCR4.
-        from zascarr.services.forum_scraper import ForumFloodControl
-        from zascarr.utils.cortesia import CortesiaEnEspera
-
-        resultado_prowlarr, resultado_foro = await asyncio.gather(
-            self._prowlarr_candidates(query, settings),
-            self._forum_candidates(query),
-            return_exceptions=True,
-        )
-        # `CancelledError` hereda de BaseException: no es un fallo de fuente, es la
-        # cancelación del ciclo (apagado, timeout del proceso). Se propaga tal cual.
-        for resultado in (resultado_prowlarr, resultado_foro):
-            if isinstance(resultado, asyncio.CancelledError):
-                raise resultado
-
-        motivo_prowlarr: str | None = None
-        if isinstance(resultado_prowlarr, BaseException):
-            logger.exception("orchestrator.prowlarr_search_failed", id=str(item.id))
-            motivo_prowlarr = MOTIVO_FUENTE_INACCESIBLE
-        elif resultado_prowlarr is not None:
-            results, motivo_prowlarr = resultado_prowlarr
-
-        forum_flood = isinstance(resultado_foro, ForumFloodControl)
-        forum_espera = isinstance(resultado_foro, CortesiaEnEspera)
-        if forum_flood:
-            logger.info("orchestrator.forum_flood_sin_bloquear_prowlarr", id=str(item.id))
-        elif forum_espera:
-            logger.info("orchestrator.forum_cortesia_sin_bloquear_prowlarr", id=str(item.id))
-        elif isinstance(resultado_foro, BaseException):
-            logger.warning("orchestrator.forum_search_failed", id=str(item.id),
-                           error=type(resultado_foro).__name__)
-        else:
-            results.extend(resultado_foro or [])
-
-        motivo_blog: str | None = None
-        if getattr(settings, "blog_feed_enabled", False):
-            url_blog = (getattr(settings, "blog_feed_url", "") or "").strip()
-            if not estado_feed(url_blog):
-                motivo_blog = (
-                    "El blog/RSS está encendido pero le falta una URL válida — "
-                    "revísalo en Ajustes")
-            else:
-                try:
-                    entradas = await buscar_en_feed(url_blog, query, alias=alias_serie)
-                    results.extend(resultados_de_busqueda(entradas, url_blog))
-                except Exception:
-                    logger.exception("orchestrator.blog_search_failed")
-                    motivo_blog = MOTIVO_FUENTE_INACCESIBLE
-
-        # Deduplica por URL: la misma release puede aparecer en Prowlarr y en
-        # el foro, y no queremos dos botones para exactamente lo mismo.
-        vistos: set[tuple[str, str]] = set()
-        unicos: list[SearchResult] = []
-        for resultado in results:
-            clave = (resultado.download_url, resultado.title)
-            if clave in vistos:
-                continue
-            vistos.add(clave)
-            unicos.append(resultado)
+        consulta = await self.consultar_fuentes(query, alias_serie, ident=str(item.id))
+        unicos = consulta.resultados
+        forum_flood, forum_espera = consulta.foro_flood, consulta.foro_espera
+        motivo_prowlarr, motivo_blog = consulta.motivo_prowlarr, consulta.motivo_blog
 
         candidates = self._ranked_candidates(unicos, query) if unicos else []
 
@@ -667,6 +676,81 @@ class Orchestrator:
             return []
 
         return candidates
+
+    async def consultar_fuentes(
+            self, query: str, alias_serie: set[str], *, ident: str = "") -> Consulta:
+        """Pregunta a las fuentes de descarga encendidas. No necesita un deseo ni escribe nada."""
+        settings = get_settings()
+        results: list[SearchResult] = []
+        # Prowlarr y foro se consultan SIEMPRE juntos (no en cascada): el
+        # coleccionista ve en una sola lista lo que hay en cada fuente. En
+        # paralelo para que el foro no espere a que Prowlarr agote su timeout.
+        # Un flood del foro no invalida los resultados de Prowlarr; si no hay
+        # ninguno, se conserva el comportamiento de espera de SCR4.
+        from zascarr.services.forum_scraper import ForumFloodControl
+        from zascarr.utils.cortesia import CortesiaEnEspera
+
+        resultado_prowlarr, resultado_foro = await asyncio.gather(
+            self._prowlarr_candidates(query, settings),
+            self._forum_candidates(query),
+            return_exceptions=True,
+        )
+        # `CancelledError` hereda de BaseException: no es un fallo de fuente, es la
+        # cancelación del ciclo (apagado, timeout del proceso). Se propaga tal cual.
+        for resultado in (resultado_prowlarr, resultado_foro):
+            if isinstance(resultado, asyncio.CancelledError):
+                raise resultado
+
+        motivo_prowlarr: str | None = None
+        if isinstance(resultado_prowlarr, BaseException):
+            logger.exception("orchestrator.prowlarr_search_failed", id=ident)
+            motivo_prowlarr = MOTIVO_FUENTE_INACCESIBLE
+        elif resultado_prowlarr is not None:
+            results, motivo_prowlarr = resultado_prowlarr
+
+        forum_flood = isinstance(resultado_foro, ForumFloodControl)
+        forum_espera = isinstance(resultado_foro, CortesiaEnEspera)
+        if forum_flood:
+            logger.info("orchestrator.forum_flood_sin_bloquear_prowlarr", id=ident)
+        elif forum_espera:
+            logger.info("orchestrator.forum_cortesia_sin_bloquear_prowlarr", id=ident)
+        elif isinstance(resultado_foro, BaseException):
+            self.foro_fallo = True
+            logger.warning("orchestrator.forum_search_failed", id=ident,
+                           error=type(resultado_foro).__name__)
+        else:
+            results.extend(resultado_foro or [])
+
+        motivo_blog: str | None = None
+        if getattr(settings, "blog_feed_enabled", False):
+            url_blog = (getattr(settings, "blog_feed_url", "") or "").strip()
+            if not estado_feed(url_blog):
+                motivo_blog = (
+                    "El blog/RSS está encendido pero le falta una URL válida — "
+                    "revísalo en Ajustes")
+            else:
+                try:
+                    entradas = await buscar_en_feed(url_blog, query, alias=alias_serie)
+                    results.extend(resultados_de_busqueda(entradas, url_blog))
+                except Exception:
+                    logger.exception("orchestrator.blog_search_failed")
+                    motivo_blog = MOTIVO_FUENTE_INACCESIBLE
+
+        # Deduplica por URL: la misma release puede aparecer en Prowlarr y en
+        # el foro, y no queremos dos botones para exactamente lo mismo.
+        vistos: set[tuple[str, str]] = set()
+        unicos: list[SearchResult] = []
+        for resultado in results:
+            clave = (resultado.download_url, resultado.title)
+            if clave in vistos:
+                continue
+            vistos.add(clave)
+            unicos.append(resultado)
+        return Consulta(unicos, motivo_prowlarr, motivo_blog, forum_flood, forum_espera)
+
+    async def objetivo_de_serie(self, series_id) -> ObjetivoDeDeseo:
+        """Qué es seguro para una serie, sin que haga falta un deseo (BL-QUIERO1, R5)."""
+        return await self._objetivo_de(Wishlist(series_id=series_id))
 
     async def _objetivo_de(self, item: Wishlist) -> ObjetivoDeDeseo:
         """BL-CICLO1 (R3): qué pide este deseo. En uno de saga (solo `issue_id`), la serie, sus
@@ -989,6 +1073,7 @@ class Orchestrator:
             if not await scraper.login(s.forum_username, s.forum_password):
                 logger.info("orchestrator.forum_login_fallido",
                             host=self._host_para_log_foro(s.forum_url))
+                self.foro_fallo = True
                 return []
             encontrados: list[SearchResult] = []
             vistos: set[str] = set()
@@ -1020,6 +1105,7 @@ class Orchestrator:
                         motivo=getattr(exc, "motivo", "apagada"))
         except Exception as exc:
             # m-3 (SecOps): solo el tipo, sin traza ni URL (la del foro puede llevar `s=`).
+            self.foro_fallo = True
             logger.warning("orchestrator.forum_fallback_error", error=type(exc).__name__)
         return []
 
@@ -1155,6 +1241,11 @@ class Orchestrator:
     # `services/politica.py` — la ficha de serie los reutiliza sin instanciar
     # este orquestador. Aquí queda el ciclo: qué series toca, el tope por
     # vuelta, las rondas y la escritura de la generación.
+
+    async def generar_todo_lo_de(self, series: Series, querer: Querer) -> int:
+        """BL-QUIERO1: los deseos de TODO lo que la política de una serie quiere ahora, de una vez
+        (la persona acaba de pedirlo y tiene que verlos en Deseados)."""
+        return await self._generar_lo_que_falta([(series, querer)], len(querer.numeros))
 
     async def sync_policy_items(self, lote: int | None = None) -> SincronizacionPolitica:
         """Materializa lo que la política quiere y retira lo que ya no quiere.

@@ -54,6 +54,7 @@ from zascarr.services.tokens_revision import (
     MAX_TITULO,
     MAX_TOKEN_ALTA,
     MAX_TOKEN_CANDIDATA,
+    MAX_TOTAL_FIRMABLE,
     TTL_SEGUNDOS,
     AltaFirmada,
     CandidataFirmada,
@@ -177,6 +178,7 @@ class TestRecorridoConElMayorContenidoPosible:
         # más algún dígito de la caducidad y del año.
         # La fuente usada aquí es Tebeosfera; el máximo global lo fija la más larga.
         holgura = holgura_de(clave, prefijo_portada) + 4  # 3 bytes de fuente = 4 en base64
+        holgura += 20  # BL-QUIERO1: solo Comic Vine firma el total; el máximo lo cuenta
         assert 0 <= MAX_TOKEN_CANDIDATA - len(token_candidata) <= holgura
         assert 0 <= MAX_TOKEN_ALTA - len(token_alta) <= holgura
 
@@ -207,7 +209,7 @@ def alta_firmada_maxima(clave: str, vistas: tuple[str, ...]) -> AltaFirmada:
         clave=clave, modo="crear", origen="descubrir", fuente=fuente, id_externo=LETRA_4_BYTES * MAX_ID_EXTERNO,
         titulo=LETRA_4_BYTES * MAX_TITULO, anio=ANIO_MIN_FIRMABLE, tradicion=tradicion, descripcion=LETRA_4_BYTES * MAX_DESCRIPCION,
         cover_url=LETRA_4_BYTES * MAX_COVER_URL,         # no es una URL permitida: al crear la serie se descarta
-        serie_id=None, vistas=vistas, operacion=str(uuid4()))
+        serie_id=None, vistas=vistas, operacion=str(uuid4()), total=MAX_TOTAL_FIRMABLE)
 
 
 class TestFronteraExacta:

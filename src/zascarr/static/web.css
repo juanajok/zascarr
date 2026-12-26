@@ -3640,6 +3640,29 @@ body:has(.lector-escena) .skip { display: none; }
 .lista-item-acciones .btn { min-height: 44px; }
 @media (max-width: 480px) { .lista-item-acciones { flex-direction: column; align-items: stretch; } }
 
+/* BL-QUIERO1: «¿Qué quieres?». Cada opción y cada casilla, con 44 px de objetivo. */
+.quiero-opciones { border: 0; padding: 0; margin: var(--space-2) 0; min-width: 0; }
+.quiero-opciones legend { font-weight: 800; padding: 0; }
+.quiero-opcion { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-height: 44px; }
+.quiero-opcion label, .quiero-numeros label { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; }
+.quiero-opcion input[type="radio"], .quiero-numeros input { flex-shrink: 0; }   /* a 320 px no se encogen */
+.quiero-opcion .quiero-numero { width: 7rem; min-height: 44px; }
+.quiero-numeros { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); font-variant-numeric: tabular-nums; }
+.quiero-enlaces { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+/* En Deseados la pregunta ocupa su propia línea, debajo de la serie. */
+.series-result-item:has(.pedir-paso) { flex-wrap: wrap; }
+.series-result-item .pedir-paso { flex-basis: 100%; min-width: 0; }
+.pedir-paso:empty { display: none; }
+/* Lo pedido desde la lista de números trae sus enlaces: los de fuera no se repiten. */
+.quiero:has(.quiero) > .quiero-enlaces { display: none; }
+.quiero-texto-nuevos { display: none; }
+/* Qué pasará, según lo marcado (R2.5); los avisos de «Todos» solo con «Todos». */
+.quiero:has([value="nuevos"]:checked) .quiero-texto-buscar,
+.quiero:has([value="nuevos"]:checked) .quiero-aviso-fuente { display: none; }
+.quiero:has([value="nuevos"]:checked) .quiero-texto-nuevos { display: block; }
+.quiero:has([name="alcance"][type="radio"]:not([value="todos"]):checked) .quiero-solo-todos,
+.quiero:has([value="tomo"]:checked) .quiero-sustituye { display: none; }
+
 @media (prefers-contrast: more), (forced-colors: active) {
   body::before,
   .metric-card::before,
