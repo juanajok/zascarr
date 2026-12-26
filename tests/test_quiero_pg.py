@@ -90,7 +90,7 @@ async def fuentes(entorno, monkeypatch):
 
     async def foro(self, query):
         if f.foro_espera:
-            raise ForumFloodControl(30)
+            raise ForumFloodControl("foro.example:80", 30.0)
         return []
 
     async def enviar(self, backend, candidato):
