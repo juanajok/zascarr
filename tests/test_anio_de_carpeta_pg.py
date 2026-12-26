@@ -261,7 +261,7 @@ async def test_el_volumen_de_la_carpeta_de_otra_serie_no_decide(entorno):  # P17
     issue = await sembrar_issue(entorno.banco, actual, "9")
     r = await decidir(entorno, "Comics/Mirlena Vol. 1/Zorvak #09.cbz")
     assert (r.series_id, r.issue_id) == (actual, issue)
-    for carpeta in ("Comics/Zorvak Vol. 1", "Comics/Zorvak/Vol. 1"):
+    for carpeta in ("Comics/Zorvak Vol. 1", "Comics/Zorvak/Vol. 1", "Comics/1938 Zorvak Vol 01 (Incompleto)"):
         assert (await decidir(entorno, f"{carpeta}/Zorvak #09.cbz")).series_id == primera, carpeta
 
 

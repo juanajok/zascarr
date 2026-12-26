@@ -153,7 +153,7 @@ Ensayado en local con el matcher actual: con «Zorvak Vol. 2» (2011) en la bibl
 | Id | Regla |
 |---|---|
 | **R13** | Una coincidencia exacta no oculta a las series del mismo título con volumen: todas compiten, y deciden el año, la carpeta o el número, como hoy. Si no hay evidencia, a «Por revisar». Si el título buscado ya dice su volumen («Zorvak Vol. 2»), no compite con las demás |
-| **R14** | El volumen de una carpeta con el título de **otra** serie no decide: en «Mirlena Vol. 1/Zorvak #9.cbz», el «Vol. 1» es de Mirlena. Una carpeta sin título («Zorvak/Vol. 4/») sigue contando |
+| **R14** | Cuando hay una coincidencia exacta, el volumen de una carpeta con el título de **otra** serie no elige entre ellas: en «Mirlena Vol. 1/Zorvak #9.cbz», el «Vol. 1» es de Mirlena. Sigue contando el de una carpeta sin título («Zorvak/Vol. 4/») o que contiene el de la serie («2001 Zorvak Vol 02»). Sin coincidencia exacta, nada cambia |
 
 Con R13 en el mismo ensayo, los tres archivos que dicen 2011 o «Vol. 2» van a la serie de 2011, y los de las carpetas 1998 y 2010 quedan en revisión. **Límite:** un «Zorvak #1»
 sin ninguna pista va a la de 2011 si la de 1938 aún no tiene números registrados. Es el desempate por número de BL-PARSE2; se resuelve con las listas de la fuente
