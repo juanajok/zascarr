@@ -440,9 +440,16 @@ class Orchestrator:
             sent += await self._procesar_y_confirmar(item)
         return sent
 
+    async def cupo_de_politica_libre(self) -> int:
+        """Cuántos ítems de política se pueden buscar todavía en la hora en curso."""
+        return max(0, get_settings().politica_busquedas_por_hora - await self._usadas_en_la_hora())
+
     async def _queda_cupo_de_politica(self) -> bool:
-        """FR-05/FR-07: ¿se han buscado menos de R ítems de política en la última hora? Se cuenta
-        con
+        """FR-05/FR-07: ¿se han buscado menos de R ítems de política en la última hora?"""
+        return await self._usadas_en_la_hora() < get_settings().politica_busquedas_por_hora
+
+    async def _usadas_en_la_hora(self) -> int:
+        """Ítems de política buscados en la última hora. Se cuenta con
         las marcas YA CONFIRMADAS en la BD y con la hora de la BD (`now()`), no con el reloj del
         proceso: así vale también en el primer ciclo tras un arranque o un reinicio."""
         usadas = (await self.db.execute(
@@ -450,7 +457,7 @@ class Orchestrator:
             .where(Wishlist.origen == WishlistOrigin.POLICY)
             .where(Wishlist.last_searched_at > func.now() - timedelta(hours=1))
         )).scalar_one()
-        return int(usadas) < get_settings().politica_busquedas_por_hora
+        return int(usadas)
 
     async def _marcar_busqueda(self, item: Wishlist) -> None:
         """Marca el intento con la hora de la BD (FR-23). En ítems de política la marca se CONFIRMA
@@ -740,6 +747,10 @@ class Orchestrator:
             vistos.add(clave)
             unicos.append(resultado)
         return Consulta(unicos, motivo_prowlarr, motivo_blog, forum_flood, forum_espera)
+
+    async def objetivo_de_serie(self, series_id) -> ObjetivoDeDeseo:
+        """Qué es seguro para una serie, sin que haga falta un deseo (BL-QUIERO1, R5)."""
+        return await self._objetivo_de(Wishlist(series_id=series_id))
 
     async def _objetivo_de(self, item: Wishlist) -> ObjetivoDeDeseo:
         """BL-CICLO1 (R3): qué pide este deseo. En uno de saga (solo `issue_id`), la serie, sus
@@ -1230,6 +1241,11 @@ class Orchestrator:
     # `services/politica.py` — la ficha de serie los reutiliza sin instanciar
     # este orquestador. Aquí queda el ciclo: qué series toca, el tope por
     # vuelta, las rondas y la escritura de la generación.
+
+    async def generar_todo_lo_de(self, series: Series, querer: Querer) -> int:
+        """BL-QUIERO1: los deseos de TODO lo que la política de una serie quiere ahora, de una vez
+        (la persona acaba de pedirlo y tiene que verlos en Deseados)."""
+        return await self._generar_lo_que_falta([(series, querer)], len(querer.numeros))
 
     async def sync_policy_items(self, lote: int | None = None) -> SincronizacionPolitica:
         """Materializa lo que la política quiere y retira lo que ya no quiere.

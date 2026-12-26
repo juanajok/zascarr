@@ -52,6 +52,11 @@ ETIQUETAS_POLITICA = {
 }
 
 
+def texto_de_veto(nombre: str) -> str:
+    """Lo que se dice cuando una colección impide buscar (ficha de serie y «Lo quiero»)."""
+    return f"La colección «{nombre}» veta la búsqueda automática."
+
+
 def etiqueta_politica(valor: str | WishlistPolicy | None) -> str:
     crudo = (valor.value if isinstance(valor, WishlistPolicy)
              else (valor or WishlistPolicy.NONE.value))

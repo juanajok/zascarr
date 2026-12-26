@@ -59,7 +59,11 @@ from zascarr.services.coleccion import (
     estado_de_coleccion,
     version_de_decision,
 )
-from zascarr.services.colecciones import colecciones_de_serie, etiqueta_politica
+from zascarr.services.colecciones import (
+    colecciones_de_serie,
+    etiqueta_politica,
+    texto_de_veto,
+)
 from zascarr.services.comic_vine import es_portada_de_relleno
 from zascarr.services.comicinfo_ficha import MAX_TOKEN_COMICINFO, ComicInfoFichaService
 from zascarr.services.consolidacion.adaptadores import abrir_adaptadores
@@ -586,7 +590,7 @@ async def _causa_de_coleccion(db: AsyncSession, series: Series) -> str | None:
         return None
     vetos = [c for c in colecciones if c.auto_search.value == "excluir"]
     if vetos:
-        return f"La colección «{vetos[0].name}» veta la búsqueda automática."
+        return texto_de_veto(vetos[0].name)
     impulsos = [c for c in colecciones if c.auto_search.value == "incluir"]
     if impulsos:
         return f"La colección «{impulsos[0].name}» fuerza a buscar los números que faltan."
