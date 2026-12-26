@@ -254,6 +254,17 @@ async def test_un_titulo_que_ya_dice_su_volumen_no_compite(entorno):  # P17
         assert all(h.score < 1 for h in await SeriesMatcher(s).find_series("Zorvak") if h.title == "Zorvak Anual")
 
 
+async def test_el_volumen_de_la_carpeta_de_otra_serie_no_decide(entorno):  # P17b
+    """Mecanismo: al competir las hermanas, el «Vol. 1» de la carpeta de un evento elegía la edición de 1938."""
+    actual = await serie_de_prueba(entorno, "Zorvak", 2011)
+    primera = await serie_de_prueba(entorno, "Zorvak Vol. 1", 1938)
+    issue = await sembrar_issue(entorno.banco, actual, "9")
+    r = await decidir(entorno, "Comics/Mirlena Vol. 1/Zorvak #09.cbz")
+    assert (r.series_id, r.issue_id) == (actual, issue)
+    for carpeta in ("Comics/Zorvak Vol. 1", "Comics/Zorvak/Vol. 1"):
+        assert (await decidir(entorno, f"{carpeta}/Zorvak #09.cbz")).series_id == primera, carpeta
+
+
 async def test_recorrido_incompatible_alta_y_vinculo(entorno):  # P18
     nueva = await serie_de_prueba(entorno, "Zorvak Vol. 2", 2011)
     await sembrar_issue(entorno.banco, nueva, "1")

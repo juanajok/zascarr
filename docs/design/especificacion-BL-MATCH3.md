@@ -153,10 +153,14 @@ Ensayado en local con el matcher actual: con «Zorvak Vol. 2» (2011) en la bibl
 | Id | Regla |
 |---|---|
 | **R13** | Una coincidencia exacta no oculta a las series del mismo título con volumen: todas compiten, y deciden el año, la carpeta o el número, como hoy. Si no hay evidencia, a «Por revisar». Si el título buscado ya dice su volumen («Zorvak Vol. 2»), no compite con las demás |
+| **R14** | El volumen de una carpeta con el título de **otra** serie no decide: en «Mirlena Vol. 1/Zorvak #9.cbz», el «Vol. 1» es de Mirlena. Una carpeta sin título («Zorvak/Vol. 4/») sigue contando |
 
 Con R13 en el mismo ensayo, los tres archivos que dicen 2011 o «Vol. 2» van a la serie de 2011, y los de las carpetas 1998 y 2010 quedan en revisión. **Límite:** un «Zorvak #1»
 sin ninguna pista va a la de 2011 si la de 1938 aún no tiene números registrados. Es el desempate por número de BL-PARSE2; se resuelve con las listas de la fuente
 (BL-INT9).
+
+**R14 sale del ensayo.** Con una copia local del catálogo medido, R13 sola cambiaba 3 vínculos correctos: el volumen de la carpeta de un evento elegía entre dos
+ediciones que antes no competían.
 
 R13 toca todas las búsquedas de series y **no se ha medido** en la biblioteca, donde hoy solo hay una pareja así. Se medirá antes de fusionar el código; si cambia algún vínculo
 correcto, se para.
@@ -191,12 +195,13 @@ correcto, se para.
 | P15 | `test_titulo_mezclado_se_parte_en_dos_filas` | R10 |
 | P16 | `test_por_confirmar_y_compatible` | R11, R12 |
 | P17 | `test_alta_de_la_edicion_antigua_no_se_lleva_los_de_la_nueva` | R13 |
+| P17b | `test_el_volumen_de_la_carpeta_de_otra_serie_no_decide` | R14 |
 | P18 | `test_recorrido_incompatible_alta_y_vinculo` | Recorrido entero |
 | P19 | `test_nota_nueva_reconocida_como_contradiccion` (`core/interpretaciones.py`) | R4 |
 
 ## 8. Cuándo está hecho
 
-1. Las 19 pruebas en verde, tras acreditar el rojo, y las suites afectadas también. Una sola PR con todo lo desplegable.
+1. Las 20 pruebas en verde, tras acreditar el rojo, y las suites afectadas también. Una sola PR con todo lo desplegable.
 2. **Antes de fusionar**, medición de solo lectura con el código real: 0 vínculos correctos perdidos, y los 75 previstos.
 3. **Validación humana antes de aplicar `--ocultos`:** los 75 archivos se reducen a **13 grupos** (carpeta y serie). El PO dice en cada uno si la serie es la correcta.
 
