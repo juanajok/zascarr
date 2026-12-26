@@ -302,12 +302,13 @@ class AltaDeSerie:
             titulo, anio = _limpiar_titulo(c.titulo), c.anio
             descripcion = c.descripcion
             cover = c.cover_url if c.cover_url and es_url_de_portada_permitida(c.cover_url) else None
+            total: int | None = c.total
             sugerida: str | None = c.tradicion
             procedencia: str | None = c.procedencia
         elif manual is not None:
             origen, fuente, id_externo = "manual", None, None
             titulo, anio = _limpiar_titulo(manual.titulo), manual.anio
-            descripcion = cover = sugerida = procedencia = None
+            descripcion = cover = sugerida = procedencia = total = None
         if anio is not None and not (ANIO_MIN <= anio <= ANIO_MAX):
             raise DatosInvalidosError("El año no es válido.")
 
@@ -315,7 +316,7 @@ class AltaDeSerie:
         parecidas = [] if existente is not None else await self._parecidas(titulo, anio, tradicion, excluir=None)
         operacion = str(uuid4())
         base = dict(clave=clave, origen=origen, fuente=fuente, id_externo=id_externo, titulo=titulo, anio=anio,
-                    tradicion=tradicion.value, descripcion=descripcion, cover_url=cover, operacion=operacion)
+                    tradicion=tradicion.value, descripcion=descripcion, cover_url=cover, operacion=operacion, total=total)
 
         if existente is not None:
             # La única coincidencia automática: el mismo identificador externo. No se modifica la existente.
