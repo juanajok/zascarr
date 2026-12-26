@@ -52,12 +52,14 @@
         <input type="hidden" name="candidata" value="{{ r.token }}">
         <div class="discovery-card-actions">
           <select name="tradition" required aria-label="Tradición">
-            <option value="" selected disabled>Elige la tradición…</option>
+            {% set marcada = tradicion_preseleccionada(r.sugerida, r.procedencia) %}
+            <option value=""{% if not marcada %} selected{% endif %} disabled>Elige la tradición…</option>
             {% for value, label in tradiciones %}
-            <option value="{{ value }}">{{ label }}</option>
+            <option value="{{ value }}"{% if value == marcada %} selected{% endif %}>{{ label }}</option>
             {% endfor %}
           </select>
-          <button type="submit">Revisar</button>
+          <button type="submit" name="intencion" value="quiero">Lo quiero</button>
+          <button type="submit">Solo añadir a la biblioteca</button>
         </div>
         {% if r.sugerida %}
         {% set etiqueta = tradiciones | selectattr(0, "equalto", r.sugerida.value) | map(attribute=1) | first %}
