@@ -157,6 +157,7 @@ volumen; no hay verdad de referencia archivo por archivo.
 
 - **Todo lo aporta la carpeta.** Con solo el nombre, A no frena nada.
 - **El año no aporta** ningún enlace erróneo, así que se descarta.
+  *(2026-12-26: [BL-MATCH3](especificacion-BL-MATCH3.md) propone reabrirlo solo para las carpetas cuyo nombre es un año, que aquí no se midieron.)*
 - **A frena 51**, todos de la carpeta del vol. 2 de Batman. Es la única ficha de los casos con un volumen
   explícito contradicho. Las otras cuatro (Green Lantern, Peacemaker, Superman de Zinco y Batman: Odyssey) no
   declaran ninguno.
