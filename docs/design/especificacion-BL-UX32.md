@@ -1,6 +1,6 @@
 # Especificación BL-UX32: Estado dice la verdad y la ficha de número dice de qué serie es
 
-**Estado:** **aprobada por el PO el 2026-12-25**, con D1 a D3 según lo recomendado. Sale de los hallazgos E2 a E7 de la
+**Estado:** **aprobada por el PO el 2026-12-25**, con D1 a D3 según lo recomendado; **hecha y comprobada en la Pi**. Sale de los hallazgos E2 a E7 de la
 [revisión UX](revision-ux-coleccionista-2026-12-17.md) y de E10, encontrado al preparar esta especificación.
 
 **Historia.** Como coleccionista, quiero que Estado me enseñe primero si algo falla, sin avisos falsos ni éxitos viejos, y
