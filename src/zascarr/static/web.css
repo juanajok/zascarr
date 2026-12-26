@@ -3660,6 +3660,12 @@ body:has(.lector-escena) .skip { display: none; }
 .quiero-opcion .quiero-numero { width: 7rem; min-height: 44px; }
 .quiero-numeros { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); font-variant-numeric: tabular-nums; }
 .quiero-enlaces { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+/* En Deseados la pregunta ocupa su propia línea, debajo de la serie. */
+.series-result-item:has(.pedir-paso) { flex-wrap: wrap; }
+.series-result-item .pedir-paso { flex-basis: 100%; min-width: 0; }
+.pedir-paso:empty { display: none; }
+/* Lo pedido desde la lista de números trae sus enlaces: los de fuera no se repiten. */
+.quiero:has(.quiero) > .quiero-enlaces { display: none; }
 .quiero-texto-nuevos { display: none; }
 /* Qué pasará, según lo marcado (R2.5); los avisos de «Todos» solo con «Todos». */
 .quiero:has([value="nuevos"]:checked) .quiero-texto-buscar,

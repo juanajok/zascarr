@@ -696,7 +696,8 @@ async def deshacer(
     except NoSePuedeDeshacerError as exc:
         # BL-QUIERO1 (R7): al deshacer un «Lo quiero», la salida es Deseados.
         if con_deseos and exc.motivo != "no_creada_por_esta_operacion":
-            return _error(request, "Ya se está buscando o descargando: quítalo desde Deseados.")
+            return templates.TemplateResponse(
+                request, "_quiero_no_deshecho.html", {"series_id": series_id})
         return _error(request, _MOTIVOS_DE_NO_DESHACER.get(exc.motivo, "No se puede deshacer."))
     except AltaError as exc:
         return _error(request, _texto_de(exc))
