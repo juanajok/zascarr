@@ -64,6 +64,12 @@ def heredar_permisos(fd: int, original: os.stat_result) -> bool:
     return os.fstat(fd).st_mode & 0o777 == modo
 
 
+def comprobar_escritura(carpeta: str | Path) -> None:
+    """Prueba real de escritura: crea y borra un temporal. Lanza `OSError` si no se puede."""
+    with tempfile.NamedTemporaryFile(prefix=".zascarr-prueba-", dir=carpeta):
+        pass
+
+
 @dataclass(frozen=True)
 class CopiaEnRaiz:
     """Temporal copiado dentro de la raíz; el fd se mantiene abierto hasta publicar."""
