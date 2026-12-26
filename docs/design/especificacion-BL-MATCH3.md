@@ -1,6 +1,7 @@
 # BL-MATCH3 — Una serie no puede haber publicado un número antes de empezar
 
-> **Estado:** propuesta, pendiente de aprobación del PO. Solo especificación: no hay código de producción, ni registros reclasificados, ni altas, ni vínculos.
+> **Estado:** **aprobada por el PO el 2026-12-26**, con D-1 a D-7 según las recomendaciones. La aprobación autoriza a programar; **no** a desplegar, reclasificar registros,
+> dar de alta series ni vincular. Cada medición en la Pi se pide aparte.
 > **Nombre:** se pidió como «BL-MATCH2», pero ese identificador ya es de otra historia (issue #1386, cerrada: patrón de nombre por carpeta).
 > **Reabre** la decisión de [BL-MATCH1](especificacion-BL-MATCH1.md) §5, que descartó el año de la carpeta. **Contrastada con** `191f55f3`.
 > Los nombres son inventados. Las series reales van como A, B y C, y las cifras de aciertos y errores son **dictámenes técnicos provisionales**, no validación humana.
@@ -125,7 +126,7 @@ Corregir el matcher **no** cambia lo guardado. Hoy hay dos herramientas y ningun
 | Id | Regla |
 |---|---|
 | **R7** | `zascarr-reclasificar` admite `--ocultos`: vuelve a decidir los que tienen serie sugerida y no están en la cola. **Solo** cambia los que hoy serían incompatibles por el año; los demás se cuentan y no se tocan |
-| **R8** | Usa la misma marca, el mismo bloqueo y el mismo `--deshacer`, que restaura también `match_status`. Nunca vincula. Se simula antes de aplicar |
+| **R8** | Usa la misma marca, el mismo bloqueo y el mismo `--deshacer`, que restaura también `match_status`. Nunca vincula. Se simula antes de aplicar. `--deshacer --ocultos` deshace solo estos cambios, no las reclasificaciones anteriores |
 
 En la Pi serían **75**: los 72 y otros 3 de la serie A. Ejecutarlo necesita autorización aparte.
 
@@ -139,7 +140,7 @@ para la edición **equivocada**. Por eso la regla y este cambio se entregan junt
 | **R9** | **Sin candidata** o **parecida** | Como hoy |
 | **R10** | **Otra etapa:** todas las series con ese título son incompatibles con 3 archivos o más del grupo | En la lista principal, con el aviso. Solo «Elegir la serie»; **sin** «Preparar los archivos» |
 | **R11** | **Por confirmar:** mismo título, pero el año no confirma ni contradice la serie | En «Títulos que ya tienes», con el aviso y los enlaces de hoy |
-| **R12** | **Compatible:** mismo título y algún archivo cuyo año no la contradice | Como hoy |
+| **R12** | **Compatible:** mismo título y el año de algún archivo (carpeta de año, «(año)» de la carpeta o nombre) es igual o posterior al comienzo de la serie | Como hoy |
 
 Si un título mezcla archivos incompatibles y otros que no lo son, los incompatibles forman su propia fila cuando son 3 o más. En la simulación, de los 17 títulos con serie del mismo
 nombre, 2 son «otra etapa», 1 es compatible y 14 quedan por confirmar.
@@ -151,7 +152,7 @@ Ensayado en local con el matcher actual: con «Zorvak Vol. 2» (2011) en la bibl
 
 | Id | Regla |
 |---|---|
-| **R13** | Una coincidencia exacta no oculta a las series del mismo título con volumen: todas compiten, y deciden el año, la carpeta o el número, como hoy. Si no hay evidencia, a «Por revisar» |
+| **R13** | Una coincidencia exacta no oculta a las series del mismo título con volumen: todas compiten, y deciden el año, la carpeta o el número, como hoy. Si no hay evidencia, a «Por revisar». Si el título buscado ya dice su volumen («Zorvak Vol. 2»), no compite con las demás |
 
 Con R13 en el mismo ensayo, los tres archivos que dicen 2011 o «Vol. 2» van a la serie de 2011, y los de las carpetas 1998 y 2010 quedan en revisión. **Límite:** un «Zorvak #1»
 sin ninguna pista va a la de 2011 si la de 1938 aún no tiene números registrados. Es el desempate por número de BL-PARSE2; se resuelve con las listas de la fuente
@@ -165,6 +166,7 @@ correcto, se para.
 | Dónde | Texto |
 |---|---|
 | «Por revisar», motivo | La carpeta dice 1998 y «Zorvak Vol. 2» empieza en 2011. Puede ser otra edición: comprueba la serie antes de organizar. |
+| «Series que faltan», entrada | Títulos de tus archivos pendientes que no encontramos entre tus series, o que parecen de otra edición. |
 | «Series que faltan», otra etapa | Tienes «Zorvak Vol. 2» (2011), pero estos archivos están en carpetas de 1987 a 2009. Puede faltarte una edición anterior. |
 | «Series que faltan», por confirmar | Tienes «Zorvak» (2014). Por el año no se puede saber si es la misma edición: compruébalo. |
 
@@ -205,6 +207,8 @@ correcto, se para.
 - Crear series o vincular en automático; usar la fecha de cada número; cambiar el umbral de parecido o la guarda de volumen.
 
 ## 10. Decisiones del PO
+
+Aprobadas el 2026-12-26.
 
 | Id | Decisión | Recomendación |
 |---|---|---|
