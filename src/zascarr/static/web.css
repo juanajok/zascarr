@@ -3645,6 +3645,7 @@ body:has(.lector-escena) .skip { display: none; }
 .quiero-opciones legend { font-weight: 800; padding: 0; }
 .quiero-opcion { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-height: 44px; }
 .quiero-opcion label, .quiero-numeros label { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; }
+.quiero-opcion input[type="radio"], .quiero-numeros input { flex-shrink: 0; }   /* a 320 px no se encogen */
 .quiero-opcion .quiero-numero { width: 7rem; min-height: 44px; }
 .quiero-numeros { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); font-variant-numeric: tabular-nums; }
 .quiero-enlaces { display: flex; flex-wrap: wrap; gap: var(--space-2); }
