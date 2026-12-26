@@ -267,7 +267,9 @@ def test_ningun_consumidor_existente_lee_los_campos_nuevos():
     existen en otras clases (`Ficha`, `TebeosferaColeccion`), así que se vigilan los ficheros que además
     nombran `DiscoveryResult`.
     """
-    permitidos = {"services/ia_mensaje.py", "services/discovery.py"}
+    # BL-QUIERO1 (decisión del PO, 2026-12-26): el alta firma el recuento, SOLO el de Comic Vine, para
+    # ofrecer «Todos los números (N)». Es la única excepción y lo comprueba la prueba siguiente.
+    permitidos = {"services/ia_mensaje.py", "services/discovery.py", "services/descubrimiento_grupo.py"}
     ofensores = []
     for ruta in RAIZ.rglob("*.py"):
         rel = ruta.relative_to(RAIZ).as_posix()
@@ -281,3 +283,12 @@ def test_ningun_consumidor_existente_lee_los_campos_nuevos():
     assert ofensores == [], ofensores
     # El vigilante ve de verdad: en los ficheros permitidos sí aparecen.
     assert "editorial_catalogo" in (RAIZ / "services" / "discovery.py").read_text(encoding="utf-8")
+
+
+def test_el_alta_solo_lee_el_recuento_de_comic_vine():
+    """La excepción de BL-QUIERO1 es esa lectura y ninguna más: con la guarda de la fuente."""
+    txt = (RAIZ / "services" / "descubrimiento_grupo.py").read_text(encoding="utf-8")
+    accesos = [n.attr for n in ast.walk(ast.parse(txt)) if isinstance(n, ast.Attribute)]
+    assert accesos.count("numeros_declarados") == 1
+    assert "anio_fin" not in accesos and "editorial_catalogo" not in accesos
+    assert "r.numeros_declarados if r.source == MetadataSource.COMIC_VINE else None" in txt

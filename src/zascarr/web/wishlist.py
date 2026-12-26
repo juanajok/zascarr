@@ -20,7 +20,8 @@ from sqlalchemy.orm import selectinload
 
 from zascarr.config import get_settings
 from zascarr.database import get_db
-from zascarr.models import Issue, Wishlist, WishlistStatus
+from zascarr.models import Issue, Series, Wishlist, WishlistStatus
+from zascarr.services import quiero
 from zascarr.services.causa_deseo import causa_de_motivo, cliente_de_descarga, motivo_visible
 from zascarr.services.estado_deseo import aspecto_de_deseo
 from zascarr.services.legal import is_acknowledged, require_legal_acknowledgment
@@ -32,6 +33,7 @@ from zascarr.services.orchestrator import (
 )
 from zascarr.services.transmission import TransmissionClient
 from zascarr.services.wishlist import WishlistService
+from zascarr.web import quiero as web_quiero
 from zascarr.web.retorno import url_de_ficha_desde_deseos
 from zascarr.web.routes import crear_templates
 
@@ -188,6 +190,72 @@ async def anadir(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     row = await _get_row(db, item.id)
     return templates.TemplateResponse(request, "_fila_wishlist.html", {"row": row})
+
+
+# ── BL-QUIERO1: la misma pregunta que «Lo quiero» (R6) y elegir números (R5) ──────────────────
+
+@router.get("/pedir", response_class=HTMLResponse)
+async def pregunta_de_pedir(
+    request: Request, series_id: UUID, db: AsyncSession = Depends(get_db)
+) -> HTMLResponse:
+    serie = await web_quiero.serie_de(db, series_id)
+    if serie is None:
+        return web_quiero.error(request, web_quiero.SERIE_AUSENTE)
+    return await _pregunta(request, db, serie)
+
+
+async def _pregunta(request: Request, db: AsyncSession, serie: Series, **extra) -> HTMLResponse:
+    return await web_quiero.pregunta(
+        request, db, await quiero.pregunta_para_serie(db, serie), titulo=serie.title,
+        anio=serie.start_year, tradicion=serie.tradition, accion="/ui/wishlist/pedir",
+        campos=[("series_id", str(serie.id))], buscar=False, **extra)
+
+
+@router.post("/pedir", response_class=HTMLResponse,
+             dependencies=[Depends(require_legal_acknowledgment)])
+async def pedir(
+    request: Request, series_id: UUID = Form(...), alcance: quiero.Alcance = Form(...),
+    numero: str = Form(default="", max_length=20), db: AsyncSession = Depends(get_db),
+) -> HTMLResponse:
+    """Guarda lo elegido y NO busca: se buscará en los próximos turnos."""
+    serie = await web_quiero.serie_de(db, series_id)
+    if serie is None:
+        return web_quiero.error(request, web_quiero.SERIE_AUSENTE)
+    try:
+        elegido = quiero.validar(await quiero.pregunta_para_serie(db, serie), alcance, numero)
+    except quiero.PeticionNoValidaError as exc:
+        return await _pregunta(request, db, serie, mensaje_error=str(exc), elegida=alcance.value,
+                               numero=numero)
+    return await web_quiero.pedir_y_responder(request, db, serie, alcance, elegido, buscar=False)
+
+
+@router.post("/numeros-encontrados", response_class=HTMLResponse,
+             dependencies=[Depends(require_legal_acknowledgment)])
+async def numeros_encontrados(
+    request: Request, series_id: UUID = Form(...), buscar: bool = Form(default=False),
+    db: AsyncSession = Depends(get_db),
+) -> HTMLResponse:
+    serie = await web_quiero.serie_de(db, series_id)
+    if serie is None:
+        return web_quiero.error(request, web_quiero.SERIE_AUSENTE)
+    return await web_quiero.numeros(request, db, serie, buscar=buscar)
+
+
+@router.post("/pedir-numeros", response_class=HTMLResponse,
+             dependencies=[Depends(require_legal_acknowledgment)])
+async def pedir_numeros(
+    request: Request, series_id: UUID = Form(...), numeros: list[str] = Form(default=[]),
+    buscar: bool = Form(default=False), db: AsyncSession = Depends(get_db),
+) -> HTMLResponse:
+    serie = await web_quiero.serie_de(db, series_id)
+    if serie is None:
+        return web_quiero.error(request, web_quiero.SERIE_AUSENTE)
+    try:
+        marcados = [quiero.validar_numero(n) for n in numeros]
+        pedido = await quiero.pedir_numeros(db, serie, marcados)
+    except quiero.PeticionNoValidaError as exc:
+        return web_quiero.error_en_la_lista(request, series_id, str(exc))
+    return await web_quiero.responder(request, db, pedido, series_id, buscar=buscar)
 
 
 @router.get("/progreso", response_class=HTMLResponse)

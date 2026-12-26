@@ -100,6 +100,8 @@ Hoy son 9.
 1. Con «Todos» en una serie nueva de Comic Vine se guarda también `total_issues`. El total viaja **firmado** en la
    candidata y en el alta (campo opcional: los permisos ya emitidos siguen valiendo). Sin él, «Todos» no buscaría
    nada hasta que pasara el enriquecedor.
+   **Excepción a C17 de [BL-IA08](especificacion-BL-IA08.md)** (aprobada por el PO el 2026-12-26): el alta lee
+   `numeros_declarados`, **solo de Comic Vine**, el mismo recuento que el enriquecedor ya usa como total.
 2. `follow_new_issues_since` se fija solo al pasar de apagado a encendido, como hoy.
 3. Un deseo de toda la serie que siga «Por buscar» o «Sin resultados» se quita al elegir cualquier opción menos «Es un solo
    tomo», porque frena el completar y el seguimiento. Si ya se está buscando o descargando, no se toca y se dice.

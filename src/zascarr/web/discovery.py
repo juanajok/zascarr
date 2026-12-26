@@ -17,7 +17,7 @@ import contextlib
 import dataclasses
 import hashlib
 from typing import Literal
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 from uuid import UUID
 
 import structlog
@@ -29,6 +29,7 @@ from zascarr.api.revision import ejecutar_vinculacion
 from zascarr.config import get_settings
 from zascarr.database import get_db
 from zascarr.models import ComicTradition, File, MetadataSource
+from zascarr.services import quiero
 from zascarr.services.alta_serie import (
     AltaDeSerie,
     AltaError,
@@ -40,7 +41,9 @@ from zascarr.services.descubrimiento_grupo import GrupoNoEncontradoError
 from zascarr.services.descubrimiento_libre import firmar_resultados
 from zascarr.services.discovery import DiscoveryService
 from zascarr.services.identificadores import ResolucionIdentificador
+from zascarr.services.legal import require_legal_acknowledgment
 from zascarr.services.tokens_revision import (
+    CLAVE_SIN_GRUPO,
     MAX_CLAVE_GRUPO,
     MAX_TITULO,
     MAX_TOKEN_ALTA,
@@ -48,6 +51,7 @@ from zascarr.services.tokens_revision import (
     archivo_de_un_token,
     contexto_de_alcance,
     grupo_de_un_token,
+    verificar_token_alta,
 )
 from zascarr.services.tomo_sin_numero import (
     FORMATOS_EN_EL_ALTA,
@@ -56,6 +60,7 @@ from zascarr.services.tomo_sin_numero import (
     sin_numero_en_el_nombre,
     vincular_sin_numero,
 )
+from zascarr.services.tradicion_clara import tradicion_clara
 from zascarr.services.vinculacion_previa import (
     VistaPreviaDeVinculacion,
     estado_del_numero_de_un_archivo,
@@ -63,6 +68,7 @@ from zascarr.services.vinculacion_previa import (
 )
 from zascarr.utils.cover import cached_image_response, fetch_and_cache_cover
 from zascarr.utils.naming import parse_comic_filename
+from zascarr.web import quiero as web_quiero
 from zascarr.web.componentes import tipo_aviso
 from zascarr.web.descubrir_texto import (
     detalles_visibles,
@@ -82,6 +88,16 @@ templates = crear_templates()
 # U14: la fuente se muestra con su nombre y la descripción como texto (nunca el HTML de la fuente).
 templates.env.filters["etiqueta_fuente"] = etiqueta_fuente
 templates.env.filters["texto_plano"] = texto_plano
+
+
+def _preseleccionada(sugerida: ComicTradition | None, procedencia) -> str:
+    """BL-QUIERO1 (R1.2): la tradición marcada de antemano, solo si la fuente la da por clara."""
+    clara = tradicion_clara(sugerida.value if sugerida else None,
+                            getattr(procedencia, "value", procedencia), [])
+    return sugerida.value if clara and sugerida else ""
+
+
+templates.env.globals["tradicion_preseleccionada"] = _preseleccionada
 
 router = APIRouter(prefix="/ui/descubrir", tags=["ui"])
 
@@ -215,7 +231,7 @@ async def buscar(request: Request, q: str = "", db: AsyncSession = Depends(get_d
     avisos = list(resumen.avisos)
     if omitidas:
         avisos.append(f"Se han omitido {omitidas} resultado(s) cuyo título o identificador no se puede guardar.")
-    return templates.TemplateResponse(
+    respuesta = templates.TemplateResponse(
         request, "_resultados_descubrir.html",
         {"resultados": firmados, "avisos": avisos, "tradiciones": _tradiciones(),
          "hay_resultados": bool(busqueda.resultados), "anuncio": resumen.anuncio,
@@ -224,6 +240,13 @@ async def buscar(request: Request, q: str = "", db: AsyncSession = Depends(get_d
          # #133: fuente + capacidad + estado + motivo y, solo si consta, cuándo reintentar.
          "detalles": detalles_visibles(busqueda.detalles)},
     )
+    # BL-QUIERO1 (R8): la búsqueda queda en la dirección y se recupera al volver (p. ej. del aviso
+    # legal). Reemplaza, no apila.
+    consulta = q.strip()
+    respuesta.headers["HX-Replace-Url"] = (
+        "/ui/descubrir?" + urlencode({"q": consulta})
+        if consulta and len(consulta) <= 200 else "/ui/descubrir")
+    return respuesta
 
 
 @router.get("/portada")
@@ -401,6 +424,7 @@ async def revisar(
     serie_id: UUID | None = Form(default=None),
     consulta: str | None = Form(default=None, max_length=200),
     archivo: str | None = Form(default=None, max_length=64),
+    intencion: Literal["quiero"] | None = Form(default=None),
     db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     """Paso 1: la vista previa de lo que pasaría. NO escribe nada. La tradición la elige la persona (sin valor por defecto).
@@ -413,7 +437,91 @@ async def revisar(
         decision=decision, serie_id=serie_id, consulta=consulta, archivo=archivo)
     if plantilla == "_fragmento_sin_clave":
         return _fragmento_sin_clave(request)
+    # BL-QUIERO1 (R1.5): «Lo quiero» solo en Descubrir sin carpeta.
+    if intencion == "quiero" and not clave and plantilla == "_alta_vista_previa.html":
+        vista = contexto["vista"]
+        if vista.token:
+            return await _confirmacion_de_quiero(request, db, vista.token)
+        contexto["campos_origen"].append(("intencion", intencion))     # aún hay que elegir (R1.4)
     return templates.TemplateResponse(request, plantilla, contexto)
+
+
+CONFIRMACION_CADUCADA = "La vista previa ya no es válida o ha caducado: vuelve a buscar el título."
+
+
+async def _confirmacion_de_quiero(request: Request, db: AsyncSession, token: str,
+                                  **extra) -> HTMLResponse:
+    """La pregunta sobre lo que firmó la vista previa (BL-QUIERO1 R2). No escribe nada."""
+    alta = verificar_token_alta(token, get_settings().secret_key)
+    if alta is None or alta.clave != CLAVE_SIN_GRUPO:
+        return _error(request, CONFIRMACION_CADUCADA)
+    titulo, anio, tradicion = alta.titulo, alta.anio, alta.tradicion
+    if alta.modo == "reutilizar":
+        serie = await web_quiero.serie_de(db, UUID(alta.serie_id or ""))
+        if serie is None:
+            return _error(request, web_quiero.SERIE_AUSENTE)
+        datos = await quiero.pregunta_para_serie(db, serie)
+        titulo, anio, tradicion = serie.title, serie.start_year, serie.tradition
+    else:
+        datos = quiero.pregunta_para_nueva(alta.fuente, alta.total)
+    return await web_quiero.pregunta(
+        request, db, datos, titulo=titulo, anio=anio, tradicion=tradicion,
+        accion="/ui/descubrir/lo-quiero", campos=[("token", token)], buscar=True, **extra)
+
+
+@router.post("/lo-quiero", response_class=HTMLResponse,
+             dependencies=[Depends(require_legal_acknowledgment)])
+async def lo_quiero(
+    request: Request, token: str = Form(..., min_length=1, max_length=MAX_TOKEN_ALTA),
+    alcance: quiero.Alcance = Form(...), numero: str = Form(default="", max_length=20),
+    db: AsyncSession = Depends(get_db),
+) -> HTMLResponse:
+    """«Sí, lo quiero»: el alta, lo pedido y la búsqueda. Son dos operaciones seguidas (R3.5)."""
+    servicio = _servicio(db)
+    if servicio is None:
+        return _fragmento_sin_clave(request)
+    alta = verificar_token_alta(token, get_settings().secret_key)
+    if alta is None or alta.clave != CLAVE_SIN_GRUPO:
+        return _error(request, CONFIRMACION_CADUCADA)
+    reintento = {"mensaje_error": "", "elegida": alcance.value, "numero": numero}
+    # Lo elegido se comprueba ANTES del alta: algo mal escrito no deja una serie a medias.
+    try:
+        if alta.modo == "reutilizar":
+            existente = await web_quiero.serie_de(db, UUID(alta.serie_id or ""))
+            if existente is None:
+                return _error(request, web_quiero.SERIE_AUSENTE)
+            datos = await quiero.pregunta_para_serie(db, existente)
+        else:
+            datos = quiero.pregunta_para_nueva(alta.fuente, alta.total)
+        elegido = quiero.validar(datos, alcance, numero)
+    except quiero.PeticionNoValidaError as exc:
+        return await _confirmacion_de_quiero(
+            request, db, token, **{**reintento, "mensaje_error": str(exc)})
+    try:
+        resultado = await servicio.confirmar(token)
+    except ParecidasNuevasError as exc:
+        return _error(request, "Han aparecido series parecidas desde la vista previa: vuelve a "
+                               "buscar el título y decide de nuevo.", parecidas=exc.nuevas)
+    except AltaError as exc:
+        return _error(request, _texto_de(exc))
+    except Exception as exc:  # noqa: BLE001 — ver `crear`: repetir es seguro
+        logger.error("descubrir.lo_quiero_fallo", error=type(exc).__name__)
+        return _error(request, MENSAJE_RESULTADO_DESCONOCIDO)
+    series_id = UUID(str(resultado.serie.series_id))
+    creada = resultado.resultado == "creada"
+    try:
+        serie = await web_quiero.serie_de(db, series_id)
+        if not creada:
+            elegido = quiero.validar(await quiero.pregunta_para_serie(db, serie), alcance, numero)
+        return await web_quiero.pedir_y_responder(
+            request, db, serie, alcance, elegido, buscar=True,
+            total=alta.total if creada else None, deshacer=resultado.deshacer)
+    except Exception as exc:  # noqa: BLE001 — la serie ya está: se dice, con salida
+        logger.error("descubrir.lo_quiero_sin_guardar", error=type(exc).__name__)
+        with contextlib.suppress(Exception):
+            await db.rollback()
+        return templates.TemplateResponse(request, "_quiero_fallo.html", {
+            "token": token, "alcance": alcance.value, "numero": numero, "series_id": series_id})
 
 
 MENSAJE_RESULTADO_DESCONOCIDO = (
@@ -575,6 +683,7 @@ _MOTIVOS_DE_NO_DESHACER = {
 @router.post("/deshacer", response_class=HTMLResponse)
 async def deshacer(
     request: Request, series_id: UUID = Form(...), operacion_id: UUID = Form(...),
+    con_deseos: bool = Form(default=False),
     db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     """Deshace el alta SOLO si la creó esa operación y nada depende de la serie (lo comprueba el servicio)."""
@@ -582,8 +691,13 @@ async def deshacer(
     if servicio is None:
         return _fragmento_sin_clave(request)
     try:
-        hecho = await servicio.deshacer(series_id, operacion_id)
+        extra = {"con_deseos": True, "ocupada": quiero.en_marcha} if con_deseos else {}
+        hecho = await servicio.deshacer(series_id, operacion_id, **extra)
     except NoSePuedeDeshacerError as exc:
+        # BL-QUIERO1 (R7): al deshacer un «Lo quiero», la salida es Deseados.
+        if con_deseos and exc.motivo != "no_creada_por_esta_operacion":
+            return templates.TemplateResponse(
+                request, "_quiero_no_deshecho.html", {"series_id": series_id})
         return _error(request, _MOTIVOS_DE_NO_DESHACER.get(exc.motivo, "No se puede deshacer."))
     except AltaError as exc:
         return _error(request, _texto_de(exc))

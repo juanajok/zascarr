@@ -1,0 +1,41 @@
+{#- Los números que hay ahora (BL-QUIERO1 R5): nada marcado; buscar aquí no guarda ni envía. -#}
+{% for a in r.avisos %}{{ ui.aviso("amber", a) }}{% endfor %}
+{% if r.numeros %}
+<form hx-post="/ui/wishlist/pedir-numeros" hx-target="closest .quiero-encontrados" hx-swap="innerHTML" hx-disable="find button">
+  <input type="hidden" name="series_id" value="{{ series_id }}">
+  <input type="hidden" name="buscar" value="{{ "true" if buscar else "false" }}">
+  <fieldset class="quiero-opciones">
+    <legend>Números encontrados</legend>
+    <div class="quiero-numeros">
+      {% for n in r.numeros %}
+      <label><input type="checkbox" name="numeros" value="{{ n }}"> {{ n }}</label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  {% if r.hay_mas %}<p class="caption">Hay más: aquí salen los primeros {{ maximo }}.</p>{% endif %}
+  <div id="quiero-aviso-{{ series_id }}" aria-live="polite"></div>
+  <div class="discovery-card-actions"><button type="submit" class="primary">Pedir los marcados</button></div>
+</form>
+{% elif not r.avisos %}
+<p>No hemos encontrado números sueltos ahora.</p>
+{% endif %}
+{% if r.dudosos %}
+<p class="caption">{% if r.dudosos == 1 %}También hay 1 paquete, tomo o nombre dudoso que no se pide solo.
+  {%- else %}También hay {{ r.dudosos }} paquetes, tomos o nombres dudosos que no se piden solos.{% endif %}</p>
+{% endif %}
+{% if not r.numeros %}
+<form hx-post="/ui/wishlist/pedir" hx-target="closest .quiero-encontrados" hx-swap="innerHTML" hx-disable="find button">
+  <input type="hidden" name="series_id" value="{{ series_id }}">
+  <input type="hidden" name="alcance" value="nuevos">
+  <div class="discovery-card-actions"><button type="submit">Pedir los que salgan</button></div>
+</form>
+<form hx-post="/ui/wishlist/pedir-numeros" hx-target="closest .quiero-encontrados" hx-swap="innerHTML" hx-disable="find button">
+  <input type="hidden" name="series_id" value="{{ series_id }}">
+  <input type="hidden" name="buscar" value="{{ "true" if buscar else "false" }}">
+  <div class="quiero-opcion">
+    <input type="text" name="numeros" class="quiero-numero" inputmode="numeric" maxlength="6" required aria-label="Número que quieres">
+    <button type="submit">Pedir un número</button>
+  </div>
+  <div id="quiero-aviso-{{ series_id }}" aria-live="polite"></div>
+</form>
+{% endif %}

@@ -1,0 +1,27 @@
+{#- Lo que ha pasado (BL-QUIERO1 R4.6) y, con «Los que haya ahora», la búsqueda de números (R5). Sin
+    sondeo: el resultado de las descargas se ve en Deseados. -#}
+<div class="alta-paso quiero">
+  {% for m in mensajes %}{{ ui.aviso("ok" if loop.first else "info", m) }}{% endfor %}
+  {% if elegir %}
+  <div class="quiero-encontrados" hx-post="/ui/wishlist/numeros-encontrados" hx-trigger="load"
+       hx-vals='{"series_id": "{{ series_id }}", "buscar": "{{ "true" if buscar else "false" }}"}' hx-swap="innerHTML">
+    <p class="caption" role="status">Buscando…</p>
+    <button type="button" class="btn ghost sm"
+            hx-get="/ui/wishlist/pedir?series_id={{ series_id }}"
+            hx-target="closest .alta-paso" hx-swap="outerHTML"
+            hx-on::click="htmx.trigger(this.closest('.quiero-encontrados'), 'htmx:abort')">Cancelar</button>
+  </div>
+  {% endif %}
+  <p class="quiero-enlaces">
+    <a class="btn" href="/ui/wishlist">Ver en Deseados</a>
+    <a class="btn ghost" href="/ui/series/{{ series_id }}">Ver la ficha</a>
+  </p>
+  {% if deshacer %}
+  <form hx-post="/ui/descubrir/deshacer" hx-target="closest .alta-paso" hx-swap="outerHTML" hx-disable="find button">
+    <input type="hidden" name="series_id" value="{{ deshacer.series_id }}">
+    <input type="hidden" name="operacion_id" value="{{ deshacer.operacion_id }}">
+    <input type="hidden" name="con_deseos" value="1">
+    <div class="discovery-card-actions"><button type="submit">Deshacer</button></div>
+  </form>
+  {% endif %}
+</div>

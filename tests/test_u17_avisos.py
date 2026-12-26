@@ -206,6 +206,11 @@ class TestLaAceptacionProtegeLoMismo:
             ("mejoras", "POST", "/ui/mejoras/{propuesta_id}/descargar"),
             # Decisión del PO de 2026-12-24 (BL-SAGA1 §8): pedir una saga añade a Deseados.
             ("arcos", "POST", "/ui/arcos/{arco_id}/pedir"),
+            # BL-QUIERO1: «Lo quiero», la misma pregunta en Deseados y elegir los números.
+            ("discovery", "POST", "/ui/descubrir/lo-quiero"),
+            ("wishlist", "POST", "/ui/wishlist/pedir"),
+            ("wishlist", "POST", "/ui/wishlist/numeros-encontrados"),
+            ("wishlist", "POST", "/ui/wishlist/pedir-numeros"),
         }
 
     def test_ni_el_asistente_ni_el_texto_legal_estan_protegidos(self):

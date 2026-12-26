@@ -1,0 +1,46 @@
+{#- «¿Qué quieres?» (BL-QUIERO1 R2 y R6). Los dos textos de «qué pasará» van siempre: el CSS enseña
+    el que toca según la opción marcada (R2.5), sin JavaScript propio. -#}
+<div class="alta-paso quiero">
+  {% if p.existente %}<p>Ya la tienes en tu biblioteca.</p>{% endif %}
+  <p><strong>{{ titulo }}{% if anio %} ({{ anio }}){% endif %}</strong> · {{ tradicion }}</p>
+  {% if mensaje_error %}{{ ui.aviso("warn", mensaje_error) }}{% endif %}
+  <form hx-post="{{ accion }}" hx-target="closest .alta-paso" hx-swap="outerHTML" hx-disable="find button">
+    {% for n, v in campos %}<input type="hidden" name="{{ n }}" value="{{ v }}">{% endfor %}
+    {% if p.obra_unica %}
+    <input type="hidden" name="alcance" value="tomo">
+    {% else %}
+    <fieldset class="quiero-opciones">
+      <legend>¿Qué quieres?</legend>
+      {% if sin_total and sin_total_texto != mensaje_error %}<p class="caption">{{ sin_total_texto }}</p>{% endif %}
+      {% for o in opciones %}
+      <div class="quiero-opcion">
+        <label><input type="radio" name="alcance" value="{{ o }}"{% if o == elegida %} checked{% endif %}>
+          {% if o == "todos" %}Todos los números ({{ p.total }}) y los que salgan
+          {%- elif o == "encontrados" %}Los que haya ahora: los eliges en el paso siguiente
+          {%- elif o == "nuevos" %}Solo los que salgan desde ahora
+          {%- elif o == "numero" %}Un número:
+          {%- else %}Es un solo tomo{% endif %}</label>
+        {% if o == "numero" %}<input type="text" name="numero" class="quiero-numero" inputmode="numeric" maxlength="6" value="{{ numero }}" aria-label="Número que quieres">{% endif %}
+      </div>
+      {% endfor %}
+    </fieldset>
+    {% endif %}
+    {% if buscar %}
+    <p class="quiero-texto-buscar">Se añadirá a tu biblioteca y se buscará ahora. Si aparece sin dudas, se descargará.</p>
+    {% else %}
+    <p class="quiero-texto-buscar">Se buscará en los próximos turnos.</p>
+    {% endif %}
+    {% if not p.obra_unica %}
+    <p class="quiero-texto-nuevos">Se añadirá a tu biblioteca y se pedirá cada número nuevo cuando salga.</p>
+    {% endif %}
+    {% if sin_fuente %}<div class="quiero-aviso-fuente">{% call ui.aviso("amber") %}{{ sin_fuente }} <a href="/ui/ajustes">Ir a Ajustes</a>{% endcall %}</div>{% endif %}
+    {% if sin_cupo %}<div class="quiero-solo-todos">{{ ui.aviso("amber", sin_cupo) }}</div>{% endif %}
+    {% if veto %}<div class="quiero-solo-todos">{{ ui.aviso("amber", veto) }}</div>{% endif %}
+    {% if p.hay_deseo_de_serie and not p.obra_unica %}<p class="caption quiero-sustituye">Sustituye al deseo de toda la serie que ya tenías.</p>{% endif %}
+    {% if enlace_legal %}
+    {% call ui.aviso("amber") %}Antes de buscar tienes que aceptar el aviso legal. <a href="{{ enlace_legal }}">Ver el aviso legal</a>{% endcall %}
+    {% else %}
+    <div class="discovery-card-actions"><button type="submit" class="primary">{% if buscar %}Sí, lo quiero{% else %}Añadir a deseados{% endif %}</button></div>
+    {% endif %}
+  </form>
+</div>

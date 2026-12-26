@@ -15,15 +15,13 @@
   <div class="discovery-card-actions">
     <a class="btn" href="/ui/series/{{ r.serie.series_id }}">Ver ficha</a>
     <button type="button"
-            hx-post="/ui/wishlist/anadir"
-            hx-vals='{"series_id": "{{ r.serie.series_id }}"}'
-            hx-swap="none"
-            hx-disable="this"
-            hx-on::before-request="this.textContent='Añadiendo…'"
-            hx-on::after-request="if (event.detail.successful) { this.textContent='Añadida a deseados'; this.disabled = true; } else { this.textContent='No se pudo añadir'; this.disabled = false; }">
+            hx-get="/ui/wishlist/pedir?series_id={{ r.serie.series_id }}"
+            hx-target="next .pedir-paso" hx-swap="innerHTML"
+            hx-disable="this">
       Añadir a deseados
     </button>
   </div>
+  <div class="pedir-paso" aria-live="polite"></div>
   {% if grupo and archivo %}
   {#- BL-ALTA1 (R5): alcance «un archivo». Con número acreditado se ofrece revisar el vínculo; si no, la serie queda y el archivo sigue pendiente. -#}
   <div class="alta-entrega">
