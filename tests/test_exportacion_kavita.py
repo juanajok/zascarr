@@ -5,18 +5,21 @@ import errno
 import hashlib
 import json
 import os
+import re
 import stat
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import structlog
 
 from zascarr.core.exportacion_kavita import (
     ArchivoFuente,
     nombre_de_archivo,
     plan_export,
 )
+from zascarr.services import exportacion_kavita as svc
 
 
 def fuente(**cambios):
@@ -196,3 +199,84 @@ def test_el_manifiesto_se_escribe_aunque_el_disco_no_admita_permisos(tmp_path, m
 
     monkeypatch.setattr(os, "fchmod", _no_admite)
     assert json.loads(_manifiesto_de_prueba(tmp_path).read_text())["collection_id"] == "c1"
+
+
+@pytest.fixture
+def _exportacion_en(monkeypatch):
+    """Fija la carpeta de exportación (contenedor y disco) sin tocar el resto de los ajustes."""
+    def fijar(raiz: Path, host: str = "/media/disco/Exportación"):
+        monkeypatch.setattr(svc, "get_settings", lambda: SimpleNamespace(
+            export_path=raiz, host_export_dir=host))
+    return fijar
+
+
+@pytest.mark.parametrize("caso", ["raíz cerrada", "carpeta cerrada", "raíz que no es carpeta"])
+def test_preparar_destino_avisa_si_no_admite_archivos(tmp_path, _exportacion_en, caso):
+    """Regresión (BL-EXP1): salía un `PermissionError` y la persona veía el error general."""
+    if os.geteuid() == 0 and "cerrada" in caso:
+        pytest.skip("root escribe en cualquier carpeta")
+    root = tmp_path / "export"
+    carpeta = root / "Grapas"
+    if caso == "raíz que no es carpeta":
+        root.write_text("no soy una carpeta", encoding="utf-8")
+    elif caso == "raíz cerrada":
+        root.mkdir()
+        root.chmod(0o555)
+    else:
+        carpeta.mkdir(parents=True)
+        carpeta.chmod(0o555)
+    _exportacion_en(root)
+    try:
+        with pytest.raises(svc.ExportacionError) as e:
+            svc._preparar_destino(root, carpeta)
+    finally:
+        for ruta in (root, carpeta):
+            if ruta.is_dir():
+                ruta.chmod(0o755)
+    assert str(e.value) == (
+        "ZascArr no puede escribir en la carpeta de exportación (/media/disco/Exportación), "
+        "así que no se ha exportado nada. Tu biblioteca no ha cambiado. Comprueba que el disco "
+        "está conectado y que ZascArr tiene permiso para escribir en esa carpeta. Después, "
+        "vuelve a intentarlo.")
+
+
+def test_preparar_destino_no_deja_rastro(tmp_path, _exportacion_en):
+    root = tmp_path / "export"
+    _exportacion_en(root)
+    svc._preparar_destino(root, root / "Grapas")
+    svc._preparar_destino(root, root / "Grapas")            # volver a exportar: ya existe
+    assert [p.name for p in root.iterdir()] == ["Grapas"]
+    assert list((root / "Grapas").iterdir()) == []
+
+
+def test_el_registro_no_lleva_la_ruta_de_exportacion(tmp_path, _exportacion_en):
+    root = tmp_path / "export"
+    root.write_text("no soy una carpeta", encoding="utf-8")
+    _exportacion_en(root)
+    with structlog.testing.capture_logs() as registro, pytest.raises(svc.ExportacionError):
+        svc._preparar_destino(root, root / "Grapas")
+    assert [r["event"] for r in registro] == ["exportacion_kavita.destino_no_escribible"]
+    assert "Grapas" not in str(registro) and str(tmp_path) not in str(registro)
+    assert "/media/disco" not in str(registro)
+
+
+def test_no_se_prueba_a_escribir_a_traves_de_un_enlace(tmp_path, _exportacion_en, monkeypatch):
+    root = tmp_path / "export"
+    root.mkdir()
+    ajena = tmp_path / "ajena"
+    ajena.mkdir()
+    (root / "Grapas").symlink_to(ajena)
+    _exportacion_en(root)
+    monkeypatch.setattr(svc, "comprobar_escritura",
+                        lambda _ruta: pytest.fail("se probó a escribir a través del enlace"))
+    with pytest.raises(svc.ExportacionError, match="symlink"):
+        svc._preparar_destino(root, root / "Grapas")
+
+
+def test_la_app_recibe_la_misma_carpeta_de_exportacion_que_se_monta():
+    """Con `HOST_EXPORT_DIR` sin fijar, el aviso enseñaría la ruta de dentro del contenedor."""
+    raiz = Path(__file__).resolve().parent.parent
+    compose = (raiz / "docker-compose.yml").read_text(encoding="utf-8")
+    recibida = re.search(r"- HOST_EXPORT_DIR=(\S+)", compose)
+    montada = re.search(r"- (\S+):/media/export\b", compose)
+    assert recibida and montada and recibida[1] == montada[1]

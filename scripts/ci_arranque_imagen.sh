@@ -148,11 +148,15 @@ with httpx.Client(base_url="http://127.0.0.1:8000", timeout=60) as c:
 esperar docker exec "$app" test -e /tmp/descargando
 parar_bien 12 2
 
-# Con el usuario de servicio del host: otro UID y otro GID (PUID/PGID).
+# Con el usuario de servicio del host: otro UID y otro GID (PUID/PGID). La carpeta de exportación nace como la deja
+# Docker cuando no existe: de root, 0755 y vacía (BL-EXP1).
 docker rm -f "$app" >/dev/null
 docker run -d --name "$app" --network "$red" --security-opt no-new-privileges:true \
+    --tmpfs /media/export:mode=0755 \
     --pids-limit 256 --ulimit nofile=65536:65536 -e PUID=1234 -e PGID=1235 -e "ZASCARR_DB_PASSWORD=$clave" "$imagen" >/dev/null
 esperar docker exec "$app" python -c '
 import httpx
 httpx.get("http://127.0.0.1:8000/api/health").raise_for_status()'
 comprobar_proceso 1234 1235
+docker exec -u zascarr "$app" sh -c '[ "$(stat -c %a:%u:%g /media/export)" = 2775:1234:1235 ] && mkdir /media/export/prueba' \
+    || fallo "ZascArr no puede escribir en la carpeta de exportación"
