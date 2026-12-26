@@ -36,6 +36,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.config import get_settings
+from zascarr.core.anio_de_carpeta import anio_del_archivo
 from zascarr.core.cohort import (
     PistaDeCohorte,
     detectar_ordenes_de_lectura,
@@ -459,6 +460,11 @@ async def decidir_por_nombre(matcher: SeriesMatcher, tr, parsed: ParsedComicName
     if parsed.volume is not None:
         kwargs["volumen_del_nombre"] = parsed.volume
         kwargs["volumen_es_el_numero"] = parsed.volumen_es_el_numero
+    # BL-MATCH3: el año de una carpeta que es solo un año.
+    anio = anio_del_archivo(tr.path.parent.name, tr.path.name, parsed,
+                            getattr(tr.comic_info, "year", None))
+    if anio is not None:
+        kwargs["anio_de_carpeta"] = anio
     return await matcher.decide(
         tr, extractor=extractor, formato_esperado=formato_esperado,
         annual=parsed.is_annual, **kwargs,

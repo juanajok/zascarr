@@ -565,7 +565,7 @@ class TestSeriesMatcherDecide:
         matcher = SeriesMatcher(session)
         matcher.find_alias = AsyncMock(return_value=None)
 
-        async def fake_find(title, year=None, volume=None):
+        async def fake_find(title, year=None, volume=None, volumen_ajeno=False):
             if title == "Green Lantern":
                 return []
             return [SeriesHit(sid, "Green Lantern - Origenes Secretos", 2011, 1.0)]

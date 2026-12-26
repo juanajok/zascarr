@@ -52,7 +52,8 @@ from uuid import UUID
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from zascarr.core.volumen import volumen_explicito, volumen_para_la_guarda
+from zascarr.core.anio_de_carpeta import empieza_despues
+from zascarr.core.volumen import base_titulo, volumen_explicito, volumen_para_la_guarda
 from zascarr.utils.naming import clave_de_coleccion, es_titulo_de_anual
 
 # Umbral de similarity() de pg_trgm.
@@ -242,15 +243,18 @@ class MatchResult:
     notes: list[str] = field(default_factory=list)
     #: BL-MATCH1: por qué se frenó el enlace, en texto para «Por revisar».
     motivo_revision: str | None = None
+    #: BL-MATCH3: se frenó porque la serie empezó después del año de la carpeta.
+    anio_incompatible: bool = False
 
 
 @dataclass(frozen=True)
 class _Declarado:
-    """Lo que la guarda de volumen necesita saber del archivo."""
+    """Lo que las guardas de volumen y de año necesitan saber del archivo."""
 
     ruta: Path
     volumen_del_nombre: int | None = None
     es_el_numero: bool = False
+    anio_de_carpeta: int | None = None
 
 
 def _guarda_de_volumen(
@@ -274,6 +278,26 @@ def _guarda_de_volumen(
     )
 
 
+def _guarda_de_anio(
+    hit: SeriesHit, declarado: _Declarado, candidates: list[SeriesHit],
+) -> MatchResult | None:
+    """BL-MATCH3 R4: una serie que empezó después del año de la carpeta no se acepta.
+
+    No busca otra edición: la elige una persona."""
+    anio = declarado.anio_de_carpeta
+    if not empieza_despues(hit.title, hit.start_year, anio):
+        return None
+    return MatchResult(
+        MatchStatus.UNSORTED,
+        candidates=candidates,
+        notes=[f"año incompatible: la carpeta dice {anio} y «{hit.title}» empieza en "
+               f"{hit.start_year}; no se enlaza"],
+        motivo_revision=(f"La carpeta dice {anio} y «{hit.title}» empieza en {hit.start_year}. "
+                         "Puede ser otra edición: comprueba la serie antes de organizar."),
+        anio_incompatible=True,
+    )
+
+
 class SeriesMatcher:
     """Decisión de pertenencia. Stateless salvo la sesión; una instancia por
     ciclo de importación."""
@@ -288,8 +312,12 @@ class SeriesMatcher:
         raw_title: str,
         year: int | None = None,
         volume: int | None = None,
+        volumen_ajeno: bool = False,
     ) -> list[SeriesHit]:
         """Exacto normalizado primero; trgm después.
+
+        `volumen_ajeno` (BL-MATCH3 R14): el volumen sale de la carpeta de otra serie, así que no
+        elige entre una coincidencia exacta y sus hermanas.
 
         Desambiguación por año (±1) y, si el empate persiste, por volumen.
         Orden de prioridad: exacto → por año → por volumen → fuzzy completo.
@@ -336,22 +364,23 @@ class SeriesMatcher:
         # Un título con volumen en el catálogo («Batman Vol 1») es la misma
         # serie que el título limpio del archivo («Batman»). No se baja el
         # umbral fuzzy —eso cruzaría «Thor» con «Thorgal»—: se busca el sufijo
-        # de edición y se promueve a coincidencia exacta. Solo si no hay ya
-        # una coincidencia exacta de título.
-        if not exacto:
-            base = _base_title(raw_title)
-            if base:
-                por_id = {str(h.series_id): h for h in hits}
-                base_rows = await self.db.execute(sa.text("""
-                    SELECT id, title, start_year, volume
-                    FROM series
-                    WHERE title_norm LIKE :prefijo
-                """), {"prefijo": base + " %"})
-                for r in base_rows:
-                    if _base_title(r.title) == base:
-                        por_id[str(r.id)] = SeriesHit(
-                            UUID(str(r.id)), r.title, r.start_year, 1.0, r.volume)
-                hits = sorted(por_id.values(), key=lambda h: (-h.score, h.title))
+        # de edición y se promueve a coincidencia exacta.
+        # BL-MATCH3 R13: también si hay una exacta («Batman» y «Batman Vol 2» son dos ediciones);
+        # si no, dar de alta una se llevaría los archivos de la otra. Un título buscado que ya
+        # dice su volumen no compite con las demás.
+        base = _base_title(raw_title)
+        if base and (not exacto or norm == base):
+            por_id = {str(h.series_id): h for h in hits}
+            base_rows = await self.db.execute(sa.text("""
+                SELECT id, title, start_year, volume
+                FROM series
+                WHERE title_norm LIKE :prefijo
+            """), {"prefijo": base + " %"})
+            for r in base_rows:
+                if _base_title(r.title) == base:
+                    por_id[str(r.id)] = SeriesHit(
+                        UUID(str(r.id)), r.title, r.start_year, 1.0, r.volume)
+            hits = sorted(por_id.values(), key=lambda h: (-h.score, h.title))
 
         if len(hits) <= 1:
             return hits
@@ -372,7 +401,7 @@ class SeriesMatcher:
         # Útil cuando el ComicInfo trae <Volume>2</Volume>:
         # Batman (1940) Vol.1 vs Batman (2011) Vol.2 pueden tener años distintos,
         # pero si el año no resuelve (ej. reedición), el volumen puede hacerlo.
-        if volume is not None and len(hits) > 1:
+        if volume is not None and len(hits) > 1 and not (exacto and volumen_ajeno):
             # El volumen en series se infiere del start_year o del título.
             # Estrategia conservadora: no filtramos si no tenemos certeza.
             # Solo aplicamos si hay series con vol explícito en metadata JSONB.
@@ -463,7 +492,8 @@ class SeriesMatcher:
                      series_alternativa: str | None = None,
                      especial: bool = False,
                      volumen_del_nombre: int | None = None,
-                     volumen_es_el_numero: bool = False) -> MatchResult:
+                     volumen_es_el_numero: bool = False,
+                     anio_de_carpeta: int | None = None) -> MatchResult:
         """Punto de entrada.
 
         `extractor` es la inyección de naming.py:
@@ -479,11 +509,15 @@ class SeriesMatcher:
         `especial=True` (BL-PARSE1 R4, D1): el nombre es un «Especial N». Se busca el
         número «E{N}» de la serie; si no existe, el archivo va a revisión. Nunca se enlaza
         con la grapa #N.
+
+        `anio_de_carpeta` (BL-MATCH3): el año de una carpeta que es solo un año, si vale como
+        evidencia de este archivo (`core/anio_de_carpeta.py::anio_del_archivo`).
         """
         title = number = year = None
         volume = None
         # BL-MATCH1: la guarda usa el volumen del nombre y la carpeta, no el de ComicInfo.
-        declarado = _Declarado(triage.path, volumen_del_nombre, volumen_es_el_numero)
+        declarado = _Declarado(
+            triage.path, volumen_del_nombre, volumen_es_el_numero, anio_de_carpeta)
 
         if triage.strong_candidate:     # Capa 0: validar, no adivinar
             ci = triage.comic_info
@@ -498,6 +532,7 @@ class SeriesMatcher:
         volumen_carpeta = _volumen_en_carpeta(triage.path) if volume is None else None
         if volume is None:
             volume = volumen_carpeta
+        ajeno = volumen_carpeta is not None and _es_de_otra_serie(triage.path, title or "")
 
         if not title:
             return MatchResult(
@@ -510,7 +545,7 @@ class SeriesMatcher:
             # «Por revisar» la ofrezca y el coleccionista solo tenga que poner el
             # número (UX 2026-11-16: Sector Lejano sin sugerencia).
             alias_hit = await self.find_alias(title)
-            hits = await self.find_series(title, year, volume)
+            hits = await self.find_series(title, year, volume, ajeno)
             candidatos: list[SeriesHit] = []
             vistos: set[UUID] = set()
             for hit in ([alias_hit] if alias_hit else []) + list(hits):
@@ -540,7 +575,7 @@ class SeriesMatcher:
                                         formato_esperado, nombre=triage.path.name,
                                         especial=especial, declarado=declarado)
 
-        hits = await self.find_series(title, year, volume)
+        hits = await self.find_series(title, year, volume, ajeno)
         if annual:
             hits = [h for h in hits if es_titulo_de_anual(h.title)]
             if not hits:
@@ -555,7 +590,7 @@ class SeriesMatcher:
         # coincidencia EXACTA con la completa, manda: si no, se sigue con la
         # corta y su umbral normal. Nunca se usa la alternativa fuzzy.
         if series_alternativa:
-            alt_hits = await self.find_series(series_alternativa, year, volume)
+            alt_hits = await self.find_series(series_alternativa, year, volume, ajeno)
             if annual:
                 alt_hits = [h for h in alt_hits if es_titulo_de_anual(h.title)]
             exactos = [h for h in alt_hits if h.score == 1.0]
@@ -653,7 +688,8 @@ class SeriesMatcher:
         vale para la misma grapa en varios formatos/copias, no para tebeos distintos.
         """
         if declarado is not None:
-            frenada = _guarda_de_volumen(hit, declarado, candidates)
+            frenada = (_guarda_de_volumen(hit, declarado, candidates)
+                       or _guarda_de_anio(hit, declarado, candidates))
             if frenada is not None:
                 return frenada
         candidata, conflicto = await self.find_issue_con_archivos(
@@ -720,6 +756,12 @@ _VOLUMEN_EN_CARPETA = re.compile(
     r"\b(?:vol(?:umen)?|v|tomo)\.?\s*(\d+)\b", re.IGNORECASE)
 
 
+def _carpeta_con_volumen(path: Path) -> re.Match[str] | None:
+    """La carpeta más cercana con un volumen explícito («Vol. 4», «Tomo 2»)."""
+    return next((m for parte in reversed(path.parts[:-1])
+                 if (m := _VOLUMEN_EN_CARPETA.search(parte))), None)
+
+
 def _volumen_en_carpeta(path: Path) -> int | None:
     """El volumen declarado por la carpeta, si lo hay («Vol. 4», «Tomo 2»).
 
@@ -727,11 +769,18 @@ def _volumen_en_carpeta(path: Path) -> int | None:
     con un volumen explícito manda. No inventa: sin carpeta o sin marcador,
     devuelve None.
     """
-    for parte in reversed(path.parts[:-1]):
-        m = _VOLUMEN_EN_CARPETA.search(parte)
-        if m:
-            return int(m.group(1))
-    return None
+    m = _carpeta_con_volumen(path)
+    return int(m.group(1)) if m else None
+
+
+def _es_de_otra_serie(path: Path, titulo: str) -> bool:
+    """BL-MATCH3 R14: la carpeta que da el volumen lleva un título, y no es el de esta serie."""
+    m = _carpeta_con_volumen(path)
+    de_carpeta = base_titulo(m.string) if m else ""
+    buscado = base_titulo(titulo)
+    if not de_carpeta or not buscado:
+        return False
+    return f" {buscado} " not in f" {de_carpeta} " and f" {de_carpeta} " not in f" {buscado} "
 
 
 def _volume_matches(hit: SeriesHit, volume: int) -> bool:

@@ -43,10 +43,10 @@ class Lista:
         self.principal = re.search(r"<main.*?</main>", texto, re.S).group(0)
         self.visible = _plano(self.principal)
         self.filas = [(m.group(1), m.group(0)) for m in re.finditer(
-            r'<section class="card carpeta" data-estado="(falta|parecida|ya_la_tienes)".*?</section>', texto, re.S)]
+            r'<section class="card carpeta" data-estado="(falta|parecida|otra_etapa|ya_la_tienes)".*?</section>', texto, re.S)]
 
     def titulos(self, *estados: str) -> list[str]:
-        return [_plano(re.search(r"<h[23][^>]*>(.*?)</h[23]>", f, re.S).group(1)) for e, f in self.filas if e in (estados or ("falta", "parecida"))]
+        return [_plano(re.search(r"<h[23][^>]*>(.*?)</h[23]>", f, re.S).group(1)) for e, f in self.filas if e in (estados or ("falta", "parecida", "otra_etapa"))]
 
     def fila(self, titulo: str) -> str:
         return next(f for _, f in self.filas if f">{html.escape(titulo)}</h" in f)
@@ -311,6 +311,6 @@ async def test_ningun_boton_principal_y_textos(entorno):  # P22
     await archivos(entorno, *z(1, 2, 3), carpeta="Comics/Zorvak")
     p = await lista()
     assert "primary" not in p.principal and "<button" not in p.principal
-    for texto in ("Series que faltan", "Títulos de tus archivos pendientes que no encontramos entre tus series.", "¿De dónde salen estos datos?"):
+    for texto in ("Series que faltan", "Títulos de tus archivos pendientes que no encontramos entre tus series, o que parecen de otra edición.", "¿De dónde salen estos datos?"):
         assert texto in p.visible
     assert "Elegir la serie de «Zorvak» en «Comics/Zorvak»" in p.visible          # enlaces repetidos, distinguibles al oído

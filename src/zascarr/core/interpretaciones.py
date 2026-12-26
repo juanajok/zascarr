@@ -320,6 +320,7 @@ _NOTAS: tuple[tuple[re.Pattern[str], MotivoAbstencion | None], ...] = tuple(
         (r"número '.*' compartido entre ediciones", MotivoAbstencion.AMBIGUA),
         (r"parece un especial y la serie", MotivoAbstencion.FALTA_NUMERO),
         (r"volumen distinto", MotivoAbstencion.CONTRADICCION),
+        (r"año incompatible", MotivoAbstencion.CONTRADICCION),
         (r"el número '.*' de '.*' mezcla varias", MotivoAbstencion.CONTRADICCION),
         (r"el número '.*' de '.*' ya tiene archivos con otro título", MotivoAbstencion.CONTRADICCION),
         # Nota que `decide()` solo emite sin número en el nombre (el piloto nunca la provoca): conocida, sin motivo propio.

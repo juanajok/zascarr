@@ -67,6 +67,7 @@ _POR_NOTA: dict[str, tuple[Causa, Subcausa | None]] = {
     r"número '.*' compartido entre ediciones": (Causa.FORMATO_INCOMPATIBLE, None),
     r"parece un especial y la serie": (Causa.NUMERACION_INCOMPATIBLE, Subcausa.ACREDITADA),
     r"volumen distinto": (Causa.NUMERACION_INCOMPATIBLE, Subcausa.ACREDITADA),
+    r"año incompatible": (Causa.NUMERACION_INCOMPATIBLE, Subcausa.ACREDITADA),
     r"el número '.*' de '.*' mezcla varias": (Causa.INFORMACION_INSUFICIENTE, Subcausa.NUMERO_OCUPADO),
     r"el número '.*' de '.*' ya tiene archivos con otro título": (Causa.INFORMACION_INSUFICIENTE, Subcausa.NUMERO_OCUPADO),
     r"sin número en el nombre": (Causa.INFORMACION_INSUFICIENTE, Subcausa.SIN_NUMERO),
