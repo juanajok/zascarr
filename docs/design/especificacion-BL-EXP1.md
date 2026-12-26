@@ -91,5 +91,9 @@ Lectura de código, sin copiar nada y sin ejecutarlo:
 ## 6. Límites
 
 - Una carpeta de root con contenido sigue sin permisos: se explica en pantalla, no se arregla sola (D-2).
+- Si `HOST_EXPORT_DIR` está en un disco externo que no está montado al arrancar, Docker crea una carpeta vacía en el
+  disco del sistema y ZascArr se la queda: una exportación iría ahí hasta reiniciar con el disco puesto. Antes fallaba por
+  permisos, de forma accidental. No se detecta porque es indistinguible de una instalación nueva; la exportación sigue
+  comprobando el espacio libre y nunca toca la biblioteca.
 - Al terminar bien, la pantalla enseña la ruta de dentro del contenedor (`/media/export/…`), como hasta ahora.
 - Un fallo a mitad de la exportación (disco lleno o desconectado) se comporta como hoy.
