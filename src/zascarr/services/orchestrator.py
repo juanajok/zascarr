@@ -35,6 +35,7 @@ import json
 import re
 import time
 import weakref
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
@@ -335,6 +336,10 @@ class Orchestrator:
         self._objetivos: dict[object, ObjetivoDeDeseo] = {}
         #: El foro falló (no «pidió esperar»): el ciclo lo omite; quien enseña resultados lo dice.
         self.foro_fallo = False
+        # BL-FORO1: lo que el foro ha devuelto para cada serie (dura lo que este orquestador, es
+        # decir, un ciclo) y los candidatos salidos de ahí, que no se envían solos.
+        self._foro_por_serie: dict[str, list[SearchResult]] = {}
+        self._hallados_por_serie: set[tuple[str, str]] = set()
 
     async def process_wishlist(self, limit: int = 10) -> int:
         # Blindaje legal: nada de esto se ejecuta hasta que se acepte el
@@ -526,7 +531,10 @@ class Orchestrator:
 
         # BL-CICLO1 (R3): el ciclo solo envía lo que coincide sin duda; lo demás, la persona.
         objetivo = self._objetivos.pop(item.id, None) or await self._objetivo_de(item)
-        candidates = [c for c in candidates if es_seguro(c.title, objetivo)]
+        # BL-FORO1 (R4): lo hallado buscando en el foro por la serie entera tampoco va solo.
+        candidates = [c for c in candidates
+                      if (c.download_url, c.title) not in self._hallados_por_serie
+                      and es_seguro(c.title, objetivo)]
         if not candidates:
             item.status = WishlistStatus.WANTED
             item.last_error = MOTIVO_ELIGE_TU
@@ -602,7 +610,9 @@ class Orchestrator:
         self._objetivos[item.id] = objetivo
         titulo_serie, alias_serie = objetivo.titulo, set(objetivo.alias)
 
-        consulta = await self.consultar_fuentes(query, alias_serie, ident=str(item.id))
+        consulta = await self.consultar_fuentes(
+            query, alias_serie, ident=str(item.id),
+            foro=lambda: self._candidatos_del_foro(item, objetivo, query))
         unicos = consulta.resultados
         forum_flood, forum_espera = consulta.foro_flood, consulta.foro_espera
         motivo_prowlarr, motivo_blog = consulta.motivo_prowlarr, consulta.motivo_blog
@@ -678,8 +688,10 @@ class Orchestrator:
         return candidates
 
     async def consultar_fuentes(
-            self, query: str, alias_serie: set[str], *, ident: str = "") -> Consulta:
-        """Pregunta a las fuentes de descarga encendidas. No necesita un deseo ni escribe nada."""
+            self, query: str, alias_serie: set[str], *, ident: str = "",
+            foro: Callable[[], Awaitable[list[SearchResult]]] | None = None) -> Consulta:
+        """Pregunta a las fuentes de descarga encendidas. No necesita un deseo ni escribe nada.
+        `foro` cambia cómo se le pregunta al foro (BL-FORO1); sin él, con `query`."""
         settings = get_settings()
         results: list[SearchResult] = []
         # Prowlarr y foro se consultan SIEMPRE juntos (no en cascada): el
@@ -692,7 +704,7 @@ class Orchestrator:
 
         resultado_prowlarr, resultado_foro = await asyncio.gather(
             self._prowlarr_candidates(query, settings),
-            self._forum_candidates(query),
+            foro() if foro is not None else self._forum_candidates(query),
             return_exceptions=True,
         )
         # `CancelledError` hereda de BaseException: no es un fallo de fuente, es la
@@ -1044,6 +1056,22 @@ class Orchestrator:
         except Exception:
             logger.exception("orchestrator.prowlarr_search_failed")
             return [], MOTIVO_FUENTE_INACCESIBLE
+
+    async def _candidatos_del_foro(
+            self, item: Wishlist, objetivo: ObjetivoDeDeseo, query: str) -> list[SearchResult]:
+        """BL-FORO1: el foro busca en los títulos de tema, que no llevan el número. Si se pide una
+        grapa y nadie escribió la búsqueda, se le pide solo la serie (una vez por ciclo) y el
+        número lo filtra después `_candidato_es_del_numero`."""
+        serie = objetivo.titulo
+        if getattr(item, "search_query", None) or objetivo.numero is None or not serie:
+            return await self._forum_candidates(query)
+        encontrados = self._foro_por_serie.get(serie)
+        if encontrados is None:
+            # Una espera del foro sale como excepción: no se guarda.
+            encontrados = await self._forum_candidates(serie)
+            self._foro_por_serie[serie] = encontrados
+            self._hallados_por_serie.update((c.download_url, c.title) for c in encontrados)
+        return list(encontrados)
 
     async def _forum_candidates(self, query: str) -> list[SearchResult]:
         """Candidatos del foro configurado; admite dobles antiguos que devolvían uno solo.
