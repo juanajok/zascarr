@@ -209,6 +209,7 @@ async def test_titulo_mezclado_se_parte_en_dos_filas(entorno):  # P15
 @pytest.mark.parametrize(("carpeta", "comienzo", "avisa"), [
     ("Saga/2012", 2011, False), ("Comics/Zorvak (2011)", 2011, False),
     ("Comics/Zorvak", 2011, True), ("Saga/2010", 2011, True), ("Saga/2012", None, True),
+    ("Comics/Zorvak (2019)", 2011, True),                   # el «(año)» es el comienzo de OTRA serie
 ])
 async def test_por_confirmar_y_compatible(entorno, carpeta, comienzo, avisa):  # P16
     await serie_de_prueba(entorno, "Zorvak", comienzo)

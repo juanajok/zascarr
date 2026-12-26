@@ -140,7 +140,7 @@ para la edición **equivocada**. Por eso la regla y este cambio se entregan junt
 | **R9** | **Sin candidata** o **parecida** | Como hoy |
 | **R10** | **Otra etapa:** todas las series con ese título son incompatibles con 3 archivos o más del grupo | En la lista principal, con el aviso. Solo «Elegir la serie»; **sin** «Preparar los archivos» |
 | **R11** | **Por confirmar:** mismo título, pero el año no confirma ni contradice la serie | En «Títulos que ya tienes», con el aviso y los enlaces de hoy |
-| **R12** | **Compatible:** mismo título y el año de algún archivo (carpeta de año, «(año)» de la carpeta o nombre) es igual o posterior al comienzo de la serie | Como hoy |
+| **R12** | **Compatible:** mismo título y algún archivo la apoya: su carpeta de año o su nombre dicen un año igual o posterior al comienzo, o el «(año)» de su carpeta coincide con él (±1) | Como hoy |
 
 Si un título mezcla archivos incompatibles y otros que no lo son, los incompatibles forman su propia fila cuando son 3 o más. En la simulación, de los 17 títulos con serie del mismo
 nombre, 2 son «otra etapa», 1 es compatible y 14 quedan por confirmar.
