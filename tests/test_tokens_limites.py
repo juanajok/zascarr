@@ -45,6 +45,7 @@ from zascarr.services.tokens_revision import (
     MAX_TOKEN_ALTA,
     MAX_TOKEN_CANDIDATA,
     MAX_TOKEN_VINCULACION,
+    MAX_TOTAL_FIRMABLE,
     PROPOSITO_ALTA,
     PROPOSITO_CANDIDATA,
     AltaFirmada,
@@ -83,7 +84,7 @@ def peor_candidata(ch: str, *, anio: int | None = ANIO_MIN_FIRMABLE) -> Candidat
     tradicion = max((t.value for t in ComicTradition), key=len)
     procedencia = max((p.value for p in ProcedenciaTradicion), key=len)
     return CandidataFirmada(fuente, ch * MAX_ID_EXTERNO, ch * MAX_TITULO, anio, tradicion,
-                            ch * MAX_DESCRIPCION, ch * MAX_COVER_URL, procedencia)
+                            ch * MAX_DESCRIPCION, ch * MAX_COVER_URL, procedencia, MAX_TOTAL_FIRMABLE)
 
 
 def peor_alta(ch: str, *, modo: str = "crear", anio: int | None = ANIO_MIN_FIRMABLE,
@@ -95,7 +96,8 @@ def peor_alta(ch: str, *, modo: str = "crear", anio: int | None = ANIO_MIN_FIRMA
         clave=clave, modo=modo, origen="descubrir", fuente=fuente, id_externo=ch * MAX_ID_EXTERNO,
         titulo=ch * MAX_TITULO, anio=anio, tradicion=tradicion, descripcion=ch * MAX_DESCRIPCION,
         cover_url=ch * MAX_COVER_URL, serie_id=None if modo == "crear" else OP,
-        vistas=vistas, operacion=OP, criterio=None if modo == "crear" else "identificador")
+        vistas=vistas, operacion=OP, criterio=None if modo == "crear" else "identificador",
+        total=MAX_TOTAL_FIRMABLE)
 
 
 def firmada_candidata(c: CandidataFirmada, clave: str = CLAVE) -> str:
@@ -197,7 +199,7 @@ class TestMaximosCalculados:
         valores se recalculan — no se editan a mano — y las pruebas anteriores comprueban que siguen siendo el peor
         caso. Las cifras estimadas antes a mano (4.625 / 5.889 y 14.625 / 15.889) no eran estos máximos, y el primer
         cálculo de esta corrección (17.649 / 23.013) suponía una clave de cuatro bytes por carácter: era menor."""
-        assert (MAX_TOKEN_CANDIDATA, MAX_TOKEN_ALTA) == (20357, 25685)
+        assert (MAX_TOKEN_CANDIDATA, MAX_TOKEN_ALTA) == (20377, 25705)   # +20 por el total (BL-QUIERO1)
 
 
 # ── 2. El límite antiguo rechazaba un token legítimo (el problema) ────────────────────────────────

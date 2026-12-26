@@ -168,7 +168,7 @@ Todas son **opcionales y omitibles**: sin dato, la clave no aparece. Todas son *
 | C2 Sin dato de la fuente, el campo no aparece en el mensaje | `test_ficha_sin_dato_no_envia_la_clave` |
 | C3 Ningún campo se deduce de la sinopsis ni de texto libre (el paréntesis `(año, editorial)` de Tebeosfera solo con la decisión D7) | `test_campo_no_se_deduce_de_texto_libre` |
 | C4 `DiscoveryResult` nuevo campo con valor por defecto: los consumidores existentes no cambian | `test_discovery_result_campos_nuevos_son_aditivos` |
-| **C17** Aislamiento: `DiscoveryResult.editorial` no cambia; ningún consumidor fuera del agente lee los campos nuevos | `test_editorial_del_catalogo_no_toca_discovery_result_editorial`, `test_ningun_consumidor_existente_lee_los_campos_nuevos` |
+| **C17** Aislamiento: `DiscoveryResult.editorial` no cambia; ningún consumidor fuera del agente lee los campos nuevos (salvo, desde el 2026-12-26, el recuento de Comic Vine en el alta: [BL-QUIERO1](especificacion-BL-QUIERO1.md) R3.1) | `test_editorial_del_catalogo_no_toca_discovery_result_editorial`, `test_ningun_consumidor_existente_lee_los_campos_nuevos` |
 | **D7** Editorial de Tebeosfera, estricta | ver abajo |
 | C5 La lista cerrada del mensaje no contiene más claves que las autorizadas (Fase A) | `test_mensaje_solo_claves_de_la_lista_cerrada_con_fichas_completas` |
 | C6 Valores fuera de rango (número de números negativo, año imposible) se omiten | `test_ficha_valores_fuera_de_rango_se_omiten` |
