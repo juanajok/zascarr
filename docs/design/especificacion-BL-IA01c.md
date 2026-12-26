@@ -84,6 +84,8 @@ Operación de operador para el piloto (G0-b), **sin interfaz**:
 docker exec zascarr-orquestador zascarr-reclasificar --simular    # cuenta, no escribe
 docker exec zascarr-orquestador zascarr-reclasificar --aplicar
 docker exec zascarr-orquestador zascarr-reclasificar --deshacer
+# BL-MATCH3: los que tienen serie sugerida y no están en «Por revisar», solo si la serie empezó después
+docker exec zascarr-orquestador zascarr-reclasificar --ocultos --simular
 ```
 
 - **`--simular`**: hace todo en una transacción `READ ONLY` y solo informa.

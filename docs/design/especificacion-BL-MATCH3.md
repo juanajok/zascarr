@@ -1,6 +1,6 @@
 # BL-MATCH3 — Una serie no puede haber publicado un número antes de empezar
 
-> **Estado:** **aprobada por el PO el 2026-12-26**, con D-1 a D-7 según las recomendaciones. La aprobación autoriza a programar; **no** a desplegar, reclasificar registros,
+> **Estado:** **aprobada por el PO el 2026-12-26**, con D-1 a D-7 según las recomendaciones, y **programada**; falta la medición de §8.2. La aprobación autoriza a programar; **no** a desplegar, reclasificar registros,
 > dar de alta series ni vincular. Cada medición en la Pi se pide aparte.
 > **Nombre:** se pidió como «BL-MATCH2», pero ese identificador ya es de otra historia (issue #1386, cerrada: patrón de nombre por carpeta).
 > **Reabre** la decisión de [BL-MATCH1](especificacion-BL-MATCH1.md) §5, que descartó el año de la carpeta. **Contrastada con** `191f55f3`.
@@ -164,6 +164,22 @@ ediciones que antes no competían.
 
 R13 toca todas las búsquedas de series y **no se ha medido** en la biblioteca, donde hoy solo hay una pareja así. Se medirá antes de fusionar el código; si cambia algún vínculo
 correcto, se para.
+
+### Ensayo local con el código real (2026-12-26)
+
+Una copia temporal del catálogo medido: 290 series y 6.112 archivos, decididos uno a uno con `main` y con esta rama.
+
+| Comprobación | Resultado |
+|---|---|
+| Vinculados que siguen llegando a su serie | 4.268 con `main` y **los mismos 4.268** con la rama |
+| Frenados por el año | **75**, ninguno vinculado |
+| Otros cambios | **3** pendientes, por R13: su nombre dice «v2», iban a la edición de otro volumen y ahora quedan en revisión |
+| `--ocultos` | Simula y aplica 75, no toca los otros 91 de la copia (en la Pi serían 42 de 117), y al deshacer la tabla queda idéntica |
+| «Series que faltan», después de aplicar | Aparece la serie A como otra etapa: 70 archivos en 8 carpetas, de 1987 a 2009 |
+| Alta de la edición antigua de la serie A | Con `main`, 31 vinculados dejarían de llegar a su serie; con la rama, **1**: un facsímil cuyo nombre dice el año de la antigua |
+
+**No sustituye a la medición en la Pi.** La copia solo reproduce la decisión de la Pi en 5.762 de los 6.112 archivos: no lleva los nombres aprendidos, el ComicInfo ni todos los
+números, y deja fuera 87 vinculados sin número legible.
 
 ## 6. Textos
 

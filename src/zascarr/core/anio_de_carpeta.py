@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from zascarr.utils.naming import ParsedComicName
 
-#: D-1: años de diferencia que se explican por el margen editorial (portada de enero, salida en otoño).
+#: D-1: años que se explican por el margen editorial (portada de enero, salida en otoño).
 MARGEN = 1
 
 #: R1: «1998», «1987-1990» o «1987-90», y nada más.

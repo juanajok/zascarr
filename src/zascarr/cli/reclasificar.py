@@ -63,8 +63,8 @@ def _parser() -> argparse.ArgumentParser:
     accion.add_argument("--deshacer", action="store_true",
                         help="restaura lo anterior donde nada cambió desde entonces")
     p.add_argument("--ocultos", action="store_true",
-                   help="con --simular, --aplicar o --deshacer: los pendientes con serie sugerida que "
-                        "no están en «Por revisar», solo si la serie empezó después")
+                   help="con --simular, --aplicar o --deshacer: los pendientes con serie "
+                        "sugerida que no están en «Por revisar», solo si la serie empezó después")
     p.add_argument("--lote", type=int, default=50, help="archivos por transacción (50)")
     return p
 

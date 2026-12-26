@@ -43,7 +43,8 @@ class TituloPendiente:
     n: int
     carpetas: tuple[CarpetaDelTitulo, ...]
     estado: Estado = "falta"
-    #: Con `ya_la_tienes` y `otra_etapa`, las series con ese título; con `parecida`, solo la más parecida.
+    #: Con `ya_la_tienes` y `otra_etapa`, las series con ese título; con `parecida`, solo la más
+    #: parecida.
     series: tuple[SeriesHit, ...] = ()
     #: Con `otra_etapa`, el primer y el último año de sus carpetas.
     anios: tuple[int, int] | None = None
@@ -109,8 +110,10 @@ def agrupar(archivos: Iterable[ArchivoPendiente]) -> tuple[list[TituloPendiente]
         grupos[norma].formas[titulo] += 1
         grupos[norma].archivos.append(a)
     # Como `RevisionCarpetas._patron`: la forma más repetida y, si empatan, la menor.
-    titulos = [(norma, _fila(min(g.formas, key=lambda t: (-g.formas[t], t)), g.archivos, por_carpeta))
-               for norma, g in grupos.items()]
+    titulos = [
+        (norma, _fila(min(g.formas, key=lambda t: (-g.formas[t], t)), g.archivos, por_carpeta))
+        for norma, g in grupos.items()
+    ]
     titulos.sort(key=lambda x: (-x[1].n, x[0]))
     return [t for _, t in titulos], sin_titulo
 

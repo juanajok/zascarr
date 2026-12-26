@@ -35,15 +35,15 @@
   <h{{ nivel }} class="carpeta-titulo titulo-frase">{{ t.titulo }}</h{{ nivel }}>
   <p class="carpeta-resumen">{{ t.n | miles }} archivo{{ "s" if t.n != 1 }} en {{ t.carpetas | length }} carpeta{{ "s" if t.carpetas | length != 1 }}</p>
   {% if t.estado == "parecida" %}
-  {{ ui.aviso("info", "Tienes una parecida: " ~ nombrar(t.series[0]) ~ ".") }}
+  {{ ui.aviso("info", "Tienes una parecida: " ~ nombrar(t.series[0]) ~ ".", viva=false) }}
   {% elif t.estado == "otra_etapa" %}
   {{ ui.aviso("info", "Tienes " ~ (nombrar(t.series[0]) if t.series | length == 1 else t.series | length ~ " series con este título, la más antigua de " ~ (t.series | map(attribute="start_year") | min))
      ~ ", pero estos archivos están en " ~ ("una carpeta de " if t.carpetas | length == 1 else "carpetas de ")
-     ~ t.anios[0] ~ (" a " ~ t.anios[1] if t.anios[1] != t.anios[0] else "") ~ ". Puede faltarte una edición anterior.") }}
+     ~ t.anios[0] ~ (" a " ~ t.anios[1] if t.anios[1] != t.anios[0] else "") ~ ". Puede faltarte una edición anterior.", viva=false) }}
   {% elif t.series | length > 1 %}
   <p>Tienes {{ t.series | length }} series con este título.</p>
   {% elif t.por_confirmar %}
-  {{ ui.aviso("info", "Tienes " ~ nombrar(t.series[0]) ~ ". Por el año no se puede saber si es la misma edición: compruébalo.") }}
+  {{ ui.aviso("info", "Tienes " ~ nombrar(t.series[0]) ~ ". Por el año no se puede saber si es la misma edición: compruébalo.", viva=false) }}
   {% endif %}
   <ul class="sueltos-lista" role="list">{% for c in t.carpetas[:5] %}{{ carpeta(t, c) }}{% endfor %}</ul>
   {% if t.carpetas | length > 5 %}
