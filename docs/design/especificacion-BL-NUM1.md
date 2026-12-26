@@ -1,6 +1,6 @@
 # Especificación BL-NUM1: que la cuenta de números de una serie cuadre
 
-**Estado:** **aprobada por el PO el 2026-12-25**, con D1 a D4 según lo recomendado. Sale del hallazgo E1 de la
+**Estado:** **aprobada por el PO el 2026-12-25**, con D1 a D4 según lo recomendado; **hecha y comprobada en la Pi el 2026-12-26**. Sale del hallazgo E1 de la
 [revisión UX](revision-ux-coleccionista-2026-12-17.md) y cierra la deuda del rango `1..total_issues` anotada en
 [`BACKLOG.md`](../BACKLOG.md) y en el [benchmark D8](benchmark-D8-politica-busqueda.md). Enmienda el
 [ADR 0019](../adr/0019-relleno-de-huecos-enricher-secundario.md).
