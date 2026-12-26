@@ -1,6 +1,6 @@
 # BL-MATCH3 — Una serie no puede haber publicado un número antes de empezar
 
-> **Estado:** **aprobada por el PO el 2026-12-26**, con D-1 a D-7 según las recomendaciones, y **programada**; falta la medición de §8.2. La aprobación autoriza a programar; **no** a desplegar, reclasificar registros,
+> **Estado:** **aprobada por el PO el 2026-12-26**, con D-1 a D-7 según las recomendaciones, **programada** y **medida en la Pi** (§8.2, cumplida). La aprobación autoriza a programar; **no** a desplegar, reclasificar registros,
 > dar de alta series ni vincular. Cada medición en la Pi se pide aparte.
 > **Nombre:** se pidió como «BL-MATCH2», pero ese identificador ya es de otra historia (issue #1386, cerrada: patrón de nombre por carpeta).
 > **Reabre** la decisión de [BL-MATCH1](especificacion-BL-MATCH1.md) §5, que descartó el año de la carpeta. **Contrastada con** `191f55f3`.
@@ -181,6 +181,26 @@ Una copia temporal del catálogo medido: 290 series y 6.112 archivos, decididos 
 **No sustituye a la medición en la Pi.** La copia solo reproduce la decisión de la Pi en 5.762 de los 6.112 archivos: no lleva los nombres aprendidos, el ComicInfo ni todos los
 números, y deja fuera 87 vinculados sin número legible.
 
+### Medición en la Pi con el código real (2026-12-26)
+
+Solo lectura, autorizada por el PO. La versión instalada (`1138f54d`, con el mismo código que `main`) y esta rama (`a20a5eca`, cargada en memoria, sin instalarla) decidieron
+los mismos 6.199 archivos. No se abrió ningún tebeo, y series, números, archivos y nombres aprendidos quedaron idénticos (misma huella antes y después).
+
+| Comprobación | Resultado |
+|---|---|
+| Vinculados que llegan a su serie | 4.492 de 4.845 con la versión instalada y **los mismos** con la rama: 0 perdidos, 0 ganados |
+| Vinculados que llegan a su número | 4.486 con las dos: 0 perdidos, 0 ganados |
+| Frenados por el año | **75, los mismos previstos**: ninguno vinculado, todos fuera de «Por revisar» y en 13 grupos |
+| Otros cambios de decisión | **3** pendientes que ya están en «Por revisar», por R13: su nombre dice «v2» y dejan de ir a una serie de otro volumen |
+| `--ocultos`, simulado | Pasaría 75 a la cola y no tocaría los otros 42 de 117 |
+| «Series que faltan», después de aplicarlo | Dos filas nuevas de otra etapa: 70 archivos en 8 carpetas (1987 a 2009) y 3 en 3 (1993 a 2008) |
+
+**Lo que la medición no prueba:**
+
+- **Nombres aprendidos:** los 13 que hay no están activos (12 propuestos y 1 desactivado), así que ninguno intervino. Que uno activo también se frene solo lo cubre P7.
+- **ComicInfo:** se decidió por el nombre. Los 68 archivos cuya decisión vino del ComicInfo están vinculados, ninguno en una carpeta de año ni en una serie con ediciones hermanas.
+- **Los 353 vinculados que no llegan a su serie por el nombre** son los mismos con las dos versiones: es una limitación anterior, no un efecto de esta historia.
+
 ## 6. Textos
 
 | Dónde | Texto |
@@ -218,7 +238,7 @@ números, y deja fuera 87 vinculados sin número legible.
 ## 8. Cuándo está hecho
 
 1. Las 20 pruebas en verde, tras acreditar el rojo, y las suites afectadas también. Una sola PR con todo lo desplegable.
-2. **Antes de fusionar**, medición de solo lectura con el código real: 0 vínculos correctos perdidos, y los 75 previstos.
+2. **Antes de fusionar**, medición de solo lectura con el código real: 0 vínculos correctos perdidos, y los 75 previstos. **Cumplida el 2026-12-26** (§5).
 3. **Validación humana antes de aplicar `--ocultos`:** los 75 archivos se reducen a **13 grupos** (carpeta y serie). El PO dice en cada uno si la serie es la correcta.
 
 ## 9. Fuera de alcance
