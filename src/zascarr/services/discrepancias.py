@@ -416,8 +416,10 @@ async def _omitir(db: AsyncSession, firmado: MantenerFirmada, motivo: str) -> Re
 async def _purgar(db: AsyncSession) -> None:
     """Borra, de forma acotada, comprobantes viejos de este tipo (mismas dos condiciones que la
     vinculación: creados hace más de 24 h y con el token ya caducado). Solo `vinculacion_operaciones`."""
+    # `= ANY(ARRAY(…))` y no `IN`: con `IN`, Postgres puede repetir la subconsulta
+    # y saltarse el LIMIT (BL-PURGA1).
     await db.execute(text(
-        "DELETE FROM vinculacion_operaciones WHERE operacion_id IN ("
+        "DELETE FROM vinculacion_operaciones WHERE operacion_id = ANY(ARRAY("
         " SELECT operacion_id FROM vinculacion_operaciones"
         " WHERE creada < now() - make_interval(hours => :h) AND token_hasta < now()"
-        " ORDER BY creada LIMIT :n FOR UPDATE SKIP LOCKED)"), {"h": RETENCION_HORAS, "n": LOTE_DE_PURGA})
+        " ORDER BY creada LIMIT :n FOR UPDATE SKIP LOCKED))"), {"h": RETENCION_HORAS, "n": LOTE_DE_PURGA})
