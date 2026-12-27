@@ -1,10 +1,11 @@
 # BL-MATCH3 — Una serie no puede haber publicado un número antes de empezar
 
-> **Estado:** **aprobada por el PO el 2026-12-26**, con D-1 a D-7 según las recomendaciones, **programada** y **medida en la Pi** (§8.2, cumplida). La aprobación autoriza a programar; **no** a desplegar, reclasificar registros,
-> dar de alta series ni vincular. Cada medición en la Pi se pide aparte.
+> **Estado:** **aprobada por el PO el 2026-12-26**, con D-1 a D-7 según las recomendaciones, y **hecha el 2026-12-27**: fusionada (PR #1637), desplegada en la Pi y aplicada a los registros que ya
+> existían, cada paso con su propia autorización del PO (§5, «Validación humana y aplicación»). Dar de alta series y vincular siguen siendo decisiones de la persona.
 > **Nombre:** se pidió como «BL-MATCH2», pero ese identificador ya es de otra historia (issue #1386, cerrada: patrón de nombre por carpeta).
 > **Reabre** la decisión de [BL-MATCH1](especificacion-BL-MATCH1.md) §5, que descartó el año de la carpeta. **Contrastada con** `191f55f3`.
-> Los nombres son inventados. Las series reales van como A, B y C, y las cifras de aciertos y errores son **dictámenes técnicos provisionales**, no validación humana.
+> Los nombres son inventados. Las series reales van como A, B y C, y las cifras de aciertos y errores son **dictámenes técnicos provisionales**, no validación humana, salvo la de los
+> 75 archivos frenados.
 
 ## 1. Historia
 
@@ -201,6 +202,28 @@ los mismos 6.199 archivos. No se abrió ningún tebeo, y series, números, archi
 - **ComicInfo:** se decidió por el nombre. Los 68 archivos cuya decisión vino del ComicInfo están vinculados, ninguno en una carpeta de año ni en una serie con ediciones hermanas.
 - **Los 353 vinculados que no llegan a su serie por el nombre** son los mismos con las dos versiones: es una limitación anterior, no un efecto de esta historia.
 
+### Validación humana y aplicación (2026-12-27)
+
+El PO revisó en una hoja privada los 13 grupos (carpeta y serie) de los 75 archivos: **«no» en los 13**, ninguno era de la serie que ZascArr les daba.
+
+- En **70** archivos lo decidió porque el número no cabe en la serie: una prueba distinta del año, que es lo único que mira la regla.
+- En **2** lo decidió por el año de la carpeta, la misma señal que usa la regla: no la confirman por separado.
+- En los otros **3** repitió el motivo de otra serie. El «no» es claro, el motivo no.
+- La hoja no cita ningún catálogo ni tebeo abierto. Como comprobación técnica aparte, los 75 números son mayores que cualquiera de los que la biblioteca tiene de su serie.
+
+Con otra autorización se aplicó `--ocultos` en la Pi, con la versión `63fbec99`. Antes de escribir se comprobó que los 75 archivos eran, uno a uno, los validados.
+
+| Comprobación | Antes | Después |
+|---|---:|---:|
+| En «Por revisar» | 1.237 | 1.312 |
+| Con serie sugerida y fuera de la cola | 117 | 42 |
+| Vinculados | 4.848 | 4.848, los mismos |
+
+Series, números y rutas quedaron idénticos. Al reponer sobre el papel el estado anterior de los 75, la huella de los 6.202 archivos es la de antes: no cambió ninguno más, y
+`--deshacer --ocultos` los devolvería a ese estado mientras nadie los toque. «Series que faltan» muestra las dos filas previstas (70 y 3 archivos); los otros 2 no llegan al mínimo de 3 por título.
+
+**Sin comprobar en vivo:** dar de alta en la Pi las ediciones que faltan y asignarles sus archivos (R13 se midió, pero con el catálogo de hoy).
+
 ## 6. Textos
 
 | Dónde | Texto |
@@ -240,6 +263,7 @@ los mismos 6.199 archivos. No se abrió ningún tebeo, y series, números, archi
 1. Las 20 pruebas en verde, tras acreditar el rojo, y las suites afectadas también. Una sola PR con todo lo desplegable.
 2. **Antes de fusionar**, medición de solo lectura con el código real: 0 vínculos correctos perdidos, y los 75 previstos. **Cumplida el 2026-12-26** (§5).
 3. **Validación humana antes de aplicar `--ocultos`:** los 75 archivos se reducen a **13 grupos** (carpeta y serie). El PO dice en cada uno si la serie es la correcta.
+   **Cumplida el 2026-12-27:** «no» en los 13 (§5).
 
 ## 9. Fuera de alcance
 
