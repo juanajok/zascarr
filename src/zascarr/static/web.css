@@ -1049,6 +1049,9 @@ details.ficha-bloque:not([open]) { padding-block: var(--space-1); }
 .series-titulos > :last-child { margin-bottom: 0; }
 .series-acciones-cabecera { grid-area: acciones; min-width: 0; display: grid; gap: var(--space-2); }
 .series-acciones-cabecera > * { margin: 0; }
+/* BL-UX33: la acción principal, en su línea y con su ayuda justo debajo. */
+.series-accion-disco { display: grid; justify-items: start; gap: var(--space-1); }
+.series-accion-disco > p { margin: 0; }
 .series-acciones-cabecera .series-acciones { margin: 0; gap: var(--space-2); }
 .series-acciones .favorito-form { margin: 0; }
 .series-poco-frecuente { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: var(--space-4); }
@@ -3506,7 +3509,8 @@ body:has(.lector-escena) .skip { display: none; }
 .lector-flecha:hover { background: var(--paper-2); }
 .lector-flecha:hover, .lector-flecha:active { transform: translateY(-50%); box-shadow: none; }
 .lector-flecha[aria-disabled="true"] { cursor: default; }
-.lector-flecha[aria-disabled="true"]:not(:focus-visible) { opacity: .25; pointer-events: none; }
+/* BL-UX33: la flecha que no sirve aparece y desaparece con la otra; con el foco, entera. */
+.lector-lienzo:hover .lector-flecha[aria-disabled="true"]:not(:focus-visible) { opacity: .25; pointer-events: none; }
 .lector-flecha:focus-visible { z-index: 4; outline: 3px solid var(--ink); outline-offset: 2px; }
 
 .lector-menu {

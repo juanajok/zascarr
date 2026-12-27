@@ -99,9 +99,12 @@
     {% if aviso_quiero %}{{ ui.aviso(aviso_quiero[0], aviso_quiero[1], foco=true) }}{% endif %}
   </div>
   <div class="series-acciones-cabecera">
-    <div class="series-acciones">
+    <div class="series-accion-disco">
       {#- UXA-09: si hay algo que leer, el principal es «Continuar»/«Leer», junto al título; si no, este. -#}
       <a class="btn sm{% if not destino_lectura %} primary{% endif %}" href="/ui/pendientes/carpetas?serie={{ series.id }}" aria-describedby="series-garantia">Añadir números del disco</a>
+      <p class="muted" id="series-garantia">Abre las carpetas pendientes con esta serie fijada. Vincular no mueve ni renombra el archivo.</p>
+    </div>
+    <div class="series-acciones">
       <a class="btn sm" href="/ui/series/{{ series.id }}/editar">Editar la ficha</a>
       <a class="btn sm" href="/ui/series/{{ series.id }}/datos">Completar datos</a>
       {% if hay_descargables %}<a class="btn sm" href="/ui/series/{{ series.id }}/descargar">Descargar la serie al dispositivo</a>{% endif %}
@@ -109,7 +112,6 @@
       {% if destino_lectura or quiero_leer %}{% set quiero_ruta = "/ui/series/%s" % series.id %}{% include "_quiero_leer_boton.html" %}{% endif %}
     </div>
     <div id="anuncio-favorito" class="sr" role="status" aria-live="polite" aria-atomic="true"></div>
-    <p class="muted" id="series-garantia">Abre las carpetas pendientes con esta serie fijada. Vincular no mueve ni renombra el archivo.</p>
     <div class="series-poco-frecuente">
       {% include "_obra_unica_serie.html" %}
       <details class="series-retirar">
