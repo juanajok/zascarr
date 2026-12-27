@@ -1010,6 +1010,11 @@ def normalize_series_name(name: str) -> str:
     return re.sub(r"\s+", " ", name).strip()
 
 
+def palabras_de_nombre(nombre: str) -> set[str]:
+    """Las palabras de un nombre de descarga (BL-FILTRO1)."""
+    return set(re.findall(r"\w+", normalize_series_name(nombre)))
+
+
 def _confidence(p: ParsedComicName) -> float:
     score = 0.0
     if p.series:
