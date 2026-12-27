@@ -1,6 +1,6 @@
 # Especificación BL-UX33: la primera página del lector y la ayuda junto a su botón
 
-**Estado:** propuesta, pendiente de aprobación del PO. Referencia: `main` en `7df8cecc`.
+**Estado:** aprobada por el PO el 2026-12-27, con D1-A y D2-A. Referencia: `main` en `7df8cecc`.
 Nivel de benchmark: no aplica (arreglo de estilos y de orden en la página, sin comportamiento nuevo).
 Cierra E8 y E9 de la [revisión UX](revision-ux-coleccionista-2026-12-17.md), los dos hallazgos que quedaban abiertos.
 
