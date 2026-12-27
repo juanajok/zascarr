@@ -9,7 +9,7 @@
 **Adaptar una idea y reutilizar el resto.** Las tres referencias saben qué número pidieron cuando llega una descarga. ZascArr lo guarda en el deseo, pero al
 importar no lo mira: el número pedido se queda en «Por revisar» y el deseo, abierto. Es lo que más conviene arreglar, porque se repite con cada descarga.
 
-La lista de números de Comic Vine, que ya se guarda, sirve sobre todo para **avisar de lo que no cuadra**. No basta para vincular sola.
+La lista de números de Comic Vine, que ya se guarda, sirve sobre todo para **avisar de lo que no cuadra**. No basta para vincular sola, y que un número no figure en ella no demuestra que no exista.
 
 ## Cómo lo resuelven
 
@@ -66,15 +66,48 @@ Medición de solo lectura del 2026-12-26 (161 archivos con serie y sin su númer
 
 ### Cuánto prueba la lista
 
-Casi todas las ediciones tienen los números 1 a 20. Que la lista **tenga** el número prueba poco; que **no lo tenga** prueba mucho.
+Casi todas las ediciones tienen los números 1 a 20: que el número **figure** dice poco. Que **no figure** pesa más y justifica no hacer nada solo, pero no demuestra que
+no exista. [BL-IA08b](especificacion-BL-IA08b.md) ya fijó ese límite: solo una enumeración completa y vigente puede descartar, y `lista_vigente` no comprueba la fecha.
+
+### Dos ediciones con el mismo título
+
+Dos series «Zorvak», de 2011 y de 2018, y un deseo descargándose del número 11 de la de 2011. Llega `Zorvak #11.cbz`:
+
+| Qué tiene la de 2018 | Resultado hoy |
+|---|---|
+| Ya tiene un 11 | **Se vincula a la de 2018**, porque es la única con ese número. El deseo sigue abierto |
+| Tampoco lo tiene | «Por revisar», por empate |
+
+### Qué queda si algo falla
+
+Con una serie sin números, que recorre el mismo camino que recorrerá un número pedido, no quedan números huérfanos ni deseos cerrados en ningún caso. Si falla el guardado final
+del ciclo, el archivo queda en la carpeta de la serie sin registrar. El siguiente ciclo no lo ve; al actualizar la biblioteca se registra, pero sin número.
+
+## ¿Sirve `download_ref` para saber qué descarga es?
+
+`Wishlist` guarda `download_ref` y `download_backend` al enviar. El importador recibe solo rutas de tres carpetas y lee el contenido de cada archivo.
+
+| Prueba | ¿Se puede sin consultar nada? | Qué se ha comprobado |
+|---|---|---|
+| **Referencia de aMule** | **Sí** | Es la huella ed2k: MD4 del contenido por trozos. `hashlib` no ofrece MD4 en la imagen de la aplicación, pero el OpenSSL que ya lleva sí: 1 GB/s. En Python puro, 2 MB/s: unos 25 s por cada 50 MB en un PC, demasiado para la Pi |
+| **Referencia de Transmission** | **No** | Identifica el torrent, no el archivo. Habría que preguntar a Transmission al importar, como ya hace «Deseados», o guardar al enviar el nombre que devuelve, que hoy se descarta. Esto último pide una migración |
+| **Carpeta de llegada** | **Sí** | Cada cliente tiene la suya, y `download_backend` dice cuál toca. No distingue un archivo dejado a mano en esa misma carpeta |
+
+Comprobado en un PC (amd64), en contenedores sin red y con datos inventados. Falta comprobar que la imagen de la Pi (arm64) lleva la misma pieza de OpenSSL.
+
+**Que la referencia no coincida no descarta el archivo.** Si se envía un segundo candidato para el mismo deseo, `download_ref` sigue apuntando al primero
+(`orchestrator.py:855-880`). Y **que coincida** prueba que es lo que se descargó, no que sea la edición correcta: se eligió por el nombre.
+
+Donde sí aportaría es en lo que hoy se queda fuera: un candidato que eliges a mano, con un nombre dudoso, se reconocería al llegar.
 
 ## Decisiones
 
 | Idea | De | Decisión | Por qué |
 |---|---|---|---|
-| Al importar, saber qué número se pidió | Las tres | **Adaptar** | Se usa el deseo y `es_seguro`. No hace falta seguir el identificador de cada descarga |
+| Al importar, saber qué número se pidió | Las tres | **Adaptar** | Se usa el deseo, la carpeta del cliente y `es_seguro` con más restricciones |
+| Reconocer la descarga por su identificador | Las tres | **Aplazar** | Viable con aMule, no con Transmission. Hoy no cambiaría ninguna decisión |
 | Rechazar lo que no se pidió | Sonarr | **Adaptar** | No se rechaza: sigue yendo a «Por revisar», como hoy |
-| Avisar si la fuente no tiene el número | Sonarr, Mylar3 | **Adaptar** | Se dice en el asistente y la persona puede seguir adelante |
+| Avisar si el número no figura en la fuente | Sonarr, Mylar3 | **Adaptar** | Se dice en el asistente y la persona puede seguir adelante |
 | Crear todos los números de la fuente | Las tres | **Descartar** | BL-NUM1 ya da la cuenta de lo que falta sin crear miles de fichas vacías |
 | Vincular solo porque el número está en la lista | Kapowarr | **Descartar** | Prueba poco y hay casos en contra |
 | Pantalla «completar catálogo» | — | **Descartar** | Serviría hoy a 25 archivos de una serie, y el asistente ya llega a ellos |
