@@ -320,6 +320,40 @@ def test_los_controles_del_lector_tienen_foco_en_colores_forzados():
     assert ".lector-flecha:focus-visible" in css
 
 
+def _declaraciones_de_las_flechas():
+    """Cada selector de `web.css` que nombra una flecha, con sus declaraciones (también en `@media`)."""
+    from pathlib import Path
+    css = (Path(__file__).resolve().parents[1] / "src" / "zascarr" / "static"
+           / "web.css").read_text(encoding="utf-8")
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    for selectores, cuerpo in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+        declaraciones = dict((clave.strip(), valor.strip()) for clave, _, valor in
+                             (d.partition(":") for d in cuerpo.split(";")) if valor)
+        for selector in selectores.split(","):
+            if ".lector-flecha" in selector:
+                yield selector.strip(), declaraciones
+
+
+def test_ninguna_flecha_se_ve_sin_puntero_ni_foco():
+    """BL-UX33 (E8): la flecha sin uso se veía sin el ratón encima, y la de avanzar no."""
+    visibles = [s for s, d in _declaraciones_de_las_flechas() if float(d.get("opacity", "0")) > 0]
+    assert visibles
+    for selector in visibles:
+        exigido = re.sub(r":not\([^)]*\)", "", selector)
+        assert ":hover" in exigido or ":focus-visible" in exigido, selector
+
+
+def test_la_flecha_sin_uso_se_atenua_con_el_puntero_encima():
+    """BL-UX33: con el ratón encima sigue atenuada y sin clic; con el foco del teclado, entera."""
+    atenuadas = [(s, d) for s, d in _declaraciones_de_las_flechas()
+                 if ".lector-lienzo:hover" in s and '[aria-disabled="true"]' in s]
+    assert len(atenuadas) == 1
+    selector, declaraciones = atenuadas[0]
+    assert ":not(:focus-visible)" in selector
+    assert declaraciones.get("opacity") == ".25"
+    assert declaraciones.get("pointer-events") == "none"
+
+
 def test_js_lector_tiene_los_contratos_de_lec2():
     from pathlib import Path
     js = (Path(__file__).resolve().parents[1] / "src" / "zascarr" / "static"
