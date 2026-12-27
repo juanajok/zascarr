@@ -32,7 +32,6 @@ la wishlist.
 import asyncio
 import base64
 import json
-import re
 import time
 import weakref
 from collections.abc import Awaitable, Callable
@@ -86,7 +85,12 @@ from zascarr.services.prowlarr import (
 )
 from zascarr.services.series import numero_de_grapa
 from zascarr.services.transmission import TransmissionClient
-from zascarr.utils.naming import normalize_series_name, parse_comic_filename
+from zascarr.utils.naming import (
+    normalize_series_name,
+    palabras_de_nombre,
+    parse_comic_filename,
+    separar_nombre_de_descarga,
+)
 
 logger = structlog.get_logger()
 _tarea_descargas = None
@@ -1243,17 +1247,16 @@ class Orchestrator:
             if alias and normalize_title(parsed.series or "") in alias:
                 relevante.append(candidato)
                 continue
-            normalizado = normalize_series_name(candidato.title)
             # Palabras completas, no subcadenas: «ko» está dentro de «Konar» y
             # hacía pasar un manual de ginecología como «DC K.O.».
-            palabras = set(re.findall(r"\w+", normalizado))
+            palabras = palabras_de_nombre(candidato.title)
             if all(t in palabras for t in terminos):
                 relevante.append(candidato)
         return relevante
 
     @staticmethod
     def _score(r: SearchResult, norm: str) -> float:
-        t = normalize_series_name(r.title)
+        t = normalize_series_name(separar_nombre_de_descarga(r.title))
         title_score = 1.0 if norm in t else (0.6 if any(w in t for w in norm.split()) else 0.2)
         if any(m in t for m in ["variant", "2nd print", "reprint", "sketch"]):
             title_score *= 0.3

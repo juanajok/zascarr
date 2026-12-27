@@ -1010,9 +1010,26 @@ def normalize_series_name(name: str) -> str:
     return re.sub(r"\s+", " ", name).strip()
 
 
+#: El punto entre dos letras sueltas es de unas siglas («K.O.», «S.H.I.E.L.D.»), no un separador.
+_PUNTO_DE_SIGLAS = re.compile(r"(?<=\b[^\W\d_])\.(?=[^\W\d_](?![^\W_]))")
+
+
+def separar_nombre_de_descarga(nombre: str) -> str:
+    """`The.Vision_001` → `The Vision 001`: los puntos y guiones bajos separan palabras."""
+    sin_siglas = _PUNTO_DE_SIGLAS.sub("", nombre.replace("_", " "))
+    return sin_siglas.replace(".", " ")
+
+
 def palabras_de_nombre(nombre: str) -> set[str]:
-    """Las palabras de un nombre de descarga (BL-FILTRO1)."""
-    return set(re.findall(r"\w+", normalize_series_name(nombre)))
+    """Las palabras de un nombre de descarga, leído tal cual y separado (BL-FILTRO1).
+
+    `normalize_series_name` borra los puntos sin dejar espacio. La unión de las dos lecturas es un
+    superconjunto de la de siempre: nada que antes pasaba el filtro deja de pasarlo."""
+    return {
+        palabra
+        for lectura in (nombre, separar_nombre_de_descarga(nombre))
+        for palabra in re.findall(r"\w+", normalize_series_name(lectura))
+    }
 
 
 def _confidence(p: ParsedComicName) -> float:
