@@ -1,6 +1,6 @@
 # Especificación BL-PURGA1: la limpieza de comprobantes respeta su tope
 
-**Estado:** pendiente de aprobación del PO. Referencia: `main` en `c668d6d6`.
+**Estado:** aprobada por el PO el 2026-12-27. Referencia: `main` en `c668d6d6`.
 Nivel de benchmark: no aplica (defecto de una consulta propia, sin comportamiento nuevo).
 
 ## Historia
@@ -65,8 +65,8 @@ Se descarta una CTE `MATERIALIZED`: también respeta el tope, pero la sentencia 
 detectan escrituras por su comienzo (`^\s*(INSERT|UPDATE|DELETE)`) dejarían de ver estos borrados.
 
 Probado con la forma nueva sobre `vinculacion_operaciones`: 100 borradas en las 1.024 combinaciones; son las más
-antiguas; y con 10 candidatas
-retenidas por otra sesión borra 100 sin esperar.
+antiguas; y con 10 candidatas retenidas por otra
+sesión borra 100 sin esperar.
 
 El arreglo se hace en cada uno de los seis sitios, sin unificarlos en una función.
 
