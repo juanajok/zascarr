@@ -455,8 +455,10 @@ class VinculacionDeArchivos:
     async def _purgar(self) -> None:
         """Borra, de forma ACOTADA, informes con las dos condiciones (creados hace más de 24 h Y con el token ya
         caducado). Solo toca `vinculacion_operaciones`: nunca series, números ni archivos."""
+        # `= ANY(ARRAY(…))` y no `IN`: con `IN`, Postgres puede repetir la subconsulta
+        # y saltarse el LIMIT (BL-PURGA1).
         await self._db.execute(text(
-            "DELETE FROM vinculacion_operaciones WHERE operacion_id IN ("
+            "DELETE FROM vinculacion_operaciones WHERE operacion_id = ANY(ARRAY("
             " SELECT operacion_id FROM vinculacion_operaciones"
             " WHERE creada < now() - make_interval(hours => :h) AND token_hasta < now()"
-            " ORDER BY creada LIMIT :n FOR UPDATE SKIP LOCKED)"), {"h": RETENCION_HORAS, "n": LOTE_DE_PURGA})
+            " ORDER BY creada LIMIT :n FOR UPDATE SKIP LOCKED))"), {"h": RETENCION_HORAS, "n": LOTE_DE_PURGA})

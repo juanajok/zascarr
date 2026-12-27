@@ -497,11 +497,13 @@ class AltaDeSerie:
     async def _purgar(self) -> None:
         """Borra, de forma ACOTADA, comprobantes que cumplen las dos condiciones (creados hace más de 24 h Y con
         el token ya caducado). Solo toca `alta_operaciones`: nunca series. No espera a filas ajenas."""
+        # `= ANY(ARRAY(…))` y no `IN`: con `IN`, Postgres puede repetir la subconsulta
+        # y saltarse el LIMIT (BL-PURGA1).
         await self._db.execute(text(
-            "DELETE FROM alta_operaciones WHERE operacion_id IN ("
+            "DELETE FROM alta_operaciones WHERE operacion_id = ANY(ARRAY("
             " SELECT operacion_id FROM alta_operaciones"
             " WHERE creada < now() - make_interval(hours => :h) AND token_hasta < now()"
-            " ORDER BY creada LIMIT :n FOR UPDATE SKIP LOCKED)"), {"h": RETENCION_HORAS, "n": LOTE_DE_PURGA})
+            " ORDER BY creada LIMIT :n FOR UPDATE SKIP LOCKED))"), {"h": RETENCION_HORAS, "n": LOTE_DE_PURGA})
 
     def _procedencia(self, alta: AltaFirmada) -> dict:
         inicio = self._ahora if self._ahora is not None else datetime.now(UTC).timestamp()
