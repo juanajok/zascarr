@@ -19,6 +19,7 @@ from zascarr.config import get_settings
 from zascarr.database import get_db
 from zascarr.main import app
 from zascarr.models import ComicTradition, LegalAcknowledgment, Series, Wishlist, WishlistStatus
+from zascarr.services.candidatos import serializar_candidato
 from zascarr.services.orchestrator import Orchestrator, crear_token_candidato
 from zascarr.services.prowlarr import SearchResult
 
@@ -99,6 +100,21 @@ def make_wishlist_item(series=None, status=WishlistStatus.WANTED) -> Wishlist:
 
 
 class TestIndex:
+
+    def test_muestra_el_candidato_guardado_con_enviar_este(self):
+        series = Series(id=uuid4(), title="Absolute Batman", tradition=ComicTradition.AMERICAN)
+        item = make_wishlist_item(series)
+        item.series = series
+        item.issue = None
+        item.candidates = [serializar_candidato(SearchResult(
+            "Absolute Batman 17 [HenryKabuto CRG].cbz", "forum:crg",
+            "ed2k://|file|Absolute%20Batman%2017.cbz|1|H|/", 1, 0, "comics"))]
+        with use_fake_session(FakeSession(exec_queue=[FakeExecResult([item]), _accepted()])) as client:
+            r = client.get("/ui/wishlist")
+
+        assert "Absolute Batman 17 [HenryKabuto CRG].cbz" in r.text
+        assert "Enviar este" in r.text
+        assert f'/ui/wishlist/{item.id}/enviar-candidato' in r.text
 
     def test_pagina_lista_items(self):
         series = Series(id=uuid4(), title="Sandman", tradition=ComicTradition.AMERICAN)

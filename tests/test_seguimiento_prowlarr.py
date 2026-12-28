@@ -113,6 +113,7 @@ async def test_descarta_publish_date_anterior_a_la_frontera_o_sin_fecha():
             max_series=1, limite_deseos=10)
 
     assert [(h.serie_id, h.numero) for h in hallazgos] == [(serie.id, 13)]
+    assert hallazgos[0].candidate.title == "Batman 013.cbz"
     releases = [o.clave for o in db.added if o.clave.startswith("release:")]
     assert len(releases) == 1
 

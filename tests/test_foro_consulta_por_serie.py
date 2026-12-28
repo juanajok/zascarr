@@ -225,3 +225,15 @@ async def test_un_anual_no_expande_alias():
     assert _al_foro(orq) == ["Absolute Batman Annual"]
     assert [c.args[0] for c in orq._prowlarr.search.await_args_list] == [
         "Absolute Batman Annual"]
+
+
+# ── BL-CAND1: el hallazgo del foro se conserva ───────────────────────────────
+
+async def test_el_hallazgo_del_foro_queda_guardado_en_el_deseo():
+    orq = _orquestador(prowlarr=())
+    deseo = _deseo(17)
+
+    candidatos = await orq._search_and_rank(deseo)
+
+    assert [c.title for c in candidatos] == ["Absolute Batman 17.cbr"]
+    assert [c["title"] for c in deseo.candidates] == ["Absolute Batman 17.cbr"]

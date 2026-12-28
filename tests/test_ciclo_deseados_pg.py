@@ -522,3 +522,15 @@ async def test_una_busqueda_a_mano_no_expande_alias(mundo):
     await mundo.ciclo()
 
     assert mundo.buscadas == ["X-Men 12"]
+
+
+# ── BL-CAND1: un candidato guardado evita la segunda búsqueda ─────────────────
+
+async def test_un_deseo_con_candidato_guardado_no_se_vuelve_a_buscar(mundo):
+    from zascarr.services.candidatos import serializar_candidato
+    serie = await mundo.serie("Batman")
+    await mundo.deseo(serie=serie, numero=12, candidates=[
+        serializar_candidato(resultado("Batman 012.cbz"))])
+    await mundo.ciclo()
+
+    assert mundo.buscadas == []

@@ -20,6 +20,7 @@ from zascarr.models import (
     WishlistStatus,
 )
 from zascarr.services.politica import Querer, pendientes_de_buscar, querer_de_serie
+from zascarr.services.prowlarr import SearchResult
 from zascarr.services.seguimiento import Hallazgo, crear_deseos, ejecutar_pasada
 
 
@@ -198,3 +199,16 @@ async def test_ac16_el_cupo_de_la_politica_no_cuenta_deseos_de_seguimiento():
         for statement in db.statements)
     assert sql.count("origen = 'politica'") == 2
     assert "seguimiento" not in sql
+
+
+async def test_crea_el_deseo_con_el_candidato_encontrado():
+    serie = _serie()
+    db = _Db(queue=[_Res([]), _Res([])], get_map={serie.id: serie})
+    candidato = SearchResult("Batman 012.cbz", "foro", "ed2k://|file|Batman%2012.cbz|1|H|/",
+                             1, 0, "comics")
+    hallazgo = Hallazgo(fuente="foro", clave="foro:12", serie_id=serie.id, numero=12,
+                        titulo=serie.title, candidate=candidato)
+
+    assert await crear_deseos(db, [hallazgo]) == [hallazgo]
+    deseo = db.added[0]
+    assert deseo.candidates[0]["title"] == "Batman 012.cbz"
