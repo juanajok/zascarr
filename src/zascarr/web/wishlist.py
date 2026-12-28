@@ -396,7 +396,8 @@ async def buscar_ahora(
                              orquestador.apartados.get(item.id, [])))
 
 
-def _panel_de_candidatos(item_id: UUID, item: Wishlist, resultado, apartados) -> dict:
+def _panel_de_candidatos(item_id: UUID, item: Wishlist, resultado: list | None,
+                         apartados: list) -> dict:
     """Contexto de la lista de «Buscar ahora», igual para una fila y para la tanda.
 
     No usa `_row()`: `item` viene de `db.get` SIN las relaciones precargadas y acceder a
