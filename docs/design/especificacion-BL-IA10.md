@@ -20,6 +20,7 @@ class ToolSpec(BaseModel):     # frozen
     name: str; version: int
     input_model: type[BaseModel]; output_model: type[BaseModel]   # entrada con extra="forbid"
     scopes: frozenset[str]; max_results: int = 20; timeout_s: float = 5.0
+    handler: async (db, entrada, avisos) -> dict   # la función; nunca sale del servidor
 
 class ToolContext(BaseModel):  # frozen; lo construye el servidor, nunca el cliente
     principal_id: str; channel: Literal["mcp", "ui"]; scopes: frozenset[str]
@@ -64,7 +65,7 @@ cliente, ≤ 100 caracteres; mal formado → `invalid_arguments`. `siguiente` es
 | `estado_sistema` (`system:read`) | — | `estado` (`healthy`, `degraded`, `unhealthy`, `desconocido`), `comprobaciones: {nombre: estado}`, `antiguedad_s` | lo último que dejó `GET /api/health` (§5, D1) |
 | recurso `taxonomia` (`library:read`) | `limit`, `cursor?` (editoriales) | `tradiciones[]`, `formatos[]` (valores de los enums), `editoriales[]: {id, nombre}`, `siguiente` | `models` |
 
-`detalle_serie` de un id inexistente → `not_found`. `q` que queda vacía al normalizar → `invalid_arguments` (hoy el
+`numeros_registrados` son los números de la serie con algún archivo disponible. `detalle_serie` de un id inexistente → `not_found`. `q` que queda vacía al normalizar → `invalid_arguments` (hoy el
 servicio devolvería toda la biblioteca). `buscar_series` incluye los tomos únicos. Una candidata con forma ilegible en
 `metadata` se omite, sin fallar.
 
