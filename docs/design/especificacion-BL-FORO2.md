@@ -1,7 +1,7 @@
 # Especificación — BL-FORO2: automatizar los hallazgos inequívocos del foro
 
 > **Estado:** aprobada por el encargo directo del PO de avanzar con el lote 4 (2026-12-29);
-> implementación en curso.
+> implementada en la rama `feat/bl-foro2`, pendiente de revisión, fusión y despliegue.
 > **Alcance:** lote 4 del [plan de búsquedas](auditoria-busquedas-2026-12-28.md), H-01. No incluye
 > RSS/ventana (lote 6), «ahora y salga» (lote 5), el envío automático de los candidatos que solo
 > adjuntó el seguimiento, ni cambios de identidad.
@@ -55,7 +55,20 @@ no pasa la identidad no está en `candidates`: sigue en «Otros resultados» y e
   `BL-QUIERO2` y no envío de apartados.
 - `test_lo_de_prowlarr_se_sigue_enviando` se mantiene.
 
-## 3. Cierre
+## 3. Implementación y verificación
+
+- Rama `feat/bl-foro2`, apilada sobre `feat/bl-cand1`: `13f6359a` especificación, `c99a28e8`
+  pruebas en rojo, `beebfcd9` implementación.
+- `_hallados_por_serie` desaparece; `_process_item` aplica a los candidatos del foro la misma
+  `es_seguro` que a los de Prowlarr. Los apartados y dudosos siguen fuera de `candidates`.
+- Verificación: **678** pruebas unitarias dirigidas, **36** de ciclo con Postgres y **8** de
+  alias con Postgres, en verde. El caso `Absolute Batman #17` se envía solo; un
+  `Absolute Batman Especial 17.cbz` sigue en «Necesita que elijas».
+- **No desplegado.** La Pi sigue en `main@246d83b5`; no se ha comprobado el envío automático real
+  ni la UI en navegador. Los candidatos que adjunta el seguimiento siguen esperando el clic: su
+  automatización y el RSS quedan fuera de este lote.
+
+## 4. Cierre
 
 Sin migración ni dependencias nuevas. La Pi no se despliega; tras desplegar se comprobará en
 Deseados que el #17 del foro se envía solo, que un resultado dudoso no y que no hay una segunda
