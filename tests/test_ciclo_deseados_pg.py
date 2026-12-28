@@ -17,6 +17,7 @@ from sqlalchemy.pool import NullPool
 from tests._pg import bd_efimera_sync, migrar_a_head, url_asyncpg
 from zascarr.config import get_settings
 from zascarr.models import (
+    AliasImportado,
     ComicTradition,
     EstadoAlias,
     File,
@@ -25,6 +26,7 @@ from zascarr.models import (
     IssueFormat,
     LegalAcknowledgment,
     LocalAlias,
+    OrigenAlias,
     Series,
     SeriesKind,
     Wishlist,
@@ -462,3 +464,59 @@ async def test_orden_de_los_motivos(mundo, resultados, motivo):
     mundo.resultados = [resultado(r.split("|")[0], ed2k="|" in r) for r in resultados]
     await mundo.ciclo()
     assert (await mundo.ver(deseo)).last_error == getattr(o, motivo)
+
+
+# ── BL-ALIAS1: la consulta incorpora los alias activos ───────────────────────
+
+async def test_el_alias_local_activo_se_consulta_en_prowlarr(mundo):
+    from zascarr.core.matcher import normalize_title
+    serie = await mundo.serie("X-Men")
+    await mundo.guardar(LocalAlias(
+        id=uuid4(), series_id=serie.id, pattern_norm=normalize_title("La Patrulla-X"),
+        estado=EstadoAlias.ACTIVO))
+    await mundo.deseo(serie=serie, numero=12)
+    mundo.resultados = [resultado("La Patrulla-X 012.cbz")]
+    await mundo.ciclo()
+
+    assert mundo.buscadas == ["X-Men 12", "la patrulla x"]
+
+
+async def test_el_alias_importado_activo_se_consulta(mundo):
+    from zascarr.core.matcher import normalize_title
+    serie = await mundo.serie("X-Men")
+    await mundo.guardar(AliasImportado(
+        id=uuid4(), alias_id=uuid4(), version=1,
+        patron_norm=normalize_title("The Uncanny X-Men"), series_id=serie.id,
+        origen=OrigenAlias.IMPORTADO, estado=EstadoAlias.ACTIVO))
+    await mundo.deseo(serie=serie, numero=12)
+    mundo.resultados = [resultado("The Uncanny X-Men 012.cbz")]
+    await mundo.ciclo()
+
+    assert mundo.buscadas == ["X-Men 12", "the uncanny x men"]
+
+
+async def test_el_alias_importado_propuesto_no_se_consulta(mundo):
+    from zascarr.core.matcher import normalize_title
+    serie = await mundo.serie("X-Men")
+    await mundo.guardar(AliasImportado(
+        id=uuid4(), alias_id=uuid4(), version=1,
+        patron_norm=normalize_title("The Uncanny X-Men"), series_id=serie.id,
+        origen=OrigenAlias.IMPORTADO, estado=EstadoAlias.PROPUESTO))
+    await mundo.deseo(serie=serie, numero=12)
+    mundo.resultados = [resultado("X-Men 012.cbz")]
+    await mundo.ciclo()
+
+    assert mundo.buscadas == ["X-Men 12"]
+
+
+async def test_una_busqueda_a_mano_no_expande_alias(mundo):
+    from zascarr.core.matcher import normalize_title
+    serie = await mundo.serie("X-Men")
+    await mundo.guardar(LocalAlias(
+        id=uuid4(), series_id=serie.id, pattern_norm=normalize_title("La Patrulla-X"),
+        estado=EstadoAlias.ACTIVO))
+    await mundo.deseo(serie=serie, search_query="X-Men 12")
+    mundo.resultados = [resultado("X-Men 012.cbz")]
+    await mundo.ciclo()
+
+    assert mundo.buscadas == ["X-Men 12"]
