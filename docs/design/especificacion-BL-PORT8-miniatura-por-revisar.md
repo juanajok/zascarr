@@ -264,8 +264,8 @@ marcar ausencia; recargar la página lo reintenta.
 1. `tests/test_portada_numero.py`
    - `test_puede_tener_previa_rar_zip_y_lector`: ZIP, ZIP-tebeo, ZIP no-tebeo, RAR guardado, RAR
      desconocido, PDF/EPUB, `.cb7`, lector encendido y apagado; no debe leer ni hacer `stat`.
-   - `test_ruta_previa_de_archivo_genera_y_cachea`: ZIP real y RAR simulado; segunda llamada sin
-     extracción.
+   - `test_ruta_previa_de_archivo_genera_y_cachea`: ZIP real; segunda llamada sin extracción.
+   - `test_ruta_previa_de_archivo_genera_un_rar`: RAR simulado con el lector encendido.
    - `test_ruta_previa_de_archivo_invalida_por_huella`: mismo `file_id`, archivo cambiado.
    - `test_ruta_previa_de_archivo_lector_apagado_sin_marca`.
    - `test_ruta_previa_de_archivo_sin_herramienta_sin_marca`.
@@ -282,8 +282,9 @@ marcar ausencia; recargar la página lo reintenta.
    - `tests/test_portada_rar.py::TestSinEfectosColaterales::test_pendientes_no_importa_el_lector`
      deja de exigir que «Por revisar» no mencione el lector: ahora exige que no lo importe ni
      extraiga directamente, y que delegue en `ruta_previa_de_archivo` (AC-27 revisado por BL-PORT8).
-3. `tests/test_web_portada_numero.py` o un `tests/test_web_portada_pendiente.py` nuevo
-   - 200/304/404, cabeceras, `ETag` de la caché y cuerpo JPEG.
+3. `tests/test_pendientes.py::TestPortada`
+   - 200/304/404, cabeceras, `ETag` de la caché, cuerpo JPEG y caso RAR desde el endpoint
+     (`test_un_cbr_rar_se_sirve_desde_la_cache`).
 4. Pruebas existentes que deben seguir pasando (salvo las dos expectativas que BL-PORT8 cambia a
    propósito, ya citadas):
    - `tests/test_portada_numero.py` (BL-INF4).
