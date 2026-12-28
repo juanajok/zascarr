@@ -3,6 +3,7 @@
 > **Nivel 2** (búsqueda, fuentes, ciclo y modelo de datos).
 > **Fecha:** 2026-12-28. **ZascArr auditado:** `main` en `246d83b5` (versión 1.15.1; la Pi estaba en ese mismo SHA).
 > **Estado:** auditoría con propuestas; no aprueba ni implementa nada. **No hay código nuevo.**
+> **Revisión del PO:** 2026-12-28; orden y decisiones en §7 y §8.
 > Extiende, sin repetirlo, el [benchmark «Lo quiero»](benchmark-recorrido-lo-quiero-2026-12-23.md)
 > y las fichas de [seguimiento](benchmark-seguimiento-series-2026-11-17.md),
 > [Prowlarr](benchmark-busqueda-deseados-prowlarr-2026-11-11.md) y
@@ -412,14 +413,13 @@ política.
   Si la serie estaba completándose, seguirá buscando los antiguos aunque el coleccionista elija solo
   los nuevos. El texto no lo advierte.
 - **«Te faltan»** sigue siendo una lista de etiquetas sin acción; pedir un número concreto exige
-  pasar por «Lo quiero» o por «Añadir a deseados → Un número». Está en el lote 2 del benchmark.
+  pasar por «Lo quiero» o por «Añadir a deseados → Un número». Está en el lote 2 del benchmark «Lo quiero».
 - **La ficha no tiene «Lo quiero»** como acción; el camino es Descubrir o Deseados. Puede que el
   coleccionista busque en Deseados una serie que aún no está en la biblioteca y no la encuentre
   (el buscador de Deseados solo mira series ya catalogadas; la página lo dice en el subtítulo, pero
   no en el campo).
 - **Packs:** un solo archivo que cubre 1–12 no cierra diez deseos; se queda en «Otros resultados»
-  o hay que elegirlo a mano, y los deseos de los números cubiertos siguen abiertos. Es el lote 6
-  del benchmark.
+  o hay que elegirlo a mano, y los deseos de los números cubiertos siguen abiertos. Es el lote 6 del benchmark «Lo quiero».
 
 ## 6. Hallazgos
 
@@ -626,8 +626,8 @@ el tope de política antes de medir.
 - **La ficha mantiene «Números que aún no han salido» deshabilitado** con un motivo obsoleto.
 - **«Solo los que salgan» no desactiva una política previa**; el texto no lo advierte.
 - **Deseados no distingue el origen seguimiento** ni avisa en la app; el único aviso es el webhook.
-- **Un pack de 1–12 no cierra los deseos de 1–12**; es el lote 6.
-- **«Te faltan» no es accionable** (lote 2); la ficha no tiene «Lo quiero».
+- **Un pack de 1–12 no cierra los deseos de 1–12**; es el lote 6 del benchmark «Lo quiero».
+- **«Te faltan» no es accionable** (lote 2 del benchmark «Lo quiero»); la ficha no tiene «Lo quiero».
 
 **Propuesta.** Pequeños arreglos de coherencia y texto; el listado de acciones de «Te faltan»,
 «Novedades» y «Deseados» puede ir en una historia propia. La colección debería vetar también las
@@ -639,74 +639,79 @@ cargas de seguimiento o el texto debe decir que solo veta «completar».
   alcance «todos los tomos / los tomos que salgan». `es_seguro` rechaza los tomos y el seguimiento
   también. Los coleccionistas de manga no pueden automatizar la serie por volúmenes.
 - **Anuales/especiales:** están modelados como series aparte (`SeriesKind.ANNUAL/SPECIAL`), pero el
-  seguimiento no los detecta y «Todos» no los incluye. En la Pi hay 23 anuales.
+  seguimiento no los detectaba y «Todos» no los incluye. El PO decidió admitir los anuales: el
+  lote 1 los acepta cuando la serie es `annual` y el lote 6 los sigue. En la Pi hay 23 anuales.
 - **Packs:** el producto puede ofrecer «poner el pack e importar lo que cubra»; hoy no. Sonarr
   (season packs) y Kapowarr (`choose_downloads`) los tratan como algo de primera clase.
 - **Volumen en el título:** «Batman Vol. 1» sigue descartando `Batman 012` antes de mirar el número
   (límite conocido de `BL-FORO1`/`BL-QUIERO1`). El volumen está en el modelo; la consulta y la
   relevancia no lo neutralizan.
 
-**Propuesta.** Convertir en historia lo que el PO quiera del conjunto; no mezclarlo con el arreglo
-de alias/RSS. Recomiendo, por orden: (1) tomos de manga y seguimiento de anuales; (2) packs; (3)
-volumen en el título. Cada una necesita especificación y pruebas propias.
+**Propuesta.** Con las decisiones del PO, los anuales entran en los lotes 1 y 6; el manga y los
+packs quedan fuera de las siete filas y necesitan historia propia, y el volumen en el título sigue
+siendo deuda. Recomiendo especificar el manga y los packs por separado; no mezclarlos con alias ni
+RSS. Cada uno necesita especificación y pruebas propias.
 
-## 7. Propuestas priorizadas
+## 7. Plan de implementación adoptado por el PO (2026-12-28)
 
-| Prioridad | Propuesta | Resuelve | Coste | ¿Migración? | Prueba que la acredita |
-|---|---|---|---|---|---|
-| **P0** | Alias activos en la consulta de Prowlarr, foro y blog; importar alias de Comic Vine como propuestas; compartir la respuesta por serie/ciclo | H-02 | M | No (tablas de alias ya existen) | Un `LocalAlias` activo cambia la consulta; `X-Men`/`La Patrulla-X` en vivo; alias propuesto no se usa hasta activarlo |
-| **P0** | Conservar el `SearchResult` hallado (seguimiento y «Los que haya ahora») y usarlo antes de volver a buscar | H-01, H-04 | M | Probablemente sí (campo o tabla de candidato) | Test con el foro: crear deseo con candidato y enviar sin segunda búsqueda |
-| **P0** | Decidir y, si se acepta, ampliar el envío automático al foro cuando el archivo es inequívoco; mínimo: botón «Enviar este» en el deseo | H-01 | S/M | No | Caso «Absolute Batman» #17; pruebas de rechazo de dudoso; medir falsos positivos antes |
-| **P1** | Alcance «Lo que haya ahora y lo que salga» sin total fiable; conserva la opción CV «Todos (N) y los que salgan» | H-03, H-07 | M | No | Prueba PG: serie sin total crea deseos de encontrados y activa seguimiento; UI con el nuevo texto |
-| **P1** | Sincronización de novedades (RSS por indexador de Prowlarr + foro + blog), ventana de solapamiento y entrega del release; cupos que no pierdan hallazgos | H-04, H-08 | L | Sí (última sincronización por fuente) | Mock de Prowlarr con dos indexadores; huella/last sync; release seguro enviado; no duplicado; ventana de 2 días |
-| **P1** | Una sola función de identidad y apartado (T01/tomos/3-en-1/subtítulos/volumen/obra única) usada por ciclo, vista y seguimiento | H-05 | M | No | Los nombres de §5.3; `Absolute Batman T01` rechazado en serie americana; `Buscar ahora` y ciclo dicen lo mismo |
-| **P2** | Presupuesto de peticiones y visibilidad: peticiones por fuente, próxima pasada, último resultado, cupo, «próximo intento» | H-08 | M/L | No | Medición en Pi; contadores; tests de configuración |
-| **P2** | Búsqueda de Prowlarr por volumen/serie como primera fase y después por número (Kapowarr); medir corte/páginas; conservar la búsqueda por número como respaldo | H-08, H-07 | L | No | Comparación de peticiones y aciertos en Pi con una serie larga; no cambiar resultados de envío |
-| **P2** | Coherencia de estados: Novedades con seguimiento y política efectiva; colección que veta seguimiento; retirar el «futuros» deshabilitado o convertirlo en acceso a «Números nuevos»; origen en Deseados | H-09 | S | No | Tests de UI y de `construir_semana`; texto de la ficha |
-| **P2** | Tomos de manga, anuales/especiales y packs: alcance y seguimiento propios | H-10 | L | Por ver | Especificación aparte; pruebas con series anuales y `One Piece v05` |
-| **Medir** | Cadencia: la propuesta de §9.4 (6 h/2 días, diario hasta 2 semanas, semanal); medir indexadores y foro antes de cambiar | H-08 | S (medición) | No | Informe con peticiones/hora, latencia y fracasos; no subir el tope antes |
+El PO revisó esta auditoría y fijó este orden. Sustituye a la propuesta anterior de §7, que
+permanece en el commit `aa11eeba`. La prioridad de la tabla no autoriza a paralelizar: se mantiene
+el WIP del proyecto.
 
-### 7.1. Orden recomendado
+| Lote | Historia | Prioridad | Hallazgos que resuelve | Prueba de aceptación |
+|---|---|---|---|---|
+| **1** | **Unificar la identificación y corregir falsos positivos** | **P0** | H-05 | Especificación [BL-IDENT1](especificacion-BL-IDENT1.md). `Absolute Batman T01` no se acepta en una serie americana; `Vision` (2016) no se envía como grapa; «Buscar ahora», seguimiento y ciclo dicen lo mismo |
+| **2** | **Buscar por alias activos e importar propuestas de Comic Vine** | **P0** | H-02 | Un alias aprobado cambia la consulta de Prowlarr y del foro; `X-Men` encuentra `La Patrulla-X`; una propuesta no se usa hasta aprobarla |
+| **3** | **Conservar los candidatos encontrados y permitir enviarlos con un clic** | **P0** | H-01, H-04 | `Absolute Batman #17` conserva el archivo del foro; no hay segunda búsqueda; se envía con un clic |
+| **4** | **Automatizar los resultados inequívocos del foro** | **P0** | H-01 | Tras el lote 1 y la medición de falsos positivos: `Absolute Batman #17` completa el recorrido automático; lo dudoso sigue en «Necesita que elijas» |
+| **5** | **«Lo que haya ahora y lo que salga»** | **P1** | H-03, H-07 | Una serie sin total fiable pide los encontrados y activa el seguimiento en el mismo gesto; no se inventa un total |
+| **6** | **Sincronización RSS por indexador, foro y blog** | **P1** | H-04, H-08 | Los 24 indexadores seleccionados soportan RSS; se mide el coste antes de activarlo; el release encontrado se conserva y la ventana evita perder lo que pasó durante una caída |
+| **7** | **Cadencia inteligente y estados visibles** | **P2** | H-08, H-09 | 6 h, diaria y semanal según antigüedad; próximo intento, cupo y última pasada visibles; el veto de una colección alcanza al seguimiento |
 
-1. **Dejar de leer mal y de no encontrar por el nombre.** H-02 (alias en consulta + alias de CV)
-   primero: es barato comparado con RSS y afecta a cualquier serie traducida. En paralelo, H-05
-   (identidad única) para no descargar tomos/recopilatorios mientras se amplía la cobertura.
-2. **Conservar el candidato.** H-01/H-04 sin cambiar todavía la regla de envío: el deseo guarda
-   qué se encontró. Es la base para decidir después si se envía solo.
-3. **Decidir el automático del foro** con el caso #17 y una muestra de series reales; si se
-   aprueba, aplicar solo a lo inequívoco.
-4. **Alcance «ahora + salga»** para no depender de un total de Comic Vine.
-5. **RSS Sync** y cupos; esto es la inversión grande, y conviene hacerla después de tener medido el
-   coste actual. El RSS no sustituye al backlog: lo complementa.
-6. **Visibilidad y cadencia**; y después los modelos de manga/anuales/packs.
+### 7.1. Decisiones que quedan fuera de las siete filas
 
-## 8. Decisiones para el PO
+- **Paquetes.** El PO aprobó que un paquete pueda cubrir varios deseos con confirmación, pero esa
+  historia no aparece en las siete filas. Propongo asignarle un lote propio, después del 4 o dentro
+  del 5; «Visión (2016)» es su caso de aceptación. Hasta entonces, un pack sigue sin enviarse solo.
+- **Manga.** «Especificar el manga por separado» no cabe en el lote 1; el lote 1 solo deja de
+  confundir un tomo con una grapa. La unidad tomo y el alcance «todos los tomos / los que salgan»
+  necesitan su propia especificación.
+- **Anuales.** El PO decidió admitirlos. El lote 1 los admite cuando la serie es `annual`; el lote 6
+  los sigue. La prueba `test_un_anual_vale_para_la_serie_de_anuales` se conserva y se amplía al
+  seguimiento.
+- **Decisiones técnicas del lote 1.** Cómo se reconoce `Tnn` según tradición, qué grupo de «Otros
+  resultados» recibe cada rechazo y si un archivo sin número se llama «sin número» o
+  «recopilatorio» se cierran en [BL-IDENT1](especificacion-BL-IDENT1.md), con propuesta y opciones.
 
-1. **Envío automático del foro.** ¿Se mantiene el criterio de `BL-FORO1` D1 (siempre elegir a
-   mano), se conserva el candidato y se pide un clic, o se permite el envío de lo inequívoco?
-   *Recomendación:* conservar el candidato y medir una muestra; si los falsos positivos son bajos,
-   permitir el envío de lo que pase `es_seguro` con volumen/año verificables. El caso #17 es el
-   piloto.
-2. **Alias.** ¿Se importan los alias de Comic Vine como propuestas y se consultan los activos?
-   *Recomendación:* sí; consentimiento explícito por alias, consulta por alias activo, tope de
-   alias por ciclo. Sin esto, el público hispanohablante sigue buscando por el nombre inglés.
-3. **«Ahora + salga».** ¿Se añade ese alcance para series sin total fiable? *Recomendación:* sí;
-   es la forma de cumplir la petición sin inventar un total. ¿Se permite «Todos» en Tebeosfera/GCD
-   con un total aceptado por la persona? *Recomendación:* medir y dejar para una decisión aparte.
-4. **Seguimiento = RSS.** ¿Se implementa la sincronización de lanzamientos por indexador/foro/blog
-   y se deja el seguimiento por serie como respaldo? *Recomendación:* sí; Prowlarr no tiene feed
-   agregado, pero los 24 indexadores de la Pi soportan RSS por indexador. Hay que medir el coste
-   con 24 (una pasada por indexador cada X minutos).
-5. **Cadencia del backlog.** ¿Se adopta la propuesta 6 h/diario/semanal, con fecha visible, sin
-   abandonar en silencio? *Recomendación:* sí, tras medir; no subir el tope de 2/hora antes.
-6. **Manga y anuales.** ¿Es el tomo la unidad de una serie de manga, con su propio «todos / los que
-   salgan»? ¿Se sigue el anual de una serie anual? *Recomendación:* sí a lo de los anuales al
-   menos; el manga necesita especificación de producto aparte.
-7. **Packs.** ¿Un pack que cubre N números debe cerrar N deseos o N números con confirmación?
-   *Recomendación:* proponerlo con confirmación y explicación, como Kapowarr; no automático al
-   principio.
-8. **Colección vs seguimiento.** ¿«Veta la búsqueda automática» incluye el seguimiento? *Recomendación:*
-   sí; si no, cambiar el texto para que diga que solo afecta a «completar».
+Solo el lote 1 tiene especificación redactada en esta entrega; los demás se redactarán a su turno.
+
+## 8. Decisiones del PO (2026-12-28)
+
+| Decisión | Recomendación aceptada | Dónde se ejecuta |
+|---|---|---|
+| **Foro** | Automatizar después de corregir la identificación y medir los resultados | Lotes 1 y 4 |
+| **Alias** | Importarlos como propuestas y consultar los aprobados | Lote 2 |
+| **Ahora + salga** | Sí, incluso sin total conocido | Lote 5 |
+| **RSS** | Sí, midiendo previamente el coste | Lote 6 |
+| **Cadencia** | 6 horas, diaria y semanal según antigüedad | Lote 7 |
+| **Manga y anuales** | Admitir anuales y especificar el manga por separado | Lotes 1 y 6; especificación aparte |
+| **Paquetes** | Permitir que cubran varios deseos con confirmación | Decisión aceptada; falta asignar lote (ver §7.1) |
+| **Veto de búsqueda** | Aplicarlo también al seguimiento | Lote 7 |
+
+### 8.1. Pruebas de recorrido acordadas
+
+- **Absolute Batman #17:** prueba del recorrido automático completo. En el lote 1 se comprueba que
+  la identificación acepta el archivo del foro; en el lote 3, que el candidato se conserva y se
+  envía con un clic; en el lote 4, que el mismo caso se resuelve sin intervención. Los tres lotes
+  usan el mismo número y no se dan por buenos con mocks que no incluyan el foro.
+- **Visión (2016):** prueba del tratamiento de recopilatorios. Un archivo sin número que contiene
+  la obra entera no se convierte en la grapa #1 ni cierra los deseos 1–12; el lote 1 lo clasifica y
+  lo deja fuera del envío automático, y la historia de paquetes decidirá cómo ofrecerlo cubriendo
+  varios deseos con confirmación.
+
+El objetivo de producto que el PO mantiene es: **el coleccionista pulsa «Lo quiero» y puede
+olvidarse de gestionar las descargas**. Los límites de §9 siguen siendo lo que no
+se ha ejecutado en vivo.
 
 ## 9. NOT RUN / lo que falta por comprobar en vivo
 
