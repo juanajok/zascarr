@@ -1,6 +1,6 @@
 # Especificación BL-QUIERO2: ver lo que se apartó y elegirlo a mano
 
-**Estado:** pendiente de aprobación del PO. Referencia: `main` en `b1867462`.
+**Estado:** aprobada por el PO el 2026-12-28, con D1-A y D2-A. Referencia: `main` en `b1867462`.
 Nivel de benchmark: 2 (ciclo de búsqueda y descarga). Se apoya en la ficha de
 [«Lo quiero»](benchmark-recorrido-lo-quiero-2026-12-23.md) y la amplía en §2.
 
