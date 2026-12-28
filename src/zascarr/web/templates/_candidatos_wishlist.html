@@ -8,32 +8,24 @@
     <span class="muted">— elige uno o varios; se envían al cliente de descarga.</span></p>
   <ul class="candidatos-lista" aria-label="Resultados encontrados{% if item_titulo %} para {{ item_titulo }}{% endif %}">
     {% for fila in candidatos %}
-    <li class="candidato-fila" id="candidato-{{ item_id }}-{{ loop.index0 }}">
-      <span class="candidato-titulo">{{ fila.c.title }}</span>
-      <span class="candidato-detalle">
-        {{ fila.c.indexer }} · {{ fila.formato }} · {% if fila.c.size_bytes %}{{ fila.c.size_bytes | filesizeformat }}{% else %}tamaño desconocido{% endif %}
-        {% if fila.c.seeders %}· {{ fila.c.seeders }} seeders{% endif %}
-      </span>
-      {#- UXA-13a (#1130): confirmación VISIBLE antes de enviar: qué es, de dónde viene y qué pasará. Un paso en la
-          propia página (no un diálogo del navegador) y el envío solo ocurre con «Sí, descargar». -#}
-      <details class="candidato-confirmar">
-        <summary class="btn-descargar-candidato" aria-label="Descargar {{ fila.c.title }}">Descargar este…</summary>
-        <div class="candidato-aviso" role="group" aria-label="Confirmar la descarga">
-          <p><strong>Vas a enviar</strong> «{{ fila.c.title }}»
-            {% if fila.c.indexer %}(origen: {{ fila.c.indexer }}){% endif %} a <strong>{{ fila.cliente }}</strong>.</p>
-          <p class="caption">Empezará a descargarse y, cuando termine, ZascArr lo importará a tu biblioteca. Esto no se deshace desde aquí.</p>
-          <form hx-post="/ui/wishlist/{{ item_id }}/enviar-candidato"
-                hx-target="closest li" hx-swap="outerHTML">
-            <input type="hidden" name="token" value="{{ fila.token }}">
-            <input type="hidden" name="indice" value="{{ loop.index0 }}">
-            <button type="submit" class="btn btn-confirmar-candidato" hx-disable="this"
-                    aria-label="Sí, descargar {{ fila.c.title }}">Sí, descargar</button>
-          </form>
-        </div>
-      </details>
-    </li>
+    {% include "_candidato_fila.html" %}
     {% endfor %}
   </ul>
+  {% endif %}
+  {% if grupos %}
+  {#- BL-QUIERO2: lo que la búsqueda aparta, plegado y con su motivo; nunca se envía solo. -#}
+  <details class="candidatos-apartados">
+    <summary>Otros resultados ({{ total_apartados }})</summary>
+    {% for grupo in grupos %}
+    <p class="candidatos-grupo">{{ grupo.titulo }} ({{ grupo.total }})</p>
+    <ul class="candidatos-lista" aria-label="{{ grupo.titulo }}">
+      {% for fila in grupo.filas %}
+      {% include "_candidato_fila.html" %}
+      {% endfor %}
+    </ul>
+    {% if grupo.resto %}<p class="caption">y {{ grupo.resto }} más que no se enseñan.</p>{% endif %}
+    {% endfor %}
+  </details>
   {% endif %}
   <button type="button" class="btn-cancelar-busqueda"
           hx-post="/ui/wishlist/{{ item_id }}/cancelar-busqueda"
