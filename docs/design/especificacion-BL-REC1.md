@@ -57,7 +57,7 @@ Para cada archivo, y con su propio guardado:
 | **R4** | Si falla algo antes de guardar, no quedan ficha, número ni copia oculta. El original sigue en descargas y el deseo, abierto |
 | **R5** | Si no se sabe si el guardado llegó a hacerse, se trata como fallo: ni se coloca ni se borra nada. El siguiente ciclo sale de dudas al leer la ficha |
 | **R6** | Tras un corte con la ficha guardada, el siguiente ciclo completa esa ficha: ni otra ficha, ni otro número, ni otra descarga. Repetirlo no cambia nada |
-| **R7** | La biblioteca se comprueba al **empezar** el ciclo, no al acabar, con los mismos frenos de hoy. Así basta un ciclo aunque haya dos discos |
+| **R7** | La biblioteca se comprueba al **empezar** el ciclo, no al acabar, con los mismos frenos de hoy. Así basta un ciclo aunque haya dos discos. Si la carpeta está vacía, el freno actúa aunque llegue una descarga, y las ausencias se marcan en el ciclo siguiente |
 | **R8** | Si el nombre elegido se ocupa en el último momento, primero se cambia en la ficha y luego se coloca el archivo |
 | **R9** | Si no se puede colocar, la ficha se marca como no disponible, para que el deseo no se cierre. El siguiente ciclo la completa |
 | **R10** | Si no se puede borrar el original, queda **una** copia en la biblioteca y un aviso. Los ciclos siguientes no crean más |

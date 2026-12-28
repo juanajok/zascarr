@@ -227,6 +227,7 @@ class TestCicloReal:
         async with fabrica() as s:
             s.add(_fila(ausente))
             await s.commit()
+        _cbz(montaje.library_path / "otro.cbz")
         _cbz(montaje.downloads_path / "nuevo.cbz")
 
         await _manual(fabrica)
@@ -236,6 +237,20 @@ class TestCicloReal:
             fila = (await s.execute(select(File).where(File.file_path == str(ausente)))).scalar_one()
         assert run.disappeared_count == 1 and fila.is_missing is True
         assert run.imported_count + run.unsorted_count >= 1
+
+    async def test_con_la_biblioteca_vacia_no_da_bajas_aunque_llegue_algo(self, fabrica, montaje):
+        """BL-REC1 (R7): se comprueba al empezar. Una carpeta vacía puede ser un disco sin montar, y
+        lo que se importe en ese mismo ciclo no puede disimularlo."""
+        ausente = montaje.library_path / "ausente.cbz"
+        async with fabrica() as s:
+            s.add(_fila(ausente))
+            await s.commit()
+        _cbz(montaje.downloads_path / "nuevo.cbz")
+
+        ciclos = [await servicio.ejecutar_automatico(fabrica) for _ in range(2)]
+
+        assert [c.comprobacion.resultado.value for c in ciclos] == ["raiz_vacia", "comprobada"]
+        assert [c.disappeared for c in ciclos] == [[], ["ausente.cbz"]]
 
     async def test_automatico_guarda_disparador_automatico(self, fabrica, montaje):
         informe = await servicio.ejecutar_automatico(fabrica)
