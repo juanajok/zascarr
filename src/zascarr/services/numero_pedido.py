@@ -61,9 +61,12 @@ def cliente_de_la_carpeta(ruta: Path, ajustes) -> DownloadBackend | None:
     """R19: el único cliente en cuya carpeta está el archivo, o `None`.
 
     Compara las carpetas reales (dispositivo e inodo), no sus nombres: dos montajes del mismo
-    directorio son el mismo, y entonces no se sabe de quién es."""
-    def identidad(carpeta: str | Path) -> tuple[int, int]:
-        datos = os.stat(carpeta)
+    directorio son el mismo, y entonces no se sabe de quién es. Tampoco si una no se puede leer."""
+    def identidad(carpeta: str | Path) -> tuple[int, int] | None:
+        try:
+            datos = os.stat(carpeta)
+        except FileNotFoundError:       # el cliente no se usa: su carpeta no contiene nada
+            return None
         return datos.st_dev, datos.st_ino
 
     clientes = []
@@ -72,8 +75,7 @@ def cliente_de_la_carpeta(ruta: Path, ajustes) -> DownloadBackend | None:
         for cliente, raiz in (
                 (DownloadBackend.TRANSMISSION, carpeta_transmission_local(ajustes)),
                 (DownloadBackend.AMULE, ajustes.amule_incoming_dir)):
-            # Una carpeta que no existe (el cliente no se usa) no contiene nada.
-            if raiz and os.path.exists(raiz) and identidad(raiz) in contienen:
+            if raiz and identidad(raiz) in contienen - {None}:
                 clientes.append(cliente)
     except OSError:
         return None

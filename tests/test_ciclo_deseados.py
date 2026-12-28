@@ -2,6 +2,8 @@
 """BL-CICLO1: reglas puras del ciclo de Deseados (R3 y R4). Especificación: `docs/design/especificacion-BL-CICLO1.md`."""
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 SEGUROS = ["Batman 012 (2012) (Digital).cbz", "Batman 012 - El origen.cbz"]
@@ -76,3 +78,16 @@ def test_causa_y_accion_de_los_motivos_nuevos():
     otro = causa_de_motivo(o.MOTIVO_OTRO_NOMBRE)
     assert o.MOTIVO_OTRO_NOMBRE == "Se encontraron resultados, pero con otro nombre de serie"
     assert otro == causa_de_motivo(o.MOTIVO_NUMERO_DISTINTO)
+
+
+@pytest.mark.parametrize(("titulo", "alias", "nombre", "vale"), [
+    ("Zorvak", (), "Zorvak 011.cbz", True),
+    ("Zorvak", ("zorvak annual",), "Zorvak Annual 011.cbz", False),      # lo dice el archivo
+    ("Zorvak Annual", ("zorvak",), "Zorvak 011.cbz", False),             # lo dice la serie
+])
+def test_un_anual_se_descarga_pero_no_crea_el_numero(titulo, alias, nombre, vale):
+    """BL-INT9 (R3): `es_seguro` los admite; para crear el número hace falta más."""
+    from zascarr.core.identidad_descarga import ObjetivoDeDeseo, acredita_el_numero, es_seguro
+    objetivo = ObjetivoDeDeseo(titulo=titulo, alias=frozenset(alias), numero=11)
+    assert es_seguro(nombre, objetivo)
+    assert acredita_el_numero(Path("/descargas") / nombre, objetivo, 2011, None) is vale

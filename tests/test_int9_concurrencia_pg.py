@@ -162,10 +162,10 @@ async def en_la_biblioteca(t: Taller, nombre: str, *, ausente: bool = False) -> 
     return fid, st
 
 
-def firmar(sid: UUID, fid: UUID, st) -> str:
+def firmar(sid: UUID, fid: UUID, st, numero: str = "11") -> str:
     return crear_token_vinculacion(VinculacionFirmada(
         clave="grupo", series_id=str(sid), operacion=str(uuid4()),
-        archivos=(ArchivoFirmado(str(fid), "11", "single_issue", st.st_size, st.st_mtime_ns),)),
+        archivos=(ArchivoFirmado(str(fid), numero, "single_issue", st.st_size, st.st_mtime_ns),)),
         SECRETO)
 
 
@@ -249,7 +249,8 @@ async def test_asistente_e_importador_no_se_interbloquean(t, monkeypatch):
     assert await t.estado_de(wid) == "imported"
 
 
-async def test_el_asistente_no_espera_sin_limite_por_el_numero(t, monkeypatch):
+@pytest.mark.parametrize("escrito", ["11", "011"])
+async def test_el_asistente_no_espera_sin_limite_por_el_numero(t, monkeypatch, escrito):
     from zascarr.services import vinculacion
 
     monkeypatch.setattr(vinculacion, "ESPERA_POR_EL_NUMERO_S", 0.5)
@@ -259,6 +260,6 @@ async def test_el_asistente_no_espera_sin_limite_por_el_numero(t, monkeypatch):
     async with ocupando(t, cerrojo, s=str(sid), n="11"):
         antes = time.monotonic()
         with pytest.raises(ConflictoDeBloqueoError):
-            await asyncio.wait_for(vincular(t, firmar(sid, fid, st)), 8)
+            await asyncio.wait_for(vincular(t, firmar(sid, fid, st, escrito)), 8)
         assert time.monotonic() - antes < 5
     assert await t.numeros(sid) == []

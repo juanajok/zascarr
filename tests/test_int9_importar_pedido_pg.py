@@ -68,6 +68,8 @@ async def test_titulo_parecido_no_crea_numero(t):
     cbz(t.transmission / "Zorvak el Navegant 011.cbz")
     await t.ciclo()
     await t.sigue_como_hoy(sid, wid)
+    (candidata,) = (await t.unico()).metadata["candidates"]       # la serie se reconoció, por parecido
+    assert candidata["series_id"] == str(sid) and candidata["score"] < 1
 
 
 async def test_un_omnibus_11_no_vale_por_la_grapa_11(t):
@@ -87,7 +89,7 @@ async def test_un_omnibus_11_no_vale_por_la_grapa_11(t):
 async def test_un_numero_desmesurado_no_rompe_el_ciclo(t):
     """No cabe en `Wishlist.numero`: ni se busca un deseo con él."""
     sid = await t.serie()
-    cbz(t.transmission / "Zorvak 99999999999.cbz")
+    cbz(t.transmission / "Zorvak #99999999999.cbz")
     await t.ciclo()
     await t.sigue_como_hoy(sid, None, "99999999999")
 
@@ -187,6 +189,24 @@ async def test_carpetas_que_coinciden_o_se_contienen_no_acreditan(t, caso, clien
     await t.sigue_como_hoy(sid, wid)
 
 
+async def test_una_carpeta_que_no_se_puede_leer_no_acredita_a_nadie(t, monkeypatch):
+    """Podría ser la misma: sin leerla no se sabe."""
+    import os
+    original = os.stat
+
+    def stat(ruta, *a, **k):
+        if str(ruta) == str(t.amule):
+            raise PermissionError(13, "inventado")
+        return original(ruta, *a, **k)
+
+    sid = await t.serie()
+    wid = await t.deseo(sid)
+    cbz(t.transmission / "Zorvak #11.cbz")
+    monkeypatch.setattr(os, "stat", stat)
+    await t.ciclo()
+    await t.sigue_como_hoy(sid, wid)
+
+
 async def test_fuera_de_la_carpeta_interior_acredita_la_exterior(t):
     t.ajustes.amule_incoming_dir = str(t.transmission / "amule")
     sid = await t.serie()
@@ -233,10 +253,12 @@ async def test_nombre_dudoso_no_crea_numero(t, nombre):
     await t.sigue_como_hoy(sid, wid)
 
 
-@pytest.mark.parametrize(("titulo", "nombre", "numero"), [
-    ("Zorvak Annual", "Zorvak Annual 003.cbz", 3), ("Zorvak", "Zorvak Annual 011.cbz", 11)])
-async def test_anual_no_crea_numero_aunque_la_serie_sea_de_anuales(t, titulo, nombre, numero):
-    sid = await t.serie(titulo, numeros=(1, 2))
+@pytest.mark.parametrize(("titulo", "alias", "nombre", "numero"), [
+    ("Zorvak Annual", None, "Zorvak Annual 003.cbz", 3), ("Zorvak", None, "Zorvak Annual 011.cbz", 11),
+    # Con un alias, el nombre no basta para saberlo: cuentan también el título y lo que diga el archivo.
+    ("Zorvak Annual", "mirdal", "Mirdal 011.cbz", 11), ("Zorvak", "zorvak annual", "Zorvak Annual 011.cbz", 11)])
+async def test_anual_no_crea_numero_aunque_la_serie_sea_de_anuales(t, titulo, alias, nombre, numero):
+    sid = await t.serie(titulo, numeros=(1, 2), alias=alias)
     wid = await t.deseo(sid, numero)
     cbz(t.transmission / nombre)
     await t.ciclo()
@@ -395,6 +417,20 @@ async def test_numero_creado_con_otro_formato_va_a_por_revisar(t, monkeypatch):
     assert await t.estado_de(wid) == "downloading"
 
 
+async def test_si_al_crear_ya_seria_de_otra_serie_va_a_por_revisar(t, monkeypatch):
+    """Otra edición con ese número aparece mientras se movía: no se cuela en ella."""
+    sid = await t.serie()
+    wid = await t.deseo(sid)
+
+    async def otra_edicion():
+        await t.serie(anio=2018, numeros=range(1, 21))
+
+    al_mover(monkeypatch, otra_edicion)
+    cbz(t.transmission / "Zorvak #11.cbz")
+    await t.ciclo()
+    await t.sigue_como_hoy(sid, wid)
+
+
 async def test_dos_archivos_para_el_mismo_deseo_crean_un_solo_numero(t):
     sid = await t.serie()
     wid = await t.deseo(sid)
@@ -437,7 +473,7 @@ async def test_homonima_con_ese_numero_no_se_queda_lo_pedido(t, ediciones):
     assert await t.estado_de(wid) == "downloading"
 
 
-@pytest.mark.parametrize("caso", ["sin-deseo", "deseo-de-la-que-lo-tiene", "otro-cliente"])
+@pytest.mark.parametrize("caso", ["sin-deseo", "deseo-de-la-que-lo-tiene", "otro-cliente", "otra-carpeta"])
 async def test_homonima_sin_deseo_en_la_otra_sigue_como_hoy(t, caso):
     sin_el_11 = await t.serie(anio=2011)
     con_el_11 = await t.serie(anio=2018, numeros=range(1, 21))
@@ -445,7 +481,9 @@ async def test_homonima_sin_deseo_en_la_otra_sigue_como_hoy(t, caso):
         await t.deseo(con_el_11)
     elif caso == "otro-cliente":
         await t.deseo(sin_el_11, cliente="amule")
-    cbz(t.transmission / "Zorvak #11.cbz")
+    elif caso == "otra-carpeta":
+        await t.deseo(sin_el_11)
+    cbz((t.general if caso == "otra-carpeta" else t.transmission) / "Zorvak #11.cbz")
     await t.ciclo()
     assert (await t.unico()).en == ("Zorvak", 2018, "11")
 
