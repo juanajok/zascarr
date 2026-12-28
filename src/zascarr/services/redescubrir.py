@@ -189,16 +189,17 @@ def leer_respuesta(texto: str, refs: dict[str, Candidato],
     return propuestas[:MAXIMO_PROPUESTAS]
 
 
-def permiso_vigente(settings: Any) -> bool:
+def permiso_vigente(settings: Any, clave: str = "ia_redescubrir_permiso") -> bool:
     """¿Hay permiso, y es para el proveedor configurado ahora?"""
     if not ia_ajustes.ia_configurada(settings):
         return False
     direccion = ia_ajustes.direccion_de(getattr(settings, "ia_base_url", "") or "")
     return ia_ajustes.marca_valida(
-        settings, getattr(settings, "ia_redescubrir_permiso", "") or "", direccion)
+        settings, getattr(settings, clave, "") or "", direccion)
 
 
-async def activar(db: AsyncSession, *, contrasena: str, marca: str, settings: Any) -> str | None:
+async def activar(db: AsyncSession, *, contrasena: str, marca: str, settings: Any,
+                  clave: str = "ia_redescubrir_permiso") -> str | None:
     """Guarda el permiso. Devuelve el texto del rechazo, o `None` si queda activado."""
     if not ia_ajustes.ia_configurada(settings):
         return NO_DISPONIBLE
@@ -216,12 +217,17 @@ async def activar(db: AsyncSession, *, contrasena: str, marca: str, settings: An
             return MENSAJE_COLA_LLENA
         if reauth.resultado is not Reauth.OK:
             return MENSAJE_ACTUAL_INCORRECTA
-    await RuntimeSettingsService(db).save({"ia_redescubrir_permiso": marca.strip()})
+    # Claves literales: la prueba estática de seguridad exige ver qué se guarda.
+    ajustes = RuntimeSettingsService(db)
+    if clave == "ia_itinerario_permiso":
+        await ajustes.save({"ia_itinerario_permiso": marca.strip()})
+    else:
+        await ajustes.save({"ia_redescubrir_permiso": marca.strip()})
     return None
 
 
-async def desactivar(db: AsyncSession) -> None:
-    await RuntimeSettingsService(db).borrar_secreto("ia_redescubrir_permiso")
+async def desactivar(db: AsyncSession, clave: str = "ia_redescubrir_permiso") -> None:
+    await RuntimeSettingsService(db).borrar_secreto(clave)
 
 
 def _leidos_o_no():

@@ -31,6 +31,10 @@ async def test_obras_lagunas_y_lista(entorno):
         await s.flush()
         s.add(StoryArcIssue(story_arc_id=saga, issue_id=i10, reading_order=1))
         s.add(StoryArcIssue(story_arc_id=saga, issue_id=falta, reading_order=2))
+        guia = uuid4()
+        s.add(StoryArc(id=guia, title="De una guía", metadata_={"origen": "continuity_guide"}))
+        await s.flush()
+        s.add(StoryArcIssue(story_arc_id=guia, issue_id=i2, reading_order=1))
         await s.commit()
     async with entorno.banco.fabrica() as s:
         assert {(o.tipo, o.titulo) for o in await itinerarios.obras(s)} == {("serie", "Batman"), ("saga", "Búhos")}

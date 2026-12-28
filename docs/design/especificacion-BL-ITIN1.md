@@ -31,10 +31,18 @@ correos y valores de la instalación, pero **no** reconoce nombres, direcciones 
 personales que se escriban. Mitigación: ≤ 120 caracteres, aviso junto al campo, envío solo al pulsar, y no se
 guarda ni se registra. Si el saneado lo vacía, no hay llamada.
 
+Además: solo entran series y sagas con algún número disponible, y **nunca** las sagas de Comic Book Reading
+Orders ni de Continuity Guide (`LEGAL.md`: no se usan en IA). El interés se limita a 120 caracteres en el
+servidor, va dentro del JSON de datos y, si el saneado lo vacía, se dice: «Escribe qué te apetece leer, sin
+rutas, direcciones ni barras.» El permiso se vuelve a comprobar justo antes de enviar.
+
 ## 4. Respuesta
 
 `{"titulo":"…","pasos":[{"ref":"s1","motivo":"…"}]}`, estricta. Referencia no enviada o repetida: fuera.
 Sin pasos válidos: error. Título ≤ 120, motivo ≤ 200, texto plano.
+
+El título y el motivo se sanean. El título solo se enseña: el nombre por defecto de la lista es «Itinerario de
+lectura», para no guardar lo que la persona escribió.
 
 ## 5. Guardar como lista
 
