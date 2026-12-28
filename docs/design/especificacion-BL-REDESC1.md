@@ -15,7 +15,7 @@ no busca ni descarga.
 ## 2. Permiso
 
 - La pantalla solo existe con «Investigar con IA» configurada; si no, redirige a `/ui/biblioteca` y no hay
-  enlace a ella.
+  enlace a ella. Con ella, el enlace va en la cabecera de Biblioteca, en los dos modos y aunque no haya actividad.
 - Permiso propio, apagado: `ia_redescubrir_permiso` (ajuste en BD) guarda la marca del aviso del origen del
   proveedor (`ia_ajustes.marca_aviso`). Vale solo mientras coincida: **cambiar de proveedor lo anula**.
 - Activarlo exige la contraseña actual, si hay. Desactivarlo, no.

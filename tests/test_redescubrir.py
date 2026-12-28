@@ -12,6 +12,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.test_web_library import FakeExecResult, FakeSession, make_series, override_get_db
 from zascarr.database import get_db
 from zascarr.main import app
 from zascarr.services import ia_ajustes, ia_coste, ia_proveedor, redescubrir
@@ -336,3 +337,18 @@ def test_el_motivo_sale_escapado(web, monkeypatch):
         (redescubrir.Propuesta(uuid4(), "Mortadelo", "<img src=x onerror=1>"),))))
     html = web(_permitido()).post("/ui/redescubrir/proponer").text
     assert "<img src=x" not in html and "&lt;img src=x" in html and "/ui/series/" in html
+
+
+@pytest.mark.parametrize("activada", [True, False])
+def test_la_biblioteca_enlaza_la_pantalla_aunque_no_haya_actividad(monkeypatch, activada):
+    """El enlace solo salía en «Escaparate» y con sugerencias: en una instalación sin ellas no se llegaba."""
+    from zascarr.web import library
+    monkeypatch.setattr(library, "get_settings", lambda: _s(ia_enabled=activada), raising=False)
+    sesion = FakeSession([FakeExecResult([]), FakeExecResult(1),
+                          FakeExecResult([make_series("Sin actividad")])])
+    app.dependency_overrides[get_db] = override_get_db(sesion)
+    try:
+        html = TestClient(app).get("/ui/biblioteca").text
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+    assert ('href="/ui/redescubrir"' in html) is activada
