@@ -314,7 +314,7 @@ class TestTrasIntercambiosHtmx:
         assert not controles_sin_nombre(dom)
         assert [n for _, _, n in _leer(pagina).nombres()] == [
             "Tema", "Buscar por título", "Tradición", "Puntuación", "Naturaleza", "Formato",
-            "Editorial",
+            "Editorial", "Género",
             "Lectura", "Personaje", "Saga",
             "Idioma", "Edición", "Desde el año", "Hasta el año", "Autor",
             "Solo favoritas", "Etiquetas", "Estado de la serie", "Orden"]
