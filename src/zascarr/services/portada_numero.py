@@ -1,7 +1,9 @@
 """BL-INF4 (#590): miniatura de la portada de un número, cacheada por archivo.
 
-La usan la vista previa al pasar el ratón por los chips de la ficha (esta historia) y, más
-adelante, el selector de portada (BL-INF6) y las tarjetas de Biblioteca (BL-INF7).
+La usan la vista previa al pasar el ratón por los chips de la ficha (esta historia), la ficha
+del número, el selector de portada (BL-INF6), las tarjetas de Biblioteca (BL-INF7) y, desde
+BL-PORT8, la miniatura de un archivo sin número en «Por revisar». La clave de caché siempre es
+el archivo.
 
 - **Sin red**: la portada sale del propio archivo del número (ZIP por contenido, RAR con `unar`
   a través del turno único y los topes de #418).
@@ -31,12 +33,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.config import get_settings
 from zascarr.core.formato_contenedor import VERSION_PAGINAS
-from zascarr.models import File, Issue
-from zascarr.utils.cover import CACHE_VERSION, es_candidato_de_portada, extract_cover_thumbnail
+from zascarr.models import File, Firma, Issue
+from zascarr.utils.cover import (
+    CACHE_VERSION,
+    es_candidato_de_portada,
+    extract_cover_thumbnail,
+    puede_tener_portada,
+)
 from zascarr.utils.espacio import comprobar_espacio
 from zascarr.utils.lector_rar import ErrorRar
 from zascarr.utils.lector_rar import disponible as lector_rar_disponible
 from zascarr.utils.portada_rar import (
+    EXTENSIONES_RAR,
     MOTIVOS_DEL_ARCHIVO,
     es_rar_candidato,
     escribir_marca,
@@ -119,6 +127,27 @@ def _camino(carpeta: Path, file_id: UUID, ancho: int) -> Path:
     return carpeta / f"{file_id}{sufijo}.jpg"
 
 
+def puede_tener_previa(ruta: str | Path, formato_contenido: dict | None = None, *,
+                       lector_rar: bool = True) -> bool:
+    """¿Merece la pena pedir la miniatura cacheada de este archivo? **Sin E/S.**
+
+    Es el predicado de la tarjeta de «Por revisar» (BL-PORT8): a diferencia de
+    `puede_tener_portada`, que es el del extractor ZIP, aquí un `.cbr`/`.rar` RAR o desconocido
+    cuenta cuando el lector de RAR está encendido. No abre ni hace `stat`: decide con la
+    extensión y el `formato_contenido` ya guardado. Si no hay nada guardado, pide (el servicio
+    resolverá por firma); si lo guardado dice que no es RAR ni un ZIP-tebeo, no pide.
+    """
+    if puede_tener_portada(ruta, formato_contenido):
+        return True
+    if not lector_rar:
+        return False
+    ext = Path(str(ruta)).suffix.lower()
+    if not ext or ext not in EXTENSIONES_RAR:
+        return False
+    firma = (formato_contenido or {}).get("firma")
+    return not firma or firma in (Firma.RAR.value, Firma.ILEGIBLE.value)
+
+
 async def _archivos_del_numero(db: AsyncSession, serie_id: UUID,
                                issue_id: UUID) -> list[tuple[UUID, str, dict | None]]:
     filas = (await db.execute(
@@ -142,6 +171,8 @@ def _generar(archivos: list[tuple[UUID, str, dict | None]],
     """
     if estado is not None:
         estado["agotado"] = False
+        estado["no_concluyente"] = False
+        estado["rar"] = set()
     covers = Path(settings.covers_cache_path)
     marcas = covers / CACHE_VERSION
     limite = time.monotonic() + PRESUPUESTO_PREVIA_S
@@ -156,11 +187,17 @@ def _generar(archivos: list[tuple[UUID, str, dict | None]],
         if not es_rar and not es_candidato_de_portada(path, formato):
             continue
         if es_rar:
+            if estado is not None:
+                estado["rar"].add(file_id)
             if herramienta is False:
                 continue
             if herramienta is None:
                 herramienta = lector_rar_disponible()
-            if not herramienta or marca_vigente(marcas, file_id, path):
+            if not herramienta:
+                if estado is not None:
+                    estado["no_concluyente"] = True
+                continue
+            if marca_vigente(marcas, file_id, path):
                 continue
             try:
                 datos, _tipo = portada_de_rar(path, covers, ancho=ancho,
@@ -169,6 +206,12 @@ def _generar(archivos: list[tuple[UUID, str, dict | None]],
             except ErrorRar as exc:
                 if exc.motivo in MOTIVOS_DEL_ARCHIVO:
                     escribir_marca(marcas, file_id, path, exc.motivo)
+                elif estado is not None:
+                    estado["no_concluyente"] = True
+                continue
+            except Exception:      # error de entorno inesperado: se reintenta, sin marca
+                if estado is not None:
+                    estado["no_concluyente"] = True
                 continue
         resultado = extract_cover_thumbnail(path, formato, ancho=ancho,
                                             max_pixeles=max_pixeles)
@@ -177,20 +220,15 @@ def _generar(archivos: list[tuple[UUID, str, dict | None]],
     return None
 
 
-async def ruta_previa(db: AsyncSession, serie_id: UUID, issue_id: UUID, *,
-                      ancho: int = ANCHO_PREVIA, settings=None) -> Path | None:
-    """La portada del número (generándola si toca) o `None` si no hay.
+async def _ruta_previa_de_archivos(archivos: list[tuple[UUID, str, dict | None]], *,
+                                   ancho: int, settings,
+                                   solo_archivo: bool = False) -> Path | None:
+    """Núcleo compartido: caché por archivo, generación y marcas. Sin BD.
 
-    #603: presupuesto y concurrencia acotados (wait_for + semáforo global), consulta de archivos
-    corta y conexión liberada antes de esperar el lock, caché invalidada por huella y caché
-    negativa para no repetir extracciones sin portada.
+    `solo_archivo` es el camino de «Por revisar» (BL-PORT8): no añade huella negativa genérica
+    a un RAR y respeta los fallos no concluyentes; el de número conserva su política anterior.
     """
-    settings = settings or get_settings()
     carpeta = carpeta_de_previas(settings)
-    archivos = await _archivos_del_numero(db, serie_id, issue_id)
-    if callable(getattr(db, "rollback", None)):
-        with contextlib.suppress(Exception):
-            await db.rollback()
     if not archivos:
         return None
     for file_id, ruta, _formato in archivos:
@@ -226,16 +264,22 @@ async def ruta_previa(db: AsyncSession, serie_id: UUID, issue_id: UUID, *,
             # No se cachea en negativo para que un reintento posterior sí lo intente.
             logger.info("previa.presupuesto_generacion_agotado", ancho=ancho)
             return None
+        if generado is None and solo_archivo and estado_generacion.get("no_concluyente"):
+            logger.info("previa.fallo_no_concluyente", ancho=ancho)
+            return None
         if generado is None:
-            # Si el lector RAR está apagado, la ausencia es de CONFIGURACIÓN, no del archivo:
-            # no se cachea en negativo para que al encenderlo se vuelva a intentar.
-            rar_apagado = any(
-                es_rar_candidato(Path(ruta), formato)
-                for _fid, ruta, formato in archivos
-            ) and not getattr(settings, "lector_rar_enabled", True)
-            if not rar_apagado:
-                for file_id, ruta, _formato in archivos:
-                    _escribir_huella(_camino(carpeta, file_id, ancho), Path(ruta), negativa=True)
+            rar = estado_generacion.get("rar") or set()
+            # Con el lector apagado, cualquier ausencia de un número es de configuración: no se
+            # cachea en negativo (mismo criterio que antes de compartir el núcleo).
+            rar_apagado = bool(rar) and not getattr(settings, "lector_rar_enabled", True)
+            for file_id, ruta, _formato in archivos:
+                if rar_apagado:
+                    continue
+                # En «Por revisar», un RAR se rige por su marca (que conserva su caducidad) y no
+                # añade una huella negativa genérica que la haría permanente. Un ZIP sí la conserva.
+                if solo_archivo and file_id in rar:
+                    continue
+                _escribir_huella(_camino(carpeta, file_id, ancho), Path(ruta), negativa=True)
             return None
         datos, file_id = generado
         try:
@@ -256,3 +300,42 @@ async def ruta_previa(db: AsyncSession, serie_id: UUID, issue_id: UUID, *,
         for fid, ruta, _formato in archivos:
             _escribir_huella(_camino(carpeta, fid, ancho), Path(ruta))
         return destino
+
+
+async def ruta_previa(db: AsyncSession, serie_id: UUID, issue_id: UUID, *,
+                      ancho: int = ANCHO_PREVIA, settings=None) -> Path | None:
+    """La portada del número (generándola si toca) o `None` si no hay.
+
+    #603: presupuesto y concurrencia acotados (wait_for + semáforo global), consulta de archivos
+    corta y conexión liberada antes de esperar el lock, caché invalidada por huella y caché
+    negativa para no repetir extracciones sin portada (BL-PORT8 comparte el núcleo).
+    """
+    settings = settings or get_settings()
+    archivos = await _archivos_del_numero(db, serie_id, issue_id)
+    if callable(getattr(db, "rollback", None)):
+        with contextlib.suppress(Exception):
+            await db.rollback()
+    return await _ruta_previa_de_archivos(archivos, ancho=ancho, settings=settings)
+
+
+async def ruta_previa_de_archivo(db: AsyncSession, file_id: UUID, *,
+                                 ancho: int = ANCHO_PREVIA, settings=None) -> Path | None:
+    """La miniatura cacheada de un archivo suelto, sin exigir número ni serie.
+
+    La usa la tarjeta de «Por revisar» (BL-PORT8). Reutiliza la misma caché por `File.id` que
+    `ruta_previa`; devuelve `None` si la fila no existe o está marcada ausente.
+    """
+    settings = settings or get_settings()
+    file = await db.get(File, file_id)
+    if file is None or bool(getattr(file, "is_missing", False)):
+        return None
+    archivo = (
+        file.id,
+        str(file.file_path),
+        (file.metadata_ or {}).get("formato_contenido"),
+    )
+    if callable(getattr(db, "rollback", None)):
+        with contextlib.suppress(Exception):
+            await db.rollback()
+    return await _ruta_previa_de_archivos([archivo], ancho=ancho, settings=settings,
+                                          solo_archivo=True)

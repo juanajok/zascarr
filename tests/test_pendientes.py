@@ -21,11 +21,14 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
+import pytest
 from fastapi.testclient import TestClient
 
+from zascarr.config import get_settings
 from zascarr.database import get_db
 from zascarr.main import app
 from zascarr.models import ComicTradition, File, FileFormat, Series
+from zascarr.services import portada_numero
 from zascarr.web.pendientes import RECONTAR_MENU, RESPUESTA_INESPERADA, RESPUESTAS
 
 
@@ -388,6 +391,12 @@ class TestAsignar:
 
 class TestPortada:
 
+    @pytest.fixture(autouse=True)
+    def _covers_en_tmp(self, tmp_path, monkeypatch):
+        ajustes = get_settings().model_copy(update={"covers_cache_path": tmp_path / "covers",
+                                                    "lector_rar_enabled": True})
+        monkeypatch.setattr(portada_numero, "get_settings", lambda: ajustes)
+
     def test_extraida_correctamente(self, tmp_path):
         path = tmp_path / "comic.cbz"
         with zipfile.ZipFile(path, "w") as zf:
@@ -406,9 +415,26 @@ class TestPortada:
         assert r.status_code == 200
         assert r.headers["content-type"] == "image/jpeg"
 
-    def test_regresion_240_sin_escribir_cache_y_etag_del_origen(self, tmp_path):
-        """AC-03 (FR-17): «Por revisar» sigue a 240, sin escribir en `covers/` y con el
-        ETag del `mtime` del fichero ORIGEN (no el de una caché)."""
+    def test_un_cbr_rar_se_sirve_desde_la_cache(self, tmp_path, monkeypatch):
+        path = tmp_path / "comic.cbr"
+        path.write_bytes(b"Rar!\x1a\x07\x00")
+        file = File(id=uuid4(), file_path=str(path), file_name="comic.cbr",
+                    file_format=FileFormat.CBR,
+                    metadata_={"formato_contenido": {"firma": "rar"}})
+        monkeypatch.setattr(portada_numero, "lector_rar_disponible", lambda: True)
+        monkeypatch.setattr(portada_numero, "portada_de_rar",
+                            lambda *_a, **_k: (b"\xff\xd8\xff\xd9", "image/jpeg"))
+
+        with use_fake_session(FakeSession(get_map={(File, file.id): file})) as client:
+            r = client.get(f"/ui/pendientes/{file.id}/portada")
+
+        assert r.status_code == 200
+        assert r.headers["content-type"] == "image/jpeg"
+        cache = tmp_path / "covers" / "v3" / "numero" / f"{file.id}.jpg"
+        assert cache.is_file()
+
+    def test_la_miniatura_240_se_cachea_y_el_etag_es_de_la_cache(self, tmp_path):
+        """BL-PORT8: «Por revisar» reutiliza la caché de 240 px de BL-INF4 y su ETag."""
         import io
 
         from PIL import Image
@@ -421,15 +447,18 @@ class TestPortada:
 
         file = File(id=uuid4(), file_path=str(path),
                     file_name="comic.cbz", file_format=FileFormat.CBZ)
-        antes = set(tmp_path.iterdir())
         with use_fake_session(FakeSession(get_map={(File, file.id): file})) as client:
             r = client.get(f"/ui/pendientes/{file.id}/portada")
+            assert r.status_code == 200
+            r304 = client.get(f"/ui/pendientes/{file.id}/portada",
+                              headers={"If-None-Match": r.headers["etag"]})
 
-        assert r.status_code == 200
         with Image.open(io.BytesIO(r.content)) as img:
             assert img.width <= 240
-        assert r.headers["etag"] == f'"{path.stat().st_mtime}"'
-        assert set(tmp_path.iterdir()) == antes, "«Por revisar» no escribe caché en disco"
+        cache = tmp_path / "covers" / "v3" / "numero" / f"{file.id}.jpg"
+        assert cache.is_file()
+        assert r.headers["etag"] == f'"{cache.stat().st_mtime_ns}"'
+        assert r304.status_code == 304
 
     def test_archivo_sin_miniatura_da_404(self, tmp_path):
         path = tmp_path / "roto.cbz"
@@ -439,11 +468,13 @@ class TestPortada:
         with use_fake_session(FakeSession(get_map={(File, file.id): file})) as client:
             r = client.get(f"/ui/pendientes/{file.id}/portada")
         assert r.status_code == 404
+        assert r.headers["Cache-Control"] == "no-store"
 
     def test_archivo_inexistente_da_404(self):
         with use_fake_session(FakeSession()) as client:
             r = client.get(f"/ui/pendientes/{uuid4()}/portada")
         assert r.status_code == 404
+        assert r.headers["Cache-Control"] == "no-store"
 
 
 class TestPreviaAsignacion:
