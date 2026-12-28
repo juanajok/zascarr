@@ -6,6 +6,8 @@
 <p class="subtitle">Mejores copias para números que ya tienes. ZascArr propone; tú decides.</p>
 {% if aviso %}{{ ui.aviso("ok", aviso) }}{% endif %}
 {% if error %}{{ ui.aviso("amber", error) }}{% endif %}
+{% if aviso_escaneo %}{{ ui.aviso("info", aviso_escaneo) }}{% endif %}
+{% if aviso_descarga %}{{ ui.aviso("info", aviso_descarga) }}{% endif %}
 <form method="post" action="/ui/mejoras/escanear" class="mejoras-escanear">
   <button type="submit" class="btn ghost">Buscar mejoras ahora</button>
 </form>
