@@ -72,7 +72,7 @@ en la base ni en la biblioteca.
 ### Requirement: La comparación no decide por la persona
 
 La acción de comparar SHALL enseñar la portada del número de la fuente y, solo si la medición previa
-acredita el umbral, una pista de parecido. La lista SHALL conservar su orden fijo y SHALL mantener
+acredita el umbral, una pista de coincidencia. La lista SHALL conservar su orden fijo y SHALL mantener
 todas las candidatas sin preseleccionar ni ocultar ninguna; la pista no SHALL modificar las acciones
 de alta ni de vinculación.
 
@@ -97,12 +97,12 @@ de alta ni de vinculación.
 - **THEN** se muestra la coincidencia
 - **AND** la candidata no se preselecciona ni se reordena
 
-#### Scenario: BL-PORT9-C12 Sin parecido suficiente
+#### Scenario: BL-PORT9-C12 Sin coincidencia suficiente
 
 - **GIVEN** dos portadas que no alcanzan el umbral acreditado
 - **WHEN** la persona compara esa candidata
-- **THEN** se muestra que la portada no se parece lo bastante, con la advertencia de que puede ser
-  otra portada de la misma edición
+- **THEN** no se muestra ninguna insignia y no se afirma que la portada no se parezca
+- **AND** se siguen enseñando las dos portadas
 - **AND** la candidata sigue disponible y en su sitio
 
 ### Requirement: Sin cambios en la decisión automática

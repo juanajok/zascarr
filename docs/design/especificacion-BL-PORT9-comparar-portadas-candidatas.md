@@ -1,7 +1,8 @@
 # Especificación — BL-PORT9: comparar la portada del número con las candidatas de las fuentes
 
-**Estado:** v1.1 (2026-12-28), aprobada por el PO. Implementada la comparación visual; medida con
-éxito (§6) sobre la Pi. La insignia automática sigue pendiente de decisión e implementación.
+**Estado:** v1.2 (2026-12-29), aprobada por el PO. Comparación visual implementada y medida sobre
+la Pi; la insignia automática está implementada **solo para la coincidencia positiva** con el umbral
+acreditado de 11/64. No se afirma falta de parecido.
 **Base contrastada:** `origin/main` = `5c9c4c49` (2026-12-28, incluye BL-PORT8).
 **Semilla:** conversación del PO del 2026-12-28; [BL-ALTA1](especificacion-BL-ALTA1.md);
 [BL-PORT8](especificacion-BL-PORT8-miniatura-por-revisar.md).
@@ -177,9 +178,9 @@ POST /ui/pendientes/carpetas/asistente/comparar-portada
 - Si las dos se pueden leer, se calcula una huella perceptual de 64 bits (dHash en gris, 9×8, sin
   ampliar) con Pillow y se compara por distancia de Hamming. No se añade un modelo ni una
   dependencia.
-- **Propuesta inicial**: `coincide` si la distancia es ≤ 6/64. Es un valor de partida; el valor final
-  lo fija la medición de §6 y se escribe en esta especificación antes de implementar la insignia.
-  La ausencia de insignia **no** descarta la candidata.
+- **Umbral acreditado**: `coincide` si la distancia es ≤ 11/64. Lo fija la medición de §6; el
+  máximo sin falsos positivos de la muestra era 15/64, pero 11/64 acierta lo mismo y deja más
+  margen. La ausencia de insignia **no** descarta la candidata ni afirma que no se parezca.
 - Solo se afirma coincidencia si la medición previa acredita el umbral. Si la medición no se
   acredita, no se implementa la insignia; la entrega sigue enseñando las dos portadas para que la
   persona compare.
@@ -195,7 +196,7 @@ POST /ui/pendientes/carpetas/asistente/comparar-portada
 | Portada local ausente | `Este archivo no tiene una portada que comparar.` |
 | Fuente sin número | `Esta fuente no tiene el nº {n}.` |
 | Fuente con número sin portada | `Esta fuente no tiene la portada del nº {n}.` |
-| Sin coincidencia suficiente (solo si hay insignia) | `La portada no se parece lo bastante a la del nº {n}. Puede ser otra portada de la misma edición; esta candidata sigue disponible.` |
+| Sin coincidencia o sin datos (insignia solo positiva) | No se muestra insignia; se siguen enseñando las dos portadas. No se afirma que no se parezcan. |
 | Coincidencia (solo si hay insignia) | `La portada coincide con la del nº {n}.` |
 | Fuente apagada o sin configurar | El texto de estado de fuente de hoy; no se consulta |
 | Fuente ocupada o en espera | El texto de cortesía de hoy, con la espera si la hay |
@@ -268,7 +269,7 @@ lectura:
 39 pares correctos y 1.482 incorrectos. 31 correctos con distancia ≤ 11 y ninguno incorrecto ≤ 15;
 el umbral conservador propuesto es **11/64**, con 0 falsos positivos. Ocho correctos quedan lejos
 (26–43) y se solapan con los incorrectos. Detalle en
-[la medición](medicion-BL-PORT9-2026-12-28.md). La insignia no está activada.
+[la medición](medicion-BL-PORT9-2026-12-28.md). La insignia positiva está implementada.
 
 Esta medición no se ejecuta sobre la biblioteca real sin permiso y sin decir antes qué se va a leer.
 Es una lectura de portadas y metadatos, sin escritura.
@@ -283,8 +284,8 @@ Es una lectura de portadas y metadatos, sin escritura.
 | AC-02 | La acción `Comparar con la portada del nº {n}` aparece solo con un número utilizable y una fuente que pueda dar la portada del número; no aparece con paquete, especial, sin número, fuente sin soporte ni fuente apagada. |
 | AC-03 | La acción consulta al cliente de la fuente de la candidata, con el número leído del archivo, y no acepta URL, fuente ni id externo del formulario; respeta apagado, claves, cortesía y errores. |
 | AC-04 | La portada del número se descarga y se sirve por la caché y el proxy existentes, con la lista blanca de host; Fandom puede servir su CDN; no hay hotlinking. |
-| AC-05 | El resultado distingue los estados de disponibilidad (fuente sin número, fuente sin portada, archivo sin portada, error, cortesía) y, cuando la insignia está habilitada, coincidencia o falta de parecido; nunca presenta un error como «no se parece». |
-| AC-06 | La insignia de coincidencia solo existe si la medición de §6 acredita el umbral; si no, solo se enseñan las dos portadas. El umbral final queda escrito en la especificación. |
+| AC-05 | El resultado distingue los estados de disponibilidad (fuente sin número, fuente sin portada, archivo sin portada, error, cortesía), muestra la coincidencia cuando la insignia la acredita y nunca presenta un error ni la ausencia de insignia como «no se parece». |
+| AC-06 | La insignia de coincidencia usa el umbral acreditado de 11/64; si no se alcanza o no se pueden leer las dos imágenes, no se muestra ninguna pista de falta de parecido. |
 | AC-07 | La comparación no cambia el orden fijo, la selección, las acciones de alta/vinculación ni la lista de candidatas; ninguna candidata se preselecciona ni se oculta. |
 | AC-08 | No se toca `SeriesMatcher`, el enriquecedor, la búsqueda de candidatas ni el resultado de BL-ALTA1; no hay migración, dependencia ni JavaScript nuevos; no se escribe en la base ni en la biblioteca. |
 | AC-09 | Los tokens de candidata de otro archivo, contexto o caducados se rechazan sin consultar fuentes; un archivo que ya no está pendiente tampoco se consulta. |
@@ -309,7 +310,7 @@ nuevo.
    - Token de otro archivo/contexto/caducado y archivo no pendiente → rechazo sin red.
 2. Imagen:
    - Misma imagen a distinta escala/calidad → coincidencia con el umbral de prueba.
-   - Imagen distinta → no coincidencia.
+   - Imagen distinta → sin insignia; no se afirma falta de parecido.
    - Imagen corrupta o ausente → estado sin imagen.
    - No se amplía ni se toca la biblioteca.
 3. Web:
@@ -332,12 +333,11 @@ nuevo.
 - **D1. A petición por candidata, no en bloque.** Propuesta: una acción por candidata, solo cuando
   la persona la pulsa. Alternativa: comparar todas al pintar la búsqueda; sumaría una consulta por
   candidata y fuente, con la cortesía y la espera que eso implica. *Recomendación:* a petición.
-- **D2. Qué se muestra como resultado.** Propuesta: la portada del número de la fuente y los tres
-  estados de parecido (coincide, no se parece, sin datos), con la advertencia de que una portada
-  variante puede no parecerse. Alternativa: mostrar solo la coincidencia positiva; es más prudente,
-  pero no distingue «no se ha medido» de «no se parece». *Recomendación:* los tres estados, sin
-  descartar ni reordenar. *Nota tras la medición:* la muestra no acredita la rama negativa con la
-  misma fiabilidad que la positiva; se revisa con el PO antes de implementar la insignia.
+- **D2. Qué se muestra como resultado. Decisión del PO (2026-12-29): solo la coincidencia
+  positiva.** La medición no acreditó la rama negativa: 8/39 portadas correctas quedaban lejos y
+  se solapaban con las incorrectas. La insignia solo dice «coincide» cuando la distancia es ≤ 11/64;
+  en el resto no se muestra nada y no se afirma «no se parece». Las dos portadas siguen visibles y
+  ninguna candidata se descarta ni se reordena.
 - **D3. Antes de la insignia, medir.** Propuesta: la insignia automática queda supeditada a la
   medición de §6; si no acredita el umbral, se quedan las dos portadas. Alternativa: implementar la
   insignia con un umbral inicial sin medir. *Recomendación:* medir.
@@ -366,24 +366,24 @@ nuevo.
   11/64, pero 8 correctas lejanas. La muestra es solo de Comic Vine. Ver
   [la medición](medicion-BL-PORT9-2026-12-28.md).
 - La fuente puede devolver una portada de baja resolución o una edición distinta de la que el
-  archivista considera; el estado «no se parece» no es prueba de un vínculo incorrecto.
+  archivista considera; la ausencia de insignia no es prueba de un vínculo incorrecto.
 
 ---
 
-## 11. Estado de implementación (2026-12-28)
+## 11. Estado de implementación (2026-12-29)
 
 - Implementado: portada local en los resultados de un archivo; consulta de la portada del número
   por candidata (Comic Vine y Fandom); CDN de Fandom en la lista blanca de descubrimiento; el
-  fragmento de comparación con las dos portadas y los mensajes de ausencia, fuente apagada,
-  cortesía y error. No hay veredicto automático.
+  fragmento de comparación con las dos portadas, los mensajes de ausencia, fuente apagada,
+  cortesía y error, y la **insignia positiva** (`coincide`) con umbral 11/64. No hay insignia
+  negativa ni texto de «no se parece».
 - Medido: 2026-12-28 en la Pi; ver [la medición](medicion-BL-PORT9-2026-12-28.md). Umbral
-  conservador propuesto 11/64; 0 falsos positivos en 1.482 pares incorrectos. Muestra solo de
-  Comic Vine.
-- Pendiente: decisión del PO sobre la insignia (solo la positiva o también la negativa) y, si se
-  aprueba, su implementación. No hay insignia activada.
-- Pruebas dirigidas: `tests/test_portada_fuente.py`, `tests/test_alta_desde_archivo_pg.py`
-  (`TestPortadaDelArchivoYCandidatas`), `tests/test_web_discovery.py` (CDN Fandom) y
-  `tests/test_medir_portadas_candidatas.py`; más las suites de BL-ALTA1, portadas y pendientes.
+  conservador 11/64; 0 falsos positivos en 1.482 pares incorrectos. Muestra solo de Comic Vine.
+- Pendiente: revisión y fusión; no hay PR abierta.
+- Pruebas dirigidas: `tests/test_portada_comparacion.py`, `tests/test_portada_fuente.py`,
+  `tests/test_alta_desde_archivo_pg.py` (`TestPortadaDelArchivoYCandidatas`),
+  `tests/test_web_discovery.py` (CDN Fandom) y `tests/test_medir_portadas_candidatas.py`; más las
+  suites de BL-ALTA1, portadas y pendientes.
 
 ## 12. Referencias
 

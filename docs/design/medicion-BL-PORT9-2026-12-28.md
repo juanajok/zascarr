@@ -51,7 +51,7 @@ contenedor `zascarr-orquestador`. La medición se hizo con el acceso que dio el 
   fiabilidad a las portadas correctas variantes de las que apuntan a otro número/serie:
   las 8 correctas lejanas se solapan con las incorrectas. Un «no se parece» sería una pista, no una
   prueba, y la especificación ya prohíbe descartar o reordenar por él.
-- No se ha activado ninguna insignia. La decisión de implementar solo la positiva, o también la
-  negativa, queda para el PO a la vista de esta medición. La muestra no demuestra el
-  comportamiento en toda la biblioteca.
+- Decisión del PO (2026-12-29): se implementa **solo la coincidencia positiva** con 11/64 y no se
+  muestra ninguna afirmación de falta de parecido. La muestra no demuestra el comportamiento en
+  toda la biblioteca.
 - La salida no contiene nombres, rutas, títulos, URLs ni identificadores.
