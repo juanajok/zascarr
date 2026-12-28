@@ -82,7 +82,7 @@ def acredita_el_numero(ruta: Path, objetivo: ObjetivoDeDeseo, comienzo: int | No
 
 
 def _contradice(ci: ComicInfo, objetivo: ObjetivoDeDeseo, comienzo: int | None) -> bool:
-    """R6: `ComicInfo.xml` dice de forma expresa algo distinto de lo pedido. Lo que calla no cuenta."""
+    """R6: `ComicInfo.xml` dice expresamente algo distinto de lo pedido. Lo que calla no cuenta."""
     if ci.series and normalize_title(ci.series) not in {
             normalize_title(objetivo.titulo), *objetivo.alias}:
         return True

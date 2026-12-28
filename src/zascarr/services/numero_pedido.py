@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import asyncio
 import os
-import re
 import time
 from collections.abc import Collection
 from dataclasses import dataclass, replace
@@ -24,13 +23,13 @@ from zascarr.core.matcher import MatchResult, MatchStatus
 from zascarr.models import Series, Wishlist, WishlistStatus
 from zascarr.services.cerrojo_de_numero import PAUSA_S, tomar_cerrojo_de_numero
 from zascarr.services.compartidos import carpeta_transmission_local
+from zascarr.services.numeros_fuente import numero_entero
 from zascarr.services.orchestrator import DownloadBackend, Orchestrator
 from zascarr.services.series import lista_fiable, numeros_poseidos
 from zascarr.utils.naming import ParsedComicName
 
 #: Cuánto intenta el importador bloquear la serie, el deseo y el número antes de dejarlo.
 ESPERA_MAXIMA_S = 5.0
-_ENTERO = re.compile(r"[0-9]{1,7}")
 
 
 @dataclass(frozen=True)
@@ -54,9 +53,8 @@ def _deseos(series: Collection[UUID], numero: int, cliente: DownloadBackend) -> 
 
 def numero_leido(tr: TriageResult, parsed: ParsedComicName | None) -> int | None:
     """El número con el que ha buscado el lector, si es un entero."""
-    texto = tr.comic_info.number if tr.strong_candidate else parsed and parsed.issue_number
-    texto = (texto or "").strip()
-    return int(texto) if _ENTERO.fullmatch(texto) else None
+    return numero_entero(
+        tr.comic_info.number if tr.strong_candidate else parsed and parsed.issue_number)
 
 
 def cliente_de_la_carpeta(ruta: Path, ajustes) -> DownloadBackend | None:

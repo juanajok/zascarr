@@ -65,6 +65,12 @@ def contar(total: int | None, poseidos: Collection[int], *, metadata: Any = None
                   con_lista=lista is not None)
 
 
+def numero_entero(texto: str | None) -> int | None:
+    """El número si es un entero como los de la lista («007» es 7); con letra o decimal, `None`."""
+    texto = (texto or "").strip()
+    return int(texto) if _ENTERO.fullmatch(texto) else None
+
+
 def _separar(valores: Iterable[object]) -> tuple[list[int], list[str]]:
     enteros: set[int] = set()
     otros: list[str] = []

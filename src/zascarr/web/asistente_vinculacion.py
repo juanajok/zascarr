@@ -57,6 +57,7 @@ from zascarr.services.ficha_numero import FORMATOS_LEGIBLES
 from zascarr.services.tokens_revision import (
     MAX_CLAVE_GRUPO,
     MAX_TOKEN_VINCULACION,
+    NUMERO_FUERA_DE_LA_FUENTE,
     TTL_SEGUNDOS,
     contexto_de_alcance,
     crear_referencia_de_resultado,
@@ -144,6 +145,7 @@ POR_QUE_QUEDA_FUERA: dict[str, str] = {
     "titulo_distinto": "Su título no es el de la serie.",
     "anio_discrepa": "Su año no cuadra con la serie.",
     "calificador_de_carpeta": "La carpeta dice algo que la serie no recoge.",
+    NUMERO_FUERA_DE_LA_FUENTE: "Su número no figura en la lista de Comic Vine.",
 }
 OTRO_VOLUMEN = "Dice otro volumen."
 

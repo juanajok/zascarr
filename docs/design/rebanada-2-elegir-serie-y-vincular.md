@@ -448,6 +448,8 @@ Implementado tal como fija el contrato: `POST /api/revision/vinculacion` `{token
 
 **Qué cifras hay, y no se mezclan.** `56.021` es lo que decía esta ficha (y el cruce del tablero): era una cifra errónea. `56.029` es lo que el código calculaba y aplicaba en el endpoint desde #103. `73.229` es el resultado de recalcularlo con lo que cada campo admite de verdad. Dos cifras intermedias tampoco son el resultado: `58.697` (solo la clave de controles, la medición aislada de #138) y `72.029` (clave y números de controles, pero `mtime_ns` todavía de 63 bits).
 
+**Desde BL-INT9 (2026-12-28), 76.965:** hay un código de señal más, `numero_fuera_de_la_fuente`, y la cota los cuenta todos (9). Las cifras y los «8 códigos» de abajo son los de entonces.
+
 **Qué es `MAX_TOKEN_VINCULACION`.** Una **cota calculada para la representación admitida, deliberadamente holgada** respecto al recorrido actual de la vista previa. No es «el mayor token que la vista previa emite»: reúne a la vez cosas que hoy ningún recorrido junta.
 
 **Hipótesis comprobadas**, campo a campo, contra el código:

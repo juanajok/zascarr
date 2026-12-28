@@ -40,6 +40,7 @@ from zascarr.services.tokens_revision import (
     MAX_NUMERO,
     MAX_TAMANO_STAT,
     MAX_TOKEN_VINCULACION,
+    NUMERO_FUERA_DE_LA_FUENTE,
     ArchivoFirmado,
     VinculacionFirmada,
     crear_token_vinculacion,
@@ -58,6 +59,8 @@ GRANDE = 2**63 - 1                                  # lo que se suponía para `t
 FORMATO = max((f.value for f in IssueFormat), key=len)
 #: El límite que tenía el código antes de esta corrección (el que calculó #103) y la cifra que decía la documentación.
 LIMITE_ANTERIOR = 56029
+#: Los códigos de señal que había al calcular las cifras históricas (el noveno llegó con BL-INT9).
+CODIGOS_DE_ENTONCES = tuple(c for c in CODIGOS_DE_SENAL if c != NUMERO_FUERA_DE_LA_FUENTE)
 CIFRA_DOCUMENTAL_ERRONEA = 56021
 CLASES = [
     pytest.param("a", id="ascii"),
@@ -108,8 +111,8 @@ def token(clave: str, numeros, *, tamano=MAX_TAMANO_STAT, mtime=MAX_MTIME_NS_STA
 
 
 def token_de_63_bits(clave: str, numeros, **kw) -> str:
-    """Lo que calculaba #103 para `tamano` y `mtime_ns`: enteros de 63 bits."""
-    return token(clave, numeros, tamano=GRANDE, mtime=GRANDE, **kw)
+    """Lo que calculaba #103 para `tamano` y `mtime_ns`: enteros de 63 bits, con los códigos de entonces."""
+    return token(clave, numeros, tamano=GRANDE, mtime=GRANDE, conflictos=CODIGOS_DE_ENTONCES, **kw)
 
 
 def maximo_de_campo(modelo, campo: str) -> int | None:
@@ -138,12 +141,12 @@ class TestCaracteresAdmitidos:
         """Si `_numero_valido` cambia (admite o rechaza otros caracteres), el cálculo del máximo se revisa."""
         assert tuple(CONTROLES_PESADOS) == CONTROLES_DE_SEIS_BYTES_EN_UN_NUMERO
 
-    def test_en_las_combinaciones_examinadas_un_archivo_lleva_como_mucho_tres_conflictos_pero_el_calculo_cuenta_ocho(self):
+    def test_en_las_combinaciones_examinadas_un_archivo_lleva_como_mucho_tres_conflictos_pero_el_calculo_cuenta_todos(self):
         """Dato para la lectura de la cota (no cambia el cálculo). `_Hallazgos.evaluar` se recorre con TODAS las
         combinaciones de título igual o no, año de la carpeta y del archivo (ausente, que discrepa, que cuadra) y
         calificadores que faltan o no: un mismo archivo da como mucho 3 códigos de conflicto (`titulo_distinto` y
         `titulo_exacto_sin_corroboracion` se excluyen, y el segundo también a `anio_discrepa`). `candidatas_distintas`
-        es de grupo y no lleva archivos. La cota, en cambio, cuenta los 8 códigos en cada archivo."""
+        es de grupo y no lleva archivos. BL-INT9 puede sumar uno, el del número. La cota cuenta los 9 en cada archivo."""
         from itertools import product
         from types import SimpleNamespace as N
 
@@ -157,7 +160,7 @@ class TestCaracteresAdmitidos:
                                         ("titulo_distinto", h.titulo_distinto), ("titulo_exacto_sin_corroboracion", h.exacto_sin_corroboracion)) if hay}
             maximo = max(maximo, len(codigos))
             vistos |= codigos
-        assert maximo == 3 and len(vistos) == 4 and len(CODIGOS_DE_SENAL) == 8
+        assert maximo == 3 and len(vistos) == 4 and len(CODIGOS_DE_SENAL) == 9
 
     def test_un_escenario_de_calculo_con_tres_conflictos_queda_por_debajo_del_limite_anterior(self):
         """Un ESCENARIO DE CÁLCULO, no una demostración de máximos: clave de 970 controles, números de 20 controles,
@@ -228,7 +231,7 @@ class TestMaximoCalculado:
         """Si cambia una cota, este valor se recalcula (no se edita a mano) y la prueba anterior comprueba que sigue
         siendo el peor caso. No es 58.697 (solo la clave de controles) ni 72.029 (clave y números de controles pero
         `mtime_ns` de 63 bits): cada una dejaba una hipótesis sin comprobar."""
-        assert MAX_TOKEN_VINCULACION == 73229
+        assert MAX_TOKEN_VINCULACION == 76965          # 73.229 hasta BL-INT9, que añade un código de señal
 
     @pytest.mark.parametrize("mtime", [GRANDE + 1, 10**19, 10**22, 10**27, MAX_MTIME_NS_STAT])
     def test_un_mtime_por_encima_de_2_63_cabe_en_el_maximo(self, mtime):
@@ -252,13 +255,13 @@ class TestMaximoCalculado:
         assert len(t) <= MAX_TOKEN_VINCULACION
 
     def test_los_codigos_de_senal_del_calculo_siguen_a_los_del_productor(self):
-        """La cota cuenta los 8 códigos en cada archivo a propósito. Si el productor gana un código, esto falla y obliga
+        """La cota cuenta los 9 códigos en cada archivo a propósito. Si el productor gana un código, esto falla y obliga
         a añadirlo a `CODIGOS_DE_SENAL` (y a recalcular)."""
         import re
 
         from zascarr.services import revision_carpetas
         fuente = Path(revision_carpetas.__file__).read_text(encoding="utf-8")
-        assert set(CODIGOS_DE_SENAL) == set(re.findall(r'codigo="([a-z_]+)"', fuente))
+        assert set(CODIGOS_DE_ENTONCES) == set(re.findall(r'codigo="([a-z_]+)"', fuente))
 
     @pytest.mark.parametrize("ch", CLASES)
     def test_ninguna_clase_de_caracter_en_los_numeros_supera_el_maximo(self, ch):

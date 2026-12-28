@@ -1342,9 +1342,11 @@ class TestTamanoDelToken:
             MAX_CLAVE_GRUPO,
             MAX_NUMERO,
             MAX_TOKEN_VINCULACION,
+            NUMERO_FUERA_DE_LA_FUENTE,
         )
         fuente = Path(revision_carpetas.__file__).read_text(encoding="utf-8")
-        assert set(CODIGOS_DE_SENAL) == set(re.findall(r'codigo="([a-z_]+)"', fuente)), "hay códigos de señal nuevos: actualiza CODIGOS_DE_SENAL"
+        de_la_carpeta = set(re.findall(r'codigo="([a-z_]+)"', fuente))
+        assert set(CODIGOS_DE_SENAL) == de_la_carpeta | {NUMERO_FUERA_DE_LA_FUENTE}, "hay códigos de señal nuevos: actualiza CODIGOS_DE_SENAL"
         formato = max((f.value for f in IssueFormat), key=len)
         grande = 2**63 - 1                                                             # tamaño: off_t de 64 bits con signo
         mtime = (2**63 - 1) * 10**9 + 999_999_999                                       # mtime_ns: time_t de 64 bits × 10**9 + nsec

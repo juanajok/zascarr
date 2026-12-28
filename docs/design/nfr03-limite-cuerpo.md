@@ -8,10 +8,10 @@ de #115.
 
 ## Medición del cuerpo válido máximo de #115
 
-`MAX_TOKEN_VINCULACION` es **73.229 caracteres** (calculado por el propio servidor).
+`MAX_TOKEN_VINCULACION` es **76.965 caracteres** (calculado por el propio servidor; 73.229 hasta BL-INT9, que añade un código de señal).
 La petición de confirmación válida máxima medida con `application/x-www-form-urlencoded`
 y sus campos reales (`token`, `cursor_actual`, `pagina_desde`, `pagina_hasta`) es de
-**~73,5 KiB**. 256 KiB deja un margen superior a **3×** y no rompe el lote máximo.
+**~77 KiB** (~73,5 medidos con la cifra anterior). 256 KiB deja un margen superior a **3×** y no rompe el lote máximo.
 
 ## Comportamiento
 

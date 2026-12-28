@@ -3,8 +3,8 @@
 Comprueba el `Content-Length` declarado y, además, cuenta los bytes realmente
 recibidos para cubrir cuerpos `chunked`, sin cabecera o con una cabecera falsa.
 Al pasarse del tope responde 413 sin llamar a la aplicación: no hay validación,
-ni escritura, ni efectos. El cuerpo válido de #115 mide ~73,5 KiB (token de
-73.229 caracteres más campos); el tope por defecto de 256 KiB deja margen >3×.
+ni escritura, ni efectos. El cuerpo válido de #115 mide ~77 KiB (token de
+76.965 caracteres más campos); el tope por defecto de 256 KiB deja margen >3×.
 """
 from __future__ import annotations
 
