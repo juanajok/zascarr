@@ -1,7 +1,7 @@
 # BL-INT9 — El número que pediste entra en su serie
 
 > **Estado:** **contrato aprobado por el PO el 2026-12-28** sobre `959b0490`, con D-1 a D-8, las enmiendas E1 a E4 y tres precisiones (R19, R20 y R21), ya incorporadas.
-> Autorizado: pruebas, código y refactor en local. La medición en la Pi, la fusión y el despliegue piden autorización aparte.
+> **Programada en local el 2026-12-28**, en la PR 1644, con Postgres real y clientes simulados. Sin medir en la Pi, sin fusionar y sin desplegar: cada paso pide autorización aparte.
 > **Antes:** [benchmark](benchmark-BL-INT9-numeros-que-faltan.md), con los ensayos, las cifras y el estudio de `download_ref`. Los nombres son inventados.
 > **Cambia lo previsto:** [BL-MATCH3](especificacion-BL-MATCH3.md) anunciaba aquí una acción de «completar catálogo». No se hace (D-5).
 
