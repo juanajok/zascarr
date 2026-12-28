@@ -31,6 +31,7 @@ from tests.test_revision_carpetas_pg import archivo, candidatas
 from zascarr.models import ComicTradition, Issue, IssueFormat, MetadataSource
 from zascarr.services import tokens_revision as tokens
 from zascarr.services.discovery import FUENTE_FALLO_TRANSITORIO, ProcedenciaTradicion
+from zascarr.services.portada_fuente import EstadoPortadaNumero, ResultadoPortadaNumero
 from zascarr.services.tokens_revision import verificar_token_alta, verificar_token_candidata
 from zascarr.web import asistente_carpetas, discovery
 
@@ -52,6 +53,16 @@ def _una_fuente_encendida(monkeypatch):
     ajustes = lambda: SimpleNamespace(secret_key=SECRETO, anilist_enabled=True)  # noqa: E731
     monkeypatch.setattr(asistente_carpetas, "get_settings", ajustes)
     monkeypatch.setattr(discovery, "get_settings", ajustes)
+
+
+@pytest.fixture
+def fuentes_con_portada(monkeypatch):
+    """Ajustes con Comic Vine activo y clave: sus candidatas ofrecen comparar la portada del número."""
+    ajustes = lambda: SimpleNamespace(  # noqa: E731
+        secret_key=SECRETO, comicvine_enabled=True, comicvine_api_key="clave",
+        fandom_dc_enabled=False, fandom_marvel_enabled=False, lector_rar_enabled=True)
+    monkeypatch.setattr(asistente_carpetas, "get_settings", ajustes)
+    return ajustes
 
 
 async def sembrar(banco, *nombres: str, carpeta: str = CARPETA) -> dict[str, str]:
@@ -360,3 +371,169 @@ class TestSinNumeroTrasElAlta:
         t = visible(r.text)
         assert "El nombre de este archivo no trae número. ¿Qué es?" in t
         assert "falta confirmar su número" not in t and REVISAR_VINCULO not in t
+
+
+
+# ── BL-PORT9: portada del número en las candidatas ─────────────────────────────────────────────
+
+class TestPortadaDelArchivoYCandidatas:
+
+    async def test_la_busqueda_de_un_archivo_ensena_su_portada_local(self, entorno):
+        ids = await sembrar(entorno.banco, "Flash 01 (1987).cbz")
+        id_ = ids["Flash 01 (1987).cbz"]
+        entorno.fuentes.resultados = [res(MetadataSource.COMIC_VINE, "1", "Flash", 1987)]
+
+        t = (await buscar(id_)).text
+
+        assert f'src="/ui/pendientes/{id_}/portada"' in t
+        assert "Número leído: 1" in visible(t)
+
+    async def test_la_candidata_con_portada_de_numero_ofrece_comparar(self, entorno, fuentes_con_portada):
+        ids = await sembrar(entorno.banco, "Flash 01 (1987).cbz")
+        entorno.fuentes.resultados = [res(MetadataSource.COMIC_VINE, "1", "Flash", 1987)]
+
+        t = (await buscar(ids["Flash 01 (1987).cbz"])).text
+
+        assert 'name="candidata_comparar"' in t
+        assert "Comparar con la portada del nº 1" in visible(t)
+        assert "La portada coincide" not in visible(t)
+        assert "La portada no se parece" not in visible(t)
+
+    async def test_una_fuente_que_no_da_portada_no_ofrece_comparar(self, entorno, fuentes_con_portada):
+        ids = await sembrar(entorno.banco, "Flash 01 (1987).cbz")
+        entorno.fuentes.resultados = [res(MetadataSource.ANILIST, "5", "Flash", 1987)]
+
+        t = (await buscar(ids["Flash 01 (1987).cbz"])).text
+
+        assert "candidata_comparar" not in t
+
+    async def test_fuente_apagada_no_ofrece_comparar(self, entorno):
+        ids = await sembrar(entorno.banco, "Flash 01 (1987).cbz")
+        entorno.fuentes.resultados = [res(MetadataSource.COMIC_VINE, "1", "Flash", 1987)]
+
+        t = (await buscar(ids["Flash 01 (1987).cbz"])).text
+
+        assert "candidata_comparar" not in t
+
+    async def test_sin_numero_no_ofrece_comparar(self, entorno, fuentes_con_portada):
+        ids = await sembrar(entorno.banco, "Flash.cbz")
+        entorno.fuentes.resultados = [res(MetadataSource.COMIC_VINE, "1", "Flash", 1987)]
+
+        t = (await buscar(ids["Flash.cbz"])).text
+
+        assert "candidata_comparar" not in t
+
+    async def test_archivo_sin_extractor_no_ofrece_comparar(self, entorno, fuentes_con_portada):
+        ids = await sembrar(entorno.banco, "Flash 01 (1987).pdf")
+        entorno.fuentes.resultados = [res(MetadataSource.COMIC_VINE, "1", "Flash", 1987)]
+
+        t = (await buscar(ids["Flash 01 (1987).pdf"])).text
+
+        assert "candidata_comparar" not in t
+
+    async def test_numero_por_confirmar_se_indica_y_ofrece_comparar(self, entorno, fuentes_con_portada):
+        ids = await sembrar(entorno.banco, "Zorvak #04 de 6.cbz")
+        entorno.fuentes.resultados = [res(MetadataSource.COMIC_VINE, "1", "Zorvak", 1987)]
+
+        t = (await buscar(ids["Zorvak #04 de 6.cbz"])).text
+
+        assert "por confirmar" in visible(t).lower()
+        assert "Comparar con la portada del nº 4" in visible(t)
+
+    async def test_comparar_portada_ensena_las_dos_portadas_sin_afirmar_parecido(
+            self, entorno, fuentes_con_portada, tmp_path, monkeypatch):
+        ids = await sembrar(entorno.banco, "Flash 01 (1987).cbz")
+        id_ = ids["Flash 01 (1987).cbz"]
+        entorno.fuentes.resultados = [res(MetadataSource.COMIC_VINE, "4050", "Flash", 1987)]
+        token = tokens_de((await buscar(id_)).text)[0]
+        local = tmp_path / "local.jpg"
+        local.write_bytes(b"\xff\xd8\xff\xd9")
+        llamadas = []
+
+        async def _local(*_a, **_k):
+            return local
+
+        async def _fuente(fuente, id_externo, numero, **_k):
+            llamadas.append((fuente, id_externo, numero))
+            return ResultadoPortadaNumero(
+                EstadoPortadaNumero.OK, "https://comicvine.gamespot.com/a.jpg")
+
+        monkeypatch.setattr(asistente_carpetas, "ruta_previa_de_archivo", _local)
+        monkeypatch.setattr(asistente_carpetas, "portada_de_numero_en_fuente", _fuente)
+        antes = await estado_de_la_base(entorno.banco)
+        async with cliente() as c:
+            r = await c.post(f"{RUTA}/comparar-portada", data={
+                "clave": CARPETA, "archivo": id_, "candidata_comparar": token})
+
+        assert r.status_code == 200
+        assert f'src="/ui/pendientes/{id_}/portada"' in r.text
+        assert "/ui/descubrir/portada?" in r.text and "source=comic_vine" in r.text
+        assert llamadas == [("comic_vine", "4050", "1")]
+        assert "coincide" not in visible(r.text).lower() and "se parece" not in visible(r.text).lower()
+        assert await estado_de_la_base(entorno.banco) == antes
+
+    async def test_sin_portada_local_no_consulta_la_fuente(
+            self, entorno, fuentes_con_portada, monkeypatch):
+        ids = await sembrar(entorno.banco, "Flash 01 (1987).cbz")
+        id_ = ids["Flash 01 (1987).cbz"]
+        entorno.fuentes.resultados = [res(MetadataSource.COMIC_VINE, "4050", "Flash", 1987)]
+        token = tokens_de((await buscar(id_)).text)[0]
+
+        async def _local(*_a, **_k):
+            return None
+
+        async def _fuente(*_a, **_k):
+            raise AssertionError("sin portada local no se consulta la fuente")
+
+        monkeypatch.setattr(asistente_carpetas, "ruta_previa_de_archivo", _local)
+        monkeypatch.setattr(asistente_carpetas, "portada_de_numero_en_fuente", _fuente)
+        async with cliente() as c:
+            r = await c.post(f"{RUTA}/comparar-portada", data={
+                "clave": CARPETA, "archivo": id_, "candidata_comparar": token})
+
+        assert r.status_code == 200
+        assert "Este archivo no tiene una portada que comparar." in visible(r.text)
+
+    async def test_token_de_otro_archivo_no_consulta_la_fuente(
+            self, entorno, fuentes_con_portada, monkeypatch):
+        ids = await sembrar(entorno.banco, "Flash 01 (1987).cbz", "Flash 02 (1987).cbz")
+        primero = ids["Flash 01 (1987).cbz"]
+        segundo = ids["Flash 02 (1987).cbz"]
+        entorno.fuentes.resultados = [res(MetadataSource.COMIC_VINE, "4050", "Flash", 1987)]
+        token = tokens_de((await buscar(primero)).text)[0]
+
+        async def _fuente(*_a, **_k):
+            raise AssertionError("un token de otro archivo no consulta la fuente")
+
+        monkeypatch.setattr(asistente_carpetas, "portada_de_numero_en_fuente", _fuente)
+        async with cliente() as c:
+            r = await c.post(f"{RUTA}/comparar-portada", data={
+                "clave": CARPETA, "archivo": segundo, "candidata_comparar": token})
+
+        assert r.status_code == 200
+        assert "Esa búsqueda ya no vale" in visible(r.text)
+
+    async def test_fuente_sin_numero_da_mensaje_sin_afirmar_parecido(
+            self, entorno, fuentes_con_portada, tmp_path, monkeypatch):
+        ids = await sembrar(entorno.banco, "Flash 01 (1987).cbz")
+        id_ = ids["Flash 01 (1987).cbz"]
+        entorno.fuentes.resultados = [res(MetadataSource.COMIC_VINE, "4050", "Flash", 1987)]
+        token = tokens_de((await buscar(id_)).text)[0]
+        local = tmp_path / "local.jpg"
+        local.write_bytes(b"\xff\xd8\xff\xd9")
+
+        async def _local(*_a, **_k):
+            return local
+
+        async def _fuente(*_a, **_k):
+            return ResultadoPortadaNumero(EstadoPortadaNumero.SIN_NUMERO)
+
+        monkeypatch.setattr(asistente_carpetas, "ruta_previa_de_archivo", _local)
+        monkeypatch.setattr(asistente_carpetas, "portada_de_numero_en_fuente", _fuente)
+        async with cliente() as c:
+            r = await c.post(f"{RUTA}/comparar-portada", data={
+                "clave": CARPETA, "archivo": id_, "candidata_comparar": token})
+
+        assert r.status_code == 200
+        assert "Esta fuente no tiene el nº 1." in visible(r.text)
+        assert "coincide" not in visible(r.text).lower() and "se parece" not in visible(r.text).lower()
