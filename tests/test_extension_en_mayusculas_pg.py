@@ -51,10 +51,12 @@ async def test_actualizar_registra_la_extension_en_mayusculas_en_su_sitio(mundo)
     informe = await _rescan(mundo)
 
     despues = await _filas(mundo)
-    assert set(despues) - set(antes) == {str(ruta)} and informe.nuevos_entregados == 1
+    assert set(despues) - set(antes) == {str(ruta)}
+    assert informe.nuevos_registrados + informe.nuevos_a_revisar == 1
     assert despues[str(ruta)].file_format is FileFormat.CBZ and despues[str(ruta)].file_name == "Zorvak 07.CBZ"
     assert ruta.read_bytes() == mundo.contenido[ruta]                   # ni movido ni tocado
-    assert (await _rescan(mundo)).nuevos_entregados == 0                # y repetir no lo duplica
+    await _rescan(mundo)
+    assert set(await _filas(mundo)) == set(despues)                     # y repetir no lo duplica
 
 
 async def test_cambiar_la_caja_de_la_extension_conserva_la_ficha(mundo):
