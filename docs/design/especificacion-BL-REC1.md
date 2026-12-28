@@ -1,6 +1,7 @@
 # BL-REC1 — Una importación que se corta no pierde nada
 
-> **Estado:** **propuesta, pendiente de que la apruebe el PO** (2026-12-28). Sin código de producción.
+> **Estado:** **contrato aprobado por el PO el 2026-12-28** sobre `1d5eac57`, con D-1 a D-4 según la recomendación. En programación, en local.
+> La medición en la Pi (D-4), la fusión y el despliegue piden autorización aparte. Decisión de arquitectura: [ADR 0034](../adr/0034-importar-la-ficha-antes-que-el-archivo.md).
 > **Antes:** [benchmark](benchmark-BL-REC1-importaciones-interrumpidas.md), con los ensayos y las alternativas. Los nombres son inventados.
 > **Viene de:** D-8 de [BL-INT9](especificacion-BL-INT9.md).
 
@@ -94,7 +95,7 @@ no se ha podido importar»). Ningún texto lleva mensajes de la base de datos ni
 | `services/conversion.py` | Aceptar que quien llama ya tiene el cerrojo |
 | `services/raices.py` | La lista de carpetas tiene que seguir sirviendo tras deshacer un archivo. Hoy falla (E13) |
 
-**Documentación:** al aprobarla se escribe el ADR 0034 y se corrige `CLAUDE.md` §3.1.2, que hoy manda «mueve primero, haz commit corto después».
+**Documentación:** el [ADR 0034](../adr/0034-importar-la-ficha-antes-que-el-archivo.md) y `CLAUDE.md` §3.1.2, que mandaba «mueve primero, haz commit corto después».
 
 ## 7. Pruebas
 
@@ -141,15 +142,17 @@ Además, pasan sin cambios las pruebas actuales del importador, las raíces, los
 - Durante unos milisegundos la ficha existe y el archivo aún no. Si se abre justo entonces, sale como no disponible.
 - **El cerrojo de contenido se tiene durante la copia de un archivo**, así que «Registrar la biblioteca» puede esperar ese tiempo. Hoy espera el ciclo entero.
 
-## 10. Decisiones para el PO
+## 10. Decisiones del PO
 
-| | Pregunta | Recomendación |
+Aprobadas las cuatro el 2026-12-28, según la recomendación.
+
+| | Pregunta | Decidido |
 |---|---|---|
 | **D-1** | ¿Qué camino? A: la ficha antes que el archivo. B: un diario de importaciones, con tabla y migración. C: solo guardar archivo a archivo | **A.** Cubre lo que pide la historia con piezas que ya existen. B solo añade el caso del original sin borrar; C no cubre el reinicio |
 | **D-2** | «Convertir CBR a CBZ al importar» no funciona en el ciclo normal (E7). ¿Se arregla aquí? | **Sí.** Al compartir cerrojo, dejaría de funcionar también en los paquetes |
 | **D-3** | Si no se puede borrar el original, ¿qué se hace? | **Dejarlo y avisar.** Hoy se crea otra copia en cada ciclo |
 | **D-4** | ¿Se cuenta en la Pi, en solo lectura, cuántos archivos hay sin ficha, copias «(1)» y errores de borrado? | **Sí, con autorización aparte.** No condiciona esta historia, pero dice si hay algo que reparar |
 
-## 11. Después de aprobarla
+## 11. Lo que sigue
 
 Pruebas en rojo, programación mínima y repaso, en esta misma PR. La fusión, la medición en la Pi y el despliegue se piden aparte.
