@@ -1,6 +1,7 @@
 # Especificación — BL-ALIAS1: buscar por alias activos e importar propuestas de Comic Vine
 
-> **Estado:** aprobada por el PO el 2026-12-28 con D1–D6 recomendadas; implementación en curso.
+> **Estado:** aprobada por el PO el 2026-12-28 con D1–D6 recomendadas; implementada en la rama
+> `feat/bl-alias1`, pendiente de revisión, fusión y despliegue.
 > **Alcance:** lote 2 del [plan de búsquedas](auditoria-busquedas-2026-12-28.md), H-02. No
 > incluye los lotes 3–7 (candidatos conservados, foro automático, «lo que haya ahora y lo que
 > salga», RSS, cadencia) ni los paquetes o el manga.
@@ -48,9 +49,9 @@ lo muestran) y para que diga la verdad sobre su efecto.
   activos. `X-Men` es una serie manual sin `comic_vine_id`; por tanto, no tendría propuestas de CV
   aunque se importaran. Para la prueba de aceptación se usará un alias local activo.
 - **Prowlarr (24 indexadores seleccionados).** `X-Men` devolvió 123 resultados crudos, ninguno con
-  «Patrulla». `La Patrulla-X` devolvió 14, todos con «Patrulla». El patrón normalizado
-  `la patrulla x` devolvió **los mismos 14 resultados**: la consulta puede usar
-  `LocalAlias.pattern_norm` sin perder el alias.
+  «Patrulla». `La Patrulla-X` devolvió 14, todos con «Patrulla». El patrón guardado
+  `patrulla x` (el `normalize_title` de «La Patrulla-X») devolvió **los mismos 14 resultados**:
+  la consulta puede usar `LocalAlias.pattern_norm` sin perder el alias.
 - **Comic Vine (misma fecha).** El volumen `4050-2133` («The X-Men», 1963) devuelve
   `aliases = "The All-New All-Different X-Men\r\nThe Uncanny X-Men"`. Es una cadena con saltos de
   línea (o ausente), no una lista. La ficha se puede leer añadiendo `aliases` al `field_list`; no
@@ -94,6 +95,9 @@ incluye una consulta por cada alias activo.
 - Se excluye el alias cuyo patrón normalizado coincide con el título canónico.
 - No se consultan alias si el deseo **trae `search_query` escrita a mano**: esa es la búsqueda de
   la persona. Los alias siguen usándose para aceptar sus resultados.
+- No se añaden alias a una consulta anual o no numérica que no sea el título (por ejemplo
+  `Batman Annual`): se conserva la consulta actual para no perder la serie, el anual o el número
+  que pidió la persona. En una serie entera o un número la consulta sí se amplía.
 - `quiero.buscar_numeros` («lo que hay ahora») usa la misma carga de alias y consulta; no es un
   camino aparte.
 - Blog/RSS queda fuera de este lote (es el lote 6); `es_seguro` y el filtro sí reciben los alias
@@ -117,8 +121,9 @@ incluye una consulta por cada alias activo.
 Sumar una consulta no afloja el filtro: los resultados de alias pasan por `relevantes` y
 `dictaminar` como cualquier otro. El número pedido se comprueba; el alias no convierte un tomo, un
 anual, un pack, una obra única ni un `Tnn` no franco-belga en una grapa. Las reglas de `BL-IDENT1`
-no cambian. Los duplicados entre la respuesta canónica y las de alias se eliminan por
-`(título, indexador, URL de descarga)`.
+no cambian. Los duplicados de Prowlarr entre la respuesta canónica y las de alias se eliminan con
+la regla que ya había (título normalizado y tamaño, se queda el de más seeders); los del foro, por
+URL de descarga y título.
 
 ### R4 — Importar propuestas de Comic Vine
 
@@ -143,7 +148,8 @@ no cambian. Los duplicados entre la respuesta canónica y las de alias se elimin
 `SeriesMatcher.find_alias` busca en `LocalAlias` activos **y** en `AliasImportado` activos
 vigentes. Los propuestos, desactivados y retirados no se usan. Si un mismo patrón activo apunta a
 más de una serie distinta, no se enlaza en automático: el archivo queda para revisión y el
-conflicto se ve en «Decisiones reutilizables». Si el patrón apunta a una sola serie, se comporta
+conflicto se ve en «Decisiones reutilizables». El mensaje del conflicto ya no promete que una capa
+pase por delante para el enlace automático. Si el patrón apunta a una sola serie, se comporta
 como el alias local de siempre. Los alias locales aprendidos siguen funcionando; no se pierde B13.
 
 ### R6 — La pantalla de aprobación dice qué se activa y qué hace
@@ -177,7 +183,7 @@ como el alias local de siempre. Los alias locales aprendidos siguen funcionando;
 ## 5. Casos de aceptación
 
 1. **Alias local activo.** Una serie `X-Men` con `La Patrulla-X` activo hace que Prowlarr y el
-   foro reciban la consulta por `la patrulla x`; el resultado con ese nombre se acepta para la
+   foro reciban la consulta por `patrulla x`; el resultado con ese nombre se acepta para la
    serie. Sin el alias, la consulta solo es `X-Men`.
 2. **Propuesta importada.** Un alias de CV entra como `propuesto`; no aparece en las consultas ni
    en el matcher. Tras activarlo, sí. Desactivado, no. Retirado, no.
@@ -245,7 +251,27 @@ Además se mantienen verdes las suites de `BL-CICLO1`, `BL-QUIERO2`, `BL-IDENT1`
 
 ---
 
-## 8. Fuera de este lote
+## 8. Implementación y verificación (2026-12-28)
+
+- Rama `feat/bl-alias1` (apilada sobre `feat/bl-ident1`): `4fc4fa7f` especificación, `79c0fb56`
+  aprobación, `c289ff21` pruebas en rojo, `3b2d82a0` implementación.
+- `services/alias_busqueda.py::alias_para_consulta` decide tope y orden; `Orchestrator` carga
+  locales e importados activos en una consulta y amplía Prowlarr y el foro; la caché de alias vive
+  en el orquestador. `services/alias_comic_vine.py::importar_propuestas` crea propuestas idempotentes
+  y el enricher las trae con tope y TTL. `SeriesMatcher.find_alias` consume los importados activos
+  y falla cerrado en conflicto. «Decisiones reutilizables» muestra el patrón y el efecto real.
+- Verificación: **572** pruebas unitarias dirigidas, **35** de ciclo con Postgres, **8** de alias
+  con Postgres y **168** de QUIERO/INT9 con Postgres, todas en verde. Incluye los casos
+  `X-Men` con `La Patrulla-X` (consulta y envío), alias importado activo/propuesto, búsqueda a
+  mano sin expansión, anual sin expansión, propuesta de CV sin activar, conflicto en el matcher y
+  «lo que hay ahora».
+- Comprobado en vivo (solo lectura, 2026-12-28): el patrón guardado `patrulla x` devolvió los 14
+  resultados de «Patrulla» en Prowlarr y `uncanny x men` 111; CV devolvió los alias de
+  `4050-2133`. **No desplegado**: la Pi sigue en `main@246d83b5`; no se ha importado ninguna
+  propuesta ni activado ningún alias en ella, y el foro sigue sin enviar solo lo hallado por
+  alias (lote 4). No se ha medido cuántas de las 141 series de CV tienen alias.
+
+## 9. Fuera de este lote
 
 - Activar propuestas masivamente o automáticamente.
 - Crear alias desde la interfaz, importar de fuentes distintas de Comic Vine o inventar alias.
@@ -258,10 +284,10 @@ Además se mantienen verdes las suites de `BL-CICLO1`, `BL-QUIERO2`, `BL-IDENT1`
 
 ---
 
-## 9. Cierre
+## 10. Cierre
 
-Al aprobarse: escribir las pruebas en rojo, implementar el mínimo, pasar las suites dirigidas y
-las de Postgres, y comprobar en la Pi con un alias local activo (por ejemplo `La Patrulla-X` para
-`X-Men`) que Prowlarr y el foro reciben la consulta y que un resultado con alias se acepta. Las
-propuestas de CV se observan en «Decisiones reutilizables» antes de activar ninguna; no se activa
-nada en la Pi. No se desplegará sin revisión y fusión previas.
+Al aprobarse se escribieron las pruebas en rojo, se implementó el mínimo y se pasaron las suites
+dirigidas y las de Postgres. Falta la comprobación tras desplegar en la Pi con un alias local
+activo (por ejemplo `La Patrulla-X` para `X-Men`): que la app reciba las consultas por el alias y
+que el resultado se acepte; las propuestas de CV se observan en «Decisiones reutilizables» antes
+de activar ninguna. No se activa nada en la Pi y no se desplegará sin revisión y fusión previas.
