@@ -6,6 +6,7 @@ Los cerrojos y las cancelaciones simultáneas, en `test_int9_concurrencia_pg.py`
 from __future__ import annotations
 
 import os
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import delete, update
@@ -191,18 +192,17 @@ async def test_carpetas_que_coinciden_o_se_contienen_no_acreditan(t, caso, clien
 
 async def test_una_carpeta_que_no_se_puede_leer_no_acredita_a_nadie(t, monkeypatch):
     """Podría ser la misma: sin leerla no se sabe."""
-    import os
-    original = os.stat
+    from zascarr.services import numero_pedido
 
-    def stat(ruta, *a, **k):
+    def stat(ruta):
         if str(ruta) == str(t.amule):
             raise PermissionError(13, "inventado")
-        return original(ruta, *a, **k)
+        return os.stat(ruta)
 
     sid = await t.serie()
     wid = await t.deseo(sid)
     cbz(t.transmission / "Zorvak #11.cbz")
-    monkeypatch.setattr(os, "stat", stat)
+    monkeypatch.setattr(numero_pedido, "os", SimpleNamespace(stat=stat))     # solo ahí, no en todo el proceso
     await t.ciclo()
     await t.sigue_como_hoy(sid, wid)
 
