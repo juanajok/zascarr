@@ -292,6 +292,10 @@ class TestLaAsignacionSeRotulaOrganizar:
         assert 'hx-post="/ui/pendientes/{{ file_id }}/asignar"' in previa
         assert "Confirmar y organizar" in previa
 
+    def test_no_muestra_la_carpeta_interna_unsorted(self):
+        html, _, _ = self._tarjeta()
+        assert "_unsorted" not in self._texto_visible(html)
+
     def test_el_recorrido_no_cambia_misma_ruta_y_mismos_campos(self):
         html, file, sid = self._tarjeta()
         assert f'hx-get="/ui/pendientes/{file.id}/asignar/previa"' in html

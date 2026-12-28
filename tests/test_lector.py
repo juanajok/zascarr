@@ -893,6 +893,13 @@ class TestUatp03AsaYFoco:
             r = client.get(f"/ui/leer/{f.id}")
         assert "toca la lengüeta «Controles» o el centro de la página" in r.text
 
+    def test_la_ayuda_menciona_tocar_los_lados(self, tmp_path, monkeypatch):
+        f, db = _pantalla_con_siguiente(tmp_path, monkeypatch, "sin_siguiente")
+        with use_fake_session(db) as client:
+            r = client.get(f"/ui/leer/{f.id}")
+        ayuda = r.text.split('<details class="lector-ayuda">', 1)[1].split("</details>", 1)[0]
+        assert "Toca los lados" in ayuda
+
     def test_volver_al_numero_es_el_primer_control_y_no_desborda(self):
         from pathlib import Path
 
