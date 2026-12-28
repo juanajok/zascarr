@@ -64,6 +64,34 @@ def test_lista_de_mejoras_y_estado_vacio():
     assert vacia.status_code == 200 and "No hay mejoras pendientes" in vacia.text
 
 
+def test_mejoras_avisa_si_no_hay_fuente_ni_cliente():
+    c = _cliente()
+    sin_cliente = SimpleNamespace(secret_key="x", transmission_enabled=False,
+                                  amule_enabled=False)
+    con_cliente = SimpleNamespace(secret_key="x", transmission_enabled=True,
+                                  amule_enabled=True)
+    try:
+        with patch("zascarr.web.mejoras.listar_mejoras",
+                   AsyncMock(return_value=_pagina([]))), \
+             patch("zascarr.web.mejoras.historial_mejoras", AsyncMock(return_value=[])), \
+             patch("zascarr.web.mejoras.motivo_sin_escaneo",
+                   return_value="Sin Prowlarr para la prueba."), \
+             patch("zascarr.web.mejoras.get_settings", return_value=sin_cliente):
+            sin = c.get("/ui/mejoras")
+        with patch("zascarr.web.mejoras.listar_mejoras",
+                   AsyncMock(return_value=_pagina([]))), \
+             patch("zascarr.web.mejoras.historial_mejoras", AsyncMock(return_value=[])), \
+             patch("zascarr.web.mejoras.motivo_sin_escaneo", return_value=None), \
+             patch("zascarr.web.mejoras.get_settings", return_value=con_cliente):
+            con = c.get("/ui/mejoras")
+    finally:
+        _cerrar()
+    assert "Sin Prowlarr para la prueba." in sin.text
+    assert "No hay ningún cliente de descarga" in sin.text
+    assert "Sin Prowlarr para la prueba." not in con.text
+    assert "No hay ningún cliente de descarga" not in con.text
+
+
 def test_historial_reciente_muestra_estado():
     c = _cliente()
     try:
