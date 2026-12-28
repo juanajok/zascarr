@@ -25,6 +25,7 @@ from zascarr.models import (
     Character,
     Creator,
     File,
+    Genre,
     Issue,
     IssueCreator,
     IssueFormat,
@@ -38,6 +39,7 @@ from zascarr.models import (
     StoryArcIssue,
     Tag,
     issue_characters,
+    series_genres,
     series_tags,
 )
 from zascarr.services.numeros_fuente import CLAVE, Cuenta, contar, lista_vigente
@@ -78,6 +80,7 @@ class SeriesService:
         status: str | None = None,
         search: str | None = None,
         publisher_id: UUID | None = None,
+        genre: str | None = None,
         character_id: UUID | None = None,
         story_arc_id: UUID | None = None,
         author_id: UUID | None = None,
@@ -149,6 +152,18 @@ class SeriesService:
                 query = query.where(Series.title_norm.like(f"%{normalizado}%"))
         if publisher_id:
             query = query.where(Series.publisher_id == publisher_id)
+        if genre:
+            # U36: el género es un nombre libre de las fuentes. Se compara con
+            # las mismas reglas de plegado que la búsqueda de títulos (sin
+            # mayúsculas, tildes ni signos); el nombre lo sigue mostrando la
+            # ficha, no se toca ni se convierte en taxonomía.
+            normalizado = normalize_title(genre)
+            if normalizado:
+                query = query.where(Series.id.in_(
+                    select(series_genres.c.series_id)
+                    .join(Genre, Genre.id == series_genres.c.genre_id)
+                    .where(func.f_title_norm(Genre.name).like(f"%{normalizado}%"))
+                ))
         # #665: nunca JOIN + DISTINCT. El ORDER BY usa `coalesce(...)`, que no
         # está en el SELECT de `series`; PostgreSQL rechaza esa combinación con
         # DISTINCT. Subconsultas por id, como en las etiquetas (BL-ETQ1b).
@@ -321,6 +336,7 @@ class SeriesService:
         status: str | None = None,
         search: str | None = None,
         publisher_id: UUID | None = None,
+        genre: str | None = None,
         character_id: UUID | None = None,
         story_arc_id: UUID | None = None,
         author_id: UUID | None = None,
@@ -343,7 +359,8 @@ class SeriesService:
         """Contrato histórico `(items, total)` para API y tests."""
         items, total, _ = await self._list_series(
             page=page, page_size=page_size, tradition=tradition, status=status,
-            search=search, publisher_id=publisher_id, character_id=character_id,
+            search=search, publisher_id=publisher_id, genre=genre,
+            character_id=character_id,
             story_arc_id=story_arc_id,
             author_id=author_id,
             solo_favoritas=solo_favoritas,
@@ -366,6 +383,7 @@ class SeriesService:
         status: str | None = None,
         search: str | None = None,
         publisher_id: UUID | None = None,
+        genre: str | None = None,
         character_id: UUID | None = None,
         story_arc_id: UUID | None = None,
         author_id: UUID | None = None,
@@ -392,7 +410,8 @@ class SeriesService:
         """
         return await self._list_series(
             page=page, page_size=page_size, tradition=tradition, status=status,
-            search=search, publisher_id=publisher_id, character_id=character_id,
+            search=search, publisher_id=publisher_id, genre=genre,
+            character_id=character_id,
             story_arc_id=story_arc_id,
             author_id=author_id,
             solo_favoritas=solo_favoritas,
