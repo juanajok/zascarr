@@ -109,7 +109,8 @@ class TestIndex:
         item.candidates = [serializar_candidato(SearchResult(
             "Absolute Batman 17 [HenryKabuto CRG].cbz", "forum:crg",
             "ed2k://|file|Absolute%20Batman%2017.cbz|1|H|/", 1, 0, "comics"))]
-        with use_fake_session(FakeSession(exec_queue=[FakeExecResult([item]), _accepted()])) as client:
+        sesion = FakeSession(exec_queue=[FakeExecResult([item]), _accepted()])
+        with use_fake_session(sesion) as client:
             r = client.get("/ui/wishlist")
 
         assert "Absolute Batman 17 [HenryKabuto CRG].cbz" in r.text

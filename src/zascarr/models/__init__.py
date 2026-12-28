@@ -1221,6 +1221,11 @@ class Wishlist(Base):
     last_searched_at: Mapped[datetime|None]   = mapped_column(DateTime(timezone=True))
     downloaded_at:    Mapped[datetime|None]   = mapped_column(DateTime(timezone=True))
     notes:            Mapped[str|None]        = mapped_column(Text)
+    #: BL-CAND1: candidatos seguros encontrados por una búsqueda o el seguimiento.
+    #: Se guardan para ofrecer «Enviar este» sin volver a buscar. La clave de
+    #: Prowlarr se sustituye por un marcador; nunca se guarda en claro.
+    candidates:       Mapped[list]            = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
     # D1: solo observabilidad (qué backend, qué hash) — no participan en
     # detectar si algo terminó; eso lo hace Orchestrator.check_completions
     # comprobando si ya existe un File enlazado, agnóstico de backend.

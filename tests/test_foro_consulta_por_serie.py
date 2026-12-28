@@ -180,6 +180,7 @@ async def test_lo_encontrado_por_serie_no_se_envia_solo():
     orq._send.assert_not_awaited()
     assert item.status is WishlistStatus.WANTED
     assert item.last_error == MOTIVO_ELIGE_TU
+    assert [c["title"] for c in item.candidates] == ["Absolute Batman 17.cbr"]
 
 
 async def test_lo_de_prowlarr_se_sigue_enviando():

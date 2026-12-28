@@ -35,7 +35,9 @@ from zascarr.models import (
     WishlistOrigin,
     WishlistStatus,
 )
+from zascarr.services.candidatos import serializar_candidatos
 from zascarr.services.legal import is_acknowledged
+from zascarr.services.prowlarr import SearchResult
 from zascarr.services.series import numero_de_grapa
 
 logger = structlog.get_logger()
@@ -64,6 +66,8 @@ class Hallazgo:
     serie_id: UUID
     numero: int
     titulo: str | None
+    #: BL-CAND1: release que lo originó, para ofrecer «Enviar este» sin otra búsqueda.
+    candidate: SearchResult | None = None
 
 
 @dataclass
@@ -128,23 +132,34 @@ def elegir_serie(parsed, series_seguidas: list[Series],
     return candidatas[0]
 
 
-def nombres_de_enlaces(ed2k: list[str], magnet: list[str]) -> list[str]:
-    """Nombres de fichero contenidos en enlaces eD2K/magnet (sin guardar enlaces)."""
-    nombres: list[str] = []
+def enlaces_con_nombre(ed2k: list[str], magnet: list[str]) -> list[tuple[str, str]]:
+    """Pares (nombre de fichero, enlace) de los enlaces eD2K/magnet, sin repetir."""
+    pares: list[tuple[str, str]] = []
+    vistos: set[tuple[str, str]] = set()
     for enlace in [*(ed2k or []), *(magnet or [])]:
         enlace = unescape(enlace)
+        nombre = ""
         if enlace.lower().startswith("ed2k://|file|"):
             partes = enlace.split("|")
             if len(partes) > 2 and partes[2]:
-                nombres.append(unquote_plus(partes[2]))
+                nombre = unquote_plus(partes[2])
         elif enlace.lower().startswith("magnet:?"):
             try:
                 dn = parse_qs(urlsplit(enlace).query).get("dn", [])
             except ValueError:
                 dn = []
             if dn and dn[0]:
-                nombres.append(unquote_plus(dn[0]))
-    return list(dict.fromkeys(n for n in nombres if n))
+                nombre = unquote_plus(dn[0])
+        clave = (nombre, enlace)
+        if nombre and clave not in vistos:
+            vistos.add(clave)
+            pares.append(clave)
+    return pares
+
+
+def nombres_de_enlaces(ed2k: list[str], magnet: list[str]) -> list[str]:
+    """Nombres de fichero contenidos en enlaces eD2K/magnet (sin guardar enlaces)."""
+    return list(dict.fromkeys(nombre for nombre, _ in enlaces_con_nombre(ed2k, magnet)))
 
 
 _MESES_ACTIVIDAD = {nombre: i for i, nombre in enumerate(
@@ -329,6 +344,8 @@ async def crear_deseos(db: AsyncSession, hallazgos: list[Hallazgo]) -> list[Hall
                 series_id=serie_id, status=WishlistStatus.WANTED,
                 origen=WishlistOrigin.SEGUIMIENTO, priority=PRIORIDAD_DE_SEGUIMIENTO,
                 numero=numero, added_at=datetime.now(UTC),
+                candidates=(serializar_candidatos([hallazgo.candidate])
+                            if hallazgo.candidate is not None else []),
             ))
             creados.append(hallazgo)
     if creados:
@@ -401,8 +418,7 @@ async def _procesar_foro(
             informe.errores.append(f"foro:{type(exc).__name__}")
             logger.warning("seguimiento.foro_tema_fallido", error=type(exc).__name__)
             break
-        nombres = nombres_de_enlaces(resultado.ed2k_links, resultado.magnet_links)
-        for nombre in nombres:
+        for nombre, enlace in enlaces_con_nombre(resultado.ed2k_links, resultado.magnet_links):
             elegido = elegir_serie(nombre, series, alias)
             if elegido is None:
                 continue
@@ -417,7 +433,8 @@ async def _procesar_foro(
                 continue
             hallazgos.append(Hallazgo(
                 fuente="foro", clave=f"tema:{tema.id}:{numero}", serie_id=serie.id,
-                numero=numero, titulo=serie.title))
+                numero=numero, titulo=serie.title,
+                candidate=SearchResult(nombre, "foro", enlace, 0, 0, "comics")))
         await _marcar_visto(db, "foro", clave, tema.ultima_actividad, ahora)
         if len(hallazgos) >= limite_deseos:
             break
@@ -503,7 +520,7 @@ async def _procesar_prowlarr(
                                     procesado_en=ahora))
             hallazgos.append(Hallazgo(fuente="prowlarr", clave=clave,
                                       serie_id=serie.id, numero=numero,
-                                      titulo=serie.title))
+                                      titulo=serie.title, candidate=resultado))
             if len(hallazgos) >= limite_deseos:
                 break
         if len(hallazgos) >= limite_deseos:

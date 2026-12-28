@@ -77,6 +77,7 @@ from zascarr.services.apartados import (
 )
 from zascarr.services.auth import sign_token, verify_token
 from zascarr.services.blog_feed import buscar_en_feed, estado_feed, resultados_de_busqueda
+from zascarr.services.candidatos import MARCA_CLAVE_PROWLARR, serializar_candidatos
 from zascarr.services.legal import is_acknowledged
 from zascarr.services.politica import (
     ESTADOS_REACTIVABLES,
@@ -395,6 +396,9 @@ class Orchestrator:
         return (
             select(Wishlist)
             .where(Wishlist.status.in_([WishlistStatus.WANTED, WishlistStatus.FAILED]))
+            # BL-CAND1: lo que ya tiene candidatos guardados no se vuelve a buscar solo.
+            .where(or_(Wishlist.candidates.is_(None),
+                       func.jsonb_array_length(Wishlist.candidates) == 0))
             # T-62: un fallo de ENVÍO se rige por su propio backoff (10 min,
             # 30 min, 2 h, 6 h); vencido, entra aunque el cooldown global de 6 h
             # aún no haya pasado — si no, las esperas cortas nunca servirían.
@@ -734,6 +738,11 @@ class Orchestrator:
             await self.db.flush()
             return []
 
+        # BL-CAND1: lo encontrado y no enviado se conserva para ofrecerlo sin
+        # una segunda búsqueda. Si la búsqueda no terminó (foro esperando o
+        # fuente caída), se conserva la lista anterior; aquí ya terminó.
+        item.candidates = serializar_candidatos(candidates)
+        await self.db.flush()
         return candidates
 
     async def consultar_fuentes(
@@ -1655,10 +1664,6 @@ def _extract_ed2k_hash(url: str) -> str | None:
 # ese token, nunca los datos sueltos: cualquier cambio en cualquier campo,
 # o usarlo para otro item, o usarlo pasada su caducidad, invalida la firma.
 
-#: BL-QUIERO2 (R6): lo que ocupa el sitio de la clave de Prowlarr dentro del token.
-_MARCA_CLAVE_PROWLARR = "__clave_de_prowlarr__"
-
-
 def crear_token_candidato(item_id, candidate: SearchResult, secret: str) -> str:
     # El enlace de Prowlarr lleva su clave y el token va firmado, no cifrado: acabaría legible en
     # el HTML. Se quita aquí y `verificar_token_candidato` la repone solo si se quitó.
@@ -1666,7 +1671,7 @@ def crear_token_candidato(item_id, candidate: SearchResult, secret: str) -> str:
     url = candidate.download_url
     sin_clave = bool(clave) and clave in url
     if sin_clave:
-        url = url.replace(clave, _MARCA_CLAVE_PROWLARR)
+        url = url.replace(clave, MARCA_CLAVE_PROWLARR)
     payload = {
         "item_id": str(item_id),
         "title": candidate.title,
@@ -1702,7 +1707,7 @@ def verificar_token_candidato(token: str, item_id, secret: str) -> SearchResult 
     try:
         url = payload["download_url"]
         if payload.get("sin_clave"):
-            url = url.replace(_MARCA_CLAVE_PROWLARR, get_settings().prowlarr_api_key)
+            url = url.replace(MARCA_CLAVE_PROWLARR, get_settings().prowlarr_api_key)
         return SearchResult(
             title=payload["title"],
             indexer=payload["indexer"],

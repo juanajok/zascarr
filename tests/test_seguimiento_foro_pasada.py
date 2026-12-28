@@ -6,7 +6,7 @@ from uuid import uuid4
 
 import pytest
 
-from zascarr.models import ComicTradition, Series, SeguimientoVisto
+from zascarr.models import ComicTradition, SeguimientoVisto, Series
 from zascarr.services.seguimiento import (
     InformeSeguimiento,
     TemaForo,

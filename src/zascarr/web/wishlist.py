@@ -23,6 +23,7 @@ from zascarr.database import get_db
 from zascarr.models import Issue, Series, Wishlist, WishlistStatus
 from zascarr.services import quiero
 from zascarr.services.apartados import agrupar
+from zascarr.services.candidatos import desserializar_candidato
 from zascarr.services.causa_deseo import causa_de_motivo, cliente_de_descarga, motivo_visible
 from zascarr.services.estado_deseo import aspecto_de_deseo
 from zascarr.services.legal import is_acknowledged, require_legal_acknowledgment
@@ -80,6 +81,19 @@ def _row(item: Wishlist) -> dict:
         referencia = f"{referencia} #{numero}"
     causa = causa_de_motivo(item.last_error)
     buscable = item.status in (WishlistStatus.WANTED, WishlistStatus.FAILED)
+    secret = get_settings().secret_key
+    candidatos_guardados = []
+    if buscable:
+        for indice, dato in enumerate(getattr(item, "candidates", None) or []):
+            candidato = desserializar_candidato(dato)
+            if candidato is None:
+                continue
+            candidatos_guardados.append({
+                "c": candidato, "indice": indice,
+                "formato": _formato_de(candidato.title),
+                "token": crear_token_candidato(item.id, candidato, secret),
+                "cliente": cliente_de_descarga(candidato.download_url),
+            })
     return {
         "item": item,
         "referencia": referencia,
@@ -107,6 +121,8 @@ def _row(item: Wishlist) -> dict:
         # BL-UX24: por buscar y con causa, una sola etiqueta con el detalle en un desplegable.
         "causa_plegable": buscable and causa is not None,
         "causa_abierta": causa is not None and causa.tipo in _CAUSAS_QUE_PIDEN_ALGO,
+        # BL-CAND1: los candidatos de la última búsqueda, para enviar sin volver a buscar.
+        "candidatos_guardados": candidatos_guardados,
     }
 
 

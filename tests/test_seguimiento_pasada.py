@@ -6,7 +6,6 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
-import pytest
 from sqlalchemy.dialects import postgresql
 
 from zascarr.models import (
