@@ -157,7 +157,8 @@ Al elegir la serie de una carpeta, cada archivo con un número **entero** que la
 - **R15.** El archivo de R13 se puede marcar a mano. Si la persona **escribe** el número, manda ella, como hoy.
 - **R16.** Si queda fuera al marcar por título, se dice por qué: «Su número no figura en la lista de Comic Vine.»
 - **R17.** R13 es una señal más, `numero_fuera_de_la_fuente`, de severidad «conflicto». Se firma con la selección, como las demás.
-- **R18.** Un número con letra o decimal no recibe ningún texto: la fuente los escribe de muchas formas.
+- **R18.** Un número con letra o decimal no recibe ningún texto: la fuente los escribe de muchas formas. Tampoco un tomo, un paquete ni un anual (salvo en una serie de anuales):
+  su número no es el de una grapa de la lista.
 
 ### Qué prueba la lista y qué no (E3)
 
@@ -187,10 +188,10 @@ Primero en rojo. Ficheros nuevos: `test_int9_importar_pedido_pg.py`, `test_int9_
 | R11 | Las de `test_b23_flujo_pg.py`, sin cambios |
 | R12, R14 | `test_dice_si_el_numero_figura` · `test_sin_lista_fiable_no_dice_nada` (sin lista y con la mayoría fuera) |
 | R12 | `test_que_figure_no_marca_mas_que_hoy` |
-| R13, R17 | `test_si_no_figura_no_entra_en_ninguna_seleccion` · `test_la_senal_se_firma` |
-| R15 | `test_si_no_figura_se_marca_a_mano` · `test_numero_escrito_por_la_persona_manda` |
+| R13 | `test_si_no_figura_no_entra_en_ninguna_seleccion` |
+| R15, R17 | `test_si_no_figura_se_marca_a_mano_y_la_senal_se_firma` · `test_numero_escrito_por_la_persona_manda` |
 | R16 | `test_explica_por_que_queda_fuera` |
-| R18 | `test_numero_con_letra_no_recibe_texto` |
+| R12, R18 | `test_sin_texto_si_no_es_una_grapa_que_falte` (con letra, tomo, anual, y un número que ya tienes) |
 
 **Ciclo completo (E4)**, en `test_int9_ciclo_pg.py`, con buscador y clientes de descarga falsos:
 
