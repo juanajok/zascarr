@@ -97,8 +97,8 @@ pantalla dice el total y que el listado está limitado. Una copia que sigue en l
 Los dos crean filas buscando antes por contenido y la columna `sha256_hash` no es única, así que podían leer «nadie tiene esto» a la vez e insertar uno cada uno.
 Ahora ambos pasan por `tomar_cerrojo_de_contenido` en `_triage_and_match`:
 - **Dónde se toma y cuándo se suelta:** en `_triage_and_match`, justo después de calcular el hash del archivo y **antes de cualquier búsqueda por contenido** (prueba del orden: primero el cerrojo, luego la búsqueda).
-  Se suelta al terminar **la transacción de quien lo tiene**: el registro confirma por lotes (≤ 25 archivos); el importador, al hacer `commit` el llamador al acabar el ciclo (`main._ejecutar_ciclo_y_avisar`). Un fallo de un
-  archivo suelto no lo suelta (la transacción sigue); un fallo del ciclo entero cierra la sesión con *rollback* y lo suelta (pruebas: tras el commit está libre y antes no; tras un fallo a medias queda libre).
+  Se suelta al terminar **la transacción de quien lo tiene**: el registro confirma por lotes (≤ 25 archivos); el importador, **archivo a archivo** desde BL-REC1 (ADR 0034; antes lo tenía hasta acabar el ciclo).
+  Se tiene, pues, lo que tarde en leerse y copiarse ese archivo. Un fallo lo suelta al deshacer ese archivo (pruebas: al guardar cada ficha está libre y antes no; tras un fallo a medias queda libre).
 - **Qué ocurre durante la espera de 60 s:** quien llega con el cerrojo ocupado **no abre otra transacción ni aborta la suya**: reintenta la misma consulta cada 0,25 s (sin bloquear el bucle de eventos).
   Si pasan 60 s lanza `CerrojoDeContenidoOcupado` **antes de insertar nada**:
   - **importador:** anota «otra operación estaba registrando contenido; se reintentará en el próximo ciclo» **y corta el recorrido** («El ciclo se detuvo antes de mirar el resto de las descargas»), para no esperar 60 s por
@@ -107,7 +107,7 @@ Ahora ambos pasan por `tomar_cerrojo_de_contenido` en `_triage_and_match`:
   - **registro:** se detiene en la fase «El catálogo estaba ocupado» (lo confirmado se conserva, el lote en curso no se guarda) y la pantalla pide buscar de nuevo; no se crea el informe `registro_incremental` de un registro que no terminó.
   Si la ocupación se repite, cada ciclo/intento vuelve a fallar visiblemente con el mismo mensaje; ninguna operación queda esperando indefinidamente.
 - **Informes de los dos lados:** el que perdió la carrera lo cuenta como repetido y nombra el archivo del que es copia («duplicado de …»); el que ganó cuenta lo que registró. Ninguno dice «nada» ni queda sin explicar (prueba).
-- **Coste:** mientras un ciclo del importador tiene una transacción abierta, un registro de la biblioteca espera (hasta 60 s por archivo y luego se detiene). Es un reparto asumido:
+- **Coste:** mientras el importador copia un archivo, un registro de la biblioteca espera (hasta 60 s por archivo y luego se detiene). Es un reparto asumido:
   no hay carrera y nada se pierde, a cambio de que los dos no avancen a la vez cuando coinciden. No hay restricción única nueva (habría que revisar los datos existentes).
 - **Otros escritores:** el etiquetado y las asignaciones no crean filas por contenido; no pasan por el cerrojo.
 
@@ -161,7 +161,7 @@ Un archivo que se puede `stat` pero falla al leer (`open`/`read`: permisos, erro
 | La carrera era real (el mismo escenario sin el cerrojo duplica) | `…::test_control_negativo_sin_el_cerrojo_el_mismo_escenario_si_duplica` |
 | Cerrojo ocupado por el importador → el registro se detiene en «ocupado» sin insertar; por el registro → el importador deja el archivo y reintenta | `…::test_si_el_importador_tiene_el_cerrojo…`, `…::test_si_el_registro_tiene_el_cerrojo…` |
 | El cerrojo se libera aunque falle quien lo tenía | `…::test_el_cerrojo_se_libera_al_acabar_la_transaccion_aunque_falle`, `…::test_si_el_ciclo_del_importador_falla_a_medias…` |
-| El importador toma el cerrojo antes de buscar por contenido y lo suelta tras el commit del ciclo | `…::test_el_cerrojo_se_toma_antes_de_buscar_por_contenido_y_se_suelta_tras_el_commit_del_ciclo` |
+| El importador toma el cerrojo antes de buscar por contenido y lo suelta al guardar cada archivo (BL-REC1) | `…::test_el_cerrojo_se_toma_antes_de_buscar_por_contenido_y_se_suelta_al_guardar_cada_archivo` |
 | Con el cerrojo ocupado el importador espera una sola vez, corta el ciclo, deja las descargas y las incorpora en el siguiente | `…::test_si_el_registro_tiene_el_cerrojo_el_importador_deja_el_archivo_y_lo_reintenta` |
 | Cada archivo mirado cae en una categoría y el total cuadra; omitidos con su causa | `TestContabilidadYRecuperacion::test_cada_archivo_del_alcance_cae_en_una_categoria…` |
 | Commit aplicado con la respuesta perdida: se acredita sin duplicar ni decir «no se hizo nada» | `TestContabilidadYRecuperacion::test_commit_aplicado_con_la_respuesta_perdida…` |
