@@ -440,7 +440,7 @@ class TestPortadaDelArchivoYCandidatas:
         assert "por confirmar" in visible(t).lower()
         assert "Comparar con la portada del nº 4" in visible(t)
 
-    async def test_comparar_portada_ensena_las_dos_portadas_sin_afirmar_parecido(
+    async def test_comparar_portada_ensena_las_dos_portadas_sin_medir_parecido(
             self, entorno, fuentes_con_portada, tmp_path, monkeypatch):
         ids = await sembrar(entorno.banco, "Flash 01 (1987).cbz")
         id_ = ids["Flash 01 (1987).cbz"]
@@ -458,8 +458,12 @@ class TestPortadaDelArchivoYCandidatas:
             return ResultadoPortadaNumero(
                 EstadoPortadaNumero.OK, "https://comicvine.gamespot.com/a.jpg")
 
+        async def _comparar(*_a, **_k):
+            return None
+
         monkeypatch.setattr(asistente_carpetas, "ruta_previa_de_archivo", _local)
         monkeypatch.setattr(asistente_carpetas, "portada_de_numero_en_fuente", _fuente)
+        monkeypatch.setattr(asistente_carpetas, "comparar_portada_con_numero", _comparar)
         antes = await estado_de_la_base(entorno.banco)
         async with cliente() as c:
             r = await c.post(f"{RUTA}/comparar-portada", data={
@@ -469,8 +473,76 @@ class TestPortadaDelArchivoYCandidatas:
         assert f'src="/ui/pendientes/{id_}/portada"' in r.text
         assert "/ui/descubrir/portada?" in r.text and "source=comic_vine" in r.text
         assert llamadas == [("comic_vine", "4050", "1")]
-        assert "coincide" not in visible(r.text).lower() and "se parece" not in visible(r.text).lower()
+        assert "La portada coincide" not in visible(r.text)
+        assert "no se parece" not in visible(r.text).lower()
         assert await estado_de_la_base(entorno.banco) == antes
+
+    async def test_comparar_portada_muestra_la_insignia_solo_cuando_coincide(
+            self, entorno, fuentes_con_portada, tmp_path, monkeypatch):
+        ids = await sembrar(entorno.banco, "Flash 01 (1987).cbz")
+        id_ = ids["Flash 01 (1987).cbz"]
+        entorno.fuentes.resultados = [res(MetadataSource.COMIC_VINE, "4050", "Flash", 1987)]
+        token = tokens_de((await buscar(id_)).text)[0]
+        local = tmp_path / "local.jpg"
+        local.write_bytes(b"\xff\xd8\xff\xd9")
+        comparadas = []
+
+        async def _local(*_a, **_k):
+            return local
+
+        async def _fuente(*_a, **_k):
+            return ResultadoPortadaNumero(
+                EstadoPortadaNumero.OK, "https://comicvine.gamespot.com/a.jpg")
+
+        async def _comparar(ruta_local, url, **_k):
+            comparadas.append((ruta_local, url))
+            return True
+
+        monkeypatch.setattr(asistente_carpetas, "ruta_previa_de_archivo", _local)
+        monkeypatch.setattr(asistente_carpetas, "portada_de_numero_en_fuente", _fuente)
+        monkeypatch.setattr(asistente_carpetas, "comparar_portada_con_numero", _comparar)
+        async with cliente() as c:
+            r = await c.post(f"{RUTA}/comparar-portada", data={
+                "clave": CARPETA, "archivo": id_, "candidata_comparar": token})
+
+        assert r.status_code == 200
+        assert "La portada coincide con la del nº 1." in visible(r.text)
+        assert "no se parece" not in visible(r.text).lower()
+        assert f'src="/ui/pendientes/{id_}/portada"' in r.text
+        assert "/ui/descubrir/portada?" in r.text
+        assert comparadas == [(local, "https://comicvine.gamespot.com/a.jpg")]
+
+    async def test_comparar_portada_no_muestra_insignia_cuando_no_coincide(
+            self, entorno, fuentes_con_portada, tmp_path, monkeypatch):
+        ids = await sembrar(entorno.banco, "Flash 01 (1987).cbz")
+        id_ = ids["Flash 01 (1987).cbz"]
+        entorno.fuentes.resultados = [res(MetadataSource.COMIC_VINE, "4050", "Flash", 1987)]
+        token = tokens_de((await buscar(id_)).text)[0]
+        local = tmp_path / "local.jpg"
+        local.write_bytes(b"\xff\xd8\xff\xd9")
+
+        async def _local(*_a, **_k):
+            return local
+
+        async def _fuente(*_a, **_k):
+            return ResultadoPortadaNumero(
+                EstadoPortadaNumero.OK, "https://comicvine.gamespot.com/a.jpg")
+
+        async def _comparar(*_a, **_k):
+            return False
+
+        monkeypatch.setattr(asistente_carpetas, "ruta_previa_de_archivo", _local)
+        monkeypatch.setattr(asistente_carpetas, "portada_de_numero_en_fuente", _fuente)
+        monkeypatch.setattr(asistente_carpetas, "comparar_portada_con_numero", _comparar)
+        async with cliente() as c:
+            r = await c.post(f"{RUTA}/comparar-portada", data={
+                "clave": CARPETA, "archivo": id_, "candidata_comparar": token})
+
+        assert r.status_code == 200
+        assert "La portada coincide" not in visible(r.text)
+        assert "no se parece" not in visible(r.text).lower()
+        assert f'src="/ui/pendientes/{id_}/portada"' in r.text
+        assert "/ui/descubrir/portada?" in r.text
 
     async def test_sin_portada_local_no_consulta_la_fuente(
             self, entorno, fuentes_con_portada, monkeypatch):
@@ -528,12 +600,17 @@ class TestPortadaDelArchivoYCandidatas:
         async def _fuente(*_a, **_k):
             return ResultadoPortadaNumero(EstadoPortadaNumero.SIN_NUMERO)
 
+        async def _comparar(*_a, **_k):
+            raise AssertionError("sin portada de la fuente no se compara")
+
         monkeypatch.setattr(asistente_carpetas, "ruta_previa_de_archivo", _local)
         monkeypatch.setattr(asistente_carpetas, "portada_de_numero_en_fuente", _fuente)
+        monkeypatch.setattr(asistente_carpetas, "comparar_portada_con_numero", _comparar)
         async with cliente() as c:
             r = await c.post(f"{RUTA}/comparar-portada", data={
                 "clave": CARPETA, "archivo": id_, "candidata_comparar": token})
 
         assert r.status_code == 200
         assert "Esta fuente no tiene el nº 1." in visible(r.text)
-        assert "coincide" not in visible(r.text).lower() and "se parece" not in visible(r.text).lower()
+        assert "La portada coincide" not in visible(r.text)
+        assert "no se parece" not in visible(r.text).lower()
