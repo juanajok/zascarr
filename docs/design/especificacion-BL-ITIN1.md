@@ -1,0 +1,54 @@
+# BL-ITIN1: itinerarios de lectura (#1652)
+
+Marco: ADR 0031, ADR 0035. Se apoya en BL-REDESC1 (permiso, gasto, cliente). Sin migración ni dependencias.
+
+**Aprobación:** el PO pidió implementarlo (2026-12-28); el contrato lo redacta el agente y se revisa con la PR.
+
+## 1. Qué hace
+
+En `/ui/itinerarios` la persona escribe qué le apetece leer. El proveedor ordena **hasta 12 pasos**, y cada paso
+es una serie o una saga **de su biblioteca**, con un motivo. Las lagunas las calcula el código: en cada paso de
+saga se dice cuántos números de esa saga faltan. Puede guardarlo como lista de lectura. No busca ni descarga, y
+no nombra nada que no esté en la biblioteca (ADR 0031, punto 5).
+
+## 2. Permiso
+
+Propio (`ia_itinerario_permiso`), con la misma regla que Redescubrir: ligado al proveedor, pide la contraseña
+actual, apagado por defecto. Aviso: «Se enviarán a {proveedor} lo que escribas y los títulos de tus series y
+sagas, con su editorial y año. No escribas datos personales. No se envía qué has leído, ni archivos, nombres de
+archivo, carpetas ni portadas.»
+
+## 3. Datos que salen
+
+Lista cerrada: `interes` (texto de la persona), `series` (`ref`, `titulo`, `editorial`, `anio`; ≤ 300) y
+`sagas` (`ref`, `titulo`; ≤ 60). Todo por `ia_saneado.sanear_campo`; cuerpo ≤ 32 KiB. Si no caben, van
+primero las series y sagas cuyo título comparte una palabra (≥ 4 letras) con el interés.
+
+### Texto libre: riesgo residual (ADR 0031, punto 4)
+
+El interés es el primer texto libre de la persona que sale de la instalación. El saneado quita rutas, IP, URL,
+correos y valores de la instalación, pero **no** reconoce nombres, direcciones postales, salud u otros datos
+personales que se escriban. Mitigación: ≤ 120 caracteres, aviso junto al campo, envío solo al pulsar, y no se
+guarda ni se registra. Si el saneado lo vacía, no hay llamada.
+
+## 4. Respuesta
+
+`{"titulo":"…","pasos":[{"ref":"s1","motivo":"…"}]}`, estricta. Referencia no enviada o repetida: fuera.
+Sin pasos válidos: error. Título ≤ 120, motivo ≤ 200, texto plano.
+
+## 5. Guardar como lista
+
+La persona pulsa «Guardar como lista», con el nombre editable. El formulario lleva `serie:<id>` o `saga:<id>`;
+el servidor los vuelve a leer y arma la lista: de una saga, sus números disponibles en su orden; de una serie,
+sus números con archivo por orden de número. Sin repetidos, como mucho 500. Id desconocido: se ignora. Sin
+ningún número: no se crea.
+
+## 6. Pruebas (`tests/test_itinerarios.py`, `tests/test_itinerarios_pg.py`)
+
+Permiso propio y sin llamada sin él; interés vacío o saneado a nada sin llamada; el mensaje lleva solo la lista
+cerrada y ninguna lectura; prioridad por palabras y tope; respuesta no válida y referencia inventada; lagunas
+de saga; pantalla escapada; consultas y creación de la lista en Postgres.
+
+## 7. Fuera
+
+Obras que no tienes, descargas, conversación de varios turnos, historial de intereses.
