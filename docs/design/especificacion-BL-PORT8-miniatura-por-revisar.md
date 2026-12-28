@@ -1,6 +1,8 @@
 # Especificación — BL-PORT8: portada del archivo en «Por revisar» (propuesta)
 
-**Estado:** v0.1 (2026-12-28), propuesta pendiente de aprobación del PO. **Sin código.**
+**Estado:** v1.0 (2026-12-28), **aprobada por el PO el 2026-12-28**. Implementada en la rama
+`portada-por-revisar` (spec `9edc1b47`, test `435a8739`, implementación `21a1cf1e`); pendiente de
+revisión y despliegue.
 **Base contrastada:** `origin/main` = `246d83b5` (2026-12-28).
 **Semilla:** petición del PO del 2026-12-28; decisión D-6 de [BL-PORT3](especificacion-BL-PORT3.md);
 [solución de la miniatura por número (BL-INF4)](especificacion-BL-INF4-portada-numero.md).
@@ -248,7 +250,7 @@ marcar ausencia; recargar la página lo reintenta.
 | AC-07 | Con `LECTOR_RAR_ENABLED=false`, sin `unar`/`lsar`, con el lector ocupado o con el presupuesto agotado no se escribe huella negativa; al corregir la condición la petición siguiente puede generar la portada. |
 | AC-08 | Un fallo de contenido de RAR queda en la marca de RAR; la petición siguiente no reintenta mientras la marca siga vigente. Un `tiempo` caduca a las 24 h. |
 | AC-09 | La extracción no escribe en la biblioteca ni modifica el archivo original; los únicos ficheros nuevos son los de la caché de portadas. |
-| AC-10 | `puede_tener_portada`, `extract_cover_thumbnail`, `ruta_previa` y la portada de número/serie conservan su contrato; las pruebas de BL-INF4, BL-PORT3 y la tarjeta ZIP existentes siguen en verde. |
+| AC-10 | `puede_tener_portada`, `extract_cover_thumbnail`, `ruta_previa` y la portada de número/serie conservan su contrato; las pruebas de BL-INF4, de portada de número/serie y de la tarjeta ZIP siguen en verde; la prohibición antigua de RAR en «Por revisar» se sustituye por la de BL-PORT8. |
 | AC-11 | La miniatura de un pendiente se reutiliza si el archivo pasa a un número: `ruta_previa` encuentra la misma caché por `File.id` y no vuelve a extraer. |
 
 **Criterios de revisión (sin prueba de comportamiento propia):** no se añade dependencia a
@@ -277,9 +279,13 @@ marcar ausencia; recargar la página lo reintenta.
    - PDF, EPUB y CBZ/ZIP no-tebeo siguen sin `<img>`.
    - El predicado de la tarjeta sigue sin tocar el disco.
    - Se actualiza a propósito la prueba que hoy exige ausencia de `<img>` para `.cbr` (V11).
+   - `tests/test_portada_rar.py::TestSinEfectosColaterales::test_pendientes_no_importa_el_lector`
+     deja de exigir que «Por revisar» no mencione el lector: ahora exige que no lo importe ni
+     extraiga directamente, y que delegue en `ruta_previa_de_archivo` (AC-27 revisado por BL-PORT8).
 3. `tests/test_web_portada_numero.py` o un `tests/test_web_portada_pendiente.py` nuevo
    - 200/304/404, cabeceras, `ETag` de la caché y cuerpo JPEG.
-4. Pruebas existentes que deben seguir pasando sin cambios:
+4. Pruebas existentes que deben seguir pasando (salvo las dos expectativas que BL-PORT8 cambia a
+   propósito, ya citadas):
    - `tests/test_portada_numero.py` (BL-INF4).
    - `tests/test_portada_rar.py` y `tests/test_portada_primer_legible.py` (BL-PORT3).
    - `tests/test_portada_serie*` / `tests/test_web_series*` de portada de serie.
