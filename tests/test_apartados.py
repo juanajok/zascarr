@@ -16,6 +16,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from zascarr.config import get_settings
+from zascarr.core.identidad_descarga import ObjetivoDeDeseo
 from zascarr.database import get_db
 from zascarr.main import app
 from zascarr.models import ComicTradition, LegalAcknowledgment, Series, Wishlist, WishlistStatus
@@ -99,10 +100,12 @@ def _orquestador(resultados) -> Orchestrator:
     return orq
 
 
-async def _grupos(resultados):
+async def _grupos(resultados, objetivo: ObjetivoDeDeseo | None = None):
     from zascarr.services.apartados import agrupar
 
     orq, deseo = _orquestador(resultados), _deseo()
+    if objetivo is not None:
+        orq._objetivo_de = AsyncMock(return_value=objetivo)
     await orq.preview_candidates(deseo)
     return agrupar(orq.apartados[deseo.id])
 
@@ -149,7 +152,8 @@ async def test_volumen_y_subtitulo_van_a_otra_edicion():
     volumen = _r("Batman Vol 2 012.cbz", n=10)
     subtitulo = _r("Batman - Hush 01.cbz", n=11)
 
-    grupos = await _grupos([volumen, subtitulo])
+    grupos = await _grupos(
+        [volumen, subtitulo], ObjetivoDeDeseo(titulo="Batman", numero=12, volumen=1))
 
     assert [(g.titulo, g.visibles) for g in grupos] == [
         ("Otra edición o versión", [volumen, subtitulo]),
@@ -193,6 +197,13 @@ async def test_el_motivo_no_dice_que_no_hay_nada_si_lo_hay(resultados, motivo):
     await _orquestador(resultados).preview_candidates(deseo)
 
     assert deseo.last_error == motivo
+
+
+def test_todos_los_motivos_de_identidad_tienen_grupo():
+    from zascarr.core.identidad_descarga import MotivoIdentidad
+    from zascarr.services.apartados import MotivoApartado, motivo_de_identidad
+
+    assert {motivo_de_identidad(m) for m in MotivoIdentidad} <= set(MotivoApartado)
 
 
 def test_el_motivo_nuevo_pide_elegir_y_dice_donde():

@@ -31,6 +31,7 @@ from zascarr.models import (
     WishlistOrigin,
     WishlistStatus,
 )
+from zascarr.services.apartados import agrupar
 from zascarr.services.legal import current_legal_version
 from zascarr.services.orchestrator import Orchestrator
 from zascarr.services.prowlarr import SearchResult
@@ -407,8 +408,12 @@ async def test_buscar_ahora_ensena_las_dudosas(mundo):
     mundo.resultados = [resultado("Superman Batman 12.cbz"), resultado("Batman 01-12.cbz")]
     async with mundo.fab() as s:
         item = await s.get(Wishlist, deseo.id)
-        vistas = await mundo.orquestador(s).preview_candidates(item)
-    assert {c.title for c in vistas} == {"Superman Batman 12.cbz", "Batman 01-12.cbz"}
+        orquestador = mundo.orquestador(s)
+        vistas = await orquestador.preview_candidates(item)
+        grupos = agrupar(orquestador.apartados[item.id])
+    assert vistas == []
+    assert {c.title for g in grupos for c in g.visibles} == {
+        "Superman Batman 12.cbz", "Batman 01-12.cbz"}
     assert mundo.enviadas == []
 
 

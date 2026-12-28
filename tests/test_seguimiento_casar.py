@@ -44,6 +44,12 @@ def test_un_anual_se_sigue_si_la_serie_es_anual():
     assert casar_fichero("Batman 1.cbz", serie, set()) is None
 
 
+def test_un_volumen_contradictorio_no_casa():
+    serie = Series(id=uuid4(), title="Batman", tradition=ComicTradition.AMERICAN, volume=1)
+    assert casar_fichero("Batman Vol 2 012.cbz", serie, set()) is None
+    assert casar_fichero("Batman Vol 1 012.cbz", serie, set()) == 12
+
+
 def test_tnn_solo_es_numero_en_francobelga():
     americana = Series(id=uuid4(), title="Absolute Batman",
                        tradition=ComicTradition.AMERICAN)

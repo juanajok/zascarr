@@ -83,7 +83,8 @@ def test_el_alias_activo_sigue_valiendo_en_la_identidad():
 
 
 def test_el_numero_no_entero_no_es_grapa():
-    assert dictaminar("Batman 1.5.cbz", _objetivo("Batman", 1)).motivo is MotivoIdentidad.NO_ENTERO
+    assert dictaminar("Batman 12a.cbz", _objetivo("Batman", 12)).motivo is MotivoIdentidad.NO_ENTERO
+    assert not dictaminar("Batman 1.5.cbz", _objetivo("Batman", 1)).coincide
 
 
 def test_el_deseo_de_un_numero_no_entero_elige_la_persona():
