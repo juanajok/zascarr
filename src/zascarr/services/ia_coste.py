@@ -260,7 +260,7 @@ async def llamar_con_reserva(
     cuerpo: bytes, *, settings: Any, libro: LibroGasto,
     reloj: Callable[[], datetime] | None = None,
     llamar: Callable[..., Awaitable[RespuestaModelo]] | None = None,
-    vigentes: Any = None,
+    vigentes: Any = None, funcion: str | None = None,
 ) -> RespuestaModelo:
     """Reserva, UNA llamada y ajuste (§7.1). Única ruta de F y G hacia el proveedor."""
     llamar = llamar or _llamar_por_defecto()
@@ -282,6 +282,8 @@ async def llamar_con_reserva(
     # Un fallo, el plazo o una cancelación salen de aquí con la reserva entera apuntada.
     # Con `vigentes`, el cliente comprueba los ajustes de ahora justo antes de enviar (§6.7.3).
     extra = {"vigentes": vigentes} if vigentes is not None else {}
+    if funcion is not None:
+        extra["funcion"] = funcion  # solo para el registro
     respuesta = await llamar(cuerpo, settings=settings, **extra)
 
     entrada, salida = respuesta.tokens_entrada, respuesta.tokens_salida

@@ -82,6 +82,8 @@ OVERRIDABLE_FIELDS: dict[str, tuple[str, ...]] = {
         "ia_enabled", "ia_base_url", "ia_base_url_clase", "ia_api_key", "ia_modelo",
         "ia_modo_coste", "ia_tarifa_entrada_eur_mtok", "ia_tarifa_salida_eur_mtok",
         "ia_tarifas_fecha", "ia_presupuesto_mensual_eur", "ia_peticiones_mes",
+        # BL-REDESC1: permiso propio; la regla vive en services/redescubrir.py.
+        "ia_redescubrir_permiso",
     ),
 }
 # Nunca se devuelven en claro tras guardarse (D11): la UI los muestra
@@ -92,7 +94,8 @@ SECRET_FIELDS = {
 }
 #: Secretos que el código puede BORRAR (`save()` trata un secreto vacío como «no cambiar»). Solo la
 #: clave del proveedor de IA, que se borra al cambiar el origen (BL-IA03 §3.1, C2).
-_SECRETOS_BORRABLES = {"ia_api_key"}
+# El permiso de «Redescubrir» no es secreto: está aquí porque desactivarlo es vaciarlo.
+_SECRETOS_BORRABLES = {"ia_api_key", "ia_redescubrir_permiso"}
 # Campos donde un valor vacío guardado en la BD significa "vuelve al valor del
 # `.env`" en vez de "pisa con vacío". `base_url` es el caso que importa — es la
 # vía de recuperación si el middleware de seguridad da 403 y Ajustes es

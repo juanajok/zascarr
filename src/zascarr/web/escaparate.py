@@ -3,7 +3,8 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from zascarr.services import actividad, lector
+from zascarr.config import get_settings
+from zascarr.services import actividad, ia_ajustes, lector
 
 LIMITE = 6
 
@@ -22,6 +23,8 @@ async def contexto(db: AsyncSession) -> dict:
         "autores": await actividad.autores_destacados(db, LIMITE),
         "tradiciones": await actividad.tradiciones_con_conteo(db),
         "huecos": [],
+        # BL-REDESC1: sin IA configurada no se enseña nada de ella (ADR 0031).
+        "ia_redescubrir": ia_ajustes.ia_configurada(get_settings()),
     }
     # BL-UX4: al final, para que un fallo no deje la sesión a medias para los demás bloques.
     datos["continuar"] = await lector.anotar_destinos(db, continuar)

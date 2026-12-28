@@ -442,6 +442,8 @@ class Settings(BaseSettings):
     ia_presupuesto_mensual_eur: str = Field(default="5")
     #: Tope de peticiones al mes en `cuota_fija`; 0 = sin fijar.
     ia_peticiones_mes: int = Field(default=0)
+    #: BL-REDESC1: marca del aviso aceptado para «Redescubrir»; vacía = sin permiso.
+    ia_redescubrir_permiso: str = Field(default="")
 
     # ── App ────────────────────────────────────────────────────────
     app_name: str = "ZascArr"

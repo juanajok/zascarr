@@ -297,7 +297,7 @@ def web(monkeypatch):
     def _montar(s):
         monkeypatch.setattr(vista, "get_settings", lambda: s)
         app.dependency_overrides[get_db] = lambda: AsyncMock()
-        return TestClient(app, headers={"Origin": "http://testserver"}, follow_redirects=False)
+        return TestClient(app, follow_redirects=False)
 
     yield _montar
     app.dependency_overrides.pop(get_db, None)

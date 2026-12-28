@@ -46,6 +46,7 @@
   <section class="escaparate-bloque" id="redescubre" aria-labelledby="escaparate-redescubre">
     <h2 id="escaparate-redescubre">Redescubre tu estantería</h2>
     <p class="muted">Cambian cada día, según lo que has leído en ZascArr.</p>
+    {% if ia_redescubrir %}<p><a href="/ui/redescubrir">Pedir propuestas razonadas</a></p>{% endif %}
     <div id="sugerencias">
       {% set sugerencias = redescubre %}
       {% include "_sugerencias_escaparate.html" %}
