@@ -20,7 +20,9 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.config import get_settings
+from zascarr.core.identidad_descarga import ObjetivoDeDeseo, dictaminar
 from zascarr.core.matcher import normalize_title
+from zascarr.core.volumen import volumen_explicito
 from zascarr.models import (
     EstadoAlias,
     File,
@@ -35,7 +37,6 @@ from zascarr.models import (
 )
 from zascarr.services.legal import is_acknowledged
 from zascarr.services.series import numero_de_grapa
-from zascarr.utils.naming import normalize_series_name, parse_comic_filename
 
 logger = structlog.get_logger()
 
@@ -79,66 +80,43 @@ def _norm_alias(valor: str) -> str:
     return normalize_title(valor or "")
 
 
-#: Marcadores de recopilatorio que el parser de nombres no siempre marca como
-#: edición («One Piece 01 - Edición 3 en 1»): no identifican UNA grapa.
-_RECOPILATORIO = re.compile(
-    r"\b(?:\d+\s*en\s*1|integral|omnibus|omnigold|deluxe|colecci[oó]n|collection|pack)\b",
-    re.IGNORECASE)
-
-
 def casar_fichero(nombre: str, serie: Series, alias: set[str]) -> int | None:
     """Número de una grapa si el nombre de fichero casa con la serie, o None.
 
-    Regla de identidad (la misma de `_candidato_es_del_numero`): parsear el
-    NOMBRE DE FICHERO, rechazar tomos/ómnibus/anuales/especiales/packs y números
-    no enteros, y exigir igualdad del nombre normalizado con el título o un alias
-    local. Falla cerrado; nunca usa el título del hilo ni el título del release.
+    BL-IDENT1: delega en la misma identidad que el envío automático. La serie
+    aporta su tradición, su `kind` y su volumen; los alias se normalizan. Un
+    anual casa si la serie es anual; un `Tnn` solo es número en el BD; los
+    tomos, recopilatorios, packs, especiales y números no enteros no casan.
+    Falla cerrado; nunca usa el título del hilo ni el título del release.
     """
-    if _RECOPILATORIO.search(nombre or ""):
-        return None
-    parsed = parse_comic_filename(nombre)
-    if parsed.edition_kind is not None:
-        return None
-    if parsed.is_annual or parsed.is_special or parsed.is_pack:
-        return None
-    texto = (parsed.issue_number or "").strip()
-    if not texto.isdigit():
-        return None
-    candidato = normalize_series_name(parsed.series or "")
-    if not candidato:
-        return None
-    titulo = normalize_series_name(serie.title or "")
-    if titulo and candidato == titulo:
-        return int(texto)
-    alias_norm = {normalize_title(a) for a in (alias or set())}
-    return int(texto) if candidato in alias_norm else None
+    kind = getattr(serie, "kind", None) or SeriesKind.REGULAR
+    objetivo = ObjetivoDeDeseo(
+        titulo=serie.title or "",
+        alias=frozenset(normalize_title(a) for a in (alias or set())),
+        numero=None,
+        kind=kind,
+        tradition=getattr(serie, "tradition", None),
+        unica=kind == SeriesKind.ONE_SHOT,
+        volumen=volumen_explicito(getattr(serie, "volume", None), serie.title or ""),
+    )
+    veredicto = dictaminar(nombre, objetivo)
+    return veredicto.numero if veredicto.coincide else None
 
 
 def elegir_serie(parsed, series_seguidas: list[Series],
                  alias_por_serie: dict[UUID, set[str]]) -> tuple[Series, int] | None:
     """Elige una única serie seguida para el nombre/parseo; ambigüedad ⇒ None.
 
-    Acepta tanto el nombre de fichero como el `ParsedComicName` ya parseado, para
-    que los adaptadores no tengan que volver a parsear. Se registra
+    Acepta tanto el nombre de fichero como el `ParsedComicName` ya parseado (se
+    reutiliza su nombre original para pasar por la misma identidad). Se registra
     `seguimiento.ambiguo` sin el nombre completo del release (solo número y series).
     """
+    nombre = parsed if isinstance(parsed, str) else (getattr(parsed, "original_filename", "") or "")
+    if not nombre:
+        return None
     candidatas: list[tuple[Series, int]] = []
     for serie in series_seguidas:
-        if isinstance(parsed, str):
-            numero = casar_fichero(parsed, serie, alias_por_serie.get(serie.id, set()))
-        else:
-            parsed.edition_kind = getattr(parsed, "edition_kind", None)
-            texto = (getattr(parsed, "issue_number", "") or "").strip()
-            if (parsed.edition_kind is not None or getattr(parsed, "is_annual", False)
-                    or getattr(parsed, "is_special", False) or getattr(parsed, "is_pack", False)
-                    or not texto.isdigit()):
-                numero = None
-            else:
-                candidato = normalize_series_name(getattr(parsed, "series", "") or "")
-                titulo = normalize_series_name(serie.title or "")
-                aliases = {normalize_title(a) for a in alias_por_serie.get(serie.id, set())}
-                numero = (int(texto) if candidato and
-                          (candidato == titulo or candidato in aliases) else None)
+        numero = casar_fichero(nombre, serie, alias_por_serie.get(serie.id, set()))
         if numero is not None:
             candidatas.append((serie, numero))
     if not candidatas:
@@ -180,7 +158,6 @@ _MESES_ACTIVIDAD.update({nombre[:3]: i for nombre, i in list(_MESES_ACTIVIDAD.it
 
 def _fecha_con_mes(limpio: str) -> datetime | None:
     """Fecha IPB en inglés o español («5th August 2026 - 18:24», «Nov 14 2019, 14:38»)."""
-    import re
 
     # Quita ordinales ingleses y normaliza el separador fecha/hora.
     normal = re.sub(r"(\d{1,2})(?:st|nd|rd|th)\b", r"\1", limpio, flags=re.I)

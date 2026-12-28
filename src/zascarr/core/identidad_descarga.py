@@ -1,22 +1,55 @@
 """¿Una descarga es, sin duda, lo que pide un deseo?
 
-Puro, sin BD ni red. `es_seguro` (BL-CICLO1, R3) decide si el ciclo automático la envía;
-`acredita_el_numero` (BL-INT9), si al llegar puede crear el número. Ante la duda, elige la persona.
-Especificaciones: `docs/design/especificacion-BL-CICLO1.md` y `especificacion-BL-INT9.md`.
+`dictaminar` (BL-IDENT1) es la **única** puerta de identidad: la usan el envío automático
+(`es_seguro`), «Buscar ahora», el seguimiento y «Los que haya ahora». `acredita_el_numero`
+(BL-INT9) añade las restricciones propias de la creación del número al importar.
+
+Puro, sin BD ni red. Ante la duda, elige la persona. Especificaciones:
+`docs/design/especificacion-BL-IDENT1.md`, `especificacion-BL-CICLO1.md` y
+`especificacion-BL-INT9.md`.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from zascarr.core.anio_de_carpeta import empieza_despues
 from zascarr.core.matcher import normalize_title
 from zascarr.core.volumen import VOLUMEN, volumen_contradice, volumen_para_la_guarda
+from zascarr.models import ComicTradition, SeriesKind
 from zascarr.utils.naming import es_titulo_de_anual, normalize_series_name, parse_comic_filename
 
 if TYPE_CHECKING:
     from zascarr.core.importer_triage import ComicInfo
+
+
+class MotivoIdentidad(StrEnum):
+    """Por qué un archivo no es, sin duda, el deseado. El orden es el de §4.2.1."""
+
+    OTRA_SERIE = "otra_serie"
+    PAQUETE = "paquete"
+    ESPECIAL = "especial"
+    ANUAL = "anual"
+    TOMO = "tomo"
+    RECOPILATORIO = "recopilatorio"
+    SIN_NUMERO = "sin_numero"
+    NO_ENTERO = "no_entero"
+    SUBTITULO = "subtitulo"
+    VOLUMEN = "volumen"
+    OTRO_NUMERO = "otro_numero"
+    ELIGE_PERSONA = "elige_persona"
+
+
+@dataclass(frozen=True)
+class Dictamen:
+    """Resultado de la identidad de un nombre contra un deseo."""
+    coincide: bool
+    motivo: MotivoIdentidad | None
+    #: Número entero que declara el nombre, aunque el veredicto sea negativo.
+    numero: int | None = None
 
 
 @dataclass(frozen=True)
@@ -32,34 +65,108 @@ class ObjetivoDeDeseo:
     numero: int | None = None
     #: Se pide un número que no es una grapa entera (anual, 1.5, sin número): nada es seguro.
     elige_persona: bool = False
+    #: BL-IDENT1: la tradición de la serie. Sin ella, `Tnn` no es un número.
+    tradition: ComicTradition | None = None
+    #: BL-IDENT1: la serie es regular, anual, especial u obra única.
+    kind: SeriesKind = SeriesKind.REGULAR
 
 
-def es_seguro(nombre: str, objetivo: ObjetivoDeDeseo) -> bool:
-    """Falla cerrado: sin serie con la que comparar, no hay nada seguro."""
-    if objetivo.elige_persona:
-        return False
-    leido = parse_comic_filename(nombre)
+#: Marcadores de recopilatorio que el parser no marca como edición («3 en 1»).
+_RECOPILATORIO = re.compile(
+    r"\b(?:\d+\s*en\s*1|integral|omnibus|omnigold|deluxe|colecci[oó]n|collection|pack)\b",
+    re.IGNORECASE,
+)
+#: `Astérix T01`: en el BD europeo el tomo es el número; en el resto, es un tomo.
+_TNN = re.compile(r"\bT(\d{2,3})\b", re.IGNORECASE)
+_SERIE_ANUAL = re.compile(r"\s+(?:annual|anual)\s*$", re.IGNORECASE)
+
+
+def _numero_declarado(leido) -> int | None:
+    texto = (leido.issue_number or "").strip()
+    return int(texto) if texto.isdigit() else None
+
+
+def _objetivo_es_anual(objetivo: ObjetivoDeDeseo) -> bool:
+    if objetivo.kind == SeriesKind.ANNUAL:
+        return True
+    for texto in (objetivo.titulo, *objetivo.alias):
+        if {"annual", "anual"} & set(normalize_title(texto or "").split()):
+            return True
+    return False
+
+
+def _coincide_serie(leido, objetivo: ObjetivoDeDeseo) -> bool:
+    """Serie/título o alias. Un anual también casa por su serie madre.
+
+    Así un `Batman Annual 01` pedido para «Batman» llega al motivo `ANUAL` y no se
+    confunde con una serie ajena. El archivo anual sigue sin valer para una serie regular.
+    """
     serie = normalize_series_name(leido.series or "")
     if not serie:
         return False
-    if (serie != normalize_series_name(objetivo.titulo or "")
-            and normalize_title(leido.series) not in objetivo.alias):
-        return False
-    if leido.is_pack or leido.is_special or leido.subtitulo:
-        return False
-    # La serie leída conserva «Annual»/«Anual»: si es igual a la pedida, se piden los anuales.
-    if leido.is_annual and not {"annual", "anual"} & set(serie.split()):
-        return False
-    numero = (leido.issue_number or "").strip()
+    if serie == normalize_series_name(objetivo.titulo or ""):
+        return True
+    if normalize_title(leido.series or "") in objetivo.alias:
+        return True
+    if leido.is_annual:
+        base = normalize_series_name(_SERIE_ANUAL.sub("", leido.series or ""))
+        return bool(base) and base == normalize_series_name(objetivo.titulo or "")
+    return False
+
+
+def _dictaminar(leido, nombre: str, objetivo: ObjetivoDeDeseo) -> Dictamen:
+    """Orden de §4.2.1 de BL-IDENT1. El primer paso que aplica manda."""
+    numero = _numero_declarado(leido)
+    if objetivo.elige_persona:
+        return Dictamen(False, MotivoIdentidad.ELIGE_PERSONA, numero)
+    if not _coincide_serie(leido, objetivo):
+        return Dictamen(False, MotivoIdentidad.OTRA_SERIE, numero)
+    if leido.is_pack:
+        return Dictamen(False, MotivoIdentidad.PAQUETE, numero)
+    if leido.is_special:
+        return Dictamen(False, MotivoIdentidad.ESPECIAL, numero)
+    if leido.is_annual and not _objetivo_es_anual(objetivo):
+        return Dictamen(False, MotivoIdentidad.ANUAL, numero)
+    if _TNN.search(nombre or "") and objetivo.tradition != ComicTradition.FRANCO_BELGIAN:
+        return Dictamen(False, MotivoIdentidad.TOMO, numero)
+
+    texto = (leido.issue_number or "").strip()
     if objetivo.unica and objetivo.numero is None:
-        return numero in ("", "1")
+        # BL-CICLO1: la obra única mantiene su trato; una edición integral de la
+        # propia obra vale, pero otro número no.
+        if leido.subtitulo:
+            return Dictamen(False, MotivoIdentidad.SUBTITULO, numero)
+        if texto in ("", "1"):
+            return Dictamen(True, None, numero)
+        return Dictamen(False, MotivoIdentidad.OTRO_NUMERO, numero)
+
     if leido.edition_kind is not None:
-        return False
-    # La misma lectura que el matcher (BL-MATCH1): un año («v2016») no es un volumen.
+        return Dictamen(False, MotivoIdentidad.TOMO, numero)
+    if _RECOPILATORIO.search(nombre or ""):
+        return Dictamen(False, MotivoIdentidad.RECOPILATORIO, numero)
+    if not texto:
+        return Dictamen(False, MotivoIdentidad.SIN_NUMERO, numero)
+    if not texto.isdigit():
+        return Dictamen(False, MotivoIdentidad.NO_ENTERO, numero)
+    if leido.subtitulo:
+        return Dictamen(False, MotivoIdentidad.SUBTITULO, numero)
+
     volumen = volumen_para_la_guarda(Path(nombre), objetivo.titulo, leido.volume)
     if None not in (objetivo.volumen, volumen) and volumen != objetivo.volumen:
-        return False
-    return numero.isdigit() and objetivo.numero in (None, int(numero))
+        return Dictamen(False, MotivoIdentidad.VOLUMEN, numero)
+    if objetivo.numero is not None and int(texto) != objetivo.numero:
+        return Dictamen(False, MotivoIdentidad.OTRO_NUMERO, numero)
+    return Dictamen(True, None, numero)
+
+
+def dictaminar(nombre: str, objetivo: ObjetivoDeDeseo) -> Dictamen:
+    """La identidad del archivo contra el deseo (pura y cerrada)."""
+    return _dictaminar(parse_comic_filename(nombre or ""), nombre or "", objetivo)
+
+
+def es_seguro(nombre: str, objetivo: ObjetivoDeDeseo) -> bool:
+    """Fachada booleana histórica: `dictaminar` decide, una sola vez."""
+    return dictaminar(nombre, objetivo).coincide
 
 
 def acredita_el_numero(ruta: Path, objetivo: ObjetivoDeDeseo, comienzo: int | None,

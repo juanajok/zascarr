@@ -47,7 +47,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.config import get_settings
-from zascarr.core.identidad_descarga import ObjetivoDeDeseo, es_seguro
+from zascarr.core.identidad_descarga import ObjetivoDeDeseo, dictaminar, es_seguro
 from zascarr.core.matcher import normalize_title
 from zascarr.core.volumen import volumen_explicito
 from zascarr.models import (
@@ -67,7 +67,12 @@ from zascarr.models import (
 )
 from zascarr.services import tareas
 from zascarr.services.amule import AMuleClient
-from zascarr.services.apartados import ENCAJAN, NO_ES_EL_NUMERO, MotivoApartado
+from zascarr.services.apartados import (
+    ENCAJAN,
+    NO_ES_EL_NUMERO,
+    MotivoApartado,
+    motivo_de_identidad,
+)
 from zascarr.services.auth import sign_token, verify_token
 from zascarr.services.blog_feed import buscar_en_feed, estado_feed, resultados_de_busqueda
 from zascarr.services.legal import is_acknowledged
@@ -685,6 +690,15 @@ class Orchestrator:
                 item.last_error = MOTIVO_CANDIDATO_RECHAZADO
             elif any(m in ENCAJAN for _, m in self.apartados[item.id]):
                 item.last_error = MOTIVO_ENCAJA_APARTADO
+            elif (any(m is MotivoApartado.EDICION for _, m in apartados)
+                  or (objetivo.numero is None and any(
+                      m not in (MotivoApartado.SIN_EL_NOMBRE,
+                                MotivoApartado.NADIE_LO_COMPARTE,
+                                MotivoApartado.PESA_DEMASIADO)
+                      for _, m in apartados))):
+                # BL-IDENT1: una edición dudosa o un pack de una serie entera son
+                # opciones que la persona puede elegir; no «otro número».
+                item.last_error = MOTIVO_ELIGE_TU
             elif any(m in NO_ES_EL_NUMERO for _, m in apartados):
                 item.last_error = MOTIVO_NUMERO_DISTINTO
             else:
@@ -800,7 +814,9 @@ class Orchestrator:
             elige_persona = numero is None
         return ObjetivoDeDeseo(
             titulo=titulo, alias=alias, unica=unica, numero=numero, elige_persona=elige_persona,
-            volumen=volumen_explicito(serie.volume if serie else None, titulo))
+            volumen=volumen_explicito(serie.volume if serie else None, titulo),
+            tradition=serie.tradition if serie else None,
+            kind=(serie.kind if serie and serie.kind is not None else SeriesKind.REGULAR))
 
     # ── D10: búsqueda manual con confirmación explícita ──────────────────────
 
@@ -1157,58 +1173,20 @@ class Orchestrator:
     @staticmethod
     def _candidato_es_del_numero(candidate: SearchResult, numero: int,
                                  titulo_serie: str = "",
-                                 alias_serie: set[str] | None = None) -> bool:
-        """D8: ¿este candidato es ESE número de ESA serie?
+                                 alias_serie: set[str] | None = None, *,
+                                 tradition=None, kind=None, volumen=None) -> bool:
+        """Fachada histórica de `dictaminar`: misma identidad que el envío automático.
 
-        **Falla cerrado**: sin serie con la que comparar, no se acepta nada.
-        Preferimos dejar el número en Pendientes antes que dar por bueno un
-        candidato de otra serie.
-
-        El número se compara como entero y solo si el texto parseado es todo
-        dígitos: así "04" vale para el 4, y "1.5", "4-6" o "12a" se rechazan de
-        forma explícita en vez de por accidente (`lstrip("0")` funcionaba para el
-        0 porque ambos lados quedaban vacíos, pero era frágil).
-
-        El título se compara por **igualdad** del normalizado, no por contención:
-        la contención acepta series distintas que comparten prefijo —"Batman" en
-        "Batman Beyond", "Spider-Man" en "Spider-Man 2099", "Superman" en
-        "Superman Batman"— en los dos sentidos. Medido con una muestra de rutas
-        reales (81; no se versiona): igualdad acierta 71 y los 5 casos que solo
-        pasaban con contención **no eran series distintas legítimas sino
-        sobre-captura del parser** (una coletilla pegada al título, o el autor
-        delante de la obra). Un subtítulo tras " - " ("Asterix T01 - Asterix el Galo")
-        lo separa ya el parser (RF-04), así que la igualdad no lo pierde.
-
-        Esa holgura **ya existe y no se toca**: los alias locales de B13 que el
-        coleccionista confirmó a mano para esta serie. Un release español puede
-        llamar "La Patrulla-X" a una serie catalogada como "X-Men", y sin alias
-        la igualdad estricta descartaría el candidato bueno. Aceptarlos no
-        afloja el filtro porque no inventan nada: son lo que una persona ya dio
-        por bueno. **Límite conocido (arranque en frío):** un alias solo se
-        aprende cuando ya hay un fichero asignado a mano desde Pendientes, así
-        que la PRIMERA búsqueda de una serie recién dada de alta con nombre
-        inglés y releases en español se queda sin candidatos; el motivo del item
-        invita a importar uno y asignarlo, que es lo que enseña el alias."""
-        parsed = parse_comic_filename(candidate.title)
-        if parsed.edition_kind is not None:      # ómnibus/tomo: no es la grapa #N
-            return False
-        texto = (parsed.issue_number or "").strip()
-        if not texto.isdigit():
-            return False
-        if int(texto) != numero:
-            return False
-        norm_cand = normalize_series_name(parsed.series or "")
-        # Un normalizado vacío haría `"" in ...` o `== ""` y colaría cualquier
-        # cosa (un título como "004" normaliza a nada).
-        if not norm_cand:
-            return False
-        norm_serie = normalize_series_name(titulo_serie or "")
-        if norm_serie and norm_cand == norm_serie:
-            return True
-        # Alias locales (B13): es lo que una persona ya confirmó a mano para esta
-        # instalación, así que aceptarlos no afloja el filtro — no inventa nada.
-        # Sigue fallando cerrado: sin serie Y sin alias, no se acepta nada.
-        return normalize_title(parsed.series or "") in (alias_serie or set())
+        Se conserva para pruebas y llamadas antiguas; el ciclo, la vista y el
+        seguimiento usan `dictaminar` directamente. Los alias se normalizan aquí
+        porque el llamador histórico los entrega como los guardó.
+        """
+        objetivo = ObjetivoDeDeseo(
+            titulo=titulo_serie or "", alias=frozenset(
+                normalize_title(a) for a in (alias_serie or ())),
+            numero=numero, tradition=tradition,
+            kind=(kind or SeriesKind.REGULAR), volumen=volumen)
+        return dictaminar(candidate.title, objetivo).coincide
 
     def _ranked_candidates(self, results: list[SearchResult], query: str) -> list[SearchResult]:
         """Todo el pool rankeado, no solo el ganador — D1 prueba el
@@ -1243,22 +1221,20 @@ class Orchestrator:
     @classmethod
     def _motivo_de_apartado(cls, candidato: SearchResult, nombre: str,
                             objetivo: ObjetivoDeDeseo) -> MotivoApartado | None:
-        """BL-QUIERO2 (R1): el primer filtro que lo aparta (nombre, serie y número, tamaño,
-        nadie lo comparte), o `None` si pasa todos."""
+        """BL-IDENT1: el primer filtro que lo aparta, con la misma identidad que el envío.
+
+        Primero el pre-filtro de relevancia (nombre), después `dictaminar` (serie,
+        edición, anual, número, volumen...) y por último las causas de descarga
+        (tamaño, nadie lo comparte). Un resultado normal aquí es seguro también en
+        el ciclo; no hay una segunda regla que pueda contradecirlo.
+        """
         alias = set(objetivo.alias)
         if not cls._relevantes([candidato], nombre, alias):
             return MotivoApartado.SIN_EL_NOMBRE
-        if objetivo.numero is not None and not cls._candidato_es_del_numero(
-                candidato, objetivo.numero, objetivo.titulo, alias):
-            leido = parse_comic_filename(candidato.title)
-            if leido.edition_kind is not None:
-                return MotivoApartado.TOMO
-            texto = (leido.issue_number or "").strip()
-            if not texto:
-                return MotivoApartado.SIN_NUMERO
-            if not texto.isdigit() or int(texto) != objetivo.numero:
-                return MotivoApartado.OTRO_NUMERO
-            return MotivoApartado.OTRA_SERIE
+        veredicto = dictaminar(candidato.title, objetivo)
+        if not veredicto.coincide:
+            assert veredicto.motivo is not None
+            return motivo_de_identidad(veredicto.motivo)
         return cls._motivo_de_descarga(candidato)
 
     @classmethod
