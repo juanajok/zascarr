@@ -65,6 +65,19 @@ def volumen_para_la_guarda(
     return None if volumen is None or volumen in _ANIOS else volumen
 
 
+def volumen_contradice(
+    declarado: int, de_la_serie: int | None, comienzo: int | None,
+) -> bool | None:
+    """BL-INT9: ¿el volumen declarado no es el de la serie? `None` si no hay con qué compararlo.
+
+    Un año («v2016») se compara con el comienzo de la serie, con el margen de ±1 del matcher."""
+    if declarado in _ANIOS:
+        return None if comienzo is None else abs(declarado - comienzo) > 1
+    if de_la_serie is None or de_la_serie in _ANIOS:
+        return None
+    return declarado != de_la_serie
+
+
 _ANIO_ENTRE_PARENTESIS = re.compile(r"\((\d{4})\)")
 
 

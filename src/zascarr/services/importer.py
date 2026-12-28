@@ -33,6 +33,7 @@ from uuid import UUID
 import structlog
 from sqlalchemy import cast, func, literal, or_, select, text, update
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.config import get_settings
@@ -55,7 +56,7 @@ from zascarr.models import (
     ResultadoComprobacion,
     Series,
 )
-from zascarr.services import tareas
+from zascarr.services import numero_pedido, tareas
 from zascarr.services.comicinfo import aplicar_a_issue
 from zascarr.services.compartidos import carpeta_transmission_local
 from zascarr.services.etiquetas_comicinfo import aplicar_comicinfo
@@ -256,6 +257,8 @@ class _Outcome:
     # para que ReviewService.assign_to_series sepa qué Issue.format poner
     # al confirmar la asignación, en vez de SINGLE_ISSUE por defecto.
     edition_kind: str | None = None
+    #: El nombre tal como lo ha leído el matcher (BL-INT9).
+    parsed: ParsedComicName | None = None
 
 
 def _dispositivo(ruta: str | Path) -> int:
@@ -518,7 +521,7 @@ async def _triage_and_match(
     parsed, aplicada = parsear_nombre(tr.path, pista)
     edition_kind = parsed.edition_kind
     result = await decidir_por_nombre(matcher, tr, parsed)
-    outcome = _Outcome(tr=tr, result=result, edition_kind=edition_kind)
+    outcome = _Outcome(tr=tr, result=result, edition_kind=edition_kind, parsed=parsed)
     if aplicada:
         outcome.cohorte_explicacion = pista.explicacion
     return outcome
@@ -899,8 +902,18 @@ class Importer:
             )
             return
         tr, result = outcome.tr, outcome.result
-        is_unsorted = result.status == MatchStatus.UNSORTED or not result.series_id
         ajustes = get_settings()
+        numero = numero_pedido.numero_leido(tr, outcome.parsed)
+        if await numero_pedido.lo_pide_otra_edicion(self._db, path, result, numero, ajustes):
+            # BL-INT9 (R21): el deseo solo frena; la edición la elige una persona.
+            titulo = result.empatadas_por_numero[0].title
+            result = outcome.result = MatchResult(
+                MatchStatus.UNSORTED, candidates=list(result.empatadas_por_numero),
+                notes=[*result.notes, "otra de las series empatadas tiene pedido ese número"],
+                motivo_revision=(f"Pediste el número {numero} de otra edición de «{titulo}». "
+                                 "Comprueba la serie antes de organizar."))
+        pedido = await numero_pedido.acreditar(self._db, path, result, tr, numero, ajustes)
+        is_unsorted = result.status == MatchStatus.UNSORTED or not result.series_id
 
         # Resolver la raíz ANTES de construir la ruta o mover: si no está
         # disponible, el archivo se queda en la cola y no se inventa otra.
@@ -932,7 +945,9 @@ class Importer:
             and not parsed_para_destino.is_pack
             and (tr.strong_candidate or parsed_para_destino.confidence >= 0.7)
         )
-        if (not is_unsorted and result.issue_id is None and crear_numero
+        if pedido is not None:
+            numero_destino = str(pedido.numero)
+        elif (not is_unsorted and result.issue_id is None and crear_numero
                 and (not puede_crear_numero
                      or await self._serie_tiene_numeros(result.series_id))):
             is_unsorted = True
@@ -1020,9 +1035,10 @@ class Importer:
         )
         self._db.add(file_rec)
         await self._db.flush()
-        if (not is_unsorted and result.issue_id is None and crear_numero
-                and numero_destino is not None):
-            creado = await self._crear_issue_de_serie_vacia(result, tr, path)
+        if (not is_unsorted and result.issue_id is None
+                and (pedido is not None or crear_numero) and numero_destino is not None):
+            creado = (await self._crear_numero_pedido(pedido, outcome) if pedido is not None
+                      else await self._crear_issue_de_serie_vacia(result, tr, path))
             if creado is not None:
                 file_rec.issue_id = result.issue_id
                 await self._db.flush()
@@ -1031,7 +1047,7 @@ class Importer:
                 # número: se mueve a _Unsorted y se declara Pendientes.
                 from zascarr.utils.fs import safe_move_async
 
-                destino_pendiente = raiz.path / "_Unsorted" / final_dest.name
+                destino_pendiente = raiz.path / "_Unsorted" / path.name
                 final_dest = await safe_move_async(final_dest, destino_pendiente)
                 file_rec.file_path = str(final_dest)
                 file_rec.file_name = final_dest.name
@@ -1190,6 +1206,41 @@ class Importer:
         return bool((await self._db.execute(
             select(func.count()).select_from(Issue).where(Issue.series_id == series_id)
         )).scalar_one())
+
+    async def _crear_numero_pedido(
+        self, pedido: numero_pedido.Pedido, outcome: _Outcome
+    ) -> str | None:
+        """BL-INT9 (R7, R9 y R20): crea el número que pide el deseo, o usa el que haya aparecido.
+
+        Con la serie, el deseo y el número bloqueados se vuelve a decidir: si alguien ha creado el
+        número mientras se movía el archivo, valen las mismas comprobaciones que siempre."""
+        if not await numero_pedido.bloquear(self._db, pedido):
+            return None
+        numero = str(pedido.numero)
+        for _ in range(2):      # la segunda, si lo crea a la vez quien no usa el cerrojo
+            ahora = await decidir_por_nombre(
+                SeriesMatcher(self._db), outcome.tr, outcome.parsed)
+            if ahora.status != MatchStatus.DIRECT or ahora.series_id != pedido.series_id:
+                return None
+            if ahora.issue_id is None:
+                ahora.issue_id = await self._insertar_grapa(pedido.series_id, numero)
+            if ahora.issue_id is not None:
+                outcome.result.issue_id = ahora.issue_id
+                return numero
+        return None
+
+    async def _insertar_grapa(self, series_id: UUID, numero: str) -> UUID | None:
+        issue = Issue(
+            series_id=series_id, issue_number=numero, format=IssueFormat.SINGLE_ISSUE,
+            sort_order=float(numero), metadata_={"origen": "importador"}, locked_fields=[])
+        try:
+            async with self._db.begin_nested():
+                self._db.add(issue)
+                await self._db.flush()
+        except DBAPIError:
+            logger.info("importer.numero_pedido_no_creado", serie=str(series_id))
+            return None
+        return issue.id
 
     async def _crear_issue_de_serie_vacia(
         self, result: MatchResult, tr: TriageResult, path: Path

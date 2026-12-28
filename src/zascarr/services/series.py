@@ -40,7 +40,7 @@ from zascarr.models import (
     issue_characters,
     series_tags,
 )
-from zascarr.services.numeros_fuente import CLAVE, Cuenta, contar
+from zascarr.services.numeros_fuente import CLAVE, Cuenta, contar, lista_vigente
 
 
 def pagina_efectiva(page: int, total: int, page_size: int) -> int:
@@ -600,6 +600,16 @@ def cuenta_de_serie(series: Series, poseidos: set[int]) -> Cuenta:
                   metadata=getattr(series, "metadata_", None),
                   comic_vine_id=getattr(series, "comic_vine_id", None),
                   protegidos=getattr(series, "locked_fields", None))
+
+
+def lista_fiable(series: Series, poseidos: set[int]) -> frozenset[int] | None:
+    """BL-INT9 (R5 y R14): los números de la serie según Comic Vine, o `None` si no hay de qué fiarse.
+
+    Si la mayoría de los tuyos no están, la lista puede ser de otra serie. Que un número no figure
+    no demuestra que no exista: la lista puede ser antigua (`lista_vigente` no mira su fecha)."""
+    if cuenta_de_serie(series, poseidos).otra_edicion:
+        return None
+    return lista_vigente(series.metadata_, series.comic_vine_id, series.locked_fields)
 
 
 def numeros_esperados(series: Series) -> frozenset[int]:

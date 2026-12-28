@@ -50,7 +50,7 @@ class Settings(BaseSettings):
     # acotado a 1–16 MiB; el `.env` puede subirlo/bajarlo. No se expone en Ajustes.
     # NFR-03 (#363): tope del cuerpo de una petición de escritura (formularios y API),
     # comprobado en `middleware_cuerpo.py` antes de que FastAPI lo parsee. El cuerpo
-    # válido máximo de #115 mide ~73,5 KiB (token de hasta 73.229 caracteres más
+    # válido máximo de #115 mide ~77 KiB (token de hasta 76.965 caracteres más
     # campos); 256 KiB deja margen >3×. Es un contrato distinto del límite del campo
     # `token` de #115. Solo por `.env`; no se expone en Ajustes.
     max_cuerpo_peticion_bytes: int = Field(

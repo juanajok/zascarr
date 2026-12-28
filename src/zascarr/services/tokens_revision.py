@@ -692,12 +692,14 @@ CONTROLES_DE_SEIS_BYTES_EN_UN_NUMERO = tuple(chr(o) for o in (*range(0x01, 0x08)
 #: No se recorta ni se rechaza ninguna fecha: es solo el número con el que se calcula el máximo.
 MAX_TAMANO_STAT = 2**63 - 1
 MAX_MTIME_NS_STAT = (2**63 - 1) * 10**9 + 999_999_999
-#: Los códigos que la vista previa PUEDE firmar como conflicto (los de `RevisionCarpetas._senales`). Una prueba
-#: comprueba que coinciden con los del código fuente: si se añade uno nuevo, el límite se recalcula solo.
+#: BL-INT9 (R17): el número del archivo no está en la lista de Comic Vine de la serie.
+NUMERO_FUERA_DE_LA_FUENTE = "numero_fuera_de_la_fuente"
+#: Los códigos que la vista previa PUEDE firmar como conflicto: los de `RevisionCarpetas._senales` y el de arriba. Una
+#: prueba comprueba que coinciden con los del código fuente: si se añade uno nuevo, el límite se recalcula solo.
 CODIGOS_DE_SENAL = (
     "anio_discrepa", "calificador_de_carpeta", "candidatas_distintas", "titulo_distinto",
     "titulo_exacto_sin_corroboracion", "carpeta_de_autor_o_contenedor", "coincide_y_corrobora",
-    "sin_contexto_de_carpeta",
+    "sin_contexto_de_carpeta", NUMERO_FUERA_DE_LA_FUENTE,
 )
 
 
@@ -720,7 +722,7 @@ def _longitud_peor_caso_del_token_de_vinculacion() -> int:
     emite»: reúne a la vez cosas que hoy ningún recorrido junta). Reúne: 100 archivos, cada uno con un número de 20
     controles de seis bytes (lo escribe la persona y la vista previa los admite), la edición de nombre más largo,
     `tamano` y `mtime_ns` en el máximo del ABI (`MAX_TAMANO_STAT`, `MAX_MTIME_NS_STAT`) y TODOS los códigos de señal como
-    conflicto (hoy un archivo no da más de 3; se cuentan los 8 para no depender de las exclusiones entre señales), en un
+    conflicto (hoy un archivo no da más de 4; se cuentan los 9 para no depender de las exclusiones entre señales), en un
     grupo cuya `clave` tiene 1000 caracteres de seis bytes (la ruta de la carpeta, tal cual). Sale de
     `crear_token_vinculacion`, es decir, de la serialización, la codificación y la firma reales."""
     ident = "00000000-0000-4000-8000-000000000000"

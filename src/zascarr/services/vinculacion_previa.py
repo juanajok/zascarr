@@ -64,9 +64,12 @@ from zascarr.models import (
     Series,
 )
 from zascarr.services.descubrimiento_grupo import GrupoNoEncontradoError, SerieLocal
+from zascarr.services.numeros_fuente import numero_entero
 from zascarr.services.revision_carpetas import RevisionCarpetas, Senal, senales_contra_serie
+from zascarr.services.series import lista_fiable, numeros_poseidos
 from zascarr.services.tokens_revision import (
     MAX_NUMERO,
+    NUMERO_FUERA_DE_LA_FUENTE,
     ArchivoFirmado,
     EleccionFirmada,
     VinculacionFirmada,
@@ -75,7 +78,7 @@ from zascarr.services.tokens_revision import (
     crear_token_vinculacion,
     verificar_token_eleccion,
 )
-from zascarr.utils.naming import parse_comic_filename
+from zascarr.utils.naming import es_titulo_de_anual, parse_comic_filename
 
 #: Hipótesis inicial conservadora (D8): no validada ni garantía de duración. Acota los `stat` y, en 2d, la transacción.
 LIMITE_ARCHIVOS = 100
@@ -110,6 +113,9 @@ TEXTOS: dict[str, str] = {
     "fuera_de_la_pagina": f"Este archivo no está en esta página (máximo {LIMITE_ARCHIVOS} por página): "
                           "ábrela con su cursor para poder marcarlo.",
 }
+#: BL-INT9 (R12 y R13). Hablan de la lista, no de la edición: que un número no figure no demuestra que no exista.
+NUMERO_EN_LA_LISTA = "El número figura en la lista de Comic Vine de esta serie."
+NUMERO_FUERA_DE_LA_LISTA = "El número no figura en la lista de Comic Vine. Comprueba la edición y la numeración."
 #: El número que sale del NOMBRE no cumple la regla del número (como mucho `MAX_NUMERO` caracteres, sin saltos de línea):
 #: se trata como ausente, no se trunca ni se firma. No se enseña entero (puede ser larguísimo).
 TEXTO_NUMERO_DEL_NOMBRE_NO_VALIDO = (
@@ -228,6 +234,8 @@ class ArchivoVinculacion(BaseModel):
     token_eleccion: str | None = None
     #: H2: publicación que el token de vinculación debe consumir.
     issue_id_elegida: str | None = None
+    #: BL-INT9 (R12 y R13): si el número figura en la lista de Comic Vine de la serie; `None`, si no se puede decir.
+    aviso_de_la_fuente: str | None = None
     #: UXA-12 (#1129): con `numero_ya_existe` o `colision_de_edicion`, el número ocupado y sus archivos.
     ocupante: OcupanteDelNumero | None = None
 
@@ -582,6 +590,7 @@ class VistaPreviaDeVinculacion:
         # ── Número y edición de cada archivo: del nombre, salvo lo que la persona haya editado ──
         propuesta: dict[str, tuple[str | None, str | None, str, str, bool, bool]] = {}
         volumenes: dict[str, int] = {}
+        grapas: dict[str, int] = {}          # número de los archivos que se pueden buscar en la lista de Comic Vine
         descartados: set[str] = set()        # archivos cuyo número del nombre no cumple la regla (se trata como ausente)
         for a in tratados + fuera:
             p = parse_comic_filename(a.nombre)
@@ -598,6 +607,10 @@ class VistaPreviaDeVinculacion:
             else:
                 numero, origen = del_nombre, leido.procedencia if del_nombre else "ninguno"
             propuesta[a.id] = (numero, del_nombre, formato, origen, p.is_pack, p.is_special)
+            entero = numero_entero(numero)
+            if (entero is not None and formato == IssueFormat.SINGLE_ISSUE.value and not p.is_pack and not p.is_special
+                    and (not p.is_annual or es_titulo_de_anual(serie.title))):
+                grapas[a.id] = entero
 
         existentes = await self._issues_de_la_serie(serie.id, {n for n, *_ in propuesta.values() if n})
         ocupantes = await self._ocupantes(serie.id, {n for n, *_ in propuesta.values() if n})
@@ -610,17 +623,25 @@ class VistaPreviaDeVinculacion:
         carpeta = analizar_carpeta(div.contextual) if div.contextual else None
         senales = senales_contra_serie(todos, carpeta, serie.title, serie.start_year, tiene_contexto=bool(div.contextual))
         de_grupo = [s for s in senales if not s.archivos]
+        lista = lista_fiable(serie, await numeros_poseidos(db, serie.id)) if grapas else None
 
         salida: list[ArchivoVinculacion] = []
         evaluar = {}
         for a in tratados:
             numero, del_nombre, formato, origen_n, es_pack, es_especial = propuesta[a.id]
+            conflictos = [s for s in senales if a.id in s.archivos]
+            aviso = None
+            if lista is not None and a.id in grapas and clave_de_numero(numero) not in existentes:
+                aviso = NUMERO_EN_LA_LISTA if grapas[a.id] in lista else NUMERO_FUERA_DE_LA_LISTA
+                if aviso == NUMERO_FUERA_DE_LA_LISTA:
+                    conflictos.append(Senal(codigo=NUMERO_FUERA_DE_LA_FUENTE, severidad="conflicto",
+                                            texto=aviso, archivos=[a.id]))
             evaluar[a.id] = dict(
                 fid=a.id, nombre=a.nombre, ruta=rutas.get(a.id), numero=numero, del_nombre=del_nombre, formato=formato,
                 origen_n=origen_n, origen=origenes.get(a.id), en_curso=a.id in en_curso,
                 es_pack=es_pack, es_especial=es_especial,
                 repetido_con=repetidos.get(a.id, []), existentes=existentes, ocupantes=ocupantes,
-                conflictos=[s for s in senales if a.id in s.archivos], marcado=a.id in marcados,
+                conflictos=conflictos, aviso_de_la_fuente=aviso, marcado=a.id in marcados,
                 numero_del_nombre_descartado=a.id in descartados)
             salida.append(self._evaluar(**evaluar[a.id], repetido_en_seleccion=False))
         # Lo que no puede haber es dos archivos MARCADOS y ejecutables con el mismo número: se bloquean ambos (nada
@@ -979,7 +1000,8 @@ class VistaPreviaDeVinculacion:
                  repetido_con: list[str], existentes, conflictos: list[Senal], marcado: bool,
                  repetido_en_seleccion: bool, numero_del_nombre_descartado: bool = False,
                  es_pack: bool = False, es_especial: bool = False,
-                 ocupantes: dict[str, OcupanteDelNumero] | None = None) -> ArchivoVinculacion:
+                 ocupantes: dict[str, OcupanteDelNumero] | None = None,
+                 aviso_de_la_fuente: str | None = None) -> ArchivoVinculacion:
         motivos: list[str] = []
         causa: str | None = None
         if en_curso:
@@ -1044,7 +1066,7 @@ class VistaPreviaDeVinculacion:
             numero_origen=origen_n, estado=estado, motivos=motivos, texto=texto, causa=causa, marcado=marcado,
             marcable=marcable, incluido_en_token=marcado and marcable,
             issue_existente=bool(existente and not motivos), repetido_con=repetido_con, conflictos=conflictos,
-            ocupante=ocupante)
+            aviso_de_la_fuente=aviso_de_la_fuente, ocupante=ocupante)
 
     def _fuera_de_la_pagina(self, fid, nombre, numero, del_nombre, formato, origen_n, marcado) -> ArchivoVinculacion:
         return ArchivoVinculacion(

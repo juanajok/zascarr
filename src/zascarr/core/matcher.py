@@ -245,6 +245,8 @@ class MatchResult:
     motivo_revision: str | None = None
     #: BL-MATCH3: se frenó porque la serie empezó después del año de la carpeta.
     anio_incompatible: bool = False
+    #: BL-INT9 (R21): las series que empataban, si SOLO el número del archivo decidió entre ellas.
+    empatadas_por_numero: tuple[SeriesHit, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -613,6 +615,7 @@ class SeriesMatcher:
         top = good[0].score
         tied = [h for h in good if abs(h.score - top) < 0.05]
         notas: list[str] = []
+        empatadas: tuple[SeriesHit, ...] = ()
         if len(tied) > 1:
             # La carpeta solo desempata entre candidatos que ya han pasado el
             # umbral. Nunca convierte un desconocido en candidato.
@@ -629,15 +632,19 @@ class SeriesMatcher:
                         notes=[f"empate ambiguo: {[h.title for h in tied]}{nota}"],
                     )
                 notas.append(nota)
+                empatadas = tuple(tied)
         else:
             hit = good[0]
 
         status = MatchStatus.DIRECT if hit.score == 1.0 else MatchStatus.FUZZY
         if volumen_carpeta is not None and volumen_carpeta == volume:
             notas.append(f"desempatado por la carpeta: {hit.title}")
-        return await self._resolve(hit, number, good, status, notas, formato_esperado,
-                                   nombre=triage.path.name, especial=especial,
-                                   declarado=declarado)
+        resultado = await self._resolve(hit, number, good, status, notas, formato_esperado,
+                                        nombre=triage.path.name, especial=especial,
+                                        declarado=declarado)
+        if resultado.series_id is not None:
+            resultado.empatadas_por_numero = empatadas
+        return resultado
 
     async def series_con_numero(self, series_ids: list[UUID], number: str) -> set[UUID]:
         """De esas series, las que tienen ese número (BL-PARSE2 R1).

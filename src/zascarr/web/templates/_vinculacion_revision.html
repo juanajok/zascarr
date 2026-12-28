@@ -144,6 +144,7 @@
       {% endif %}
 
       <p class="vinc-texto">{{ texto_legible(a.texto) }}</p>
+      {% if a.aviso_de_la_fuente %}<p class="vinc-texto">{{ a.aviso_de_la_fuente }}</p>{% endif %}
       {#- UXA-12 (#1129) y UXA-12b (B/C, #1250): el número ocupado dice qué archivo lo ocupa y qué puede hacer la persona.
           Otra edición es otra serie (ADR 0020); otra copia o calidad distinta es otro archivo del mismo número.
           Solo lectura: no cambia nada hasta que la persona decide. -#}
@@ -235,10 +236,11 @@
       {% if a.issue_existente %}
       <p class="caption vinc-existente">La serie ya tiene esta publicación sin archivos: se reutilizaría, no se crea una nueva.</p>
       {% endif %}
-      {% if a.conflictos %}
+      {% set de_la_carpeta = a.conflictos | rejectattr("codigo", "equalto", "numero_fuera_de_la_fuente") | list %}
+      {% if de_la_carpeta %}
       <details>
         <summary>Qué dice la carpeta frente a esta serie</summary>
-        <ul>{% for c in a.conflictos %}<li>{{ c.texto }}</li>{% endfor %}</ul>
+        <ul>{% for c in de_la_carpeta %}<li>{{ c.texto }}</li>{% endfor %}</ul>
       </details>
       {% endif %}
     </li>
