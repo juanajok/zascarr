@@ -1,6 +1,6 @@
 # Especificación — BL-ALIAS1: buscar por alias activos e importar propuestas de Comic Vine
 
-> **Estado:** propuesta (2026-12-28), pendiente de aprobación del PO. **No hay código.**
+> **Estado:** aprobada por el PO el 2026-12-28 con D1–D6 recomendadas; implementación en curso.
 > **Alcance:** lote 2 del [plan de búsquedas](auditoria-busquedas-2026-12-28.md), H-02. No
 > incluye los lotes 3–7 (candidatos conservados, foro automático, «lo que haya ahora y lo que
 > salga», RSS, cadencia) ni los paquetes o el manga.
@@ -195,7 +195,7 @@ como el alias local de siempre. Los alias locales aprendidos siguen funcionando;
 
 ## 6. Decisiones que se piden al PO
 
-Las siguientes son las decisiones de producto del lote. La recomendación va primero.
+Las siguientes son las decisiones de producto del lote, **aprobadas por el PO el 2026-12-28** con la recomendación (D1–D6). La recomendación va primero.
 
 - **D1 — Qué alias amplían la búsqueda:** los locales activos **y** los importados activos.
   Recomendado: sí a los dos; ninguno propuesto. Si solo se usaran los importados, `X-Men` con su

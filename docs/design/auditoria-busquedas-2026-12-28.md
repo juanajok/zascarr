@@ -663,7 +663,7 @@ el WIP del proyecto.
 | Lote | Historia | Prioridad | Hallazgos que resuelve | Prueba de aceptación |
 |---|---|---|---|---|
 | **1** | **Unificar la identificación y corregir falsos positivos** | **P0** | H-05 | **Implementado en `feat/bl-ident1`**; especificación [BL-IDENT1](especificacion-BL-IDENT1.md). `Absolute Batman T01` no se acepta en una serie americana; `Vision` (2016) no se envía como grapa; «Buscar ahora», seguimiento y ciclo dicen lo mismo |
-| **2** | **Buscar por alias activos e importar propuestas de Comic Vine** | **P0** | H-02 | **Especificación [BL-ALIAS1](especificacion-BL-ALIAS1.md) propuesta (2026-12-28), pendiente de aprobación.** Un alias aprobado cambia la consulta de Prowlarr y del foro; `X-Men` encuentra `La Patrulla-X`; una propuesta no se usa hasta aprobarla |
+| **2** | **Buscar por alias activos e importar propuestas de Comic Vine** | **P0** | H-02 | **Especificación [BL-ALIAS1](especificacion-BL-ALIAS1.md) aprobada por el PO (2026-12-28); implementación en curso.** Un alias aprobado cambia la consulta de Prowlarr y del foro; `X-Men` encuentra `La Patrulla-X`; una propuesta no se usa hasta aprobarla |
 | **3** | **Conservar los candidatos encontrados y permitir enviarlos con un clic** | **P0** | H-01, H-04 | `Absolute Batman #17` conserva el archivo del foro; no hay segunda búsqueda; se envía con un clic |
 | **4** | **Automatizar los resultados inequívocos del foro** | **P0** | H-01 | Tras el lote 1 y la medición de falsos positivos: `Absolute Batman #17` completa el recorrido automático; lo dudoso sigue en «Necesita que elijas» |
 | **5** | **«Lo que haya ahora y lo que salga»** | **P1** | H-03, H-07 | Una serie sin total fiable pide los encontrados y activa el seguimiento en el mismo gesto; no se inventa un total |
