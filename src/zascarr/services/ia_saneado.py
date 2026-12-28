@@ -47,7 +47,8 @@ _CORREO = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _UNIDAD = re.compile(r"^[A-Za-z]:[\\/]")
 #: En mitad del texto: una unidad, `~/` o una ruta de un solo tramo («copia en /srv»). Exige algo
 #: pegado tras la barra, así que «Batman / Superman» no cuenta.
-_RUTA_EN_EL_TEXTO = re.compile(r"""(?:^|[\s=(\["'])(?:[A-Za-z]:[\\/]|~[\\/]|/(?=[^\s/]))""")
+_RUTA_EN_EL_TEXTO = re.compile(
+    r"""(?:^|[\s=:,;|<(\[{"'«“‘])(?:[A-Za-z]:[\\/]|~[\\/]|/(?=[^\s/]))""")
 
 
 def _valores_de_ruta(valor: Any) -> Iterable[str]:
