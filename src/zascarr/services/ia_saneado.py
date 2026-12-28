@@ -45,6 +45,9 @@ _SALTOS = re.compile(r"[\t\n\r\v\f\x85\u2028\u2029]")
 #: Direcciones de correo (observación (b)): salen siempre del texto enviado.
 _CORREO = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _UNIDAD = re.compile(r"^[A-Za-z]:[\\/]")
+#: En mitad del texto: una unidad, `~/` o una ruta de un solo tramo («copia en /srv»). Exige algo
+#: pegado tras la barra, así que «Batman / Superman» no cuenta.
+_RUTA_EN_EL_TEXTO = re.compile(r"""(?:^|[\s=(\["'])(?:[A-Za-z]:[\\/]|~[\\/]|/(?=[^\s/]))""")
 
 
 def _valores_de_ruta(valor: Any) -> Iterable[str]:
@@ -111,12 +114,12 @@ def contiene_valor_de_la_instalacion(texto: str, valores: frozenset[str]) -> boo
 
 def parece_ruta(texto: str) -> bool:
     """Una ruta o un fragmento de ruta (§4.4). «Batman/Superman» no lo es."""
-    t = texto.strip()
+    t = unicodedata.normalize("NFKC", texto).strip()      # «／home» en ancho completo también
     if not t:
         return False
     if t[0] in "/~\\" or _UNIDAD.match(t):
         return True
-    if t.count("/") + t.count("\\") >= 2:
+    if t.count("/") + t.count("\\") >= 2 or _RUTA_EN_EL_TEXTO.search(t):
         return True
     for patron in (saneado_logs._ABS_COMIC, saneado_logs._RUTA_RELATIVA, saneado_logs._FILE_URL):
         if patron.search(t):

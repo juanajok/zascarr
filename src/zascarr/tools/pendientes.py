@@ -1,6 +1,7 @@
 """`listar_pendientes` (BL-IA10 §3): la cola de «Por revisar», sin rutas."""
 from __future__ import annotations
 
+from datetime import UTC
 from uuid import UUID
 
 from pydantic import Field
@@ -46,6 +47,15 @@ class Pendientes(Salida):
     siguiente: str | None
 
 
+def _clave_completa(clave: ClavePendiente) -> bool:
+    """Las que emite la herramienta llevan grupo y una fecha que la base puede representar."""
+    try:
+        clave.imported_at.astimezone(UTC)
+    except OverflowError:
+        return False
+    return clave.grupo is not None
+
+
 def _senales(nombre: str | None, saneador: Saneador) -> dict:
     """Se leen del nombre YA saneado, nunca de la ruta."""
     if nombre is None:
@@ -84,7 +94,7 @@ async def listar_pendientes(db: AsyncSession, entrada: ListarPendientes, avisos:
     despues = None
     if entrada.cursor is not None:
         despues = ClavePendiente.desde_texto(entrada.cursor)
-        if despues is None:
+        if despues is None or not _clave_completa(despues):
             raise ArgumentosNoValidosError
     pagina = await ReviewService(db).pagina_de_pendientes(despues=despues, limite=entrada.limit)
     saneador = Saneador(avisos)
