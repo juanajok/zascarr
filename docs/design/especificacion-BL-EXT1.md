@@ -49,7 +49,8 @@ Comprobado en el código de cada proyecto. Se toma la idea; no se copia código.
   en la ficha, el formato es el de siempre (`cbr`).
 - **R6.** Lo demás no cambia: se sigue saltando `.zascarr`, el mismo archivo visto por dos rutas cuenta una vez y
   las carpetas que no se pueden leer se siguen contando aparte.
-- **R7.** Cada carpeta se recorre **una vez**, no una por extensión (hoy, cinco en descargas y en Duplicados).
+- **R7.** Cada búsqueda de tebeos recorre la carpeta **una vez**, no una por extensión (hoy, cinco veces en descargas y
+  en Duplicados).
 
 Sin textos nuevos, sin cambios en la base de datos, sin ajustes y sin dependencias.
 
@@ -96,6 +97,7 @@ hechas.
 | R4: ni carpetas ni un archivo llamado solo `.cbr` | `test_ni_carpetas_ni_nombres_sin_extension` |
 | R6: `.zascarr`, dos rutas al mismo archivo y carpetas ilegibles | pruebas existentes de `test_registro_incremental.py` y `test_library_audit.py` |
 | R2: nadie vuelve a buscar por extensión con `rglob` | `test_nadie_busca_la_extension_tal_cual` (recorre `src/`) |
+| R7: una sola pasada por carpeta | `test_cada_busqueda_recorre_una_vez_cada_carpeta` |
 | §4.4: convertir y deshacer un `.CBR` | `test_convertir_y_deshacer_una_extension_en_mayusculas` |
 
 ## 8. Comprobación tras desplegar
