@@ -95,7 +95,7 @@ Qué pasa entonces:
 | **R20** | Justo antes de crearlo se vuelve a leer el deseo, **con su fila bloqueada hasta que se guarda el ciclo**. Si ya no está en «Descargando…», no se crea y el archivo va a «Por revisar». Si lo cancelas después, el archivo ya está en su serie y se queda |
 | **R9** | Si alguien crea el número mientras tanto, se usa solo si es **una** grapa con ese número y pasa las comprobaciones del lector. Si es de otro formato, «Por revisar»: un ómnibus 11 no es la grapa 11. El importador usa el mismo cerrojo por número que el asistente; hoy cada uno tiene el suyo |
 | **R8** | El deseo se cierra al terminar la importación, con `check_completions`, que no cambia |
-| **R10** | Si no se puede crear, el archivo acaba en «Por revisar», como hoy |
+| **R10** | Si no se puede crear, el archivo acaba en «Por revisar», como hoy, y **conserva su nombre original**. Hoy se queda con el nombre de biblioteca y pierde el año o la edición que dijera |
 | **R11** | Si falla cualquier condición, todo sigue como hoy: «Por revisar» y deseo abierto |
 | **R22** | Con el número ya creado, el siguiente archivo del mismo número sigue la regla de hoy: si es idéntico, se descarta; si no, entra como otra copia. Vale para dos archivos del mismo deseo y para una llegada tardía. El deseo no se reabre |
 
@@ -128,7 +128,7 @@ Comprobar y crear van en la misma transacción, así que una cancelación simult
 cumple R19. Vale igual con dos ediciones que con más. Si el año, el volumen o la carpeta señalan una edición, manda esa señal, como hoy.
 
 El lector devuelve las series empatadas como un dato propio del resultado (`empatadas_por_numero`). El importador no lee el texto de las notas. **El deseo solo sirve para
-frenar:** nunca elige una edición.
+frenar:** nunca elige una edición. En «Por revisar» se ve por qué: «Pediste el número 11 de otra edición de «Zorvak». Comprueba la serie antes de organizar.»
 
 ## 5. Qué queda si algo falla (E4)
 
@@ -173,7 +173,7 @@ Primero en rojo. Ficheros nuevos: `test_int9_importar_pedido_pg.py`, `test_int9_
 | Regla | Prueba |
 |---|---|
 | R1, R7, R8 | `test_numero_pedido_entra_en_su_serie_y_cierra_el_deseo` (con el ajuste encendido y apagado) |
-| R1 | `test_un_alias_confirmado_vale_como_titulo` · `test_titulo_parecido_no_crea_numero` · `test_un_omnibus_11_no_vale_por_la_grapa_11` |
+| R1 | `test_un_numero_desmesurado_no_rompe_el_ciclo` · `test_un_alias_confirmado_vale_como_titulo` · `test_titulo_parecido_no_crea_numero` · `test_un_omnibus_11_no_vale_por_la_grapa_11` |
 | R2 | `test_sin_deseo_va_a_por_revisar` · `test_deseo_de_la_serie_entera_no_basta` · `test_deseo_de_otra_serie_o_numero_no_basta` · `test_deseo_que_no_se_esta_descargando_no_basta` |
 | R19 | `test_archivo_de_la_carpeta_de_otro_cliente_no_basta` · `test_subcarpeta_del_cliente_vale` · `test_carpeta_de_transmission_traducida_vale` · `test_carpeta_general_de_descargas_no_acredita` · `test_carpetas_que_coinciden_o_se_contienen_no_acreditan` · `test_fuera_de_la_carpeta_interior_acredita_la_exterior` · `test_deseo_sin_cliente_no_basta` · `test_archivo_dejado_a_mano_en_la_carpeta_del_cliente_se_acepta` (fija la limitación de §3) |
 | R3 | `test_nombre_dudoso_no_crea_numero` (paquete, tomo, integral, especial, letra, otro título, otro volumen) · `test_anual_no_crea_numero_aunque_la_serie_sea_de_anuales` · `test_volumen_declarado_y_serie_sin_volumen_no_crea` · `test_volumen_que_es_un_anio_y_no_cuadra_no_crea` · `test_volumen_declarado_que_cuadra_crea` |
