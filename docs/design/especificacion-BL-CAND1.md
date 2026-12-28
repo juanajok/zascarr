@@ -1,7 +1,7 @@
 # Especificación — BL-CAND1: conservar candidatos y enviarlos con un clic
 
 > **Estado:** aprobada por el encargo directo del PO de implementar el lote 3 (2026-12-28);
-> implementación en curso.
+> implementada en la rama `feat/bl-cand1`, pendiente de revisión, fusión y despliegue.
 > **Alcance:** lote 3 del [plan de búsquedas](auditoria-busquedas-2026-12-28.md), H-01 y la parte
 > de H-04 que conserva lo hallado. No incluye automatizar el foro (lote 4), RSS/ventana (lote 6),
 > «ahora y salga» (lote 5), paquetes ni manga.
@@ -109,7 +109,24 @@ siendo el lote 4: aquí se conserva y se envía **solo si la persona pulsa**.
 - La API/serialización no contiene la clave de Prowlarr.
 - Regresión: `BL-IDENT1`, `BL-ALIAS1`, `BL-QUIERO2`, ciclo, seguimiento y envío manual.
 
-## 6. Cierre
+## 6. Implementación y verificación (2026-12-28)
+
+- Rama `feat/bl-cand1`, apilada sobre `feat/bl-alias1`: especificación, pruebas en rojo,
+  implementación y migración aditiva `0056`.
+- `Wishlist.candidates` guarda hasta 5 `SearchResult` seguros; la clave de Prowlarr se sustituye
+  por un marcador y se repone al leer. `_search_and_rank` conserva los candidatos al terminar una
+  búsqueda; `_elegibles` no vuelve a buscar un deseo que ya los tiene; `retry` los vacía.
+  `seguimiento.Hallazgo` lleva el `SearchResult` y `crear_deseos` lo guarda. La fila de Deseados
+  muestra «Enviar este» y usa el mismo token y la misma ruta de envío de D10.
+- Verificación: **677** pruebas unitarias dirigidas (incluye candidatos, identidad, alias,
+  seguimiento, orquestador y web), **36** de ciclo con Postgres y **8** de alias con Postgres, en
+  verde; **71** de QUIERO con Postgres. El caso `Absolute Batman #17` del foro queda guardado en el
+  deseo y no se vuelve a buscar.
+- **No desplegado.** La Pi sigue en `main@246d83b5`; no se ha enviado nada desde el nuevo botón ni
+  se ha comprobado en navegador real. El foro no se automatiza: solo se conserva y se envía con el
+  clic.
+
+## 7. Cierre
 
 Al terminar: pruebas unitarias y PG dirigidas en verde, `BL-CAND1` en el backlog y la auditoría;
 la Pi sigue sin desplegar. La comprobación tras desplegar es el caso #17: un ciclo guarda el
