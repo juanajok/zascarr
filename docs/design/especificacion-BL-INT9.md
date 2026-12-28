@@ -142,7 +142,7 @@ Ensayado con el código actual y una serie sin números, que recorre el mismo ca
 | Al guardar el ciclo en la base de datos | La carpeta de la serie, **sin registrar** | No | No | Al «Actualizar la biblioteca», una vez al día o a mano |
 
 El tercer caso ya existe para cualquier importación, porque el importador guarda todo el ciclo de una vez. Tiene un defecto: al recuperarse, el archivo sale en
-«Pendientes por carpeta» con su serie sugerida, pero no en «Por revisar». Se arregla en **BL-REC1** (D-8). Aquí se acredita que esta historia **no lo agrava**: tras el fallo y la
+«Pendientes por carpeta» con su serie sugerida, pero no en «Por revisar». Se arregla en **BL-REC1** (D-8; [programado](especificacion-BL-REC1.md) el 2026-12-28: desde entonces el archivo sigue en descargas y entra solo en el siguiente ciclo). Aquí se acredita que esta historia **no lo agrava**: tras el fallo y la
 recuperación, un archivo pedido queda registrado igual que hoy.
 
 ## 6. Parte B: el asistente dice si el número figura en la lista

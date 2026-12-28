@@ -5,6 +5,7 @@ Especificación: `docs/design/especificacion-BL-INT9.md` §4. Datos inventados y
 Los cerrojos y las cancelaciones simultáneas, en `test_int9_concurrencia_pg.py`."""
 from __future__ import annotations
 
+import asyncio
 import os
 from types import SimpleNamespace
 
@@ -26,16 +27,16 @@ def t(entorno) -> Taller:  # noqa: F811
     return Taller(entorno)
 
 
-def al_mover(monkeypatch, accion):
-    """Ejecuta `accion` justo después de mover: entre la decisión y la creación del número."""
-    original = mod.safe_move_en_raiz_async
+def al_preparar(monkeypatch, accion):
+    """Ejecuta `accion` con el archivo ya preparado: entre la decisión y la creación del número."""
+    original, bucle = mod.preparar_en_raiz, asyncio.get_running_loop()
 
-    async def mover(*a, **k):
-        destino = await original(*a, **k)
-        await accion()
-        return destino
+    def preparar(*a, **k):
+        preparado = original(*a, **k)
+        asyncio.run_coroutine_threadsafe(accion(), bucle).result(15)
+        return preparado
 
-    monkeypatch.setattr(mod, "safe_move_en_raiz_async", mover)
+    monkeypatch.setattr(mod, "preparar_en_raiz", preparar)
 
 
 # ── R1, R2, R7, R8 ──────────────────────────────────────────────────────────────────────────────
@@ -375,7 +376,7 @@ async def test_deseo_cancelado_antes_de_crear_va_a_por_revisar(t, monkeypatch, c
                             update(Wishlist).where(Wishlist.id == wid).values(status="wanted"))
             await s.commit()
 
-    al_mover(monkeypatch, cancelar)
+    al_preparar(monkeypatch, cancelar)
     cbz(t.transmission / "Zorvak 011 (2012) (Digital).cbz")
     await t.ciclo()
     await t.sigue_como_hoy(sid, wid)
@@ -392,7 +393,7 @@ async def test_se_usa_la_grapa_creada_mientras_tanto(t, monkeypatch, escrito):
             s.add(Issue(series_id=sid, issue_number=escrito))
             await s.commit()
 
-    al_mover(monkeypatch, crear)
+    al_preparar(monkeypatch, crear)
     cbz(t.transmission / "Zorvak #11.cbz")
     await t.ciclo()
     assert (await t.unico()).en == ("Zorvak", 2011, escrito)
@@ -409,7 +410,7 @@ async def test_numero_creado_con_otro_formato_va_a_por_revisar(t, monkeypatch):
             s.add(Issue(series_id=sid, issue_number="11", format=IssueFormat.OMNIBUS))
             await s.commit()
 
-    al_mover(monkeypatch, crear)
+    al_preparar(monkeypatch, crear)
     cbz(t.transmission / "Zorvak #11.cbz")
     await t.ciclo()
     assert (await t.unico()).por_revisar
@@ -425,7 +426,7 @@ async def test_si_al_crear_ya_seria_de_otra_serie_va_a_por_revisar(t, monkeypatc
     async def otra_edicion():
         await t.serie(anio=2018, numeros=range(1, 21))
 
-    al_mover(monkeypatch, otra_edicion)
+    al_preparar(monkeypatch, otra_edicion)
     cbz(t.transmission / "Zorvak #11.cbz")
     await t.ciclo()
     await t.sigue_como_hoy(sid, wid)

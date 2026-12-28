@@ -13,6 +13,8 @@ es la implementación de esa regla para todo lo que mueve ficheros:
     importado. Nunca sobreescribe un destino ocupado y, cuando origen y
     destino viven en discos distintos (el caso real: descargas en un disco,
     biblioteca en otro), copia y verifica ANTES de borrar el original.
+  - `preparar_en_raiz`, `colocar_en_raiz` y `borrar_original`: los tres pasos de ese
+    movimiento, por separado, para guardar la ficha entre el primero y el segundo (ADR 0034).
   - `safe_move_async`: el mismo `safe_move` en un hilo aparte, para llamarlo
     desde handlers async sin congelar el event loop (CLAUDE.md §4).
   - `listar_comics`: el recorrido de carpetas que comparten el importador y el
@@ -32,8 +34,10 @@ import shutil
 import stat
 import tempfile
 import uuid
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import BinaryIO
 
 from zascarr.utils.espacio import comprobar_espacio
 
@@ -569,6 +573,139 @@ async def safe_move_en_raiz_async(src: str | Path, dest: str | Path,
                                  raiz: str | Path) -> Path:
     """`safe_move_en_raiz` fuera del event loop."""
     return await asyncio.to_thread(safe_move_en_raiz, src, dest, raiz)
+
+
+# ── Colocar en tres pasos (BL-REC1, ADR 0034) ───────────────────────────────────────────────────
+
+@dataclass(frozen=True)
+class ArchivoPreparado:
+    """Un archivo ya en su carpeta de la biblioteca, pero oculto: el original o su copia."""
+    origen: Path
+    oculto: Path
+    abierto: BinaryIO
+    st: os.stat_result          # de lo que se va a ver en la biblioteca
+    st_origen: os.stat_result
+
+
+@contextlib.contextmanager
+def _padre_en_raiz(ruta: str | Path, raiz: str | Path, *,
+                   crear: bool = True) -> Iterator[tuple[int, str]]:
+    """El descriptor de la carpeta de `ruta`, dentro de la raíz, y el nombre del archivo."""
+    root_res, root_fd = _abrir_raiz_verificada(raiz)
+    parent_fd = root_fd
+    try:
+        ruta = Path(ruta)
+        try:
+            relativo = (ruta.parent.resolve(strict=False) / ruta.name).relative_to(root_res)
+        except ValueError:
+            raise DestinoFueraDeRaizError("El destino no cuelga de la raíz autorizada.") from None
+        parent_fd, nombre = _abrir_padre_en_raiz(root_fd, relativo, crear=crear)
+        yield parent_fd, nombre
+    finally:
+        if parent_fd != root_fd:
+            os.close(parent_fd)
+        os.close(root_fd)
+
+
+def ruta_oculta(carpeta: Path, clave: str) -> Path:
+    """Depende solo del contenido: un reintento sustituye lo que dejara el anterior."""
+    return carpeta / f".zascarr-{clave}.part"
+
+
+def _abrir_origen(src: Path) -> BinaryIO:
+    try:
+        return os.fdopen(os.open(src, os.O_RDONLY | os.O_NOFOLLOW), "rb")
+    except OSError as exc:
+        if exc.errno in (errno.EACCES, errno.EPERM):
+            raise DestinoFueraDeRaizError(
+                "No se puede leer el archivo de origen: el servicio no tiene permiso "
+                "sobre él (¿es de otro usuario y no lo puede leer el grupo?).") from exc
+        raise DestinoFueraDeRaizError("El origen es un symlink o no se puede abrir.") from exc
+
+
+def preparar_en_raiz(src: str | Path, dest: str | Path, raiz: str | Path, *,
+                     sha256: str | None) -> ArchivoPreparado:
+    """Deja el archivo listo en la carpeta de `dest`, con un nombre oculto. El original no se toca.
+
+    Es un enlace si se puede y, si no (otro disco, otro montaje o un archivo de otro usuario), una
+    copia comprobada. Probarlo aquí evita descubrir que hay que copiar con la ficha ya guardada."""
+    origen = Path(src)
+    clave = sha256 or hashlib.sha256(os.fsencode(origen)).hexdigest()
+    oculto = ruta_oculta(Path(dest).parent, clave)
+    abierto = _abrir_origen(origen)
+    try:
+        st_origen = os.fstat(abierto.fileno())
+        with _padre_en_raiz(oculto, raiz) as (carpeta, nombre):
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(nombre, dir_fd=carpeta)
+            # Solo el dueño puede dar escritura de grupo, y el enlace comparte permisos.
+            if (st_origen.st_dev == os.fstat(carpeta).st_dev
+                    and os.geteuid() in (0, st_origen.st_uid)):
+                try:
+                    os.link(f"/proc/self/fd/{abierto.fileno()}", nombre, dst_dir_fd=carpeta,
+                            follow_symlinks=True)
+                except OSError as exc:
+                    if exc.errno != errno.EXDEV:
+                        raise
+                else:
+                    os.fchmod(abierto.fileno(), MODO_ARCHIVO)
+                    return ArchivoPreparado(origen, oculto, abierto, st_origen, st_origen)
+        copia = copiar_en_raiz(origen, oculto, raiz, sha256=sha256, size=st_origen.st_size)
+    except BaseException:
+        abierto.close()
+        raise
+    abierto.close()
+    fichero = os.fdopen(copia.fd, "rb")
+    return ArchivoPreparado(origen, oculto, fichero, os.fstat(copia.fd), st_origen)
+
+
+def colocar_en_raiz(preparado: ArchivoPreparado, dest: str | Path, raiz: str | Path) -> None:
+    """Hace visible el archivo con ese nombre exacto y lo asegura en disco.
+
+    Si el nombre está ocupado lanza `FileExistsError`: nunca pisa a nadie ni elige otro."""
+    with _padre_en_raiz(dest, raiz) as (carpeta, nombre):
+        os.link(f"/proc/self/fd/{preparado.abierto.fileno()}", nombre, dst_dir_fd=carpeta,
+                follow_symlinks=True)
+    descartar_preparado(preparado, raiz)
+    _asegurar_carpetas(Path(dest).parent, Path(raiz))
+
+
+def descartar_preparado(preparado: ArchivoPreparado, raiz: str | Path) -> None:
+    """Quita el nombre oculto. Se puede repetir."""
+    preparado.abierto.close()
+    with (contextlib.suppress(OSError),
+          _padre_en_raiz(preparado.oculto, raiz, crear=False) as (carpeta, nombre)):
+        os.unlink(nombre, dir_fd=carpeta)
+
+
+def _asegurar_carpetas(carpeta: Path, raiz: Path) -> None:
+    """`fsync` de la carpeta y de las que cuelgan entre ella y la raíz, por si son nuevas."""
+    raiz = raiz.resolve()
+    carpeta = carpeta.resolve()
+    for actual in (carpeta, *carpeta.parents):
+        fd = os.open(actual, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(fd)
+        except OSError as exc:
+            if exc.errno not in (errno.EINVAL, errno.ENOTSUP):  # discos de red que no lo admiten
+                raise
+        finally:
+            os.close(fd)
+        if actual == raiz:
+            return
+
+
+def borrar_original(preparado: ArchivoPreparado) -> None:
+    """Borra el original de descargas, salvo que ya sea otro archivo."""
+    try:
+        actual = os.stat(preparado.origen, follow_symlinks=False)
+    except FileNotFoundError:
+        return
+    antes = preparado.st_origen
+    if ((actual.st_dev, actual.st_ino, actual.st_size, actual.st_mtime_ns)
+            != (antes.st_dev, antes.st_ino, antes.st_size, antes.st_mtime_ns)):
+        raise OSError(errno.EBUSY, "el original ha cambiado")
+    os.unlink(preparado.origen)
 
 
 def sanitize_segment(name: str | None) -> str:

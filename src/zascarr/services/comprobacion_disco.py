@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import time
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -29,6 +30,7 @@ logger = structlog.get_logger()
 
 #: Cerrojo de ciclo: namespace (326) ya usado por contenido, objeto 2 libre.
 CLAVE_CERROJO_CICLO = (326, 2)
+PAUSA_CERROJO_S = 0.25
 
 DISPARADOR_MANUAL = "manual"
 DISPARADOR_AUTOMATICO = "automatico"
@@ -75,31 +77,39 @@ def consumir_foco_resultado() -> bool:
 
 @asynccontextmanager
 async def _cerrojo_ciclo(fabrica):
-    """Cerrojo de sesión en conexión propia; `try` sin espera.
+    async with fabrica() as sesion, cerrojo_de_ciclo(getattr(sesion, "bind", None)) as libre:
+        yield libre
 
-    Si la fábrica no tiene bind (dobles de prueba), no hay cerrojo real: se comporta como libre.
+
+@asynccontextmanager
+async def cerrojo_de_ciclo(bind, *, espera_s: float = 0.0):
+    """El cerrojo de quien importa, en conexión propia. Da `False` si no se consigue en `espera_s`.
+
+    Sin `bind` (dobles de prueba) no hay cerrojo real: se comporta como libre.
     """
-    async with fabrica() as sesion:
-        if getattr(sesion, "bind", None) is None:
-            yield True
-            return
-        conexion = await sesion.bind.connect()
-        obtenido = False
-        try:
+    if bind is None:
+        yield True
+        return
+    clave = {"c": CLAVE_CERROJO_CICLO[0], "o": CLAVE_CERROJO_CICLO[1]}
+    hasta = time.monotonic() + espera_s
+    conexion = await bind.connect()
+    obtenido = False
+    try:
+        while True:
             obtenido = bool((await conexion.execute(
-                text("SELECT pg_try_advisory_lock(:c, :o)"),
-                {"c": CLAVE_CERROJO_CICLO[0], "o": CLAVE_CERROJO_CICLO[1]})).scalar())
-            yield obtenido
-        finally:
-            try:
-                if obtenido:
-                    await conexion.execute(
-                        text("SELECT pg_advisory_unlock(:c, :o)"),
-                        {"c": CLAVE_CERROJO_CICLO[0], "o": CLAVE_CERROJO_CICLO[1]})
-                await conexion.close()
-            except Exception:  # noqa: BLE001 — una conexión rota no vuelve al pool con el lock
-                with contextlib.suppress(Exception):
-                    await conexion.invalidate()
+                text("SELECT pg_try_advisory_lock(:c, :o)"), clave)).scalar())
+            if obtenido or time.monotonic() >= hasta:
+                break
+            await asyncio.sleep(PAUSA_CERROJO_S)
+        yield obtenido
+    finally:
+        try:
+            if obtenido:
+                await conexion.execute(text("SELECT pg_advisory_unlock(:c, :o)"), clave)
+            await conexion.close()
+        except Exception:  # noqa: BLE001 — una conexión rota no vuelve al pool con el lock
+            with contextlib.suppress(Exception):
+                await conexion.invalidate()
 
 
 async def _correr(fabrica, disparador: str, ejecutar) -> ImportReport:

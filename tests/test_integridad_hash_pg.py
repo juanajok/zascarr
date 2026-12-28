@@ -67,6 +67,8 @@ async def db():
     sesion = async_sessionmaker(engine, expire_on_commit=False)
     async with sesion() as session:
         transaccion = await session.begin()
+        # El importador guarda por su cuenta (BL-REC1): aquí solo escribe, para poder deshacerlo.
+        session.commit = session.flush
         nombre = (await session.execute(text("SELECT current_database()"))).scalar()
         if not nombre or "test" not in nombre.lower():
             raise RuntimeError(f"TEST_DATABASE_URL apunta a «{nombre}»; se niega.")

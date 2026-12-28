@@ -189,6 +189,9 @@ class _SesionFalsa:
     async def flush(self):
         return None
 
+    async def commit(self):
+        return None
+
 
 class TestElRellenoNoSeLanzaSolo:                                                           # D5 (PO, 2026-10-23): a demanda
 
