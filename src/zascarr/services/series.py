@@ -222,9 +222,20 @@ class SeriesService:
             .correlate(Series)
             .scalar_subquery()
         )
+        # U30: el denominador de lectura y la columna «En tu biblioteca» cuentan
+        # los números disponibles, con el mismo criterio que la ficha. Antes
+        # contaban todas las filas de `issues`, incluidas las que aún no tienes.
         total_numeros = (
             select(func.count(Issue.id))
-            .where(Issue.series_id == Series.id)
+            .where(
+                Issue.series_id == Series.id,
+                or_(
+                    exists().where(
+                        File.issue_id == Issue.id, File.is_missing.is_(False)
+                    ),
+                    Issue.metadata_.has_key("cubierto_por_tomo"),
+                ),
+            )
             .correlate(Series)
             .scalar_subquery()
         )
