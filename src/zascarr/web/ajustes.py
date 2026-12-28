@@ -252,6 +252,7 @@ def _contexto_ia(s) -> dict:
 TRADICIONES_ETIQUETAS = {
     "american": "Grapa americana",
     "british": "Británico",
+    "hispanoamericano": "Hispanoamericano",
     "manga": "Manga",
     "manhwa": "Manhwa",
     "manhua": "Manhua",
@@ -282,7 +283,8 @@ async def _contexto_raices(db: AsyncSession) -> dict:
                 "estado": servicio_raices.estado_de_raiz(r),
                 "archivos": int(recuentos.get(r.id, 0)),
                 "tradiciones": sorted(
-                    t.tradition.value for t in getattr(r, "traditions", []) or []),
+                    TRADICIONES_ETIQUETAS.get(t.tradition.value, t.tradition.value)
+                    for t in getattr(r, "traditions", []) or []),
             })
         return {
             "raices_admin": datos, "mapa_tradiciones": mapa,

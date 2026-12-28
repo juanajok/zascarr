@@ -901,7 +901,12 @@ async def index(
     ctx = await _contexto(db, filtros, publisher_conocido)
     if filtros.modo == "escaparate":
         try:
-            ctx.update(await escaparate.contexto(db))
+            datos = await escaparate.contexto(db)
+            ctx.update(datos)
+            # U33: el filtro y el Escaparate usan listas distintas. El panel
+            # de filtros necesita `tradiciones` con valores; los accesos
+            # rápidos necesitan el conteo con nombre.
+            ctx["tradiciones_escaparate"] = datos.get("tradiciones", [])
         except SQLAlchemyError as exc:
             logger.warning("biblioteca.escaparate_fallido", error=type(exc).__name__)
             ctx["modo"] = "gestion"
