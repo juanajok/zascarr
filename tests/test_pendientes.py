@@ -466,6 +466,19 @@ class TestPreviaAsignacion:
         assert "Confirmar y organizar" in r.text
         assert session.commit.await_count == 0
 
+    def test_la_previa_pinta_el_aviso_de_copia_identica(self):
+        from zascarr.web import pendientes
+
+        previa = SimpleNamespace(
+            estado="ok", serie="Batman", numero="12", carpeta="Batman (2011)",
+            nombre="Batman #012.cbz", tomo_unico=False,
+            aviso_duplicado="El archivo «copia.cbz» es idéntico y ya está en tu biblioteca (Otra #1).",
+        )
+        html = pendientes.templates.env.get_template("_previa_asignacion.html").render(
+            previa=previa, file_id=uuid4(), series_id=uuid4(), issue_number="12")
+        assert "copia.cbz" in html and "Otra #1" in html
+        assert "Confirmar y organizar" in html
+
     def test_numero_vacio_avisa_sin_consultar_ni_escribir(self):
         file = File(id=uuid4(), file_path="/no/existe.cbz", file_name="x.cbz",
                     file_format=FileFormat.CBZ)
