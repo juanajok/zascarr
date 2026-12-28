@@ -1,6 +1,6 @@
 # BL-EXT1 — Un tebeo con la extensión en mayúsculas también es un tebeo
 
-**Estado:** pendiente de aprobación del PO (2026-12-28). Sin código todavía.
+**Estado:** aprobada por el PO el 2026-12-28, con D-1 (también Duplicados), D-2 (no se renombra) y D-3 (medir en la Pi antes de desplegar, con permiso aparte).
 
 ## 1. Problema
 
@@ -65,7 +65,7 @@ Sin textos nuevos, sin cambios en la base de datos, sin ajustes y sin dependenci
 4. **Convertir y deshacer.** Al deshacer la conversión de un `.CBR`, el archivo vuelve como `.cbr`
    (`conversion.py:712` y `:746`). No se toca: el contenido es el mismo.
 
-## 5. Decisiones para el PO
+## 5. Decisiones del PO (aprobadas las tres recomendaciones)
 
 | | Pregunta | Recomendación |
 |---|---|---|
