@@ -1,6 +1,7 @@
 # BL-EXT1 — Un tebeo con la extensión en mayúsculas también es un tebeo
 
 **Estado:** aprobada por el PO el 2026-12-28, con D-1 (también Duplicados), D-2 (no se renombra) y D-3 (medir en la Pi antes de desplegar, con permiso aparte).
+Programada el 2026-12-28; pendiente de fusionar, medir y desplegar.
 
 ## 1. Problema
 
