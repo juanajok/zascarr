@@ -35,6 +35,24 @@ class _Respuestas:
 
 class TestPaginacion:
     @pytest.mark.asyncio
+    async def test_idioma_se_aplica_antes_del_limite_y_separa_la_cache(self, monkeypatch):
+        limpiar_cache_busquedas()
+        respuestas = _Respuestas([
+            _pagina([_item(1, language="es", country="es"),
+                     _item(2, language="fr", country="fr")], next_url=None),
+            _pagina([_item(1, language="es", country="es"),
+                     _item(2, language="fr", country="fr"),
+                     _item(3, language=None, country="us")], next_url=None),
+        ])
+        cliente = GCDClient()
+        cliente._client = AsyncMock()
+        monkeypatch.setattr(modulo, "pedir_con_cortesia", respuestas)
+        assert [x.gcd_id for x in await cliente.search_series("seleccion idioma", limit=2)] == [1]
+        elegidos = await cliente.search_series("seleccion idioma", limit=2, idioma="fr")
+        assert [x.gcd_id for x in elegidos] == [2, 3]
+        assert len(respuestas.urls) == 2
+
+    @pytest.mark.asyncio
     async def test_pagina_1_sin_espanoles_pagina_2_con_ellos(self):
         respuestas = _Respuestas([
             _pagina([_item(i, language="en", country="us") for i in range(1, 11)],

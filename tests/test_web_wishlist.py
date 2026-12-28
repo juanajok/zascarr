@@ -189,6 +189,14 @@ class TestEstadosRetiradoD8:
 
 class TestBuscarSerie:
 
+    def test_idioma_mantiene_consulta_y_senala_ausencia(self):
+        series = Series(id=uuid4(), title="Batman", tradition=ComicTradition.AMERICAN)
+        with use_fake_session(FakeSession(exec_queue=[FakeExecResult([series])])) as client:
+            r = client.get("/ui/wishlist/buscar-serie", params={"q": "bat", "idioma": "es"})
+        assert r.status_code == 200
+        assert "Batman" in r.text and "Idioma no indicado" in r.text
+        assert "idioma=es" in r.headers["HX-Replace-Url"]
+
     def test_devuelve_resultados_como_fragmento(self):
         series = Series(id=uuid4(), title="Batman", tradition=ComicTradition.AMERICAN, start_year=2011)
         with use_fake_session(FakeSession(exec_queue=[FakeExecResult([series])])) as client:
