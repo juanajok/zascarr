@@ -49,7 +49,7 @@ tareas 4–5. Los demás perfiles completaron su recorrido.
 
 La ronda anotó **71 hallazgos de sesión**: 4 de nivel **A**, 34 **M** y 33 **B**. Varios
 perfiles repiten la misma causa; el informe los agrupa por problema. Las tarjetas nuevas son
-**U30–U35**; el resto queda como observación o descarte con su motivo.
+**U30–U36**; el resto queda como observación o descarte con su motivo.
 
 ### Altos
 
@@ -63,12 +63,11 @@ perfiles repiten la misma causa; el informe los agrupa por problema. Las tarjeta
   destino, nombre final y la garantía de no reemplazar, pero no que el contenido ya estaba en
   la biblioteca. Captura:
   [vista previa sin aviso](auditoria-ux-masiva-2026-12-28/previa-duplicado.jpg). → **U31**.
-- **H-27 · No hay filtro de género (A de producto).** «Ciencia ficción» y «Misterio» solo se
-  encontraban por etiquetas concretas o colecciones; el panel no ofrecía género, aunque la
-  ficha lo muestra. Captura:
-  [panel de filtros](auditoria-ux-masiva-2026-12-28/filtros-sin-genero.jpg). Es una capacidad
-  que falta, no una regresión de lo existente: no se implementa en esta corrección y queda
-  como propuesta de producto.
+- **H-27 · No hay filtro de género (A).** «Ciencia ficción» y «Misterio» solo se encontraban
+  por etiquetas concretas o colecciones; el panel no ofrecía género, aunque la ficha lo muestra.
+  Captura: [panel de filtros](auditoria-ux-masiva-2026-12-28/filtros-sin-genero.jpg). → **U36**:
+  un campo de texto «Género» que combina con el resto de filtros y no obliga a mantener una
+  taxonomía cerrada de nombres que llegan de las fuentes.
 - **H-28 · El menú «Más» deja fuera sus últimas entradas a 640×400 (A informado).** No se
   reproduce: el panel tiene `max-height: 320px`, `overflow-y: auto` y las 8 entradas son
   alcanzables con rueda y teclado; la sesión hizo la rueda sobre el fondo, no sobre el panel.
@@ -140,8 +139,8 @@ perfiles repiten la misma causa; el informe los agrupa por problema. Las tarjeta
   opciones» (BL-UX10); «Novedades» atribuye datos a Norma/Panini que no aparecen como fuentes
   en Ajustes; y la barra inferior llama «Revisar» a «Por revisar» (rótulo corto conocido).
 - **Conocidos sin cambio:** Sagas no está en el menú «Más» (BL-UX12/F4) y «Continuar
-  leyendo» está debajo de dos pantallas (U27-C05); el filtro de género y la elección de otra
-  carpeta de biblioteca son capacidades/decisiones de producto, no defectos de esta ronda.
+  leyendo» está debajo de dos pantallas (U27-C05); la elección de otra carpeta de biblioteca
+  es una capacidad/decisión de producto, no un defecto de esta ronda.
 
 ## 3. Descartes y comprobaciones
 
@@ -195,7 +194,7 @@ perfiles repiten la misma causa; el informe los agrupa por problema. Las tarjeta
 
 ## 5. Backlog y SDD/TDD
 
-Las tarjetas **U30–U35** están en la
+Las tarjetas **U30–U36** están en la
 [Épica U](../BACKLOG.md#ampliación-de-la-épica-u-ronda-masiva-con-subagentes-2026-12-28) y cada
 una enlaza a su especificación:
 
@@ -205,6 +204,7 @@ una enlaza a su especificación:
 - [U33 — tradiciones con nombre y Escaparate sin enlaces vacíos](especificacion-U33-tradiciones-en-su-sitio.md)
 - [U34 — Mejoras avisa de fuentes y clientes](especificacion-U34-mejoras-estado-de-fuentes.md)
 - [U35 — textos sin jerga, en singular y sin remitir al instalador](especificacion-U35-textos-sin-jerga-ni-concordancia.md)
+- [U36 — la Biblioteca filtra por género](especificacion-U36-filtro-genero.md)
 
 Cada especificación tiene un contrato con criterios C01… y una prueba prevista por criterio.
 El orden de trabajo es el de CLAUDE.md §9: **spec → test rojo por el motivo esperado →
@@ -229,22 +229,23 @@ con su motivo; no se crean filas duplicadas en el backlog.
 
 ## 7. Correcciones y verificación (2026-12-28)
 
-Se implementaron U30–U35 con sus specs, sus pruebas rojas y la implementación mínima. La
+Se implementaron U30–U36 con sus specs, sus pruebas rojas y la implementación mínima. La
 verificación se ejecutó sobre el árbol de la rama:
 
-- **Suite unitaria (sin `TEST_DATABASE_URL`, como usuario no root):** 14.074 passed, 2 failed,
-  3.139 skipped, 11 xfailed y 382 subtests en 11:25. Los dos fallos son los mismos ajenos que
+- **Suite unitaria (sin `TEST_DATABASE_URL`, como usuario no root):** 14.076 passed, 2 failed,
+  3.141 skipped, 11 xfailed y 382 subtests en 9:41. Los dos fallos son los mismos ajenos que
   ya documentó la ronda anterior: `test_ensayo_f1bis_arnes` (el hijo que ignora TERM no
   arranca) y `test_lector_rar` (motivo ilegible en vez de demasiado grande). No tocan ficheros
   de esta ronda.
-- **PostgreSQL real dirigido:** 155 passed en 1:37 en `test_ultima_lectura_1081_pg`,
+- **PostgreSQL real dirigido:** 169 passed en 1:28 en `test_ultima_lectura_1081_pg`,
   `test_pendientes_previa_pg`, `test_escaparate_pg`, `test_raices_admin_pg`,
-  `test_web_carpetas_pg`, `test_asistente_carpetas_pg` y `test_busqueda_series_pg`. Incluye las
-  pruebas nuevas de U30, U31 y U33 y las de regresión de los módulos tocados.
+  `test_web_carpetas_pg`, `test_asistente_carpetas_pg`, `test_busqueda_series_pg`,
+  `test_orden_biblioteca_pg` y `test_filtro_genero_pg`. Incluye las pruebas nuevas de U30,
+  U31, U33 y U36 y las de regresión de los módulos tocados.
 - **Lint y estáticos:** `ruff check src/`, `ruff check --select S src/` y
   `scripts/auditar_css.py --strict` en verde.
 
 Las pruebas de navegador sintético completas no se repitieron después de la corrección; la
 comprobación de las pantallas se hizo con las pruebas de servicio/plantilla y con PostgreSQL
-real, que ejercitan los mismos contratos. El hallazgo abierto de producto (filtro de género) y
-las observaciones de maquetación/teclado quedan fuera de la implementación, con su motivo.
+real, que ejercitan los mismos contratos. Las observaciones de maquetación/teclado y otras
+capacidades de producto quedan fuera de la implementación, con su motivo.

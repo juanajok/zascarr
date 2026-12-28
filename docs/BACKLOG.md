@@ -1263,14 +1263,13 @@ la Pi. El informe completo, el método, las capturas y los descartes están en
 **No es una prueba con personas** y no sustituye U10. La base es un árbol limpio creado desde
 `origin/main` en `246d83b5`; no incluye los cambios locales de tema y lector de la otra rama.
 La ronda anotó 71 hallazgos de sesión (4 A, 34 M, 33 B); tras agrupar los que repiten causa,
-las tarjetas nuevas son U30–U35. La falta de filtro de género (H-27) es una capacidad de producto
-que no se implementa aquí; el resto de observaciones queda en §2 del informe con su motivo.
+las tarjetas nuevas son U30–U36. El resto de observaciones queda en §2 del informe con su motivo.
 
 **Cómo se trabaja: SDD + TDD.** Cada tarjeta nace con su especificación en `docs/design/`, con
 el contrato y una prueba prevista por criterio. Antes de programar se aprueba la spec; después
 se acredita el rojo por el motivo esperado, se implementa lo mínimo y se refactoriza en verde.
 Las pruebas de navegador/JavaScript se ejecutan con los patrones ya existentes; no añaden
-dependencias al runtime. Las tarjetas U30–U35 se implementaron en la corrección del
+dependencias al runtime. Las tarjetas U30–U36 se implementaron en la corrección del
 2026-12-28 y tienen pruebas en verde; queda la revisión del PO.
 
 | ID | Historia | Aceptación | P | Est |
@@ -1281,11 +1280,10 @@ dependencias al runtime. Las tarjetas U30–U35 se implementaron en la correcci�
 | U33 | Como coleccionista, quiero que el Escaparate y Ajustes muestren las tradiciones con su nombre y sus enlaces sean útiles, para no ver enlaces vacíos ni códigos internos | El Escaparate enlaza cada tradición con su valor y su nombre, y no pinta enlaces «·» vacíos; Ajustes nombra las tradiciones de cada raíz con la etiqueta pública; mismas URLs, valores y conteos ([especificación](design/especificacion-U33-tradiciones-en-su-sitio.md)) | P2 | S |
 | U34 | Como coleccionista, quiero que Mejoras me diga si puede buscar o descargar antes de ofrecérmelo, para no pulsar una acción que fallará | La pantalla muestra el motivo de `motivo_sin_escaneo()` y, si no hay Transmission/aMule activos, un aviso de cliente; con ambos disponibles no añade avisos; no cambian acciones ni datos ([especificación](design/especificacion-U34-mejoras-estado-de-fuentes.md)) | P2 | S |
 | U35 | Como coleccionista, quiero textos en singular, sin jerga interna y sin remitir al instalador, para leer la interfaz sin ruido | Singular en la insignia de Deseados, tarjetas de carpeta, asistente y Completitud; ayuda de Deseados y lector actualizada; `_Unsorted` fuera del texto visible; el aviso de versión no pide consultar al instalador; «peticiones de estas series» ([especificación](design/especificacion-U35-textos-sin-jerga-ni-concordancia.md)) | P2 | S |
+| U36 | Como coleccionista, quiero filtrar por género desde Biblioteca, para encontrar las series de ciencia ficción o misterio sin adivinar etiquetas | Campo de texto «Género» en Filtros; coincide sin distinguir mayúsculas, tildes ni signos; combina con búsqueda y resto de filtros; conserva URL, búsquedas guardadas, chip y «Limpiar filtros»; sin consulta extra ni JS nuevo ([especificación](design/especificacion-U36-filtro-genero.md)) | P2 | S |
 
 **Hallazgos de la ronda sin tarjeta de implementación:**
 
-- **A de producto:** H-27 (filtro de género). Requiere decidir el alcance (géneros de la fuente,
-  filtro en Biblioteca, búsquedas guardadas); no se implementa en esta corrección.
 - **M/B que se retoman al tocar su pantalla:** foco tras navegación completa y paradas de
   tabulación en resultados; panel de filtros con pie fijo; barra de secciones desplazable;
   títulos con elipsis; lista de lectura sin nombre en la barra del lector; explicación de
