@@ -366,9 +366,8 @@ class Orchestrator:
         #: El foro falló (no «pidió esperar»): el ciclo lo omite; quien enseña resultados lo dice.
         self.foro_fallo = False
         # BL-FORO1: lo que el foro ha devuelto para cada serie (dura lo que este orquestador, es
-        # decir, un ciclo) y los candidatos salidos de ahí, que no se envían solos.
+        # decir, un ciclo). BL-FORO2: sus candidatos seguros ya se envían solos.
         self._foro_por_serie: dict[str, list[SearchResult]] = {}
-        self._hallados_por_serie: set[tuple[str, str]] = set()
         #: BL-ALIAS1: respuesta de Prowlarr para cada patrón de alias, compartida por
         #: los deseos de la misma serie durante este orquestador (un ciclo).
         self._prowlarr_por_alias: dict[str, tuple[list[SearchResult], str | None]] = {}
@@ -568,10 +567,9 @@ class Orchestrator:
 
         # BL-CICLO1 (R3): el ciclo solo envía lo que coincide sin duda; lo demás, la persona.
         objetivo = self._objetivos.pop(item.id, None) or await self._objetivo_de(item)
-        # BL-FORO1 (R4): lo hallado buscando en el foro por la serie entera tampoco va solo.
-        candidates = [c for c in candidates
-                      if (c.download_url, c.title) not in self._hallados_por_serie
-                      and es_seguro(c.title, objetivo)]
+        # BL-CICLO1 (R3) / BL-FORO2: solo lo que coincide sin duda; el foro ya
+        # no tiene una exclusión propia: se le aplica la misma identidad.
+        candidates = [c for c in candidates if es_seguro(c.title, objetivo)]
         if not candidates:
             item.status = WishlistStatus.WANTED
             item.last_error = MOTIVO_ELIGE_TU
@@ -1167,8 +1165,9 @@ class Orchestrator:
     async def _candidatos_del_foro(
             self, objetivo: ObjetivoDeDeseo, query: str, *,
             search_query: str | None = None) -> list[SearchResult]:
-        """BL-FORO1/BL-ALIAS1: con un número, al foro se le pide la serie (y sus
-        alias); sin número, la consulta actual. Lo hallado así no se envía solo.
+        """BL-FORO1/BL-ALIAS1/BL-FORO2: con un número, al foro se le pide la
+        serie (y sus alias); sin número, la consulta actual. El número se filtra
+        después; lo seguro se envía por la identidad común.
         """
         serie = objetivo.titulo
         if search_query or not serie or (objetivo.numero is None and query != serie):
@@ -1182,7 +1181,6 @@ class Orchestrator:
                 encontrados = await self._forum_candidates(nombre)
                 self._foro_por_serie[nombre] = encontrados
             resultados.extend(encontrados)
-        self._hallados_por_serie.update((c.download_url, c.title) for c in resultados)
         return _sin_duplicados_de_foro(resultados)
 
     async def _forum_candidates(self, query: str) -> list[SearchResult]:
