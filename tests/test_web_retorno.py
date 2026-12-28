@@ -30,7 +30,7 @@ def _filtros(**kw) -> Filtros:
         anio_desde=kw.get("anio_desde", ""), anio_hasta=kw.get("anio_hasta", ""),
         densidad=kw.get("densidad", ""), modo=kw.get("modo", ""),
         naturaleza=kw.get("naturaleza", ""), formato=kw.get("formato", ""),
-        puntuacion=kw.get("puntuacion", ""),
+        puntuacion=kw.get("puntuacion", ""), genero=kw.get("genero", ""),
     )
 
 
@@ -59,6 +59,7 @@ def test_allowlist_derivada_de_la_ruta_y_sincronizada():
         etiquetas="x", leido="si", orden="reciente", coleccion="completa",
         vista="lista", densidad="grande", modo="escaparate",
         naturaleza="regular", formato="grapa", puntuacion="con",
+        genero="Ciencia ficción",
     )
     claves = {nombre for nombre, _ in parse_qsl(_qs(completo, page=2))}
     assert claves | {"foco"} == PARAMETROS_DE_BIBLIOTECA
@@ -88,7 +89,7 @@ def test_la_url_de_la_ficha_lleva_estado_foco_y_ancla():
     {"coleccion": "completa"}, {"vista": "lista"},
     {"densidad": "grande"}, {"modo": "escaparate"},
     {"naturaleza": "regular"}, {"formato": "grapa"}, {"puntuacion": "con"},
-    {"page": "2"},
+    {"genero": "Ciencia ficción"}, {"page": "2"},
 ])
 def test_cada_filtro_canonico_vuelve_entero(campos):
     if campos.get("modo") == "escaparate":
@@ -106,7 +107,7 @@ def test_todos_los_filtros_juntos_vuelven_enteros():
         edicion="oficial", anio_desde="1990", anio_hasta="2000",
         etiquetas="x", leido="si", orden="reciente", coleccion="completa",
         vista="lista", naturaleza="regular", formato="grapa",
-        puntuacion="con", densidad="grande", page="2")
+        puntuacion="con", densidad="grande", genero="Ciencia ficción", page="2")
     destino = _destino(query, sid)
     assert volver_segura(destino, sid) == destino
 
