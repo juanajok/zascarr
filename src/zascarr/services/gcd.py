@@ -31,6 +31,7 @@ import httpx
 import structlog
 
 from zascarr.config import get_settings
+from zascarr.services.idiomas import coincide_idioma
 from zascarr.utils.cortesia import CortesiaProceso, PoliticaFuente, politica_de
 from zascarr.utils.peticiones import (
     ErrorDePeticion,
@@ -319,7 +320,7 @@ class GCDClient:
         return str(nombre).strip() if nombre else None
 
     async def search_series(self, query: str, limit: int = 10,
-                            anio: int | None = None) -> list[GCDResult]:
+                            anio: int | None = None, *, idioma: str = "") -> list[GCDResult]:
         """Busca series y devuelve hasta `limit`, paginando SOLO si no hay españolas suficientes.
 
         - Página 1 siempre; páginas 2 y 3 como máximo (tope duro 3) cuando aún no hay `limit`
@@ -348,6 +349,9 @@ class GCDClient:
             except (TypeError, ValueError):
                 anio = None
         clave = _clave_cache(query) + f"|limit:{limit}"
+        idioma = idioma.strip().lower()
+        if idioma:
+            clave += f"|idioma:{idioma}"
         if anio is not None:
             clave += f"|anio:{anio}"
         ahora = time.monotonic()
@@ -369,6 +373,8 @@ class GCDClient:
                 site_url=f"https://www.comics.org/series/{gcd_id}/",
                 raw=item,
             )
+            if idioma:
+                return resultado if coincide_idioma(resultado.language, idioma) else None
             return None if es_edicion_espanola(resultado) is False else resultado
 
         async def _pedir(url: str) -> httpx.Response:

@@ -116,7 +116,7 @@ async def _get_row(db: AsyncSession, item_id) -> dict:
 
 @router.get("", response_class=HTMLResponse)
 async def index(
-    request: Request, q: str = "", db: AsyncSession = Depends(get_db)
+    request: Request, q: str = "", idioma: str = "", db: AsyncSession = Depends(get_db)
 ) -> HTMLResponse:
     # UATP-01b (#1199): la consulta viaja en la URL para recuperarla al volver (p. ej. tras
     # el aviso legal). Más de 200 caracteres se ignora, igual que el retorno legal.
@@ -142,12 +142,18 @@ async def index(
     en_descarga = sum(
         1 for r in rows
         if r["item"].status in (WishlistStatus.DOWNLOADING, WishlistStatus.DOWNLOADED))
-    series_list = await WishlistService(db).search_series(consulta) if consulta else None
+    idioma = idioma.strip().lower()[:10]
+    series_list = (await WishlistService(db).search_series(consulta, idioma=idioma)
+                   if consulta and idioma else
+                   await WishlistService(db).search_series(consulta) if consulta else None)
     return templates.TemplateResponse(
         request, "wishlist.html", {
             "consulta": consulta,
+            "idioma": idioma,
             "volver_legal": quote(
-                "/ui/wishlist?" + urlencode({"q": consulta}) if consulta else "/ui/wishlist",
+                "/ui/wishlist?" + urlencode(
+                    {"q": consulta, **({"idioma": idioma} if idioma else {})})
+                if consulta else "/ui/wishlist",
                 safe=""),
             "series_list": series_list,
             "rows": rows,
@@ -163,17 +169,19 @@ async def index(
 
 @router.get("/buscar-serie", response_class=HTMLResponse)
 async def buscar_serie(
-    request: Request, q: str = "", db: AsyncSession = Depends(get_db)
+    request: Request, q: str = "", idioma: str = "", db: AsyncSession = Depends(get_db)
 ) -> HTMLResponse:
-    series_list = await WishlistService(db).search_series(q)
+    idioma = idioma.strip().lower()[:10]
+    series_list = (await WishlistService(db).search_series(q, idioma=idioma) if idioma
+                   else await WishlistService(db).search_series(q))
     respuesta = templates.TemplateResponse(
-        request, "_resultados_series_wishlist.html", {"series_list": series_list}
+        request, "_resultados_series_wishlist.html", {"series_list": series_list, "idioma": idioma}
     )
     # Reemplaza (no apila) la URL de la página con la consulta: recargar, un enlace y el
     # retorno del aviso legal la conservan sin llenar el historial de una entrada por tecla.
     consulta = q.strip()
     respuesta.headers["HX-Replace-Url"] = (
-        "/ui/wishlist?" + urlencode({"q": consulta})
+        "/ui/wishlist?" + urlencode({"q": consulta, **({"idioma": idioma} if idioma else {})})
         if consulta and len(q) <= _MAX_CONSULTA else "/ui/wishlist")
     return respuesta
 

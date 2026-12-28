@@ -19,9 +19,9 @@ Ofrecer una elección comprensible del idioma al buscar series locales en Biblio
 
 ## Criterios y pruebas previstas
 
-1. `test_idioma_biblioteca_coincide_o_no_consta`: coincidencia, distinto, vacío y NULL; selección antes de paginación y recuento, con otros filtros.
-2. `test_idioma_biblioteca_busqueda_guardada`: selección, etiqueta legible y restauración de códigos conocidos y desconocidos existentes.
-3. `test_idioma_deseados_filtra_antes_del_limite`: coincidencias y desconocidos antes del límite; exclusión de distintos y conservación del título.
-4. `test_idioma_descubrir_fuentes`: resultados coincidentes, distintos y desconocidos, sin inferir por país; comportamiento previo sin selección y estados de fuentes conservados.
-5. `test_idioma_sin_dato_visible`: los resultados desconocidos se identifican en las tres superficies y el selector es accesible y conserva el valor durante las actualizaciones.
-6. `test_idioma_no_cambia_otros_consumidores`: la selección de Descubrir no altera los demás usos de Discovery ni escribe el idioma en las series.
+1. `test_idioma_local_coincide_o_no_consta` y `test_idioma_incluye_desconocidos_antes_de_contar_y_paginar`: coincidencia, distinto, vacío y NULL; selección antes de paginación y recuento.
+2. `test_busqueda_guardada_conserva_idioma`, `test_idioma_seleccion_legible_y_desconocidos_en_resultados` y `test_idioma_conserva_codigos_de_busquedas_existentes`: selección, etiqueta y restauración de códigos.
+3. `test_idioma_deseados_filtra_antes_del_limite` y `test_idioma_mantiene_consulta_y_senala_ausencia`: coincidencias y desconocidos antes del límite y conservación del título.
+4. `test_idioma_seleccionado_conserva_desconocidos_y_excluye_otro`, `test_gcd_no_descarta_por_pais_al_elegir_idioma` y `test_idioma_se_aplica_antes_del_limite_y_separa_la_cache`: resultados coincidentes, distintos y desconocidos; aislamiento del comportamiento previo.
+5. `test_idioma_seleccion_legible_y_desconocidos_en_resultados`, `test_idioma_mantiene_consulta_y_senala_ausencia` y `test_idioma_seleccionado_conserva_desconocidos_y_excluye_otro`: presentación de resultados sin dato en las tres superficies. La activación por teclado usa controles nativos; no se ha acreditado con una prueba de navegador.
+6. Las pruebas existentes de estados y consumidores de Discovery verifican el comportamiento sin filtro. La búsqueda es de solo lectura y no asigna el idioma a las series.

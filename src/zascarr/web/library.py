@@ -45,6 +45,7 @@ from zascarr.services.etiquetas import (
     resolver_etiquetas,
     sugerencias_filtro,
 )
+from zascarr.services.idiomas import IDIOMAS
 from zascarr.services.series import SeriesService
 from zascarr.web.iconos import icono
 from zascarr.web.retorno import url_de_ficha
@@ -418,7 +419,7 @@ def _filtros_activos(filtros: Filtros, nombres: dict[str, str | None]) -> list[F
     if filtros.favorito:
         _anadir("favoritos", "Solo favoritas")
     if filtros.language:
-        _anadir("idioma", f"Idioma: {filtros.language}")
+        _anadir("idioma", f"Idioma: {dict(IDIOMAS).get(filtros.language, filtros.language)}")
     if filtros.puntuacion:
         _anadir("puntuacion", {
             "con": "Con valoración", "sin": "Sin valorar", "4-5": "Puntuación 4–5",
