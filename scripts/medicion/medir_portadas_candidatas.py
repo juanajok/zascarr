@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import io
 import json
 import random
 import sys
@@ -28,7 +27,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from uuid import UUID
 
-from PIL import Image
+from zascarr.utils.portada_hash import distancia, huella_perceptual
 
 VERSION_ESQUEMA = 1
 NOMBRE_DE_APLICACION = "zascarr-medicion-port9"
@@ -36,28 +35,7 @@ CODIGO_PARAMETROS = 64
 CODIGO_ERROR = 1
 
 
-# ── Funciones puras ─────────────────────────────────────────────────────────────────────────────
-
-def huella_perceptual(datos: bytes) -> int | None:
-    """dHash de 64 bits de una imagen, o `None` si no se puede leer. Sin dependencias nuevas."""
-    try:
-        with Image.open(io.BytesIO(datos)) as img:
-            gris = img.convert("L").resize((9, 8), Image.Resampling.LANCZOS)
-            pixeles = gris.tobytes()
-    except Exception:  # noqa: BLE001 — una imagen ilegible no es una medida
-        return None
-    bits = 0
-    for fila in range(8):
-        base = fila * 9
-        for columna in range(8):
-            bits = (bits << 1) | (pixeles[base + columna] < pixeles[base + columna + 1])
-    return bits
-
-
-def distancia(a: int, b: int) -> int:
-    """Distancia de Hamming entre dos huellas."""
-    return (a ^ b).bit_count()
-
+# ── Muestreo y umbral ──────────────────────────────────────────────────────────────────────────
 
 def muestra_aleatoria(ids: Sequence[str], n: int, semilla: int) -> list[str]:
     """Muestra reproducible sin reemplazo; ordena antes de muestrear."""

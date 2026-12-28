@@ -1,6 +1,8 @@
 {#- BL-PORT9: resultado de pedir la portada del número a la fuente de una candidata.
-    Sin veredicto automático: se enseñan las dos portadas para que decida la persona. -#}
+    Solo se muestra la pista positiva; sin ella se enseñan las dos portadas y no se afirma
+    que no se parezcan. La persona decide. -#}
 {% if portada_fuente %}
+{% if coincide %}<p class="comparar-portada-insignia">{{ ui.chip("ok", "La portada coincide con la del nº " ~ numero ~ ".") }}</p>{% endif %}
 <div class="portada-actual">
   <figure>
     {{ ui.portada(archivo_nombre, archivo, portada_local, "portada-actual-img", "lazy",

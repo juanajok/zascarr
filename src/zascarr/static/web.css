@@ -2502,6 +2502,7 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
 .elegir-portada-panel > p { margin: 0; max-width: 70ch; }
 .portada-actual { display: flex; gap: var(--space-3); align-items: flex-start; margin: 0; flex-wrap: wrap; }
 .portada-actual > figure { margin: 0; }
+.comparar-portada-insignia { margin: 0 0 var(--space-2); }
 .portada.portada-actual-img {
   width: 120px; flex: none;
   border: var(--border-panel) solid var(--ink); border-radius: var(--radius-panel);

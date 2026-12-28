@@ -45,6 +45,7 @@ from zascarr.services.discovery import (
     EstadoFuente,
     fuentes_encendidas,
 )
+from zascarr.services.portada_comparacion import comparar_portada_con_numero
 from zascarr.services.portada_fuente import (
     EstadoPortadaNumero,
     ResultadoPortadaNumero,
@@ -304,13 +305,15 @@ async def comparar_portada(
 ) -> HTMLResponse:
     """BL-PORT9: pide y enseña la portada del número en la fuente de una candidata.
 
-    Solo lee: no crea series ni vinculación. La acción no decide ni afirma parecido; entrega la
-    portada del número para que la persona la compare con la del archivo.
+    Solo lee: no crea series ni vinculación. Si el dHash de las dos imágenes está dentro del
+    umbral medido, añade la pista positiva de coincidencia; si no, no afirma nada y deja las dos
+    portadas para que la persona decida.
     """
     contexto, id_ = _alcance(clave, archivo)
     if contexto is None or not id_:
         return _fragmento_error(request, MENSAJE_ARCHIVO_NO_PENDIENTE)
-    secreto = get_settings().secret_key
+    ajustes = get_settings()
+    secreto = ajustes.secret_key
     if not secreto:
         return _fragmento_error(request, MENSAJE_SIN_CLAVE)
     firmada = verificar_token_candidata(candidata_comparar, contexto, secreto)
@@ -326,12 +329,13 @@ async def comparar_portada(
         return _sin_cache(templates.TemplateResponse(request, "_comparar_portada.html", {
             "archivo": id_, "archivo_nombre": archivo_row.file_name, "numero": None,
             "mensaje": "Este archivo no tiene un número que comparar."}))
-    if await ruta_previa_de_archivo(db, UUID(id_)) is None:
+    ruta_local = await ruta_previa_de_archivo(db, UUID(id_))
+    if ruta_local is None:
         return _sin_cache(templates.TemplateResponse(request, "_comparar_portada.html", {
             "archivo": id_, "archivo_nombre": archivo_row.file_name, "numero": numero,
             "mensaje": "Este archivo no tiene una portada que comparar."}))
     resultado = await portada_de_numero_en_fuente(
-        firmada.fuente, firmada.id_externo, numero, settings=get_settings())
+        firmada.fuente, firmada.id_externo, numero, settings=ajustes)
     if resultado.estado is EstadoPortadaNumero.OK and resultado.url:
         fuente = MetadataSource(firmada.fuente)
         if (not es_url_de_portada_permitida(resultado.url)
@@ -342,10 +346,14 @@ async def comparar_portada(
     if resultado.estado is EstadoPortadaNumero.OK and resultado.url:
         portada_fuente = "/ui/descubrir/portada?" + urlencode(
             {"url": resultado.url, "source": firmada.fuente})
+    coincide = None
+    if portada_fuente and resultado.url:
+        coincide = await comparar_portada_con_numero(
+            ruta_local, resultado.url, settings=ajustes)
     return _sin_cache(templates.TemplateResponse(request, "_comparar_portada.html", {
         "archivo": id_, "archivo_nombre": archivo_row.file_name, "numero": numero,
         "portada_local": f"/ui/pendientes/{id_}/portada",
-        "portada_fuente": portada_fuente, "mensaje": mensaje,
+        "portada_fuente": portada_fuente, "coincide": coincide, "mensaje": mensaje,
         "fuente_nombre": _NOMBRE_FUENTE.get(firmada.fuente, firmada.fuente),
         "candidata_titulo": firmada.titulo,
     }))

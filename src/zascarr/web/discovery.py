@@ -15,7 +15,6 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import dataclasses
-import hashlib
 from typing import Literal
 from urllib.parse import urlencode, urlsplit
 from uuid import UUID
@@ -67,7 +66,12 @@ from zascarr.services.vinculacion_previa import (
     estado_del_numero_de_un_archivo,
     numero_acreditado_de_un_archivo,
 )
-from zascarr.utils.cover import cached_image_response, fetch_and_cache_cover
+from zascarr.utils.cover import (
+    cached_image_response,
+    clave_portada_descubrir,
+    fetch_and_cache_cover,
+    ruta_portada_descubrir,
+)
 from zascarr.utils.naming import parse_comic_filename
 from zascarr.web import quiero as web_quiero
 from zascarr.web.componentes import tipo_aviso
@@ -262,8 +266,8 @@ async def portada(request: Request, url: str, source: MetadataSource):
     if not cover_host_allowed(url, source):
         raise HTTPException(status_code=400, detail="Host de portada no permitido")
 
-    clave = hashlib.sha256(url.encode("utf-8")).hexdigest()[:32]
-    cache_path = get_settings().covers_cache_path / "descubrir" / f"{clave}.jpg"
+    clave = clave_portada_descubrir(url)
+    cache_path = ruta_portada_descubrir(url, get_settings())
 
     motivo_fallo: list[str] = []
     if not await asyncio.to_thread(cache_path.exists) and not await fetch_and_cache_cover(
