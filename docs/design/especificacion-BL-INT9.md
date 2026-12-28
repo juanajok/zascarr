@@ -1,7 +1,7 @@
 # BL-INT9 — El número que pediste entra en su serie
 
-> **Estado:** iniciativa **aprobada por el PO el 2026-12-27**, con D-1 a D-5 según las recomendaciones y cuatro enmiendas (E1 a E4), incorporadas aquí.
-> **Pendiente de revisar este contrato** y de decidir D-6 a D-8. Sin código. Contrastada con `7df8cecc`.
+> **Estado:** **contrato aprobado por el PO el 2026-12-28** sobre `959b0490`, con D-1 a D-8, las enmiendas E1 a E4 y tres precisiones (R19, R20 y R21), ya incorporadas.
+> Autorizado: pruebas, código y refactor en local. La medición en la Pi, la fusión y el despliegue piden autorización aparte.
 > **Antes:** [benchmark](benchmark-BL-INT9-numeros-que-faltan.md), con los ensayos, las cifras y el estudio de `download_ref`. Los nombres son inventados.
 > **Cambia lo previsto:** [BL-MATCH3](especificacion-BL-MATCH3.md) anunciaba aquí una acción de «completar catálogo». No se hace (D-5).
 
@@ -43,7 +43,7 @@ Que haya un deseo descargándose no prueba que el archivo recibido sea el de esa
   guardar un dato nuevo al enviar.
 - **En los dos casos, que no coincida no descarta nada.** Si envías un segundo candidato para el mismo deseo, solo queda guardada la referencia del primero.
 
-Por eso se propone usar ya la **carpeta de llegada** (R19) y dejar la referencia para otra historia (D-6).
+Por eso se usa ya la **carpeta de llegada** (R19) y la referencia queda para otra historia (D-6).
 
 **Limitación aceptada.** Un archivo que dejes a mano en la carpeta de ese cliente, con el nombre del número pedido, se trata como si fuera la descarga: crea el
 número y cierra el deseo. Si la descarga llega después, entra como otra copia de ese número, igual que hoy.
@@ -56,11 +56,21 @@ El número se crea y el archivo se vincula solo si se cumple **todo**:
 |---|---|
 | **R1** | El lector ha decidido una serie por título exacto y esa serie no tiene ese número en ningún formato |
 | **R2** | Hay un deseo en «Descargando…» de **esa** serie y **ese** número. Un deseo por la serie entera no vale (D-3) |
-| **R19** | El archivo aparece en la carpeta del cliente al que se envió el deseo. Para aMule, la suya. Para Transmission, la de descargas, sin contar la de aMule |
+| **R19** | El archivo está en la carpeta del cliente al que se envió el deseo, o en una subcarpeta, y no en la del otro cliente. Detalle abajo |
 | **R3** | `es_seguro` acepta el nombre **y además** se cumplen las cuatro restricciones de abajo |
 | **R4** | Ni el año del nombre ni el de `ComicInfo.xml` son anteriores a la serie, según `empieza_despues` |
 | **R5** | Si hay lista fiable (§6), el número figura en ella. Sin lista fiable, no se exige |
 | **R6** | `ComicInfo.xml`, si lo hay, no contradice la serie, el volumen ni el número |
+
+**Qué carpeta acredita a cada cliente (R19):**
+
+| Caso | Qué pasa |
+|---|---|
+| Carpeta de aMule | La de `amule_incoming_dir` |
+| Carpeta de Transmission | La que devuelve `carpeta_transmission_local()`, con su traducción de rutas |
+| El archivo está en las dos, porque son la misma o una contiene a la otra | No acredita a ninguno. Se comparan las carpetas reales: dos montajes del mismo directorio son el mismo |
+| La carpeta general de descargas (`downloads_path`) | No acredita a nadie, salvo que sea la carpeta configurada de Transmission |
+| El deseo no tiene `download_backend`, o una carpeta no se puede leer | Como hoy |
 
 **Restricciones de R3 (E2).** `es_seguro` decide qué se descarga, y ahí basta. Para crear un número se exige más:
 
@@ -82,7 +92,7 @@ Qué pasa entonces:
 | Regla | Efecto |
 |---|---|
 | **R7** | El número se crea como grapa y con origen «importador», igual que hoy en una serie vacía. El archivo va a la carpeta de la serie |
-| **R20** | Justo antes de crearlo se vuelve a leer el deseo. Si ya no está en «Descargando…», no se crea y el archivo va a «Por revisar». Si lo cancelas después, el archivo ya está en su serie y se queda |
+| **R20** | Justo antes de crearlo se vuelve a leer el deseo, **con su fila bloqueada hasta que se guarda el ciclo**. Si ya no está en «Descargando…», no se crea y el archivo va a «Por revisar». Si lo cancelas después, el archivo ya está en su serie y se queda |
 | **R9** | Si alguien crea el número mientras tanto, se usa solo si es **una** grapa con ese número y pasa las comprobaciones del lector. Si es de otro formato, «Por revisar»: un ómnibus 11 no es la grapa 11. El importador usa el mismo cerrojo por número que el asistente; hoy cada uno tiene el suyo |
 | **R8** | El deseo se cierra al terminar la importación, con `check_completions`, que no cambia |
 | **R10** | Si no se puede crear, el archivo acaba en «Por revisar», como hoy |
@@ -91,15 +101,34 @@ Qué pasa entonces:
 
 No depende del ajuste «Crear el número al importar» (D-2), que sigue sirviendo solo para series sin números.
 
-### Dos ediciones con el mismo título
+### Si lo cancelas mientras se importa (R20)
+
+Comprobar y crear van en la misma transacción, así que una cancelación simultánea solo puede acabar de dos formas:
+
+| Quién llega antes | Resultado |
+|---|---|
+| La cancelación | El importador la espera, ve que el deseo ya no está y no crea nada |
+| El importador | La cancelación espera a que se guarde el ciclo. Queda el número con su archivo, y el deseo se quita |
+
+**Orden de los cerrojos:** serie → deseo → número → crear. Es el orden que ya siguen las operaciones que retiran una serie.
+
+- **El importador nunca se queda esperando dentro de Postgres por ellos.** Lo intenta varias veces durante 5 segundos como mucho y, si no puede, «Por revisar». Un
+  interbloqueo le haría perder el ciclo entero.
+- **El asistente tampoco**, para el cerrojo del número: hoy espera sin límite. Pasa a intentarlo 10 segundos y, si no puede, pide repetir la confirmación con el aviso que ya existe.
+- **Coste aceptado:** quitar ese deseo mientras entra su archivo tarda lo que quede de ciclo.
+
+### Dos o más ediciones con el mismo título
 
 | Caso | Hoy (ensayado) | Propuesta |
 |---|---|---|
 | Pides el 11 de «Zorvak» (2011). «Zorvak» (2018) ya tiene un 11 | El archivo **se vincula a la de 2018** porque es la única con ese número. El deseo sigue abierto | **R21:** «Por revisar», con las dos series como candidatas (D-7) |
-| Ninguna de las dos tiene el 11 | «Por revisar» | Igual. El deseo no decide entre ediciones |
+| Ninguna tiene el 11 | «Por revisar» | Igual. El deseo no decide entre ediciones |
 
-**R21** solo actúa cuando el número fue lo **único** que decidió entre las dos series, y hay un deseo en «Descargando…» de ese número para la otra que cumple R19. Si
-el año, el volumen o la carpeta señalan una edición, manda esa señal, como hoy.
+**R21** solo actúa cuando el número fue lo **único** que decidió entre las series empatadas, y hay un deseo en «Descargando…» de ese número para cualquiera de las otras que
+cumple R19. Vale igual con dos ediciones que con más. Si el año, el volumen o la carpeta señalan una edición, manda esa señal, como hoy.
+
+El lector devuelve las series empatadas como un dato propio del resultado (`empatadas_por_numero`). El importador no lee el texto de las notas. **El deseo solo sirve para
+frenar:** nunca elige una edición.
 
 ## 5. Qué queda si algo falla (E4)
 
@@ -112,7 +141,8 @@ Ensayado con el código actual y una serie sin números, que recorre el mismo ca
 | Al guardar el ciclo en la base de datos | La carpeta de la serie, **sin registrar** | No | No | Al «Actualizar la biblioteca», una vez al día o a mano |
 
 El tercer caso ya existe para cualquier importación, porque el importador guarda todo el ciclo de una vez. Tiene un defecto: al recuperarse, el archivo sale en
-«Pendientes por carpeta» con su serie sugerida, pero no en «Por revisar» (D-8).
+«Pendientes por carpeta» con su serie sugerida, pero no en «Por revisar». Se arregla en **BL-REC1** (D-8). Aquí se acredita que esta historia **no lo agrava**: tras el fallo y la
+recuperación, un archivo pedido queda registrado igual que hoy.
 
 ## 6. Parte B: el asistente dice si el número figura en la lista
 
@@ -145,15 +175,15 @@ Primero en rojo. Ficheros nuevos: `test_int9_importar_pedido_pg.py`, `test_int9_
 | R1, R7, R8 | `test_numero_pedido_entra_en_su_serie_y_cierra_el_deseo` (con el ajuste encendido y apagado) |
 | R1 | `test_titulo_parecido_no_crea_numero` · `test_un_omnibus_11_no_vale_por_la_grapa_11` |
 | R2 | `test_sin_deseo_va_a_por_revisar` · `test_deseo_de_la_serie_entera_no_basta` · `test_deseo_de_otra_serie_o_numero_no_basta` · `test_deseo_que_no_se_esta_descargando_no_basta` |
-| R19 | `test_archivo_de_la_carpeta_de_otro_cliente_no_basta` · `test_archivo_dejado_a_mano_en_la_carpeta_del_cliente_se_acepta` (fija la limitación de §3) |
+| R19 | `test_archivo_de_la_carpeta_de_otro_cliente_no_basta` · `test_subcarpeta_del_cliente_vale` · `test_carpeta_general_de_descargas_no_acredita` · `test_carpetas_que_coinciden_o_se_contienen_no_acreditan` · `test_deseo_sin_cliente_no_basta` · `test_archivo_dejado_a_mano_en_la_carpeta_del_cliente_se_acepta` (fija la limitación de §3) |
 | R3 | `test_nombre_dudoso_no_crea_numero` (paquete, tomo, integral, especial, letra, otro título, otro volumen) · `test_anual_no_crea_numero_aunque_la_serie_sea_de_anuales` · `test_volumen_declarado_y_serie_sin_volumen_no_crea` · `test_volumen_que_es_un_anio_y_no_cuadra_no_crea` |
 | R4 | `test_anio_anterior_a_la_serie_no_crea_numero` (en el nombre y en `ComicInfo.xml`) |
 | R5 | `test_numero_que_no_figura_no_se_crea` · `test_sin_lista_fiable_basta_el_resto` |
 | R6 | `test_comicinfo_que_contradice_no_crea` (serie, volumen, año como volumen, número) · `test_comicinfo_coherente_o_incompleto_no_impide` |
-| R20 | `test_deseo_cancelado_antes_de_crear_va_a_por_revisar` |
-| R9 | `test_se_usa_la_grapa_creada_mientras_tanto` · `test_numero_creado_con_otro_formato_va_a_por_revisar` · `test_asistente_e_importador_a_la_vez_no_duplican` |
+| R20 | Con dos sesiones de Postgres a la vez: `test_cancelacion_en_curso_que_se_confirma_va_a_por_revisar` · `test_cancelacion_en_curso_que_se_deshace_crea_el_numero` · `test_cancelar_despues_de_comprobar_espera_al_ciclo` · `test_deseo_ocupado_demasiado_tiempo_va_a_por_revisar` · `test_retirar_la_serie_a_la_vez_no_se_interbloquea` |
+| R9 | `test_se_usa_la_grapa_creada_mientras_tanto` · `test_numero_creado_con_otro_formato_va_a_por_revisar` · `test_asistente_e_importador_a_la_vez_no_duplican` · `test_el_asistente_no_espera_sin_limite_por_el_numero` |
 | R22 | `test_dos_archivos_para_el_mismo_deseo_crean_un_solo_numero` · `test_llegada_tardia_no_reabre_el_deseo` |
-| R21 | `test_homonima_con_ese_numero_no_se_queda_lo_pedido` · `test_homonimas_sin_el_numero_van_a_por_revisar` · `test_el_anio_del_nombre_manda_sobre_el_deseo` |
+| R21 | `test_homonima_con_ese_numero_no_se_queda_lo_pedido` (con dos y con tres ediciones) · `test_homonima_sin_deseo_en_la_otra_sigue_como_hoy` · `test_homonimas_sin_el_numero_van_a_por_revisar` · `test_el_anio_del_nombre_manda_sobre_el_deseo` |
 | R11 | Las de `test_b23_flujo_pg.py`, sin cambios |
 | R12, R14 | `test_dice_si_el_numero_figura` · `test_sin_lista_fiable_no_dice_nada` (sin lista y con la mayoría fuera) |
 | R12 | `test_que_figure_no_marca_mas_que_hoy` |
@@ -167,7 +197,7 @@ Primero en rojo. Ficheros nuevos: `test_int9_importar_pedido_pg.py`, `test_int9_
 - `test_del_deseo_al_cierre_sin_repetir_la_descarga`: deseo de un número ausente → envío → «Descargando…» → llega el archivo → se identifica → se crea el número →
   se vincula → `check_completions` → «En tu biblioteca» → otro ciclo de búsqueda **sin un segundo envío**.
 - `test_fallo_al_mover`, `test_fallo_al_crear` (R10) y `test_fallo_al_guardar`: en los tres, deseo abierto, ningún número creado y archivo intacto en el sitio que dice §5.
-  Los dos que se recuperan sin la persona se recuperan de verdad dentro de la prueba.
+  Los dos que se recuperan sin la persona se recuperan de verdad dentro de la prueba, y el del guardado queda igual que un archivo sin deseo (D-8).
 
 ## 8. Aceptación
 
@@ -189,7 +219,7 @@ Primero en rojo. Ficheros nuevos: `test_int9_importar_pedido_pg.py`, `test_int9_
 ## 9. Fuera de alcance
 
 - Usar `download_ref` para acreditar el archivo exacto (D-6).
-- Guardar cada archivo importado por separado (D-8).
+- Recuperar una importación a medias: **BL-REC1** (D-8).
 - Recuperar los archivos pedidos que ya estén en «Por revisar». La medición dirá si merece la pena.
 - Cerrar un deseo que aún se está buscando cuando dejas tú el archivo. Hoy tampoco se cierra.
 - Los 42 archivos con serie y sin número que no salen en «Por revisar». Siguen en «Pendientes por carpeta», donde la serie aparece sugerida.
@@ -198,7 +228,8 @@ Primero en rojo. Ficheros nuevos: `test_int9_importar_pedido_pg.py`, `test_int9_
 - Que `Vol. 2` restrinja las ediciones compatibles (M5 del [corpus](especificacion-corpus-regresion-parser.md)). Lo cubre en parte BL-MATCH1; el resto queda pendiente.
 
 **Orientación del PO (2026-12-27).** El lector debería ir conectando las pruebas que ZascArr ya tiene y sus contradicciones. Esta historia usa el nombre, la serie decidida,
-la lista de la fuente, el deseo, el cliente de descarga y `ComicInfo.xml`. Quedan para después la referencia de descarga y la lectura semántica de los números (BL-INT7).
+la lista de la fuente, el deseo, el cliente de descarga y `ComicInfo.xml`. Orden fijado el 2026-12-28 para lo siguiente: recuperación de importaciones (BL-REC1), identidad de
+descarga, con todos los intentos de un mismo deseo, y compatibilidad bibliográfica para lo que llega sin deseo. La lectura semántica de los números sigue en BL-INT7.
 
 ## 10. Decisiones del PO
 
@@ -212,10 +243,10 @@ la lista de la fuente, el deseo, el cliente de descarga y `ComicInfo.xml`. Queda
 | **D-4** | ¿Se marca solo un archivo porque su número figure en Comic Vine? | No |
 | **D-5** | ¿Se hace la pantalla «completar catálogo»? | No, por ahora |
 
-**Nuevas, pendientes:**
+**Aprobadas el 2026-12-28:**
 
-| Id | Decisión | Recomendación |
+| Id | Decisión | Resolución |
 |---|---|---|
-| **D-6** | ¿Cómo se acredita que el archivo es el de la descarga? | **Con la carpeta del cliente (R19) y sin `download_ref` por ahora.** Hoy no cambiaría ninguna decisión: si coincide, el nombre ya bastaba; si no, no descarta nada. Su valor está en vincular lo que eliges a mano con un nombre dudoso, y merece su historia. Alternativa: añadir ya la comprobación de aMule |
-| **D-7** | ¿Se corrige que un archivo pedido acabe en la otra edición (R21)? | **Sí.** Es un vínculo equivocado y además deja el deseo abierto. Solo afecta a importaciones nuevas. Alternativa: dejarlo como está y anotarlo |
-| **D-8** | ¿Se arregla aquí que un fallo al guardar deje el archivo sin registrar? | **No, en otra historia.** Afecta a todas las importaciones y cambia cómo guarda el importador. Aquí se prueba que no se pierde. Alternativa: guardar cada archivo pedido nada más moverlo |
+| **D-6** | ¿Cómo se acredita que el archivo es el de la descarga? | Con la carpeta del cliente (R19), en las condiciones de §4. `download_ref` se aplaza: hoy no cambiaría ninguna decisión y su valor está en registrar varios intentos de un mismo deseo |
+| **D-7** | ¿Se corrige que un archivo pedido acabe en otra edición (R21)? | Sí, y es prioritario. Con dos o más ediciones, con una señal estructurada y sin que el deseo elija |
+| **D-8** | ¿Se arregla aquí que un fallo al guardar deje el archivo sin registrar? | No: historia propia, **BL-REC1**, P1. Aquí se acredita que no se agrava |
