@@ -695,7 +695,7 @@ button.primary,
 .wishlist-detalle > summary { cursor: pointer; align-content: center; }
 .wishlist-detalle > p { margin: var(--space-1) 0 0; overflow-wrap: anywhere; }
 /* UXA-13a: confirmación inline antes de enviar un candidato (sin diálogo nativo). */
-.candidato-confirmar { flex: 1 1 100%; }
+.candidato-confirmar { flex: 1 1 100%; order: 3; }
 .candidato-confirmar > summary { cursor: pointer; display: inline-block; min-height: 44px; }
 .candidato-aviso { margin: var(--space-1) 0 0; padding: var(--space-2); border: var(--border-chip) solid var(--ink); border-radius: var(--radius-panel); }
 .candidato-aviso p { margin: 0 0 var(--space-1); }
@@ -721,6 +721,7 @@ button.primary,
 .candidatos-resumen { margin: 0 0 var(--space-1); }
 .candidato-fila {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding: 6px 0;
@@ -730,6 +731,10 @@ button.primary,
 .candidato-titulo { font-weight: 700; flex: 1; }
 .candidato-detalle { color: var(--ink-soft); font-size: var(--text-secundario); white-space: nowrap; }
 .candidatos-vacio { color: var(--ink-soft); font-style: italic; margin: var(--space-1) 0; }
+/* BL-QUIERO2: «Otros resultados», plegado y por grupos. */
+.candidatos-apartados { margin-bottom: var(--space-2); }
+.candidatos-apartados > summary { cursor: pointer; min-height: 44px; align-content: center; font-weight: 700; }
+.candidatos-grupo { margin: var(--space-2) 0 0; font-weight: 700; }
 
 /* ── 9. CAMPOS DE FORMULARIO ─────────────────────────────────────────────── */
 /* Base para los campos que no tienen regla propia (selects de Ajustes, del alta manual y del asistente):
