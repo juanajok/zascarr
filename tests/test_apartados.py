@@ -59,7 +59,7 @@ SIN_FUENTES = _r("Batman 012", n=3, seeders=0)
 ENORME = _r("Batman 012", n=4, size=600 * MB)
 TOMO = _r("Batman Omnibus 1", n=5)
 OTRO_NUMERO = _r("Batman 011", n=6)
-SIN_NUMERO = _r("Batman El regreso.cbr", n=7)
+SIN_NUMERO = _r("Batman.cbz", n=7)
 OTRA_SERIE = _r("Superman Batman 12", n=8)
 SIN_NOMBRE = _r("Manual de ginecologia 12", n=9)
 MEZCLA = [BUENO_CBZ, BUENO_CBR, SIN_FUENTES, ENORME, TOMO, OTRO_NUMERO, SIN_NUMERO, OTRA_SERIE,
@@ -141,6 +141,18 @@ async def test_cada_apartado_cae_en_su_grupo():
         ("Sin número en el nombre", [SIN_NUMERO]),
         ("Otra serie", [OTRA_SERIE]),
         ("No lleva el nombre de la serie", [SIN_NOMBRE]),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_volumen_y_subtitulo_van_a_otra_edicion():
+    volumen = _r("Batman Vol 2 012.cbz", n=10)
+    subtitulo = _r("Batman - Hush 01.cbz", n=11)
+
+    grupos = await _grupos([volumen, subtitulo])
+
+    assert [(g.titulo, g.visibles) for g in grupos] == [
+        ("Otra edición o versión", [volumen, subtitulo]),
     ]
 
 

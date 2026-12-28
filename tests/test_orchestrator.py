@@ -1070,8 +1070,10 @@ class TestFiltroPorNumeroD8:
     def _candidato(titulo: str) -> SearchResult:
         return SearchResult(titulo, "indexer", "magnet:?xt=urn:btih:abc", 100, 5, "comics")
 
-    def _acepta(self, titulo: str, numero: int, serie: str) -> bool:
-        return Orchestrator._candidato_es_del_numero(self._candidato(titulo), numero, serie)
+    def _acepta(self, titulo: str, numero: int, serie: str, *,
+                tradition: ComicTradition | None = None) -> bool:
+        return Orchestrator._candidato_es_del_numero(
+            self._candidato(titulo), numero, serie, tradition=tradition)
 
     def test_el_numero_correcto_de_la_serie_pasa(self):
         assert self._acepta("Batman 004 (2019) (Digital).cbz", 4, "Batman")
@@ -1107,7 +1109,9 @@ class TestFiltroPorNumeroD8:
     def test_el_subtitulo_tras_guion_lo_separa_el_parser(self):
         """RF-04/B5: "Asterix T01 - Asterix el Galo" → serie "Asterix", así que
         la igualdad no pierde este caso (era el motivo para usar contención)."""
-        assert self._acepta("Asterix T01 - Asterix el Galo.cbz", 1, "Asterix")
+        assert self._acepta("Asterix T01 - Asterix el Galo.cbz", 1, "Asterix",
+                            tradition=ComicTradition.FRANCO_BELGIAN)
+        assert not self._acepta("Asterix T01 - Asterix el Galo.cbz", 1, "Asterix")
 
 
 class TestMotivoNumeroDistintoD8:
