@@ -180,6 +180,8 @@ async def test_limit_fuera_de_rango_es_invalid_arguments(limite):
     ("buscar_series", {"q": "a", "cursor": "p0"}),
     ("buscar_series", {"q": "a", "cursor": "2; DROP"}),
     ("listar_pendientes", {"cursor": "ayer|no"}),
+    ("listar_pendientes", {"cursor": "2026-12-01T00:00:00+00:00|" + str(uuid4())}),
+    ("listar_pendientes", {"cursor": "0|0001-01-01T00:00:00+14:00|" + str(uuid4())}),
     ("taxonomia", {"cursor": "p" + "9" * 200}),
 ])
 async def test_cursor_manipulado_es_invalid_arguments(nombre, argumentos):
@@ -313,6 +315,22 @@ async def test_ninguna_salida_contiene_rutas(monkeypatch):
                       "192.168", "nas.local", "Users", "juan", "ana\\", "nas\\"):
         assert prohibido not in salida, prohibido
     assert "campo_omitido" in r1.warnings and "campo_omitido" in r2.warnings
+
+
+@pytest.mark.parametrize("texto", [
+    "Scan D:\\Tebeos", "copia en /srv", "backup=/root", "en ~/x", "／home／juan／x",
+])
+async def test_una_ruta_en_mitad_del_texto_se_omite(texto):
+    ident = uuid4()
+    r = await llamar(FakeSession(cola=[[(ident, texto)]]), "taxonomia")
+    assert r.data["editoriales"] == [{"id": str(ident), "nombre": None}]
+    assert r.warnings == ["campo_omitido"]
+
+
+@pytest.mark.parametrize("texto", ["Batman/Superman", "Batman / Superman", "Zorvak 1/2"])
+async def test_una_barra_de_titulo_no_es_una_ruta(texto):
+    r = await llamar(FakeSession(cola=[[(uuid4(), texto)]]), "taxonomia")
+    assert r.data["editoriales"][0]["nombre"] == texto
 
 
 # ── D1 ──────────────────────────────────────────────────────────────
