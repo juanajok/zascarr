@@ -1,6 +1,7 @@
 # Especificación BL-IDENT1 — Una sola identidad para la descarga
 
-**Estado:** propuesta (2026-12-28), pendiente de aprobación del PO. **No hay código.**
+**Estado:** aprobada por el PO el 2026-12-28; implementada en la rama `feat/bl-ident1`.
+Pendiente de revisión y fusión; no desplegada.
 **Base:** `main` en `246d83b5`. **Lote 1** del plan aprobado en la
 [auditoría de búsquedas](auditoria-busquedas-2026-12-28.md) (§7 y §8). El ID es provisional.
 **Referencia de problema:** auditoría §5.3 y H-05.
@@ -102,7 +103,9 @@ llamadores que tienen `Series` deben pasar ambos datos.
 
 1. **Serie.** El nombre normalizado del archivo coincide con el título de la serie o con un
    `LocalAlias` activo. Si no, `OTRA_SERIE`. Se mantiene la comparación normalizada que ya usa la
-   búsqueda; no se cambia la lista de alias en este lote.
+   búsqueda; no se cambia la lista de alias en este lote. En un archivo anual, la serie se compara
+   también sin el sufijo `Annual`/`Anual`, para que un `Batman Annual 01` pedido en «Batman» llegue
+   al motivo `ANUAL` y no se confunda con una serie ajena.
 2. **Edición y recopilatorio.** Si el nombre declara una edición que no es una grapa
    (`edition_kind`, `Tomo`, `Omnibus`, `Integral`, `Omnigold`, `Deluxe`, «3 en 1», «N en 1»,
    «Pack») o es un `Tnn` de una serie que no es `franco_belgian`, el motivo es `TOMO` o
@@ -169,6 +172,11 @@ vista conserva los grupos actuales de «Otros resultados» y añade uno nuevo:
 
 El pre-filtro de relevancia (`_relevantes`) sigue produciendo `SIN_EL_NOMBRE` cuando no
 corresponde; no se toca su regla.
+
+El motivo visible del deseo no cambia de naturaleza: si solo hay opciones que no pasan la
+identidad (edición dudosa, pack de una serie entera), el deseo sigue en «Necesita que elijas» y su
+acción remite a «Otros resultados»; no se convierte en «ninguno coincide con este número de esta
+serie» cuando no había un número pedido.
 Los «Otros resultados» se siguen plegando y limitando a 5 por grupo. El texto de la cabecera no
 cambia; el grupo nuevo se añade a la lista y a sus pruebas.
 
@@ -280,14 +288,23 @@ Se adaptan los tests existentes que hoy dependen de que `One Piece 3 en 1` o `Ba
   número → elección. Si dos reglas aplican, manda la primera. La vista usa exactamente el mismo
   resultado.
 
-## 7. Cierre
+## 7. Implementación y verificación (2026-12-28)
 
-Al aprobarse: implementar con TDD, mantener las pruebas de `BL-CICLO1`, `BL-QUIERO2`, `BL-INT9` y
-`BL-FORO1` en verde, y comprobar en la Pi:
-
-- `Absolute Batman T01` ya no se ofrece como #1; el archivo #17 del foro sigue siendo aceptado por
-  la identidad (la automatización del foro es el lote 4).
-- `Vision` (2016) no se envía como grapa; su caso queda para la historia de paquetes.
-- Los deseos con «Necesita que elijas» no cambian de estado por el mero cambio de motivo.
+- `dictaminar` y `Dictamen` viven en `core/identidad_descarga.py`; `es_seguro` es su fachada.
+  `orchestrator`, `seguimiento` y `quiero` usan la misma operación.
+- `MotivoIdentidad` se traduce a `MotivoApartado` en `services/apartados.py`; el grupo nuevo es
+  «Otra edición o versión».
+- Pruebas nuevas y ajustadas: `tests/test_identidad_unica.py`, `test_apartados.py`,
+  `test_seguimiento_casar.py`, `test_ciclo_deseados.py`, `test_orchestrator.py`,
+  `test_ciclo_deseados_pg.py`.
+- Verificación: 228 pruebas unitarias dirigidas, 31 de ciclo con Postgres, 167 de QUIERO/INT9
+  con Postgres y 91 de web/foro/QUIERO, todas en verde. Las pruebas del ciclo y de la vista recogen los casos
+  `Absolute Batman #17`, `Vision (2016)`, `T01` americano/franco-belga, `3 en 1`, `Batman Annual` y
+  `Batman The New 52`.
+- **No desplegado.** La Pi sigue en `main@246d83b5`; la comprobación tras desplegar es:
+  - `Absolute Batman T01` ya no se ofrece como #1; el archivo #17 del foro sigue siendo aceptado
+    por la identidad (la automatización del foro es el lote 4).
+  - `Vision` (2016) no se envía como grapa; su caso queda para la historia de paquetes.
+  - Los deseos con «Necesita que elijas» no cambian de estado por el mero cambio de motivo.
 
 Con este lote cerrado, el siguiente es el de alias (lote 2), no el de automatizar el foro.
