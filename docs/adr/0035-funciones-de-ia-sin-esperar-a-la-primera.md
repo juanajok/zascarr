@@ -1,4 +1,4 @@
-# ADR 0034: las cinco funciones de IA ya no esperan al acierto de la primera
+# ADR 0035: las cinco funciones de IA ya no esperan al acierto de la primera
 
 - Estado: **Decidido por el PO** · 2026-12-28. Sin dictamen de SecOps todavía.
 - **Enmienda** el punto 12 del [ADR 0031](0031-asistente-ia-opcional.md) («ninguna otra función se especifica hasta superar el umbral»).

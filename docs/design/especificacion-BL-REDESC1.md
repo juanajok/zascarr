@@ -1,6 +1,6 @@
 # BL-REDESC1: redescubrir la biblioteca (#1651)
 
-Marco: ADR 0031 y [0034](../adr/0034-funciones-de-ia-sin-esperar-a-la-primera.md). Reutiliza el cliente, el
+Marco: ADR 0031 y [0035](../adr/0035-funciones-de-ia-sin-esperar-a-la-primera.md). Reutiliza el cliente, el
 saneado, los ajustes y el libro de gasto de BL-IA03. Sin migración ni dependencias.
 
 **Aprobación:** el PO pidió implementarlo de la forma más autónoma posible (2026-12-28); este contrato lo
