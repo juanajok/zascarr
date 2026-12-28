@@ -53,12 +53,16 @@ def test_un_solo_enlace_de_vuelta():
 
 
 def test_las_acciones_van_en_una_fila_y_la_principal_primero():
+    # BL-UX33 (E9): la principal va en su línea, con su ayuda debajo; las demás, en una fila.
+    assert '<div class="series-accion-disco">' in cabecera()
+    disco = cabecera().split('<div class="series-accion-disco">', 1)[1].split("</div>", 1)[0]
     fila = acciones()
-    piezas = ("Añadir números del disco", "Editar la ficha", "Completar datos",
-              "_favorito_boton.html")
+    assert "Añadir números del disco" in disco and "Añadir números del disco" not in fila
+    assert cabecera().index('class="series-accion-disco"') < cabecera().index('class="series-acciones"')
+    piezas = ("Editar la ficha", "Completar datos", "_favorito_boton.html")
     orden = [fila.index(t) for t in piezas]
     assert orden == sorted(orden)
-    assert fila.count("primary") == 1 and "ghost" not in fila
+    assert disco.count("primary") == 1 and "primary" not in fila and "ghost" not in disco + fila
 
 
 def test_lo_poco_frecuente_va_plegado_despues_de_las_acciones():

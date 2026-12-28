@@ -63,8 +63,8 @@ el 2026-12-25, con `045bcef7` desplegado.
 | E5 | B | «Márcalo cuando lo termines; ZascArr no lee el archivo» se quedó atrás: el lector propio ya guarda el progreso. *Resuelto en [BL-UX32](especificacion-BL-UX32.md), comprobado en la Pi el 2026-12-25 y el 2026-12-26.* | `services/lectura.py` |
 | E6 | B | Éxitos viejos en verde como si fueran de hoy: la actualización y la restauración del 5 de diciembre. *Resuelto en [BL-UX32](especificacion-BL-UX32.md), comprobado en la Pi el 2026-12-25 y el 2026-12-26.* | `estado.html` |
 | E7 | B | Estado mezcla dos letras en títulos del mismo nivel (Archivo y Anton) y dos anchos de caja. *Resuelto en [BL-UX32](especificacion-BL-UX32.md), comprobado en la Pi el 2026-12-25 y el 2026-12-26.* | `estado.html` |
-| E8 | B | Lector, en la primera página: con los controles ocultos se ve la flecha de atrás, que no sirve, y no la de avanzar. Lo demás del lector está bien. | `web.css`, `.lector-flecha[aria-disabled="true"]` |
-| E9 | B | La ayuda de «Añadir números del disco» va bajo «Marcar como favorita», lejos de su botón. | `series_detail.html` |
+| E8 | B | Lector, en la primera página: con los controles ocultos se ve la flecha de atrás, que no sirve, y no la de avanzar. Lo demás del lector está bien. *Resuelto en [BL-UX33](especificacion-BL-UX33.md).* | `web.css`, `.lector-flecha[aria-disabled="true"]` |
+| E9 | B | La ayuda de «Añadir números del disco» va bajo «Marcar como favorita», lejos de su botón. *Resuelto en [BL-UX33](especificacion-BL-UX33.md).* | `series_detail.html` |
 | E10 | M | **En Estado, «Detalle técnico» se cierra solo a los 10 segundos.** Cada comprobación repinta los avisos aunque nada haya cambiado. Encontrado al preparar BL-UX32. *Resuelto en [BL-UX32](especificacion-BL-UX32.md), comprobado en la Pi el 2026-12-25 y el 2026-12-26.* | `estado.html`, `renderHealth` |
 
 **Ojo con E1:** un #0 no demuestra que el último número no exista. El #0 puede ser de otra edición y estar mal vinculado,
