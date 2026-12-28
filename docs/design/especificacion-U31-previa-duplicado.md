@@ -27,10 +27,10 @@ su cuenta, que es lo contrario de una vista previa que decide con información.
 | Criterio | Prueba |
 |---|---|
 | U31-C01/C02 | `tests/test_pendientes_previa_pg.py::test_previa_avisa_si_el_archivo_es_una_copia_identica`: dos `File` con el mismo hash, uno vinculado a otra serie; la previa informa del otro archivo y de su serie. |
-| U31-C01/C02 | `tests/test_pendientes_previa_pg.py::test_previa_sin_copia_identica_no_avisa`: un solo archivo; el aviso queda vacío. |
+| U31-C01/C02 | `tests/test_pendientes_previa_pg.py::test_previa_calcula_destino_y_no_escribe`: un solo archivo; el aviso queda vacío. |
 | U31-C03 | El mismo test de la previa comprueba que no hay `AsignacionOperacion` y que el archivo sigue en su sitio. |
-| U31-C04 | La prueba existente de `ya_asignado` sigue sin aviso de duplicado. |
-| U31-C03 | `tests/test_pendientes.py::test_la_previa_pinta_el_aviso_de_copia_identica` renderiza la plantilla y comprueba el texto y que «Confirmar y organizar» sigue presente. |
+| U31-C04 | `tests/test_pendientes_previa_pg.py::test_previa_de_archivo_ya_asignado_no_avisa`: un archivo ya vinculado a la publicación mantiene `ya_asignado` y no añade aviso. |
+| U31-C03 | `tests/test_pendientes.py::TestPreviaAsignacion::test_la_previa_pinta_el_aviso_de_copia_identica` renderiza la plantilla y comprueba el texto y que «Confirmar y organizar» sigue presente. |
 
 ## Fuera de alcance
 
