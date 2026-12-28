@@ -24,11 +24,13 @@ from zascarr.models import (
     Collection,
     CollectionAutoSearch,
     ComicTradition,
+    EstadoAlias,
     File,
     FileFormat,
     Issue,
     IssueFormat,
     LegalAcknowledgment,
+    LocalAlias,
     MetadataSource,
     Series,
     SeriesKind,
@@ -607,6 +609,20 @@ class TestElegirNumeros:
         fuentes.nombres = ["Saga 001 (2012).cbz"]
         await encontrados(sid)
         assert await deseos(entorno.banco) == [] and fuentes.enviados == []
+
+    @pytest.mark.asyncio
+    async def test_lo_que_hay_ahora_usa_los_alias_activos(self, entorno, fuentes):
+        sid = await sembrar_serie(entorno.banco, titulo="X-Men", total=None)
+        async with entorno.banco.fabrica() as s:
+            s.add(LocalAlias(id=uuid4(), series_id=sid, pattern_norm="patrulla x",
+                             estado=EstadoAlias.ACTIVO))
+            await s.commit()
+        fuentes.nombres = ["La Patrulla-X 001.cbz"]
+
+        html = await encontrados(sid)
+
+        assert fuentes.consultas == ["X-Men", "patrulla x"]
+        assert casillas(html) == [1]
 
     @pytest.mark.asyncio
     async def test_pedir_los_marcados(self, entorno, fuentes, monkeypatch):

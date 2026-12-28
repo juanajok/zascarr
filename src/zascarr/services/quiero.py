@@ -428,7 +428,10 @@ async def buscar_numeros(db: AsyncSession, serie: Series) -> Encontrados:
     alias = set(objetivo.alias)
     await db.commit()                    # nada escrito: no dejar la transacción abierta al esperar
     async with cerrojo_de_busqueda():
-        consulta = await orquestador.consultar_fuentes(titulo, alias, ident=str(series_id))
+        consulta = await orquestador.consultar_fuentes(
+            titulo, alias, ident=str(series_id),
+            alias_consultas=objetivo.alias_consulta,
+            foro=lambda: orquestador._candidatos_del_foro(objetivo, titulo))
 
     numeros: set[int] = set()
     dudosos: set[str] = set()

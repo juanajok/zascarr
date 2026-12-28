@@ -207,30 +207,37 @@ async def test_alias_importado_versiona_y_el_retiro_es_terminal():
 async def test_importar_propuestas_de_comic_vine_no_activa_ni_duplica():
     from zascarr.core.matcher import normalize_title
     motor, fabrica = _sesion(TEST_DATABASE_URL)
+    sufijo = uuid4().hex[:6]
     try:
         async with fabrica() as s:
-            sid = await _series(s, f"X-Men {uuid4().hex[:6]}")
+            sid = await _series(s, f"X-Men {sufijo}")
             serie = await s.get(Series, sid)
-            creadas = await importar_propuestas(
-                s, serie, ["The Uncanny X-Men", "The All-New All-Different X-Men",
-                           "The Uncanny X-Men", "X-Men"])
+            uno = f"The Uncanny X-Men {sufijo}"
+            dos = f"The All-New All-Different X-Men {sufijo}"
+            creadas = await importar_propuestas(s, serie, [uno, dos, uno, "X-Men"])
             await s.commit()
 
             assert len(creadas) == 2
             filas = [a for a in await svc.listar_importados(s) if a.series_id == sid]
             assert {a.patron_norm for a in filas} == {
-                normalize_title("The Uncanny X-Men"),
-                normalize_title("The All-New All-Different X-Men"),
-            }
+                normalize_title(uno), normalize_title(dos)}
             assert all(a.estado is EstadoAlias.PROPUESTO for a in filas)
             assert all(a.origen is OrigenAlias.IMPORTADO for a in filas)
-            assert await importar_propuestas(
-                s, serie, ["The Uncanny X-Men"]) == []
+            assert await importar_propuestas(s, serie, [uno]) == []
 
-            s.add(LocalAlias(id=uuid4(), series_id=sid, pattern_norm=normalize_title("Nightcrawler"),
+            local = f"Nightcrawler {sufijo}"
+            s.add(LocalAlias(id=uuid4(), series_id=sid, pattern_norm=normalize_title(local),
                              estado=EstadoAlias.ACTIVO))
             await s.commit()
-            assert await importar_propuestas(s, serie, ["Nightcrawler"]) == []
+            assert await importar_propuestas(s, serie, [local]) == []
+
+            retirado = f"Retirado {sufijo}"
+            s.add(AliasImportado(
+                id=uuid4(), alias_id=uuid4(), version=1,
+                patron_norm=normalize_title(retirado), series_id=sid,
+                origen=OrigenAlias.IMPORTADO, estado=EstadoAlias.RETIRADO))
+            await s.commit()
+            assert await importar_propuestas(s, serie, [retirado]) == []
             await _limpiar(s, sid)
     finally:
         await motor.dispose()
@@ -243,7 +250,7 @@ async def test_el_matcher_usa_el_alias_importado_solo_si_esta_activo():
         async with fabrica() as s:
             sid = await _series(s, f"X-Men {uuid4().hex[:6]}")
             s.add(AliasImportado(
-                id=uuid4(), alias_id=uuid4(), version=1, patron_norm="the uncanny x men",
+                id=uuid4(), alias_id=uuid4(), version=1, patron_norm="uncanny x men",
                 series_id=sid, origen=OrigenAlias.IMPORTADO, estado=EstadoAlias.PROPUESTO))
             await s.commit()
             matcher = SeriesMatcher(s)
@@ -271,10 +278,10 @@ async def test_un_patron_activo_en_dos_series_no_se_enlaza_solo():
         async with fabrica() as s:
             sid1 = await _series(s, f"X-Men {uuid4().hex[:6]}")
             sid2 = await _series(s, f"Patrulla {uuid4().hex[:6]}")
-            s.add(LocalAlias(id=uuid4(), pattern_norm="la patrulla x", series_id=sid1,
+            s.add(LocalAlias(id=uuid4(), pattern_norm="patrulla x", series_id=sid1,
                              estado=EstadoAlias.ACTIVO))
             s.add(AliasImportado(
-                id=uuid4(), alias_id=uuid4(), version=1, patron_norm="la patrulla x",
+                id=uuid4(), alias_id=uuid4(), version=1, patron_norm="patrulla x",
                 series_id=sid2, origen=OrigenAlias.IMPORTADO, estado=EstadoAlias.ACTIVO))
             await s.commit()
             matcher = SeriesMatcher(s)

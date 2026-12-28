@@ -195,29 +195,29 @@ async def test_lo_de_prowlarr_se_sigue_enviando():
 # ── BL-ALIAS1: los alias activos también se preguntan ───────────────────────
 
 async def test_alias_activo_se_pregunta_a_prowlarr_y_al_foro():
-    orq = _orquestador(alias_consulta=("la patrulla x",), alias=("la patrulla x",))
+    orq = _orquestador(alias_consulta=("patrulla x",), alias=("patrulla x",))
 
     await orq._search_and_rank(_deseo())
 
     assert [c.args[0] for c in orq._prowlarr.search.await_args_list] == [
-        "Absolute Batman 17", "la patrulla x"]
-    assert _al_foro(orq) == ["Absolute Batman", "la patrulla x"]
+        "Absolute Batman 17", "patrulla x"]
+    assert _al_foro(orq) == ["Absolute Batman", "patrulla x"]
 
 
 async def test_la_respuesta_de_un_alias_se_comparte_entre_deseos():
-    orq = _orquestador(alias_consulta=("la patrulla x",), alias=("la patrulla x",))
+    orq = _orquestador(alias_consulta=("patrulla x",), alias=("patrulla x",))
 
     await orq._search_and_rank(_deseo(numero=16))
     await orq._search_and_rank(_deseo(numero=17))
 
-    assert _al_foro(orq) == ["Absolute Batman", "la patrulla x"]
+    assert _al_foro(orq) == ["Absolute Batman", "patrulla x"]
     assert [c.args[0] for c in orq._prowlarr.search.await_args_list].count(
-        "la patrulla x") == 1
+        "patrulla x") == 1
 
 
 async def test_un_anual_no_expande_alias():
-    orq = _orquestador(numero=None, alias_consulta=("la patrulla x",),
-                       alias=("la patrulla x",))
+    orq = _orquestador(numero=None, alias_consulta=("patrulla x",),
+                       alias=("patrulla x",))
     orq._build_query = AsyncMock(return_value="Absolute Batman Annual")
 
     await orq._search_and_rank(_deseo(numero=None))

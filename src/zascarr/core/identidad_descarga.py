@@ -56,8 +56,12 @@ class Dictamen:
 class ObjetivoDeDeseo:
     """Lo que pide un deseo, con los datos de su serie."""
     titulo: str
-    #: Alias locales confirmados a mano (B13), con `normalize_title`.
+    #: Alias locales confirmados a mano (B13) y los importados activos, con
+    #: `normalize_title`. Se usan para aceptar resultados (identidad).
     alias: frozenset[str] = frozenset()
+    #: BL-ALIAS1: patrones activos que además se consultan en las fuentes, con
+    #: tope y en orden (locales primero). Vacío si el deseo trae `search_query`.
+    alias_consulta: tuple[str, ...] = ()
     volumen: int | None = None
     #: Obra autoconclusiva: no tiene numeración que comprobar.
     unica: bool = False

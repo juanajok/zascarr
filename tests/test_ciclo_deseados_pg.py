@@ -478,7 +478,8 @@ async def test_el_alias_local_activo_se_consulta_en_prowlarr(mundo):
     mundo.resultados = [resultado("La Patrulla-X 012.cbz")]
     await mundo.ciclo()
 
-    assert mundo.buscadas == ["X-Men 12", "la patrulla x"]
+    assert mundo.buscadas == ["X-Men 12", "patrulla x"]
+    assert mundo.enviadas == ["La Patrulla-X 012.cbz"]
 
 
 async def test_el_alias_importado_activo_se_consulta(mundo):
@@ -492,7 +493,8 @@ async def test_el_alias_importado_activo_se_consulta(mundo):
     mundo.resultados = [resultado("The Uncanny X-Men 012.cbz")]
     await mundo.ciclo()
 
-    assert mundo.buscadas == ["X-Men 12", "the uncanny x men"]
+    assert mundo.buscadas == ["X-Men 12", "uncanny x men"]
+    assert mundo.enviadas == ["The Uncanny X-Men 012.cbz"]
 
 
 async def test_el_alias_importado_propuesto_no_se_consulta(mundo):

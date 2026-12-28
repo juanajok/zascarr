@@ -42,7 +42,7 @@ from urllib.parse import parse_qs, unquote, unquote_plus, urlsplit
 from uuid import uuid4
 
 import structlog
-from sqlalchemy import and_, func, or_, select, text, update
+from sqlalchemy import and_, func, literal, or_, select, text, union_all, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -51,6 +51,7 @@ from zascarr.core.identidad_descarga import ObjetivoDeDeseo, dictaminar, es_segu
 from zascarr.core.matcher import normalize_title
 from zascarr.core.volumen import volumen_explicito
 from zascarr.models import (
+    AliasImportado,
     Collection,
     CollectionAutoSearch,
     EstadoAlias,
@@ -66,6 +67,7 @@ from zascarr.models import (
     collection_series,
 )
 from zascarr.services import tareas
+from zascarr.services.alias_busqueda import alias_para_consulta
 from zascarr.services.amule import AMuleClient
 from zascarr.services.apartados import (
     ENCAJAN,
@@ -247,6 +249,19 @@ def _sin_duplicados_de_prowlarr(resultados: list[SearchResult]) -> list[SearchRe
     return list(elegidos.values())
 
 
+def _sin_duplicados_de_foro(resultados: list[SearchResult]) -> list[SearchResult]:
+    """El foro puede devolver el mismo enlace en la consulta del título y en la de un alias."""
+    vistos: set[tuple[str, str]] = set()
+    salida: list[SearchResult] = []
+    for r in resultados:
+        clave = (r.download_url, r.title)
+        if clave in vistos:
+            continue
+        vistos.add(clave)
+        salida.append(r)
+    return salida
+
+
 def _nombre_de_fichero_de_enlace(url: str) -> str:
     """Nombre del fichero que viaja dentro de un enlace ed2k o de un magnet.
 
@@ -353,6 +368,9 @@ class Orchestrator:
         # decir, un ciclo) y los candidatos salidos de ahí, que no se envían solos.
         self._foro_por_serie: dict[str, list[SearchResult]] = {}
         self._hallados_por_serie: set[tuple[str, str]] = set()
+        #: BL-ALIAS1: respuesta de Prowlarr para cada patrón de alias, compartida por
+        #: los deseos de la misma serie durante este orquestador (un ciclo).
+        self._prowlarr_por_alias: dict[str, tuple[list[SearchResult], str | None]] = {}
         #: BL-QUIERO2: lo apartado en la última búsqueda de cada deseo, con su motivo.
         self.apartados: dict[object, list[tuple[SearchResult, MotivoApartado]]] = {}
 
@@ -625,9 +643,17 @@ class Orchestrator:
         self._objetivos[item.id] = objetivo
         titulo_serie, alias_serie = objetivo.titulo, set(objetivo.alias)
 
+        # BL-ALIAS1: las consultas de alias son la serie (sin número); no se
+        # añaden a una consulta anual/no numérica que no sea el título. La
+        # búsqueda escrita a mano ya trae `alias_consulta` vacío.
+        alias_consultas = objetivo.alias_consulta
+        if objetivo.numero is None and query != objetivo.titulo:
+            alias_consultas = ()
         consulta = await self.consultar_fuentes(
             query, alias_serie, ident=str(item.id),
-            foro=lambda: self._candidatos_del_foro(item, objetivo, query))
+            alias_consultas=alias_consultas,
+            foro=lambda: self._candidatos_del_foro(
+                objetivo, query, search_query=getattr(item, "search_query", None)))
         unicos = consulta.resultados
         forum_flood, forum_espera = consulta.foro_flood, consulta.foro_espera
         motivo_prowlarr, motivo_blog = consulta.motivo_prowlarr, consulta.motivo_blog
@@ -712,9 +738,12 @@ class Orchestrator:
 
     async def consultar_fuentes(
             self, query: str, alias_serie: set[str], *, ident: str = "",
+            alias_consultas: tuple[str, ...] = (),
             foro: Callable[[], Awaitable[list[SearchResult]]] | None = None) -> Consulta:
         """Pregunta a las fuentes de descarga encendidas. No necesita un deseo ni escribe nada.
-        `foro` cambia cómo se le pregunta al foro (BL-FORO1); sin él, con `query`."""
+        `foro` cambia cómo se le pregunta al foro (BL-FORO1); sin él, con `query`.
+        `alias_consultas` añade consultas de alias (sin número) a Prowlarr; el foro las recibe
+        por su callback (o, sin él, no las recibe)."""
         settings = get_settings()
         results: list[SearchResult] = []
         # Prowlarr y foro se consultan SIEMPRE juntos (no en cascada): el
@@ -726,7 +755,7 @@ class Orchestrator:
         from zascarr.utils.cortesia import CortesiaEnEspera
 
         resultado_prowlarr, resultado_foro = await asyncio.gather(
-            self._prowlarr_candidates(query, settings),
+            self._prowlarr_variantes(query, alias_consultas, settings),
             foro() if foro is not None else self._forum_candidates(query),
             return_exceptions=True,
         )
@@ -801,11 +830,32 @@ class Orchestrator:
                 titulo=getattr(item, "search_query", None) or "", numero=item.numero)
         serie = (await self.db.execute(
             select(Series).where(Series.id == series_id))).scalar_one_or_none()
-        alias = frozenset((await self.db.execute(
-            select(LocalAlias.pattern_norm)
+        # Una sola consulta para los dos orígenes (la Pi no necesita dos por deseo).
+        filas_alias = (await self.db.execute(union_all(
+            select(LocalAlias.pattern_norm.label("patron"), literal(0).label("origen"),
+                   LocalAlias.actualizado_en.label("fecha"))
             .where(LocalAlias.series_id == series_id,
-                   LocalAlias.estado == EstadoAlias.ACTIVO))).scalars().all())
+                   LocalAlias.estado == EstadoAlias.ACTIVO),
+            select(AliasImportado.patron_norm.label("patron"), literal(1).label("origen"),
+                   AliasImportado.creado_en.label("fecha"))
+            .where(AliasImportado.series_id == series_id,
+                   AliasImportado.estado == EstadoAlias.ACTIVO,
+                   AliasImportado.vigente_hasta.is_(None),
+                   AliasImportado.scope_path.is_(None)),
+        ))).all()
+        minimo = datetime.min.replace(tzinfo=UTC)
+        locales = [r.patron for r in sorted(
+            (r for r in filas_alias if r.origen == 0),
+            key=lambda r: (r.fecha or minimo, r.patron), reverse=True)]
+        importados = [r.patron for r in sorted(
+            (r for r in filas_alias if r.origen == 1),
+            key=lambda r: (r.fecha or minimo, r.patron), reverse=True)]
+        alias = frozenset((*locales, *importados))
         titulo = serie.title if serie else ""
+        # BL-ALIAS1: una búsqueda escrita a mano no se amplía; los alias solo
+        # filtran. En el resto, el tope y el orden viven en la función pura.
+        alias_consulta = (() if getattr(item, "search_query", None)
+                          else alias_para_consulta(titulo, locales, importados))
         unica = bool(serie and serie.kind == SeriesKind.ONE_SHOT)
         numero = item.numero
         elige_persona = False
@@ -813,7 +863,8 @@ class Orchestrator:
             numero = numero_de_grapa(issue.issue_number, issue.format)
             elige_persona = numero is None
         return ObjetivoDeDeseo(
-            titulo=titulo, alias=alias, unica=unica, numero=numero, elige_persona=elige_persona,
+            titulo=titulo, alias=alias, alias_consulta=alias_consulta,
+            unica=unica, numero=numero, elige_persona=elige_persona,
             volumen=volumen_explicito(serie.volume if serie else None, titulo),
             tradition=serie.tradition if serie else None,
             kind=(serie.kind if serie and serie.kind is not None else SeriesKind.REGULAR))
@@ -1082,21 +1133,48 @@ class Orchestrator:
             logger.exception("orchestrator.prowlarr_search_failed")
             return [], MOTIVO_FUENTE_INACCESIBLE
 
+    async def _prowlarr_variantes(
+            self, query: str, alias_consultas: tuple[str, ...], settings
+    ) -> tuple[list[SearchResult], str | None]:
+        """Título + alias: la misma consulta canónica de siempre y una por alias.
+
+        Las de alias no llevan número: se piden una vez por serie en el ciclo y el
+        número se filtra después. La caché es del orquestador, no global.
+        """
+        if not settings.prowlarr_enabled:
+            return [], None
+        resultados, motivo = await self._prowlarr_candidates(query, settings)
+        for alias in alias_consultas:
+            datos = self._prowlarr_por_alias.get(alias)
+            if datos is None:
+                datos = await self._prowlarr_candidates(alias, settings)
+                self._prowlarr_por_alias[alias] = datos
+            encontrados, motivo_alias = datos
+            resultados.extend(encontrados)
+            if not resultados and motivo is None and motivo_alias is not None:
+                motivo = motivo_alias
+        return _sin_duplicados_de_prowlarr(resultados), motivo
+
     async def _candidatos_del_foro(
-            self, item: Wishlist, objetivo: ObjetivoDeDeseo, query: str) -> list[SearchResult]:
-        """BL-FORO1: el foro busca en los títulos de tema, que no llevan el número. Si se pide una
-        grapa y nadie escribió la búsqueda, se le pide solo la serie (una vez por ciclo) y el
-        número lo filtra después `_candidato_es_del_numero`."""
+            self, objetivo: ObjetivoDeDeseo, query: str, *,
+            search_query: str | None = None) -> list[SearchResult]:
+        """BL-FORO1/BL-ALIAS1: con un número, al foro se le pide la serie (y sus
+        alias); sin número, la consulta actual. Lo hallado así no se envía solo.
+        """
         serie = objetivo.titulo
-        if getattr(item, "search_query", None) or objetivo.numero is None or not serie:
+        if search_query or not serie or (objetivo.numero is None and query != serie):
             return await self._forum_candidates(query)
-        encontrados = self._foro_por_serie.get(serie)
-        if encontrados is None:
-            # Una espera del foro sale como excepción: no se guarda.
-            encontrados = await self._forum_candidates(serie)
-            self._foro_por_serie[serie] = encontrados
-            self._hallados_por_serie.update((c.download_url, c.title) for c in encontrados)
-        return list(encontrados)
+        nombres = [serie, *objetivo.alias_consulta]
+        resultados: list[SearchResult] = []
+        for nombre in nombres:
+            encontrados = self._foro_por_serie.get(nombre)
+            if encontrados is None:
+                # Una espera del foro sale como excepción: no se guarda.
+                encontrados = await self._forum_candidates(nombre)
+                self._foro_por_serie[nombre] = encontrados
+            resultados.extend(encontrados)
+        self._hallados_por_serie.update((c.download_url, c.title) for c in resultados)
+        return _sin_duplicados_de_foro(resultados)
 
     async def _forum_candidates(self, query: str) -> list[SearchResult]:
         """Candidatos del foro configurado; admite dobles antiguos que devolvían uno solo.
