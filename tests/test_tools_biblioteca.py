@@ -319,6 +319,8 @@ async def test_ninguna_salida_contiene_rutas(monkeypatch):
 
 @pytest.mark.parametrize("texto", [
     "Scan D:\\Tebeos", "copia en /srv", "backup=/root", "en ~/x", "／home／juan／x",
+    "ruta:/srv", "en:D:\\Tebeos", "copia,/root", "copia;/root", "«/srv»", "“/home”", "{/srv}",
+    "</srv>", "x|/srv",
 ])
 async def test_una_ruta_en_mitad_del_texto_se_omite(texto):
     ident = uuid4()

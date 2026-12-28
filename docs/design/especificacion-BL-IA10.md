@@ -81,7 +81,10 @@ servicio devolvería toda la biblioteca). `buscar_series` incluye los tomos úni
 - Las señales se leen del nombre final ya saneado, no de la ruta.
 - **Endurecimiento de `ia_saneado.parece_ruta`** (revisión de seguridad, 2026-12-28): también reconoce, en mitad del
   texto, una unidad de Windows (`D:\\`), `~/`, una ruta de un solo tramo (`/srv`, `backup=/root`) y barras de ancho
-  completo. «Batman / Superman» y «1/2» siguen saliendo. Afecta igual a lo que se envía a la IA: solo puede omitir más.
+  completo. «Batman / Superman» y «1/2» siguen saliendo.
+  Delante de la ruta vale un espacio o un signo de puntuación (`:`, `,`, `;`, comillas, llaves, `|`, `<`). Falla
+  cerrado: «Batman /Superman» (barra pegada solo por la derecha) se omite. Riesgo que queda: `../x` y `\\servidor`
+  con una sola barra invertida. Afecta igual a lo que se envía a la IA: solo puede omitir más.
 
 **Riesgo residual (ADR 0031, punto 10).** Títulos, editorial y nombre de archivo son texto de terceros: el saneado no
 reconoce todos los datos sensibles y el nombre puede decir quién escaneó el tebeo o de dónde salió. El texto se entrega
