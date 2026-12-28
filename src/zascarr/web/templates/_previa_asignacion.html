@@ -16,6 +16,12 @@
     <div><dt>Carpeta de destino</dt><dd>{{ previa.carpeta }}</dd></div>
     <div><dt>Nombre final</dt><dd>{{ previa.nombre }}</dd></div>
   </dl>
+  {% if previa.aviso_duplicado %}
+  {% call ui.aviso("amber") %}
+    <p><strong>Copia idéntica:</strong> {{ previa.aviso_duplicado }}</p>
+    <p>Si confirmas, quedarán dos copias. Puedes revisarlo antes en <a href="/ui/auditoria">Duplicados</a>.</p>
+  {% endcall %}
+  {% endif %}
   <p class="caption">Se copia el archivo y se verifica; después se retira el original. Si el nombre se ocupa justo antes de confirmar, ZascArr usará otro libre: nunca reemplaza un archivo.</p>
   <form class="previa-confirmar"
         hx-post="/ui/pendientes/{{ file_id }}/asignar"
