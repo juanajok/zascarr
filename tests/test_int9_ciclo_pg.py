@@ -14,12 +14,11 @@ from sqlalchemy import select, text
 
 from tests._int9_pg import Taller, cbz
 from tests.test_b23_flujo_pg import entorno, url_bd  # noqa: F401  (fixtures compartidas)
-from zascarr.models import File, LegalAcknowledgment, Series, Wishlist, WishlistPolicy
+from zascarr.models import LegalAcknowledgment, Series, Wishlist, WishlistPolicy
 from zascarr.services import importer as mod
 from zascarr.services import orchestrator as orch_mod
 from zascarr.services.importer import Importer
 from zascarr.services.legal import current_legal_version
-from zascarr.services.library_adopter import LibraryAdopter
 from zascarr.services.orchestrator import Orchestrator
 from zascarr.services.prowlarr import SearchResult
 
@@ -96,15 +95,15 @@ async def test_del_deseo_al_cierre_sin_repetir_la_descarga(t, monkeypatch, orige
     assert await t.estado_de(w.id) == "imported"
 
 
-async def test_fallo_al_mover(t, monkeypatch):
+async def test_fallo_al_preparar(t, monkeypatch):
     sid = await t.serie()
     wid = await t.deseo(sid)
     origen = cbz(t.transmission / "Zorvak #11.cbz")
     with monkeypatch.context() as m:
-        async def rompe(*_a, **_k):
+        def rompe(*_a, **_k):
             raise OSError("fallo inventado")
 
-        m.setattr(mod, "safe_move_en_raiz_async", rompe)
+        m.setattr(mod, "preparar_en_raiz", rompe)
         async with t.fabrica() as s:
             informe = await Importer(s).scan_and_import()
             await s.commit()
@@ -135,37 +134,3 @@ async def test_fallo_al_crear(t):
             await s.execute(text("DROP FUNCTION int9_rompe() CASCADE"))
             await s.commit()
     await t.sigue_como_hoy(sid, wid)
-
-
-async def test_fallo_al_guardar_no_es_peor_que_hoy(t):
-    """D-8: el archivo ya está movido y no tiene fila. Pedido o no, se recupera igual (BL-REC1)."""
-    finales = []
-    for titulo, pedido in (("Zorvak", True), ("Mirdal", False)):
-        sid = await t.serie(titulo)
-        wid = await t.deseo(sid) if pedido else None
-        nombre = f"{titulo} #11.cbz"
-        contenido = cbz(t.transmission / nombre).read_bytes()
-        async with t.fabrica() as s:
-            assert (await Importer(s).scan_and_import()).errors == []
-            await s.rollback()
-        (en_disco,) = t.lib.rglob(f"{titulo}*.cbz")
-        assert en_disco.read_bytes() == contenido               # intacto
-        assert await t.numeros(sid) == []
-        async with t.fabrica() as s:
-            assert (await s.execute(select(File))).first() is None
-        await t.ciclo()                                         # el siguiente ciclo no lo ve
-        assert await t.archivos() == []
-
-        async with t.fabrica() as s:
-            await LibraryAdopter(s).rescanear()
-            await s.commit()
-        f = await t.unico()
-        finales.append((f.en, f.estado, f.metadata.get("review_motivo")))
-        assert await t.numeros(sid) == []
-        if wid is not None:
-            assert await t.estado_de(wid) == "downloading"
-        async with t.fabrica() as s:
-            await s.execute(text("DELETE FROM files"))
-            await s.commit()
-        en_disco.unlink()
-    assert finales[0] == finales[1]

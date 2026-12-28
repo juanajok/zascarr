@@ -701,11 +701,15 @@ class TestCarreraConElImportadorDeDescargas:
         siguiente = await _ciclo_del_importador(mundo)                        # sin el cerrojo ocupado, el siguiente ciclo los incorpora
         assert not siguiente.errors and len(await _filas(mundo)) == n + 2
 
-    async def test_el_cerrojo_se_toma_antes_de_buscar_por_contenido_y_se_suelta_tras_el_commit_del_ciclo(self, mundo, descargas, monkeypatch):
+    async def test_el_cerrojo_se_toma_antes_de_buscar_por_contenido_y_se_suelta_al_guardar_cada_archivo(
+            self, mundo, descargas, monkeypatch):
+        """BL-REC1 (R14): antes duraba todo el ciclo; ahora, hasta que se guarda la ficha de ese archivo."""
         import zascarr.services.importer as imp
-        _en_biblioteca, _en_descargas, _sha = self._preparar(mundo, descargas)
+        _cbz(descargas / "Una.cbz", "J")
+        _cbz(descargas / "Otra.cbz", "K")
         pasos: list[str] = []
         original_cerrojo, original_busqueda = imp.tomar_cerrojo_de_contenido, imp._coincidencias_de_hash
+        original_guardar = imp.Importer._guardar_y_colocar
 
         async def cerrojo(db):
             pasos.append("cerrojo")
@@ -714,21 +718,29 @@ class TestCarreraConElImportadorDeDescargas:
         async def busqueda(db, sha):
             pasos.append("busqueda")
             return await original_busqueda(db, sha)
+
+        async def esta_libre() -> bool:
+            async with mundo.fabrica() as otro:
+                try:
+                    await original_cerrojo(otro)
+                except imp.CerrojoDeContenidoOcupado:
+                    return False
+                finally:
+                    await otro.rollback()
+            return True
+
+        async def guardar(self, *args):
+            antes = await esta_libre()
+            colocado = await original_guardar(self, *args)
+            pasos.append(f"libre antes de guardar: {antes}; después: {await esta_libre()}")
+            return colocado
         monkeypatch.setattr(imp, "tomar_cerrojo_de_contenido", cerrojo)
         monkeypatch.setattr(imp, "_coincidencias_de_hash", busqueda)
-        from zascarr.services.importer import Importer
+        monkeypatch.setattr(imp.Importer, "_guardar_y_colocar", guardar)
+        monkeypatch.setattr(imp, "ESPERA_MAXIMA_CERROJO_CONTENIDO_S", 0.3)
         async with mundo.fabrica() as s:
-            await Importer(s).scan_and_import()
-            assert pasos[:2] == ["cerrojo", "busqueda"]                       # primero el cerrojo, después la búsqueda por contenido
-            monkeypatch.setattr(imp, "ESPERA_MAXIMA_CERROJO_CONTENIDO_S", 0.3)
-            async with mundo.fabrica() as otro:
-                with pytest.raises(imp.CerrojoDeContenidoOcupado):            # ANTES del commit sigue tomado
-                    await original_cerrojo(otro)
-                await otro.rollback()
-            await s.commit()
-        async with mundo.fabrica() as otro:
-            await original_cerrojo(otro)                                      # TRAS el commit, libre
-            await otro.rollback()
+            await imp.Importer(s).scan_and_import()
+        assert pasos == ["cerrojo", "busqueda", "libre antes de guardar: False; después: True"] * 2
 
     async def test_si_el_ciclo_del_importador_falla_a_medias_el_cerrojo_se_suelta_al_cerrar_la_sesion(self, mundo, descargas, monkeypatch):
         import zascarr.services.importer as imp

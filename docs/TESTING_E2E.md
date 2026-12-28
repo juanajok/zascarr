@@ -491,16 +491,18 @@ cd "$ROOT/zascarr"
 "${COMPOSE[@]}" exec -T zascarr python - <<'PY'
 import asyncio
 from zascarr.database import async_session_factory
-from zascarr.services.importer import Importer
+from zascarr.services.comprobacion_disco import ejecutar_automatico
 
 async def main():
-    async with async_session_factory() as db:
-        r = await Importer(db).scan_and_import()
-        await db.commit()
-        print("importados:", r.imported)
-        print("duplicados:", r.duplicates)
-        print("sin_clasificar:", r.unsorted)
-        print("errores:", r.errors)
+    # Con el cerrojo de quien importa (BL-REC1): nunca `Importer(...).scan_and_import()` a pelo.
+    r = await ejecutar_automatico(async_session_factory)
+    if r is None:
+        print("hay otra importación en marcha: vuelve a probar en un rato")
+        return
+    print("importados:", r.imported)
+    print("duplicados:", r.duplicates)
+    print("sin_clasificar:", r.unsorted)
+    print("errores:", r.errors)
 
 asyncio.run(main())
 PY

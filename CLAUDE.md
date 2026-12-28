@@ -48,12 +48,14 @@ Sigue las guías oficiales con estas precisiones locales:
    API y web son finos y se comparten la lógica (ej. `WishlistService`
    consumida por `api/wishlist.py` y `web/wishlist.py`). Duplicar lógica
    entre routers = bug seguro.
-2. **El ORM nunca cruza `shutil.move` con la sesión viva.** Regla
-   aprendida del tracker de Kapowarr: mueve primero, haz commit corto
-   después. Auditado en `ReviewService.assign_to_series` (V6a, 2026-10-03:
-   `docs/design/auditoria-mover-y-sesion.md`): **hoy no cumple la regla** (el `commit` de
-   `get_db` ocurre tras la respuesta); `services/asignacion.py` (ADR 0006) la cumple y **es el único camino** de
-   `POST /ui/pendientes/{id}/asignar`; `assign_to_series` queda como código heredado, sin rutas. Pendiente el importer (un solo `commit` por ciclo).
+2. **El ORM nunca cruza `shutil.move` con la sesión viva**, y se elige qué puede quedar a medias.
+   **Al importar**, la ficha antes que el archivo ([ADR 0034](docs/adr/0034-importar-la-ficha-antes-que-el-archivo.md),
+   2026-12-28): preparar oculto → `commit` de ese archivo → colocar sin pisar → borrar el original lo último. Si se corta, el
+   siguiente ciclo completa la misma ficha. **Quien importe lleva el cerrojo de ciclo** `(326, 2)`
+   (`comprobacion_disco.cerrojo_de_ciclo`), y `scan_and_import` guarda por su cuenta. **Al asignar**, el diario de
+   `services/asignacion.py` (ADR 0006), **único camino** de `POST /ui/pendientes/{id}/asignar`;
+   `ReviewService.assign_to_series` queda como código heredado, sin rutas, y no cumple la regla
+   (`docs/design/auditoria-mover-y-sesion.md`).
 3. **Mass assignment prohibido en endpoints.** Los endpoints de escritura
    usan esquemas Pydantic explícitos (`WishlistCreate`, `SeriesCreate`),
    nunca `Model(**data)` ni `setattr(model, k, v)` sobre body crudo. El
@@ -390,7 +392,7 @@ Decisión: [ADR 0027](docs/adr/0027-pipeline-ingenieria-local.md).
 | Doc | Rol |
 |---|---|
 | `docs/BACKLOG.md` | Prioridades P0-P2, historias, estimaciones y decisión de hecho/cierre con nota mecánica de cómo se logró cada historia |
-| `docs/adr/` | Decisiones de arquitectura y de postura del producto (0001 UI, 0002 alcance del enricher, 0003 identidad editorial, 0004 exposición de red, 0005 migración de la UI, 0011 retirar Redis, 0012 credenciales del `.env`, 0015 lector de RAR con `unar` y riesgo aceptado, 0021 JavaScript propio solo en el lector, 0033 lista cerrada de scripts de mejora progresiva, 0031 IA opcional que solo propone y MCP de solo lectura, 0032 agente «Investigar pendiente»; 0006–0010 y 0013–0020 en el propio directorio) |
+| `docs/adr/` | Decisiones de arquitectura y de postura del producto (0001 UI, 0002 alcance del enricher, 0003 identidad editorial, 0004 exposición de red, 0005 migración de la UI, 0011 retirar Redis, 0012 credenciales del `.env`, 0015 lector de RAR con `unar` y riesgo aceptado, 0021 JavaScript propio solo en el lector, 0033 lista cerrada de scripts de mejora progresiva, 0034 importar guardando la ficha antes que el archivo, 0031 IA opcional que solo propone y MCP de solo lectura, 0032 agente «Investigar pendiente»; 0006–0010 y 0013–0020 en el propio directorio) |
 | `docs/design/ui-migracion.md` | Inventario de la UI (plantillas, rutas, contratos HTMX), maqueta frente a la realidad y estimaciones de la Épica V. **Consultar antes de tocar una plantilla o un contrato `hx-*`** |
 | `docs/design/sistema-de-diseno-zascarr.md` (+ `.pdf`) | **Sistema de diseño publicado** (2026-11-13; revisión puesta al día el 2026-12-09): libro de marca, principios, color y tokens de los dos temas, tipografía, forma, trama, iconografía, maquetación, interacción/accesibilidad, cómo se usa y la revisión de UI/UX con su deuda abierta. El `.md` es la referencia diffeable; el `.pdf`, las muestras visuales. **Consultar antes de tocar plantillas o CSS.** |
 | `src/zascarr/LEGAL.md` | Marco legal activo; si se actualiza, hay que el mismo día versionar/rehacer `legal_version` en services/legal.py (hash del fichero) |

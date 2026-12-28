@@ -13,7 +13,7 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy import delete, select, text
 
-from tests._int9_pg import Taller, cbz
+from tests._int9_pg import Taller, cbz, sin_confirmar
 from tests.test_b23_flujo_pg import entorno, url_bd  # noqa: F401  (fixtures compartidas)
 from zascarr.models import File, FileFormat, Issue, Series, Wishlist
 from zascarr.services.importer import Importer
@@ -77,15 +77,13 @@ async def test_cancelacion_en_curso(t, se_confirma):
         await t.ha_entrado(sid, wid)
 
 
-async def test_cancelar_despues_de_comprobar_espera_al_ciclo(t):
+async def test_cancelar_despues_de_comprobar_espera_al_ciclo(t, monkeypatch):
     sid = await t.serie()
     wid = await t.deseo(sid)
     cbz(t.transmission / "Zorvak #11.cbz")
-    async with t.fabrica() as s:
-        await Importer(s).scan_and_import()
+    async with sin_confirmar(t.fabrica, monkeypatch):
         cancelacion = asyncio.create_task(quitar(t, wid))
         assert await sigue_esperando(cancelacion)
-        await s.commit()
     await asyncio.wait_for(cancelacion, 10)
     await t.ha_entrado(sid)
     assert await t.estado_de(wid) is None
@@ -109,7 +107,7 @@ async def test_deseo_ocupado_demasiado_tiempo_va_a_por_revisar(t, monkeypatch):
 
 
 @pytest.mark.parametrize("primero", ["la-retirada", "el-importador"])
-async def test_retirar_la_serie_a_la_vez_no_se_interbloquea(t, primero):
+async def test_retirar_la_serie_a_la_vez_no_se_interbloquea(t, monkeypatch, primero):
     """El orden de `retirada_serie`: serie, números y deseos. Ninguno de los dos cae."""
     sid = await t.serie()
     wid = await t.deseo(sid)
@@ -139,11 +137,9 @@ async def test_retirar_la_serie_a_la_vez_no_se_interbloquea(t, primero):
                 await bloquear_serie(s)
                 await retirar(s)
 
-        async with t.fabrica() as s:
-            await Importer(s).scan_and_import()
+        async with sin_confirmar(t.fabrica, monkeypatch):
             retirada = asyncio.create_task(entera())
             assert await sigue_esperando(retirada)
-            await s.commit()
         await asyncio.wait_for(retirada, 10)
         assert (await t.unico()).en is None         # sin serie: el archivo sigue en el disco
     assert await t.estado_de(wid) is None
@@ -174,17 +170,15 @@ async def vincular(t: Taller, token: str, servicio=VinculacionDeArchivos):
         return await servicio(s, secret=SECRETO, biblioteca=t.lib).confirmar(token)
 
 
-async def test_asistente_e_importador_a_la_vez_no_duplican(t):
+async def test_asistente_e_importador_a_la_vez_no_duplican(t, monkeypatch):
     """El importador tiene el número sin confirmar: el asistente lo espera y no crea otro."""
     sid = await t.serie()
     await t.deseo(sid)
     fid, st = await en_la_biblioteca(t, "Zorvak 011 (Copia).cbz")
     cbz(t.transmission / "Zorvak #11.cbz")
-    async with t.fabrica() as s:
-        await Importer(s).scan_and_import()
+    async with sin_confirmar(t.fabrica, monkeypatch):
         asistente = asyncio.create_task(vincular(t, firmar(sid, fid, st)))
         assert await sigue_esperando(asistente)
-        await s.commit()
     r = await asyncio.wait_for(asistente, 15)
     assert [a.motivo for a in r.resultado.archivos] == ["numero_ya_existe"]
     assert len(await t.numeros(sid)) == 1
@@ -214,8 +208,8 @@ async def test_importador_espera_al_asistente_y_usa_su_numero(t):
 
 
 async def test_asistente_e_importador_no_se_interbloquean(t, monkeypatch):
-    """El asistente tiene el archivo y quiere el número; el importador, al revés. Un
-    interbloqueo desharía el ciclo entero con los archivos ya movidos."""
+    """El asistente tiene el archivo y quiere el número. El importador escribe en esa ficha al
+    comprobar la biblioteca, antes de pedir ningún número: nunca al revés (BL-REC1, R7)."""
     from zascarr.services import vinculacion
 
     monkeypatch.setattr(vinculacion, "ESPERA_POR_EL_NUMERO_S", 2.5)
@@ -224,7 +218,7 @@ async def test_asistente_e_importador_no_se_interbloquean(t, monkeypatch):
     # Consta como desaparecido y está: la comprobación del ciclo tiene que escribir en su fila.
     fid, st = await en_la_biblioteca(t, "Zorvak 011 (Copia).cbz", ausente=True)
     cbz(t.transmission / "Zorvak #11.cbz")
-    con_numero, con_archivo = asyncio.Event(), asyncio.Event()
+    comprobando, con_archivo = asyncio.Event(), asyncio.Event()
 
     class Asistente(VinculacionDeArchivos):
         async def _gancho_con_filas_bloqueadas(self):
@@ -233,14 +227,14 @@ async def test_asistente_e_importador_no_se_interbloquean(t, monkeypatch):
     original = Importer._comprobar_biblioteca
 
     async def comprobar(self):
-        con_numero.set()
+        comprobando.set()
         await con_archivo.wait()
         await asyncio.sleep(0.4)            # el asistente ya está pidiendo el número
         return await original(self)
 
     monkeypatch.setattr(Importer, "_comprobar_biblioteca", comprobar)
     ciclo = asyncio.create_task(t.ciclo())
-    await asyncio.wait_for(con_numero.wait(), 10)
+    await asyncio.wait_for(comprobando.wait(), 10)
     asistente = asyncio.create_task(vincular(t, firmar(sid, fid, st), Asistente))
     informe, _ = await asyncio.wait_for(asyncio.gather(ciclo, asistente, return_exceptions=True), 20)
     assert not isinstance(informe, BaseException), informe
