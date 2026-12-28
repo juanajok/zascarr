@@ -172,15 +172,28 @@ async def test_una_espera_del_foro_no_se_comparte():
 
 # ── R4 ─────────────────────────────────────────────────────────────────────
 
-async def test_lo_encontrado_por_serie_no_se_envia_solo():
+async def test_lo_encontrado_por_serie_se_envia_si_es_seguro():
     orq = _orquestador()
     orq._send = AsyncMock(return_value="ref")
     item = _deseo()
+
+    assert await orq._process_item(item) is True
+
+    assert orq._send.await_args.args[1].title == "Absolute Batman 17.cbr"
+    assert item.status is WishlistStatus.DOWNLOADING
+    assert item.last_error is None
+    assert [c["title"] for c in item.candidates] == ["Absolute Batman 17.cbr"]
+
+
+async def test_lo_dudoso_sigue_sin_enviarse():
+    orq = _orquestador(foro=[_ed2k("Absolute Batman Especial 17.cbz")])
+    orq._send = AsyncMock(return_value="ref")
+    item = _deseo()
+
     assert await orq._process_item(item) is False
     orq._send.assert_not_awaited()
     assert item.status is WishlistStatus.WANTED
     assert item.last_error == MOTIVO_ELIGE_TU
-    assert [c["title"] for c in item.candidates] == ["Absolute Batman 17.cbr"]
 
 
 async def test_lo_de_prowlarr_se_sigue_enviando():
