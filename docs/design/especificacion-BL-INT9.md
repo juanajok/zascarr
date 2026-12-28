@@ -168,20 +168,20 @@ Al elegir la serie de una carpeta, cada archivo con un número **entero** que la
 
 ## 7. Pruebas
 
-Primero en rojo. Ficheros nuevos: `test_int9_importar_pedido_pg.py`, `test_int9_ciclo_pg.py` y `test_int9_asistente_pg.py`. Todo con datos inventados y Postgres real.
+Primero en rojo. Ficheros nuevos: `test_int9_importar_pedido_pg.py`, `test_int9_concurrencia_pg.py`, `test_int9_ciclo_pg.py` y `test_int9_asistente_pg.py`. Todo con datos inventados y Postgres real.
 
 | Regla | Prueba |
 |---|---|
 | R1, R7, R8 | `test_numero_pedido_entra_en_su_serie_y_cierra_el_deseo` (con el ajuste encendido y apagado) |
-| R1 | `test_titulo_parecido_no_crea_numero` · `test_un_omnibus_11_no_vale_por_la_grapa_11` |
+| R1 | `test_un_alias_confirmado_vale_como_titulo` · `test_titulo_parecido_no_crea_numero` · `test_un_omnibus_11_no_vale_por_la_grapa_11` |
 | R2 | `test_sin_deseo_va_a_por_revisar` · `test_deseo_de_la_serie_entera_no_basta` · `test_deseo_de_otra_serie_o_numero_no_basta` · `test_deseo_que_no_se_esta_descargando_no_basta` |
-| R19 | `test_archivo_de_la_carpeta_de_otro_cliente_no_basta` · `test_subcarpeta_del_cliente_vale` · `test_carpeta_general_de_descargas_no_acredita` · `test_carpetas_que_coinciden_o_se_contienen_no_acreditan` · `test_deseo_sin_cliente_no_basta` · `test_archivo_dejado_a_mano_en_la_carpeta_del_cliente_se_acepta` (fija la limitación de §3) |
-| R3 | `test_nombre_dudoso_no_crea_numero` (paquete, tomo, integral, especial, letra, otro título, otro volumen) · `test_anual_no_crea_numero_aunque_la_serie_sea_de_anuales` · `test_volumen_declarado_y_serie_sin_volumen_no_crea` · `test_volumen_que_es_un_anio_y_no_cuadra_no_crea` |
+| R19 | `test_archivo_de_la_carpeta_de_otro_cliente_no_basta` · `test_subcarpeta_del_cliente_vale` · `test_carpeta_de_transmission_traducida_vale` · `test_carpeta_general_de_descargas_no_acredita` · `test_carpetas_que_coinciden_o_se_contienen_no_acreditan` · `test_fuera_de_la_carpeta_interior_acredita_la_exterior` · `test_deseo_sin_cliente_no_basta` · `test_archivo_dejado_a_mano_en_la_carpeta_del_cliente_se_acepta` (fija la limitación de §3) |
+| R3 | `test_nombre_dudoso_no_crea_numero` (paquete, tomo, integral, especial, letra, otro título, otro volumen) · `test_anual_no_crea_numero_aunque_la_serie_sea_de_anuales` · `test_volumen_declarado_y_serie_sin_volumen_no_crea` · `test_volumen_que_es_un_anio_y_no_cuadra_no_crea` · `test_volumen_declarado_que_cuadra_crea` |
 | R4 | `test_anio_anterior_a_la_serie_no_crea_numero` (en el nombre y en `ComicInfo.xml`) |
-| R5 | `test_numero_que_no_figura_no_se_crea` · `test_sin_lista_fiable_basta_el_resto` |
+| R5 | `test_numero_que_no_figura_no_se_crea` · `test_numero_que_figura_se_crea` · `test_sin_lista_fiable_basta_el_resto` |
 | R6 | `test_comicinfo_que_contradice_no_crea` (serie, volumen, año como volumen, número) · `test_comicinfo_coherente_o_incompleto_no_impide` |
-| R20 | Con dos sesiones de Postgres a la vez: `test_cancelacion_en_curso_que_se_confirma_va_a_por_revisar` · `test_cancelacion_en_curso_que_se_deshace_crea_el_numero` · `test_cancelar_despues_de_comprobar_espera_al_ciclo` · `test_deseo_ocupado_demasiado_tiempo_va_a_por_revisar` · `test_retirar_la_serie_a_la_vez_no_se_interbloquea` |
-| R9 | `test_se_usa_la_grapa_creada_mientras_tanto` · `test_numero_creado_con_otro_formato_va_a_por_revisar` · `test_asistente_e_importador_a_la_vez_no_duplican` · `test_el_asistente_no_espera_sin_limite_por_el_numero` |
+| R20 | Con dos sesiones de Postgres a la vez: `test_cancelacion_en_curso` (se confirma y se deshace) · `test_cancelar_despues_de_comprobar_espera_al_ciclo` · `test_deseo_ocupado_demasiado_tiempo_va_a_por_revisar` · `test_retirar_la_serie_a_la_vez_no_se_interbloquea` (en los dos órdenes). Sin concurrencia: `test_deseo_cancelado_antes_de_crear_va_a_por_revisar` |
+| R9 | `test_se_usa_la_grapa_creada_mientras_tanto` · `test_numero_creado_con_otro_formato_va_a_por_revisar` · `test_asistente_e_importador_a_la_vez_no_duplican` · `test_importador_espera_al_asistente_y_usa_su_numero` · `test_asistente_e_importador_no_se_interbloquean` · `test_el_asistente_no_espera_sin_limite_por_el_numero` |
 | R22 | `test_dos_archivos_para_el_mismo_deseo_crean_un_solo_numero` · `test_llegada_tardia_no_reabre_el_deseo` |
 | R21 | `test_homonima_con_ese_numero_no_se_queda_lo_pedido` (con dos y con tres ediciones) · `test_homonima_sin_deseo_en_la_otra_sigue_como_hoy` · `test_homonimas_sin_el_numero_van_a_por_revisar` · `test_el_anio_del_nombre_manda_sobre_el_deseo` |
 | R11 | Las de `test_b23_flujo_pg.py`, sin cambios |
@@ -196,7 +196,7 @@ Primero en rojo. Ficheros nuevos: `test_int9_importar_pedido_pg.py`, `test_int9_
 
 - `test_del_deseo_al_cierre_sin_repetir_la_descarga`: deseo de un número ausente → envío → «Descargando…» → llega el archivo → se identifica → se crea el número →
   se vincula → `check_completions` → «En tu biblioteca» → otro ciclo de búsqueda **sin un segundo envío**.
-- `test_fallo_al_mover`, `test_fallo_al_crear` (R10) y `test_fallo_al_guardar`: en los tres, deseo abierto, ningún número creado y archivo intacto en el sitio que dice §5.
+- `test_fallo_al_mover`, `test_fallo_al_crear` (R10) y `test_fallo_al_guardar_no_es_peor_que_hoy`: en los tres, deseo abierto, ningún número creado y archivo intacto en el sitio que dice §5.
   Los dos que se recuperan sin la persona se recuperan de verdad dentro de la prueba, y el del guardado queda igual que un archivo sin deseo (D-8).
 
 ## 8. Aceptación
