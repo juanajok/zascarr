@@ -54,7 +54,8 @@ El registro es una tabla inmutable en código. Se quita `execution_kind` de la t
 ## 3. Herramientas
 
 Todos los `limit` van de 1 a `max_results` (20); fuera de rango → `invalid_arguments`. Un cursor es opaco para el
-cliente, ≤ 100 caracteres; mal formado → `invalid_arguments`. `siguiente` es `null` en la última página.
+cliente, ≤ 100 caracteres; mal formado (incluida una clave de pendientes sin grupo o con una fecha imposible) →
+`invalid_arguments`. `siguiente` es `null` en la última página.
 
 | Herramienta (ámbito) | Entrada | Salida (lista completa de campos) | Fuente |
 |---|---|---|---|
@@ -78,6 +79,9 @@ servicio devolvería toda la biblioteca). `buscar_series` incluye los tomos úni
 - Títulos y editorial: ≤ 160. `numero`: ≤ 20.
 - Si no se puede sanear, el campo es `null` y se añade el aviso `campo_omitido`. Falla cerrado.
 - Las señales se leen del nombre final ya saneado, no de la ruta.
+- **Endurecimiento de `ia_saneado.parece_ruta`** (revisión de seguridad, 2026-12-28): también reconoce, en mitad del
+  texto, una unidad de Windows (`D:\\`), `~/`, una ruta de un solo tramo (`/srv`, `backup=/root`) y barras de ancho
+  completo. «Batman / Superman» y «1/2» siguen saliendo. Afecta igual a lo que se envía a la IA: solo puede omitir más.
 
 **Riesgo residual (ADR 0031, punto 10).** Títulos, editorial y nombre de archivo son texto de terceros: el saneado no
 reconoce todos los datos sensibles y el nombre puede decir quién escaneó el tebeo o de dónde salió. El texto se entrega
@@ -113,7 +117,7 @@ En `tests/test_tools_biblioteca.py` (FakeSession) salvo las marcadas **PG** (`te
 | 2 (orden del ejecutor) | `test_sin_ambito_no_abre_sesion` · `test_cuota_agotada_no_abre_sesion` · `test_el_evento_no_lleva_argumentos` |
 | 3 (**PG**) | `test_estadisticas_cuadran_con_el_inicio` |
 | 4 | `test_tools_no_importa_ia_y_core_no_importa_tools` (con `ast`, también `mcp`) |
-| 5 | `test_ninguna_salida_contiene_rutas` (carpetas profundas, `\`, IP, URL, raíces y nombre de la máquina en nombre, título y editorial) |
+| 5 | `test_ninguna_salida_contiene_rutas` (carpetas profundas, `\`, IP, URL, raíces y nombre de la máquina en nombre, título y editorial) · `test_una_ruta_en_mitad_del_texto_se_omite` · `test_una_barra_de_titulo_no_es_una_ruta` |
 | Solo lectura (**PG**) | `test_la_sesion_de_una_herramienta_rechaza_escribir` |
 | D1 | `test_health_guarda_los_codigos_sin_detalle` |
 
