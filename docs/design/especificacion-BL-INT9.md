@@ -1,7 +1,8 @@
 # BL-INT9 — El número que pediste entra en su serie
 
 > **Estado:** **contrato aprobado por el PO el 2026-12-28** sobre `959b0490`, con D-1 a D-8, las enmiendas E1 a E4 y tres precisiones (R19, R20 y R21), ya incorporadas.
-> **Programada en local el 2026-12-28**, en la PR 1644, con Postgres real y clientes simulados. Sin medir en la Pi, sin fusionar y sin desplegar: cada paso pide autorización aparte.
+> **Programada en local el 2026-12-28**, en la PR 1644, con Postgres real y clientes simulados. **Medida en la Pi, en solo lectura,
+> ese mismo día** (§8): la lista contradice el 0,16 % de los vínculos, por debajo del umbral. Sin fusionar y sin desplegar: cada paso pide autorización aparte.
 > **Antes:** [benchmark](benchmark-BL-INT9-numeros-que-faltan.md), con los ensayos, las cifras y el estudio de `download_ref`. Los nombres son inventados.
 > **Cambia lo previsto:** [BL-MATCH3](especificacion-BL-MATCH3.md) anunciaba aquí una acción de «completar catálogo». No se hace (D-5).
 
@@ -217,11 +218,31 @@ Primero en rojo. Ficheros nuevos: `test_int9_importar_pedido_pg.py`, `test_int9_
    Si la lista contradice más del 1 % de los vínculos de series con lista fiable (umbral provisional), se revisa R13 con el PO.
 3. Después de desplegar, el PO pide un número que le falte y comprueba que entra en su serie y que el deseo se cierra.
 
+### Resultado de la medición (2026-12-28)
+
+En la Pi, con `main` en `1bce469e`, en solo lectura. La huella de la base de datos era la misma antes y después.
+
+| Qué | Resultado |
+|---|---|
+| Vínculos que la lista contradice | **2 de 1.265 (0,16 %)**, en 2 de 53 series. No llega al 1 %: R13 se queda como está |
+| Automáticos y a mano | 1 de 654 automáticos y 1 de 611 hechos a mano |
+| Numeración ordinaria e irregular | 1 de 486 en series ordinarias y 1 de 779 en irregulares |
+| Series con lista fiable, no fiable y sin lista | 57, 1 y 233, de 291 |
+| Archivos vinculados sin lista con que compararlos | 3.530 de 4.848 |
+| Deseos en «Descargando…» cuyo número falta | 3. Otros 87 se están buscando |
+| Archivos pendientes que responden a un deseo abierto | Ninguno: no hace falta recuperarlos |
+
+- **Los dos contradichos son el número 0.** La aplicación guarda y compara bien el 0: es que esas dos listas no lo traen. No se ha contado cuántos otros números 0 sí figuran, así que
+  la muestra no dice si el aviso falla más con ellos. Se pueden marcar a mano (R15).
+- **La parte B se notará poco por ahora.** De los 63 archivos de «Por revisar» con serie y número reconocidos, 48 son de series sin lista y 13 ya están en la biblioteca;
+  los otros 2 figuran. Entre los 41 que no salen ahí, 25 figuran y 1 no.
+- **Qué no prueba.** La medición supone que los vínculos de hoy son correctos. Para los pendientes solo cuenta los que ZascArr asigna a una serie por el nombre.
+
 ## 9. Fuera de alcance
 
 - Usar `download_ref` para acreditar el archivo exacto (D-6).
 - Recuperar una importación a medias: **BL-REC1** (D-8).
-- Recuperar los archivos pedidos que ya estén en «Por revisar». La medición dirá si merece la pena.
+- Recuperar los archivos pedidos que ya estén en «Por revisar». La medición no encontró ninguno.
 - Cerrar un deseo que aún se está buscando cuando dejas tú el archivo. Hoy tampoco se cierra.
 - Los 42 archivos con serie y sin número que no salen en «Por revisar». Siguen en «Pendientes por carpeta», donde la serie aparece sugerida.
 - Enlazar series con Comic Vine o pedir la lista de las que no tienen total (D4 de BL-NUM1).
