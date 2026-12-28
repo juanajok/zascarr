@@ -17,7 +17,7 @@ from tests import _rec1_pg as r
 from tests._int9_pg import Taller, cbz
 from tests.test_b23_flujo_pg import entorno, url_bd  # noqa: F401  (fixtures compartidas)
 from zascarr.models import PaqueteEstado, PaqueteOperacion
-from zascarr.services import comprobacion_disco
+from zascarr.services import comprobacion_disco, conversion
 from zascarr.services import paquetes_publicacion as pub
 
 URL = os.environ.get("TEST_DATABASE_URL")
@@ -140,3 +140,21 @@ async def test_convertir_en_el_ciclo(t, via):
         assert (await publicar(t, (await paquete(t, nombre)).id)).estado is PaqueteEstado.IMPORTADO
     assert r.visibles(t) == ["Comics/Zorvak (2011)/Zorvak #003.cbz"]
     await r.cuadra(t, 1)
+
+
+async def test_si_la_conversion_falla_se_queda_el_cbr(t, monkeypatch):
+    """R17. La conversión se deshace sola y no cuenta como un fallo al importar."""
+    t.ajustes.import_convert_cbr = True
+    await t.serie()
+    cbz(t.general / "Zorvak 003 (2011).cbr")
+    cbz(t.general / "Zorvak 004 (2011).cbz")
+
+    def falla(*_a):
+        raise OSError("fallo inventado")
+
+    monkeypatch.setattr(conversion, "_publicar_sin_sobrescribir", falla)
+    informe = await comprobacion_disco.ejecutar_automatico(t.fabrica)
+
+    assert informe.errors == [] and len(informe.imported) == 2
+    assert r.visibles(t) == ["Comics/Zorvak (2011)/Zorvak #003.cbr", "Comics/Zorvak (2011)/Zorvak #004.cbz"]
+    await r.cuadra(t, 2)

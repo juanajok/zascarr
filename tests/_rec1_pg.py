@@ -131,8 +131,9 @@ def _preparar_corte(paso: str) -> None:
         os.fsync = _morir
     elif paso in ("antes_de_guardar", "guardar"):
         event.listen(Session, "after_flush", marcar_fichas)
+        # También avisa al cerrar un `begin_nested`, que no guarda nada.
         event.listen(Session, "before_commit" if paso == "antes_de_guardar" else "after_commit",
-                     lambda s: s.info.get("ficha") and _morir())
+                     lambda s: s.info.get("ficha") and not s.in_nested_transaction() and _morir())
     elif paso == "colocar":
         enlazar = os.link
 

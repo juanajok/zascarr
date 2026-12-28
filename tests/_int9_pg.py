@@ -2,8 +2,10 @@
 """BL-INT9: taller de las pruebas con Postgres real. Títulos y datos inventados."""
 from __future__ import annotations
 
+import asyncio
 import io
 import zipfile
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from itertools import count
 from pathlib import Path
@@ -58,6 +60,32 @@ class Colocado:
     @property
     def por_revisar(self) -> bool:
         return self.en is None and self.estado == "unsorted" and "_Unsorted" in self.ruta.parts
+
+
+@asynccontextmanager
+async def sin_confirmar(fabrica, monkeypatch):
+    """Un ciclo parado con la ficha y el número escritos y sin guardar. Al salir, sigue hasta el final."""
+    parado, seguir = asyncio.Event(), asyncio.Event()
+    original = Importer._guardar_y_colocar
+
+    async def esperar(self, *a):
+        parado.set()
+        await seguir.wait()
+        return await original(self, *a)
+
+    async def importar():
+        async with fabrica() as s:
+            return await Importer(s).scan_and_import()
+
+    with monkeypatch.context() as m:
+        m.setattr(Importer, "_guardar_y_colocar", esperar)
+        ciclo = asyncio.create_task(importar())
+        try:
+            await asyncio.wait_for(parado.wait(), 15)
+            yield
+        finally:
+            seguir.set()
+            assert (await asyncio.wait_for(ciclo, 15)).errors == []
 
 
 class Taller:

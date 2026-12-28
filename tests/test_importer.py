@@ -371,6 +371,8 @@ class FakeSessionArchivos:
     def __init__(self, files):
         self._files = files
         self.flush = AsyncMock()
+        self.commit = AsyncMock()
+        self.rollback = AsyncMock()
         self.consultada = False
         self.consultas = 0
 

@@ -38,6 +38,14 @@ def t(entorno) -> Taller:  # noqa: F811
     return Taller(entorno)
 
 
+def recuentos(informe) -> tuple[int, int]:
+    """Archivos registrados y ausentes según «Tu biblioteca en disco», en total y en su carpeta."""
+    c = informe.comprobacion
+    (raiz,) = c.raices
+    assert (raiz["archivos"], raiz["ausentes"]) == (c.archivos_registrados, c.ausentes)
+    return c.archivos_registrados, c.ausentes
+
+
 async def pedido(t, numero: int = 11):
     sid = await t.serie()
     return sid, await t.deseo(sid, numero), cbz(t.transmission / f"Zorvak #{numero}.cbz")
@@ -220,11 +228,13 @@ async def test_no_se_puede_colocar(t, monkeypatch, otro_disco):
     async with t.fabrica() as s:
         ficha = (await s.execute(select(File))).scalar_one()
     assert ficha.is_missing and ficha.missing_since is not None
+    assert recuentos(informe) == (1, 1)
     assert await t.estado_de(wid) == "downloading"
 
-    await r.ciclo(t)
+    informe = await r.ciclo(t)
     await t.ha_entrado(sid, wid)
     await r.cuadra(t, 1)
+    assert recuentos(informe) == (1, 0)
 
 
 @DISCOS

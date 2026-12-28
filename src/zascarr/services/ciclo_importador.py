@@ -1,7 +1,8 @@
 # ruff: noqa: E501
 """Ciclo del importador compartido por el bucle automático y la acción manual (#232).
 
-Es el mismo camino de siempre: sesión propia → `scan_and_import` → commit → aviso opcional.
+Es el mismo camino de siempre: sesión propia → `scan_and_import`, que guarda archivo a archivo y al
+final su informe (BL-REC1) → aviso opcional.
 `disparador` viaja al `ImportReport` para que el `ImportRun` distinga manual de automático
 sin migración. El aviso sigue yendo DESPUÉS del commit y solo con archivos nuevos.
 """
@@ -31,8 +32,8 @@ async def ejecutar_ciclo_y_avisar(notifier, session_factory, importer_cls, *,
                                   disparador: str = "automatico") -> ImportReport:
     """Ejecuta el ciclo y devuelve su informe ya confirmado.
 
-    El `ImportRun` se persiste dentro de `scan_and_import` y se confirma con el mismo commit.
-    Si el commit falla, la excepción se propaga y no se avisa.
+    Si no se puede guardar el informe, la excepción se propaga y no se avisa; los archivos ya
+    importados se quedan importados.
     """
     async with session_factory() as session:
         kwargs = {} if disparador == "automatico" else {"disparador": disparador}

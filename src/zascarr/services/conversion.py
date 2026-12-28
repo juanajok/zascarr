@@ -336,6 +336,7 @@ class ConversionDeArchivo:
 
     # ── conversión ──────────────────────────────────────────────────────────
     async def confirmar(self, token: str, *, forzar_compartido: bool = False,
+                        cerrojo_tomado: bool = False,
                         file_id_esperado: str | UUID | None = None,
                         serie_id_esperado: str | UUID | None = None) -> ResultadoConversion:
         firmada = verificar_token_conversion(token, self._secret, ahora=self._ahora,
@@ -369,9 +370,13 @@ class ConversionDeArchivo:
         motivo = await self._validar_firmada(f, firmada)
         if motivo is not None:
             return _conflicto(motivo)
-        return await self._ejecutar(f, firmada, forzar_compartido=forzar_compartido)
+        return await self._ejecutar(f, firmada, forzar_compartido=forzar_compartido,
+                                    cerrojo_tomado=cerrojo_tomado)
 
-    async def _ejecutar(self, f: File, firmada: ConversionFirmada, *, forzar_compartido: bool) -> ResultadoConversion:
+    async def _ejecutar(self, f: File, firmada: ConversionFirmada, *, forzar_compartido: bool,
+                        cerrojo_tomado: bool = False) -> ResultadoConversion:
+        """`cerrojo_tomado`: quien llama está importando y ya tiene el cerrojo de ciclo, en otra
+        conexión. Pedirlo aquí sería chocar con uno mismo (BL-REC1, R17)."""
         ruta = Path(f.file_path)
         shared = await self._compartida(ruta)
         aviso = self._aviso(shared)
@@ -379,10 +384,11 @@ class ConversionDeArchivo:
             return ResultadoConversion(_VERSION, "conversion", firmada.operacion, str(f.id),
                                        "omitida", shared.estado.value, aviso, advertencia=aviso)
         libre = True
-        with contextlib.suppress(Exception):  # FakeSession sin Postgres
-            libre = bool((await self._db.execute(
-                text("SELECT pg_try_advisory_xact_lock(:c, :o)"),
-                {"c": CLAVE_CERROJO_CICLO[0], "o": CLAVE_CERROJO_CICLO[1]})).scalar())
+        if not cerrojo_tomado:
+            with contextlib.suppress(Exception):  # FakeSession sin Postgres
+                libre = bool((await self._db.execute(
+                    text("SELECT pg_try_advisory_xact_lock(:c, :o)"),
+                    {"c": CLAVE_CERROJO_CICLO[0], "o": CLAVE_CERROJO_CICLO[1]})).scalar())
         if libre is False:
             return _conflicto(MotivoConversion.CONFLICTO_DE_BLOQUEO)
         await bloquear_archivo(self._db, f.id)

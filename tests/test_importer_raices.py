@@ -42,6 +42,9 @@ class FakeDb:
     async def flush(self):
         pass
 
+    async def commit(self):
+        pass
+
 
 def raiz(tmp_path, tradicion, *, name="Biblioteca", default=False, enabled=True):
     path = tmp_path / name.lower().replace(" ", "-")
