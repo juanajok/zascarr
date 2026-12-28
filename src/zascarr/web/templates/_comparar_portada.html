@@ -1,0 +1,18 @@
+{#- BL-PORT9: resultado de pedir la portada del número a la fuente de una candidata.
+    Sin veredicto automático: se enseñan las dos portadas para que decida la persona. -#}
+{% if portada_fuente %}
+<div class="portada-actual">
+  <figure>
+    {{ ui.portada(archivo_nombre, archivo, portada_local, "portada-actual-img", "lazy",
+                  "Portada de " ~ archivo_nombre) }}
+    <figcaption>Este archivo</figcaption>
+  </figure>
+  <figure>
+    {{ ui.portada(candidata_titulo, none, portada_fuente, "portada-actual-img", "lazy",
+                  "Portada del nº " ~ numero ~ " en " ~ fuente_nombre) }}
+    <figcaption>Portada del nº {{ numero }} en {{ fuente_nombre }}</figcaption>
+  </figure>
+</div>
+{% else %}
+<p class="caption" role="status">{{ mensaje }}</p>
+{% endif %}

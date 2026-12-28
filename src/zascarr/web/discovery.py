@@ -40,6 +40,7 @@ from zascarr.services.alta_serie import (
 from zascarr.services.descubrimiento_grupo import GrupoNoEncontradoError
 from zascarr.services.descubrimiento_libre import firmar_resultados
 from zascarr.services.discovery import DiscoveryService
+from zascarr.services.fandom import CDN_HOST as FANDOM_CDN_HOST
 from zascarr.services.identificadores import ResolucionIdentificador
 from zascarr.services.legal import require_legal_acknowledgment
 from zascarr.services.tokens_revision import (
@@ -118,10 +119,12 @@ _ALLOWED_COVER_HOSTS: dict[MetadataSource, tuple[str, ...]] = {
     MetadataSource.ANILIST: ("anilist.co",),
     MetadataSource.GCD: ("comics.org",),
     MetadataSource.OPEN_LIBRARY: ("covers.openlibrary.org",),
+    MetadataSource.FANDOM_DC: (FANDOM_CDN_HOST,),
+    MetadataSource.FANDOM_MARVEL: (FANDOM_CDN_HOST,),
 }
 
 
-def _cover_host_allowed(url: str, source: MetadataSource) -> bool:
+def cover_host_allowed(url: str, source: MetadataSource) -> bool:
     host = (urlsplit(url).hostname or "").lower()
     if not host:
         return False
@@ -256,7 +259,7 @@ async def portada(request: Request, url: str, source: MetadataSource):
     pantallazo [de Sonarr]?"). Caché en disco por hash de la URL
     (content-addressed: no hay series_id todavía), mismas cabeceras
     de caché que el resto de portadas de la app."""
-    if not _cover_host_allowed(url, source):
+    if not cover_host_allowed(url, source):
         raise HTTPException(status_code=400, detail="Host de portada no permitido")
 
     clave = hashlib.sha256(url.encode("utf-8")).hexdigest()[:32]

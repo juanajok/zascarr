@@ -1092,6 +1092,21 @@ class VistaPreviaDeVinculacion:
             return {"ruta_actual": ruta, "fuera_de_la_biblioteca": True}
 
 
+def numero_del_archivo_pendiente(archivo: File) -> tuple[str | None, bool]:
+    """El número utilizable del archivo y si solo es el número leído por confirmar.
+
+    Aplica la misma lectura y validación que BL-ALTA1 R5 (`_numero_del_nombre`): un número vacío, un
+    paquete o un especial no dan número. No comprueba que el archivo siga pendiente: eso lo hace
+    quien lo llama. Solo lee los datos del `File`.
+    """
+    p = parse_comic_filename(archivo.file_name)
+    leido = numero_para_revisar(archivo.file_name, p)
+    numero, _ = VistaPreviaDeVinculacion._numero_del_nombre(leido.numero)
+    if not numero or p.is_pack or p.is_special:
+        return None, False
+    return numero, leido.recuperado
+
+
 async def estado_del_numero_de_un_archivo(
     db: AsyncSession, archivo_id: str | UUID | None,
 ) -> Literal["acreditado", "por_comprobar", "sin_acreditar"] | None:
@@ -1106,12 +1121,10 @@ async def estado_del_numero_de_un_archivo(
     archivo = await db.get(File, fid)
     if archivo is None or archivo.issue_id is not None or archivo.review_dismissed:
         return None
-    p = parse_comic_filename(archivo.file_name)
-    leido = numero_para_revisar(archivo.file_name, p)
-    numero, _ = VistaPreviaDeVinculacion._numero_del_nombre(leido.numero)
-    if not numero or p.is_pack or p.is_special:
+    numero, recuperado = numero_del_archivo_pendiente(archivo)
+    if numero is None:
         return "sin_acreditar"
-    return "por_comprobar" if leido.recuperado else "acreditado"
+    return "por_comprobar" if recuperado else "acreditado"
 
 
 async def numero_acreditado_de_un_archivo(
