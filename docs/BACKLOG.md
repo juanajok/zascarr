@@ -2616,6 +2616,14 @@ La épica #1297 se sigue en el Project; aquí solo lo decidido desde el cierre d
   - **Pendiente:** E4-3 espera al cierre de BL-INT7b (especificación fusionada en la PR #1547, en borrador). El resto de la
     especificación de integración (adaptador desde BL-INT7) sigue como propuesta, sin programar. La guarda de la cantidad
     declarada (`candidata-guarda-cantidad-BL-IA08.md`) queda aplazada.
+- **BL-IA10 — Herramientas de solo lectura sobre la biblioteca (#1301). Hecho en la rama, pendiente de SecOps y fusión.**
+  **Cómo se cerró:** `docs/design/especificacion-BL-IA10.md` (aprobada por el PO, 2026-12-28), SDD + TDD. Paquete
+  `src/zascarr/tools/`: cinco herramientas y el recurso `taxonomia`, con un ejecutor único (ámbitos, cuota, entrada,
+  transacción `READ ONLY`, lista cerrada de campos) y todo texto saneado con `services/ia_saneado`. Sin transporte: no
+  cambia nada visible hasta BL-IA11. `/api/health` guarda además los códigos de cada comprobación (D1). La revisión
+  añadió a `ia_saneado` las rutas en mitad del texto (también afecta a lo que se envía a la IA: solo omite más).
+  **Antes de exponerlo (BL-IA11):** decidir el riesgo de nombres de servidor (`nas.local`) o IP con guiones bajos en un
+  título, y fijar los límites reales de la cuota.
 - **BL-IA08c — Números de una colección de Tebeosfera. Hecho y fusionado (PR #1552, `c367a2cf`); despliegue sin comprobar.**
   **Cómo se cerró:** `core/numeros_coleccion.py`, que usa `services/tebeosfera.py`, filtra enlaces ajenos y repetidos,
   conserva el número literal, clasifica cada registro y **nunca** declara una enumeración exhaustiva. La pertenencia por
