@@ -33,7 +33,7 @@ y la pantalla de la colección explica qué pasa ([especificación](especificaci
 - Guardar la ficha en un CBZ (`utils/cbz.py`) y exportar con ficha para Kavita dejaban el archivo en `0600` hasta
   BL-PERM1 ([especificación](especificacion-BL-PERM1.md)). Los que quedaron así antes no se reparan solos: se cuentan y se
   corrigen una vez, como el resto de lo que ya existía.
-- `safe_move_en_raiz` (lo usa el importador) enlaza en el mismo dispositivo SOLO si el archivo es del proceso (o root): tras el `os.link` se le da `0664` antes de borrar el origen. Si es de otro usuario (p. ej. Transmission) no se puede cambiar su modo, así que se copia y la copia nace con el modo de la biblioteca (cuesta espacio y tiempo extra en ese caso).
+- `preparar_en_raiz` (el importador, desde BL-REC1) y `safe_move_en_raiz` enlazan en el mismo dispositivo SOLO si el archivo es del proceso (o root): tras el `os.link` se le da `0664` antes de borrar el origen; en el importador, antes de que se vea. Si es de otro usuario (p. ej. Transmission) no se puede cambiar su modo, así que se copia y la copia nace con el modo de la biblioteca (cuesta espacio y tiempo extra en ese caso).
 - Con origen de otro usuario que el grupo no puede leer (p. ej. `0600` de Transmission), antes se enlazaba sin leer el
   contenido; ahora se intenta copiar y falla con un mensaje de permisos (ya no habla de symlink). Las descargas
   suelen ser legibles por el grupo.

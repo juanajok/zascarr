@@ -1,6 +1,6 @@
 # BL-REC1 — Una importación que se corta no pierde nada
 
-> **Estado:** **contrato aprobado por el PO el 2026-12-28** sobre `1d5eac57`, con D-1 a D-4 según la recomendación. En programación, en local.
+> **Estado:** **contrato aprobado por el PO el 2026-12-28** sobre `1d5eac57`, con D-1 a D-4 según la recomendación. Programada en local, en la PR 1650.
 > La medición en la Pi (D-4), la fusión y el despliegue piden autorización aparte. Decisión de arquitectura: [ADR 0034](../adr/0034-importar-la-ficha-antes-que-el-archivo.md).
 > **Antes:** [benchmark](benchmark-BL-REC1-importaciones-interrumpidas.md), con los ensayos y las alternativas. Los nombres son inventados.
 > **Viene de:** D-8 de [BL-INT9](especificacion-BL-INT9.md).
@@ -33,7 +33,8 @@ Para cada archivo, y con su propio guardado:
 
 1. Leerlo, ver si está repetido y decidir su serie y su número, como hoy.
 2. Elegir el destino y comprobar el espacio.
-3. Si hace falta copiar, hacer una copia **oculta** en la carpeta de destino y comprobarla. Hace falta entre discos distintos o si el archivo es de otro usuario.
+3. Prepararlo **oculto** en la carpeta de destino. Si se puede, es un enlace al original, que no ocupa ni tarda. Si no, una copia comprobada: entre discos distintos,
+   entre dos carpetas de Docker aunque sean del mismo disco, o si el archivo es de otro usuario.
 4. Crear el número pedido, si toca, y **guardar la ficha** con la ruta que va a tener.
 5. **Colocar** el archivo con ese nombre, sin pisar a nadie.
 6. Asegurar en disco la carpeta de destino y **borrar el original**.
@@ -44,7 +45,7 @@ Para cada archivo, y con su propio guardado:
 |---|---|---|
 | Antes de guardar la ficha (1 a 4) | El original en descargas y, como mucho, una copia oculta | El siguiente ciclo lo importa como si fuera la primera vez |
 | Entre guardar y colocar (4 a 5) | La ficha y el original en descargas | El siguiente ciclo completa **la misma ficha** |
-| Entre colocar y borrar (5 a 6) | Todo bien, y el original en descargas | Nada que arreglar: sale como repetido |
+| Entre colocar y borrar (5 a 6) | Todo bien, y el original en descargas | Nada que arreglar: sale como repetido, y se retira el nombre oculto si quedó |
 
 ## 4. Reglas
 
@@ -120,9 +121,16 @@ Con Postgres y archivos reales. Los cortes son procesos que mueren de verdad. La
 | `test_numero_que_no_se_puede_crear` | R13 | Va a `_Unsorted` con un solo movimiento |
 | ● `test_sin_bloqueos_al_copiar` | R14 | Durante la copia, la serie y el deseo se pueden editar |
 | ● `test_falla_el_informe` | R15 | Los archivos siguen importados |
-| ● `test_paquete_y_ciclo_a_la_vez` | R16 | Cada tebeo del paquete entra una vez, y el paquete termina como importado |
+| ● `test_paquete_espera_a_que_acabe_el_ciclo` | R16 | Mientras hay otra importación, el paquete espera sin publicar nada |
+| `test_paquete_y_ciclo_a_la_vez` | R16 | Cada tebeo del paquete entra una vez, y el paquete termina como importado |
+| ● `test_paquete_que_no_consigue_el_cerrojo`, ● `test_paquete_con_un_archivo_que_falla` | R1, R16 | Termina con el error que ya existe, y sin dejar nada publicado o con los demás dentro |
 | ● `test_convertir_en_el_ciclo` | R17 | El CBR acaba en CBZ en el ciclo normal y en un paquete |
+| `test_si_la_conversion_falla_se_queda_el_cbr` | R17 | El CBR se queda importado y los demás siguen |
+| `tests/test_fs_colocar.py` | R3, R8, R11 | Los pasos en disco por separado: enlace, archivo de otro usuario y dos montajes del mismo disco; sin salir de la carpeta ni pisar a nadie |
 | ● `test_textos_de_fallo` | §5 | Los cuatro textos, el aviso de tareas y nada de la base de datos |
+
+`test_paquete_y_ciclo_a_la_vez` no se vio fallar: hoy lo evita, sin quererlo, que el cerrojo de contenido dure todo el ciclo. Con un guardado por archivo ya no
+bastaría, y la prueba vigila eso.
 
 Además, pasan sin cambios las pruebas actuales del importador, las raíces, los paquetes, la conversión y BL-INT9, salvo las que fijan el orden antiguo, que se listarán en la PR.
 
@@ -138,6 +146,8 @@ Además, pasan sin cambios las pruebas actuales del importador, las raíces, los
 - **El original puede quedarse en descargas** si el corte llega justo entre colocar y borrar. Sale como repetido en cada ciclo.
 - **Si borras el original de descargas entre el corte y el siguiente ciclo**, la ficha queda en «Archivos no disponibles». Al reiniciar, el primer ciclo empieza enseguida.
 - **Puede quedar una copia oculta** si, entre el corte y el reintento, cambia el destino del archivo.
+- **Un archivo dañado, sin huella de contenido, no se reconoce** al volver a leerlo. Si el corte llega entre guardar y colocar, entra como nuevo y su primera ficha
+  queda en «Archivos no disponibles».
 - **Tras un corte puede faltar la notificación** de lo que ya se había importado, y su deseo puede tardar hasta una hora en cerrarse.
 - Durante unos milisegundos la ficha existe y el archivo aún no. Si se abre justo entonces, sale como no disponible.
 - **El cerrojo de contenido se tiene durante la copia de un archivo**, así que «Registrar la biblioteca» puede esperar ese tiempo. Hoy espera el ciclo entero.

@@ -103,7 +103,7 @@ identidad de la operación y su destino efectivo sobrevivan, y eso *es* persiste
 
 ## Fuera de alcance (anotado, no medido)
 
-- **Importador:** `main.py` hace **un único `commit` para todo `scan_and_import()`** (línea 35). Cada
+- **Importador** (**resuelto el 2026-12-28** en [BL-REC1](especificacion-BL-REC1.md), ADR 0034; lo que sigue es lo que se anotó entonces): `main.py` hace **un único `commit` para todo `scan_and_import()`** (línea 35). Cada
   fichero se mueve (`safe_move_async`) y su fila se `flush`ea; un crash a mitad de un ciclo deja **N**
   ficheros movidos sin fila. El mecanismo es el de aquí, a escala mayor. Por lectura de código, no
   experimentado; merece su propia historia.

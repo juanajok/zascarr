@@ -31,6 +31,7 @@
 ## 3. Qué cambia en el ciclo
 
 - `Importer._comprobar_biblioteca()` devuelve un `ComprobacionBiblioteca` (resultado, recuentos, listas de bajas y altas aplicadas). `_detectar_desaparecidos()` se conserva como envoltorio que devuelve las dos listas de siempre.
+- **Desde BL-REC1 (2026-12-28), la comprobación va al empezar el ciclo**, no al acabar, y se guarda aparte. Los recuentos se ponen al día con lo que el ciclo importa o recupera después (`ComprobacionBiblioteca.anotar`), y un archivo que se completa en ese mismo ciclo no se da por desaparecido.
 - `scan_and_import` recoge una **excepción** de la comprobación y la anota como `fallo_deteccion` (antes solo iba al log). No se guarda el texto de la excepción.
 - **Un coste nuevo:** con la raíz inaccesible se hace un `COUNT(*)` sobre `files` para dejar el recuento (antes no se consultaba la base en ese camino).
 - **`_existe(ruta)` sustituye a `Path(r).exists()`** al buscar ausentes. Hallazgo del criterio 11: `Path.exists()` hasta Python 3.13 solo ignora `ENOENT/ENOTDIR/EBADF/ELOOP`, así que un `EACCES` **subía** como excepción y llegaba al cuarto camino (nunca daba de baja); desde Python 3.14 `exists()` traga todos los errores y habría tratado una carpeta sin permiso de paso como «ausente», dando de baja sus archivos. El proyecto admite `>=3.11` y la imagen usa 3.11, pero el comportamiento no debía depender del intérprete: `_existe` fija el de 3.11 (solo esos cuatro errno significan ausencia; cualquier otro hace fallar la comprobación). **En producción (3.11) el resultado es el mismo que antes.**
