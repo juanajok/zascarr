@@ -50,8 +50,9 @@ def test_la_ultima_comprobacion_manda():
 
 
 def test_solo_se_guarda_el_veredicto_no_detalles():
+    # BL-IA10 D1: además del veredicto, los códigos de cada comprobación; nunca el detalle.
     registrar("degraded", ahora=1.0)
-    assert set(vars(salud_resumen._ultimo)) == {"estado", "momento"}
+    assert set(vars(salud_resumen._ultimo)) == {"estado", "momento", "comprobaciones"}
 
 
 # ── /api/health lo registra ───────────────────────────────────────────────────────────────
