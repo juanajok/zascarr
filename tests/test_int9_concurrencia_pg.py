@@ -255,8 +255,8 @@ async def test_el_asistente_no_espera_sin_limite_por_el_numero(t, monkeypatch):
     monkeypatch.setattr(vinculacion, "ESPERA_POR_EL_NUMERO_S", 0.5)
     sid = await t.serie()
     fid, st = await en_la_biblioteca(t, "Zorvak 011.cbz")
-    cerrojo = text("SELECT pg_advisory_xact_lock(hashtextextended('vinc_num:' || :s || ':11', 0))")
-    async with ocupando(t, cerrojo, s=str(sid)):
+    cerrojo = text("SELECT pg_advisory_xact_lock(hashtextextended('vinc_num:' || :s || ':' || :n, 0))")
+    async with ocupando(t, cerrojo, s=str(sid), n="11"):
         antes = time.monotonic()
         with pytest.raises(ConflictoDeBloqueoError):
             await asyncio.wait_for(vincular(t, firmar(sid, fid, st)), 8)

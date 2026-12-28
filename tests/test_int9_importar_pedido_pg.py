@@ -84,6 +84,14 @@ async def test_un_omnibus_11_no_vale_por_la_grapa_11(t):
     assert await t.estado_de(wid) == "downloading"
 
 
+async def test_un_numero_desmesurado_no_rompe_el_ciclo(t):
+    """No cabe en `Wishlist.numero`: ni se busca un deseo con él."""
+    sid = await t.serie()
+    cbz(t.transmission / "Zorvak 99999999999.cbz")
+    await t.ciclo()
+    await t.sigue_como_hoy(sid, None, "99999999999")
+
+
 async def test_sin_deseo_va_a_por_revisar(t):
     sid = await t.serie()
     cbz(t.transmission / "Zorvak #11.cbz")
@@ -346,9 +354,10 @@ async def test_deseo_cancelado_antes_de_crear_va_a_por_revisar(t, monkeypatch, c
             await s.commit()
 
     al_mover(monkeypatch, cancelar)
-    cbz(t.transmission / "Zorvak #11.cbz")
+    cbz(t.transmission / "Zorvak 011 (2012) (Digital).cbz")
     await t.ciclo()
     await t.sigue_como_hoy(sid, wid)
+    assert (await t.unico()).ruta.name == "Zorvak 011 (2012) (Digital).cbz"
 
 
 @pytest.mark.parametrize("escrito", ["11", "011"])
@@ -421,6 +430,8 @@ async def test_homonima_con_ese_numero_no_se_queda_lo_pedido(t, ediciones):
     f = await t.unico()
     assert f.por_revisar, f
     assert len(f.metadata["candidates"]) == ediciones          # todas, para que elija la persona
+    assert f.metadata["review_motivo"] == (
+        "Pediste el número 11 de otra edición de «Zorvak». Comprueba la serie antes de organizar.")
     assert await t.numeros(pedida) == []                       # el deseo no elige edición
     assert len(await t.numeros(con_el_11)) == 1
     assert await t.estado_de(wid) == "downloading"
