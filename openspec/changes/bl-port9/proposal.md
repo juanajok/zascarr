@@ -27,5 +27,6 @@ OCR, PDF/EPUB, matcher, enriquecedor y la decisión automática.
 
 El contrato detallado, los criterios, las pruebas y las decisiones para el PO están en
 `docs/design/especificacion-BL-PORT9-comparar-portadas-candidatas.md`. Aprobada por el PO el
-2026-12-28; la comparación visual está implementada y la insignia automática queda pendiente de la
-medición previa.
+2026-12-28; la comparación visual está implementada y la medición de §6 se ejecutó: umbral
+propuesto 11/64, 0 falsos positivos, muestra solo de Comic Vine. La insignia automática queda
+pendiente de decisión e implementación.

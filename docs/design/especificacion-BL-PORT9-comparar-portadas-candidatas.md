@@ -1,8 +1,7 @@
 # Especificación — BL-PORT9: comparar la portada del número con las candidatas de las fuentes
 
-**Estado:** v1.0 (2026-12-28), aprobada por el PO. Implementada la comparación visual (portada local y
-portada del número por candidata); la insignia automática y la medición de §6 siguen pendientes y no
-se activan sin esa medición.
+**Estado:** v1.1 (2026-12-28), aprobada por el PO. Implementada la comparación visual; medida con
+éxito (§6) sobre la Pi. La insignia automática sigue pendiente de decisión e implementación.
 **Base contrastada:** `origin/main` = `5c9c4c49` (2026-12-28, incluye BL-PORT8).
 **Semilla:** conversación del PO del 2026-12-28; [BL-ALTA1](especificacion-BL-ALTA1.md);
 [BL-PORT8](especificacion-BL-PORT8-miniatura-por-revisar.md).
@@ -265,6 +264,12 @@ lectura:
 - **Límite**: la muestra no demuestra que el umbral acierte en toda la biblioteca; por eso la
   insignia nunca preselecciona ni descarta una candidata.
 
+**Resultado (2026-12-28):** 40 números, todos de Comic Vine (Fandom no apareció en la muestra);
+39 pares correctos y 1.482 incorrectos. 31 correctos con distancia ≤ 11 y ninguno incorrecto ≤ 15;
+el umbral conservador propuesto es **11/64**, con 0 falsos positivos. Ocho correctos quedan lejos
+(26–43) y se solapan con los incorrectos. Detalle en
+[la medición](medicion-BL-PORT9-2026-12-28.md). La insignia no está activada.
+
 Esta medición no se ejecuta sobre la biblioteca real sin permiso y sin decir antes qué se va a leer.
 Es una lectura de portadas y metadatos, sin escritura.
 
@@ -331,7 +336,8 @@ nuevo.
   estados de parecido (coincide, no se parece, sin datos), con la advertencia de que una portada
   variante puede no parecerse. Alternativa: mostrar solo la coincidencia positiva; es más prudente,
   pero no distingue «no se ha medido» de «no se parece». *Recomendación:* los tres estados, sin
-  descartar ni reordenar.
+  descartar ni reordenar. *Nota tras la medición:* la muestra no acredita la rama negativa con la
+  misma fiabilidad que la positiva; se revisa con el PO antes de implementar la insignia.
 - **D3. Antes de la insignia, medir.** Propuesta: la insignia automática queda supeditada a la
   medición de §6; si no acredita el umbral, se quedan las dos portadas. Alternativa: implementar la
   insignia con un umbral inicial sin medir. *Recomendación:* medir.
@@ -356,8 +362,9 @@ nuevo.
   acción puede volver a pedir la ficha a la fuente.
 - La comparación no se integra en la búsqueda automática ni en el enriquecedor; no se toma ninguna
   decisión por ella.
-- No se ha medido todavía el poder discriminante de dHash en esta biblioteca. La condición de AC-10
-  es explícita.
+- La medición de §6 se ejecutó el 2026-12-28: 31/39 correctas con 0 falsos positivos a umbral
+  11/64, pero 8 correctas lejanas. La muestra es solo de Comic Vine. Ver
+  [la medición](medicion-BL-PORT9-2026-12-28.md).
 - La fuente puede devolver una portada de baja resolución o una edición distinta de la que el
   archivista considera; el estado «no se parece» no es prueba de un vínculo incorrecto.
 
@@ -369,13 +376,16 @@ nuevo.
   por candidata (Comic Vine y Fandom); CDN de Fandom en la lista blanca de descubrimiento; el
   fragmento de comparación con las dos portadas y los mensajes de ausencia, fuente apagada,
   cortesía y error. No hay veredicto automático.
-- Pendiente: la medición de §6 y, solo si la acredita, la insignia de coincidencia. No se ha leído
-  la biblioteca real ni se ha consultado una fuente real para medir.
+- Medido: 2026-12-28 en la Pi; ver [la medición](medicion-BL-PORT9-2026-12-28.md). Umbral
+  conservador propuesto 11/64; 0 falsos positivos en 1.482 pares incorrectos. Muestra solo de
+  Comic Vine.
+- Pendiente: decisión del PO sobre la insignia (solo la positiva o también la negativa) y, si se
+  aprueba, su implementación. No hay insignia activada.
 - Pruebas dirigidas: `tests/test_portada_fuente.py`, `tests/test_alta_desde_archivo_pg.py`
-  (`TestPortadaDelArchivoYCandidatas`) y `tests/test_web_discovery.py` (CDN Fandom); más las suites
-  de BL-ALTA1, portadas y pendientes.
+  (`TestPortadaDelArchivoYCandidatas`), `tests/test_web_discovery.py` (CDN Fandom) y
+  `tests/test_medir_portadas_candidatas.py`; más las suites de BL-ALTA1, portadas y pendientes.
 
-## 11. Referencias
+## 12. Referencias
 
 - [BL-ALTA1](especificacion-BL-ALTA1.md): «Buscar edición en las fuentes», candidatas de serie,
   número acreditado y tokens con alcance de archivo.
