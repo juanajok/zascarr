@@ -1254,6 +1254,53 @@ guardado por tarjeta explícito, objetivos táctiles del índice y cierre de «c
 superficie). Queda fuera de esta ronda H-18, H-22, H-23 y H-24, y la unificación de las dos
 tarjetas de activación y credencial de Comic Vine/Metron, que pertenece a V10.
 
+#### Ampliación de la Épica U: ronda masiva con subagentes (2026-12-28)
+
+**Origen:** 11 perfiles sintéticos × 5–6 tareas (63 recorridos; teclado llegó al límite de 80
+pasos y no ejecutó las tareas 4–5) en un UX Lab aislado, con catálogo inventado y sin datos de
+la Pi. El informe completo, el método, las capturas y los descartes están en
+[auditoria-ux-masiva-2026-12-28](design/auditoria-ux-masiva-2026-12-28.md).
+**No es una prueba con personas** y no sustituye U10. La base es un árbol limpio creado desde
+`origin/main` en `246d83b5`; no incluye los cambios locales de tema y lector de la otra rama.
+La ronda anotó 71 hallazgos de sesión (4 A, 34 M, 33 B); tras agrupar los que repiten causa,
+las tarjetas nuevas son U30–U35. La falta de filtro de género (H-27) es una capacidad de producto
+que no se implementa aquí; el resto de observaciones queda en §2 del informe con su motivo.
+
+**Cómo se trabaja: SDD + TDD.** Cada tarjeta nace con su especificación en `docs/design/`, con
+el contrato y una prueba prevista por criterio. Antes de programar se aprueba la spec; después
+se acredita el rojo por el motivo esperado, se implementa lo mínimo y se refactoriza en verde.
+Las pruebas de navegador/JavaScript se ejecutan con los patrones ya existentes; no añaden
+dependencias al runtime. Las tarjetas U30–U35 se implementaron en la corrección del
+2026-12-28 y tienen pruebas en verde; queda la revisión del PO.
+
+| ID | Historia | Aceptación | P | Est |
+|---|---|---|---|---|
+| U30 | Como coleccionista, quiero que «En tu biblioteca» y el progreso de lectura digan lo que tengo de verdad, para que la Biblioteca no contradiga a la ficha | «En tu biblioteca» y el denominador de lectura usan los números disponibles con el criterio de la ficha; «Números (fuente)» sigue siendo el total de la fuente; Inicio y Biblioteca no muestran 0 de 3 y 0 de 4 para la misma serie ([especificación](design/especificacion-U30-total-en-biblioteca.md)) | P1 | S |
+| U31 | Como coleccionista, quiero que la vista previa de organizar me avise si el archivo ya está en la biblioteca, para no crear una copia idéntica sin saberlo | Si hay otra fila no desaparecida con el mismo `sha256_hash`, la previa nombra el archivo y su serie/número; no bloquea ni escribe; si ya está asignado a esa publicación no añade el aviso ([especificación](design/especificacion-U31-previa-duplicado.md)) | P1 | S |
+| U32 | Como coleccionista, quiero que el contador de selección de Deseados use los deseos que hay, para no creer que faltan filas | Con 4 deseos dice «0 de 4 seleccionados»; con más de 8 mantiene el tope de 8; «Marcar todos» y «Marcar hasta 8» se conservan; sin JS nuevo ([especificación](design/especificacion-U32-contador-deseados.md)) | P2 | S |
+| U33 | Como coleccionista, quiero que el Escaparate y Ajustes muestren las tradiciones con su nombre y sus enlaces sean útiles, para no ver enlaces vacíos ni códigos internos | El Escaparate enlaza cada tradición con su valor y su nombre, y no pinta enlaces «·» vacíos; Ajustes nombra las tradiciones de cada raíz con la etiqueta pública; mismas URLs, valores y conteos ([especificación](design/especificacion-U33-tradiciones-en-su-sitio.md)) | P2 | S |
+| U34 | Como coleccionista, quiero que Mejoras me diga si puede buscar o descargar antes de ofrecérmelo, para no pulsar una acción que fallará | La pantalla muestra el motivo de `motivo_sin_escaneo()` y, si no hay Transmission/aMule activos, un aviso de cliente; con ambos disponibles no añade avisos; no cambian acciones ni datos ([especificación](design/especificacion-U34-mejoras-estado-de-fuentes.md)) | P2 | S |
+| U35 | Como coleccionista, quiero textos en singular, sin jerga interna y sin remitir al instalador, para leer la interfaz sin ruido | Singular en la insignia de Deseados, tarjetas de carpeta, asistente y Completitud; ayuda de Deseados y lector actualizada; `_Unsorted` fuera del texto visible; el aviso de versión no pide consultar al instalador; «peticiones de estas series» ([especificación](design/especificacion-U35-textos-sin-jerga-ni-concordancia.md)) | P2 | S |
+
+**Hallazgos de la ronda sin tarjeta de implementación:**
+
+- **A de producto:** H-27 (filtro de género). Requiere decidir el alcance (géneros de la fuente,
+  filtro en Biblioteca, búsquedas guardadas); no se implementa en esta corrección.
+- **M/B que se retoman al tocar su pantalla:** foco tras navegación completa y paradas de
+  tabulación en resultados; panel de filtros con pie fijo; barra de secciones desplazable;
+  títulos con elipsis; lista de lectura sin nombre en la barra del lector; explicación de
+  calidades/semillas en Mejoras; Inicio sin frase de producto; Ajustes sin jerarquía de
+  obligatorio/opcional; entrada de Ayuda; etiqueta visible de tema; campos de seguridad;
+  títulos de Inicio; accesos de «Más» con desplazamiento.
+- **Decisiones ya tomadas que no se reabren:** Sagas fuera del menú «Más» (BL-UX12/F4);
+  «Continuar leyendo» debajo de dos pantallas (U27-C05); «Solo con sugerencia» con candidata
+  no fiable en «Otras opciones» (BL-UX10); otra raíz de biblioteca montada y reiniciada.
+- **Descartes:** H-28 («Más» a 640×400: el panel tiene scroll propio y es alcanzable); el
+  estado «Sin configurar» dispar entre deseos (el ciclo en segundo plano no había terminado);
+  la procedencia Comic Vine de 16 series con fuentes apagadas (dato del seed); «Unir con enlace
+  duro» sí mueve las copias sobrantes a la cuarentena y exige la misma montura; la vista previa
+  de apartar no se pudo comprobar por el guardián.
+
 ### Épica V — "La UI nueva llega a casa" (migración a la maqueta)
 
 **Origen:** la maqueta `zascarr_maqueta_ui.html` (propuesta de UI del 2026-10-01, derivada de la revisión de UX que originó la Épica U). Esta épica es el **plan de migración** desde la UI actual (Jinja2 + HTMX + `web.css`) hasta esa propuesta, **sin big-bang**: cada historia es una PR que deja `main` desplegable y reversible.
