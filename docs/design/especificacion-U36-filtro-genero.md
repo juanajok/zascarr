@@ -32,7 +32,7 @@ fuentes como nombres libres (con espacios, tildes y signos), no como una taxonom
 |---|---|
 | U36-C01/C02/C03 | `tests/test_filtro_genero_pg.py::test_filtra_por_genero_y_combina_con_la_busqueda`: dos series con géneros distintos; «ciencia ficcion» sin tilde devuelve solo la de ciencia ficción, el campo conserva el valor, aparece el chip «Género: ciencia ficcion» y la búsqueda «estrellas» se combina. |
 | U36-C01/C02 | `tests/test_filtro_genero_pg.py::test_un_genero_sin_tilde_encuentra_el_nombre_con_tilde`: la misma serie se encuentra escribiendo sin tildes y sin mayúsculas. |
-| U36-C03/C04 | `tests/test_web_retorno.py::test_allowlist_derivada_de_la_ruta_y_sincronizada` y `test_cada_filtro_canonico_vuelve_entero` incluyen `genero`; `test_biblioteca_barra.py::test_panel_tiene_labels_visibles_y_los_siete_filtros` exige el campo. |
+| U36-C03/C04 | `tests/test_web_retorno.py::test_allowlist_derivada_de_la_ruta_y_sincronizada` y `test_cada_filtro_canonico_vuelve_entero` incluyen `genero`; `test_biblioteca_barra.py::test_panel_tiene_labels_visibles_y_los_siete_filtros` exige el campo; `test_busquedas_guardadas.py::test_forma_guardable_conserva_el_genero` comprueba que la búsqueda guardada lo conserva. |
 | U36-C05 | El mismo test PostgreSQL ejercita el servicio real a través de la ruta; `test_series_service.py` conserva las llamadas existentes sin `genre` y el filtro es opcional. |
 
 ## Fuera de alcance
