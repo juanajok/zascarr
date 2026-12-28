@@ -1,7 +1,7 @@
 # BL-EXT1 — Un tebeo con la extensión en mayúsculas también es un tebeo
 
 **Estado:** aprobada por el PO el 2026-12-28, con D-1 (también Duplicados), D-2 (no se renombra) y D-3 (medir en la Pi antes de desplegar, con permiso aparte).
-Programada el 2026-12-28; pendiente de fusionar, medir y desplegar.
+Programada el 2026-12-28; medida en la Pi el 2026-12-29 (§8); pendiente de fusionar y desplegar.
 
 ## 1. Problema
 
@@ -58,8 +58,9 @@ Sin textos nuevos, sin cambios en la base de datos, sin ajustes y sin dependenci
 ## 4. Consecuencias que hay que aceptar
 
 1. **Entran solos.** Tras desplegar, la siguiente actualización de la biblioteca (una al día por defecto, o a
-   mano) registra los que haya sin moverlos, y cada uno se vincula o va a «Por revisar» con las reglas de
-   siempre. Los de descargas se **importan** en el primer ciclo (cada 15 minutos por defecto): se mueven a la
+   mano) registra los que haya sin moverlos, con las reglas de siempre: cada uno se vincula, queda **con serie
+   sugerida** y sin número (se ve en «Pendientes por carpeta», todavía no en «Por revisar») o va a «Por
+   revisar». Los de descargas se **importan** en el primer ciclo (cada 15 minutos por defecto): se mueven a la
    biblioteca como cualquier otro.
 2. **Duplicados puede enseñar más copias** y menos carpetas vacías: antes no miraba esos archivos.
 3. **Cambiar solo la extensión de caja** (`Zorvak 01.cbr` → `Zorvak 01.CBR`) deja de parecer una desaparición: la
@@ -105,3 +106,8 @@ hechas.
 
 Lanzar «Actualizar la biblioteca» y comprobar que no queda ningún tebeo sin ficha por su extensión (17 → 0) y que
 las demás fichas no cambian. En el repositorio, solo cifras.
+
+**Medido antes de desplegar (D-3, 2026-12-29, solo lectura y sin abrir archivos).** De los 17 de la biblioteca,
+9 irán a «Por revisar» y 8 quedarán con serie sugerida y sin número; ninguno se vincula a un número y ninguno
+tiene el mismo tamaño que un archivo ya registrado. En descargas no hay ninguno. Es una previsión hecha con el
+nombre y la carpeta, que es lo que ZascArr usa para elegir serie en un `.cbr`.
