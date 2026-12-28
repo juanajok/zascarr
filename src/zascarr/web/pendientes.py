@@ -39,6 +39,7 @@ from zascarr.services.obras_autoconclusivas import (
     ObraAutoconclusivaError,
     crear_obra_autoconclusiva,
 )
+from zascarr.services.portada_numero import puede_tener_previa, ruta_previa_de_archivo
 from zascarr.services.review import (
     MOTIVO_COLISION_EDICION,
     ClavePendiente,
@@ -55,7 +56,7 @@ from zascarr.services.revision_carpetas import (
 from zascarr.services.runtime_settings import RuntimeSettingsService
 from zascarr.services.sugerencia_carpeta import SugerenciaCarpeta, sugerencias_por_carpeta
 from zascarr.services.vinculacion_en_sitio import vinculables, vincular_en_sitio
-from zascarr.utils.cover import cached_image_response, extract_cover_thumbnail, puede_tener_portada
+from zascarr.utils.cover import cached_image_response
 from zascarr.utils.naming import parse_comic_filename
 from zascarr.web.contexto_carpetas import ORIGEN_FALTAN, RUTA_FALTAN, ContextoCarpetas
 from zascarr.web.library import _TRADICION_LABEL
@@ -168,9 +169,10 @@ def _card(f: File, por_carpeta: SugerenciaCarpeta | None = None) -> dict:
         "puede_vincular": _puede_vincular(f),
         # BL-ALTA1: la carpeta (grupo) del archivo, para «Buscar edición en las fuentes».
         "clave_carpeta": clave_de_grupo(f.file_path),
-        # U12: ausencia CONOCIDA (por la extensión, sin I/O): ni `<img>` ni petición ni bloque.
-        "con_portada": puede_tener_portada(f.file_path,
-                                           (f.metadata_ or {}).get("formato_contenido")),
+        # U12 + BL-PORT8: el predicado no hace E/S; un RAR cuenta si el lector está encendido.
+        "con_portada": puede_tener_previa(
+            f.file_path, (f.metadata_ or {}).get("formato_contenido"),
+            lector_rar=get_settings().lector_rar_enabled),
         # B15: motivo de por qué este archivo sigue en revisión (p.ej. un
         # número compartido entre ediciones rechazado en una asignación).
         "motivo": (f.metadata_ or {}).get("review_motivo"),
@@ -676,19 +678,17 @@ async def sueltos(
 
 @router.get("/{file_id}/portada")
 async def portada(file_id: UUID, request: Request, db: AsyncSession = Depends(get_db)) -> Response:
-    file = await db.get(File, file_id)
-    if not file:
-        raise HTTPException(status_code=404, detail="Archivo no encontrado")
-    path = Path(file.file_path)
-    # extract_cover_thumbnail es zipfile+Pillow, síncrono y bloqueante:
-    # se manda a un hilo aparte para no congelar el event loop (M4).
-    result = await asyncio.to_thread(extract_cover_thumbnail, path,
-                                     (file.metadata_ or {}).get("formato_contenido"))
-    if result is None:
-        raise HTTPException(status_code=404, detail="Sin miniatura disponible")
-    data, content_type = result
-    etag = f'"{path.stat().st_mtime}"'
-    return cached_image_response(request, data, content_type, etag)
+    """BL-PORT8: la miniatura cacheada por archivo, también para un RAR."""
+    path = await ruta_previa_de_archivo(db, file_id)
+    if path is None:
+        return Response(status_code=404, headers={"Cache-Control": "no-store"})
+    try:
+        # La lectura de la caché es síncrona: fuera del event loop (M4).
+        data = await asyncio.to_thread(path.read_bytes)
+        etag = f'"{path.stat().st_mtime_ns}"'
+    except OSError:
+        return Response(status_code=404, headers={"Cache-Control": "no-store"})
+    return cached_image_response(request, data, "image/jpeg", etag)
 
 
 @router.get("/{file_id}/buscar-serie", response_class=HTMLResponse)
