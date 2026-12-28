@@ -742,18 +742,18 @@ volumen en el título. Cada una necesita especificación y pruebas propias.
 Pruebas (en el worktree, con el Python del proyecto):
 
 ```bash
-PYTHONPATH=src .venv/bin/python -m pytest -q \
+PYTHONPATH=src python -m pytest -q \
   tests/test_ciclo_deseados.py tests/test_foro_consulta_por_serie.py \
   tests/test_quiero.py tests/test_seguimiento_*.py tests/test_orchestrator.py \
   tests/test_prowlarr_indexers.py
 
-PYTHONPATH=src .venv/bin/python -m pytest -q \
+PYTHONPATH=src python -m pytest -q \
   tests/test_web_wishlist.py tests/test_web_serie_seguimiento.py \
   tests/test_web_ajustes_foro_probar.py tests/test_blog_feed.py \
   tests/test_apartados.py
 
 TEST_DATABASE_URL=postgresql+asyncpg://…/zascarr_test \
-  PYTHONPATH=src .venv/bin/python -m pytest -q \
+  PYTHONPATH=src python -m pytest -q \
   tests/test_quiero_pg.py tests/test_ciclo_deseados_pg.py
 ```
 
