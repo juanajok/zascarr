@@ -8,6 +8,7 @@ import base64
 import json
 import re
 from datetime import UTC, datetime
+from pathlib import Path
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
@@ -340,6 +341,14 @@ def test_volver_a_buscar_desde_descargando(web):
     assert r.status_code == 200
     assert deseo.status == WishlistStatus.WANTED
     assert "Por buscar" in r.text and "Volver a buscar" not in r.text
+
+
+def test_el_boton_queda_debajo_del_nombre_de_cada_resultado():
+    """Sin saltar de línea, la confirmación estrechaba el nombre y en el móvil salía encima."""
+    css = (Path(__file__).parents[1] / "src/zascarr/static/web.css").read_text(encoding="utf-8")
+
+    assert re.search(r"^\.candidato-fila \{[^}]*flex-wrap: wrap;", css, re.M)
+    assert re.search(r"^\.candidato-confirmar \{[^}]*order: 3;", css, re.M)
 
 
 # ── R6: la clave de Prowlarr no sale del servidor ────────────────────────────

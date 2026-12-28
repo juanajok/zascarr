@@ -86,6 +86,8 @@ orden que hoy. Lo apartado **nunca** se envía solo.
 3. Cada título lleva su cuenta. Se enseñan **5 por grupo** como mucho; si hay más: «y N más que no se enseñan».
 4. Dentro del grupo, primero los que dicen `.cbz` o `.cbr` en el nombre; el resto, como llegan.
 5. Cada fila dice lo mismo que hoy: nombre, origen, formato, tamaño y cuántos lo comparten.
+   El botón queda debajo del nombre (al mirar la pantalla se vio que hoy estrecha el nombre y, en el móvil,
+   sale encima; se corrige aquí).
 6. Lo de un cliente apagado **no** se enseña, como hoy (blindaje legal: cada cliente se activa a propósito).
 7. En «Buscar» por tandas sale el mismo desplegable en cada deseo.
 
