@@ -629,7 +629,7 @@ class Orchestrator:
 
         # BL-QUIERO2 (R1): cada resultado tiene como mucho un motivo para apartarse y pasa el
         # que no tiene ninguno. La relevancia compara con el título local (sin número) y alias.
-        nombre = item.search_query or titulo_serie or query
+        nombre = getattr(item, "search_query", None) or titulo_serie or query
         motivos = {id(c): self._motivo_de_apartado(c, nombre, objetivo) for c in unicos}
         apartados = [(c, m) for c in unicos if (m := motivos[id(c)])]
         # Lo de un cliente apagado ni se ofrece (blindaje legal): no entra en «Otros resultados».
