@@ -730,6 +730,10 @@ button.primary,
 .candidato-titulo { font-weight: 700; flex: 1; }
 .candidato-detalle { color: var(--ink-soft); font-size: var(--text-secundario); white-space: nowrap; }
 .candidatos-vacio { color: var(--ink-soft); font-style: italic; margin: var(--space-1) 0; }
+/* BL-QUIERO2: «Otros resultados», plegado y por grupos. */
+.candidatos-apartados { margin-bottom: var(--space-2); }
+.candidatos-apartados > summary { cursor: pointer; min-height: 44px; align-content: center; font-weight: 700; }
+.candidatos-grupo { margin: var(--space-2) 0 0; font-weight: 700; }
 
 /* ── 9. CAMPOS DE FORMULARIO ─────────────────────────────────────────────── */
 /* Base para los campos que no tienen regla propia (selects de Ajustes, del alta manual y del asistente):

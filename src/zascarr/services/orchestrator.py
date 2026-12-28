@@ -67,6 +67,7 @@ from zascarr.models import (
 )
 from zascarr.services import tareas
 from zascarr.services.amule import AMuleClient
+from zascarr.services.apartados import ENCAJAN, NO_ES_EL_NUMERO, MotivoApartado
 from zascarr.services.auth import sign_token, verify_token
 from zascarr.services.blog_feed import buscar_en_feed, estado_feed, resultados_de_busqueda
 from zascarr.services.legal import is_acknowledged
@@ -170,6 +171,9 @@ TEXTO_ANTERIOR_NUMERO_DISTINTO = (
 )
 #: BL-CICLO1: hay opciones que enseñar en «Buscar ahora», pero ninguna se envía sola.
 MOTIVO_ELIGE_TU = "Hay opciones, pero ninguna coincide sin duda con lo que pediste"
+#: BL-QUIERO2: lo pedido está en las fuentes, pero apartado por cómo se descargaría.
+MOTIVO_ENCAJA_APARTADO = (
+    "Hay resultados que encajan, pero nadie los comparte o pesan más de 500 MB")
 #: BL-CICLO1: las fuentes respondieron, pero con otras series (o con esta bajo otro nombre).
 MOTIVO_OTRO_NOMBRE = "Se encontraron resultados, pero con otro nombre de serie"
 MOTIVO_CLIENTE_INACCESIBLE = (
@@ -344,6 +348,8 @@ class Orchestrator:
         # decir, un ciclo) y los candidatos salidos de ahí, que no se envían solos.
         self._foro_por_serie: dict[str, list[SearchResult]] = {}
         self._hallados_por_serie: set[tuple[str, str]] = set()
+        #: BL-QUIERO2: lo apartado en la última búsqueda de cada deseo, con su motivo.
+        self.apartados: dict[object, list[tuple[SearchResult, MotivoApartado]]] = {}
 
     async def process_wishlist(self, limit: int = 10) -> int:
         # Blindaje legal: nada de esto se ejecuta hasta que se acepte el
@@ -621,6 +627,17 @@ class Orchestrator:
         forum_flood, forum_espera = consulta.foro_flood, consulta.foro_espera
         motivo_prowlarr, motivo_blog = consulta.motivo_prowlarr, consulta.motivo_blog
 
+        # BL-QUIERO2 (R1): cada resultado tiene como mucho un motivo para apartarse y pasa el
+        # que no tiene ninguno. La relevancia compara con el título local (sin número) y alias.
+        nombre = item.search_query or titulo_serie or query
+        motivos = {id(c): self._motivo_de_apartado(c, nombre, objetivo) for c in unicos}
+        apartados = [(c, m) for c in unicos if (m := motivos[id(c)])]
+        # Lo de un cliente apagado ni se ofrece (blindaje legal): no entra en «Otros resultados».
+        self.apartados[item.id] = [
+            (c, m) for c, m in apartados
+            if self._backend_enabled(_detect_backend(c.download_url), settings)
+        ]
+
         candidates = self._ranked_candidates(unicos, query) if unicos else []
 
         if not candidates and forum_flood:
@@ -635,22 +652,7 @@ class Orchestrator:
             await self.db.flush()
             return None
 
-        # La relevancia se resuelve con el título local (sin el número) y los alias;
-        # titulo_serie/alias_serie se cargaron antes de consultar las fuentes.
-        antes = len(candidates)
-        candidates = self._relevantes(
-            candidates, item.search_query or titulo_serie or query, alias_serie)
-        descartados_por_nombre = antes - len(candidates)
-
-        descartados_por_numero = 0
-        if objetivo.numero is not None:
-            antes = len(candidates)
-            candidates = [
-                c
-                for c in candidates
-                if self._candidato_es_del_numero(c, objetivo.numero, titulo_serie, alias_serie)
-            ]
-            descartados_por_numero = antes - len(candidates)
+        candidates = [c for c in candidates if motivos[id(c)] is None]
 
         # Blindaje legal: opt-in por backend (deshabilitados por defecto,
         # igual que forum_enabled ya lo estaba) — un candidato de un
@@ -681,11 +683,14 @@ class Orchestrator:
             # coleccionista es distinta en cada caso.
             if candidatos_crudos:
                 item.last_error = MOTIVO_CANDIDATO_RECHAZADO
-            elif descartados_por_numero:
+            elif any(m in ENCAJAN for _, m in self.apartados[item.id]):
+                item.last_error = MOTIVO_ENCAJA_APARTADO
+            elif any(m in NO_ES_EL_NUMERO for _, m in apartados):
                 item.last_error = MOTIVO_NUMERO_DISTINTO
             else:
+                sin_nombre = any(m is MotivoApartado.SIN_EL_NOMBRE for _, m in apartados)
                 item.last_error = motivo_prowlarr or motivo_blog or (
-                    MOTIVO_OTRO_NOMBRE if descartados_por_nombre else MOTIVO_SIN_RESULTADOS)
+                    MOTIVO_OTRO_NOMBRE if sin_nombre else MOTIVO_SIN_RESULTADOS)
             await self.db.flush()
             return []
 
@@ -1213,20 +1218,48 @@ class Orchestrator:
         norm = normalize_series_name(query)
         torrents, ed2k = [], []
         for r in results:
-            if r.size_bytes > MAX_SIZE_BYTES:
+            if self._motivo_de_descarga(r):
                 continue
-            backend = _detect_backend(r.download_url)
             score = self._score(r, norm)
-            if backend == DownloadBackend.TRANSMISSION:
-                # Un feed RSS no publica seeders; sus magnet/.torrent son directos
-                # y no se descartan por no traer ese dato.
-                if r.seeders >= 1 or r.indexer.startswith("blog:"):
-                    torrents.append((score, r))
+            if _detect_backend(r.download_url) == DownloadBackend.TRANSMISSION:
+                torrents.append((score, r))
             else:
                 ed2k.append((score, r))
         torrents.sort(key=lambda x: x[0], reverse=True)
         ed2k.sort(key=lambda x: x[0], reverse=True)
         return [r for _, r in torrents] + [r for _, r in ed2k]
+
+    @staticmethod
+    def _motivo_de_descarga(r: SearchResult) -> MotivoApartado | None:
+        """Lo que impide descargarlo aunque encaje: el tamaño o que nadie lo comparta."""
+        if r.size_bytes > MAX_SIZE_BYTES:
+            return MotivoApartado.PESA_DEMASIADO
+        # Un feed RSS no publica seeders; sus magnet/.torrent son directos y no se descartan.
+        if (_detect_backend(r.download_url) == DownloadBackend.TRANSMISSION
+                and r.seeders < 1 and not r.indexer.startswith("blog:")):
+            return MotivoApartado.NADIE_LO_COMPARTE
+        return None
+
+    @classmethod
+    def _motivo_de_apartado(cls, candidato: SearchResult, nombre: str,
+                            objetivo: ObjetivoDeDeseo) -> MotivoApartado | None:
+        """BL-QUIERO2 (R1): el primer filtro que lo aparta (nombre, serie y número, tamaño,
+        nadie lo comparte), o `None` si pasa todos."""
+        alias = set(objetivo.alias)
+        if not cls._relevantes([candidato], nombre, alias):
+            return MotivoApartado.SIN_EL_NOMBRE
+        if objetivo.numero is not None and not cls._candidato_es_del_numero(
+                candidato, objetivo.numero, objetivo.titulo, alias):
+            leido = parse_comic_filename(candidato.title)
+            if leido.edition_kind is not None:
+                return MotivoApartado.TOMO
+            texto = (leido.issue_number or "").strip()
+            if not texto:
+                return MotivoApartado.SIN_NUMERO
+            if not texto.isdigit() or int(texto) != objetivo.numero:
+                return MotivoApartado.OTRO_NUMERO
+            return MotivoApartado.OTRA_SERIE
+        return cls._motivo_de_descarga(candidato)
 
     @classmethod
     def _relevantes(cls, candidates: list[SearchResult], norm: str,
@@ -1568,12 +1601,24 @@ def _extract_ed2k_hash(url: str) -> str | None:
 # ese token, nunca los datos sueltos: cualquier cambio en cualquier campo,
 # o usarlo para otro item, o usarlo pasada su caducidad, invalida la firma.
 
+#: BL-QUIERO2 (R6): lo que ocupa el sitio de la clave de Prowlarr dentro del token.
+_MARCA_CLAVE_PROWLARR = "__clave_de_prowlarr__"
+
+
 def crear_token_candidato(item_id, candidate: SearchResult, secret: str) -> str:
+    # El enlace de Prowlarr lleva su clave y el token va firmado, no cifrado: acabaría legible en
+    # el HTML. Se quita aquí y `verificar_token_candidato` la repone solo si se quitó.
+    clave = get_settings().prowlarr_api_key
+    url = candidate.download_url
+    sin_clave = bool(clave) and clave in url
+    if sin_clave:
+        url = url.replace(clave, _MARCA_CLAVE_PROWLARR)
     payload = {
         "item_id": str(item_id),
         "title": candidate.title,
         "indexer": candidate.indexer,
-        "download_url": candidate.download_url,
+        "download_url": url,
+        "sin_clave": sin_clave,
         "size_bytes": candidate.size_bytes,
         "seeders": candidate.seeders,
         "category": candidate.category,
@@ -1601,10 +1646,13 @@ def verificar_token_candidato(token: str, item_id, secret: str) -> SearchResult 
     if payload.get("exp", 0) < time.time():
         return None
     try:
+        url = payload["download_url"]
+        if payload.get("sin_clave"):
+            url = url.replace(_MARCA_CLAVE_PROWLARR, get_settings().prowlarr_api_key)
         return SearchResult(
             title=payload["title"],
             indexer=payload["indexer"],
-            download_url=payload["download_url"],
+            download_url=url,
             size_bytes=payload["size_bytes"],
             seeders=payload["seeders"],
             category=payload["category"],
