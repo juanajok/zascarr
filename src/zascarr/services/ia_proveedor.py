@@ -229,7 +229,8 @@ _IDENTIDAD_PROVEEDOR = ("ia_base_url", "ia_base_url_clase", "ia_api_key", "ia_mo
 
 async def llamar(cuerpo: bytes, *, settings: Any, resolutor: Resolutor | None = None,
                  crear_cliente: CreadorDeCliente | None = None,
-                 funcion: str = "investigar_pendiente", vigentes: Any = None) -> RespuestaModelo:
+                 funcion: str = "investigar_pendiente", vigentes: Any = None,
+                 permitido: Callable[[], bool] | None = None) -> RespuestaModelo:
     """Una llamada al proveedor configurado en Ajustes. Todo fallo es `ErrorProveedor`.
 
     `cuerpo` son los bytes de `ia_mensaje.Mensaje.cuerpo` y se envían tal cual (K1). Con
@@ -255,6 +256,9 @@ async def llamar(cuerpo: bytes, *, settings: Any, resolutor: Resolutor | None = 
                 clase_guardada = getattr(settings, "ia_base_url_clase", "") or ""
                 clave = getattr(settings, "ia_api_key", "") or ""
                 if not configurada:
+                    raise ErrorProveedor("no_configurada")
+                # El permiso propio de una función se mira ya con el turno cogido.
+                if permitido is not None and not permitido():
                     raise ErrorProveedor("no_configurada")
                 if vigentes is not None:
                     if not ia_configurada(vigentes):

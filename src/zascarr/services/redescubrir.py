@@ -287,7 +287,8 @@ async def proponer(db: AsyncSession, *, settings: Any, libro: Any, vigentes: Any
         try:
             respuesta = await ia_coste.llamar_con_reserva(
                 cuerpo, settings=settings, libro=libro, llamar=llamar, vigentes=vigentes,
-                funcion="redescubrir")
+                funcion="redescubrir",
+                permitido=lambda: permiso_vigente(vigentes or settings))
         except ia_coste.PresupuestoAgotadoError:
             return Resultado(error=SIN_PRESUPUESTO)
         except (ia_coste.CosteNoCalculableError, ia_coste.GastoNoApuntadoError):

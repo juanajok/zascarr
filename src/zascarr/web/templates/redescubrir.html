@@ -6,7 +6,7 @@
 <p class="subtitle">Te propongo qué leer o releer entre los tebeos que ya tienes.</p>
 {% if error %}{{ ui.aviso("amber", error) }}{% endif %}
 {% if not permiso %}
-<p>Se enviarán a <strong>{{ proveedor }}</strong> títulos de series de tu biblioteca, su editorial, año y cuántos números tienes, cuáles has leído y hace cuánto, y cuáles son favoritas.</p>
+<p>Se enviarán a <strong>{{ proveedor }}</strong> títulos de series de tu biblioteca, su editorial, año, tradición y cuántos números tienes, cuáles has leído y hace cuánto, y cuáles son favoritas.</p>
 <p class="muted">No se envían archivos, nombres de archivo, carpetas ni portadas.</p>
 <form method="post" action="/ui/redescubrir/activar">
   <input type="hidden" name="marca" value="{{ marca }}">
@@ -37,7 +37,7 @@
 {% endif %}
 <details>
   <summary>¿Qué se envía y a quién?</summary>
-  <p>Al pulsar el botón, a {{ proveedor }}: títulos de series, editorial, año, cuántos números tienes, lectura y favoritas. Nada de archivos, carpetas ni portadas.</p>
+  <p>Al pulsar el botón, a {{ proveedor }}: títulos de series, editorial, año, tradición, cuántos números tienes, lectura y favoritas. Nada de archivos, carpetas ni portadas.</p>
   <form method="post" action="/ui/redescubrir/desactivar">
     <button type="submit">Desactivar las propuestas</button>
   </form>

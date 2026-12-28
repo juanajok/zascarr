@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 
 from zascarr.database import get_db
 from zascarr.main import app
-from zascarr.services import ia_ajustes, ia_coste, redescubrir
+from zascarr.services import ia_ajustes, ia_coste, ia_proveedor, redescubrir
 from zascarr.services.ia_proveedor import ErrorProveedor, RespuestaModelo
 from zascarr.services.reautenticacion import Reauth, ResultadoReauth
 
@@ -286,6 +286,18 @@ async def test_sin_candidatos_no_hay_llamada(datos):
 async def test_fallos_con_texto_llano(datos, llamar, libro, texto):
     r = await _proponer(_permitido(), llamar, libro)
     assert texto in r.error and not r.propuestas
+
+
+@pytest.mark.asyncio
+async def test_permiso_retirado_en_la_cola_no_envia():
+    """El permiso se mira otra vez tras esperar turno (dictamen de SecOps)."""
+    def nunca():
+        raise AssertionError("no debía llegar a abrir un cliente")
+
+    with pytest.raises(ErrorProveedor) as e:
+        await ia_proveedor.llamar(b"{}", settings=_permitido(), crear_cliente=nunca,
+                                  permitido=lambda: False)
+    assert e.value.codigo == "no_configurada"
 
 
 # ── Pantalla ─────────────────────────────────────────────────────────────────
