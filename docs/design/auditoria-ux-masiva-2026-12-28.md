@@ -49,7 +49,7 @@ tareas 4–5. Los demás perfiles completaron su recorrido.
 
 La ronda anotó **71 hallazgos de sesión**: 4 de nivel **A**, 34 **M** y 33 **B**. Varios
 perfiles repiten la misma causa; el informe los agrupa por problema. Las tarjetas nuevas son
-**U30–U36**; el resto queda como observación o descarte con su motivo.
+**U30–U37**; el resto queda como observación o descarte con su motivo.
 
 ### Altos
 
@@ -109,9 +109,6 @@ perfiles repiten la misma causa; el informe los agrupa por problema. Las tarjeta
   limitaciones de la sintaxis de etiquetas. Los botones «Añadir»/«Sin» de la nube y el nombre
   de una búsqueda guardada que no queda visible como filtro activo son mejoras menores. Se
   retoman si se toca el panel o se acuerda un cambio de contrato.
-- **Lectura (M):** el lector conserva la lista en la URL y propone el siguiente al final
-  (BL-LEC9), pero no anuncia la lista en la barra superior. La ayuda ya menciona los lados
-  (U35); la lista visible arriba es una mejora de producto.
 - **Teclado (M):** tras una navegación completa el foco vuelve al principio; el resultado de
   búsqueda queda detrás de 18 paradas. Es una mejora de gestión de foco que exige tocar la
   arquitectura de navegación y la lista cerrada de scripts (ADR 0033), no un arreglo de texto.
@@ -188,13 +185,13 @@ perfiles repiten la misma causa; el informe los agrupa por problema. Las tarjeta
 - Duplicados distingue «mirar» de «apartar», no preselecciona copias y explica la cuarentena;
   el enlace duro tiene vista previa y comprobaciones de montura.
 - El lector conserva nombres accesibles, la pista táctil y la navegación por teclado; la
-  lista de lectura viaja en la URL y Siguiente en la lista funciona al final.
+  lista de lectura viaja en la URL, U37 la muestra en la barra y Siguiente en la lista funciona al final.
 - Las pantallas de solo lectura lo dicen, y las garantías de no mover ni reemplazar van junto
   a las acciones.
 
 ## 5. Backlog y SDD/TDD
 
-Las tarjetas **U30–U36** están en la
+Las tarjetas **U30–U37** están en la
 [Épica U](../BACKLOG.md#ampliación-de-la-épica-u-ronda-masiva-con-subagentes-2026-12-28) y cada
 una enlaza a su especificación:
 
@@ -205,6 +202,7 @@ una enlaza a su especificación:
 - [U34 — Mejoras avisa de fuentes y clientes](especificacion-U34-mejoras-estado-de-fuentes.md)
 - [U35 — textos sin jerga, en singular y sin remitir al instalador](especificacion-U35-textos-sin-jerga-ni-concordancia.md)
 - [U36 — la Biblioteca filtra por género](especificacion-U36-filtro-genero.md)
+- [U37 — la barra del lector muestra la lista](especificacion-U37-lista-en-lector.md)
 
 Cada especificación tiene un contrato con criterios C01… y una prueba prevista por criterio.
 El orden de trabajo es el de CLAUDE.md §9: **spec → test rojo por el motivo esperado →
@@ -229,11 +227,11 @@ con su motivo; no se crean filas duplicadas en el backlog.
 
 ## 7. Correcciones y verificación (2026-12-28)
 
-Se implementaron U30–U36 con sus specs, sus pruebas rojas y la implementación mínima. La
+Se implementaron U30–U37 con sus specs, sus pruebas rojas y la implementación mínima. La
 verificación se ejecutó sobre el árbol de la rama:
 
-- **Suite unitaria (sin `TEST_DATABASE_URL`, como usuario no root):** 14.076 passed, 2 failed,
-  3.141 skipped, 11 xfailed y 382 subtests en 9:41. Los dos fallos son los mismos ajenos que
+- **Suite unitaria (sin `TEST_DATABASE_URL`, como usuario no root):** 14.091 passed, 2 failed,
+  3.141 skipped, 11 xfailed y 382 subtests en 10:28. Los dos fallos son los mismos ajenos que
   ya documentó la ronda anterior: `test_ensayo_f1bis_arnes` (el hijo que ignora TERM no
   arranca) y `test_lector_rar` (motivo ilegible en vez de demasiado grande). No tocan ficheros
   de esta ronda.
