@@ -26,5 +26,6 @@ OCR, PDF/EPUB, matcher, enriquecedor y la decisión automática.
 ## Referencia
 
 El contrato detallado, los criterios, las pruebas y las decisiones para el PO están en
-`docs/design/especificacion-BL-PORT9-comparar-portadas-candidatas.md`. Propuesta pendiente de
-aprobación; sin código.
+`docs/design/especificacion-BL-PORT9-comparar-portadas-candidatas.md`. Aprobada por el PO el
+2026-12-28; la comparación visual está implementada y la insignia automática queda pendiente de la
+medición previa.

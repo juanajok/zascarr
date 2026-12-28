@@ -1,6 +1,8 @@
-# Especificación — BL-PORT9: comparar la portada del número con las candidatas de las fuentes (propuesta)
+# Especificación — BL-PORT9: comparar la portada del número con las candidatas de las fuentes
 
-**Estado:** v0.1 (2026-12-28), propuesta pendiente de aprobación del PO. **Sin código.**
+**Estado:** v1.0 (2026-12-28), aprobada por el PO. Implementada la comparación visual (portada local y
+portada del número por candidata); la insignia automática y la medición de §6 siguen pendientes y no
+se activan sin esa medición.
 **Base contrastada:** `origin/main` = `5c9c4c49` (2026-12-28, incluye BL-PORT8).
 **Semilla:** conversación del PO del 2026-12-28; [BL-ALTA1](especificacion-BL-ALTA1.md);
 [BL-PORT8](especificacion-BL-PORT8-miniatura-por-revisar.md).
@@ -154,7 +156,7 @@ una carpeta entera.
 
 ```
 POST /ui/pendientes/carpetas/asistente/comparar-portada
-  clave, archivo, candidata (token firmado de la candidata)
+  clave, archivo, candidata_comparar (token firmado de la candidata)
 → 200 text/html (fragmento de la tarjeta, `Cache-Control: no-store`)
 ```
 
@@ -217,7 +219,8 @@ fuente, se enseña su portada con `ui.portada` y el texto alternativo `Portada d
   una zona propia, sin anidar formularios. Es secundaria; la acción principal de la candidata
   (añadir/usar) no cambia.
 - La comparación se hace **a petición**. Nada se consulta al pintar la lista y no hay una acción
-  global que lance todas las comparaciones.
+  global que lance todas las comparaciones. El resultado muestra juntas la portada local y la del
+  número de la fuente; no afirma parecido.
 - La persona sigue viendo todas las candidatas en el orden fijo de siempre; ninguna se marca como
   mejor, se preselecciona ni se oculta. La insignia de parecido, si existe, es una pista más.
 - Si la medición no acredita la insignia, el resultado se limita a enviar y enseñar la portada del
@@ -319,7 +322,7 @@ nuevo.
 
 ---
 
-## 9. Decisiones para el PO
+## 9. Decisiones del PO (aprobadas el 2026-12-28 con las recomendaciones)
 
 - **D1. A petición por candidata, no en bloque.** Propuesta: una acción por candidata, solo cuando
   la persona la pulsa. Alternativa: comparar todas al pintar la búsqueda; sumaría una consulta por
@@ -359,6 +362,18 @@ nuevo.
   archivista considera; el estado «no se parece» no es prueba de un vínculo incorrecto.
 
 ---
+
+## 11. Estado de implementación (2026-12-28)
+
+- Implementado: portada local en los resultados de un archivo; consulta de la portada del número
+  por candidata (Comic Vine y Fandom); CDN de Fandom en la lista blanca de descubrimiento; el
+  fragmento de comparación con las dos portadas y los mensajes de ausencia, fuente apagada,
+  cortesía y error. No hay veredicto automático.
+- Pendiente: la medición de §6 y, solo si la acredita, la insignia de coincidencia. No se ha leído
+  la biblioteca real ni se ha consultado una fuente real para medir.
+- Pruebas dirigidas: `tests/test_portada_fuente.py`, `tests/test_alta_desde_archivo_pg.py`
+  (`TestPortadaDelArchivoYCandidatas`) y `tests/test_web_discovery.py` (CDN Fandom); más las suites
+  de BL-ALTA1, portadas y pendientes.
 
 ## 11. Referencias
 
