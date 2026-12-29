@@ -1,6 +1,6 @@
 # U36 — La Biblioteca filtra por género
 
-Estado: contrato redactado tras la ronda masiva del 2026-12-28; pendiente de revisión del PO.
+Estado: aprobada por el PO al fusionar la PR #1663 (squash `bd922268`); desplegada en la Pi el 2026-12-29 (`bd92226`).
 
 ## Problema
 

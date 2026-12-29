@@ -253,3 +253,34 @@ Las pruebas de navegador sintético completas no se repitieron después de la co
 comprobación de las pantallas se hizo con las pruebas de servicio/plantilla y con PostgreSQL
 real, que ejercitan los mismos contratos. Las observaciones de maquetación/teclado y otras
 capacidades de producto quedan fuera de la implementación, con su motivo.
+
+## 8. Despliegue y validación real (2026-12-29)
+
+La PR #1663 se fusionó con squash en `bd922268`; el CI de `main` en ese commit quedó en verde.
+Se desplegó en la Pi con `update.sh --rama main` (versión desplegada `bd92226`). El script hizo y verificó el backup
+`update_20261229_171546.sql.gz`, aplicó la migración `0056`, reconstruyó la imagen y comprobó
+`/api/health` (200, `build_sha` `bd922268…`; base, Transmission, aMule, copia y restauración en
+«ok»). La restauración de la copia verificó 50 tablas, 6.219 archivos, 293 series y 4.713
+números.
+
+La validación de solo lectura se hizo por SSH, con consultas a PostgreSQL y con los servicios
+del contenedor:
+
+- **U30:** 285 series con números; 2 tienen filas de número sin archivo disponible.
+  `Absolute Wonder Woman` devuelve `lectura_total=16` (19 filas, 16 disponibles) y
+  `Green Lantern` 30 (33 filas, 30 disponibles), coherente con el criterio de la ficha.
+- **U36:** la tabla `genres` tiene 17 nombres y solo 5 están enlazados a series. El filtro
+  devuelve `AKIRA` con «Sci-Fi» y con «sci_fi», pero **0 series con «Ciencia ficción»**: usa
+  `Genre.name` y las series están enlazadas a nombres de la fuente; no usa `Genre.name_es`.
+  Queda como hallazgo de validación real para decidir si se normaliza o se traduce el género.
+- **U37:** no hay listas de lectura en la base real; no se pudo validar el enlace con una lista
+  real. La plantilla desplegada contiene el enlace «Lista «Nombre»».
+- **U38/U39:** hay una propuesta pendiente con `file_id` nulo; `listar_mejoras` resuelve como
+  archivo actual `SUPERMAN #693.cbr`. Se verifica el caso que motivó U39.
+- **U40–U42:** los estáticos servidos contienen `#main:focus` y `porTeclado`; la plantilla
+  instalada muestra la etiqueta «Tema» y el enlace de lista del lector.
+  `biblioteca-filtros.js` tiene 150 líneas.
+- **Límite de la validación:** no se hizo un recorrido visual autenticado: la UI pide
+  contraseña y no se dispone de ella en este entorno. Las pantallas se validaron con pruebas
+  de servicio/plantilla y con los estáticos servidos; las sesiones de navegador sintético no se
+  repitieron.

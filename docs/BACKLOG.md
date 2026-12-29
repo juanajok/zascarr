@@ -1279,7 +1279,9 @@ el contrato y una prueba prevista por criterio. Antes de programar se aprueba la
 se acredita el rojo por el motivo esperado, se implementa lo mínimo y se refactoriza en verde.
 Las pruebas de navegador/JavaScript se ejecutan con los patrones ya existentes; no añaden
 dependencias al runtime. Las tarjetas U30–U42 se implementaron en la corrección del
-2026-12-28 y tienen pruebas en verde; queda la revisión del PO.
+2026-12-28; se fusionaron en la PR #1663 (squash `bd922268`) y se desplegaron en la Pi el
+2026-12-29 (`bd92226`), con backup previo `update_20261229_171546.sql.gz`. La validación real
+está en el [informe](design/auditoria-ux-masiva-2026-12-28.md#8-despliegue-y-validación-real-2026-12-29).
 
 | ID | Historia | Aceptación | P | Est |
 |---|---|---|---|---|
@@ -1296,6 +1298,19 @@ dependencias al runtime. Las tarjetas U30–U42 se implementaron en la correcci�
 | U40 | Como coleccionista que usa teclado, quiero ver dónde queda el foco al usar «Saltar al contenido», para no aterrizar a ciegas | `#main:focus` pinta un anillo sólido de 3 px con el color de foco; no cambia el enlace ni el HTML; el anillo global sigue igual ([especificación](design/especificacion-U40-foco-salto-visible.md)) | P2 | XS |
 | U41 | Como coleccionista que usa teclado, quiero llegar a los resultados de una búsqueda sin tabular por media pantalla | Si se envía la búsqueda con Intro desde el campo, el foco pasa a la rejilla; con el botón o al cambiar filtros no se mueve; fallo/cancelación no deja la marca; sin script nuevo y con `biblioteca-filtros.js` en 150 líneas ([especificación](design/especificacion-U41-foco-resultados-teclado.md)) | P2 | S |
 | U42 | Como coleccionista, quiero saber que el desplegable de la barra lateral es el tema, antes de abrirlo | El selector muestra visible «Tema» y conserva su `label for`; sigue oculto sin JavaScript y no cambian opciones ni disposición ([especificación](design/especificacion-U42-etiqueta-tema-visible.md)) | P2 | XS |
+
+**Hallazgos de la validación real (2026-12-29):**
+
+- **U36 en datos reales:** el filtro de género funciona con los nombres de la fuente
+  («Sci-Fi», «sci_fi» → `AKIRA`), pero no con «Ciencia ficción»: las series están enlazadas a
+  `Genre.name` y la UI no usa `Genre.name_es`. La base real tiene 17 nombres de género y solo
+  5 enlazados; no hay «Misterio». Queda como observación para decidir si se normalizan los
+  géneros de las fuentes o se traduce el nombre en la ficha y el filtro.
+- **U37 sin datos reales:** no hay listas de lectura en la base; el enlace de la barra se
+  verificó en la plantilla, no con una lista real.
+- **U30/U39:** el caso real de `Absolute Wonder Woman` (16 de 19 filas disponibles) y
+  `Green Lantern` (30 de 33) coincide con `lectura_total`; la propuesta pendiente de
+  `SUPERMAN #693` resuelve su archivo actual con `file_id` nulo.
 
 **Hallazgos de la ronda sin tarjeta de implementación:**
 
