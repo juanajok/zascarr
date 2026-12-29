@@ -1,7 +1,7 @@
 # BL-EXT1 — Un tebeo con la extensión en mayúsculas también es un tebeo
 
 **Estado:** aprobada por el PO el 2026-12-28, con D-1 (también Duplicados), D-2 (no se renombra) y D-3 (medir en la Pi antes de desplegar, con permiso aparte).
-Programada el 2026-12-28; medida en la Pi el 2026-12-29 (§8); pendiente de fusionar y desplegar.
+**Hecha el 2026-12-29:** PR #1660 (`189dcb0a`), medida antes en la Pi, desplegada y comprobada después (§8).
 
 ## 1. Problema
 
@@ -111,3 +111,8 @@ las demás fichas no cambian. En el repositorio, solo cifras.
 9 irán a «Por revisar» y 8 quedarán con serie sugerida y sin número; ninguno se vincula a un número y ninguno
 tiene el mismo tamaño que un archivo ya registrado. En descargas no hay ninguno. Es una previsión hecha con el
 nombre y la carpeta, que es lo que ZascArr usa para elegir serie en un `.cbr`.
+
+**Comprobado tras desplegar (2026-12-29, solo lectura).** «Actualizar la biblioteca» revisó 6.216 tebeos y creó
+17 fichas, las de los 17 previstos: 8 con serie sugerida y sin número y 9 en «Por revisar», cada uno donde decía
+la medición. No queda ningún tebeo de la biblioteca sin ficha. Ninguna otra ficha se volvió a leer, se movió ni
+se marcó como desaparecida, no se crearon series ni números y no hubo errores.
