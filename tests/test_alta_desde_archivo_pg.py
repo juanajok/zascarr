@@ -544,6 +544,59 @@ class TestPortadaDelArchivoYCandidatas:
         assert f'src="/ui/pendientes/{id_}/portada"' in r.text
         assert "/ui/descubrir/portada?" in r.text
 
+    async def test_comparar_portada_sobrevive_al_rollback_de_la_previa(
+            self, entorno, fuentes_con_portada, tmp_path, monkeypatch):
+        ids = await sembrar(entorno.banco, "Flash 01 (1987).cbz")
+        id_ = ids["Flash 01 (1987).cbz"]
+        entorno.fuentes.resultados = [res(MetadataSource.COMIC_VINE, "4050", "Flash", 1987)]
+        token = tokens_de((await buscar(id_)).text)[0]
+        local = tmp_path / "local.jpg"
+        local.write_bytes(b"no se lee en esta prueba")
+
+        async def _local(db, *_a, **_k):
+            await db.rollback()
+            return local
+
+        async def _fuente(*_a, **_k):
+            return ResultadoPortadaNumero(
+                EstadoPortadaNumero.OK, "https://comicvine.gamespot.com/a.jpg")
+
+        async def _comparar(*_a, **_k):
+            return True
+
+        monkeypatch.setattr(asistente_carpetas, "ruta_previa_de_archivo", _local)
+        monkeypatch.setattr(asistente_carpetas, "portada_de_numero_en_fuente", _fuente)
+        monkeypatch.setattr(asistente_carpetas, "comparar_portada_con_numero", _comparar)
+        async with cliente() as c:
+            r = await c.post(f"{RUTA}/comparar-portada", data={
+                "clave": CARPETA, "archivo": id_, "candidata_comparar": token})
+
+        assert r.status_code == 200
+        assert "La portada coincide con la del nº 1." in visible(r.text)
+
+    async def test_sin_portada_local_tras_rollback_muestra_el_aviso(
+            self, entorno, fuentes_con_portada, monkeypatch):
+        ids = await sembrar(entorno.banco, "Flash 01 (1987).cbz")
+        id_ = ids["Flash 01 (1987).cbz"]
+        entorno.fuentes.resultados = [res(MetadataSource.COMIC_VINE, "4050", "Flash", 1987)]
+        token = tokens_de((await buscar(id_)).text)[0]
+
+        async def _local(db, *_a, **_k):
+            await db.rollback()
+            return None
+
+        async def _fuente(*_a, **_k):
+            raise AssertionError("sin portada local no se consulta la fuente")
+
+        monkeypatch.setattr(asistente_carpetas, "ruta_previa_de_archivo", _local)
+        monkeypatch.setattr(asistente_carpetas, "portada_de_numero_en_fuente", _fuente)
+        async with cliente() as c:
+            r = await c.post(f"{RUTA}/comparar-portada", data={
+                "clave": CARPETA, "archivo": id_, "candidata_comparar": token})
+
+        assert r.status_code == 200
+        assert "Este archivo no tiene una portada que comparar." in visible(r.text)
+
     async def test_sin_portada_local_no_consulta_la_fuente(
             self, entorno, fuentes_con_portada, monkeypatch):
         ids = await sembrar(entorno.banco, "Flash 01 (1987).cbz")
