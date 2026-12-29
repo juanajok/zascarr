@@ -1,4 +1,4 @@
-"""U36: la Biblioteca filtra por el género que ya muestra la ficha."""
+"""U36/U43: la Biblioteca filtra por el género que ya muestra la ficha."""
 from __future__ import annotations
 
 import os
@@ -96,7 +96,7 @@ async def test_ciencia_ficcion_y_terror_por_sus_alias(entorno):
     from zascarr.models import Genre
 
     async with entorno.banco.fabrica() as s:
-        serie = await _serie_con_genero(s, "AKIRA", "Sci-Fi", "1")
+        await _serie_con_genero(s, "AKIRA", "Sci-Fi", "1")
         await _serie_con_genero(s, "Noche de terror", "horror", "2")
         await s.commit()
         generos_antes = (await s.execute(select(func.count()).select_from(Genre))).scalar_one()
@@ -106,14 +106,27 @@ async def test_ciencia_ficcion_y_terror_por_sus_alias(entorno):
         fuente = await c.get("/ui/biblioteca?genero=sci_fi")
         terror = await c.get("/ui/biblioteca?genero=terror")
         misterio = await c.get("/ui/biblioteca?genero=misterio")
-        ficha = await c.get(f"/ui/series/{serie.id}")
 
     assert "AKIRA" in ciencia.text and "Noche de terror" not in ciencia.text
     assert "AKIRA" in fuente.text
     assert "Noche de terror" in terror.text and "AKIRA" not in terror.text
     assert "AKIRA" not in misterio.text and "Noche de terror" not in misterio.text
-    assert "Ciencia ficción" in ficha.text and "Sci-Fi" not in ficha.text
 
     async with entorno.banco.fabrica() as s:
         generos_despues = (await s.execute(select(func.count()).select_from(Genre))).scalar_one()
     assert generos_despues == generos_antes
+
+
+@pytest.mark.asyncio
+async def test_ficha_muestra_la_etiqueta_espaniola(entorno):
+    """U43: la ficha también usa el mapa compartido, no el nombre crudo de la fuente."""
+    async with entorno.banco.fabrica() as s:
+        serie = await _serie_con_genero(s, "AKIRA", "Sci-Fi", "1")
+        await s.commit()
+
+    async with cliente() as c:
+        ficha = await c.get(f"/ui/series/{serie.id}")
+
+    assert ficha.status_code == 200
+    assert "Ciencia ficción" in ficha.text
+    assert "Sci-Fi" not in ficha.text
