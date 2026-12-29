@@ -20,12 +20,14 @@ y a veces no. Las dos cosas se separan:
 ## 1. Decisiones
 
 - **D1 — Idioma por deseo.** `Wishlist.language` (ISO corto, nullable; migración 0057) guarda el
-  idioma que la persona quiere descargar para ese deseo. Si está vacío, se usa
-  `Series.language`; si tampoco existe, no hay filtro.
+  idioma que la persona quiere descargar para ese deseo. Si está vacío, **no hay filtro**: la
+  persona ha dicho «cualquier idioma». No se hereda de `Series.language`: el idioma de la edición
+  y el de los archivos son dos elecciones distintas (D4).
 - **D2 — Se elige en la fila.** Cada deseo accionable tiene un selector «Idioma de descarga» con
   «Cualquier idioma» y los idiomas ofrecidos. Al cambiarlo se guarda, se vacían los candidatos
   guardados y se limpia el turno para que la próxima búsqueda use el nuevo idioma. No se lanza
-  ninguna descarga ni búsqueda de red por cambiar el selector.
+  ninguna descarga ni búsqueda de red por cambiar el selector. «Cualquier idioma» guarda NULL y
+  desactiva el filtro; no se cae al idioma de la serie.
 - **D3 — Filtro seguro de releases.** Solo se reconoce el idioma declarado en un grupo
   `[...]`, `(...)` o `{...}` del nombre. Si coincide con el objetivo, el release sigue siendo
   candidato seguro. Si declara otro idioma, va a «Otro idioma»; si no declara ninguno o es
@@ -34,9 +36,8 @@ y a veces no. Las dos cosas se separan:
 - **D4 — La edición también se ve.** El buscador de series de Deseados añade un selector de
   idioma y muestra el idioma de cada resultado; filtra por `Series.language` (sin inventar el
   idioma de una serie que no lo tiene). El selector no sustituye al del deseo.
-- **D5 — Sin preferencia, nada cambia.** Si no hay idioma ni en el deseo ni en la serie, no se
-  aparta ningún release por idioma. No se toca la identidad, el total, la política ni la
-  cadencia.
+- **D5 — Sin preferencia, nada cambia.** Si el deseo no tiene idioma, no se aparta ningún
+  release por idioma. No se toca la identidad, el total, la política ni la cadencia.
 
 ## 2. Contrato
 
@@ -60,8 +61,8 @@ y a veces no. Las dos cosas se separan:
 
 ### R3 — Candidatos
 
-- `ObjetivoDeDeseo.language` lleva el idioma efectivo (deseo o serie). El filtro corre después de
-  la identidad y de las causas de descarga; así no tapa un motivo más grave.
+- `ObjetivoDeDeseo.language` lleva el idioma del deseo. El filtro corre después de la identidad
+  y de las causas de descarga; así no tapa un motivo más grave.
 - Motivos nuevos en «Otros resultados»: «Otro idioma» e «Idioma sin declarar». `_process_item`
   los trata como opciones que pide la persona (`MOTIVO_ELIGE_TU`).
 - Los candidatos guardados se validan también al enviarse solos: si el idioma efectivo no

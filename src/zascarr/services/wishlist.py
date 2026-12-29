@@ -15,6 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.models import Issue, Series, Wishlist, WishlistStatus
+from zascarr.services.idiomas import aliases_de_idioma, idioma_canonico
 
 
 class WishlistService:
@@ -52,27 +53,53 @@ class WishlistService:
             .where(Wishlist.status != WishlistStatus.RETIRADO)
         )).scalar_one()
 
-    async def search_series(self, query: str, limit: int = 20) -> list[Series]:
-        """Búsqueda manual para elegir qué añadir — mismo criterio simple
-        (ilike parcial) que ReviewService.search_series (B2); no se
-        comparte código entre ambas por ser 4 líneas sin relación real
-        entre features."""
+    async def search_series(self, query: str, language: str | None = None,
+                            limit: int = 20) -> list[Series]:
+        """Búsqueda manual para elegir qué añadir; el idioma es el de la edición."""
         query = (query or "").strip()
         if not query:
             return []
+        consulta = select(Series).where(Series.title.ilike(f"%{query}%"))
+        if language:
+            aliases = aliases_de_idioma(language)
+            if aliases:
+                consulta = consulta.where(func.lower(Series.language).in_(aliases))
+            else:
+                consulta = consulta.where(Series.language == language)
         return list((await self.db.execute(
-            select(Series)
-            .where(Series.title.ilike(f"%{query}%"))
-            .order_by(Series.title)
-            .limit(limit)
+            consulta.order_by(Series.title).limit(limit)
         )).scalars().all())
 
     async def add(self, series_id: UUID | None = None, issue_id: UUID | None = None,
-                   priority: int = 5, notes: str | None = None) -> Wishlist:
+                   priority: int = 5, notes: str | None = None,
+                   language: str | None = None) -> Wishlist:
         if not series_id and not issue_id:
             raise ValueError("Indica series_id o issue_id.")
-        item = Wishlist(series_id=series_id, issue_id=issue_id, priority=priority, notes=notes)
+        item = Wishlist(series_id=series_id, issue_id=issue_id, priority=priority,
+                        notes=notes, language=idioma_canonico(language) if language else None)
         self.db.add(item)
+        await self.db.flush()
+        return item
+
+    async def set_language(self, item_id: UUID, language: str | None) -> Wishlist:
+        """Cambia el idioma de descarga de un deseo accionable y le da turno nuevo."""
+        item = await self.db.get(Wishlist, item_id)
+        if not item:
+            raise ValueError("Item no encontrado")
+        if item.status not in (WishlistStatus.WANTED, WishlistStatus.FAILED):
+            raise ValueError(
+                "Solo se puede cambiar el idioma de un deseo que aún no se ha enviado.")
+        codigo = idioma_canonico(language) if language else None
+        if language and codigo is None:
+            raise ValueError("Ese idioma no es válido.")
+        item.language = codigo
+        # Un candidato de otro idioma ya no vale; la próxima búsqueda decide.
+        item.candidates = []
+        item.last_searched_at = None
+        item.next_retry_at = None
+        item.last_error = None
+        if item.status == WishlistStatus.FAILED:
+            item.status = WishlistStatus.WANTED
         await self.db.flush()
         return item
 

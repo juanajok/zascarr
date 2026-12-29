@@ -28,6 +28,11 @@ from zascarr.services.cadencia import proximo_intento, texto_de_proximo
 from zascarr.services.candidatos import desserializar_candidato
 from zascarr.services.causa_deseo import causa_de_motivo, cliente_de_descarga, motivo_visible
 from zascarr.services.estado_deseo import aspecto_de_deseo
+from zascarr.services.idiomas import (
+    OPCIONES_IDIOMA,
+    etiqueta_idioma,
+    idioma_declarado,
+)
 from zascarr.services.legal import is_acknowledged, require_legal_acknowledgment
 from zascarr.services.orchestrator import (
     Orchestrator,
@@ -95,6 +100,7 @@ def _row(item: Wishlist) -> dict:
             candidatos_guardados.append({
                 "c": candidato, "indice": indice,
                 "formato": _formato_de(candidato.title),
+                "idioma": etiqueta_idioma(idioma_declarado(candidato.title)),
                 "token": crear_token_candidato(item.id, candidato, secret),
                 "cliente": cliente_de_descarga(candidato.download_url),
             })
@@ -133,6 +139,11 @@ def _row(item: Wishlist) -> dict:
             proximo_intento(item, datetime.now(UTC),
                             cooldown_horas=get_settings().orchestrator_retry_cooldown_hours),
             datetime.now(UTC)),
+        # BL-IDIOMA1: idioma de descarga elegido para este deseo y para el selector.
+        "puede_cambiar_idioma": buscable,
+        "idioma_actual": getattr(item, "language", None) or "",
+        "idiomas": OPCIONES_IDIOMA,
+        "idioma_texto": etiqueta_idioma(getattr(item, "language", None)),
     }
 
 
@@ -145,11 +156,12 @@ async def _get_row(db: AsyncSession, item_id) -> dict:
 
 @router.get("", response_class=HTMLResponse)
 async def index(
-    request: Request, q: str = "", db: AsyncSession = Depends(get_db)
+    request: Request, q: str = "", idioma: str = "", db: AsyncSession = Depends(get_db)
 ) -> HTMLResponse:
     # UATP-01b (#1199): la consulta viaja en la URL para recuperarla al volver (p. ej. tras
     # el aviso legal). Más de 200 caracteres se ignora, igual que el retorno legal.
     consulta = q.strip() if len(q) <= _MAX_CONSULTA else ""
+    idioma = idioma if idioma in {c for c, _ in OPCIONES_IDIOMA} else ""
     items = list((await db.execute(
         select(Wishlist)
         # D8: los items que la política retiró no son deseos activos, pero
@@ -171,7 +183,8 @@ async def index(
     en_descarga = sum(
         1 for r in rows
         if r["item"].status in (WishlistStatus.DOWNLOADING, WishlistStatus.DOWNLOADED))
-    series_list = await WishlistService(db).search_series(consulta) if consulta else None
+    series_list = (await WishlistService(db).search_series(consulta, idioma or None)
+                   if consulta else None)
     ahora = datetime.now(UTC)
     cooldown = settings.orchestrator_retry_cooldown_hours
     ultima_busqueda = max(
@@ -199,6 +212,8 @@ async def index(
     return templates.TemplateResponse(
         request, "wishlist.html", {
             "consulta": consulta,
+            "idioma": idioma,
+            "idiomas": OPCIONES_IDIOMA,
             "volver_legal": quote(
                 "/ui/wishlist?" + urlencode({"q": consulta}) if consulta else "/ui/wishlist",
                 safe=""),
@@ -217,9 +232,10 @@ async def index(
 
 @router.get("/buscar-serie", response_class=HTMLResponse)
 async def buscar_serie(
-    request: Request, q: str = "", db: AsyncSession = Depends(get_db)
+    request: Request, q: str = "", idioma: str = "", db: AsyncSession = Depends(get_db)
 ) -> HTMLResponse:
-    series_list = await WishlistService(db).search_series(q)
+    idioma = idioma if idioma in {c for c, _ in OPCIONES_IDIOMA} else ""
+    series_list = await WishlistService(db).search_series(q, idioma or None)
     respuesta = templates.TemplateResponse(
         request, "_resultados_series_wishlist.html", {"series_list": series_list}
     )
@@ -432,6 +448,19 @@ def _formato_de(titulo: str) -> str:
     return "?"
 
 
+@router.post("/{item_id}/idioma", response_class=HTMLResponse)
+async def cambiar_idioma(
+    item_id: UUID, request: Request, idioma: str = Form(default=""),
+    db: AsyncSession = Depends(get_db),
+) -> HTMLResponse:
+    """BL-IDIOMA1: elige el idioma de descarga de un deseo; no busca ni envía nada."""
+    try:
+        await WishlistService(db).set_language(item_id, idioma or None)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    row = await _get_row(db, item_id)
+    return templates.TemplateResponse(request, "_fila_wishlist.html", {"row": row})
+
 @router.post("/{item_id}/buscar-ahora", response_class=HTMLResponse,
              dependencies=[Depends(require_legal_acknowledgment)])
 async def buscar_ahora(
@@ -459,6 +488,7 @@ def _panel_de_candidatos(item_id: UUID, item: Wishlist, resultado: list | None,
 
     def fila(candidato, indice: int, apartado=None) -> dict:
         return {"c": candidato, "indice": indice, "formato": _formato_de(candidato.title),
+                "idioma": etiqueta_idioma(idioma_declarado(candidato.title)),
                 "token": crear_token_candidato(item_id, candidato, secret),
                 "cliente": cliente_de_descarga(candidato.download_url), "apartado": apartado}
 

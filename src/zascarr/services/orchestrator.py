@@ -88,6 +88,7 @@ from zascarr.services.candidatos import (
     desserializar_candidato,
     serializar_candidatos,
 )
+from zascarr.services.idiomas import idioma_canonico, idioma_declarado
 from zascarr.services.legal import is_acknowledged
 from zascarr.services.politica import (
     ESTADOS_REACTIVABLES,
@@ -746,6 +747,9 @@ class Orchestrator:
                 item.last_error = MOTIVO_CANDIDATO_RECHAZADO
             elif any(m in ENCAJAN for _, m in self.apartados[item.id]):
                 item.last_error = MOTIVO_ENCAJA_APARTADO
+            elif any(m in (MotivoApartado.OTRO_IDIOMA, MotivoApartado.IDIOMA_SIN_DECLARAR)
+                     for _, m in apartados):
+                item.last_error = MOTIVO_ELIGE_TU
             elif (any(m is MotivoApartado.EDICION for _, m in apartados)
                   or (objetivo.numero is None and any(
                       m not in (MotivoApartado.SIN_EL_NOMBRE,
@@ -897,12 +901,16 @@ class Orchestrator:
         if numero is None and issue is not None and not unica:
             numero = numero_de_grapa(issue.issue_number, issue.format)
             elige_persona = numero is None
+        # El idioma de descarga es una elección del deseo; el de la serie es
+        # solo el filtro de la búsqueda de ediciones (BL-IDIOMA1).
+        idioma = idioma_canonico(getattr(item, "language", None))
         return ObjetivoDeDeseo(
             titulo=titulo, alias=alias, alias_consulta=alias_consulta,
             unica=unica, numero=numero, elige_persona=elige_persona,
             volumen=volumen_explicito(serie.volume if serie else None, titulo),
             tradition=serie.tradition if serie else None,
-            kind=(serie.kind if serie and serie.kind is not None else SeriesKind.REGULAR))
+            kind=(serie.kind if serie and serie.kind is not None else SeriesKind.REGULAR),
+            language=idioma)
 
     # ── D10: búsqueda manual con confirmación explícita ──────────────────────
 
@@ -1064,7 +1072,9 @@ class Orchestrator:
         objetivo = self._objetivos.pop(item.id, None) or await self._objetivo_de(item)
         for dato in datos:
             candidato = desserializar_candidato(dato)
-            if candidato is not None and es_seguro(candidato.title, objetivo):
+            if (candidato is not None and es_seguro(candidato.title, objetivo)
+                    and (not objetivo.language
+                         or idioma_declarado(candidato.title) == objetivo.language)):
                 return await self.send_manual_candidate(item, candidato)
         item.candidates = []
         await self.db.flush()
@@ -1368,6 +1378,12 @@ class Orchestrator:
         if not veredicto.coincide:
             assert veredicto.motivo is not None
             return motivo_de_identidad(veredicto.motivo)
+        if objetivo.language:
+            declarado = idioma_declarado(candidato.title)
+            if declarado is None:
+                return MotivoApartado.IDIOMA_SIN_DECLARAR
+            if declarado != objetivo.language:
+                return MotivoApartado.OTRO_IDIOMA
         return cls._motivo_de_descarga(candidato)
 
     @classmethod

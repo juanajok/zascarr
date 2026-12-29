@@ -73,6 +73,8 @@ class ObjetivoDeDeseo:
     tradition: ComicTradition | None = None
     #: BL-IDENT1: la serie es regular, anual, especial u obra única.
     kind: SeriesKind = SeriesKind.REGULAR
+    #: BL-IDIOMA1: idioma que se quiere descargar (ISO corto); None = no filtra.
+    language: str | None = None
 
 
 #: Marcadores de recopilatorio que el parser no marca como edición («3 en 1»).

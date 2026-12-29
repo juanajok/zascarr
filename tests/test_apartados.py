@@ -23,6 +23,7 @@ from zascarr.models import ComicTradition, LegalAcknowledgment, Series, Wishlist
 from zascarr.services import orchestrator as o
 from zascarr.services.causa_deseo import causa_de_motivo
 from zascarr.services.orchestrator import (
+    MOTIVO_ELIGE_TU,
     Orchestrator,
     crear_token_candidato,
     verificar_token_candidato,
@@ -396,3 +397,59 @@ def test_un_enlace_ajeno_con_la_marca_no_recibe_la_clave():
                                   SECRETO)
 
     assert CLAVE not in verificar_token_candidato(token, "item", SECRETO).download_url
+
+
+# ── BL-IDIOMA1: el idioma del deseo filtra los releases ───────────────────────
+
+def _motivo(titulo, idioma):
+    from zascarr.services.orchestrator import Orchestrator
+
+    objetivo = ObjetivoDeDeseo(titulo="Batman", numero=12, language=idioma)
+    return Orchestrator._motivo_de_apartado(_r(titulo), "Batman", objetivo)
+
+
+def test_el_release_en_el_idioma_pedido_es_seguro():
+    assert _motivo("Batman 012 [ESP].cbz", "es") is None
+
+
+def test_el_release_de_otro_idioma_se_aparta_y_no_se_envia_solo():
+    from zascarr.services.apartados import MotivoApartado
+
+    assert _motivo("Batman 012 [ENG].cbz", "es") is MotivoApartado.OTRO_IDIOMA
+    assert _motivo("Batman 012.cbz", "es") is MotivoApartado.IDIOMA_SIN_DECLARAR
+
+
+def test_sin_idioma_en_el_deseo_no_se_filtra_por_idioma():
+    from zascarr.services.apartados import MotivoApartado
+
+    assert _motivo("Batman 012 [ENG].cbz", None) is None
+    assert _motivo("Batman 012.cbz", None) is None
+    assert MotivoApartado.IDIOMA_SIN_DECLARAR.titulo == "Idioma sin declarar"
+
+
+@pytest.mark.asyncio
+async def test_el_ciclo_no_envia_un_release_de_otro_idioma():
+    objetivo = ObjetivoDeDeseo(titulo="Batman", numero=12, language="es")
+    orq = _orquestador([_r("Batman 012 [ESP].cbz", n=1), _r("Batman 012 [ENG].cbz", n=2)])
+    orq._objetivo_de = AsyncMock(return_value=objetivo)
+    deseo = _deseo()
+    deseo.language = "es"
+
+    assert await orq._process_item(deseo) is True
+
+    orq._transmission.add_torrent.assert_awaited_once()
+    assert orq._transmission.add_torrent.await_args.args[0] == "magnet:?xt=urn:btih:1"
+    orq._amule.add_ed2k_link.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_un_release_de_otro_idioma_deja_el_deseo_a_eleccion():
+    orq = _orquestador([_r("Batman 012 [ENG].cbz")])
+    orq._objetivo_de = AsyncMock(return_value=ObjetivoDeDeseo(
+        titulo="Batman", numero=12, language="es"))
+    deseo = _deseo()
+    deseo.language = "es"
+
+    assert await orq._process_item(deseo) is False
+    assert deseo.last_error == MOTIVO_ELIGE_TU
+    orq._transmission.add_torrent.assert_not_awaited()
