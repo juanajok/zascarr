@@ -1366,7 +1366,10 @@ class Orchestrator:
             return MotivoApartado.SIN_EL_NOMBRE
         veredicto = dictaminar(candidato.title, objetivo)
         if not veredicto.coincide:
-            assert veredicto.motivo is not None
+            # `dictaminar` da siempre un motivo cuando no coincide; se comprueba sin `assert`
+            # porque la regla S101 de ruff lo prohíbe en el código de producción.
+            if veredicto.motivo is None:
+                raise RuntimeError("dictamen de identidad sin motivo")
             return motivo_de_identidad(veredicto.motivo)
         return cls._motivo_de_descarga(candidato)
 
