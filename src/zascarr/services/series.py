@@ -42,6 +42,7 @@ from zascarr.models import (
     series_genres,
     series_tags,
 )
+from zascarr.services.idiomas import condicion_idioma
 from zascarr.services.numeros_fuente import CLAVE, Cuenta, contar, lista_vigente
 
 
@@ -188,7 +189,7 @@ class SeriesService:
         if solo_favoritas:
             query = query.where(Series.favorite.is_(True))
         if language:
-            query = query.where(Series.language == language)
+            query = query.where(condicion_idioma(Series.language, language))
         if edition_kind:
             query = query.where(Series.edition_kind == edition_kind)
         if year_from is not None:

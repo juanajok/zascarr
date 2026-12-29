@@ -15,6 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.models import Issue, Series, Wishlist, WishlistStatus
+from zascarr.services.idiomas import condicion_idioma
 
 
 class WishlistService:
@@ -52,7 +53,7 @@ class WishlistService:
             .where(Wishlist.status != WishlistStatus.RETIRADO)
         )).scalar_one()
 
-    async def search_series(self, query: str, limit: int = 20) -> list[Series]:
+    async def search_series(self, query: str, limit: int = 20, idioma: str = "") -> list[Series]:
         """Búsqueda manual para elegir qué añadir — mismo criterio simple
         (ilike parcial) que ReviewService.search_series (B2); no se
         comparte código entre ambas por ser 4 líneas sin relación real
@@ -60,11 +61,11 @@ class WishlistService:
         query = (query or "").strip()
         if not query:
             return []
+        consulta = select(Series).where(Series.title.ilike(f"%{query}%"))
+        if idioma:
+            consulta = consulta.where(condicion_idioma(Series.language, idioma))
         return list((await self.db.execute(
-            select(Series)
-            .where(Series.title.ilike(f"%{query}%"))
-            .order_by(Series.title)
-            .limit(limit)
+            consulta.order_by(Series.title).limit(limit)
         )).scalars().all())
 
     async def add(self, series_id: UUID | None = None, issue_id: UUID | None = None,

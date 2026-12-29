@@ -441,7 +441,7 @@ class DiscoveryService:
         b = await self.search_detallada(query, limit)
         return b.resultados, b.avisos
 
-    async def search_detallada(self, query: str, limit: int = 10) -> Busqueda:
+    async def search_detallada(self, query: str, limit: int = 10, *, idioma: str = "") -> Busqueda:
         """Como `search`, pero además dice en qué estado quedó CADA fuente y capacidad (#133).
 
         Estados del conjunto cerrado (`ESTADOS_DE_FUENTE`): `ok`, `sin_resultados`,
@@ -494,7 +494,8 @@ class DiscoveryService:
             fuentes.append(
                 (MetadataSource.TEBEOSFERA, "Tebeosfera", self._search_tebeosfera(query, limit)))
         if settings.gcd_enabled:
-            fuentes.append((MetadataSource.GCD, "GCD", self._search_gcd(query, limit)))
+            fuentes.append((MetadataSource.GCD, "GCD", self._search_gcd(query, limit, idioma=idioma)
+                            if idioma else self._search_gcd(query, limit)))
         if (getattr(settings, "metron_enabled", False) is True
                 and bool(getattr(settings, "metron_token", ""))):
             fuentes.append((MetadataSource.METRON, "Metron",
@@ -806,13 +807,15 @@ class DiscoveryService:
             for h in hits
         ]
 
-    async def _search_gcd(self, query: str, limit: int) -> list[DiscoveryResult]:
+    async def _search_gcd(
+        self, query: str, limit: int, *, idioma: str = ""
+    ) -> list[DiscoveryResult]:
         async with GCDClient() as client:
-            hits = await client.search_series(query, limit=limit)
+            hits = await client.search_series(query, limit=limit, idioma=idioma)
         resultados: list[DiscoveryResult] = []
         for h in hits:
             clasificacion = es_edicion_espanola(h)
-            if clasificacion is False:
+            if not idioma and clasificacion is False:
                 # Edición con país/idioma informado y no español: no entra como candidata.
                 continue
             resultados.append(DiscoveryResult(

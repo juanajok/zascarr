@@ -23,11 +23,17 @@
 {{ legal_disclaimer("wishlist" if aviso_legal_pendiente else "wishlist_aceptado") }}
 
 <label class="sr" for="q-deseados">Buscar serie para añadir a Deseados</label>
+{% set idioma_id = "idioma-deseados" %}{% set idioma_actual = idioma|default('') %}
+{% set idioma_atributos = 'hx-get="/ui/wishlist/buscar-serie" hx-trigger="change" hx-include="#q-deseados" hx-target="#resultados-wishlist" hx-swap="innerHTML" hx-sync="#resultados-wishlist:replace"' %}
+{% include "_selector_idioma.html" %}
+<p class="caption">Al elegir un idioma también se muestran series con idioma no indicado.</p>
 <input type="search" class="series-search" placeholder="Buscar serie para añadir…"
        name="q" id="q-deseados" value="{{ consulta }}"
        hx-get="/ui/wishlist/buscar-serie"
+       hx-include="#idioma-deseados"
        hx-trigger="input changed delay:400ms, search"
        hx-target="#resultados-wishlist"
+       hx-sync="#resultados-wishlist:replace"
        hx-swap="innerHTML"
        hx-indicator="#buscando-series">
 <span class="htmx-indicator caption" id="buscando-series"

@@ -41,6 +41,7 @@ from zascarr.services.descubrimiento_libre import firmar_resultados
 from zascarr.services.discovery import DiscoveryService
 from zascarr.services.fandom import CDN_HOST as FANDOM_CDN_HOST
 from zascarr.services.identificadores import ResolucionIdentificador
+from zascarr.services.idiomas import coincide_idioma
 from zascarr.services.legal import require_legal_acknowledgment
 from zascarr.services.tokens_revision import (
     CLAVE_SIN_GRUPO,
@@ -139,11 +140,11 @@ def cover_host_allowed(url: str, source: MetadataSource) -> bool:
 
 
 @router.get("", response_class=HTMLResponse)
-async def index(request: Request, q: str = Query(default="", max_length=200)) -> HTMLResponse:
+async def index(request: Request, q: str = Query(default="", max_length=200), idioma: str = "") -> HTMLResponse:
     """`?q=` (V4: «Buscar una serie» del Inicio) prellena la caja y lanza la búsqueda al cargar."""
     fuentes = fuentes_que_se_consultan(get_settings())
     return templates.TemplateResponse(request, "descubrir.html", {
-        "q": q.strip(), "clave": None, "titulo": "", "anio": "", "error": None, "tradicion_elegida": "",
+        "q": q.strip(), "idioma": idioma.strip().lower()[:10], "clave": None, "titulo": "", "anio": "", "error": None, "tradicion_elegida": "",
         "tradiciones": _tradiciones(), "pista": None,
         "buscando_en": enumerar(fuentes) if fuentes else None})
 
@@ -226,12 +227,15 @@ def _fragmento_sin_clave(request: Request) -> HTMLResponse:
 
 
 @router.get("/buscar", response_class=HTMLResponse)
-async def buscar(request: Request, q: str = "", db: AsyncSession = Depends(get_db)) -> HTMLResponse:
-    busqueda = await DiscoveryService(db).search_detallada(q)
+async def buscar(request: Request, q: str = "", idioma: str = "", db: AsyncSession = Depends(get_db)) -> HTMLResponse:
+    idioma = idioma.strip().lower()[:10]
+    busqueda = (await DiscoveryService(db).search_detallada(q, idioma=idioma) if idioma
+                else await DiscoveryService(db).search_detallada(q))
     secreto = get_settings().secret_key
     if not secreto:
         return _fragmento_sin_clave(request)
-    firmados, omitidas = firmar_resultados(busqueda.resultados, secreto)
+    resultados = [r for r in busqueda.resultados if coincide_idioma(r.idioma, idioma)]
+    firmados, omitidas = firmar_resultados(resultados, secreto)
     # U14: la web explica el estado de CADA fuente ella misma (qué no respondió y que las demás sí); los avisos
     # de texto del servicio ya no se pintan (llevaban `.env` y nombres de variables).
     resumen = resumir(busqueda.fuentes, len(firmados), busqueda.detalles)
@@ -240,8 +244,8 @@ async def buscar(request: Request, q: str = "", db: AsyncSession = Depends(get_d
         avisos.append(f"Se han omitido {omitidas} resultado(s) cuyo título o identificador no se puede guardar.")
     respuesta = templates.TemplateResponse(
         request, "_resultados_descubrir.html",
-        {"resultados": firmados, "avisos": avisos, "tradiciones": _tradiciones(),
-         "hay_resultados": bool(busqueda.resultados), "anuncio": resumen.anuncio,
+        {"resultados": firmados, "avisos": avisos, "tradiciones": _tradiciones(), "idioma": idioma,
+         "hay_resultados": bool(resultados), "anuncio": resumen.anuncio,
          "clase_aviso": tipo_aviso("amber").clase,       # el aspecto de «aviso», SIN su `role` (ver la plantilla)
          "consultadas": enumerar(resumen.consultadas), "hay_consultadas": bool(resumen.consultadas),
          # #133: fuente + capacidad + estado + motivo y, solo si consta, cuándo reintentar.
@@ -251,7 +255,7 @@ async def buscar(request: Request, q: str = "", db: AsyncSession = Depends(get_d
     # legal). Reemplaza, no apila.
     consulta = q.strip()
     respuesta.headers["HX-Replace-Url"] = (
-        "/ui/descubrir?" + urlencode({"q": consulta})
+        "/ui/descubrir?" + urlencode({"q": consulta, **({"idioma": idioma} if idioma else {})})
         if consulta and len(consulta) <= 200 else "/ui/descubrir")
     return respuesta
 
