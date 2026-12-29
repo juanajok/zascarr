@@ -122,6 +122,16 @@ class TestRetry:
         assert result.next_retry_at is None
 
     @pytest.mark.asyncio
+    async def test_reintentar_descarta_los_candidatos_guardados(self):
+        item = Wishlist(id=uuid4(), status=WishlistStatus.FAILED,
+                        candidates=[{"title": "Batman 012.cbz"}])
+        session = FakeSession(get_map={(Wishlist, item.id): item})
+
+        result = await WishlistService(db=session).retry(item.id)
+
+        assert result.candidates == []
+
+    @pytest.mark.asyncio
     async def test_item_inexistente_lanza_error(self):
         service = WishlistService(db=FakeSession())
         with pytest.raises(ValueError, match="no encontrado"):

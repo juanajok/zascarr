@@ -111,5 +111,8 @@ class WishlistService:
         item.last_searched_at = None
         item.retry_count = 0
         item.next_retry_at = None
+        # BL-CAND1: reintentar es una búsqueda explícita; se descarta el candidato
+        # guardado para que el ciclo pueda volver a buscar.
+        item.candidates = []
         await self.db.flush()
         return item

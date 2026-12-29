@@ -8,6 +8,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 
+from zascarr.core.identidad_descarga import MotivoIdentidad
 from zascarr.services.prowlarr import SearchResult
 
 #: Filas que se enseñan de cada grupo: con un nombre corto hay cientos de resultados ajenos.
@@ -20,6 +21,7 @@ class MotivoApartado(StrEnum):
     NADIE_LO_COMPARTE = "nadie_lo_comparte"
     PESA_DEMASIADO = "pesa_demasiado"
     TOMO = "tomo"
+    EDICION = "edicion"
     OTRO_NUMERO = "otro_numero"
     SIN_NUMERO = "sin_numero"
     OTRA_SERIE = "otra_serie"
@@ -43,6 +45,7 @@ _TITULOS = {
     MotivoApartado.NADIE_LO_COMPARTE: "Encaja, pero nadie lo comparte ahora",
     MotivoApartado.PESA_DEMASIADO: "Encaja, pero pesa más de 500 MB",
     MotivoApartado.TOMO: "Tomo o recopilatorio",
+    MotivoApartado.EDICION: "Otra edición o versión",
     MotivoApartado.OTRO_NUMERO: "Otro número",
     MotivoApartado.SIN_NUMERO: "Sin número en el nombre",
     MotivoApartado.OTRA_SERIE: "Otra serie",
@@ -52,8 +55,32 @@ _TITULOS = {
 #: Encajan con lo pedido (serie y número) y se apartan solo por cómo se descargan.
 ENCAJAN = frozenset({MotivoApartado.NADIE_LO_COMPARTE, MotivoApartado.PESA_DEMASIADO})
 #: Llevan el nombre, pero no son el número pedido de la serie pedida.
-NO_ES_EL_NUMERO = frozenset({MotivoApartado.TOMO, MotivoApartado.OTRO_NUMERO,
-                             MotivoApartado.SIN_NUMERO, MotivoApartado.OTRA_SERIE})
+NO_ES_EL_NUMERO = frozenset({MotivoApartado.TOMO, MotivoApartado.EDICION,
+                             MotivoApartado.OTRO_NUMERO, MotivoApartado.SIN_NUMERO,
+                             MotivoApartado.OTRA_SERIE})
+
+
+#: Traducción de la identidad pura a los grupos visibles. El ciclo y la vista usan
+#: `_motivo_de_apartado`; esta tabla evita que cada uno invente su propia causa.
+_MOTIVO_POR_IDENTIDAD: dict[MotivoIdentidad, MotivoApartado] = {
+    MotivoIdentidad.OTRA_SERIE: MotivoApartado.OTRA_SERIE,
+    MotivoIdentidad.TOMO: MotivoApartado.TOMO,
+    MotivoIdentidad.RECOPILATORIO: MotivoApartado.TOMO,
+    MotivoIdentidad.PAQUETE: MotivoApartado.TOMO,
+    MotivoIdentidad.ANUAL: MotivoApartado.EDICION,
+    MotivoIdentidad.ESPECIAL: MotivoApartado.EDICION,
+    MotivoIdentidad.SUBTITULO: MotivoApartado.EDICION,
+    MotivoIdentidad.VOLUMEN: MotivoApartado.EDICION,
+    MotivoIdentidad.ELIGE_PERSONA: MotivoApartado.EDICION,
+    MotivoIdentidad.SIN_NUMERO: MotivoApartado.SIN_NUMERO,
+    MotivoIdentidad.NO_ENTERO: MotivoApartado.OTRO_NUMERO,
+    MotivoIdentidad.OTRO_NUMERO: MotivoApartado.OTRO_NUMERO,
+}
+
+
+def motivo_de_identidad(motivo: MotivoIdentidad) -> MotivoApartado:
+    """El grupo visible que corresponde a una causa de la identidad."""
+    return _MOTIVO_POR_IDENTIDAD[motivo]
 
 
 @dataclass(frozen=True)

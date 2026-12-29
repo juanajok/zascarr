@@ -4,7 +4,7 @@
   {% for m in mensajes %}{{ ui.aviso("ok" if loop.first else "info", m) }}{% endfor %}
   {% if elegir %}
   <div class="quiero-encontrados" hx-post="/ui/wishlist/numeros-encontrados" hx-trigger="load"
-       hx-vals='{"series_id": "{{ series_id }}", "buscar": "{{ "true" if buscar else "false" }}"}' hx-swap="innerHTML">
+       hx-vals='{"series_id": "{{ series_id }}", "buscar": "{{ "true" if buscar else "false" }}", "seguir": "{{ "true" if seguir else "false" }}"}' hx-swap="innerHTML">
     <p class="caption" role="status">Buscando…</p>
     <button type="button" class="btn ghost sm"
             hx-get="/ui/wishlist/pedir?series_id={{ series_id }}"
