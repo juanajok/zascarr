@@ -466,12 +466,14 @@ async def cambiar_idioma(
     return templates.TemplateResponse(request, "_fila_wishlist.html", {"row": row})
 
 
-@router.post("/{item_id}/buscar-ahora", response_class=HTMLResponse,
-             dependencies=[Depends(require_legal_acknowledgment)])
+@router.post("/{item_id}/buscar-ahora", response_class=HTMLResponse)
 async def buscar_ahora(
     item_id: UUID, request: Request, db: AsyncSession = Depends(get_db)
 ) -> HTMLResponse:
     async with cupo_de_busqueda():
+        # BL-COLA1: la puerta legal consulta BD; va DESPUÉS del turno para no abrir
+        # 18 conexiones mientras las búsquedas esperan.
+        await require_legal_acknowledgment(request, db)
         item = await db.get(Wishlist, item_id)
         if not item:
             raise HTTPException(status_code=404, detail="Item no encontrado")
@@ -533,8 +535,7 @@ def _resultado_lote(request: Request, mensaje: str, parciales: list[str]):
     })
 
 
-@router.post("/buscar-lote", response_class=HTMLResponse,
-             dependencies=[Depends(require_legal_acknowledgment)])
+@router.post("/buscar-lote", response_class=HTMLResponse)
 async def buscar_lote(
     request: Request,
     item_id: list[UUID] = Form(default=[]),
@@ -549,6 +550,7 @@ async def buscar_lote(
     deseo ni envía nada a los clientes de descarga.
     """
     async with cupo_de_busqueda():
+        await require_legal_acknowledgment(request, db)
         ids = list(dict.fromkeys(item_id))
         if not ids:
             return _resultado_lote(request, "No has seleccionado ningún deseo.", [])

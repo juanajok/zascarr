@@ -25,8 +25,9 @@ depósito de conexiones es de 7; las operaciones no deben tocarlo mientras esper
   mandando; esta cola solo ordena las operaciones.
 - **D2 — Cupo de búsquedas manuales.** Solo se atienden dos búsquedas manuales a la vez. Las
   demás esperan **antes de abrir una conexión de base de datos**; el trabajo de una búsqueda
-  no retiene una conexión mientras hace cola. Las búsquedas de la tanda cuentan como una
-  operación manual. El cupo es por proceso (un worker).
+  no retiene una conexión mientras hace cola. La puerta legal y la lectura del deseo también
+  van después del cupo. Las búsquedas de la tanda cuentan como una operación manual. El cupo
+  es por proceso (un worker).
 - **D3 — Sin persistencia ni duplicación.** La cola vive en memoria, como la cortesía y el
   registro de tareas: si el proceso se reinicia, las peticiones en espera se pierden y el
   deseado sigue en su estado; no se crea una segunda búsqueda automática. No hay Redis, tabla
@@ -62,6 +63,8 @@ depósito de conexiones es de 7; las operaciones no deben tocarlo mientras esper
 - `test_cupo_manual_atiende_solo_dos_a_la_vez`: tres búsquedas manuales; máximo dos activas.
 - `test_consultar_fuentes_usa_las_colas_de_fuente`: dos consultas concurrentes no solapan sus
   llamadas a Prowlarr y las completan.
+- `test_buscar_ahora_no_toca_la_bd_mientras_espera_turno`: con el cupo lleno, la puerta legal
+  no se consulta hasta que llega el turno.
 - Regresión de `preview_candidates`, `buscar-ahora`, `buscar-lote` y de la cortesía.
 
 ## 4. Cierre
