@@ -385,6 +385,28 @@ class TestPortada:
         })
         assert r.status_code == 400
 
+    @pytest.mark.parametrize("source", ["fandom_dc", "fandom_marvel"])
+    def test_host_de_fandom_sirve_su_portada(self, tmp_path, monkeypatch, source):
+        """BL-PORT9: la portada del número de Fandom usa el CDN permitido de las dos wikis."""
+        from zascarr.config import get_settings
+        get_settings.cache_clear()
+        monkeypatch.setenv("COVERS_CACHE_PATH", str(tmp_path))
+
+        async def fake_fetch(url, dest, **kwargs):
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(b"\xff\xd8\xff")
+            return True
+
+        with patch("zascarr.web.discovery.fetch_and_cache_cover", fake_fetch):
+            client = TestClient(app)
+            r = client.get("/ui/descubrir/portada", params={
+                "url": "https://static.wikia.nocookie.net/marvel_dc/images/x.jpg",
+                "source": source,
+            })
+
+        get_settings.cache_clear()
+        assert r.status_code == 200
+
     def test_host_permitido_sirve_la_imagen_cacheada(self, tmp_path, monkeypatch):
         from zascarr.config import get_settings
         get_settings.cache_clear()

@@ -45,6 +45,15 @@
             aria-label="Dejar de esperar la búsqueda de {{ row.referencia }}">Dejar de esperar</button>
   </span>
   {% endif %}
+  {% if row.puede_volver_a_buscar %}
+  <button type="button" class="btn ghost sm"
+          hx-post="/ui/wishlist/{{ row.item.id }}/reintentar"
+          hx-target="#fila-{{ row.item.id }}" hx-swap="outerHTML"
+          hx-confirm="¿Volver a buscar «{{ row.referencia }}»? La descarga actual no se cancela: si llega, se importará."
+          aria-label="Volver a buscar {{ row.referencia }}">
+    Volver a buscar
+  </button>
+  {% endif %}
   {% if row.puede_marcar_conseguido %}
   <button type="button" class="btn ghost sm"
           hx-post="/ui/wishlist/{{ row.item.id }}/marcar-conseguido"
@@ -63,3 +72,4 @@
     Quitar
   </button>
 <div id="aviso-cancelado-{{ row.item.id }}" class="wishlist-aviso-cancelado" aria-live="polite"></div>
+{% if row.proximo_intento_texto %}<span class="muted wishlist-proximo">Próximo intento: {{ row.proximo_intento_texto }}.</span>{% endif %}

@@ -24,11 +24,13 @@ from zascarr.models import (
     Collection,
     CollectionAutoSearch,
     ComicTradition,
+    EstadoAlias,
     File,
     FileFormat,
     Issue,
     IssueFormat,
     LegalAcknowledgment,
+    LocalAlias,
     MetadataSource,
     Series,
     SeriesKind,
@@ -236,15 +238,17 @@ class TestLaConfirmacion:
     @pytest.mark.asyncio
     async def test_opciones_sin_total_fiable_lo_dicen(self, entorno, fuentes, monkeypatch):
         html = await confirmacion(monkeypatch, total=None)
-        assert opciones(html) == ["encontrados", "nuevos", "numero", "tomo"] and marcada(html) == "encontrados"
+        assert opciones(html) == ["ahora_y_salgan", "encontrados", "nuevos", "numero", "tomo"]
+        assert marcada(html) == "ahora_y_salgan"
         assert "No sabemos cuántos números tiene esta serie." in html
         assert "Los que haya ahora: los eliges en el paso siguiente" in html
+        assert "Lo que haya ahora y lo que salga: eliges lo de ahora y se pedirán los nuevos" in html
 
     @pytest.mark.asyncio
     async def test_anilist_no_ofrece_todos(self, entorno, fuentes, monkeypatch):
         html = await confirmacion(monkeypatch, "manga", total=300, source=MetadataSource.ANILIST,
                                   tradition_provenance=ProcedenciaTradicion.EXPLICITA)
-        assert "todos" not in opciones(html) and marcada(html) == "encontrados"
+        assert "todos" not in opciones(html) and marcada(html) == "ahora_y_salgan"
 
     @pytest.mark.asyncio
     async def test_total_uno_no_se_da_por_tomo_unico(self, entorno, fuentes, monkeypatch):
@@ -556,6 +560,7 @@ class TestElegirNumeros:
         assert 'hx-post="/ui/wishlist/numeros-encontrados"' in r.text and 'hx-trigger="load"' in r.text
         assert "Buscando…" in r.text and "Cancelar" in r.text
         assert fuentes.consultas == [] and await deseos(entorno.banco) == []
+        assert (await la_serie(entorno.banco)).follow_new_issues is False
 
     @pytest.mark.asyncio
     async def test_numeros_encontrados_seguros_y_sin_repetir(self, entorno, fuentes, monkeypatch):
@@ -609,6 +614,20 @@ class TestElegirNumeros:
         assert await deseos(entorno.banco) == [] and fuentes.enviados == []
 
     @pytest.mark.asyncio
+    async def test_lo_que_hay_ahora_usa_los_alias_activos(self, entorno, fuentes):
+        sid = await sembrar_serie(entorno.banco, titulo="X-Men", total=None)
+        async with entorno.banco.fabrica() as s:
+            s.add(LocalAlias(id=uuid4(), series_id=sid, pattern_norm="patrulla x",
+                             estado=EstadoAlias.ACTIVO))
+            await s.commit()
+        fuentes.nombres = ["La Patrulla-X 001.cbz"]
+
+        html = await encontrados(sid)
+
+        assert fuentes.consultas == ["X-Men", "patrulla x"]
+        assert casillas(html) == [1]
+
+    @pytest.mark.asyncio
     async def test_pedir_los_marcados(self, entorno, fuentes, monkeypatch):
         sid = await sembrar_serie(entorno.banco, total=None)
         r = await post("/ui/wishlist/pedir-numeros", series_id=str(sid), numeros=["3", "5"], buscar="true")
@@ -616,8 +635,34 @@ class TestElegirNumeros:
         await terminar_busquedas()
         assert [(d.numero, d.origen) for d in await deseos(entorno.banco)] == [
             (3, WishlistOrigin.MANUAL), (5, WishlistOrigin.MANUAL)]
+        assert (await la_serie(entorno.banco)).follow_new_issues is False
         r = await post("/ui/wishlist/pedir-numeros", series_id=str(sid), buscar="true")
         assert "No has marcado ningún número." in r.text
+
+    @pytest.mark.asyncio
+    async def test_ahora_y_salgan_no_enciende_el_seguimiento_hasta_marcar(self, entorno, fuentes, monkeypatch):
+        sid = await sembrar_serie(entorno.banco, total=None)
+        r = await pedir(sid, "ahora_y_salgan")
+        assert 'hx-post="/ui/wishlist/numeros-encontrados"' in r.text
+        assert '"seguir": "true"' in r.text
+        assert await deseos(entorno.banco) == []
+        assert (await la_serie(entorno.banco)).follow_new_issues is False
+
+        fuentes.nombres = ["Saga 001 (2012).cbz"]
+        html = (await post("/ui/wishlist/numeros-encontrados", series_id=str(sid),
+                           seguir="true", buscar="false")).text
+        assert casillas(html) == [1]
+        assert 'name="seguir" value="true"' in html
+        assert "También se seguirá la serie" in html
+
+        r = await post("/ui/wishlist/pedir-numeros", series_id=str(sid),
+                       numeros=["1"], seguir="true", buscar="false")
+        assert "También se pedirá cada número nuevo cuando salga." in r.text
+        serie = await la_serie(entorno.banco)
+        assert serie.follow_new_issues is True and serie.follow_new_issues_since is not None
+        assert serie.wishlist_policy == WishlistPolicy.NONE and serie.total_issues is None
+        assert [(d.numero, d.origen) for d in await deseos(entorno.banco)] == [
+            (1, WishlistOrigin.MANUAL)]
 
 
 # ── R6 ───────────────────────────────────────────────────────────────────────────────────────────

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from uuid import UUID
 
 from zascarr.models import File
 from zascarr.services.prowlarr import SearchResult
@@ -79,6 +80,8 @@ class MejoraCandidata:
 class ArchivoActual:
     nombre: str
     calidad: Calidad
+    #: U38: la fila que permite a la propuesta señalar su copia actual.
+    file_id: UUID | None = None
 
 
 _VARIANTE = re.compile(
@@ -133,7 +136,8 @@ def filtrar_mejoras(resultados: list[SearchResult], archivos: list[File],
 
 def archivos_actuales(archivos: list[File]) -> list[ArchivoActual]:
     return [ArchivoActual(getattr(a, "file_name", "archivo"),
-                          calidad_de_archivo(a)) for a in archivos]
+                          calidad_de_archivo(a),
+                          getattr(a, "id", None)) for a in archivos]
 
 
 @dataclass(frozen=True)

@@ -14,7 +14,7 @@ Un script nuevo exige añadir su fila aquí **y** una ADR o enmienda a la 0033.
 |---|---|---|---|---|
 | `biblioteca-atajo.js` | 15 | Biblioteca | `/` y Ctrl+K enfocan la búsqueda | Solo se pierde el atajo |
 | `biblioteca-escaparate.js` | 42 | Biblioteca | Flechas de los carruseles | El carrusel se desplaza igual |
-| `biblioteca-filtros.js` | 136 | Biblioteca | Coloca el panel de filtros y lo cierra por fuera o con Esc | El panel sigue siendo un `<details>` |
+| `biblioteca-filtros.js` | 150 | Biblioteca | Coloca el panel de filtros, lo cierra por fuera o con Esc y enfoca los resultados al buscar con Intro | El panel sigue siendo un `<details>` |
 | `visor-portada.js` | 65 | Biblioteca y ficha de serie | Visor de portada con `<dialog>` | El disparador es un enlace a la imagen HD: se abre en otra página |
 | `wishlist-tanda.js` | 49 | Deseados | Marcar y desmarcar en la tanda | **Nada de la pantalla funciona sin JavaScript, y no por este script:** «Buscar seleccionados», «Buscar ahora» y «Quitar» son `hx-post` de HTMX (el formulario de la tanda no tiene `action`; las casillas están fuera de él). Las casillas se marcan, pero el botón no envía nada útil. El script solo añade «Marcar todos», el contador y el bloqueo al llegar al límite |
 | `tema.js` | 34 | **Todas** (`base.html`) | Tema claro, oscuro o del sistema; guarda la elección en `localStorage` | Manda el dispositivo; el selector queda oculto |

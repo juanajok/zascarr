@@ -373,7 +373,7 @@
     {% elif estado_coleccion.tipo == "completa" %}
       {{ ui.chip("neutro", "Completa") }}
     {% elif estado_coleccion.tipo == "faltan" %}
-      {{ ui.chip("neutro", "Te faltan " ~ (estado_coleccion.faltantes|length)) }}
+      {{ ui.chip("neutro", estado_coleccion.etiqueta) }}
     {% else %}
       {{ ui.chip("neutro", "No se puede calcular") }}
       {% if estado_coleccion.motivo %}{% set m = estado_coleccion.motivo %}<span class="muted">{{ m[:1]|upper ~ m[1:] }}{% if not m.endswith(".") %}.{% endif %}</span>{% endif %}

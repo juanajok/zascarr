@@ -22,9 +22,10 @@ async def test_lista_indexers_con_sus_categorias():
         assert request.url.path == "/api/v1/indexer"
         assert request.headers["x-api-key"] == "clave"
         return httpx.Response(200, json=[
-            {"id": 1, "name": "Internet Archive", "enable": True,
+            {"id": 1, "name": "Internet Archive", "enable": True, "supportsRss": True,
              "capabilities": {"categories": [{"name": "Books"}]}},
-            {"id": 2, "name": "Apagado", "enable": False, "capabilities": {"categories": []}},
+            {"id": 2, "name": "Apagado", "enable": False, "supportsRss": False,
+             "capabilities": {"categories": []}},
         ])
 
     indexers = await ProwlarrClient(transporte=httpx.MockTransport(responder)).list_indexers()
@@ -32,6 +33,7 @@ async def test_lista_indexers_con_sus_categorias():
     assert indexers[0].categories == ["Books"] and indexers[1].enabled is False
     assert indexers[0].relevantes == ["Books"]
     assert indexers[1].relevantes == []
+    assert indexers[0].supports_rss is True and indexers[1].supports_rss is False
 
 
 @pytest.mark.asyncio

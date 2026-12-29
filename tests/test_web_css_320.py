@@ -26,6 +26,12 @@ def test_un_chip_con_un_nombre_largo_se_parte_en_vez_de_ensanchar_la_pagina():
     assert chip.get("max-width") == "100%"
 
 
+def test_una_ruta_larga_en_un_titulo_frase_se_parte():
+    """BL-PORT9: el h2 con la ruta de carpeta del asistente ensanchaba la página a 464 px."""
+    regla = next(d for s, d in _reglas() if s.startswith(".titulo-frase"))
+    assert regla.get("overflow-wrap") == "anywhere"
+
+
 def test_una_direccion_larga_en_una_ayuda_de_ajustes_se_parte():
     assert _regla(".ajustes-hint code").get("overflow-wrap") == "anywhere"
 

@@ -385,6 +385,9 @@ PARAMETROS_DE_QUERY = frozenset({
     "etiqueta",
     # BL-ETQ1b (#431): expresión de etiquetas de Biblioteca.
     "etiquetas",
+    # U36: nombre de género tecleado en el filtro de Biblioteca; es texto de
+    # filtro, no un dato nuevo de la persona, y la query ya se excluye del log.
+    "genero",
     # BL-C3 (#150): filtro de estado de lectura (estado de la vista).
     "leido",
     # BL-WK2 (#340): estado derivado de la colección (estado de la vista).

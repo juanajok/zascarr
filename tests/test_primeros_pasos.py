@@ -60,6 +60,15 @@ class TestVacio:
         assert p.enlace is None and p.accion is None
 
 
+class TestDetalleDeSeries:
+
+    def test_el_detalle_de_las_series_habla_de_estas_series(self):
+        res = calcular_primeros_pasos(estado(series_seguidas=1))
+        p = paso(res, ClavePaso.SERIES)
+        assert "estas series" in p.detalle
+        assert "suyas" not in p.detalle
+
+
 class TestAdopcionYAuditoria:
 
     def test_pendiente_es_el_siguiente_y_el_principal(self):

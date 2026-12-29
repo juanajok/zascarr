@@ -81,20 +81,22 @@ async def responder(
     # Primero confirmados: un reinicio aquí no pierde nada y la búsqueda usa otra sesión.
     await db.commit()
     quiero.lanzar(series_id, ids)
-    elegir = pedido.alcance == quiero.Alcance.ENCONTRADOS
+    elegir = pedido.alcance in (quiero.Alcance.ENCONTRADOS, quiero.Alcance.AHORA_Y_SALGAN)
     return templates.TemplateResponse(request, "_quiero_hecho.html", {
         "series_id": series_id, "elegir": elegir, "buscar": buscar, "deshacer": deshacer,
         "mensajes": [] if elegir else quiero.mensajes(pedido, buscar=buscar, ahora=len(ids)),
+        # BL-QUIERO3: la lista de números debe recordar que, al confirmar, se sigue la serie.
+        "seguir": pedido.alcance == quiero.Alcance.AHORA_Y_SALGAN,
     })
 
 
 async def numeros(request: Request, db: AsyncSession, serie: Series, *,
-                  buscar: bool) -> HTMLResponse:
+                  buscar: bool, seguir: bool = False) -> HTMLResponse:
     series_id = serie.id
     hallados = await quiero.buscar_numeros(db, serie)
     return templates.TemplateResponse(request, "_quiero_numeros.html", {
         "series_id": series_id, "r": hallados, "buscar": buscar,
-        "maximo": quiero.MAX_ENCONTRADOS,
+        "maximo": quiero.MAX_ENCONTRADOS, "seguir": seguir,
     })
 
 

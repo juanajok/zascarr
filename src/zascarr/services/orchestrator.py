@@ -13,12 +13,12 @@ D1: dos reglas nuevas respecto al diseño original.
     prueba el siguiente del pool rankeado antes de rendirse — no una
     sola oportunidad (idea tomada de Mylar3 al comparar herramientas del
     mismo espacio).
-  - Un item sin resultados o cuyo envío falla se reintenta solo tras
-    `orchestrator_retry_cooldown_hours` (ver config.py), no en cada
-    ciclo para siempre — mismo patrón que `enrichment_attempted_at` del
-    enricher (H2 del peer review v2), aplicado aquí porque el bug es
-    idéntico: sin cooldown, un item condenado quema Prowlarr/foro cada
-    ciclo indefinidamente.
+  - Un item sin resultados o cuyo envío falla se reintenta según la cadencia
+    por antigüedad (6 h los dos primeros días, diario hasta dos semanas y
+    semanal después; BL-CAD1), no en cada ciclo para siempre. Un fallo de
+    envío conserva su backoff corto. Mismo patrón que `enrichment_attempted_at`
+    del enricher, aplicado aquí porque sin espera un item condenado quema
+    Prowlarr/foro cada ciclo.
 
 check_completions() cierra "descargado → en tu biblioteca" sin preguntarle
 a Transmission/aMule si terminaron: ninguno de los dos da una forma fiable
@@ -37,20 +37,22 @@ import weakref
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from datetime import datetime as _datetime_base
 from enum import StrEnum
 from urllib.parse import parse_qs, unquote, unquote_plus, urlsplit
 from uuid import uuid4
 
 import structlog
-from sqlalchemy import and_, func, or_, select, text, update
+from sqlalchemy import and_, case, func, literal, or_, select, text, union_all, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.config import get_settings
-from zascarr.core.identidad_descarga import ObjetivoDeDeseo, es_seguro
+from zascarr.core.identidad_descarga import ObjetivoDeDeseo, dictaminar, es_seguro
 from zascarr.core.matcher import normalize_title
 from zascarr.core.volumen import volumen_explicito
 from zascarr.models import (
+    AliasImportado,
     Collection,
     CollectionAutoSearch,
     EstadoAlias,
@@ -66,9 +68,27 @@ from zascarr.models import (
     collection_series,
 )
 from zascarr.services import tareas
+from zascarr.services.alias_busqueda import alias_para_consulta
 from zascarr.services.amule import AMuleClient
+from zascarr.services.apartados import (
+    ENCAJAN,
+    NO_ES_EL_NUMERO,
+    MotivoApartado,
+    motivo_de_identidad,
+)
 from zascarr.services.auth import sign_token, verify_token
 from zascarr.services.blog_feed import buscar_en_feed, estado_feed, resultados_de_busqueda
+from zascarr.services.cadencia import (
+    CADENCIA_DIARIA,
+    CADENCIA_SEMANAL,
+    DIAS_CADENCIA_DIARIA_HASTA,
+    DIAS_CADENCIA_INICIAL,
+)
+from zascarr.services.candidatos import (
+    MARCA_CLAVE_PROWLARR,
+    desserializar_candidato,
+    serializar_candidatos,
+)
 from zascarr.services.legal import is_acknowledged
 from zascarr.services.politica import (
     ESTADOS_REACTIVABLES,
@@ -93,6 +113,14 @@ from zascarr.utils.naming import (
 )
 
 logger = structlog.get_logger()
+
+#: BL-CAD1: último paso del orquestador en este proceso (la UI lo enseña; si no
+#: hay, cae a la última búsqueda guardada). Sin tabla nueva.
+_ULTIMA_PASADA: datetime | None = None
+
+
+def ultima_pasada() -> datetime | None:
+    return _ULTIMA_PASADA
 _tarea_descargas = None
 
 MAX_SIZE_BYTES = 500 * 1024 * 1024
@@ -170,6 +198,9 @@ TEXTO_ANTERIOR_NUMERO_DISTINTO = (
 )
 #: BL-CICLO1: hay opciones que enseñar en «Buscar ahora», pero ninguna se envía sola.
 MOTIVO_ELIGE_TU = "Hay opciones, pero ninguna coincide sin duda con lo que pediste"
+#: BL-QUIERO2: lo pedido está en las fuentes, pero apartado por cómo se descargaría.
+MOTIVO_ENCAJA_APARTADO = (
+    "Hay resultados que encajan, pero nadie los comparte o pesan más de 500 MB")
 #: BL-CICLO1: las fuentes respondieron, pero con otras series (o con esta bajo otro nombre).
 MOTIVO_OTRO_NOMBRE = "Se encontraron resultados, pero con otro nombre de serie"
 MOTIVO_CLIENTE_INACCESIBLE = (
@@ -236,6 +267,19 @@ def _sin_duplicados_de_prowlarr(resultados: list[SearchResult]) -> list[SearchRe
         if previo is None or r.seeders > previo.seeders:
             elegidos[clave] = r
     return list(elegidos.values())
+
+
+def _sin_duplicados_de_foro(resultados: list[SearchResult]) -> list[SearchResult]:
+    """El foro puede devolver el mismo enlace en la consulta del título y en la de un alias."""
+    vistos: set[tuple[str, str]] = set()
+    salida: list[SearchResult] = []
+    for r in resultados:
+        clave = (r.download_url, r.title)
+        if clave in vistos:
+            continue
+        vistos.add(clave)
+        salida.append(r)
+    return salida
 
 
 def _nombre_de_fichero_de_enlace(url: str) -> str:
@@ -341,9 +385,13 @@ class Orchestrator:
         #: El foro falló (no «pidió esperar»): el ciclo lo omite; quien enseña resultados lo dice.
         self.foro_fallo = False
         # BL-FORO1: lo que el foro ha devuelto para cada serie (dura lo que este orquestador, es
-        # decir, un ciclo) y los candidatos salidos de ahí, que no se envían solos.
+        # decir, un ciclo). BL-FORO2: sus candidatos seguros ya se envían solos.
         self._foro_por_serie: dict[str, list[SearchResult]] = {}
-        self._hallados_por_serie: set[tuple[str, str]] = set()
+        #: BL-ALIAS1: respuesta de Prowlarr para cada patrón de alias, compartida por
+        #: los deseos de la misma serie durante este orquestador (un ciclo).
+        self._prowlarr_por_alias: dict[str, tuple[list[SearchResult], str | None]] = {}
+        #: BL-QUIERO2: lo apartado en la última búsqueda de cada deseo, con su motivo.
+        self.apartados: dict[object, list[tuple[SearchResult, MotivoApartado]]] = {}
 
     async def process_wishlist(self, limit: int = 10) -> int:
         # Blindaje legal: nada de esto se ejecuta hasta que se acepte el
@@ -355,14 +403,31 @@ class Orchestrator:
             return 0
 
         async with cerrojo_de_busqueda():
-            return await self._pasada(limit)
+            enviados = await self._pasada(limit)
+            global _ULTIMA_PASADA
+            _ULTIMA_PASADA = datetime.now(UTC)
+            return enviados
 
     def _elegibles(self):
-        """Los deseos a los que les toca buscarse ahora, en orden de turno (BL-CICLO1)."""
+        """Los deseos a los que les toca buscarse ahora, en orden de turno (BL-CICLO1/BL-CAD1)."""
         settings = get_settings()
         ahora = datetime.now(UTC)
-        cooldown = timedelta(hours=settings.orchestrator_retry_cooldown_hours)
-        cutoff = ahora - cooldown
+        if type(ahora) is not _datetime_base:
+            # En pruebas se sustituye `datetime` por una subclase para simular un reloj
+            # atrasado. SQLAlchemy/asyncpg la enviaría como texto; se conserva el valor
+            # simulado pero con el tipo base que espera la columna.
+            ahora = _datetime_base(
+                ahora.year, ahora.month, ahora.day, ahora.hour, ahora.minute,
+                ahora.second, ahora.microsecond, tzinfo=ahora.tzinfo)
+        cutoff_inicial = ahora - timedelta(hours=settings.orchestrator_retry_cooldown_hours)
+        # BL-CAD1: 6 h los dos primeros días, diario hasta las dos semanas,
+        # semanal después. La antigüedad es la del deseo, no la del último intento.
+        cutoff = case(
+            (Wishlist.added_at > ahora - timedelta(days=DIAS_CADENCIA_INICIAL), cutoff_inicial),
+            (Wishlist.added_at > ahora - timedelta(days=DIAS_CADENCIA_DIARIA_HASTA),
+             ahora - CADENCIA_DIARIA),
+            else_=ahora - CADENCIA_SEMANAL,
+        )
         return (
             select(Wishlist)
             .where(Wishlist.status.in_([WishlistStatus.WANTED, WishlistStatus.FAILED]))
@@ -529,16 +594,18 @@ class Orchestrator:
         item.next_retry_at = None
 
     async def _process_item(self, item: Wishlist) -> bool:
+        guardado = await self._procesar_candidato_guardado(item)
+        if guardado is not None:
+            return guardado
         candidates = await self._search_and_rank(item)
         if not candidates:
             return False  # ya se dejó constancia del motivo dentro de _search_and_rank
 
         # BL-CICLO1 (R3): el ciclo solo envía lo que coincide sin duda; lo demás, la persona.
         objetivo = self._objetivos.pop(item.id, None) or await self._objetivo_de(item)
-        # BL-FORO1 (R4): lo hallado buscando en el foro por la serie entera tampoco va solo.
-        candidates = [c for c in candidates
-                      if (c.download_url, c.title) not in self._hallados_por_serie
-                      and es_seguro(c.title, objetivo)]
+        # BL-CICLO1 (R3) / BL-FORO2: solo lo que coincide sin duda; el foro ya
+        # no tiene una exclusión propia: se le aplica la misma identidad.
+        candidates = [c for c in candidates if es_seguro(c.title, objetivo)]
         if not candidates:
             item.status = WishlistStatus.WANTED
             item.last_error = MOTIVO_ELIGE_TU
@@ -614,12 +681,31 @@ class Orchestrator:
         self._objetivos[item.id] = objetivo
         titulo_serie, alias_serie = objetivo.titulo, set(objetivo.alias)
 
+        # BL-ALIAS1: las consultas de alias son la serie (sin número); no se
+        # añaden a una consulta anual/no numérica que no sea el título. La
+        # búsqueda escrita a mano ya trae `alias_consulta` vacío.
+        alias_consultas = objetivo.alias_consulta
+        if objetivo.numero is None and query != objetivo.titulo:
+            alias_consultas = ()
         consulta = await self.consultar_fuentes(
             query, alias_serie, ident=str(item.id),
-            foro=lambda: self._candidatos_del_foro(item, objetivo, query))
+            alias_consultas=alias_consultas,
+            foro=lambda: self._candidatos_del_foro(
+                objetivo, query, search_query=getattr(item, "search_query", None)))
         unicos = consulta.resultados
         forum_flood, forum_espera = consulta.foro_flood, consulta.foro_espera
         motivo_prowlarr, motivo_blog = consulta.motivo_prowlarr, consulta.motivo_blog
+
+        # BL-QUIERO2 (R1): cada resultado tiene como mucho un motivo para apartarse y pasa el
+        # que no tiene ninguno. La relevancia compara con el título local (sin número) y alias.
+        nombre = getattr(item, "search_query", None) or titulo_serie or query
+        motivos = {id(c): self._motivo_de_apartado(c, nombre, objetivo) for c in unicos}
+        apartados = [(c, m) for c in unicos if (m := motivos[id(c)])]
+        # Lo de un cliente apagado ni se ofrece (blindaje legal): no entra en «Otros resultados».
+        self.apartados[item.id] = [
+            (c, m) for c, m in apartados
+            if self._backend_enabled(_detect_backend(c.download_url), settings)
+        ]
 
         candidates = self._ranked_candidates(unicos, query) if unicos else []
 
@@ -635,22 +721,7 @@ class Orchestrator:
             await self.db.flush()
             return None
 
-        # La relevancia se resuelve con el título local (sin el número) y los alias;
-        # titulo_serie/alias_serie se cargaron antes de consultar las fuentes.
-        antes = len(candidates)
-        candidates = self._relevantes(
-            candidates, item.search_query or titulo_serie or query, alias_serie)
-        descartados_por_nombre = antes - len(candidates)
-
-        descartados_por_numero = 0
-        if objetivo.numero is not None:
-            antes = len(candidates)
-            candidates = [
-                c
-                for c in candidates
-                if self._candidato_es_del_numero(c, objetivo.numero, titulo_serie, alias_serie)
-            ]
-            descartados_por_numero = antes - len(candidates)
+        candidates = [c for c in candidates if motivos[id(c)] is None]
 
         # Blindaje legal: opt-in por backend (deshabilitados por defecto,
         # igual que forum_enabled ya lo estaba) — un candidato de un
@@ -681,21 +752,41 @@ class Orchestrator:
             # coleccionista es distinta en cada caso.
             if candidatos_crudos:
                 item.last_error = MOTIVO_CANDIDATO_RECHAZADO
-            elif descartados_por_numero:
+            elif any(m in ENCAJAN for _, m in self.apartados[item.id]):
+                item.last_error = MOTIVO_ENCAJA_APARTADO
+            elif (any(m is MotivoApartado.EDICION for _, m in apartados)
+                  or (objetivo.numero is None and any(
+                      m not in (MotivoApartado.SIN_EL_NOMBRE,
+                                MotivoApartado.NADIE_LO_COMPARTE,
+                                MotivoApartado.PESA_DEMASIADO)
+                      for _, m in apartados))):
+                # BL-IDENT1: una edición dudosa o un pack de una serie entera son
+                # opciones que la persona puede elegir; no «otro número».
+                item.last_error = MOTIVO_ELIGE_TU
+            elif any(m in NO_ES_EL_NUMERO for _, m in apartados):
                 item.last_error = MOTIVO_NUMERO_DISTINTO
             else:
+                sin_nombre = any(m is MotivoApartado.SIN_EL_NOMBRE for _, m in apartados)
                 item.last_error = motivo_prowlarr or motivo_blog or (
-                    MOTIVO_OTRO_NOMBRE if descartados_por_nombre else MOTIVO_SIN_RESULTADOS)
+                    MOTIVO_OTRO_NOMBRE if sin_nombre else MOTIVO_SIN_RESULTADOS)
             await self.db.flush()
             return []
 
+        # BL-CAND1: lo encontrado y no enviado se conserva para ofrecerlo sin
+        # una segunda búsqueda. Si la búsqueda no terminó (foro esperando o
+        # fuente caída), se conserva la lista anterior; aquí ya terminó.
+        item.candidates = serializar_candidatos(candidates)
+        await self.db.flush()
         return candidates
 
     async def consultar_fuentes(
             self, query: str, alias_serie: set[str], *, ident: str = "",
+            alias_consultas: tuple[str, ...] = (),
             foro: Callable[[], Awaitable[list[SearchResult]]] | None = None) -> Consulta:
         """Pregunta a las fuentes de descarga encendidas. No necesita un deseo ni escribe nada.
-        `foro` cambia cómo se le pregunta al foro (BL-FORO1); sin él, con `query`."""
+        `foro` cambia cómo se le pregunta al foro (BL-FORO1); sin él, con `query`.
+        `alias_consultas` añade consultas de alias (sin número) a Prowlarr; el foro las recibe
+        por su callback (o, sin él, no las recibe)."""
         settings = get_settings()
         results: list[SearchResult] = []
         # Prowlarr y foro se consultan SIEMPRE juntos (no en cascada): el
@@ -707,7 +798,7 @@ class Orchestrator:
         from zascarr.utils.cortesia import CortesiaEnEspera
 
         resultado_prowlarr, resultado_foro = await asyncio.gather(
-            self._prowlarr_candidates(query, settings),
+            self._prowlarr_variantes(query, alias_consultas, settings),
             foro() if foro is not None else self._forum_candidates(query),
             return_exceptions=True,
         )
@@ -782,11 +873,32 @@ class Orchestrator:
                 titulo=getattr(item, "search_query", None) or "", numero=item.numero)
         serie = (await self.db.execute(
             select(Series).where(Series.id == series_id))).scalar_one_or_none()
-        alias = frozenset((await self.db.execute(
-            select(LocalAlias.pattern_norm)
+        # Una sola consulta para los dos orígenes (la Pi no necesita dos por deseo).
+        filas_alias = (await self.db.execute(union_all(
+            select(LocalAlias.pattern_norm.label("patron"), literal(0).label("origen"),
+                   LocalAlias.actualizado_en.label("fecha"))
             .where(LocalAlias.series_id == series_id,
-                   LocalAlias.estado == EstadoAlias.ACTIVO))).scalars().all())
+                   LocalAlias.estado == EstadoAlias.ACTIVO),
+            select(AliasImportado.patron_norm.label("patron"), literal(1).label("origen"),
+                   AliasImportado.creado_en.label("fecha"))
+            .where(AliasImportado.series_id == series_id,
+                   AliasImportado.estado == EstadoAlias.ACTIVO,
+                   AliasImportado.vigente_hasta.is_(None),
+                   AliasImportado.scope_path.is_(None)),
+        ))).all()
+        minimo = datetime.min.replace(tzinfo=UTC)
+        locales = [r.patron for r in sorted(
+            (r for r in filas_alias if r.origen == 0),
+            key=lambda r: (r.fecha or minimo, r.patron), reverse=True)]
+        importados = [r.patron for r in sorted(
+            (r for r in filas_alias if r.origen == 1),
+            key=lambda r: (r.fecha or minimo, r.patron), reverse=True)]
+        alias = frozenset((*locales, *importados))
         titulo = serie.title if serie else ""
+        # BL-ALIAS1: una búsqueda escrita a mano no se amplía; los alias solo
+        # filtran. En el resto, el tope y el orden viven en la función pura.
+        alias_consulta = (() if getattr(item, "search_query", None)
+                          else alias_para_consulta(titulo, locales, importados))
         unica = bool(serie and serie.kind == SeriesKind.ONE_SHOT)
         numero = item.numero
         elige_persona = False
@@ -794,8 +906,11 @@ class Orchestrator:
             numero = numero_de_grapa(issue.issue_number, issue.format)
             elige_persona = numero is None
         return ObjetivoDeDeseo(
-            titulo=titulo, alias=alias, unica=unica, numero=numero, elige_persona=elige_persona,
-            volumen=volumen_explicito(serie.volume if serie else None, titulo))
+            titulo=titulo, alias=alias, alias_consulta=alias_consulta,
+            unica=unica, numero=numero, elige_persona=elige_persona,
+            volumen=volumen_explicito(serie.volume if serie else None, titulo),
+            tradition=serie.tradition if serie else None,
+            kind=(serie.kind if serie and serie.kind is not None else SeriesKind.REGULAR))
 
     # ── D10: búsqueda manual con confirmación explícita ──────────────────────
 
@@ -943,6 +1058,26 @@ class Orchestrator:
         )
         return True
 
+    async def _procesar_candidato_guardado(self, item: Wishlist) -> bool | None:
+        """BL-RSS1: envía el candidato que dejó el seguimiento, sin buscar otra vez.
+
+        Devuelve True/False si había un candidato válido y se intentó su envío;
+        None si no había ninguno válido (y limpia la lista para permitir la
+        búsqueda normal). Reutiliza `send_manual_candidate`: mismo cerrojo de
+        estado, backend activo y aviso legal que la elección humana.
+        """
+        datos = getattr(item, "candidates", None) or []
+        if not datos:
+            return None
+        objetivo = self._objetivos.pop(item.id, None) or await self._objetivo_de(item)
+        for dato in datos:
+            candidato = desserializar_candidato(dato)
+            if candidato is not None and es_seguro(candidato.title, objetivo):
+                return await self.send_manual_candidate(item, candidato)
+        item.candidates = []
+        await self.db.flush()
+        return None
+
     async def _build_query(self, item: Wishlist) -> str | None:
         if item.search_query:
             return item.search_query
@@ -1061,21 +1196,48 @@ class Orchestrator:
             logger.exception("orchestrator.prowlarr_search_failed")
             return [], MOTIVO_FUENTE_INACCESIBLE
 
+    async def _prowlarr_variantes(
+            self, query: str, alias_consultas: tuple[str, ...], settings
+    ) -> tuple[list[SearchResult], str | None]:
+        """Título + alias: la misma consulta canónica de siempre y una por alias.
+
+        Las de alias no llevan número: se piden una vez por serie en el ciclo y el
+        número se filtra después. La caché es del orquestador, no global.
+        """
+        if not settings.prowlarr_enabled:
+            return [], None
+        resultados, motivo = await self._prowlarr_candidates(query, settings)
+        for alias in alias_consultas:
+            datos = self._prowlarr_por_alias.get(alias)
+            if datos is None:
+                datos = await self._prowlarr_candidates(alias, settings)
+                self._prowlarr_por_alias[alias] = datos
+            encontrados, motivo_alias = datos
+            resultados.extend(encontrados)
+            if not resultados and motivo is None and motivo_alias is not None:
+                motivo = motivo_alias
+        return _sin_duplicados_de_prowlarr(resultados), motivo
+
     async def _candidatos_del_foro(
-            self, item: Wishlist, objetivo: ObjetivoDeDeseo, query: str) -> list[SearchResult]:
-        """BL-FORO1: el foro busca en los títulos de tema, que no llevan el número. Si se pide una
-        grapa y nadie escribió la búsqueda, se le pide solo la serie (una vez por ciclo) y el
-        número lo filtra después `_candidato_es_del_numero`."""
+            self, objetivo: ObjetivoDeDeseo, query: str, *,
+            search_query: str | None = None) -> list[SearchResult]:
+        """BL-FORO1/BL-ALIAS1/BL-FORO2: con un número, al foro se le pide la
+        serie (y sus alias); sin número, la consulta actual. El número se filtra
+        después; lo seguro se envía por la identidad común.
+        """
         serie = objetivo.titulo
-        if getattr(item, "search_query", None) or objetivo.numero is None or not serie:
+        if search_query or not serie or (objetivo.numero is None and query != serie):
             return await self._forum_candidates(query)
-        encontrados = self._foro_por_serie.get(serie)
-        if encontrados is None:
-            # Una espera del foro sale como excepción: no se guarda.
-            encontrados = await self._forum_candidates(serie)
-            self._foro_por_serie[serie] = encontrados
-            self._hallados_por_serie.update((c.download_url, c.title) for c in encontrados)
-        return list(encontrados)
+        nombres = [serie, *objetivo.alias_consulta]
+        resultados: list[SearchResult] = []
+        for nombre in nombres:
+            encontrados = self._foro_por_serie.get(nombre)
+            if encontrados is None:
+                # Una espera del foro sale como excepción: no se guarda.
+                encontrados = await self._forum_candidates(nombre)
+                self._foro_por_serie[nombre] = encontrados
+            resultados.extend(encontrados)
+        return _sin_duplicados_de_foro(resultados)
 
     async def _forum_candidates(self, query: str) -> list[SearchResult]:
         """Candidatos del foro configurado; admite dobles antiguos que devolvían uno solo.
@@ -1152,58 +1314,20 @@ class Orchestrator:
     @staticmethod
     def _candidato_es_del_numero(candidate: SearchResult, numero: int,
                                  titulo_serie: str = "",
-                                 alias_serie: set[str] | None = None) -> bool:
-        """D8: ¿este candidato es ESE número de ESA serie?
+                                 alias_serie: set[str] | None = None, *,
+                                 tradition=None, kind=None, volumen=None) -> bool:
+        """Fachada histórica de `dictaminar`: misma identidad que el envío automático.
 
-        **Falla cerrado**: sin serie con la que comparar, no se acepta nada.
-        Preferimos dejar el número en Pendientes antes que dar por bueno un
-        candidato de otra serie.
-
-        El número se compara como entero y solo si el texto parseado es todo
-        dígitos: así "04" vale para el 4, y "1.5", "4-6" o "12a" se rechazan de
-        forma explícita en vez de por accidente (`lstrip("0")` funcionaba para el
-        0 porque ambos lados quedaban vacíos, pero era frágil).
-
-        El título se compara por **igualdad** del normalizado, no por contención:
-        la contención acepta series distintas que comparten prefijo —"Batman" en
-        "Batman Beyond", "Spider-Man" en "Spider-Man 2099", "Superman" en
-        "Superman Batman"— en los dos sentidos. Medido con una muestra de rutas
-        reales (81; no se versiona): igualdad acierta 71 y los 5 casos que solo
-        pasaban con contención **no eran series distintas legítimas sino
-        sobre-captura del parser** (una coletilla pegada al título, o el autor
-        delante de la obra). Un subtítulo tras " - " ("Asterix T01 - Asterix el Galo")
-        lo separa ya el parser (RF-04), así que la igualdad no lo pierde.
-
-        Esa holgura **ya existe y no se toca**: los alias locales de B13 que el
-        coleccionista confirmó a mano para esta serie. Un release español puede
-        llamar "La Patrulla-X" a una serie catalogada como "X-Men", y sin alias
-        la igualdad estricta descartaría el candidato bueno. Aceptarlos no
-        afloja el filtro porque no inventan nada: son lo que una persona ya dio
-        por bueno. **Límite conocido (arranque en frío):** un alias solo se
-        aprende cuando ya hay un fichero asignado a mano desde Pendientes, así
-        que la PRIMERA búsqueda de una serie recién dada de alta con nombre
-        inglés y releases en español se queda sin candidatos; el motivo del item
-        invita a importar uno y asignarlo, que es lo que enseña el alias."""
-        parsed = parse_comic_filename(candidate.title)
-        if parsed.edition_kind is not None:      # ómnibus/tomo: no es la grapa #N
-            return False
-        texto = (parsed.issue_number or "").strip()
-        if not texto.isdigit():
-            return False
-        if int(texto) != numero:
-            return False
-        norm_cand = normalize_series_name(parsed.series or "")
-        # Un normalizado vacío haría `"" in ...` o `== ""` y colaría cualquier
-        # cosa (un título como "004" normaliza a nada).
-        if not norm_cand:
-            return False
-        norm_serie = normalize_series_name(titulo_serie or "")
-        if norm_serie and norm_cand == norm_serie:
-            return True
-        # Alias locales (B13): es lo que una persona ya confirmó a mano para esta
-        # instalación, así que aceptarlos no afloja el filtro — no inventa nada.
-        # Sigue fallando cerrado: sin serie Y sin alias, no se acepta nada.
-        return normalize_title(parsed.series or "") in (alias_serie or set())
+        Se conserva para pruebas y llamadas antiguas; el ciclo, la vista y el
+        seguimiento usan `dictaminar` directamente. Los alias se normalizan aquí
+        porque el llamador histórico los entrega como los guardó.
+        """
+        objetivo = ObjetivoDeDeseo(
+            titulo=titulo_serie or "", alias=frozenset(
+                normalize_title(a) for a in (alias_serie or ())),
+            numero=numero, tradition=tradition,
+            kind=(kind or SeriesKind.REGULAR), volumen=volumen)
+        return dictaminar(candidate.title, objetivo).coincide
 
     def _ranked_candidates(self, results: list[SearchResult], query: str) -> list[SearchResult]:
         """Todo el pool rankeado, no solo el ganador — D1 prueba el
@@ -1213,20 +1337,49 @@ class Orchestrator:
         norm = normalize_series_name(query)
         torrents, ed2k = [], []
         for r in results:
-            if r.size_bytes > MAX_SIZE_BYTES:
+            if self._motivo_de_descarga(r):
                 continue
-            backend = _detect_backend(r.download_url)
             score = self._score(r, norm)
-            if backend == DownloadBackend.TRANSMISSION:
-                # Un feed RSS no publica seeders; sus magnet/.torrent son directos
-                # y no se descartan por no traer ese dato.
-                if r.seeders >= 1 or r.indexer.startswith("blog:"):
-                    torrents.append((score, r))
+            if _detect_backend(r.download_url) == DownloadBackend.TRANSMISSION:
+                torrents.append((score, r))
             else:
                 ed2k.append((score, r))
         torrents.sort(key=lambda x: x[0], reverse=True)
         ed2k.sort(key=lambda x: x[0], reverse=True)
         return [r for _, r in torrents] + [r for _, r in ed2k]
+
+    @staticmethod
+    def _motivo_de_descarga(r: SearchResult) -> MotivoApartado | None:
+        """Lo que impide descargarlo aunque encaje: el tamaño o que nadie lo comparta."""
+        if r.size_bytes > MAX_SIZE_BYTES:
+            return MotivoApartado.PESA_DEMASIADO
+        # Un feed RSS no publica seeders; sus magnet/.torrent son directos y no se descartan.
+        if (_detect_backend(r.download_url) == DownloadBackend.TRANSMISSION
+                and r.seeders < 1 and not r.indexer.startswith("blog:")):
+            return MotivoApartado.NADIE_LO_COMPARTE
+        return None
+
+    @classmethod
+    def _motivo_de_apartado(cls, candidato: SearchResult, nombre: str,
+                            objetivo: ObjetivoDeDeseo) -> MotivoApartado | None:
+        """BL-IDENT1: el primer filtro que lo aparta, con la misma identidad que el envío.
+
+        Primero el pre-filtro de relevancia (nombre), después `dictaminar` (serie,
+        edición, anual, número, volumen...) y por último las causas de descarga
+        (tamaño, nadie lo comparte). Un resultado normal aquí es seguro también en
+        el ciclo; no hay una segunda regla que pueda contradecirlo.
+        """
+        alias = set(objetivo.alias)
+        if not cls._relevantes([candidato], nombre, alias):
+            return MotivoApartado.SIN_EL_NOMBRE
+        veredicto = dictaminar(candidato.title, objetivo)
+        if not veredicto.coincide:
+            # `dictaminar` da siempre un motivo cuando no coincide; se comprueba sin `assert`
+            # porque la regla S101 de ruff lo prohíbe en el código de producción.
+            if veredicto.motivo is None:
+                raise RuntimeError("dictamen de identidad sin motivo")
+            return motivo_de_identidad(veredicto.motivo)
+        return cls._motivo_de_descarga(candidato)
 
     @classmethod
     def _relevantes(cls, candidates: list[SearchResult], norm: str,
@@ -1569,11 +1722,19 @@ def _extract_ed2k_hash(url: str) -> str | None:
 # o usarlo para otro item, o usarlo pasada su caducidad, invalida la firma.
 
 def crear_token_candidato(item_id, candidate: SearchResult, secret: str) -> str:
+    # El enlace de Prowlarr lleva su clave y el token va firmado, no cifrado: acabaría legible en
+    # el HTML. Se quita aquí y `verificar_token_candidato` la repone solo si se quitó.
+    clave = get_settings().prowlarr_api_key
+    url = candidate.download_url
+    sin_clave = bool(clave) and clave in url
+    if sin_clave:
+        url = url.replace(clave, MARCA_CLAVE_PROWLARR)
     payload = {
         "item_id": str(item_id),
         "title": candidate.title,
         "indexer": candidate.indexer,
-        "download_url": candidate.download_url,
+        "download_url": url,
+        "sin_clave": sin_clave,
         "size_bytes": candidate.size_bytes,
         "seeders": candidate.seeders,
         "category": candidate.category,
@@ -1601,10 +1762,13 @@ def verificar_token_candidato(token: str, item_id, secret: str) -> SearchResult 
     if payload.get("exp", 0) < time.time():
         return None
     try:
+        url = payload["download_url"]
+        if payload.get("sin_clave"):
+            url = url.replace(MARCA_CLAVE_PROWLARR, get_settings().prowlarr_api_key)
         return SearchResult(
             title=payload["title"],
             indexer=payload["indexer"],
-            download_url=payload["download_url"],
+            download_url=url,
             size_bytes=payload["size_bytes"],
             seeders=payload["seeders"],
             category=payload["category"],

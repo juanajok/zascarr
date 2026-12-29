@@ -10,6 +10,10 @@
     {% include "_estado_wishlist.html" %}
   </div>
   {% if row.puede_buscar_ahora %}
-  <div class="candidatos-wishlist" id="candidatos-{{ row.item.id }}"></div>
+  <div class="candidatos-wishlist" id="candidatos-{{ row.item.id }}">
+    {% set filas = row.candidatos_guardados %}
+    {% set item_id = row.item.id %}
+    {% include "_candidatos_guardados.html" %}
+  </div>
   {% endif %}
 </div>

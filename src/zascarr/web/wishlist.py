@@ -9,6 +9,7 @@ no aquí, mismo patrón que pendientes.py/ReviewService (B2).
 """
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from urllib.parse import quote, urlencode
 from uuid import UUID
 
@@ -20,8 +21,11 @@ from sqlalchemy.orm import selectinload
 
 from zascarr.config import get_settings
 from zascarr.database import get_db
-from zascarr.models import Issue, Series, Wishlist, WishlistStatus
+from zascarr.models import Issue, Series, Wishlist, WishlistOrigin, WishlistStatus
 from zascarr.services import quiero
+from zascarr.services.apartados import agrupar
+from zascarr.services.cadencia import proximo_intento, texto_de_proximo
+from zascarr.services.candidatos import desserializar_candidato
 from zascarr.services.causa_deseo import causa_de_motivo, cliente_de_descarga, motivo_visible
 from zascarr.services.estado_deseo import aspecto_de_deseo
 from zascarr.services.legal import is_acknowledged, require_legal_acknowledgment
@@ -29,8 +33,10 @@ from zascarr.services.orchestrator import (
     Orchestrator,
     crear_token_candidato,
     prowlarr_configurado,
+    ultima_pasada,
     verificar_token_candidato,
 )
+from zascarr.services.primeros_pasos import hace_cuanto
 from zascarr.services.transmission import TransmissionClient
 from zascarr.services.wishlist import WishlistService
 from zascarr.web import quiero as web_quiero
@@ -79,6 +85,19 @@ def _row(item: Wishlist) -> dict:
         referencia = f"{referencia} #{numero}"
     causa = causa_de_motivo(item.last_error)
     buscable = item.status in (WishlistStatus.WANTED, WishlistStatus.FAILED)
+    secret = get_settings().secret_key
+    candidatos_guardados = []
+    if buscable:
+        for indice, dato in enumerate(getattr(item, "candidates", None) or []):
+            candidato = desserializar_candidato(dato)
+            if candidato is None:
+                continue
+            candidatos_guardados.append({
+                "c": candidato, "indice": indice,
+                "formato": _formato_de(candidato.title),
+                "token": crear_token_candidato(item.id, candidato, secret),
+                "cliente": cliente_de_descarga(candidato.download_url),
+            })
     return {
         "item": item,
         "referencia": referencia,
@@ -94,6 +113,8 @@ def _row(item: Wishlist) -> dict:
         # Descargas manuales que no enlazan (p. ej. _Unsorted → especial): se
         # pueden dar por conseguidas a mano para no dejar el deseo colgado.
         "puede_marcar_conseguido": item.status == WishlistStatus.DOWNLOADING,
+        # BL-QUIERO2 (R5): una descarga que no avanza se puede volver a buscar; no se cancela.
+        "puede_volver_a_buscar": item.status == WishlistStatus.DOWNLOADING,
         # D9: motivo concreto de por qué esta fila no avanza (o avanzó
         # y ya no aplica) — escrito por el orquestador, nunca inventado
         # aquí. "Sin resultados" en el badge de estado ya no es lo único
@@ -104,6 +125,14 @@ def _row(item: Wishlist) -> dict:
         # BL-UX24: por buscar y con causa, una sola etiqueta con el detalle en un desplegable.
         "causa_plegable": buscable and causa is not None,
         "causa_abierta": causa is not None and causa.tipo in _CAUSAS_QUE_PIDEN_ALGO,
+        # BL-CAND1: los candidatos de la última búsqueda, para enviar sin volver a buscar.
+        "candidatos_guardados": candidatos_guardados,
+        # BL-CAD1: cuándo le toca al ciclo. La fila no lo inventa: usa la misma
+        # regla que `_elegibles`.
+        "proximo_intento_texto": texto_de_proximo(
+            proximo_intento(item, datetime.now(UTC),
+                            cooldown_horas=get_settings().orchestrator_retry_cooldown_hours),
+            datetime.now(UTC)),
     }
 
 
@@ -146,6 +175,30 @@ async def index(
     series_list = (await WishlistService(db).search_series(consulta, idioma=idioma)
                    if consulta and idioma else
                    await WishlistService(db).search_series(consulta) if consulta else None)
+    ahora = datetime.now(UTC)
+    cooldown = settings.orchestrator_retry_cooldown_hours
+    ultima_busqueda = max(
+        (i.last_searched_at for i in items if i.last_searched_at), default=None)
+    en_memoria = ultima_pasada()
+    if en_memoria is not None and (ultima_busqueda is None or en_memoria > ultima_busqueda):
+        ultima_busqueda = en_memoria
+    proximos = [proximo_intento(i, ahora, cooldown_horas=cooldown) for i in items]
+    proximos = [p for p in proximos if p is not None]
+    proximo = min(proximos) if proximos else None
+    cupo = settings.politica_busquedas_por_hora
+    usadas = sum(
+        1 for i in items
+        if i.origen == WishlistOrigin.POLICY and i.last_searched_at
+        and i.last_searched_at > ahora - timedelta(hours=1))
+    resumen_ciclo = {
+        "ultima": (f"{hace_cuanto(ultima_busqueda, ahora)}, "
+                   f"{ultima_busqueda.astimezone().strftime('%H:%M')}"
+                   if ultima_busqueda else "sin dato"),
+        "proximo": texto_de_proximo(proximo, ahora) or "no hay deseos en espera",
+        "cupo": ("desactivado" if not cupo
+                 else f"{cupo} por hora ({usadas} "
+                      f"{'usada' if usadas == 1 else 'usadas'} en la última hora)"),
+    }
     return templates.TemplateResponse(
         request, "wishlist.html", {
             "consulta": consulta,
@@ -163,6 +216,7 @@ async def index(
             "en_descarga": en_descarga,
             "aviso_legal_pendiente": aviso_legal_pendiente,
             "prowlarr_incompleto": prowlarr_incompleto,
+            "resumen_ciclo": resumen_ciclo,
         }
     )
 
@@ -241,26 +295,27 @@ async def pedir(
              dependencies=[Depends(require_legal_acknowledgment)])
 async def numeros_encontrados(
     request: Request, series_id: UUID = Form(...), buscar: bool = Form(default=False),
-    db: AsyncSession = Depends(get_db),
+    seguir: bool = Form(default=False), db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     serie = await web_quiero.serie_de(db, series_id)
     if serie is None:
         return web_quiero.error(request, web_quiero.SERIE_AUSENTE)
-    return await web_quiero.numeros(request, db, serie, buscar=buscar)
+    return await web_quiero.numeros(request, db, serie, buscar=buscar, seguir=seguir)
 
 
 @router.post("/pedir-numeros", response_class=HTMLResponse,
              dependencies=[Depends(require_legal_acknowledgment)])
 async def pedir_numeros(
     request: Request, series_id: UUID = Form(...), numeros: list[str] = Form(default=[]),
-    buscar: bool = Form(default=False), db: AsyncSession = Depends(get_db),
+    buscar: bool = Form(default=False), seguir: bool = Form(default=False),
+    db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     serie = await web_quiero.serie_de(db, series_id)
     if serie is None:
         return web_quiero.error(request, web_quiero.SERIE_AUSENTE)
     try:
         marcados = [quiero.validar_numero(n) for n in numeros]
-        pedido = await quiero.pedir_numeros(db, serie, marcados)
+        pedido = await quiero.pedir_numeros(db, serie, marcados, seguir=seguir)
     except quiero.PeticionNoValidaError as exc:
         return web_quiero.error_en_la_lista(request, series_id, str(exc))
     return await web_quiero.responder(request, db, pedido, series_id, buscar=buscar)
@@ -393,30 +448,49 @@ async def buscar_ahora(
     item = await db.get(Wishlist, item_id)
     if not item:
         raise HTTPException(status_code=404, detail="Item no encontrado")
-    resultado = await Orchestrator(db).preview_candidates(item)
-    no_se_pudo_buscar = resultado is None
-    sin_candidatos = resultado is not None and not resultado
+    orquestador = Orchestrator(db)
+    resultado = await orquestador.preview_candidates(item)
+    return templates.TemplateResponse(
+        request, "_candidatos_wishlist.html",
+        _panel_de_candidatos(item_id, item, resultado,
+                             orquestador.apartados.get(item.id, [])))
+
+
+def _panel_de_candidatos(item_id: UUID, item: Wishlist, resultado: list | None,
+                         apartados: list) -> dict:
+    """Contexto de la lista de «Buscar ahora», igual para una fila y para la tanda.
+
+    No usa `_row()`: `item` viene de `db.get` SIN las relaciones precargadas y acceder a
+    `item.series` en async lanza MissingGreenlet (500 real 2026-11-17).
+    """
     secret = get_settings().secret_key
-    filas = [
-        {
-            "c": c,
-            "formato": _formato_de(c.title),
-            "token": crear_token_candidato(item_id, c, secret),
-            "cliente": cliente_de_descarga(c.download_url),
-        }
-        for c in (resultado or [])
-    ]
-    return templates.TemplateResponse(request, "_candidatos_wishlist.html", {
+
+    def fila(candidato, indice: int, apartado=None) -> dict:
+        return {"c": candidato, "indice": indice, "formato": _formato_de(candidato.title),
+                "token": crear_token_candidato(item_id, candidato, secret),
+                "cliente": cliente_de_descarga(candidato.download_url), "apartado": apartado}
+
+    filas = [fila(c, i) for i, c in enumerate(resultado or [])]
+    grupos, indice = [], len(filas)
+    for grupo in agrupar(apartados):
+        suyas = [fila(c, indice + i, grupo.motivo) for i, c in enumerate(grupo.visibles)]
+        indice += len(suyas)
+        grupos.append({"titulo": grupo.titulo, "total": grupo.total, "resto": grupo.resto,
+                       "filas": suyas})
+    # BL-QUIERO2: aunque la búsqueda no termine (el foro pidió esperar), lo apartado se enseña.
+    no_se_pudo_buscar = resultado is None and not grupos
+    sin_candidatos = not resultado and not no_se_pudo_buscar
+    return {
         "item_id": item_id,
-        # No usar `_row()` aquí: `item` viene de `db.get` SIN las relaciones
-        # precargadas y acceder a `item.series` en async lanza MissingGreenlet
-        # (500 real 2026-11-17). Para la etiqueta basta la consulta guardada.
-        "item_titulo": (item.search_query or "").strip() if item else "",
+        # Para la etiqueta basta la consulta guardada.
+        "item_titulo": (item.search_query or "").strip(),
         "candidatos": filas,
+        "grupos": grupos,
+        "total_apartados": sum(g["total"] for g in grupos),
         "no_se_pudo_buscar": no_se_pudo_buscar,
         "sin_candidatos": sin_candidatos,
         "motivo": motivo_visible(item.last_error) if sin_candidatos else None,
-    })
+    }
 
 
 #: Tope de deseos por tanda: cada búsqueda puede tardar hasta ~2 min (foro/cortesía).
@@ -455,7 +529,6 @@ async def buscar_lote(
             f"Has seleccionado {len(ids)} deseos; el máximo por tanda es {MAX_LOTE}. "
             "Marca menos y vuelve a intentarlo.", [])
     orquestador = Orchestrator(db)
-    secret = get_settings().secret_key
     parciales: list[str] = []
     buscados = 0
     saltados = 0
@@ -466,21 +539,8 @@ async def buscar_lote(
             saltados += 1
             continue
         resultado = await orquestador.preview_candidates(item)
-        filas = [
-            {"c": candidato, "formato": _formato_de(candidato.title),
-             "token": crear_token_candidato(ident, candidato, secret),
-             "cliente": cliente_de_descarga(candidato.download_url)}
-            for candidato in (resultado or [])
-        ]
-        parcial = plantilla.render(
-            item_id=ident,
-            item_titulo=(item.search_query or "").strip(),
-            candidatos=filas,
-            no_se_pudo_buscar=resultado is None,
-            sin_candidatos=resultado is not None and not resultado,
-            motivo=(motivo_visible(item.last_error)
-                    if resultado is not None and not resultado else None),
-        )
+        parcial = plantilla.render(**_panel_de_candidatos(
+            ident, item, resultado, orquestador.apartados.get(item.id, [])))
         # El root del parcial ya tiene el id vivo: se le añade el swap OOB para que htmx
         # sustituya ESE panel y no todo el contenedor del lote.
         parcial = parcial.replace(

@@ -84,6 +84,9 @@ _POR_MOTIVO: dict[str, CausaDeDeseo] = {
     o.MOTIVO_ELIGE_TU: CausaDeDeseo(
         "elegir", "Necesita que elijas", "amber",
         "No se ha descargado nada. Pulsa «Buscar ahora» y elige la que quieres."),
+    o.MOTIVO_ENCAJA_APARTADO: CausaDeDeseo(
+        "elegir", "Necesita que elijas", "amber",
+        "No se ha descargado nada. Pulsa «Buscar ahora» y abre «Otros resultados»."),
 }
 
 

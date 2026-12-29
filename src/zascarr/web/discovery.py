@@ -15,7 +15,6 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import dataclasses
-import hashlib
 from typing import Literal
 from urllib.parse import urlencode, urlsplit
 from uuid import UUID
@@ -40,6 +39,7 @@ from zascarr.services.alta_serie import (
 from zascarr.services.descubrimiento_grupo import GrupoNoEncontradoError
 from zascarr.services.descubrimiento_libre import firmar_resultados
 from zascarr.services.discovery import DiscoveryService
+from zascarr.services.fandom import CDN_HOST as FANDOM_CDN_HOST
 from zascarr.services.identificadores import ResolucionIdentificador
 from zascarr.services.idiomas import coincide_idioma
 from zascarr.services.legal import require_legal_acknowledgment
@@ -67,7 +67,12 @@ from zascarr.services.vinculacion_previa import (
     estado_del_numero_de_un_archivo,
     numero_acreditado_de_un_archivo,
 )
-from zascarr.utils.cover import cached_image_response, fetch_and_cache_cover
+from zascarr.utils.cover import (
+    cached_image_response,
+    clave_portada_descubrir,
+    fetch_and_cache_cover,
+    ruta_portada_descubrir,
+)
 from zascarr.utils.naming import parse_comic_filename
 from zascarr.web import quiero as web_quiero
 from zascarr.web.componentes import tipo_aviso
@@ -119,10 +124,12 @@ _ALLOWED_COVER_HOSTS: dict[MetadataSource, tuple[str, ...]] = {
     MetadataSource.ANILIST: ("anilist.co",),
     MetadataSource.GCD: ("comics.org",),
     MetadataSource.OPEN_LIBRARY: ("covers.openlibrary.org",),
+    MetadataSource.FANDOM_DC: (FANDOM_CDN_HOST,),
+    MetadataSource.FANDOM_MARVEL: (FANDOM_CDN_HOST,),
 }
 
 
-def _cover_host_allowed(url: str, source: MetadataSource) -> bool:
+def cover_host_allowed(url: str, source: MetadataSource) -> bool:
     host = (urlsplit(url).hostname or "").lower()
     if not host:
         return False
@@ -260,11 +267,11 @@ async def portada(request: Request, url: str, source: MetadataSource):
     pantallazo [de Sonarr]?"). Caché en disco por hash de la URL
     (content-addressed: no hay series_id todavía), mismas cabeceras
     de caché que el resto de portadas de la app."""
-    if not _cover_host_allowed(url, source):
+    if not cover_host_allowed(url, source):
         raise HTTPException(status_code=400, detail="Host de portada no permitido")
 
-    clave = hashlib.sha256(url.encode("utf-8")).hexdigest()[:32]
-    cache_path = get_settings().covers_cache_path / "descubrir" / f"{clave}.jpg"
+    clave = clave_portada_descubrir(url)
+    cache_path = ruta_portada_descubrir(url, get_settings())
 
     motivo_fallo: list[str] = []
     if not await asyncio.to_thread(cache_path.exists) and not await fetch_and_cache_cover(
