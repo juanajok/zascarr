@@ -551,7 +551,7 @@ def test_buscar_ahora_avisa_de_que_puede_tardar_y_se_deshabilita():
     assert 'hx-post="/ui/wishlist/' in r.text and "buscar-ahora" in r.text
     assert 'hx-disable="this"' in r.text
     assert 'role="status" aria-live="polite"' in r.text
-    assert "puede tardar hasta 2 minutos" in r.text
+    assert "se atienden por turno" in r.text
 
 
 def test_anadir_a_deseados_pregunta_sin_recargar_la_pagina(monkeypatch):

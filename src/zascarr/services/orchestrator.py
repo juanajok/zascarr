@@ -89,6 +89,7 @@ from zascarr.services.candidatos import (
     desserializar_candidato,
     serializar_candidatos,
 )
+from zascarr.services.cola_busqueda import cola_de_fuente
 from zascarr.services.idiomas import idioma_canonico, idioma_declarado
 from zascarr.services.legal import is_acknowledged
 from zascarr.services.politica import (
@@ -802,8 +803,10 @@ class Orchestrator:
         from zascarr.utils.cortesia import CortesiaEnEspera
 
         resultado_prowlarr, resultado_foro = await asyncio.gather(
-            self._prowlarr_variantes(query, alias_consultas, settings),
-            foro() if foro is not None else self._forum_candidates(query),
+            self._en_cola("prowlarr",
+                          self._prowlarr_variantes(query, alias_consultas, settings)),
+            self._en_cola("foro",
+                          foro() if foro is not None else self._forum_candidates(query)),
             return_exceptions=True,
         )
         # `CancelledError` hereda de BaseException: no es un fallo de fuente, es la
@@ -841,7 +844,8 @@ class Orchestrator:
                     "revísalo en Ajustes")
             else:
                 try:
-                    entradas = await buscar_en_feed(url_blog, query, alias=alias_serie)
+                    entradas = await self._en_cola(
+                        "blog", buscar_en_feed(url_blog, query, alias=alias_serie))
                     results.extend(resultados_de_busqueda(entradas, url_blog))
                 except Exception:
                     logger.exception("orchestrator.blog_search_failed")
@@ -858,6 +862,12 @@ class Orchestrator:
             vistos.add(clave)
             unicos.append(resultado)
         return Consulta(unicos, motivo_prowlarr, motivo_blog, forum_flood, forum_espera)
+
+    async def _en_cola(self, fuente: str, coroutine):
+        """Espera el turno de una fuente sin bloquear a las demás."""
+        async with cola_de_fuente(fuente):
+            return await coroutine
+
 
     async def objetivo_de_serie(self, series_id) -> ObjetivoDeDeseo:
         """Qué es seguro para una serie, sin que haga falta un deseo (BL-QUIERO1, R5)."""
