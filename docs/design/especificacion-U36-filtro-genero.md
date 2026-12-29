@@ -50,3 +50,9 @@ fuentes como nombres libres (con espacios, tildes y signos), no como una taxonom
   plegado que la búsqueda de títulos; la semilla y los nombres de género no se tocan.
 - `Filtros`, `_leer_filtros`, `_qs`, `_contexto`, `_filtros_activos`, `_filtros_de_consulta` y
   las seis rutas que leen el estado del filtro incorporan `genero`.
+
+## Extensión posterior
+
+[U43](especificacion-U43-genero-en-espanol.md) amplía el mismo filtro con las etiquetas
+españolas y los alias de las fuentes (`Sci-Fi`/`sci_fi` → «Ciencia ficción»,
+`horror` → «Terror»), sin cambiar la tabla ni la condición de que el nombre sea libre.

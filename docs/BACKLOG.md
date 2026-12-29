@@ -1272,7 +1272,7 @@ la Pi. El informe completo, el método, las capturas y los descartes están en
 **No es una prueba con personas** y no sustituye U10. La base es un árbol limpio creado desde
 `origin/main` en `246d83b5`; no incluye los cambios locales de tema y lector de la otra rama.
 La ronda anotó 71 hallazgos de sesión (4 A, 34 M, 33 B); tras agrupar los que repiten causa,
-las tarjetas nuevas son U30–U42. El resto de observaciones queda en §2 del informe con su motivo.
+las tarjetas nuevas son U30–U42; la validación real posterior añadió U43. El resto de observaciones queda en §2 del informe con su motivo.
 
 **Cómo se trabaja: SDD + TDD.** Cada tarjeta nace con su especificación en `docs/design/`, con
 el contrato y una prueba prevista por criterio. Antes de programar se aprueba la spec; después
@@ -1282,6 +1282,8 @@ dependencias al runtime. Las tarjetas U30–U42 se implementaron en la correcci�
 2026-12-28; se fusionaron en la PR #1663 (squash `bd922268`) y se desplegaron en la Pi el
 2026-12-29 (`bd92226`), con backup previo `update_20261229_171546.sql.gz`. La validación real
 está en el [informe](design/auditoria-ux-masiva-2026-12-28.md#8-despliegue-y-validación-real-2026-12-29).
+**U43** nace de esa validación y queda en la rama `feat/u43-genero-en-espanol`, pendiente de
+revisión y despliegue.
 
 | ID | Historia | Aceptación | P | Est |
 |---|---|---|---|---|
@@ -1298,14 +1300,15 @@ está en el [informe](design/auditoria-ux-masiva-2026-12-28.md#8-despliegue-y-va
 | U40 | Como coleccionista que usa teclado, quiero ver dónde queda el foco al usar «Saltar al contenido», para no aterrizar a ciegas | `#main:focus` pinta un anillo sólido de 3 px con el color de foco; no cambia el enlace ni el HTML; el anillo global sigue igual ([especificación](design/especificacion-U40-foco-salto-visible.md)) | P2 | XS |
 | U41 | Como coleccionista que usa teclado, quiero llegar a los resultados de una búsqueda sin tabular por media pantalla | Si se envía la búsqueda con Intro desde el campo, el foco pasa a la rejilla; con el botón o al cambiar filtros no se mueve; fallo/cancelación no deja la marca; sin script nuevo y con `biblioteca-filtros.js` en 150 líneas ([especificación](design/especificacion-U41-foco-resultados-teclado.md)) | P2 | S |
 | U42 | Como coleccionista, quiero saber que el desplegable de la barra lateral es el tema, antes de abrirlo | El selector muestra visible «Tema» y conserva su `label for`; sigue oculto sin JavaScript y no cambian opciones ni disposición ([especificación](design/especificacion-U42-etiqueta-tema-visible.md)) | P2 | XS |
+| U43 | Como coleccionista, quiero leer y filtrar los géneros conocidos en español, aunque la fuente los llame «Sci-Fi», «Action» o «horror», para encontrar «Ciencia ficción» o «Terror» sin conocer el nombre interno | Ficha y filtro comparten un mapa puro de etiquetas y alias; «Ciencia ficción» encuentra «Sci-Fi», «Terror» encuentra «horror», se conservan URL/chips y no se crean ni migran filas ni se inventa «Misterio»; sin JS ni consulta por fila ([especificación](design/especificacion-U43-genero-en-espanol.md)) | P2 | S |
 
 **Hallazgos de la validación real (2026-12-29):**
 
 - **U36 en datos reales:** el filtro de género funciona con los nombres de la fuente
   («Sci-Fi», «sci_fi» → `AKIRA`), pero no con «Ciencia ficción»: las series están enlazadas a
   `Genre.name` y la UI no usa `Genre.name_es`. La base real tiene 17 nombres de género y solo
-  5 enlazados; no hay «Misterio». Queda como observación para decidir si se normalizan los
-  géneros de las fuentes o se traduce el nombre en la ficha y el filtro.
+  5 enlazados; no hay «Misterio». U43 corrige la etiqueta y el filtro en la rama; la cobertura
+  sigue limitada a los géneros que la fuente enlaza.
 - **U37 sin datos reales:** no hay listas de lectura en la base; el enlace de la barra se
   verificó en la plantilla, no con una lista real.
 - **U30/U39:** el caso real de `Absolute Wonder Woman` (16 de 19 filas disponibles) y
