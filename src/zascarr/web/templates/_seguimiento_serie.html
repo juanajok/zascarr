@@ -1,14 +1,14 @@
 {# #993: seguir números nuevos. Independiente de «Qué buscar»; sin `.primary`. #}
 <div id="seguimiento-serie" class="seguimiento-serie card ficha-bloque">
   <h2>Números nuevos</h2>
-  <p class="subtitle">ZascArr mirará el foro (E-links diarios) y Prowlarr. Si aparece un número
-    nuevo, lo buscará y te avisará.</p>
+  <p class="subtitle">ZascArr mirará el foro (E-links diarios), Prowlarr y el blog/RSS que tengas
+    configurado. Si aparece un número nuevo, lo buscará y te avisará.</p>
   {% if seguimiento_bloqueado_por_obra %}
   {{ ui.aviso("info", "Esta ficha es una obra autoconclusiva: no tiene números nuevos que seguir. Desmárcala en «Tomo único» si vuelve a ser una serie normal.") }}
   {% endif %}
   {% if not es_obra_unica %}
   {% if not fuentes_descarga_activas %}
-  {{ ui.aviso("info", "No hay fuente de descarga activa: el seguimiento no podrá detectar nada hasta que configures el foro o Prowlarr en Ajustes.") }}
+  {{ ui.aviso("info", "No hay fuente de descarga activa: el seguimiento no podrá detectar nada hasta que configures el foro, Prowlarr o el blog/RSS en Ajustes.") }}
   {% endif %}
   {% if activacion_bloqueada_por_aviso %}
   {{ ui.aviso("warn", "Falta aceptar el aviso legal: el seguimiento no se ha activado. Desactivar siempre se puede.") }}

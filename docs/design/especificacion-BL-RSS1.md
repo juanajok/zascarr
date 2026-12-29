@@ -23,7 +23,7 @@ el feed de Prowlarr por indexador, el blog/RSS y la entrega por el ciclo existen
 
 - **D1 — Feed por indexador.** Prowlarr no ofrece un RSS agregado: se usa el endpoint Torznab de
   cada indexador (`/{id}/api?t=search`, sin `query`), que Prowlarr identifica como novedades. Los
-  ыще 24 seleccionados declaran `supportsRss`; se medirá el coste (ver [medición](medicion-rss-2026-12-29.md)).
+  24 seleccionados declaran `supportsRss`; se medirá el coste (ver [medición](medicion-rss-2026-12-29.md)).
 - **D2 — Rotación y coste.** El lote no consulta los 24 de golpe: `seguimiento_max_indexers_rss`
   (6 por defecto) rota por la última tentativa. La última sincronización **válida** por indexador
   fija la ventana de `seguimiento_rss_ventana_dias` (2) para no perder lo que pasó durante una
@@ -93,7 +93,7 @@ el feed de Prowlarr por indexador, el blog/RSS y la entrega por el ciclo existen
 
 ## 3. Pruebas
 
-- Parser RSS de Prowlarr y `recent` (URL, API key fuera del resultado, enclosure/guid, fecha).
+- Parser RSS de Prowlarr y `recent` (URL, enclosure/link/guid, fecha y API key fuera de los logs).
 - Rotación, cupo, ventana y 429 en `_procesar_prowlarr`.
 - Blog: feed cruzado, ventana y dedupe.
 - Candidato de seguimiento enviado por el ciclo sin Prowlarr; candidato inválido descartado.

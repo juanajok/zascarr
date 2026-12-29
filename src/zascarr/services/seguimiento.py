@@ -35,9 +35,10 @@ from zascarr.models import (
     WishlistOrigin,
     WishlistStatus,
 )
+from zascarr.services.blog_feed import EntradaFeed
 from zascarr.services.candidatos import serializar_candidatos
 from zascarr.services.legal import is_acknowledged
-from zascarr.services.prowlarr import SearchResult
+from zascarr.services.prowlarr import SearchResult, prowlarr_indexers_seleccionados
 from zascarr.services.series import numero_de_grapa
 
 logger = structlog.get_logger()
@@ -443,66 +444,86 @@ async def _procesar_foro(
 
 async def _procesar_prowlarr(
     db: AsyncSession, prowlarr, series: list[Series], alias: dict[UUID, set[str]],
-    ahora: datetime, informe: InformeSeguimiento, *, max_series: int,
-    limite_deseos: int,
+    ahora: datetime, informe: InformeSeguimiento, *, max_indexers: int,
+    limite_deseos: int, ventana_dias: int,
 ) -> list[Hallazgo]:
-    """Prowlarr: rotación por serie (clave `serie:<uuid>`), una consulta por serie."""
-    if prowlarr is None or max_series <= 0:
+    """Prowlarr RSS: rota indexadores, conserva el release y aplica la ventana.
+
+    Cada indexador tiene su cursor: `visto_en` es la última tentativa (para no
+    repetirlo en la rotación) y `procesado_en` la última lectura correcta (para
+    la ventana). Un 429 o un fallo mueven la tentativa pero no la ventana.
+    """
+    if prowlarr is None or max_indexers <= 0 or limite_deseos <= 0:
         return []
-    rotacion = (await db.execute(
-        select(SeguimientoVisto)
-        .where(SeguimientoVisto.fuente == "prowlarr")
-        .where(SeguimientoVisto.clave.like("serie:%"))
-        .order_by(SeguimientoVisto.visto_en.asc())
-        .limit(max_series * 3)
-    )).scalars().all()
-    ultima: dict[str, SeguimientoVisto] = {r.clave: r for r in rotacion}
-
-    def _turno(s: Series) -> tuple[datetime, str]:
-        fila = ultima.get(f"serie:{s.id}")
-        return (fila.visto_en if fila is not None else datetime.min.replace(tzinfo=UTC),
-                str(s.id))
-
-    ordenadas = sorted(series, key=_turno)[:max_series]
-    hallazgos: list[Hallazgo] = []
-    for serie in ordenadas:
-        since = serie.follow_new_issues_since
-        if since is None:
-            # Sin frontera no se puede distinguir lo nuevo de lo histórico: no se toca.
-            continue
+    settings = get_settings()
+    ids = prowlarr_indexers_seleccionados(settings)
+    if not ids:
         try:
-            from zascarr.services.prowlarr import (
-                COMIC_CATEGORIES,
-                prowlarr_indexers_seleccionados,
-            )
-            seleccionados = prowlarr_indexers_seleccionados(get_settings())
-            opciones = {"categories": COMIC_CATEGORIES}
-            if seleccionados:
-                opciones["indexer_ids"] = seleccionados
-            resultados = await prowlarr.search(serie.title, **opciones)
+            ids = [i.id for i in await prowlarr.list_indexers()
+                   if getattr(i, "supports_rss", False)]
         except Exception as exc:
-            informe.errores.append(f"prowlarr:{type(exc).__name__}")
-            logger.warning("seguimiento.prowlarr_fallido", error=type(exc).__name__)
+            informe.errores.append(f"prowlarr-rss:{type(exc).__name__}")
+            logger.warning("seguimiento.prowlarr_rss_indexers_fallido",
+                           error=type(exc).__name__)
+            return []
+    if not ids:
+        return []
+
+    filas = (await db.execute(
+        select(SeguimientoVisto)
+        .where(SeguimientoVisto.fuente == "prowlarr-rss")
+        .where(SeguimientoVisto.clave.like("indexer:%"))
+        .order_by(SeguimientoVisto.visto_en.asc())
+    )).scalars().all()
+    cursor = {f.clave: f for f in filas}
+    minimo = datetime.min.replace(tzinfo=UTC)
+
+    def _ultima_tentativa(indexer_id: int) -> datetime:
+        fila = cursor.get(f"indexer:{indexer_id}")
+        return fila.visto_en if fila is not None and fila.visto_en is not None else minimo
+
+    ordenados = sorted(ids, key=lambda i: (_ultima_tentativa(i), i))[:max_indexers]
+    hallazgos: list[Hallazgo] = []
+    for indexer_id in ordenados:
+        if len(hallazgos) >= limite_deseos:
+            break
+        clave_cursor = f"indexer:{indexer_id}"
+        fila = cursor.get(clave_cursor)
+        ultima = fila.procesado_en if fila is not None else None
+        desde = ultima - timedelta(days=ventana_dias) if ultima is not None else None
+        try:
+            resultados = await prowlarr.recent(indexer_id, limit=100)
+        except Exception as exc:
+            informe.errores.append(f"prowlarr-rss:{type(exc).__name__}")
+            logger.warning("seguimiento.prowlarr_rss_fallido", indexer=indexer_id,
+                           error=type(exc).__name__)
+            if fila is None:
+                db.add(SeguimientoVisto(
+                    fuente="prowlarr-rss", clave=clave_cursor, visto_en=ahora,
+                    procesado_en=None))
+            else:
+                fila.visto_en = ahora
             continue
-        clave_serie = f"serie:{serie.id}"
-        fila = ultima.get(clave_serie)
-        if fila is None:
-            fila = SeguimientoVisto(fuente="prowlarr", clave=clave_serie,
-                                    visto_en=ahora, procesado_en=ahora)
-            db.add(fila)
-        else:
-            fila.visto_en = ahora
-            fila.procesado_en = ahora
+
+        completo = True
+        # Lo más reciente primero: si el cupo corta, lo nuevo ya ha entrado y
+        # la ventana conserva el resto para la pasada siguiente.
+        def _fecha_de(r):
+            return _fecha_de_actividad(getattr(r, "publish_date", None), ahora)
+
+        resultados = sorted(resultados, key=lambda r: _fecha_de(r) or minimo, reverse=True)
         for resultado in resultados:
-            fecha = _fecha_de_actividad(getattr(resultado, "publish_date", None), ahora)
-            # AC-8: sin fecha o anterior a la frontera no es un número nuevo.
-            if fecha is None or (since is not None and fecha < since):
+            fecha = _fecha_de(resultado)
+            if fecha is None:
+                continue  # sin fecha no se adivina novedad
+            if desde is not None and fecha < desde:
                 continue
             elegido = elegir_serie(resultado.title, series, alias)
             if elegido is None:
                 continue
-            serie_elegida, numero = elegido
-            if serie_elegida.id != serie.id:
+            serie, numero = elegido
+            since = serie.follow_new_issues_since
+            if since is None or fecha < since:
                 continue
             huella = _huella_release(
                 getattr(resultado, "indexer", ""), resultado.title,
@@ -515,22 +536,104 @@ async def _procesar_prowlarr(
             if visto is not None:
                 informe.desde_cache += 1
                 continue
-            db.add(SeguimientoVisto(fuente="prowlarr", clave=clave, huella=fecha.isoformat()
-                                    if fecha else None, visto_en=ahora,
-                                    procesado_en=ahora))
-            hallazgos.append(Hallazgo(fuente="prowlarr", clave=clave,
+            db.add(SeguimientoVisto(fuente="prowlarr", clave=clave, huella=fecha.isoformat(),
+                                    visto_en=ahora, procesado_en=ahora))
+            hallazgos.append(Hallazgo(fuente="prowlarr-rss", clave=clave,
                                       serie_id=serie.id, numero=numero,
                                       titulo=serie.title, candidate=resultado))
             if len(hallazgos) >= limite_deseos:
+                completo = False
                 break
+
+        if fila is None:
+            db.add(SeguimientoVisto(
+                fuente="prowlarr-rss", clave=clave_cursor, visto_en=ahora,
+                procesado_en=ahora if completo else None))
+        else:
+            fila.visto_en = ahora
+            if completo:
+                fila.procesado_en = ahora
+    return hallazgos
+
+
+async def _procesar_blog(
+    db: AsyncSession, blog, url: str, series: list[Series], alias: dict[UUID, set[str]],
+    ahora: datetime, informe: InformeSeguimiento, *, limite_deseos: int,
+    ventana_dias: int,
+) -> list[Hallazgo]:
+    """Blog/RSS del usuario: feed genérico, sin scrapear posts, con ventana."""
+    if blog is None or limite_deseos <= 0:
+        return []
+    from urllib.parse import urlsplit as _urlsplit
+    host = _urlsplit(url).hostname or "blog"
+    clave_cursor = f"feed:{host}"
+    fila = (await db.execute(
+        select(SeguimientoVisto).where(SeguimientoVisto.fuente == "blog",
+                                       SeguimientoVisto.clave == clave_cursor)
+    )).scalar_one_or_none()
+    ultima = fila.procesado_en if fila is not None else None
+    desde = ultima - timedelta(days=ventana_dias) if ultima is not None else None
+    try:
+        entradas = await blog(url, "")
+    except Exception as exc:
+        informe.errores.append(f"blog:{type(exc).__name__}")
+        logger.warning("seguimiento.blog_fallido", error=type(exc).__name__)
+        return []
+    hallazgos: list[Hallazgo] = []
+    completo = True
+
+    def _fecha_de(e: EntradaFeed):
+        return _fecha_de_actividad(e.publicado, ahora)
+
+    for entrada in sorted(entradas, key=lambda e: _fecha_de(e) or datetime.min.replace(tzinfo=UTC),
+                          reverse=True):
+        fecha = _fecha_de(entrada)
+        if fecha is None:
+            continue
+        if desde is not None and fecha < desde:
+            continue
+        elegido = elegir_serie(entrada.titulo, series, alias)
+        if elegido is None:
+            continue
+        serie, numero = elegido
+        since = serie.follow_new_issues_since
+        if since is None or fecha < since:
+            continue
+        huella = _huella_release(f"blog:{host}", entrada.titulo, 0)
+        clave = PLANTILLA_CLAVE_RELEASE.format(huella=huella)
+        visto = (await db.execute(
+            select(SeguimientoVisto).where(SeguimientoVisto.fuente == "blog",
+                                           SeguimientoVisto.clave == clave)
+        )).scalar_one_or_none()
+        if visto is not None:
+            informe.desde_cache += 1
+            continue
+        db.add(SeguimientoVisto(fuente="blog", clave=clave, huella=fecha.isoformat(),
+                                visto_en=ahora, procesado_en=ahora))
+        candidato = SearchResult(
+            title=entrada.titulo, indexer=f"blog:{host}",
+            download_url=entrada.descarga_url or "", size_bytes=0, seeders=0,
+            category="blog", publish_date=entrada.publicado)
+        hallazgos.append(Hallazgo(fuente="blog", clave=clave, serie_id=serie.id,
+                                  numero=numero, titulo=serie.title,
+                                  candidate=candidato))
         if len(hallazgos) >= limite_deseos:
+            completo = False
             break
+    if fila is None:
+        db.add(SeguimientoVisto(
+            fuente="blog", clave=clave_cursor, visto_en=ahora,
+            procesado_en=ahora if completo else None))
+    else:
+        fila.visto_en = ahora
+        if completo:
+            fila.procesado_en = ahora
     return hallazgos
 
 
 async def ejecutar_pasada(
     db: AsyncSession, *, ahora: datetime | None = None, foro=None, prowlarr=None,
-    notifier=None,
+    blog=None, notifier=None,
 ) -> InformeSeguimiento:
     """Una pasada completa: detecta, crea deseos, commit y avisa (una vez)."""
     ahora = ahora or datetime.now(UTC)
@@ -583,13 +686,31 @@ async def ejecutar_pasada(
         try:
             de_prowlarr = await _procesar_prowlarr(
                 db, prowlarr, series, alias, ahora, informe,
-                max_series=getattr(settings, "seguimiento_max_series_prowlarr", 10),
-                limite_deseos=getattr(settings, "seguimiento_max_deseos", 10))
+                max_indexers=getattr(settings, "seguimiento_max_indexers_rss", 6),
+                limite_deseos=getattr(settings, "seguimiento_max_deseos", 10),
+                ventana_dias=getattr(settings, "seguimiento_rss_ventana_dias", 2))
             informe.hallazgos += len(de_prowlarr)
             hallazgos.extend(de_prowlarr)
         except Exception as exc:
             informe.errores.append(f"prowlarr:{type(exc).__name__}")
             logger.warning("seguimiento.prowlarr_fallido", error=type(exc).__name__)
+
+    url_blog = (getattr(settings, "blog_feed_url", "") or "").strip()
+    blog_configurado = bool(getattr(settings, "blog_feed_enabled", False) and url_blog)
+    if blog is None and blog_configurado:
+        from zascarr.services.blog_feed import buscar_en_feed
+        blog = buscar_en_feed
+    if blog is not None:
+        try:
+            de_blog = await _procesar_blog(
+                db, blog, url_blog, series, alias, ahora, informe,
+                limite_deseos=getattr(settings, "seguimiento_max_deseos", 10),
+                ventana_dias=getattr(settings, "seguimiento_rss_ventana_dias", 2))
+            informe.hallazgos += len(de_blog)
+            hallazgos.extend(de_blog)
+        except Exception as exc:
+            informe.errores.append(f"blog:{type(exc).__name__}")
+            logger.warning("seguimiento.blog_fallido", error=type(exc).__name__)
 
     # Un deseo por (serie, número), como mucho el cupo de la pasada.
     unicos: list[Hallazgo] = []

@@ -77,7 +77,11 @@ from zascarr.services.apartados import (
 )
 from zascarr.services.auth import sign_token, verify_token
 from zascarr.services.blog_feed import buscar_en_feed, estado_feed, resultados_de_busqueda
-from zascarr.services.candidatos import MARCA_CLAVE_PROWLARR, serializar_candidatos
+from zascarr.services.candidatos import (
+    MARCA_CLAVE_PROWLARR,
+    desserializar_candidato,
+    serializar_candidatos,
+)
 from zascarr.services.legal import is_acknowledged
 from zascarr.services.politica import (
     ESTADOS_REACTIVABLES,
@@ -395,9 +399,6 @@ class Orchestrator:
         return (
             select(Wishlist)
             .where(Wishlist.status.in_([WishlistStatus.WANTED, WishlistStatus.FAILED]))
-            # BL-CAND1: lo que ya tiene candidatos guardados no se vuelve a buscar solo.
-            .where(or_(Wishlist.candidates.is_(None),
-                       func.jsonb_array_length(Wishlist.candidates) == 0))
             # T-62: un fallo de ENVÍO se rige por su propio backoff (10 min,
             # 30 min, 2 h, 6 h); vencido, entra aunque el cooldown global de 6 h
             # aún no haya pasado — si no, las esperas cortas nunca servirían.
@@ -561,6 +562,9 @@ class Orchestrator:
         item.next_retry_at = None
 
     async def _process_item(self, item: Wishlist) -> bool:
+        guardado = await self._procesar_candidato_guardado(item)
+        if guardado is not None:
+            return guardado
         candidates = await self._search_and_rank(item)
         if not candidates:
             return False  # ya se dejó constancia del motivo dentro de _search_and_rank
@@ -1021,6 +1025,26 @@ class Orchestrator:
             manual=True,
         )
         return True
+
+    async def _procesar_candidato_guardado(self, item: Wishlist) -> bool | None:
+        """BL-RSS1: envía el candidato que dejó el seguimiento, sin buscar otra vez.
+
+        Devuelve True/False si había un candidato válido y se intentó su envío;
+        None si no había ninguno válido (y limpia la lista para permitir la
+        búsqueda normal). Reutiliza `send_manual_candidate`: mismo cerrojo de
+        estado, backend activo y aviso legal que la elección humana.
+        """
+        datos = getattr(item, "candidates", None) or []
+        if not datos:
+            return None
+        objetivo = self._objetivos.pop(item.id, None) or await self._objetivo_de(item)
+        for dato in datos:
+            candidato = desserializar_candidato(dato)
+            if candidato is not None and es_seguro(candidato.title, objetivo):
+                return await self.send_manual_candidate(item, candidato)
+        item.candidates = []
+        await self.db.flush()
+        return None
 
     async def _build_query(self, item: Wishlist) -> str | None:
         if item.search_query:

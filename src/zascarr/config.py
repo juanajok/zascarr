@@ -310,6 +310,10 @@ class Settings(BaseSettings):
     seguimiento_foro_id: int = Field(default=5, ge=1)
     seguimiento_max_temas: int = Field(default=10, ge=0, le=100)
     seguimiento_max_series_prowlarr: int = Field(default=10, ge=0, le=100)
+    # BL-RSS1: feeds de Prowlarr por indexador. La medición del 2026-12-29
+    # (24 soportan RSS, 10 respondieron 429 de golpe) obliga a rotar.
+    seguimiento_max_indexers_rss: int = Field(default=6, ge=0, le=100)
+    seguimiento_rss_ventana_dias: int = Field(default=2, ge=0, le=30)
     seguimiento_max_deseos: int = Field(default=10, ge=0, le=100)
     seguimiento_max_avisos: int = Field(default=5, ge=0, le=50)
     seguimiento_retencion_dias: int = Field(default=90, ge=1, le=3650)
