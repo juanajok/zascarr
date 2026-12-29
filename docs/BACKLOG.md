@@ -1263,13 +1263,13 @@ la Pi. El informe completo, el método, las capturas y los descartes están en
 **No es una prueba con personas** y no sustituye U10. La base es un árbol limpio creado desde
 `origin/main` en `246d83b5`; no incluye los cambios locales de tema y lector de la otra rama.
 La ronda anotó 71 hallazgos de sesión (4 A, 34 M, 33 B); tras agrupar los que repiten causa,
-las tarjetas nuevas son U30–U37. El resto de observaciones queda en §2 del informe con su motivo.
+las tarjetas nuevas son U30–U38. El resto de observaciones queda en §2 del informe con su motivo.
 
 **Cómo se trabaja: SDD + TDD.** Cada tarjeta nace con su especificación en `docs/design/`, con
 el contrato y una prueba prevista por criterio. Antes de programar se aprueba la spec; después
 se acredita el rojo por el motivo esperado, se implementa lo mínimo y se refactoriza en verde.
 Las pruebas de navegador/JavaScript se ejecutan con los patrones ya existentes; no añaden
-dependencias al runtime. Las tarjetas U30–U37 se implementaron en la corrección del
+dependencias al runtime. Las tarjetas U30–U38 se implementaron en la corrección del
 2026-12-28 y tienen pruebas en verde; queda la revisión del PO.
 
 | ID | Historia | Aceptación | P | Est |
@@ -1282,13 +1282,14 @@ dependencias al runtime. Las tarjetas U30–U37 se implementaron en la correcci�
 | U35 | Como coleccionista, quiero textos en singular, sin jerga interna y sin remitir al instalador, para leer la interfaz sin ruido | Singular en la insignia de Deseados, tarjetas de carpeta, asistente y Completitud; ayuda de Deseados y lector actualizada; `_Unsorted` fuera del texto visible; el aviso de versión no pide consultar al instalador; «peticiones de estas series» ([especificación](design/especificacion-U35-textos-sin-jerga-ni-concordancia.md)) | P2 | S |
 | U36 | Como coleccionista, quiero filtrar por género desde Biblioteca, para encontrar las series de ciencia ficción o misterio sin adivinar etiquetas | Campo de texto «Género» en Filtros; coincide sin distinguir mayúsculas, tildes ni signos; combina con búsqueda y resto de filtros; conserva URL, búsquedas guardadas, chip y «Limpiar filtros»; sin consulta extra ni JS nuevo ([especificación](design/especificacion-U36-filtro-genero.md)) | P2 | S |
 | U37 | Como lector, quiero ver en la barra del lector la lista desde la que estoy leyendo, para volver a ella sin llegar al final ni recordar su nombre | La barra muestra un enlace `Lista «Nombre»` cuando hay contexto de lista válido, también en el último número; sin lista o con contexto inválido no aparece; no cambia el final ni el orden de controles ni añade JS ([especificación](design/especificacion-U37-lista-en-lector.md)) | P2 | S |
+| U38 | Como coleccionista, quiero entender en Mejoras qué significan los niveles de calidad y las semillas, y saber qué archivo de mi biblioteca es la copia actual, para decidir mejor | Ayuda desplegable con la escala y las semillas; «Archivo actual: «nombre»» o «no consta» por propuesta; el escaneo guarda el `file_id` de la copia de mejor calidad; sin consultas por fila ni cambios en acciones ([especificación](design/especificacion-U38-mejoras-calidad-y-copia.md)) | P2 | S |
 
 **Hallazgos de la ronda sin tarjeta de implementación:**
 
 - **M/B que se retoman al tocar su pantalla:** foco tras navegación completa y paradas de
   tabulación en resultados; panel de filtros con pie fijo; barra de secciones desplazable;
-  títulos con elipsis; explicación de
-  calidades/semillas en Mejoras; Inicio sin frase de producto; Ajustes sin jerarquía de
+  títulos con elipsis; formato del tamaño en Mejoras; Inicio sin frase de producto;
+  Ajustes sin jerarquía de
   obligatorio/opcional; entrada de Ayuda; etiqueta visible de tema; campos de seguridad;
   títulos de Inicio; accesos de «Más» con desplazamiento.
 - **Decisiones ya tomadas que no se reabren:** Sagas fuera del menú «Más» (BL-UX12/F4);
