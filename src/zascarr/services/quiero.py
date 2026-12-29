@@ -67,6 +67,7 @@ DESEO_INTOCABLE = ("El deseo de toda la serie que ya tenías se está buscando o
 
 class Alcance(StrEnum):
     TODOS = "todos"
+    AHORA_Y_SALGAN = "ahora_y_salgan"
     ENCONTRADOS = "encontrados"
     NUEVOS = "nuevos"
     NUMERO = "numero"
@@ -93,8 +94,12 @@ class Pregunta:
     def opciones(self) -> tuple[Alcance, ...]:
         if self.obra_unica:
             return (Alcance.TOMO,)
-        primera = Alcance.TODOS if self.total else Alcance.ENCONTRADOS
-        resto = (Alcance.NUEVOS, Alcance.NUMERO)
+        if self.total:
+            primera = Alcance.TODOS
+            resto = (Alcance.NUEVOS, Alcance.NUMERO)
+        else:
+            primera = Alcance.AHORA_Y_SALGAN
+            resto = (Alcance.ENCONTRADOS, Alcance.NUEVOS, Alcance.NUMERO)
         return (primera, *resto, *((Alcance.TOMO,) if self.ofrece_tomo else ()))
 
 
@@ -160,6 +165,8 @@ class Pedido:
     en_camino: bool = False
     deseo_intocable: bool = False
     veto: str | None = None
+    #: BL-QUIERO3: además de los marcados, se sigue la serie.
+    seguir: bool = False
 
 
 async def _bloquear(db: AsyncSession, series_id: UUID) -> None:
@@ -248,7 +255,9 @@ async def pedir(db: AsyncSession, serie: Series, alcance: Alcance, numero: int |
     `total`: el de la fuente, solo para una serie recién creada (R3.1)."""
     await _bloquear(db, serie.id)
     pedido = Pedido(serie.id, alcance)
-    if alcance == Alcance.ENCONTRADOS:
+    if alcance in (Alcance.ENCONTRADOS, Alcance.AHORA_Y_SALGAN):
+        # La nueva opción solo enseña los números; el seguimiento se enciende al
+        # confirmar cuáles se piden. «Los que haya ahora» sigue igual.
         return pedido
     if alcance == Alcance.TOMO:
         serie.kind = SeriesKind.ONE_SHOT
@@ -294,7 +303,8 @@ async def _generar(db: AsyncSession, serie: Series, pedido: Pedido) -> None:
         .order_by(Wishlist.numero))).scalars().all())
 
 
-async def pedir_numeros(db: AsyncSession, serie: Series, numeros: list[int]) -> Pedido:
+async def pedir_numeros(db: AsyncSession, serie: Series, numeros: list[int], *,
+                        seguir: bool = False) -> Pedido:
     """R5.3: un deseo por cada número marcado."""
     marcados = sorted(set(numeros))
     if not marcados:
@@ -304,12 +314,15 @@ async def pedir_numeros(db: AsyncSession, serie: Series, numeros: list[int]) -> 
     if serie.kind == SeriesKind.ONE_SHOT:
         raise PeticionNoValidaError("Esa opción ya no vale para esta serie: vuelve a abrirla.")
     await _bloquear(db, serie.id)
-    pedido = Pedido(serie.id, None)
+    pedido = Pedido(serie.id, None, seguir=seguir)
     pedido.deseo_intocable = await _quitar_deseo_de_serie(db, serie.id)
     poseidos = await numeros_poseidos(db, serie.id)
     pedidos = await numeros_pedidos(db, serie.id)
     for numero in marcados:
         await _pedir_un_numero(db, pedido, numero, poseidos, pedidos)
+    if seguir:
+        # Mismo gesto: los marcados ahora y el seguimiento para lo que salga.
+        _seguir(serie)
     return pedido
 
 
@@ -401,6 +414,8 @@ def mensajes(pedido: Pedido, *, buscar: bool, ahora: int) -> list[str]:
             textos.append(f"{cabeza} Se buscan ahora.")
         else:
             textos.append(f"{cabeza} Se buscan ahora los {ahora} primeros y el resto por turnos.")
+    if pedido.seguir:
+        textos.append("También se pedirá cada número nuevo cuando salga.")
     if pedido.deseo_intocable:
         textos.append(DESEO_INTOCABLE)
     if buscar and pedido.ids and not hay_fuente_de_busqueda(settings):

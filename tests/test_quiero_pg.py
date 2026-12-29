@@ -560,6 +560,7 @@ class TestElegirNumeros:
         assert 'hx-post="/ui/wishlist/numeros-encontrados"' in r.text and 'hx-trigger="load"' in r.text
         assert "Buscando…" in r.text and "Cancelar" in r.text
         assert fuentes.consultas == [] and await deseos(entorno.banco) == []
+        assert (await la_serie(entorno.banco)).follow_new_issues is False
 
     @pytest.mark.asyncio
     async def test_numeros_encontrados_seguros_y_sin_repetir(self, entorno, fuentes, monkeypatch):
@@ -634,11 +635,12 @@ class TestElegirNumeros:
         await terminar_busquedas()
         assert [(d.numero, d.origen) for d in await deseos(entorno.banco)] == [
             (3, WishlistOrigin.MANUAL), (5, WishlistOrigin.MANUAL)]
+        assert (await la_serie(entorno.banco)).follow_new_issues is False
         r = await post("/ui/wishlist/pedir-numeros", series_id=str(sid), buscar="true")
         assert "No has marcado ningún número." in r.text
 
     @pytest.mark.asyncio
-    async def test_ahora_y_salgan_no_enciende_El_seguimiento_hasta_marcar(self, entorno, fuentes, monkeypatch):
+    async def test_ahora_y_salgan_no_enciende_el_seguimiento_hasta_marcar(self, entorno, fuentes, monkeypatch):
         sid = await sembrar_serie(entorno.banco, total=None)
         r = await pedir(sid, "ahora_y_salgan")
         assert 'hx-post="/ui/wishlist/numeros-encontrados"' in r.text
@@ -647,8 +649,8 @@ class TestElegirNumeros:
         assert (await la_serie(entorno.banco)).follow_new_issues is False
 
         fuentes.nombres = ["Saga 001 (2012).cbz"]
-        html = await post("/ui/wishlist/numeros-encontrados", series_id=str(sid),
-                          seguir="true", buscar="false")
+        html = (await post("/ui/wishlist/numeros-encontrados", series_id=str(sid),
+                           seguir="true", buscar="false")).text
         assert casillas(html) == [1]
         assert 'name="seguir" value="true"' in html
         assert "También se seguirá la serie" in html

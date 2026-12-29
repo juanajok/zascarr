@@ -252,26 +252,27 @@ async def pedir(
              dependencies=[Depends(require_legal_acknowledgment)])
 async def numeros_encontrados(
     request: Request, series_id: UUID = Form(...), buscar: bool = Form(default=False),
-    db: AsyncSession = Depends(get_db),
+    seguir: bool = Form(default=False), db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     serie = await web_quiero.serie_de(db, series_id)
     if serie is None:
         return web_quiero.error(request, web_quiero.SERIE_AUSENTE)
-    return await web_quiero.numeros(request, db, serie, buscar=buscar)
+    return await web_quiero.numeros(request, db, serie, buscar=buscar, seguir=seguir)
 
 
 @router.post("/pedir-numeros", response_class=HTMLResponse,
              dependencies=[Depends(require_legal_acknowledgment)])
 async def pedir_numeros(
     request: Request, series_id: UUID = Form(...), numeros: list[str] = Form(default=[]),
-    buscar: bool = Form(default=False), db: AsyncSession = Depends(get_db),
+    buscar: bool = Form(default=False), seguir: bool = Form(default=False),
+    db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     serie = await web_quiero.serie_de(db, series_id)
     if serie is None:
         return web_quiero.error(request, web_quiero.SERIE_AUSENTE)
     try:
         marcados = [quiero.validar_numero(n) for n in numeros]
-        pedido = await quiero.pedir_numeros(db, serie, marcados)
+        pedido = await quiero.pedir_numeros(db, serie, marcados, seguir=seguir)
     except quiero.PeticionNoValidaError as exc:
         return web_quiero.error_en_la_lista(request, series_id, str(exc))
     return await web_quiero.responder(request, db, pedido, series_id, buscar=buscar)
