@@ -1366,7 +1366,8 @@ class Orchestrator:
             return MotivoApartado.SIN_EL_NOMBRE
         veredicto = dictaminar(candidato.title, objetivo)
         if not veredicto.coincide:
-            assert veredicto.motivo is not None
+            if veredicto.motivo is None:
+                raise ValueError("El dictamen de identidad no trae motivo")
             return motivo_de_identidad(veredicto.motivo)
         return cls._motivo_de_descarga(candidato)
 
