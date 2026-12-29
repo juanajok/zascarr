@@ -811,8 +811,7 @@ class DiscoveryService:
         self, query: str, limit: int, *, idioma: str = ""
     ) -> list[DiscoveryResult]:
         async with GCDClient() as client:
-            hits = (await client.search_series(query, limit=limit, idioma=idioma) if idioma
-                    else await client.search_series(query, limit=limit))
+            hits = await client.search_series(query, limit=limit, idioma=idioma)
         resultados: list[DiscoveryResult] = []
         for h in hits:
             clasificacion = es_edicion_espanola(h)
