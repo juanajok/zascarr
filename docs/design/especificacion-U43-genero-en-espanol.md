@@ -1,6 +1,6 @@
 # U43 — Los géneros conocidos se leen y se filtran en español
 
-Estado: contrato redactado tras la validación real del 2026-12-29; pendiente de aprobación del PO.
+Estado: aprobada para implementar por el PO (adelante, 2026-12-29); pendiente de fusión y despliegue.
 
 ## Problema
 
