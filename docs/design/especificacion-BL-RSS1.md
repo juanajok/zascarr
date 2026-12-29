@@ -1,7 +1,7 @@
 # Especificación — BL-RSS1: sincronización RSS por indexador, foro y blog
 
 > **Estado:** aprobada por el encargo directo del PO de avanzar con el lote 6 (2026-12-29);
-> implementación en curso.
+> implementada en la rama `feat/bl-rss1`, pendiente de revisión, fusión y despliegue.
 > **Alcance:** lote 6 del [plan de búsquedas](auditoria-busquedas-2026-12-28.md), H-04 y la parte
 > de H-08 que mide y acota el coste. No incluye cadencia/estados visibles (lote 7), «ahora y
 > salga» (lote 5), packs, manga ni cambios de identidad.
@@ -100,7 +100,30 @@ el feed de Prowlarr por indexador, el blog/RSS y la entrega por el ciclo existen
 - Regresión de identidad, alias, foro, candidates, QUIERO y ciclo.
 - Medición de los 24 soportes y del coste documentada.
 
-## 4. Cierre
+## 4. Implementación y verificación
+
+- Rama `feat/bl-rss1`, apilada sobre `feat/bl-quiero3`: `f6e1d6a9` especificación y medición,
+  `4bc127df` implementación.
+- `ProwlarrClient.recent` lee el RSS Torznab por indexador. El seguimiento rota
+  `seguimiento_max_indexers_rss` (6), conserva la ventana válida por indexador
+  (`seguimiento_rss_ventana_dias`, 2) y guarda el release como candidato. El blog/RSS entra por
+  `blog_feed.buscar_en_feed`; el foro conserva su adaptador.
+- El ciclo deja de excluir los deseos con candidatos: `_process_item` valida el candidato guardado
+  con `es_seguro` y lo envía con `send_manual_candidate` sin consultar fuentes. Si no es válido,
+  lo descarta y busca como antes. La ficha de serie anuncia el blog/RSS como fuente.
+- Verificación: **699** pruebas unitarias dirigidas, **36** de ciclo con Postgres y **72** de
+  QUIERO con Postgres, en verde. Incluye parser RSS, `recent`, rotación/cupo/ventana/429,
+  blog con ventana y dedupe, candidate enviado sin Prowlarr, y compose/`.env` de los dos ajustes
+  nuevos.
+- Medición (2026-12-29): 24/24 indexadores con `supportsRss`; 24 consultas a concurrencia 2:
+  16,72 s, 4.395.548 bytes, 14 respuestas 200 (894 ítems) y 10 respuestas 429. Por eso la
+  activación es de 6 feeds por pasada, no de 24.
+- **No desplegado.** La Pi sigue en `main@246d83b5`; no se ha visto una pasada RSS real, ni se ha
+  probado un feed de blog real ni el navegador. El foro no gana ventana global en este lote: su
+  marca por tema y la frontera por serie siguen siendo su mecanismo. No se añade pantalla de coste
+  o próxima pasada (lote 7).
+
+## 5. Cierre
 
 Sin migración. La Pi no se despliega; tras desplegar se comprobará una pasada con 6 indexadores,
 una caída simulada dentro de la ventana y un número nuevo enviado sin segunda búsqueda. El foro y
