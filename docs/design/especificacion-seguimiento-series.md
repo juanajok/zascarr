@@ -271,3 +271,10 @@ por indexador, rota hasta 6 feeds por pasada y aplica una ventana válida de 2 d
 El blog/RSS entra como tercera fuente. El release se conserva en `Wishlist.candidates` y el
 ciclo lo envía con `send_manual_candidate` si `es_seguro`; no se descarga dentro del job de
 seguimiento. El foro conserva su listado, su marca por tema y su frontera por serie.
+
+
+## 14. Addendum BL-CAD1 (2026-12-29)
+
+`cargar_series_seguidas` excluye las series que están en una colección con
+`CollectionAutoSearch.EXCLUIR`; el flag `follow_new_issues` y su fecha se conservan. Al quitar el
+veto, la serie vuelve a entrar en la siguiente pasada.

@@ -1,7 +1,7 @@
 # Especificación — BL-CAD1: cadencia por antigüedad, estado visible y veto al seguimiento
 
 > **Estado:** aprobada por el encargo directo del PO de avanzar con el lote 7 (2026-12-29);
-> implementación en curso.
+> implementada en la rama `feat/bl-cad1`, pendiente de revisión, fusión y despliegue.
 > **Alcance:** lote 7 del [plan de búsquedas](auditoria-busquedas-2026-12-28.md), H-08 y la parte
 > de H-09 del veto de colección. No incluye RSS (lote 6), «ahora y salga» (lote 5), packs, manga
 > ni una pantalla nueva de cupo.
@@ -76,7 +76,24 @@ seguimiento seguía cargando sus series.
 - `tests/test_colecciones_pg.py`: la vista de seguimiento excluye la serie vetada.
 - Regresión de ciclo, QUIERO, RSS, foro y candidatos.
 
-## 4. Cierre
+## 4. Implementación y verificación
+
+- Rama `feat/bl-cad1`, apilada sobre `feat/bl-rss1`: `1440dd42` especificación, `dd9fc945`
+  implementación.
+- `services/cadencia.py` define los tramos (6 h / 24 h / 7 días) y el próximo intento; el SQL de
+  `_elegibles` usa los mismos días. Deseados muestra la última pasada, el próximo intento global
+  y de cada fila, y el cupo de política con las usadas en la última hora.
+- `cargar_series_seguidas` excluye las series de colecciones `EXCLUIR`; el flag de seguimiento no
+  se borra.
+- Verificación: **706** pruebas unitarias dirigidas, **38** de ciclo con Postgres, **72** de
+  QUIERO con Postgres y **17** de colecciones con Postgres, en verde. Incluye los tramos de
+  cadencia, el próximo intento con backoff, la vista del resumen/cupo y el veto al seguimiento.
+- **No desplegado.** La Pi sigue en `main@246d83b5`; no se ha comprobado el resumen en navegador
+  ni una cadencia real de días. «Última pasada» es el paso más reciente del orquestador en este
+  proceso; tras un arranque se usa la última búsqueda guardada, sin tabla nueva. No se añade una
+  pantalla ni un botón.
+
+## 5. Cierre
 
 Sin migración. La Pi no se despliega; tras desplegar se comprobará en Deseados que un deseo
 antiguo dice «próximo intento» semanal, que el resumen no miente y que una serie de una colección
