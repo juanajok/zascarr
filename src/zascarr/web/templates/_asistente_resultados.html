@@ -71,7 +71,7 @@
                 "portada-actual-img", "lazy", "Portada de " ~ archivo_nombre) }}
   <figcaption>
     <span class="filename">{{ archivo_nombre }}</span>
-    {% if numero_leido %}<span class="caption">Número leído: {{ numero_leido }}{% if numero_por_comprobar %} (por confirmar){% endif %}</span>{% endif %}
+    {% if numero_leido %}<span class="muted">Número leído: {{ numero_leido }}{% if numero_por_comprobar %} (por confirmar){% endif %}</span>{% endif %}
   </figcaption>
 </figure>
 {% endif %}
