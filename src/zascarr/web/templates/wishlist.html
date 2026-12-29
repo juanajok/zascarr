@@ -65,13 +65,13 @@
     <button type="button" class="btn ghost" id="desmarcar-lote">Desmarcar todos</button>
     <p class="muted" id="estado-seleccion-lote" role="status" aria-atomic="true"></p>
     {% if explica_tope %}
-    <p class="muted" id="porque-tope-lote">Se buscan uno tras otro y cada uno puede tardar hasta 2 minutos; por eso, {{ max_lote }} como máximo por tanda.</p>
+    <p class="muted" id="porque-tope-lote">Se buscan uno tras otro y las búsquedas se atienden por turno; por eso, {{ max_lote }} como máximo por tanda.</p>
     {% endif %}
   </div>
   <button type="submit" class="btn ghost" id="boton-buscar-lote">Buscar seleccionados</button>
 </form>
 <span id="buscando-lote" class="htmx-indicator caption" role="status" aria-live="polite">
-  Buscando seleccionados… puede tardar hasta 2 minutos por deseo; puedes dejar de esperar.
+  Buscando seleccionados… cada deseo puede tardar y se atienden por turno; puedes dejar de esperar.
   <button type="button" class="btn ghost sm" id="cancelar-lote"
           hx-get="/ui/wishlist/aviso-cancelado-lote"
           hx-target="#aviso-cancelado-lote" hx-swap="innerHTML"

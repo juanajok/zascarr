@@ -157,7 +157,7 @@ def test_ux24_explica_el_tope_solo_si_hace_falta(monkeypatch):
     buscable = (WishlistStatus.WANTED, None)
     descargando = (WishlistStatus.DOWNLOADING, None)
     con_nueve = _pagina(*[buscable] * 9)
-    assert ("Se buscan uno tras otro y cada uno puede tardar hasta 2 minutos; por eso, 8 como "
+    assert ("Se buscan uno tras otro y las búsquedas se atienden por turno; por eso, 8 como "
             "máximo por tanda.") in _texto(con_nueve)
     ident = re.search(r'<button[^>]*id="marcar-lote"[^>]*aria-describedby="([^"]+)"', con_nueve)
     assert ident and f'id="{ident.group(1)}"' in con_nueve

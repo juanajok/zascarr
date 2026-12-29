@@ -551,7 +551,7 @@ def test_buscar_ahora_avisa_de_que_puede_tardar_y_se_deshabilita():
     assert 'hx-post="/ui/wishlist/' in r.text and "buscar-ahora" in r.text
     assert 'hx-disable="this"' in r.text
     assert 'role="status" aria-live="polite"' in r.text
-    assert "puede tardar hasta 2 minutos" in r.text
+    assert "se atienden por turno" in r.text
 
 
 def test_anadir_a_deseados_pregunta_sin_recargar_la_pagina(monkeypatch):
@@ -1027,3 +1027,34 @@ class TestCausaYConfirmacion:
         assert "hx-confirm" not in t          # confirmación visible, no un diálogo
         assert t.index('<details class="candidato-confirmar">') < t.index("enviar-candidato")
         assert "Sí, descargar" in t and 'name="token"' in t
+
+
+class TestIdiomaDeseo:
+    def test_la_pagina_tiene_selector_de_idioma_de_edicion_y_de_descarga(self):
+        series = Series(id=uuid4(), title="Batman", tradition=ComicTradition.AMERICAN)
+        item = make_wishlist_item(series)
+        item.series = series
+        item.issue = None
+        sesion = FakeSession(exec_queue=[FakeExecResult([item]), _accepted()])
+        with use_fake_session(sesion) as client:
+            r = client.get("/ui/wishlist")
+
+        assert 'id="idioma-deseados"' in r.text
+        assert "Idioma de descarga" in r.text
+
+    def test_cambiar_idioma_no_busca_y_limpia_candidatos(self):
+        series = Series(id=uuid4(), title="Batman", tradition=ComicTradition.AMERICAN)
+        item = make_wishlist_item(series)
+        item.series = series
+        item.issue = None
+        item.candidates = [{"title": "Batman 012.cbz"}]
+        item.language = None
+        sesion = FakeSession(get_map={(Wishlist, item.id): item},
+                             exec_queue=[FakeExecResult([item])])
+        with use_fake_session(sesion) as client:
+            r = client.post(f"/ui/wishlist/{item.id}/idioma", data={"idioma": "es"})
+
+        assert r.status_code == 200
+        assert item.language == "es" and item.candidates == []
+        assert "Idioma de descarga" in r.text
+        assert 'value="es" selected' in r.text
