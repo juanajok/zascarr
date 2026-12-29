@@ -22,6 +22,8 @@ class MotivoApartado(StrEnum):
     PESA_DEMASIADO = "pesa_demasiado"
     TOMO = "tomo"
     EDICION = "edicion"
+    OTRO_IDIOMA = "otro_idioma"
+    IDIOMA_SIN_DECLARAR = "idioma_sin_declarar"
     OTRO_NUMERO = "otro_numero"
     SIN_NUMERO = "sin_numero"
     OTRA_SERIE = "otra_serie"
@@ -46,6 +48,8 @@ _TITULOS = {
     MotivoApartado.PESA_DEMASIADO: "Encaja, pero pesa más de 500 MB",
     MotivoApartado.TOMO: "Tomo o recopilatorio",
     MotivoApartado.EDICION: "Otra edición o versión",
+    MotivoApartado.OTRO_IDIOMA: "Otro idioma",
+    MotivoApartado.IDIOMA_SIN_DECLARAR: "Idioma sin declarar",
     MotivoApartado.OTRO_NUMERO: "Otro número",
     MotivoApartado.SIN_NUMERO: "Sin número en el nombre",
     MotivoApartado.OTRA_SERIE: "Otra serie",

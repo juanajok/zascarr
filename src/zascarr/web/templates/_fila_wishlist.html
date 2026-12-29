@@ -9,6 +9,18 @@
   <div class="wishlist-estado" id="estado-fila-{{ row.item.id }}">
     {% include "_estado_wishlist.html" %}
   </div>
+  {% if row.puede_cambiar_idioma %}
+  <div class="wishlist-idioma">
+    <label for="idioma-{{ row.item.id }}">Idioma de descarga</label>
+    <select name="idioma" id="idioma-{{ row.item.id }}"
+            hx-post="/ui/wishlist/{{ row.item.id }}/idioma"
+            hx-trigger="change" hx-target="#fila-{{ row.item.id }}" hx-swap="outerHTML">
+      {% for codigo, etiqueta in row.idiomas %}
+      <option value="{{ codigo }}"{% if codigo == row.idioma_actual %} selected{% endif %}>{{ etiqueta }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  {% endif %}
   {% if row.puede_buscar_ahora %}
   <div class="candidatos-wishlist" id="candidatos-{{ row.item.id }}">
     {% set filas = row.candidatos_guardados %}

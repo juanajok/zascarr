@@ -540,6 +540,21 @@ async def test_un_deseo_con_candidato_guardado_se_envia_sin_buscar(mundo):
     assert (await mundo.ver(deseo)).status is WishlistStatus.DOWNLOADING
 
 
+# ── BL-IDIOMA1: el idioma del deseo filtra el envío ──────────────────────────
+
+async def test_el_idioma_del_deseo_decide_que_release_se_envia(mundo):
+    serie = await mundo.serie("Batman")
+    await mundo.deseo(serie=serie, numero=12, language="es")
+    mundo.resultados = [
+        resultado("Batman 012 [ESP].cbz"),
+        resultado("Batman 012 [ENG].cbz"),
+    ]
+
+    await mundo.ciclo()
+
+    assert mundo.enviadas == ["Batman 012 [ESP].cbz"]
+
+
 # ── BL-CAD1: la cadencia se estira con la antigüedad ─────────────────────────
 
 async def _envejecer(mundo, deseo, *, dias: int, ultima_hace_horas: int) -> None:

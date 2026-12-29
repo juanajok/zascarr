@@ -40,11 +40,13 @@ class FakeSession:
         self.flush = AsyncMock()
         self.deleted: list = []
         self.added: list = []
+        self.statements: list = []
 
     async def get(self, model, id_):
         return self._get_map.get((model, id_))
 
     async def execute(self, _statement):
+        self.statements.append(_statement)
         return self._exec_queue.pop(0)
 
     def add(self, obj):
@@ -159,3 +161,41 @@ class TestSearchSeries:
         result = await service.search_series("sand")
 
         assert result == [series]
+
+
+class TestIdioma:
+    @pytest.mark.asyncio
+    async def test_busca_series_por_idioma_de_edicion(self):
+        series = Series(id=uuid4(), title="Sandman", tradition=ComicTradition.AMERICAN,
+                        language="es")
+        session = FakeSession(exec_queue=[FakeExecResult([series])])
+
+        result = await WishlistService(db=session).search_series("sand", idioma="es")
+
+        assert result == [series]
+        sql = str(session.statements[0].compile(
+            compile_kwargs={"literal_binds": True}))
+        assert "series.language" in sql and "IS NULL" in sql and "es" in sql
+
+    @pytest.mark.asyncio
+    async def test_cambiar_idioma_vacia_candidatos_y_limpia_el_turno(self):
+        item = Wishlist(id=uuid4(), status=WishlistStatus.FAILED,
+                        candidates=[{"title": "Batman 012.cbz"}],
+                        last_searched_at=object(), next_retry_at=object(),
+                        last_error="sin resultados")
+        session = FakeSession(get_map={(Wishlist, item.id): item})
+
+        result = await WishlistService(db=session).set_language(item.id, "es")
+
+        assert result.language == "es"
+        assert result.candidates == []
+        assert result.last_searched_at is None and result.next_retry_at is None
+        assert result.status == WishlistStatus.WANTED and result.last_error is None
+
+    @pytest.mark.asyncio
+    async def test_un_idioma_invalido_no_se_guarda(self):
+        item = Wishlist(id=uuid4(), status=WishlistStatus.WANTED)
+        session = FakeSession(get_map={(Wishlist, item.id): item})
+
+        with pytest.raises(ValueError, match="idioma"):
+            await WishlistService(db=session).set_language(item.id, "klingon")

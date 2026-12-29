@@ -933,6 +933,11 @@ button[type="submit"].btn-sugerencia {
 /* El panel de candidatos de «Buscar ahora» ocupa su propia línea, pero solo cuando tiene
    contenido: vacío no debe forzar una línea (12 px de hueco) en cada fila. */
 .wishlist-row .candidatos-wishlist:not(:empty) { flex: 1 1 100%; }
+/* BL-IDIOMA1: selectores de idioma de la edición y de descarga. */
+.wishlist-idioma { flex: 1 1 100%; display: flex; align-items: center; gap: var(--space-2);
+  flex-wrap: wrap; }
+.wishlist-idioma label { font-size: var(--text-secundario); }
+.wishlist-idioma select { max-width: 14rem; }
 /* UX 2026-11-16: al añadir sin recargar, el texto de «lista vacía» desaparece
    en cuanto la lista tiene filas (selector de hermano siguiente). */
 p.empty:has(+ #wishlist-list:not(:empty)) { display: none; }

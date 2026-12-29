@@ -89,6 +89,8 @@ from zascarr.services.candidatos import (
     desserializar_candidato,
     serializar_candidatos,
 )
+from zascarr.services.cola_busqueda import cola_de_fuente
+from zascarr.services.idiomas import idioma_canonico, idioma_declarado
 from zascarr.services.legal import is_acknowledged
 from zascarr.services.politica import (
     ESTADOS_REACTIVABLES,
@@ -754,6 +756,9 @@ class Orchestrator:
                 item.last_error = MOTIVO_CANDIDATO_RECHAZADO
             elif any(m in ENCAJAN for _, m in self.apartados[item.id]):
                 item.last_error = MOTIVO_ENCAJA_APARTADO
+            elif any(m in (MotivoApartado.OTRO_IDIOMA, MotivoApartado.IDIOMA_SIN_DECLARAR)
+                     for _, m in apartados):
+                item.last_error = MOTIVO_ELIGE_TU
             elif (any(m is MotivoApartado.EDICION for _, m in apartados)
                   or (objetivo.numero is None and any(
                       m not in (MotivoApartado.SIN_EL_NOMBRE,
@@ -798,8 +803,10 @@ class Orchestrator:
         from zascarr.utils.cortesia import CortesiaEnEspera
 
         resultado_prowlarr, resultado_foro = await asyncio.gather(
-            self._prowlarr_variantes(query, alias_consultas, settings),
-            foro() if foro is not None else self._forum_candidates(query),
+            self._en_cola("prowlarr",
+                          self._prowlarr_variantes(query, alias_consultas, settings)),
+            self._en_cola("foro",
+                          foro() if foro is not None else self._forum_candidates(query)),
             return_exceptions=True,
         )
         # `CancelledError` hereda de BaseException: no es un fallo de fuente, es la
@@ -837,7 +844,8 @@ class Orchestrator:
                     "revísalo en Ajustes")
             else:
                 try:
-                    entradas = await buscar_en_feed(url_blog, query, alias=alias_serie)
+                    entradas = await self._en_cola(
+                        "blog", buscar_en_feed(url_blog, query, alias=alias_serie))
                     results.extend(resultados_de_busqueda(entradas, url_blog))
                 except Exception:
                     logger.exception("orchestrator.blog_search_failed")
@@ -854,6 +862,12 @@ class Orchestrator:
             vistos.add(clave)
             unicos.append(resultado)
         return Consulta(unicos, motivo_prowlarr, motivo_blog, forum_flood, forum_espera)
+
+    async def _en_cola(self, fuente: str, coroutine):
+        """Espera el turno de una fuente sin bloquear a las demás."""
+        async with cola_de_fuente(fuente):
+            return await coroutine
+
 
     async def objetivo_de_serie(self, series_id) -> ObjetivoDeDeseo:
         """Qué es seguro para una serie, sin que haga falta un deseo (BL-QUIERO1, R5)."""
@@ -905,12 +919,16 @@ class Orchestrator:
         if numero is None and issue is not None and not unica:
             numero = numero_de_grapa(issue.issue_number, issue.format)
             elige_persona = numero is None
+        # El idioma de descarga es una elección del deseo; el de la serie es
+        # solo el filtro de la búsqueda de ediciones (BL-IDIOMA1).
+        idioma = idioma_canonico(getattr(item, "language", None))
         return ObjetivoDeDeseo(
             titulo=titulo, alias=alias, alias_consulta=alias_consulta,
             unica=unica, numero=numero, elige_persona=elige_persona,
             volumen=volumen_explicito(serie.volume if serie else None, titulo),
             tradition=serie.tradition if serie else None,
-            kind=(serie.kind if serie and serie.kind is not None else SeriesKind.REGULAR))
+            kind=(serie.kind if serie and serie.kind is not None else SeriesKind.REGULAR),
+            language=idioma)
 
     # ── D10: búsqueda manual con confirmación explícita ──────────────────────
 
@@ -1072,7 +1090,9 @@ class Orchestrator:
         objetivo = self._objetivos.pop(item.id, None) or await self._objetivo_de(item)
         for dato in datos:
             candidato = desserializar_candidato(dato)
-            if candidato is not None and es_seguro(candidato.title, objetivo):
+            if (candidato is not None and es_seguro(candidato.title, objetivo)
+                    and (not objetivo.language
+                         or idioma_declarado(candidato.title) == objetivo.language)):
                 return await self.send_manual_candidate(item, candidato)
         item.candidates = []
         await self.db.flush()
@@ -1379,6 +1399,12 @@ class Orchestrator:
             if veredicto.motivo is None:
                 raise RuntimeError("dictamen de identidad sin motivo")
             return motivo_de_identidad(veredicto.motivo)
+        if objetivo.language:
+            declarado = idioma_declarado(candidato.title)
+            if declarado is None:
+                return MotivoApartado.IDIOMA_SIN_DECLARAR
+            if declarado != objetivo.language:
+                return MotivoApartado.OTRO_IDIOMA
         return cls._motivo_de_descarga(candidato)
 
     @classmethod
