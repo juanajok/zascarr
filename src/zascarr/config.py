@@ -318,10 +318,9 @@ class Settings(BaseSettings):
     seguimiento_max_avisos: int = Field(default=5, ge=0, le=50)
     seguimiento_retencion_dias: int = Field(default=90, ge=1, le=3650)
     max_concurrent_downloads: int = 2
-    # D1: cuánto esperar antes de reintentar un item sin resultados o cuya
-    # descarga falló (mismo patrón que enrichment_attempted_at del enricher,
-    # pero mucho más corto: la disponibilidad en un indexer/foro cambia en
-    # horas, no en meses).
+    # D1/BL-CAD1: primer tramo de la cadencia (6 h los dos primeros días; después
+    # diario hasta dos semanas y semanal). El backoff de un fallo de envío sigue
+    # aparte (`BACKOFF_ENVIOS`).
     orchestrator_retry_cooldown_hours: int = 6
     # D8: cuántos items puede MATERIALIZAR la política en un ciclo. La
     # generación es declarativa (todo lo que la política quiere y no existe),

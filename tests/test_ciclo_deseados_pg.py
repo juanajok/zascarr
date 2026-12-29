@@ -538,3 +538,36 @@ async def test_un_deseo_con_candidato_guardado_se_envia_sin_buscar(mundo):
     assert mundo.buscadas == []
     assert mundo.enviadas == ["Batman 012.cbz"]
     assert (await mundo.ver(deseo)).status is WishlistStatus.DOWNLOADING
+
+
+# ── BL-CAD1: la cadencia se estira con la antigüedad ─────────────────────────
+
+async def _envejecer(mundo, deseo, *, dias: int, ultima_hace_horas: int) -> None:
+    async with mundo.fab() as s:
+        await s.execute(text(
+            "update wishlist set added_at = now() - make_interval(days => :d), "
+            "last_searched_at = now() - make_interval(hours => :h) where id = :i"),
+            {"d": dias, "h": ultima_hace_horas, "i": deseo.id})
+        await s.commit()
+
+
+async def test_un_deseo_de_tres_dias_espera_un_dia(mundo):
+    serie = await mundo.serie("Antigua")
+    deseo = await mundo.deseo(serie=serie, numero=12)
+    await _envejecer(mundo, deseo, dias=3, ultima_hace_horas=7)
+    await mundo.ciclo()
+    assert mundo.buscadas == []
+    await _envejecer(mundo, deseo, dias=3, ultima_hace_horas=25)
+    await mundo.ciclo()
+    assert mundo.buscadas == ["Antigua 12"]
+
+
+async def test_un_deseo_de_tres_semanas_espera_una_semana(mundo):
+    serie = await mundo.serie("Muy antigua")
+    deseo = await mundo.deseo(serie=serie, numero=12)
+    await _envejecer(mundo, deseo, dias=21, ultima_hace_horas=48)
+    await mundo.ciclo()
+    assert mundo.buscadas == []
+    await _envejecer(mundo, deseo, dias=21, ultima_hace_horas=8 * 24)
+    await mundo.ciclo()
+    assert mundo.buscadas == ["Muy antigua 12"]

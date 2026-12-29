@@ -24,6 +24,8 @@ from zascarr.core.identidad_descarga import ObjetivoDeDeseo, dictaminar
 from zascarr.core.matcher import normalize_title
 from zascarr.core.volumen import volumen_explicito
 from zascarr.models import (
+    Collection,
+    CollectionAutoSearch,
     EstadoAlias,
     File,
     Issue,
@@ -34,6 +36,7 @@ from zascarr.models import (
     Wishlist,
     WishlistOrigin,
     WishlistStatus,
+    collection_series,
 )
 from zascarr.services.blog_feed import EntradaFeed
 from zascarr.services.candidatos import serializar_candidatos
@@ -245,6 +248,12 @@ async def cargar_series_seguidas(db: AsyncSession) -> tuple[list[Series], dict[U
         select(Series)
         .where(Series.follow_new_issues.is_(True))
         .where(Series.kind != SeriesKind.ONE_SHOT)
+        # BL-CAD1: una colección que no busca automáticamente veta también el seguimiento.
+        .where(~Series.id.in_(
+            select(collection_series.c.series_id)
+            .join(Collection, Collection.id == collection_series.c.collection_id)
+            .where(Collection.auto_search == CollectionAutoSearch.EXCLUIR)
+        ))
     )).scalars().all())
     alias: dict[UUID, set[str]] = {}
     if series:

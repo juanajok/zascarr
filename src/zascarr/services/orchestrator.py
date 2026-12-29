@@ -13,12 +13,12 @@ D1: dos reglas nuevas respecto al diseño original.
     prueba el siguiente del pool rankeado antes de rendirse — no una
     sola oportunidad (idea tomada de Mylar3 al comparar herramientas del
     mismo espacio).
-  - Un item sin resultados o cuyo envío falla se reintenta solo tras
-    `orchestrator_retry_cooldown_hours` (ver config.py), no en cada
-    ciclo para siempre — mismo patrón que `enrichment_attempted_at` del
-    enricher (H2 del peer review v2), aplicado aquí porque el bug es
-    idéntico: sin cooldown, un item condenado quema Prowlarr/foro cada
-    ciclo indefinidamente.
+  - Un item sin resultados o cuyo envío falla se reintenta según la cadencia
+    por antigüedad (6 h los dos primeros días, diario hasta dos semanas y
+    semanal después; BL-CAD1), no en cada ciclo para siempre. Un fallo de
+    envío conserva su backoff corto. Mismo patrón que `enrichment_attempted_at`
+    del enricher, aplicado aquí porque sin espera un item condenado quema
+    Prowlarr/foro cada ciclo.
 
 check_completions() cierra "descargado → en tu biblioteca" sin preguntarle
 a Transmission/aMule si terminaron: ninguno de los dos da una forma fiable
@@ -42,7 +42,7 @@ from urllib.parse import parse_qs, unquote, unquote_plus, urlsplit
 from uuid import uuid4
 
 import structlog
-from sqlalchemy import and_, func, literal, or_, select, text, union_all, update
+from sqlalchemy import and_, case, func, literal, or_, select, text, union_all, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -77,6 +77,12 @@ from zascarr.services.apartados import (
 )
 from zascarr.services.auth import sign_token, verify_token
 from zascarr.services.blog_feed import buscar_en_feed, estado_feed, resultados_de_busqueda
+from zascarr.services.cadencia import (
+    CADENCIA_DIARIA,
+    CADENCIA_SEMANAL,
+    DIAS_CADENCIA_DIARIA_HASTA,
+    DIAS_CADENCIA_INICIAL,
+)
 from zascarr.services.candidatos import (
     MARCA_CLAVE_PROWLARR,
     desserializar_candidato,
@@ -106,6 +112,14 @@ from zascarr.utils.naming import (
 )
 
 logger = structlog.get_logger()
+
+#: BL-CAD1: último paso del orquestador en este proceso (la UI lo enseña; si no
+#: hay, cae a la última búsqueda guardada). Sin tabla nueva.
+_ULTIMA_PASADA: datetime | None = None
+
+
+def ultima_pasada() -> datetime | None:
+    return _ULTIMA_PASADA
 _tarea_descargas = None
 
 MAX_SIZE_BYTES = 500 * 1024 * 1024
@@ -388,14 +402,24 @@ class Orchestrator:
             return 0
 
         async with cerrojo_de_busqueda():
-            return await self._pasada(limit)
+            enviados = await self._pasada(limit)
+            global _ULTIMA_PASADA
+            _ULTIMA_PASADA = datetime.now(UTC)
+            return enviados
 
     def _elegibles(self):
-        """Los deseos a los que les toca buscarse ahora, en orden de turno (BL-CICLO1)."""
+        """Los deseos a los que les toca buscarse ahora, en orden de turno (BL-CICLO1/BL-CAD1)."""
         settings = get_settings()
         ahora = datetime.now(UTC)
-        cooldown = timedelta(hours=settings.orchestrator_retry_cooldown_hours)
-        cutoff = ahora - cooldown
+        cutoff_inicial = ahora - timedelta(hours=settings.orchestrator_retry_cooldown_hours)
+        # BL-CAD1: 6 h los dos primeros días, diario hasta las dos semanas,
+        # semanal después. La antigüedad es la del deseo, no la del último intento.
+        cutoff = case(
+            (Wishlist.added_at > ahora - timedelta(days=DIAS_CADENCIA_INICIAL), cutoff_inicial),
+            (Wishlist.added_at > ahora - timedelta(days=DIAS_CADENCIA_DIARIA_HASTA),
+             ahora - CADENCIA_DIARIA),
+            else_=ahora - CADENCIA_SEMANAL,
+        )
         return (
             select(Wishlist)
             .where(Wishlist.status.in_([WishlistStatus.WANTED, WishlistStatus.FAILED]))

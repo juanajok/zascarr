@@ -9,6 +9,7 @@ lógica de negocio (ya cubierta en test_wishlist_service.py).
 from __future__ import annotations
 
 import re
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
@@ -18,7 +19,14 @@ from fastapi.testclient import TestClient
 from zascarr.config import get_settings
 from zascarr.database import get_db
 from zascarr.main import app
-from zascarr.models import ComicTradition, LegalAcknowledgment, Series, Wishlist, WishlistStatus
+from zascarr.models import (
+    ComicTradition,
+    LegalAcknowledgment,
+    Series,
+    Wishlist,
+    WishlistOrigin,
+    WishlistStatus,
+)
 from zascarr.services.candidatos import serializar_candidato
 from zascarr.services.orchestrator import Orchestrator, crear_token_candidato
 from zascarr.services.prowlarr import SearchResult
@@ -116,6 +124,25 @@ class TestIndex:
         assert "Absolute Batman 17 [HenryKabuto CRG].cbz" in r.text
         assert "Enviar este" in r.text
         assert f'/ui/wishlist/{item.id}/enviar-candidato' in r.text
+
+    def test_muestra_ultima_pasada_cupo_y_proximo_intento(self):
+        series = Series(id=uuid4(), title="Antigua", tradition=ComicTradition.AMERICAN)
+        item = make_wishlist_item(series)
+        item.series = series
+        item.issue = None
+        ahora = datetime.now(UTC)
+        item.added_at = ahora - timedelta(days=3)
+        item.last_searched_at = ahora - timedelta(minutes=30)
+        item.origen = WishlistOrigin.POLICY
+        sesion = FakeSession(exec_queue=[FakeExecResult([item]), _accepted()])
+        with use_fake_session(sesion) as client:
+            r = client.get("/ui/wishlist")
+
+        assert "Última pasada:" in r.text
+        assert "Próximo intento:" in r.text
+        assert "Cupo de política:" in r.text
+        assert "1 usada en la última hora" in r.text
+        assert "Próximo intento: " in r.text
 
     def test_pagina_lista_items(self):
         series = Series(id=uuid4(), title="Sandman", tradition=ComicTradition.AMERICAN)
