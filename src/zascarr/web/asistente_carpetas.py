@@ -324,15 +324,16 @@ async def comparar_portada(
     archivo_row = await db.get(File, UUID(id_))
     if archivo_row is None or archivo_row.issue_id is not None or archivo_row.review_dismissed:
         return _fragmento_error(request, MENSAJE_ARCHIVO_NO_PENDIENTE)
+    archivo_nombre = archivo_row.file_name
     numero, _por_confirmar = numero_del_archivo_pendiente(archivo_row)
     if numero is None:
         return _sin_cache(templates.TemplateResponse(request, "_comparar_portada.html", {
-            "archivo": id_, "archivo_nombre": archivo_row.file_name, "numero": None,
+            "archivo": id_, "archivo_nombre": archivo_nombre, "numero": None,
             "mensaje": "Este archivo no tiene un número que comparar."}))
     ruta_local = await ruta_previa_de_archivo(db, UUID(id_))
     if ruta_local is None:
         return _sin_cache(templates.TemplateResponse(request, "_comparar_portada.html", {
-            "archivo": id_, "archivo_nombre": archivo_row.file_name, "numero": numero,
+            "archivo": id_, "archivo_nombre": archivo_nombre, "numero": numero,
             "mensaje": "Este archivo no tiene una portada que comparar."}))
     resultado = await portada_de_numero_en_fuente(
         firmada.fuente, firmada.id_externo, numero, settings=ajustes)
@@ -351,7 +352,7 @@ async def comparar_portada(
         coincide = await comparar_portada_con_numero(
             ruta_local, resultado.url, settings=ajustes)
     return _sin_cache(templates.TemplateResponse(request, "_comparar_portada.html", {
-        "archivo": id_, "archivo_nombre": archivo_row.file_name, "numero": numero,
+        "archivo": id_, "archivo_nombre": archivo_nombre, "numero": numero,
         "portada_local": f"/ui/pendientes/{id_}/portada",
         "portada_fuente": portada_fuente, "coincide": coincide, "mensaje": mensaje,
         "fuente_nombre": _NOMBRE_FUENTE.get(firmada.fuente, firmada.fuente),
