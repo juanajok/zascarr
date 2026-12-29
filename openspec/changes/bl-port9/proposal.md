@@ -29,4 +29,5 @@ El contrato detallado, los criterios, las pruebas y las decisiones para el PO es
 `docs/design/especificacion-BL-PORT9-comparar-portadas-candidatas.md`. Aprobada por el PO el
 2026-12-28; la comparación visual está implementada y la medición de §6 se ejecutó: umbral
 11/64, 0 falsos positivos, muestra solo de Comic Vine. La insignia positiva está implementada con
-ese umbral y no se muestra la negativa.
+ese umbral y no se muestra la negativa. Fusionada en #1666 (`4ac610ec`) y desplegada; el 500 de
+comparación se corrigió en #1668 (`a1fd9006`) y el desbordamiento del título de carpeta en #1669.
