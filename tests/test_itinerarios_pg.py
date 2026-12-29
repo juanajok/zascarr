@@ -33,8 +33,16 @@ async def test_obras_lagunas_y_lista(entorno):
         s.add(StoryArcIssue(story_arc_id=saga, issue_id=falta, reading_order=2))
         guia = uuid4()
         s.add(StoryArc(id=guia, title="De una guía", metadata_={"origen": "continuity_guide"}))
+        guia2 = uuid4()
+        s.add(StoryArc(id=guia2, title="De otra guía", metadata_={"origen": "reading_orders"}))
+        sin_archivo = await _serie(s, "Sin archivo")
+        i_sin = await _issue(s, sin_archivo, "1")
+        saga_sin_archivo = uuid4()
+        s.add(StoryArc(id=saga_sin_archivo, title="Saga sin archivo"))
         await s.flush()
         s.add(StoryArcIssue(story_arc_id=guia, issue_id=i2, reading_order=1))
+        s.add(StoryArcIssue(story_arc_id=guia2, issue_id=i2, reading_order=1))
+        s.add(StoryArcIssue(story_arc_id=saga_sin_archivo, issue_id=i_sin, reading_order=1))
         await s.commit()
     async with entorno.banco.fabrica() as s:
         assert {(o.tipo, o.titulo) for o in await itinerarios.obras(s)} == {("serie", "Batman"), ("saga", "Búhos")}
@@ -45,3 +53,20 @@ async def test_obras_lagunas_y_lista(entorno):
         detalle = await listas_lectura.detalle(s, lista)
         assert [i.numero for i in detalle["items"]] == ["10", "2"]
         assert await itinerarios.guardar_lista(s, "Vacía", []) is None
+
+
+@pytest.mark.asyncio
+async def test_la_lista_tiene_tope_de_500(entorno):
+    async with entorno.banco.fabrica() as s:
+        sid = await _serie(s, "Serie larga")
+        for n in range(501):
+            iid = await _issue(s, sid, str(n))
+            await _archivo(s, iid, f"{n}.cbz")
+        await s.commit()
+    async with entorno.banco.fabrica() as s:
+        lista = await itinerarios.guardar_lista(s, "Larga", [f"serie:{sid}"])
+        await s.commit()
+    assert lista is not None
+    async with entorno.banco.fabrica() as s:
+        detalle = await listas_lectura.detalle(s, lista)
+    assert len(detalle["items"]) == itinerarios.MAXIMO_LISTA == 500

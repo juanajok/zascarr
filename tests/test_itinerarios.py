@@ -50,6 +50,29 @@ async def _proponer(s, llamar, interes="Batman", libro=None):
     return await itinerarios.proponer(AsyncMock(), interes, settings=s, libro=libro or _Libro(), llamar=llamar)
 
 
+def test_cambiar_de_proveedor_anula_el_permiso_de_itinerarios():
+    s = _perm()
+    assert redescubrir.permiso_vigente(s, itinerarios.CLAVE_PERMISO)
+    s.ia_base_url = "https://otro.example/v1"
+    assert not redescubrir.permiso_vigente(s, itinerarios.CLAVE_PERMISO)
+
+
+@pytest.mark.asyncio
+async def test_desactivar_borra_su_permiso(guardado):
+    await redescubrir.desactivar(AsyncMock(), itinerarios.CLAVE_PERMISO)
+    assert guardado.cambios == [{itinerarios.CLAVE_PERMISO: ""}]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("clave", ["ia_api_key", "otra"])
+async def test_el_parametro_clave_solo_admite_permisos(guardado, clave):
+    with pytest.raises(ValueError):
+        await redescubrir.activar(AsyncMock(), contrasena="", marca="m", settings=_s(), clave=clave)
+    with pytest.raises(ValueError):
+        await redescubrir.desactivar(AsyncMock(), clave=clave)
+    assert guardado.cambios == []
+
+
 def test_permiso_propio_y_apagado_por_defecto():
     from zascarr.config import Settings
     assert Settings().ia_itinerario_permiso == ""
@@ -98,7 +121,25 @@ def test_primero_lo_que_comparte_palabra_y_tope():
     obras = [_serie(f"Serie {i:04}") for i in range(500)] + [_serie("Zeta Batman")]
     cuerpo, refs = itinerarios.construir_mensaje("cosas de BATMAN", obras, modelo="m", valores=frozenset())
     assert _datos(cuerpo)["series"][0]["titulo"] == "Zeta Batman"
-    assert len(refs) <= itinerarios.MAXIMO_SERIES and len(cuerpo) <= 32 * 1024
+    assert sum(r.startswith("s") for r in refs) == itinerarios.MAXIMO_SERIES
+    assert len(cuerpo) <= 32 * 1024
+
+
+def test_tope_de_sagas():
+    obras = ([_serie("Batman")] + [_serie(f"Serie {i:04}") for i in range(500)]
+             + [itinerarios.Obra("saga", uuid4(), f"Saga {i:04}") for i in range(200)])
+    cuerpo, refs = itinerarios.construir_mensaje("cosas de BATMAN", obras, modelo="m", valores=frozenset())
+    assert sum(r.startswith("g") for r in refs) == itinerarios.MAXIMO_SAGAS
+    assert len(cuerpo) <= 32 * 1024
+
+
+@pytest.mark.asyncio
+async def test_sin_titulos_saneables_no_hay_llamada(monkeypatch):
+    monkeypatch.setattr(itinerarios, "obras", AsyncMock(return_value=[
+        itinerarios.Obra("serie", uuid4(), "/media/Disco/x")]))
+    llamar, libro = _proveedor(RESPUESTA), _Libro()
+    r = await _proponer(_perm(), llamar, libro=libro)
+    assert r.error == itinerarios.SIN_OBRAS and llamar.llamadas == [] and libro.reservas == 0
 
 
 def test_inyeccion_en_el_interes_queda_como_dato():
@@ -159,6 +200,7 @@ def test_pantalla_sin_permiso_dice_que_se_envia(web, monkeypatch):
     monkeypatch.setattr(vista, "get_settings", lambda: _s())
     html = web(_s()).get("/ui/itinerarios").text
     assert "api.a.example" in html and "lo que escribas" in html
+    assert "No escribas datos personales" in html and "Proponme un recorrido" not in html
 
 
 def test_la_propuesta_sale_escapada_y_se_puede_guardar(web, monkeypatch):
@@ -170,3 +212,38 @@ def test_la_propuesta_sale_escapada_y_se_puede_guardar(web, monkeypatch):
                         AsyncMock(return_value=itinerarios.Resultado("Ruta", (paso,))))
     html = web(s).post("/ui/itinerarios/proponer", data={"interes": "batman"}).text
     assert "<img src=x" not in html and "Batman #3" in html and f"saga:{paso.id}" in html
+    assert 'name="nombre" value="Itinerario de lectura"' in html
+
+
+def test_guardar_crea_la_lista_y_redirige(web, monkeypatch):
+    from zascarr.web import itinerarios as vista
+    s = _perm()
+    monkeypatch.setattr(vista, "get_settings", lambda: s)
+    lista, crear = uuid4(), AsyncMock()
+    crear.return_value = lista
+    monkeypatch.setattr(vista.itinerarios, "guardar_lista", crear)
+    paso = f"serie:{uuid4()}"
+    r = web(s).post("/ui/itinerarios/guardar", data={"paso": [paso], "nombre": "Mi lista"})
+    assert r.status_code == 303 and r.headers["location"] == f"/ui/listas/{lista}"
+    assert crear.await_args.args[1:] == ("Mi lista", [paso])
+
+
+@pytest.mark.parametrize("s", [_s(ia_enabled=False), _s()])
+def test_guardar_no_exige_permiso(s, web, monkeypatch):
+    from zascarr.web import itinerarios as vista
+    monkeypatch.setattr(vista, "get_settings", lambda: s)
+    crear = AsyncMock(return_value=uuid4())
+    monkeypatch.setattr(vista.itinerarios, "guardar_lista", crear)
+    r = web(s).post("/ui/itinerarios/guardar", data={"paso": [f"serie:{uuid4()}"], "nombre": "Local"})
+    assert r.status_code == 303 and crear.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_el_interes_y_la_respuesta_no_se_registran(biblioteca):
+    import structlog
+    with structlog.testing.capture_logs() as registros:
+        r = await _proponer(_perm(), _proveedor(RESPUESTA), interes="dato-privado-7f3a")
+    assert r.error is None
+    texto = json.dumps(registros, ensure_ascii=False, default=str)
+    assert any(x.get("event") == "ia.reserva" for x in registros)
+    assert "dato-privado-7f3a" not in texto and "Búhos" not in texto
