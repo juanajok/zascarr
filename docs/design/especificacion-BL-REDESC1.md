@@ -26,7 +26,7 @@ no busca ni descarga.
   garantizarlo.» Se repite junto al botón de enviar; si el proveedor es `http://`, se avisa de que los datos
   viajan sin cifrar por la red.
 - `LEGAL.md` lo describe (cambia su versión y se vuelve a pedir la aceptación). Activar y enviar pasan por la
-  aceptación legal vigente.
+  aceptación legal vigente; tras aceptar se vuelve a esta pantalla.
 
 ## 3. Candidatos (código, una consulta)
 
