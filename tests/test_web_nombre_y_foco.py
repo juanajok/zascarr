@@ -358,6 +358,18 @@ class TestFocoVisible:
                  and not d.get("outline-color") and "border-color" not in d]
         assert not malos, "reglas de foco que quitan el anillo:\n  " + "\n  ".join(malos)
 
+    def test_el_destino_del_salto_tiene_foco_visible(self):
+        """U40: `#main` recibe foco programático; el anillo debe verse también ahí."""
+        destinos = [d for s, d in _reglas()
+                    if "#main:focus" in [x.strip() for x in s.split(",")]]
+        assert destinos, "#main:focus no tiene regla de foco"
+        assert all("solid" in d.get("outline", "") for d in destinos)
+        assert all(re.search(r"\b(?:[2-9]|[1-9]\d)px\b", d.get("outline", ""))
+                   for d in destinos)
+        assert all("var(--cyan-t)" in d.get("outline", "") for d in destinos)
+        assert any(":focus-visible" in [x.strip() for x in s.split(",")]
+                   for s, _ in _reglas()), "falta el anillo global"
+
     def test_el_anillo_global_es_continuo_y_de_al_menos_2_px(self):
         """WCAG 2.4.13 (referencia AAA) pide un área equivalente a un perímetro de 2 px."""
         grosor, estilo, _ = _anillo()
