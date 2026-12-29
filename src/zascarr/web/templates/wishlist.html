@@ -48,6 +48,7 @@
   Próximo intento: {{ resumen_ciclo.proximo }}.
   Cupo de política: {{ resumen_ciclo.cupo }}.
 </p>
+<p class="muted wishlist-nota">El ciclo busca periódicamente; «ahora» significa que el deseo ya puede entrar en la próxima pasada.</p>
 
 <div id="busqueda-lote"{% if not rows %} hidden{% endif %}>
 <form class="wishlist-lote" id="form-lote" data-max-lote="{{ max_lote }}" hx-post="/ui/wishlist/buscar-lote"

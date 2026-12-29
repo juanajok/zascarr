@@ -23,7 +23,7 @@ import time
 from collections import deque
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 
 class LimitadorDeCortesia:
@@ -565,6 +565,41 @@ class CortesiaProceso:
             if estado.bloqueada_hasta is None or estado.bloqueada_hasta < hasta:
                 estado.bloqueada_hasta = hasta
                 estado.bloqueo_motivo = motivo
+
+    def restaurar_bloqueo(self, fuente: str, host: str, hasta: datetime,
+                          motivo: str = "429") -> None:
+        """BL-CAD2: aplica un bloqueo guardado en la BD como si lo hubiera pedido la red.
+
+        No acorta un bloqueo vigente. El reloj interno es monotónico; el vencimiento persistido
+        es de pared, así que se traduce a los segundos que faltan al restaurar.
+        """
+        host = clave_de_host(host)
+        if hasta.tzinfo is None:
+            hasta = hasta.replace(tzinfo=UTC)
+        segundos = (hasta - datetime.now(UTC)).total_seconds()
+        if segundos <= 0:
+            return
+        self._fuentes_por_host.setdefault(host, set()).add(fuente)
+        self._politica(fuente)
+        limite = self._reloj() + min(segundos, BLOQUEO_MAX_S)
+        for estado in (self._estado_fuente(fuente), self._estado_host(host)):
+            if estado.bloqueada_hasta is None or estado.bloqueada_hasta < limite:
+                estado.bloqueada_hasta = limite
+                estado.bloqueo_motivo = motivo
+
+    def bloqueo_vigente(self, fuente: str, host: str) -> tuple[datetime, str] | None:
+        """BL-CAD2: el bloqueo efectivo de la fuente y su host, con fecha y motivo; o None."""
+        host = clave_de_host(host)
+        ahora = self._reloj()
+        candidatos: list[tuple[float, str]] = []
+        for estado in (self._fuentes.get(fuente), self._hosts.get(host)):
+            if estado is not None and estado.bloqueada_hasta is not None \
+                    and estado.bloqueada_hasta > ahora:
+                candidatos.append((estado.bloqueada_hasta, estado.bloqueo_motivo or "429"))
+        if not candidatos:
+            return None
+        hasta, motivo = max(candidatos, key=lambda par: par[0])
+        return datetime.now(UTC) + timedelta(seconds=max(0.0, hasta - ahora)), motivo
 
     def registrar_resultado(self, fuente: str, resultado: str, *, intento: int = 1,
                             espera_s: float = 0.0) -> None:

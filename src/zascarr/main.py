@@ -432,6 +432,10 @@ async def lifespan(app: FastAPI):
             await session.commit()
         logger.info("zascarr.db_connected")
         await refrescar_raices_db(async_session_factory)
+        # BL-CAD2: los bloqueos de fuente sobreviven al reinicio. La carga no
+        # impide arrancar: si falla, se sigue con el estado en memoria.
+        from zascarr.services.cortesia_persistente import cargar_bloqueos
+        await cargar_bloqueos()
 
     async def arrancar_tareas() -> None:
         # #344: operaciones de paquetes que quedaron vivas en un arranque anterior y sus

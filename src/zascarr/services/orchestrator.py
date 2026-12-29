@@ -45,7 +45,7 @@ from uuid import uuid4
 import structlog
 from sqlalchemy import and_, case, func, literal, or_, select, text, union_all, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from zascarr.config import get_settings
 from zascarr.core.identidad_descarga import ObjetivoDeDeseo, dictaminar, es_seguro
@@ -173,12 +173,12 @@ MOTIVO_FUENTE_INACCESIBLE = (
 )
 MOTIVO_SIN_RESULTADOS = "No se encontró nada en las fuentes activas"
 #: SCR4: el foro pidió esperar (Search Flood Control) — no es «sin resultados».
-MOTIVO_FORO_ESPERA = "El foro pidió esperar unos segundos; se reintentará"
+MOTIVO_FORO_ESPERA = "El foro está en espera; se reintentará cuando vuelva."
 #: El foro esperaba Y además Prowlarr trajo cosas que se descartaron: decir solo
 #: «el foro pidió esperar» ocultaba el motivo real (bug de UX 2026-11-16).
 MOTIVO_ESPERA_CON_DESCARTES = (
-    "El foro pidió esperar unos segundos y los resultados de Prowlarr no eran utilizables; "
-    "se reintentará")
+    "El foro está en espera y los resultados de Prowlarr no eran utilizables; "
+    "se reintentará cuando vuelva.")
 MOTIVO_CANDIDATO_RECHAZADO = (
     "Se encontró algo, pero ningún cliente de descarga está activo — revisa Ajustes"
 )
@@ -372,6 +372,8 @@ class Consulta:
     motivo_blog: str | None = None
     foro_flood: bool = False
     foro_espera: bool = False
+    foro_espera_s: float = 0.0
+    foro_host: str | None = None
 
 
 class Orchestrator:
@@ -543,33 +545,49 @@ class Orchestrator:
         si el proceso muere o se cancela durante la petición, el rollback lo deshace y el ítem sigue
         siendo reintentable; confirmarlo lo dejaría «buscando» para siempre (el ciclo solo toma
         `wanted`/`failed`)."""
+        valores = {"last_searched_at": func.now()}
+        limpia_espera = (
+            getattr(item, "retry_count", 0) == 0
+            and getattr(item, "next_retry_at", None) is not None)
+        if limpia_espera:
+            # BL-CAD2: el próximo intento por espera de fuente ya se cumplió; la
+            # cadencia vuelve a mandar desde esta búsqueda real.
+            valores["next_retry_at"] = None
         marca = (await self.db.execute(
             update(Wishlist).where(Wishlist.id == item.id)
-            .values(last_searched_at=func.now())
+            .values(**valores)
             .returning(Wishlist.last_searched_at)
         )).scalar_one()
         item.last_searched_at = marca
+        if limpia_espera:
+            item.next_retry_at = None
         if item.origen == WishlistOrigin.POLICY:
             await self.db.commit()
         item.status = WishlistStatus.SEARCHING
         await self.db.flush()
 
     async def _restaurar_marca(self, item: Wishlist,
-                               marca_previa: datetime | None) -> None:
+                               marca_previa: datetime | None,
+                               *, next_retry_at: datetime | None = None) -> None:
         """Deshace la marca de intento de `_marcar_busqueda` (usada si el foro pide esperar).
 
-        La marca de política se confirma con commit ANTES de la petición (FR-22), así que no basta
-        con tocar el atributo: se restaura con un UPDATE y, en política, se confirma igual que se
-        confirmó la marca. El ítem vuelve a ser elegible al pasar la espera y no cuenta en el techo
-        por hora (`_queda_cupo_de_politica`).
+        BL-CAD2: la espera de la fuente deja al deseo programado para cuando vuelva
+        (`next_retry_at`), con `retry_count = 0` y el motivo visible. Se confirma con
+        un commit corto aunque la búsqueda sea manual: si el navegador deja de esperar,
+        el deseo ya quedó programado y no se queda en `SEARCHING`. La marca restaurada
+        no consume el techo de política (`_queda_cupo_de_politica`).
         """
         await self.db.execute(
             update(Wishlist).where(Wishlist.id == item.id)
-            .values(last_searched_at=marca_previa)
+            .values(last_searched_at=marca_previa, next_retry_at=next_retry_at,
+                    retry_count=0, last_error=item.last_error,
+                    status=WishlistStatus.WANTED)
         )
         item.last_searched_at = marca_previa
-        if getattr(item, "origen", None) == WishlistOrigin.POLICY:
-            await self.db.commit()
+        item.next_retry_at = next_retry_at
+        item.retry_count = 0
+        item.status = WishlistStatus.WANTED
+        await self.db.commit()
         await self.db.flush()
 
     def _programar_reintento(self, item: Wishlist,
@@ -695,6 +713,7 @@ class Orchestrator:
         unicos = consulta.resultados
         forum_flood, forum_espera = consulta.foro_flood, consulta.foro_espera
         motivo_prowlarr, motivo_blog = consulta.motivo_prowlarr, consulta.motivo_blog
+        await self._persistir_bloqueo_foro(consulta)
 
         # BL-QUIERO2 (R1): cada resultado tiene como mucho un motivo para apartarse y pasa el
         # que no tiene ninguno. La relevancia compara con el título local (sin número) y alias.
@@ -717,7 +736,8 @@ class Orchestrator:
             # confirma, y no debe persistir el SEARCHING transitorio de _marcar_busqueda.
             item.status = WishlistStatus.WANTED
             item.last_error = MOTIVO_FORO_ESPERA
-            await self._restaurar_marca(item, marca_previa)
+            await self._restaurar_marca(
+                item, marca_previa, next_retry_at=self._next_retry_at_foro(consulta))
             await self.db.flush()
             return None
 
@@ -743,7 +763,8 @@ class Orchestrator:
                 # «el foro pidió esperar» que oculta de dónde venir el problema.
                 item.last_error = (
                     MOTIVO_ESPERA_CON_DESCARTES if unicos else MOTIVO_FORO_ESPERA)
-                await self._restaurar_marca(item, marca_previa)
+                await self._restaurar_marca(
+                    item, marca_previa, next_retry_at=self._next_retry_at_foro(consulta))
                 await self.db.flush()
                 return []
             item.status = WishlistStatus.WANTED  # nada encontrado todavía, no es un fallo
@@ -853,7 +874,40 @@ class Orchestrator:
                 continue
             vistos.add(clave)
             unicos.append(resultado)
-        return Consulta(unicos, motivo_prowlarr, motivo_blog, forum_flood, forum_espera)
+        foro_espera_s = (
+            float(getattr(resultado_foro, "espera_estimada_s", 0.0)) if forum_espera else 0.0)
+        foro_host = (
+            getattr(resultado_foro, "host_efectivo", None) if forum_espera else None)
+        return Consulta(unicos, motivo_prowlarr, motivo_blog, forum_flood, forum_espera,
+                        foro_espera_s, foro_host)
+
+    async def _persistir_bloqueo_foro(self, consulta: Consulta) -> None:
+        """Guarda el bloqueo efectivo del foro (no la espera de cola) para el reinicio."""
+        if not consulta.foro_espera or not consulta.foro_host:
+            return
+        bind = getattr(self.db, "bind", None)
+        if bind is None:
+            # Dobles de prueba sin sesión real: no hay dónde persistir.
+            return
+        from zascarr.services.cortesia_persistente import guardar_bloqueo
+        from zascarr.utils.cortesia import cortesia_de_proceso
+
+        bloqueo = cortesia_de_proceso().bloqueo_vigente("foro", consulta.foro_host)
+        if bloqueo is None:
+            return
+        hasta, motivo = bloqueo
+        fabrica = async_sessionmaker(bind, expire_on_commit=False)
+        await guardar_bloqueo("foro", consulta.foro_host, hasta, motivo, fabrica=fabrica)
+
+    def _next_retry_at_foro(self, consulta: Consulta) -> datetime:
+        """Cuándo vuelve a intentarse: el final del bloqueo o de la espera de cola."""
+        if consulta.foro_host:
+            from zascarr.utils.cortesia import cortesia_de_proceso
+
+            bloqueo = cortesia_de_proceso().bloqueo_vigente("foro", consulta.foro_host)
+            if bloqueo is not None:
+                return bloqueo[0]
+        return datetime.now(UTC) + timedelta(seconds=max(0.0, consulta.foro_espera_s))
 
     async def objetivo_de_serie(self, series_id) -> ObjetivoDeDeseo:
         """Qué es seguro para una serie, sin que haga falta un deseo (BL-QUIERO1, R5)."""
@@ -1262,7 +1316,28 @@ class Orchestrator:
             return []
         try:
             from zascarr.services.forum_scraper import ForumFloodControl, ForumScraper
-            from zascarr.utils.cortesia import CortesiaEnEspera, FuenteApagada
+            from zascarr.utils.cortesia import (
+                CortesiaEnEspera,
+                FuenteApagada,
+                cortesia_de_proceso,
+                origen_normalizado,
+            )
+            # BL-CAD2: si la fuente está bloqueada no se crea el scraper ni se
+            # hace login; se levanta la misma espera que habría dado la red.
+            try:
+                origen = origen_normalizado(s.forum_url)
+            except ValueError:
+                origen = None
+            if origen:
+                bloqueo = cortesia_de_proceso().bloqueo_vigente("foro", origen)
+                if bloqueo is not None:
+                    hasta, motivo = bloqueo
+                    restante = max(0.0, (hasta - datetime.now(UTC)).total_seconds())
+                    if restante > 0:
+                        if motivo == "flood":
+                            raise ForumFloodControl(origen, restante)
+                        raise CortesiaEnEspera(
+                            "foro", origen, restante, "bloqueo_fuente")
             scraper = ForumScraper(base_url=s.forum_url, rate_limit=s.forum_rate_limit)
             if not await scraper.login(s.forum_username, s.forum_password):
                 logger.info("orchestrator.forum_login_fallido",

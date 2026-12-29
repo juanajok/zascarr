@@ -1462,6 +1462,22 @@ class RuntimeSetting(Base):
     )
 
 
+class BloqueoCortesia(Base):
+    """BL-CAD2: bloqueo de una fuente y su host que sobrevive a un reinicio.
+
+    Solo se guardan los bloqueos (429/flood), no las esperas de cola. La clave
+    es el par fuente + origen normalizado; no se guarda URL, consulta ni secreto.
+    """
+    __tablename__ = "bloqueos_cortesia"
+    fuente: Mapped[str] = mapped_column(String(32), primary_key=True)
+    host: Mapped[str] = mapped_column(String(255), primary_key=True)
+    bloqueada_hasta: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    motivo: Mapped[str] = mapped_column(String(16), nullable=False)
+    actualizada_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
 class DeclaracionCarpeta(Base):
     """MIT-M7 (#130): significado declarado de una carpeta, versionado por filas.
 
