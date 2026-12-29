@@ -235,6 +235,8 @@ async def proponer(db: AsyncSession, interes: str, *, settings: Any, libro: Any,
                 interes, biblioteca, modelo=settings.ia_modelo, valores=valores)
         except SinInteresError:
             return Resultado(error=SIN_INTERES)
+        if not refs:
+            return Resultado(error=SIN_OBRAS)
         try:
             respuesta = await ia_coste.llamar_con_reserva(
                 cuerpo, settings=settings, libro=libro, llamar=llamar, vigentes=vigentes,

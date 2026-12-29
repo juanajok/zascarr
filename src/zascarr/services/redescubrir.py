@@ -31,6 +31,8 @@ from zascarr.services.seguridad import (
 MAXIMO_CANDIDATOS = 30
 MAXIMO_PROPUESTAS = 4
 MAXIMO_RECIENTES = 8
+#: Únicos permisos que estas funciones pueden guardar o borrar (defensa en profundidad).
+CLAVES_DE_PERMISO = frozenset({"ia_redescubrir_permiso", "ia_itinerario_permiso"})
 
 
 @dataclass(frozen=True)
@@ -201,6 +203,8 @@ def permiso_vigente(settings: Any, clave: str = "ia_redescubrir_permiso") -> boo
 async def activar(db: AsyncSession, *, contrasena: str, marca: str, settings: Any,
                   clave: str = "ia_redescubrir_permiso") -> str | None:
     """Guarda el permiso. Devuelve el texto del rechazo, o `None` si queda activado."""
+    if clave not in CLAVES_DE_PERMISO:
+        raise ValueError("Permiso desconocido.")
     if not ia_ajustes.ia_configurada(settings):
         return NO_DISPONIBLE
     direccion = ia_ajustes.direccion_de(settings.ia_base_url)
@@ -227,6 +231,8 @@ async def activar(db: AsyncSession, *, contrasena: str, marca: str, settings: An
 
 
 async def desactivar(db: AsyncSession, clave: str = "ia_redescubrir_permiso") -> None:
+    if clave not in CLAVES_DE_PERMISO:
+        raise ValueError("Permiso desconocido.")
     await RuntimeSettingsService(db).borrar_secreto(clave)
 
 
