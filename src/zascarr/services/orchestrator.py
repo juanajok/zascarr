@@ -37,6 +37,7 @@ import weakref
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from datetime import datetime as _datetime_base
 from enum import StrEnum
 from urllib.parse import parse_qs, unquote, unquote_plus, urlsplit
 from uuid import uuid4
@@ -411,6 +412,13 @@ class Orchestrator:
         """Los deseos a los que les toca buscarse ahora, en orden de turno (BL-CICLO1/BL-CAD1)."""
         settings = get_settings()
         ahora = datetime.now(UTC)
+        if type(ahora) is not _datetime_base:
+            # En pruebas se sustituye `datetime` por una subclase para simular un reloj
+            # atrasado. SQLAlchemy/asyncpg la enviaría como texto; se conserva el valor
+            # simulado pero con el tipo base que espera la columna.
+            ahora = _datetime_base(
+                ahora.year, ahora.month, ahora.day, ahora.hour, ahora.minute,
+                ahora.second, ahora.microsecond, tzinfo=ahora.tzinfo)
         cutoff_inicial = ahora - timedelta(hours=settings.orchestrator_retry_cooldown_hours)
         # BL-CAD1: 6 h los dos primeros días, diario hasta las dos semanas,
         # semanal después. La antigüedad es la del deseo, no la del último intento.
