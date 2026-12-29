@@ -61,6 +61,9 @@ class _Libro:
     async def ajustar(self, reserva, real_eur):
         pass
 
+    async def liberar(self, reserva):
+        self.reservas -= 1
+
     async def estado(self, mes):
         return ia_coste.EstadoMes(Decimal("0"), 0, False, True)
 
@@ -202,6 +205,7 @@ def test_el_mensaje_lleva_solo_la_lista_cerrada():
     assert set(d) == {"candidatos", "leido_ultimamente"}
     assert set(d["candidatos"][0]) == {"ref", "titulo", "editorial", "anio", "tradicion", "numeros",
                                        "situacion", "meses_sin_leer", "favorita"}
+    assert d["candidatos"][0]["tradicion"] == "tebeo"
     assert d["candidatos"][0]["meses_sin_leer"] == 2
     assert list(refs) == ["r1"]
 
@@ -232,6 +236,13 @@ def test_el_mensaje_no_pasa_de_32_kib():
     assert len(cuerpo) <= 32 * 1024 and refs
 
 
+def test_el_mensaje_recorta_candidatos_por_el_final_si_hace_falta():
+    cuerpo, refs = redescubrir.construir_mensaje(
+        [_c("😀" * 200) for _ in range(30)], ["😀" * 200] * 8, modelo="m",
+        valores=frozenset(), ahora=AHORA)
+    assert len(cuerpo) <= 32 * 1024 and 1 <= len(refs) < 30
+
+
 # ── Respuesta ────────────────────────────────────────────────────────────────
 
 def _refs(n=6):
@@ -244,6 +255,10 @@ def _refs(n=6):
 ])
 def test_respuesta_no_valida_se_descarta_entera(texto):
     assert redescubrir.leer_respuesta(texto, _refs(), frozenset()) is None
+
+
+def test_respuesta_vacia_es_valida_pero_no_da_propuestas():
+    assert redescubrir.leer_respuesta('{"propuestas":[]}', _refs(), frozenset()) == []
 
 
 def test_referencias_inventadas_repetidas_y_de_mas():
@@ -279,6 +294,12 @@ async def test_sin_candidatos_no_hay_llamada(datos):
 
 
 @pytest.mark.asyncio
+async def test_propuesta_vacia_se_presenta_como_respuesta_no_valida(datos):
+    r = await _proponer(_permitido(), _proveedor(texto='{"propuestas":[]}'))
+    assert r.error == redescubrir.RESPUESTA_NO_VALIDA
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("llamar, libro, texto", [
     (_proveedor(), _Libro(cabe=False), "presupuesto"),
     (_proveedor(error=ErrorProveedor("plazo")), None, "no responde"),
@@ -290,7 +311,15 @@ async def test_fallos_con_texto_llano(datos, llamar, libro, texto):
 
 
 @pytest.mark.asyncio
-async def test_permiso_retirado_en_la_cola_no_envia():
+@pytest.mark.parametrize("codigo", ["no_configurada", "ajustes_cambiados"])
+async def test_fallos_locales_se_presentan_como_no_disponible(datos, codigo):
+    libro = _Libro()
+    r = await _proponer(_permitido(), _proveedor(error=ErrorProveedor(codigo)), libro=libro)
+    assert r.error == redescubrir.NO_DISPONIBLE and libro.reservas == 0
+
+
+@pytest.mark.asyncio
+async def test_permiso_retirado_antes_de_enviar_no_envia():
     """El permiso se mira otra vez tras esperar turno (dictamen de SecOps)."""
     def nunca():
         raise AssertionError("no debía llegar a abrir un cliente")
@@ -305,7 +334,13 @@ async def test_permiso_retirado_en_la_cola_no_envia():
 
 @pytest.fixture
 def web(monkeypatch):
+    from zascarr.services import legal
     from zascarr.web import redescubrir as vista
+
+    async def _aceptado(_db):
+        return True
+
+    monkeypatch.setattr(legal, "is_acknowledged", _aceptado)
 
     def _montar(s):
         monkeypatch.setattr(vista, "get_settings", lambda: s)
@@ -324,7 +359,32 @@ def test_pantalla_sin_ia_redirige(web):
 def test_pantalla_sin_permiso_dice_que_se_envia_y_a_quien(web):
     html = web(_s()).get("/ui/redescubrir").text
     assert "api.a.example" in html and "cuáles has leído" in html
+    assert "sin poder garantizarlo" in html
     assert "Proponme qué leer" not in html
+
+
+def test_pantalla_con_permiso_avisa_antes_de_enviar(web):
+    html = web(_permitido()).get("/ui/redescubrir").text
+    assert "Al pulsar, se envían" in html and "sin poder garantizarlo" in html
+    assert html.index("Al pulsar, se envían") < html.index("Proponme qué leer")
+
+
+def test_avisa_si_el_proveedor_va_sin_cifrar(web):
+    s = _permitido(ia_base_url="http://api.a.example/v1", ia_base_url_clase="privada")
+    html = web(s).get("/ui/redescubrir").text
+    assert "Con http:// los datos viajan sin cifrar por tu red." in html
+
+
+def test_activar_y_proponer_exigen_aceptacion_legal(web, monkeypatch):
+    from zascarr.services import legal
+
+    async def no_aceptado(_db):
+        return False
+
+    monkeypatch.setattr(legal, "is_acknowledged", no_aceptado)
+    for ruta in ("/ui/redescubrir/activar", "/ui/redescubrir/proponer"):
+        r = web(_permitido()).post(ruta, data={}, headers={"accept": "text/html"})
+        assert r.status_code == 303 and r.headers["location"].startswith("/ui/legal")
 
 
 def test_pantalla_con_permiso_ofrece_pedir(web):
