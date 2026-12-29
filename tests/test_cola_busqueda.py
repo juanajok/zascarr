@@ -111,3 +111,29 @@ async def test_consultar_fuentes_usa_las_colas_de_fuente(monkeypatch):
 
     assert orq.maximo == 1
     assert orq.foro == 3
+
+
+@pytest.mark.asyncio
+async def test_buscar_ahora_no_toca_la_bd_mientras_espera_turno(monkeypatch):
+    """BL-COLA1: la puerta legal y la BD van después del cupo (regreso 2026-12-29)."""
+    from uuid import uuid4
+    from starlette.requests import Request
+    from zascarr.web.wishlist import buscar_ahora
+
+    llamada = asyncio.Event()
+
+    async def legal(*args, **kwargs):
+        llamada.set()
+
+    monkeypatch.setattr("zascarr.web.wishlist.require_legal_acknowledgment", legal)
+    peticion = Request({"type": "http", "method": "POST",
+                        "path": f"/ui/wishlist/{uuid4()}/buscar-ahora", "headers": []})
+
+    async with cupo_de_busqueda():
+        async with cupo_de_busqueda():
+            tarea = asyncio.create_task(buscar_ahora(uuid4(), peticion, db=object()))
+            await asyncio.sleep(0)
+            assert not llamada.is_set()
+            tarea.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await tarea
