@@ -267,7 +267,7 @@ Además se mantienen verdes las suites de `BL-CICLO1`, `BL-QUIERO2`, `BL-IDENT1`
   «lo que hay ahora».
 - Comprobado en vivo (solo lectura, 2026-12-28): el patrón guardado `patrulla x` devolvió los 14
   resultados de «Patrulla» en Prowlarr y `uncanny x men` 111; CV devolvió los alias de
-  `4050-2133`. **No desplegado**: la Pi sigue en `main@246d83b5`; no se ha importado ninguna
+  `4050-2133`. **Desplegado** en la Pi el 2026-12-29 (`main@b3910f3`); no se ha importado ninguna
   propuesta ni activado ningún alias en ella, y el foro sigue sin enviar solo lo hallado por
   alias (lote 4). No se ha medido cuántas de las 141 series de CV tienen alias.
 

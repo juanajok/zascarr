@@ -94,7 +94,7 @@ búsqueda inmediata como antes.
   Incluye que la opción no enciende seguimiento al abrirse, que lo enciende al confirmar, que no
   cambia el total ni la política, que AniList no ofrece «Todos» y que «Los que haya ahora» y
   «Solo los que salgan» conservan su comportamiento.
-- **No desplegado.** La Pi sigue en `main@246d83b5`; no se ha probado en navegador ni con una
+- **Desplegado** en la Pi el 2026-12-29 (`main@b3910f3`); no se ha probado en navegador ni con una
   serie real sin total. No hay migración.
 
 ## 6. Cierre

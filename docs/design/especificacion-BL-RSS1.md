@@ -118,7 +118,7 @@ el feed de Prowlarr por indexador, el blog/RSS y la entrega por el ciclo existen
 - Medición (2026-12-29): 24/24 indexadores con `supportsRss`; 24 consultas a concurrencia 2:
   16,72 s, 4.395.548 bytes, 14 respuestas 200 (894 ítems) y 10 respuestas 429. Por eso la
   activación es de 6 feeds por pasada, no de 24.
-- **No desplegado.** La Pi sigue en `main@246d83b5`; no se ha visto una pasada RSS real, ni se ha
+- **Desplegado** en la Pi el 2026-12-29 (`main@b3910f3`); la primera pasada consultó 6 indexadores y 3 devolvieron HTTPStatusError; no se ha comprobado un hallazgo real, ni se ha
   probado un feed de blog real ni el navegador. El foro no gana ventana global en este lote: su
   marca por tema y la frontera por serie siguen siendo su mecanismo. No se añade pantalla de coste
   o próxima pasada (lote 7).

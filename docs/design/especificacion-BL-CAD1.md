@@ -88,7 +88,7 @@ seguimiento seguía cargando sus series.
 - Verificación: **706** pruebas unitarias dirigidas, **38** de ciclo con Postgres, **72** de
   QUIERO con Postgres y **17** de colecciones con Postgres, en verde. Incluye los tramos de
   cadencia, el próximo intento con backoff, la vista del resumen/cupo y el veto al seguimiento.
-- **No desplegado.** La Pi sigue en `main@246d83b5`; no se ha comprobado el resumen en navegador
+- **Desplegado** en la Pi el 2026-12-29 (`main@b3910f3`); no se ha comprobado el resumen en navegador
   ni una cadencia real de días. «Última pasada» es el paso más reciente del orquestador en este
   proceso; tras un arranque se usa la última búsqueda guardada, sin tabla nueva. No se añade una
   pantalla ni un botón.

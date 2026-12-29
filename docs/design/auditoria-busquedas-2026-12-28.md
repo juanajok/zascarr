@@ -3,9 +3,8 @@
 > **Nivel 2** (búsqueda, fuentes, ciclo y modelo de datos).
 > **Fecha:** 2026-12-28. **ZascArr auditado:** `main` en `246d83b5` (versión 1.15.1; la Pi estaba en ese mismo SHA).
 > **Estado:** auditoría con propuestas; el PO aprobó el orden y encargó los lotes 1–7 el
-> 2026-12-28/29. Los lotes 1–7 están implementados en `feat/bl-ident1`, `feat/bl-alias1`,
-> `feat/bl-cand1`, `feat/bl-foro2`, `feat/bl-quiero3`, `feat/bl-rss1` y `feat/bl-cad1`
-> (pendientes de revisión y fusión); este documento sigue siendo la auditoría, no el contrato.
+> 2026-12-28/29. Los lotes 1–7 están fusionados en `main@b3910f3` y desplegados en la Pi el
+> 2026-12-29; este documento sigue siendo la auditoría, no el contrato.
 > **Revisión del PO:** 2026-12-28; orden y decisiones en §7 y §8.
 > Extiende, sin repetirlo, el [benchmark «Lo quiero»](benchmark-recorrido-lo-quiero-2026-12-23.md)
 > y las fichas de [seguimiento](benchmark-seguimiento-series-2026-11-17.md),
@@ -663,13 +662,13 @@ el WIP del proyecto.
 
 | Lote | Historia | Prioridad | Hallazgos que resuelve | Prueba de aceptación |
 |---|---|---|---|---|
-| **1** | **Unificar la identificación y corregir falsos positivos** | **P0** | H-05 | **Implementado en `feat/bl-ident1`**; especificación [BL-IDENT1](especificacion-BL-IDENT1.md). `Absolute Batman T01` no se acepta en una serie americana; `Vision` (2016) no se envía como grapa; «Buscar ahora», seguimiento y ciclo dicen lo mismo |
-| **2** | **Buscar por alias activos e importar propuestas de Comic Vine** | **P0** | H-02 | **Implementado en `feat/bl-alias1`** (pendiente de revisión y despliegue); especificación [BL-ALIAS1](especificacion-BL-ALIAS1.md), D1–D6 aprobadas. Un alias aprobado cambia la consulta de Prowlarr y del foro; `X-Men` encuentra `La Patrulla-X`; una propuesta no se usa hasta aprobarla |
-| **3** | **Conservar los candidatos encontrados y permitir enviarlos con un clic** | **P0** | H-01, H-04 | **Implementado en `feat/bl-cand1`** (pendiente de revisión y despliegue); especificación [BL-CAND1](especificacion-BL-CAND1.md), D1–D6. `Absolute Batman #17` conserva el archivo del foro; no hay segunda búsqueda; se envía con un clic |
-| **4** | **Automatizar los resultados inequívocos del foro** | **P0** | H-01 | **Implementado en `feat/bl-foro2`** (pendiente de revisión y despliegue); especificación [BL-FORO2](especificacion-BL-FORO2.md) y [medición](medicion-foro-auto-2026-12-29.md). `Absolute Batman #17` completa el recorrido automático; lo dudoso sigue en «Necesita que elijas» |
-| **5** | **«Lo que haya ahora y lo que salga»** | **P1** | H-03, H-07 | **Implementado en `feat/bl-quiero3`** (pendiente de revisión y despliegue); especificación [BL-QUIERO3](especificacion-BL-QUIERO3.md). Una serie sin total fiable pide los encontrados y activa el seguimiento en el mismo gesto; no se inventa un total |
-| **6** | **Sincronización RSS por indexador, foro y blog** | **P1** | H-04, H-08 | **Implementado en `feat/bl-rss1`** (pendiente de revisión y despliegue); especificación [BL-RSS1](especificacion-BL-RSS1.md) y [medición](medicion-rss-2026-12-29.md). Los 24 indexadores seleccionados soportan RSS; se mide el coste antes de activarlo; el release encontrado se conserva y la ventana evita perder lo que pasó durante una caída |
-| **7** | **Cadencia inteligente y estados visibles** | **P2** | H-08, H-09 | **Implementado en `feat/bl-cad1`** (pendiente de revisión y despliegue); especificación [BL-CAD1](especificacion-BL-CAD1.md). 6 h, diaria y semanal según antigüedad; próximo intento, cupo y última pasada visibles; el veto de una colección alcanza al seguimiento |
+| **1** | **Unificar la identificación y corregir falsos positivos** | **P0** | H-05 | **Fusionado y desplegado en `main@b3910f3`** (2026-12-29); especificación [BL-IDENT1](especificacion-BL-IDENT1.md). `Absolute Batman T01` no se acepta en una serie americana; `Vision` (2016) no se envía como grapa; «Buscar ahora», seguimiento y ciclo dicen lo mismo |
+| **2** | **Buscar por alias activos e importar propuestas de Comic Vine** | **P0** | H-02 | **Fusionado y desplegado en `main@b3910f3`** (2026-12-29); especificación [BL-ALIAS1](especificacion-BL-ALIAS1.md), D1–D6 aprobadas. Un alias aprobado cambia la consulta de Prowlarr y del foro; `X-Men` encuentra `La Patrulla-X`; una propuesta no se usa hasta aprobarla |
+| **3** | **Conservar los candidatos encontrados y permitir enviarlos con un clic** | **P0** | H-01, H-04 | **Fusionado y desplegado en `main@b3910f3`** (2026-12-29); especificación [BL-CAND1](especificacion-BL-CAND1.md), D1–D6. `Absolute Batman #17` conserva el archivo del foro; no hay segunda búsqueda; se envía con un clic |
+| **4** | **Automatizar los resultados inequívocos del foro** | **P0** | H-01 | **Fusionado y desplegado en `main@b3910f3`** (2026-12-29); especificación [BL-FORO2](especificacion-BL-FORO2.md) y [medición](medicion-foro-auto-2026-12-29.md). `Absolute Batman #17` completa el recorrido automático; lo dudoso sigue en «Necesita que elijas» |
+| **5** | **«Lo que haya ahora y lo que salga»** | **P1** | H-03, H-07 | **Fusionado y desplegado en `main@b3910f3`** (2026-12-29); especificación [BL-QUIERO3](especificacion-BL-QUIERO3.md). Una serie sin total fiable pide los encontrados y activa el seguimiento en el mismo gesto; no se inventa un total |
+| **6** | **Sincronización RSS por indexador, foro y blog** | **P1** | H-04, H-08 | **Fusionado y desplegado en `main@b3910f3`** (2026-12-29); especificación [BL-RSS1](especificacion-BL-RSS1.md) y [medición](medicion-rss-2026-12-29.md). Los 24 indexadores seleccionados soportan RSS; se mide el coste antes de activarlo; el release encontrado se conserva y la ventana evita perder lo que pasó durante una caída |
+| **7** | **Cadencia inteligente y estados visibles** | **P2** | H-08, H-09 | **Fusionado y desplegado en `main@b3910f3`** (2026-12-29); especificación [BL-CAD1](especificacion-BL-CAD1.md). 6 h, diaria y semanal según antigüedad; próximo intento, cupo y última pasada visibles; el veto de una colección alcanza al seguimiento |
 
 ### 7.1. Decisiones que quedan fuera de las siete filas
 

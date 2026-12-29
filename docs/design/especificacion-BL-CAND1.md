@@ -122,7 +122,7 @@ siendo el lote 4: aquí se conserva y se envía **solo si la persona pulsa**.
   seguimiento, orquestador y web), **36** de ciclo con Postgres y **8** de alias con Postgres, en
   verde; **71** de QUIERO con Postgres. El caso `Absolute Batman #17` del foro queda guardado en el
   deseo y no se vuelve a buscar.
-- **No desplegado.** La Pi sigue en `main@246d83b5`; no se ha enviado nada desde el nuevo botón ni
+- **Desplegado** en la Pi el 2026-12-29 (`main@b3910f3`); no se ha enviado nada desde el nuevo botón ni
   se ha comprobado en navegador real. El foro no se automatiza: solo se conserva y se envía con el
   clic.
 

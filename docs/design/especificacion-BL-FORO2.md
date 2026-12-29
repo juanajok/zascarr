@@ -64,7 +64,7 @@ no pasa la identidad no está en `candidates`: sigue en «Otros resultados» y e
 - Verificación: **678** pruebas unitarias dirigidas, **36** de ciclo con Postgres y **8** de
   alias con Postgres, en verde. El caso `Absolute Batman #17` se envía solo; un
   `Absolute Batman Especial 17.cbz` sigue en «Necesita que elijas».
-- **No desplegado.** La Pi sigue en `main@246d83b5`; no se ha comprobado el envío automático real
+- **Desplegado** en la Pi el 2026-12-29 (`main@b3910f3`); no se ha comprobado el envío automático real
   ni la UI en navegador. Los candidatos que adjunta el seguimiento siguen esperando el clic: su
   automatización y el RSS quedan fuera de este lote.
 

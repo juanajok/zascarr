@@ -301,7 +301,7 @@ Se adaptan los tests existentes que hoy dependen de que `One Piece 3 en 1` o `Ba
   con Postgres y 91 de web/foro/QUIERO, todas en verde. Las pruebas del ciclo y de la vista recogen los casos
   `Absolute Batman #17`, `Vision (2016)`, `T01` americano/franco-belga, `3 en 1`, `Batman Annual` y
   `Batman The New 52`.
-- **No desplegado.** La Pi sigue en `main@246d83b5`; la comprobación tras desplegar es:
+- **Desplegado** en la Pi el 2026-12-29 (`main@b3910f3`); la comprobación tras desplegar es:
   - `Absolute Batman T01` ya no se ofrece como #1; el archivo #17 del foro sigue siendo aceptado
     por la identidad (la automatización del foro es el lote 4).
   - `Vision` (2016) no se envía como grapa; su caso queda para la historia de paquetes.
