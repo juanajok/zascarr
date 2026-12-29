@@ -57,6 +57,16 @@ class ErrorProveedor(Exception):  # noqa: N818 — nombre fijado en la especific
         self.estado = estado
 
 
+#: Códigos que garantizan que la petición no salió (validación local, antes de `_pedir`).
+#: El gasto puede devolver la reserva solo con estos; un error de red o de respuesta la mantiene.
+ERRORES_SIN_ENVIO = frozenset({
+    "cuerpo_no_valido", "no_configurada", "sin_clave", "ajustes_cambiados", "clase_cambiada",
+    "longitud", "caracteres_de_control", "url_mal_formada", "esquema",
+    "credenciales_en_la_url", "query_o_fragmento", "host", "puerto", "no_resuelve",
+    "direccion_no_permitida", "clase_mixta", "http_publico",
+})
+
+
 @dataclass(frozen=True)
 class Direccion:
     esquema: str
