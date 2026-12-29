@@ -1,7 +1,9 @@
-"""BL-IDIOMA1: idiomas de edición/descarga y lo que un release declara.
+"""Idiomas: selección de catálogo y lo que un release declara.
 
-No adivina el idioma del contenido. Solo reconoce el que aparece escrito en un
-grupo del nombre del release (`[ESP]`, `[Spanish]`, `(Français)`, …). Lo que no
+La selección de catálogo (Biblioteca, Deseados, Descubrir) conserva los
+resultados sin idioma, según el contrato de `idioma-busquedas`. El idioma de
+descarga de un deseo es otra cosa: no se adivina del contenido, solo se
+reconoce el que un release declara en un grupo del nombre (`[ESP]`). Lo que no
 declara queda como «sin declarar» y se decide a mano.
 """
 from __future__ import annotations
@@ -9,13 +11,19 @@ from __future__ import annotations
 import re
 import unicodedata
 
-IDIOMAS: dict[str, str] = {
+from sqlalchemy import func, or_
+
+#: Nombres de los idiomas que ya usaba la Biblioteca y el selector de catálogo.
+IDIOMAS = (("es", "Español"), ("en", "Inglés"), ("fr", "Francés"),
+           ("ja", "Japonés"), ("it", "Italiano"), ("pt", "Portugués"),
+           ("de", "Alemán"))
+ETIQUETAS_IDIOMA: dict[str, str] = {
     "es": "Español", "en": "Inglés", "fr": "Francés", "ja": "Japonés",
     "it": "Italiano", "pt": "Portugués", "de": "Alemán", "ca": "Catalán",
     "eu": "Euskera", "gl": "Gallego", "nl": "Neerlandés", "ru": "Ruso",
     "ar": "Árabe", "ko": "Coreano", "zh": "Chino",
 }
-#: Opciones de los selectores. El valor vacío es «cualquier idioma».
+#: Opciones del selector de idioma de descarga. El valor vacío = cualquier idioma.
 OPCIONES_IDIOMA: tuple[tuple[str, str], ...] = (
     ("", "Cualquier idioma"),
     ("es", "Español"), ("en", "Inglés"), ("fr", "Francés"), ("ja", "Japonés"),
@@ -57,6 +65,19 @@ def _normalizar(texto: str) -> str:
     return sin_acentos.casefold().strip()
 
 
+def coincide_idioma(valor: str | None, elegido: str) -> bool:
+    """El idioma desconocido se conserva junto con las coincidencias."""
+    normalizado = (valor or "").strip().lower()
+    return (not elegido or not normalizado
+            or _ALIAS.get(normalizado, normalizado) == elegido.strip().lower())
+
+
+def condicion_idioma(columna, elegido: str):
+    """Condición SQL equivalente, antes de contar y paginar."""
+    normalizado = func.lower(func.trim(columna))
+    return or_(columna.is_(None), normalizado == "", normalizado == elegido.strip().lower())
+
+
 def idioma_canonico(valor: str | None) -> str | None:
     """Código ISO corto si el valor es un idioma conocido; None si no."""
     if not valor:
@@ -66,14 +87,6 @@ def idioma_canonico(valor: str | None) -> str | None:
         return _ALIAS[texto]
     base = texto.split("-", 1)[0]
     return _ALIAS.get(base)
-
-
-def aliases_de_idioma(codigo: str) -> set[str]:
-    """Valores que pueden estar guardados en `Series.language` para ese código."""
-    normalizado = idioma_canonico(codigo)
-    if normalizado is None:
-        return set()
-    return {clave for clave, valor in _ALIAS.items() if valor == normalizado}
 
 
 def idioma_declarado(titulo: str) -> str | None:
@@ -100,4 +113,4 @@ def etiqueta_idioma(valor: str | None) -> str | None:
     if not valor:
         return None
     codigo = idioma_canonico(valor) or str(valor)
-    return IDIOMAS.get(codigo, str(valor))
+    return ETIQUETAS_IDIOMA.get(codigo, str(valor))

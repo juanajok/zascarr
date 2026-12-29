@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.models import Issue, Series, Wishlist, WishlistStatus
-from zascarr.services.idiomas import aliases_de_idioma, idioma_canonico
+from zascarr.services.idiomas import condicion_idioma, idioma_canonico
 
 
 class WishlistService:
@@ -53,19 +53,17 @@ class WishlistService:
             .where(Wishlist.status != WishlistStatus.RETIRADO)
         )).scalar_one()
 
-    async def search_series(self, query: str, language: str | None = None,
-                            limit: int = 20) -> list[Series]:
-        """Búsqueda manual para elegir qué añadir; el idioma es el de la edición."""
+    async def search_series(self, query: str, limit: int = 20, idioma: str = "") -> list[Series]:
+        """Búsqueda manual para elegir qué añadir — mismo criterio simple
+        (ilike parcial) que ReviewService.search_series (B2); no se
+        comparte código entre ambas por ser 4 líneas sin relación real
+        entre features."""
         query = (query or "").strip()
         if not query:
             return []
         consulta = select(Series).where(Series.title.ilike(f"%{query}%"))
-        if language:
-            aliases = aliases_de_idioma(language)
-            if aliases:
-                consulta = consulta.where(func.lower(Series.language).in_(aliases))
-            else:
-                consulta = consulta.where(Series.language == language)
+        if idioma:
+            consulta = consulta.where(condicion_idioma(Series.language, idioma))
         return list((await self.db.execute(
             consulta.order_by(Series.title).limit(limit)
         )).scalars().all())
@@ -93,7 +91,6 @@ class WishlistService:
         if language and codigo is None:
             raise ValueError("Ese idioma no es válido.")
         item.language = codigo
-        # Un candidato de otro idioma ya no vale; la próxima búsqueda decide.
         item.candidates = []
         item.last_searched_at = None
         item.next_retry_at = None

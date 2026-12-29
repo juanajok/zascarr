@@ -63,7 +63,7 @@ class EstadoColeccion:
     @property
     def etiqueta(self) -> str:
         if self.tipo == FALTAN:
-            return f"Te faltan {len(self.faltantes)}"
+            return "Te falta 1" if len(self.faltantes) == 1 else f"Te faltan {len(self.faltantes)}"
         return ETIQUETAS[self.tipo]
 
     @property

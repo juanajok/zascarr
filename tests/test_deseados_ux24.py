@@ -69,6 +69,11 @@ def test_ux24_aceptado_una_frase_con_enlace():
     assert m.start() < t.index('id="q-deseados"')
 
 
+def test_la_ayuda_de_deseados_menciona_blog_rss():
+    t = _texto(_pagina())
+    assert "blogs/RSS" in t
+
+
 def test_ux24_sin_aceptar_el_aviso_no_cambia():
     t = _pagina(aceptado=False)
     v = _texto(t)

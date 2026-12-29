@@ -1222,7 +1222,7 @@ class Wishlist(Base):
     downloaded_at:    Mapped[datetime|None]   = mapped_column(DateTime(timezone=True))
     notes:            Mapped[str|None]        = mapped_column(Text)
     #: BL-IDIOMA1: idioma que se quiere descargar para este deseo (ISO corto).
-    #: NULL = no hay preferencia propia; se usa el de la serie si consta.
+    #: NULL = «cualquier idioma»: no se hereda del idioma de la edición.
     language:         Mapped[str|None]        = mapped_column(String(10))
     #: BL-CAND1: candidatos seguros encontrados por una búsqueda o el seguimiento.
     #: Se guardan para ofrecer «Enviar este» sin volver a buscar. La clave de

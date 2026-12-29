@@ -1,10 +1,11 @@
 # Especificación — BL-IDIOMA1: elegir idioma al buscar un deseo
 
-> **Estado:** pendiente de implementar; pedido directo del PO (2026-12-29) tras la pregunta
-> «debería poder elegir idioma al buscar un tebeo deseado». **Base:** `main@53e04c7f`.
-> **Alcance:** idioma de la edición en la búsqueda de Deseados, idioma de descarga por deseo y
-> filtro seguro de releases. No incluye traducción de la interfaz, detección por idioma del
-> contenido del archivo, packs, manga ni cambios de identidad.
+> **Estado:** implementada; pedido directo del PO (2026-12-29) tras la pregunta
+> «debería poder elegir idioma al buscar un tebeo deseado». **Base:** `main` con
+> `idioma-busquedas` (PR #1658) ya fusionado.
+> **Alcance:** completa la función de idioma con el **idioma de descarga por deseo** y el
+> **filtro seguro de releases**. El filtro de edición (Biblioteca, Deseados, Descubrir) es el
+> contrato ya aprobado de `especificacion-idioma-busquedas.md` y no se cambia aquí.
 
 ## 0. Hallazgo que obliga al diseño
 
@@ -33,9 +34,10 @@ y a veces no. Las dos cosas se separan:
   candidato seguro. Si declara otro idioma, va a «Otro idioma»; si no declara ninguno o es
   ambiguo, va a «Idioma sin declarar». Ambos grupos son **elegibles a mano** y **nunca se envían
   solos**. Esto aplica al ciclo, a «Buscar ahora» y a los candidatos que guardó el seguimiento.
-- **D4 — La edición también se ve.** El buscador de series de Deseados añade un selector de
-  idioma y muestra el idioma de cada resultado; filtra por `Series.language` (sin inventar el
-  idioma de una serie que no lo tiene). El selector no sustituye al del deseo.
+- **D4 — La edición conserva su contrato.** El buscador de series de Deseados mantiene el
+  selector de `idioma-busquedas`; con un idioma elegido enseña también las series con idioma
+  ausente, marcadas «Idioma no indicado», como aprobó el PO. El selector de edición no
+  sustituye al del deseo. Si el resultado declara un idioma conocido, se muestra su nombre.
 - **D5 — Sin preferencia, nada cambia.** Si el deseo no tiene idioma, no se aparta ningún
   release por idioma. No se toca la identidad, el total, la política ni la cadencia.
 
@@ -43,11 +45,13 @@ y a veces no. Las dos cosas se separan:
 
 ### R1 — Buscador de Deseados
 
-- `WishlistService.search_series(query, language=None)` filtra por el idioma de la serie cuando
-  se pasa uno; los códigos se comparan con sus alias (`es`/`Spanish`/`spa`…).
-- La página de Deseados y `/ui/wishlist/buscar-serie` aceptan `idioma`; el selector se conserva
-  al escribir y al cambiar de idioma.
-- Cada resultado enseña su idioma cuando consta; si no, «Sin idioma».
+- `WishlistService.search_series(query, limit=20, idioma="")` acepta el código de
+  `idioma-busquedas` y usa `condicion_idioma`; con filtro conserva los resultados cuyo idioma
+  falta o está vacío, antes del límite. No se cambia este contrato.
+- La página de Deseados y `/ui/wishlist/buscar-serie` ya aceptan `idioma`; el selector se
+  conserva al escribir y al cambiar de idioma.
+- Cada resultado enseña su idioma cuando consta; con filtro, los que no lo tienen llevan
+  «Idioma no indicado».
 
 ### R2 — Idioma de descarga
 
@@ -56,8 +60,8 @@ y a veces no. Las dos cosas se separan:
 - Solo se permite en un deseo accionable (`WANTED`/`FAILED`). Después de guardar:
   `candidates = []`, `last_searched_at = None`, `next_retry_at = None`; un `FAILED` vuelve a
   `WANTED`, sin borrar el deseo ni sus números. No se consulta ninguna fuente.
-- El selector se ve también en la ficha de la serie? No: el idioma de descarga es del deseo, no
-  de la serie; en la ficha se sigue viendo el idioma de la edición.
+- El selector de descarga vive solo en la fila del deseo, no en la ficha de la serie: el
+  idioma de descarga es del deseo, no de la serie.
 
 ### R3 — Candidatos
 
@@ -81,7 +85,8 @@ y a veces no. Las dos cosas se separan:
 
 - Unidad: alias de idioma, `[ESP]`/`[Spanish]`/`(Français)`, que no confunde `[CRG]`, año ni
   créditos, y que dos idiomas quedan sin declarar.
-- Servicio: `search_series` con y sin idioma; `set_language` vacía candidatos y limpia el turno.
+- Servicio: `search_series` con y sin idioma (conservando los desconocidos); `set_language`
+  vacía candidatos y limpia el turno.
 - Orquestador: con idioma `es`, un `[ESP]` es seguro; `[ENG]` va a «Otro idioma» y uno sin
   marca a «Idioma sin declarar»; el ciclo no envía los apartados; un candidato guardado de otro
   idioma no se envía solo.
@@ -91,6 +96,7 @@ y a veces no. Las dos cosas se separan:
 
 ## 4. Cierre
 
-Migración 0057 aditiva. La Pi no se despliega en esta rama; al desplegar se comprobará con una
-serie sin `language`, un deseo al que se le elige «Español» y tres releases (`[ESP]`, `[ENG]`,
-sin marca): el primero se envía solo, los otros dos quedan para elegir a mano.
+Migración 0057 aditiva. La integración con `idioma-busquedas` se verificó con sus pruebas y
+con las pruebas de este contrato. Al desplegar se comprobará con una serie sin `language`, un
+deseo al que se le elige «Español» y tres releases (`[ESP]`, `[ENG]`, sin marca): el primero se
+envía solo, los otros dos quedan para elegir a mano.

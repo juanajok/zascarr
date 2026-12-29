@@ -214,7 +214,7 @@ async def test_importar_propuestas_de_comic_vine_no_activa_ni_duplica():
             serie = await s.get(Series, sid)
             uno = f"The Uncanny X-Men {sufijo}"
             dos = f"The All-New All-Different X-Men {sufijo}"
-            creadas = await importar_propuestas(s, serie, [uno, dos, uno, "X-Men"])
+            creadas = await importar_propuestas(s, serie, [uno, dos, uno, serie.title])
             await s.commit()
 
             assert len(creadas) == 2

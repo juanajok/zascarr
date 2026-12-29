@@ -5,9 +5,9 @@
 <p class="subtitle">Marca series que ya tengas catalogadas: ZascArr las busca, descarga e importa por ti.</p>
 <details class="wishlist-como">
   <summary>¿Cómo funciona?</summary>
-  <p class="caption">El ciclo automático busca en Prowlarr y en el foro configurado. «Buscar ahora» lanza
-    ambas búsquedas al momento y puede tardar hasta un par de minutos: el foro espacia sus consultas
-    para no saturarlo.</p>
+  <p class="caption">El ciclo automático busca en Prowlarr, el foro y los blogs/RSS configurados.
+    «Buscar ahora» lanza esas búsquedas al momento y puede tardar hasta un par de minutos: el foro
+    espacia sus consultas para no saturarlo.</p>
 </details>
 
 {% from "_legal_disclaimer.html" import legal_disclaimer %}
@@ -23,23 +23,19 @@
 {{ legal_disclaimer("wishlist" if aviso_legal_pendiente else "wishlist_aceptado") }}
 
 <label class="sr" for="q-deseados">Buscar serie para añadir a Deseados</label>
+{% set idioma_id = "idioma-deseados" %}{% set idioma_actual = idioma|default('') %}
+{% set idioma_atributos = 'hx-get="/ui/wishlist/buscar-serie" hx-trigger="change" hx-include="#q-deseados" hx-target="#resultados-wishlist" hx-swap="innerHTML" hx-sync="#resultados-wishlist:replace"' %}
+{% include "_selector_idioma.html" %}
+<p class="caption">Al elegir un idioma también se muestran series con idioma no indicado.</p>
 <input type="search" class="series-search" placeholder="Buscar serie para añadir…"
        name="q" id="q-deseados" value="{{ consulta }}"
        hx-get="/ui/wishlist/buscar-serie"
+       hx-include="#idioma-deseados"
        hx-trigger="input changed delay:400ms, search"
        hx-target="#resultados-wishlist"
+       hx-sync="#resultados-wishlist:replace"
        hx-swap="innerHTML"
-       hx-include="#idioma-deseados"
        hx-indicator="#buscando-series">
-<label class="sr" for="idioma-deseados">Idioma de la edición</label>
-<select name="idioma" id="idioma-deseados" class="wishlist-idioma-buscar"
-        hx-get="/ui/wishlist/buscar-serie" hx-trigger="change"
-        hx-target="#resultados-wishlist" hx-swap="innerHTML"
-        hx-include="#q-deseados" hx-indicator="#buscando-series">
-  {% for codigo, etiqueta in idiomas %}
-  <option value="{{ codigo }}"{% if codigo == idioma %} selected{% endif %}>{{ etiqueta }}</option>
-  {% endfor %}
-</select>
 <span class="htmx-indicator caption" id="buscando-series"
       role="status" aria-live="polite">Buscando series…</span>
 <div id="resultados-wishlist" class="series-results" aria-live="polite">{% if series_list is not none %}{% include "_resultados_series_wishlist.html" %}{% endif %}</div>

@@ -174,6 +174,7 @@ copiarse en pantallas nuevas.
 | BL-QUIERO3 | Como coleccionista, quiero que cuando la serie no tenga total fiable pueda pedir lo que haya ahora y seguir la serie para lo que salga, sin dos peticiones ni un total inventado | **Fusionado en `main@b3910f3` y desplegado en la Pi el 2026-12-29** ([especificación](design/especificacion-BL-QUIERO3.md); lote 5 del [plan de búsquedas](design/auditoria-busquedas-2026-12-28.md), H-03 y parte de H-07). Mecanismo: sin total fiable, `Pregunta.opciones` pone primero `ahora_y_salgan` (también se conserva `encontrados`); la opción solo busca títulos y el seguimiento se enciende al confirmar los números marcados mediante el campo oculto `seguir`, en el mismo envío que crea los deseos. No se toca `total_issues`, `wishlist_policy`, la cadencia ni el seguimiento; si no hay números, «Pedir los que salgan» sigue siendo el gesto. 678 pruebas unitarias dirigidas y 72 de QUIERO PG, en verde. Desplegado en la Pi; no comprobado: navegador real ni una serie sin total real; no se reabren números antiguos no encontrados (H-07 completo) | P1 | M |
 | BL-RSS1 | Como coleccionista, quiero que ZascArr detecte los números nuevos por los indexadores, el foro y el blog sin repetir búsquedas, para que un release encontrado no se pierda ni me obligue a volver a buscarlo | **Fusionado en `main@b3910f3` y desplegado en la Pi el 2026-12-29** ([especificación](design/especificacion-BL-RSS1.md); lote 6 del [plan de búsquedas](design/auditoria-busquedas-2026-12-28.md), H-04 y H-08; [medición](design/medicion-rss-2026-12-29.md)). Mecanismo: `ProwlarrClient.recent` lee el RSS Torznab por indexador; el seguimiento rota 6 indexadores por pasada con ventana válida de 2 días por cursor, conserva el `SearchResult` y cruza contra las series seguidas; el blog/RSS entra por `blog_feed.buscar_en_feed`; el foro conserva su listado. El ciclo deja de excluir candidatos guardados: `_process_item` los valida con `es_seguro` y los envía con `send_manual_candidate` sin consultar fuentes. 699 pruebas unitarias dirigidas, 36 de ciclo PG y 72 de QUIERO PG, en verde. Desplegado en la Pi; la primera pasada RSS consultó 6 indexadores y 3 fallaron, sin hallazgos; no comprobado: un hallazgo real, un feed de blog real ni el navegador; los 24 feeds a concurrencia 2 dieron 10 respuestas 429, por eso se activa con 6 por pasada y rotación | P1 | M |
 | BL-CAD1 | Como coleccionista, quiero que los deseos que llevan tiempo esperando no se busquen cada seis horas para siempre, y ver cuándo les toca, cuánto cupo hay y cuándo fue la última pasada | **Fusionado en `main@b3910f3` y desplegado en la Pi el 2026-12-29** ([especificación](design/especificacion-BL-CAD1.md); lote 7 del [plan de búsquedas](design/auditoria-busquedas-2026-12-28.md), H-08 y H-09). Mecanismo: `services/cadencia.py` fija 6 h los dos primeros días, diario hasta dos semanas y semanal después; `_elegibles` usa los mismos tramos y conserva el backoff de envío. Deseados muestra última pasada, próximo intento global y de cada fila, y cupo de política con usadas en la última hora. `cargar_series_seguidas` excluye series de colecciones `EXCLUIR`. 706 pruebas unitarias dirigidas, 38 de ciclo PG, 72 de QUIERO PG y 17 de colecciones PG, en verde. Desplegado en la Pi; no comprobado: navegador real ni cadencia real de días; «última pasada» es el paso más reciente del proceso y, tras arrancar, la última búsqueda guardada | P2 | M |
+| BL-PORT9 | Como coleccionista, quiero comparar la portada del número de una candidata con la de mi archivo, para decidir entre ediciones sin abrir ficha por ficha | **Hecho en la PR #1666 (fusionada `4ac610ec`) y desplegado en la Pi; correcciones #1668 (`a1fd9006`) y #1669.** [Especificación](design/especificacion-BL-PORT9-comparar-portadas-candidatas.md) y [validación](design/validacion-BL-PORT9-2026-12-29.md); medición: 40 números, 39 pares correctos y 1.482 incorrectos, umbral 11/64 con 31 correctos y 0 falsos positivos; la insignia solo afirma coincidencia positiva. La validación en Chrome 159 headless dio PASS del resultado a 1280/375/320 px, claro/oscuro y foco por Tab; el caso sin insignia no se repitió porque el pendiente de prueba dejó de estar pendiente. La validación encontró un 500 por un atributo ORM caducado tras el rollback de la previa (#1668) y un desbordamiento previo del `h2` con la ruta de carpeta a 320/375 (#1669); ambos corregidos. Sin migración, dependencia ni JavaScript nuevos | P2 | M |
 
 **Notas de implementación:**
 
@@ -1261,6 +1262,71 @@ parte de H-14 y H-17 que no exige rediseño (resumen de fuentes activas, credenc
 guardado por tarjeta explícito, objetivos táctiles del índice y cierre de «catálogo»/«arco» en
 superficie). Queda fuera de esta ronda H-18, H-22, H-23 y H-24, y la unificación de las dos
 tarjetas de activación y credencial de Comic Vine/Metron, que pertenece a V10.
+
+#### Ampliación de la Épica U: ronda masiva con subagentes (2026-12-28)
+
+**Origen:** 11 perfiles sintéticos × 5–6 tareas (63 recorridos; teclado llegó al límite de 80
+pasos y no ejecutó las tareas 4–5) en un UX Lab aislado, con catálogo inventado y sin datos de
+la Pi. El informe completo, el método, las capturas y los descartes están en
+[auditoria-ux-masiva-2026-12-28](design/auditoria-ux-masiva-2026-12-28.md).
+**No es una prueba con personas** y no sustituye U10. La base es un árbol limpio creado desde
+`origin/main` en `246d83b5`; no incluye los cambios locales de tema y lector de la otra rama.
+La ronda anotó 71 hallazgos de sesión (4 A, 34 M, 33 B); tras agrupar los que repiten causa,
+las tarjetas nuevas son U30–U42. El resto de observaciones queda en §2 del informe con su motivo.
+
+**Cómo se trabaja: SDD + TDD.** Cada tarjeta nace con su especificación en `docs/design/`, con
+el contrato y una prueba prevista por criterio. Antes de programar se aprueba la spec; después
+se acredita el rojo por el motivo esperado, se implementa lo mínimo y se refactoriza en verde.
+Las pruebas de navegador/JavaScript se ejecutan con los patrones ya existentes; no añaden
+dependencias al runtime. Las tarjetas U30–U42 se implementaron en la corrección del
+2026-12-28; se fusionaron en la PR #1663 (squash `bd922268`) y se desplegaron en la Pi el
+2026-12-29 (`bd92226`), con backup previo `update_20261229_171546.sql.gz`. La validación real
+está en el [informe](design/auditoria-ux-masiva-2026-12-28.md#8-despliegue-y-validación-real-2026-12-29).
+
+| ID | Historia | Aceptación | P | Est |
+|---|---|---|---|---|
+| U30 | Como coleccionista, quiero que «En tu biblioteca» y el progreso de lectura digan lo que tengo de verdad, para que la Biblioteca no contradiga a la ficha | «En tu biblioteca» y el denominador de lectura usan los números disponibles con el criterio de la ficha; «Números (fuente)» sigue siendo el total de la fuente; Inicio y Biblioteca no muestran 0 de 3 y 0 de 4 para la misma serie ([especificación](design/especificacion-U30-total-en-biblioteca.md)) | P1 | S |
+| U31 | Como coleccionista, quiero que la vista previa de organizar me avise si el archivo ya está en la biblioteca, para no crear una copia idéntica sin saberlo | Si hay otra fila no desaparecida con el mismo `sha256_hash`, la previa nombra el archivo y su serie/número; no bloquea ni escribe; si ya está asignado a esa publicación no añade el aviso ([especificación](design/especificacion-U31-previa-duplicado.md)) | P1 | S |
+| U32 | Como coleccionista, quiero que el contador de selección de Deseados use los deseos que hay, para no creer que faltan filas | Con 4 deseos dice «0 de 4 seleccionados»; con más de 8 mantiene el tope de 8; «Marcar todos» y «Marcar hasta 8» se conservan; sin JS nuevo ([especificación](design/especificacion-U32-contador-deseados.md)) | P2 | S |
+| U33 | Como coleccionista, quiero que el Escaparate y Ajustes muestren las tradiciones con su nombre y sus enlaces sean útiles, para no ver enlaces vacíos ni códigos internos | El Escaparate enlaza cada tradición con su valor y su nombre, y no pinta enlaces «·» vacíos; Ajustes nombra las tradiciones de cada raíz con la etiqueta pública; mismas URLs, valores y conteos ([especificación](design/especificacion-U33-tradiciones-en-su-sitio.md)) | P2 | S |
+| U34 | Como coleccionista, quiero que Mejoras me diga si puede buscar o descargar antes de ofrecérmelo, para no pulsar una acción que fallará | La pantalla muestra el motivo de `motivo_sin_escaneo()` y, si no hay Transmission/aMule activos, un aviso de cliente; con ambos disponibles no añade avisos; no cambian acciones ni datos ([especificación](design/especificacion-U34-mejoras-estado-de-fuentes.md)) | P2 | S |
+| U35 | Como coleccionista, quiero textos en singular, sin jerga interna y sin remitir al instalador, para leer la interfaz sin ruido | Singular en la insignia de Deseados, tarjetas de carpeta, asistente y Completitud; ayuda de Deseados y lector actualizada; `_Unsorted` fuera del texto visible; el aviso de versión no pide consultar al instalador; «peticiones de estas series» ([especificación](design/especificacion-U35-textos-sin-jerga-ni-concordancia.md)) | P2 | S |
+| U36 | Como coleccionista, quiero filtrar por género desde Biblioteca, para encontrar las series de ciencia ficción o misterio sin adivinar etiquetas | Campo de texto «Género» en Filtros; coincide sin distinguir mayúsculas, tildes ni signos; combina con búsqueda y resto de filtros; conserva URL, búsquedas guardadas, chip y «Limpiar filtros»; sin consulta extra ni JS nuevo ([especificación](design/especificacion-U36-filtro-genero.md)) | P2 | S |
+| U37 | Como lector, quiero ver en la barra del lector la lista desde la que estoy leyendo, para volver a ella sin llegar al final ni recordar su nombre | La barra muestra un enlace `Lista «Nombre»` cuando hay contexto de lista válido, también en el último número; sin lista o con contexto inválido no aparece; no cambia el final ni el orden de controles ni añade JS ([especificación](design/especificacion-U37-lista-en-lector.md)) | P2 | S |
+| U38 | Como coleccionista, quiero entender en Mejoras qué significan los niveles de calidad y las semillas, y saber qué archivo de mi biblioteca es la copia actual, para decidir mejor | Ayuda desplegable con la escala y las semillas; «Archivo actual: «nombre»» o «no consta» por propuesta; el escaneo guarda el `file_id` de la copia de mejor calidad; sin consultas por fila ni cambios en acciones ([especificación](design/especificacion-U38-mejoras-calidad-y-copia.md)) | P2 | S |
+| U39 | Como coleccionista, quiero que las propuestas de Mejoras que ya existían también digan qué archivo es la copia actual, aunque no se haya guardado su identificador, para no ver «no consta» sin motivo | Si la propuesta no resuelve archivo, se elige el archivo no desaparecido del número de mayor calidad; sin archivos se mantiene «no consta»; no escribe en BD ni añade una consulta por fila ([especificación](design/especificacion-U39-copia-actual-antigua.md)) | P2 | S |
+| U40 | Como coleccionista que usa teclado, quiero ver dónde queda el foco al usar «Saltar al contenido», para no aterrizar a ciegas | `#main:focus` pinta un anillo sólido de 3 px con el color de foco; no cambia el enlace ni el HTML; el anillo global sigue igual ([especificación](design/especificacion-U40-foco-salto-visible.md)) | P2 | XS |
+| U41 | Como coleccionista que usa teclado, quiero llegar a los resultados de una búsqueda sin tabular por media pantalla | Si se envía la búsqueda con Intro desde el campo, el foco pasa a la rejilla; con el botón o al cambiar filtros no se mueve; fallo/cancelación no deja la marca; sin script nuevo y con `biblioteca-filtros.js` en 150 líneas ([especificación](design/especificacion-U41-foco-resultados-teclado.md)) | P2 | S |
+| U42 | Como coleccionista, quiero saber que el desplegable de la barra lateral es el tema, antes de abrirlo | El selector muestra visible «Tema» y conserva su `label for`; sigue oculto sin JavaScript y no cambian opciones ni disposición ([especificación](design/especificacion-U42-etiqueta-tema-visible.md)) | P2 | XS |
+
+**Hallazgos de la validación real (2026-12-29):**
+
+- **U36 en datos reales:** el filtro de género funciona con los nombres de la fuente
+  («Sci-Fi», «sci_fi» → `AKIRA`), pero no con «Ciencia ficción»: las series están enlazadas a
+  `Genre.name` y la UI no usa `Genre.name_es`. La base real tiene 17 nombres de género y solo
+  5 enlazados; no hay «Misterio». Queda como observación para decidir si se normalizan los
+  géneros de las fuentes o se traduce el nombre en la ficha y el filtro.
+- **U37 sin datos reales:** no hay listas de lectura en la base; el enlace de la barra se
+  verificó en la plantilla, no con una lista real.
+- **U30/U39:** el caso real de `Absolute Wonder Woman` (16 de 19 filas disponibles) y
+  `Green Lantern` (30 de 33) coincide con `lectura_total`; la propuesta pendiente de
+  `SUPERMAN #693` resuelve su archivo actual con `file_id` nulo.
+
+**Hallazgos de la ronda sin tarjeta de implementación:**
+
+- **M/B que se retoman al tocar su pantalla:** foco tras navegación completa; panel de
+  filtros con pie fijo; barra de secciones desplazable; títulos con elipsis; formato del
+  tamaño en Mejoras; Inicio sin frase de producto; Ajustes sin jerarquía de
+  obligatorio/opcional; entrada de Ayuda; campos de seguridad; títulos de Inicio; accesos
+  de «Más» con desplazamiento.
+- **Decisiones ya tomadas que no se reabren:** Sagas fuera del menú «Más» (BL-UX12/F4);
+  «Continuar leyendo» debajo de dos pantallas (U27-C05); «Solo con sugerencia» con candidata
+  no fiable en «Otras opciones» (BL-UX10); otra raíz de biblioteca montada y reiniciada.
+- **Descartes:** H-28 («Más» a 640×400: el panel tiene scroll propio y es alcanzable); el
+  estado «Sin configurar» dispar entre deseos (el ciclo en segundo plano no había terminado);
+  la procedencia Comic Vine de 16 series con fuentes apagadas (dato del seed); «Unir con enlace
+  duro» sí mueve las copias sobrantes a la cuarentena y exige la misma montura; la vista previa
+  de apartar no se pudo comprobar por el guardián.
 
 ### Épica V — "La UI nueva llega a casa" (migración a la maqueta)
 

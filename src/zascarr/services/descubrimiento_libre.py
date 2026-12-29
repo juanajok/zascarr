@@ -33,6 +33,7 @@ class ResultadoFirmado:
     sitio_url: str | None
     sugerida: ComicTradition | None  # la suposición de la fuente: una pista, nunca un valor elegido
     procedencia: str | None          # de dónde sale la sugerencia; sin sugerencia, no hay procedencia
+    idioma: str | None = None
 
 
 def firmar_resultados(resultados: list[DiscoveryResult], secret: str, *,
@@ -48,5 +49,5 @@ def firmar_resultados(resultados: list[DiscoveryResult], secret: str, *,
             token=crear_token_candidata(CLAVE_SIN_GRUPO, f, secret, ahora=ahora), fuente=f.fuente, titulo=f.titulo,
             anio=f.anio, descripcion=f.descripcion, portada=portada, sitio_url=p.sitio_url,
             sugerida=None if f.tradicion is None else ComicTradition(f.tradicion),
-            procedencia=f.procedencia))
+            procedencia=f.procedencia, idioma=p.resultado.idioma))
     return firmados, omitidas

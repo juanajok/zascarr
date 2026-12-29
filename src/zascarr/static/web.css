@@ -278,6 +278,7 @@ h1, h2, h3 {
   font-weight: 800;
   text-transform: none;
   letter-spacing: 0;
+  overflow-wrap: anywhere;
 }
 
 /* Foco visible, siempre */
@@ -2198,6 +2199,12 @@ progress.progress::-moz-progress-bar { background: var(--yellow); }
   outline: 3px solid var(--cyan-t);
   outline-offset: 3px;
 }
+/* U40: `main` recibe foco programático al usar «Saltar al contenido»; el anillo va por dentro
+   para que se vea en una caja que ocupa todo el ancho. */
+#main:focus {
+  outline: 3px solid var(--cyan-t);
+  outline-offset: -3px;
+}
 /* La tabla recorta con `overflow: hidden`: el anillo de la fila va por dentro. */
 .library-lista tr:focus {
   outline: 3px solid var(--cyan-t);
@@ -3019,6 +3026,8 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
 
 /* BL-D3 (#154): mejoras de edición. */
 .mejoras-escanear { margin: var(--space-3) 0; }
+.mejora-ayuda { margin: 0 0 var(--space-3); }
+.mejora-ayuda summary { cursor: pointer; font-weight: 700; }
 .mejora-acciones { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
 .coleccion-fila { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: var(--space-3); align-items: start; padding: 10px var(--space-3); border: var(--border-panel) solid var(--ink); border-radius: var(--radius-panel); background: var(--paper-2); }
 .coleccion-portada-enlace { display: block; width: 88px; color: inherit; }

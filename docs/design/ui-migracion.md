@@ -213,7 +213,7 @@ conserva el `403` con `detail`. `volver` se valida contra una lista cerrada).
 | auth | POST | `/logout` | — | (redirige) | 303 | — |
 | dashboard | GET | `/ui/` | — | dashboard.html | — | — |
 | discovery | GET | `/ui/descubrir` | — | descubrir.html | — | — |
-| discovery | GET | `/ui/descubrir/buscar` | q | _resultados_descubrir.html | — | — |
+| discovery | GET | `/ui/descubrir/buscar` | q,idioma | _resultados_descubrir.html | — | — |
 | discovery | GET | `/ui/descubrir/portada` | — | (otra) | 400,404 | — |
 | discovery | POST | `/ui/descubrir/crear` | source*,external_id*,title*,tradition*,start_year,description,cover_url | _serie_creada.html | 400 | — |
 | estado | GET | `/estado` | — | estado.html | — | — |
@@ -244,7 +244,7 @@ conserva el `403` con `detail`. `volver` se valida contra una lista cerrada).
 | series | GET | `/ui/series/{series_id}/archivos/{file_id}/deshacer` | — | desvinculacion.html / _desvinculacion_panel.html | 404,503 | — |
 | series | POST | `/ui/series/{series_id}/archivos/{file_id}/deshacer` | token* | desvinculacion.html / _desvinculacion_panel.html | 422 | — |
 | wishlist | GET | `/ui/wishlist` | — | wishlist.html | — | — |
-| wishlist | GET | `/ui/wishlist/buscar-serie` | q | _resultados_series_wishlist.html | — | — |
+| wishlist | GET | `/ui/wishlist/buscar-serie` | q,idioma | _resultados_series_wishlist.html | — | — |
 | wishlist | POST | `/ui/wishlist/anadir` | series_id* | _fila_wishlist.html | 400 | sí |
 | wishlist | POST | `/ui/wishlist/{item_id}/quitar` | — | (vacío) | 404 | — |
 | wishlist | POST | `/ui/wishlist/{item_id}/reintentar` | — | _fila_wishlist.html | 404 | sí |

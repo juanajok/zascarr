@@ -52,6 +52,14 @@ def test_forma_guardable_quita_pagina_y_presentacion():
     assert forma_guardable(_leer_filtros("2", "", "", "", "", "", "lista", "", "", "", "")) == ""
 
 
+def test_forma_guardable_conserva_el_genero():
+    filtros = _leer_filtros("1", "", "", "", "", "", genero="Ciencia ficción")
+    guardable = forma_guardable(filtros)
+    assert guardable == "genero=Ciencia+ficci%C3%B3n"
+    assert consulta_guardable(guardable) == guardable
+    assert reconstruir_guardable(guardable) == guardable
+
+
 @pytest.mark.parametrize("consulta", [
     "", "page=1", "q=&tradition=manga", "tradition=manga&page=1", "tradition=manga&page=2",
     "tradition=manga&vista=lista", "tradition=manga&densidad=compacta", "modo=escaparate",

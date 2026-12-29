@@ -6,7 +6,7 @@
   <li class="series-result-item">
     {% set referencia = s.reference_name or s.title %}
     <span class="series-name">{{ referencia }}</span>
-    <span class="series-idioma caption">{{ s.language | etiqueta_idioma if s.language else "Sin idioma" }}</span>
+    {% if idioma and not (s.language or '')|trim %}<span>Idioma no indicado</span>{% elif s.language %}<span class="series-idioma caption">{{ s.language | etiqueta_idioma }}</span>{% endif %}
     <button type="button"
             hx-get="/ui/wishlist/pedir?series_id={{ s.id }}"
             hx-target="next .pedir-paso" hx-swap="innerHTML"

@@ -25,6 +25,7 @@ from zascarr.models import (
     Character,
     Creator,
     File,
+    Genre,
     Issue,
     IssueCreator,
     IssueFormat,
@@ -38,8 +39,10 @@ from zascarr.models import (
     StoryArcIssue,
     Tag,
     issue_characters,
+    series_genres,
     series_tags,
 )
+from zascarr.services.idiomas import condicion_idioma
 from zascarr.services.numeros_fuente import CLAVE, Cuenta, contar, lista_vigente
 
 
@@ -78,6 +81,7 @@ class SeriesService:
         status: str | None = None,
         search: str | None = None,
         publisher_id: UUID | None = None,
+        genre: str | None = None,
         character_id: UUID | None = None,
         story_arc_id: UUID | None = None,
         author_id: UUID | None = None,
@@ -149,6 +153,18 @@ class SeriesService:
                 query = query.where(Series.title_norm.like(f"%{normalizado}%"))
         if publisher_id:
             query = query.where(Series.publisher_id == publisher_id)
+        if genre:
+            # U36: el género es un nombre libre de las fuentes. Se compara con
+            # las mismas reglas de plegado que la búsqueda de títulos (sin
+            # mayúsculas, tildes ni signos); el nombre lo sigue mostrando la
+            # ficha, no se toca ni se convierte en taxonomía.
+            normalizado = normalize_title(genre)
+            if normalizado:
+                query = query.where(Series.id.in_(
+                    select(series_genres.c.series_id)
+                    .join(Genre, Genre.id == series_genres.c.genre_id)
+                    .where(func.f_title_norm(Genre.name).like(f"%{normalizado}%"))
+                ))
         # #665: nunca JOIN + DISTINCT. El ORDER BY usa `coalesce(...)`, que no
         # está en el SELECT de `series`; PostgreSQL rechaza esa combinación con
         # DISTINCT. Subconsultas por id, como en las etiquetas (BL-ETQ1b).
@@ -173,7 +189,7 @@ class SeriesService:
         if solo_favoritas:
             query = query.where(Series.favorite.is_(True))
         if language:
-            query = query.where(Series.language == language)
+            query = query.where(condicion_idioma(Series.language, language))
         if edition_kind:
             query = query.where(Series.edition_kind == edition_kind)
         if year_from is not None:
@@ -222,9 +238,20 @@ class SeriesService:
             .correlate(Series)
             .scalar_subquery()
         )
+        # U30: el denominador de lectura y la columna «En tu biblioteca» cuentan
+        # los números disponibles, con el mismo criterio que la ficha. Antes
+        # contaban todas las filas de `issues`, incluidas las que aún no tienes.
         total_numeros = (
             select(func.count(Issue.id))
-            .where(Issue.series_id == Series.id)
+            .where(
+                Issue.series_id == Series.id,
+                or_(
+                    exists().where(
+                        File.issue_id == Issue.id, File.is_missing.is_(False)
+                    ),
+                    Issue.metadata_.has_key("cubierto_por_tomo"),
+                ),
+            )
             .correlate(Series)
             .scalar_subquery()
         )
@@ -310,6 +337,7 @@ class SeriesService:
         status: str | None = None,
         search: str | None = None,
         publisher_id: UUID | None = None,
+        genre: str | None = None,
         character_id: UUID | None = None,
         story_arc_id: UUID | None = None,
         author_id: UUID | None = None,
@@ -332,7 +360,8 @@ class SeriesService:
         """Contrato histórico `(items, total)` para API y tests."""
         items, total, _ = await self._list_series(
             page=page, page_size=page_size, tradition=tradition, status=status,
-            search=search, publisher_id=publisher_id, character_id=character_id,
+            search=search, publisher_id=publisher_id, genre=genre,
+            character_id=character_id,
             story_arc_id=story_arc_id,
             author_id=author_id,
             solo_favoritas=solo_favoritas,
@@ -355,6 +384,7 @@ class SeriesService:
         status: str | None = None,
         search: str | None = None,
         publisher_id: UUID | None = None,
+        genre: str | None = None,
         character_id: UUID | None = None,
         story_arc_id: UUID | None = None,
         author_id: UUID | None = None,
@@ -381,7 +411,8 @@ class SeriesService:
         """
         return await self._list_series(
             page=page, page_size=page_size, tradition=tradition, status=status,
-            search=search, publisher_id=publisher_id, character_id=character_id,
+            search=search, publisher_id=publisher_id, genre=genre,
+            character_id=character_id,
             story_arc_id=story_arc_id,
             author_id=author_id,
             solo_favoritas=solo_favoritas,

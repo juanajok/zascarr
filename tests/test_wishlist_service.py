@@ -170,12 +170,12 @@ class TestIdioma:
                         language="es")
         session = FakeSession(exec_queue=[FakeExecResult([series])])
 
-        result = await WishlistService(db=session).search_series("sand", "es")
+        result = await WishlistService(db=session).search_series("sand", idioma="es")
 
         assert result == [series]
         sql = str(session.statements[0].compile(
             compile_kwargs={"literal_binds": True}))
-        assert "series.language" in sql and "es" in sql and "spanish" in sql.lower()
+        assert "series.language" in sql and "IS NULL" in sql and "es" in sql
 
     @pytest.mark.asyncio
     async def test_cambiar_idioma_vacia_candidatos_y_limpia_el_turno(self):
