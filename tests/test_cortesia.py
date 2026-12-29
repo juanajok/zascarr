@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -452,3 +453,36 @@ class TestPortadaNoContagiaSuIntervaloAlHost:
         await lim.esperar("portada", origen, intervalo_s=2.5, solo_host=True)
         # Comic Vine llega después al mismo host: espera SU 1,0 s, no el 2,5 de la portada.
         assert (await lim.esperar("comicvine", origen)).espera_s == pytest.approx(1.0)
+
+
+class TestBloqueoPersistidoEnElLimitador:
+    """BL-CAD2: un bloqueo cargado de la BD se comporta como uno de la red y no se acorta."""
+
+    def test_restaurar_bloqueo_y_consultar_el_vigente(self):
+        lim = _lim(Reloj())
+        host = "https://foro.example:443"
+        hasta = datetime.now(UTC) + timedelta(hours=1)
+        lim.restaurar_bloqueo("foro", host, hasta, "flood")
+        vigente = lim.bloqueo_vigente("foro", host)
+        assert vigente is not None
+        assert vigente[1] == "flood"
+        assert abs((vigente[0] - hasta).total_seconds()) < 2
+        # El host alcanza a otra fuente que comparte el mismo sitio.
+        assert lim.bloqueo_vigente("blog", host) is not None
+
+    def test_restaurar_bloqueo_no_acorta_el_vigente(self):
+        lim = _lim(Reloj())
+        host = "https://foro.example:443"
+        ahora = datetime.now(UTC)
+        lim.restaurar_bloqueo("foro", host, ahora + timedelta(hours=2), "429")
+        lim.restaurar_bloqueo("foro", host, ahora + timedelta(minutes=10), "flood")
+        vigente = lim.bloqueo_vigente("foro", host)
+        assert vigente is not None
+        assert vigente[1] == "429"
+        assert vigente[0] > ahora + timedelta(hours=1)
+
+    def test_un_bloqueo_vencido_no_se_devuelve(self):
+        lim = _lim(Reloj())
+        host = "https://foro.example:443"
+        lim.restaurar_bloqueo("foro", host, datetime.now(UTC) - timedelta(minutes=1), "flood")
+        assert lim.bloqueo_vigente("foro", host) is None

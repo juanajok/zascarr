@@ -171,7 +171,8 @@ async def test_si_prowlarr_trajo_pero_se_descarto_la_espera_lo_dice(monkeypatch)
     y que sus resultados se descartaron."""
     from zascarr.models import WishlistStatus
     from zascarr.services.orchestrator import (
-        MOTIVO_ESPERA_CON_DESCARTES, Orchestrator,
+        MOTIVO_ESPERA_CON_DESCARTES,
+        Orchestrator,
     )
     from zascarr.services.prowlarr import SearchResult
     orq = Orchestrator(db=SimpleNamespace(flush=AsyncMock(), execute=AsyncMock(), commit=AsyncMock()))
@@ -195,3 +196,41 @@ async def test_si_prowlarr_trajo_pero_se_descarto_la_espera_lo_dice(monkeypatch)
     assert await orq._search_and_rank(item) == []
     assert item.last_error == MOTIVO_ESPERA_CON_DESCARTES
     assert item.status is WishlistStatus.WANTED
+
+
+async def test_un_bloqueo_del_foro_no_repite_login_ni_busqueda(monkeypatch):
+    """BL-CAD2: con el foro bloqueado no se crea el scraper ni se hace login (dos deseos)."""
+    from zascarr.services.forum_scraper import ForumFloodControl
+    from zascarr.utils.cortesia import cortesia_de_proceso
+
+    host = "https://foro.example:443"
+    cortesia_de_proceso().bloquear("foro", host, 3600, "flood")
+    llamadas: list[str] = []
+
+    class ScraperFalso:
+        def __init__(self, *_a, **_k):
+            llamadas.append("crear")
+
+        async def login(self, *_a, **_k):
+            llamadas.append("login")
+            return True
+
+    monkeypatch.setattr("zascarr.services.forum_scraper.ForumScraper", ScraperFalso)
+    orq = modulo_orchestrator.Orchestrator(
+        db=SimpleNamespace(flush=AsyncMock(), execute=AsyncMock(), commit=AsyncMock()))
+    for _ in range(2):
+        with pytest.raises(ForumFloodControl):
+            await orq._forum_fallback("Foro", propagar_espera=True)
+    assert llamadas == []
+
+
+async def test_espera_no_se_guarda_como_resultado():
+    """BL-CAD2: una espera del foro no queda en la caché de serie; es estado de la fuente."""
+    orq = modulo_orchestrator.Orchestrator(
+        db=SimpleNamespace(flush=AsyncMock(), execute=AsyncMock(), commit=AsyncMock()))
+    orq._forum_candidates = AsyncMock(side_effect=CortesiaEnEspera(
+        "foro", "https://foro.example:443", 25.0, "cortesia"))
+    objetivo = SimpleNamespace(titulo="Foro", alias_consulta=(), numero=1)
+    with pytest.raises(CortesiaEnEspera):
+        await orq._candidatos_del_foro(objetivo, "Foro")
+    assert orq._foro_por_serie == {}

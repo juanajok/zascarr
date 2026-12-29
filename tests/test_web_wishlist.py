@@ -1019,3 +1019,28 @@ class TestCausaYConfirmacion:
         assert "hx-confirm" not in t          # confirmación visible, no un diálogo
         assert t.index('<details class="candidato-confirmar">') < t.index("enviar-candidato")
         assert "Sí, descargar" in t and 'name="token"' in t
+
+
+def test_mensajes_de_espera_sin_unos_segundos():
+    from zascarr.services.orchestrator import MOTIVO_ESPERA_CON_DESCARTES, MOTIVO_FORO_ESPERA
+
+    for texto in (MOTIVO_FORO_ESPERA, MOTIVO_ESPERA_CON_DESCARTES):
+        assert "unos segundos" not in texto
+        assert "está en espera" in texto
+        assert "se reintentará cuando vuelva" in texto
+
+
+def test_resumen_nota_del_ciclo_periodico():
+    series = Series(id=uuid4(), title="Antigua", tradition=ComicTradition.AMERICAN)
+    item = make_wishlist_item(series)
+    item.series = series
+    item.issue = None
+    ahora = datetime.now(UTC)
+    item.added_at = ahora - timedelta(days=3)
+    item.last_searched_at = ahora - timedelta(minutes=30)
+    item.origen = WishlistOrigin.POLICY
+    sesion = FakeSession(exec_queue=[FakeExecResult([item]), _accepted()])
+    with use_fake_session(sesion) as client:
+        r = client.get("/ui/wishlist")
+    assert "El ciclo busca periódicamente" in r.text
+    assert "«ahora» significa que el deseo ya puede entrar en la próxima pasada" in r.text

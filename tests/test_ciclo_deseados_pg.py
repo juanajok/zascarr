@@ -6,6 +6,7 @@ Cada prueba usa una base efímera: el ciclo confirma lo hecho con cada deseo, y 
 from __future__ import annotations
 
 import os
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
@@ -571,3 +572,146 @@ async def test_un_deseo_de_tres_semanas_espera_una_semana(mundo):
     await _envejecer(mundo, deseo, dias=21, ultima_hace_horas=8 * 24)
     await mundo.ciclo()
     assert mundo.buscadas == ["Muy antigua 12"]
+
+
+# ── BL-CAD2: la espera de la fuente no consume la cadencia ───────────────────
+
+HOST_FORO = "https://foro.example:443"
+
+
+def _foro_en_espera(*, segundos: float = 3600, bloqueo: bool = True):
+    from zascarr.services.forum_scraper import ForumFloodControl
+    from zascarr.utils.cortesia import cortesia_de_proceso
+
+    if bloqueo:
+        cortesia_de_proceso().bloquear("foro", HOST_FORO, segundos, "flood")
+    return AsyncMock(side_effect=ForumFloodControl(HOST_FORO, segundos))
+
+
+async def test_espera_de_fuente_programa_next_retry_en_el_ciclo(mundo, ajustes):
+    from zascarr.models import BloqueoCortesia
+    from zascarr.services.orchestrator import MOTIVO_FORO_ESPERA
+    from zascarr.utils.cortesia import cortesia_de_proceso
+
+    serie = await mundo.serie("Foro")
+    ahora = datetime.now(UTC)
+    item = await mundo.deseo(
+        serie, numero=1, origen=WishlistOrigin.POLICY,
+        added_at=ahora - timedelta(days=30), last_searched_at=None)
+    async with mundo.fab() as s:
+        orq = mundo.orquestador(s)
+        orq._forum_candidates = _foro_en_espera()
+        await orq.process_wishlist(limit=2)
+        await s.commit()
+
+    visto = await mundo.ver(item)
+    assert visto.next_retry_at is not None
+    assert visto.next_retry_at > ahora + timedelta(minutes=50)
+    assert visto.last_searched_at is None
+    assert visto.retry_count == 0
+    assert visto.last_error == MOTIVO_FORO_ESPERA
+    assert visto.status is WishlistStatus.WANTED
+    async with mundo.fab() as s:
+        fila = (await s.execute(select(BloqueoCortesia).where(
+            BloqueoCortesia.fuente == "foro",
+            BloqueoCortesia.host == HOST_FORO))).scalar_one_or_none()
+    assert fila is not None and fila.motivo == "flood"
+    assert cortesia_de_proceso().bloqueo_vigente("foro", HOST_FORO) is not None
+
+
+async def test_espera_se_confirma_en_preview(mundo, ajustes):
+    from zascarr.services.orchestrator import MOTIVO_FORO_ESPERA
+
+    serie = await mundo.serie("Foro")
+    ahora = datetime.now(UTC)
+    antes = ahora - timedelta(days=2)
+    item = await mundo.deseo(
+        serie, numero=1, origen=WishlistOrigin.POLICY,
+        added_at=ahora - timedelta(days=30), last_searched_at=antes)
+    async with mundo.fab() as s:
+        orq = mundo.orquestador(s)
+        orq._forum_candidates = _foro_en_espera()
+        cargado = await s.get(Wishlist, item.id)
+        await orq.preview_candidates(cargado)
+        await s.commit()
+
+    visto = await mundo.ver(item)
+    assert visto.next_retry_at is not None
+    assert abs((visto.last_searched_at - antes).total_seconds()) < 1
+    assert visto.last_error == MOTIVO_FORO_ESPERA
+    assert visto.retry_count == 0
+    assert visto.status is WishlistStatus.WANTED
+
+
+async def test_cadencia_vuelve_tras_busqueda_real(mundo, ajustes):
+    from zascarr.services.orchestrator import MOTIVO_FORO_ESPERA, MOTIVO_SIN_RESULTADOS
+
+    serie = await mundo.serie("Foro")
+    ahora = datetime.now(UTC)
+    item = await mundo.deseo(
+        serie, numero=1, origen=WishlistOrigin.POLICY,
+        added_at=ahora - timedelta(days=30), last_searched_at=ahora - timedelta(days=2))
+    async with mundo.fab() as s:
+        orq = mundo.orquestador(s)
+        orq._forum_candidates = _foro_en_espera()
+        cargado = await s.get(Wishlist, item.id)
+        await orq.preview_candidates(cargado)
+        await s.commit()
+    assert (await mundo.ver(item)).next_retry_at is not None
+
+    async with mundo.fab() as s:
+        orq = mundo.orquestador(s)
+        orq._forum_candidates = AsyncMock(return_value=[])
+        cargado = await s.get(Wishlist, item.id)
+        assert (await orq.preview_candidates(cargado)) == []
+        await s.commit()
+    visto = await mundo.ver(item)
+    assert visto.next_retry_at is None
+    assert visto.last_error == MOTIVO_SIN_RESULTADOS
+    assert visto.last_error != MOTIVO_FORO_ESPERA
+    assert visto.last_searched_at is not None
+    assert visto.last_searched_at >= ahora
+
+
+async def test_candidatos_de_prowlarr_no_se_posponen(mundo, ajustes):
+    from zascarr.models import BloqueoCortesia
+
+    serie = await mundo.serie("Foro")
+    ahora = datetime.now(UTC)
+    item = await mundo.deseo(
+        serie, numero=1, origen=WishlistOrigin.POLICY,
+        added_at=ahora - timedelta(days=30), last_searched_at=ahora - timedelta(days=2))
+    mundo.resultados = [resultado("Foro 1.cbz")]
+    async with mundo.fab() as s:
+        orq = mundo.orquestador(s)
+        orq._forum_candidates = _foro_en_espera()
+        cargado = await s.get(Wishlist, item.id)
+        candidatos = await orq.preview_candidates(cargado)
+        await s.commit()
+    assert len(candidatos) == 1
+    visto = await mundo.ver(item)
+    assert visto.next_retry_at is None
+    assert visto.last_error is None
+    assert visto.last_searched_at is not None
+    async with mundo.fab() as s:
+        fila = (await s.execute(select(BloqueoCortesia).where(
+            BloqueoCortesia.fuente == "foro",
+            BloqueoCortesia.host == HOST_FORO))).scalar_one_or_none()
+    assert fila is not None
+
+
+async def test_cupo_politica_no_se_consume_por_espera(mundo, ajustes):
+    serie = await mundo.serie("Foro")
+    ahora = datetime.now(UTC)
+    item = await mundo.deseo(
+        serie, numero=1, origen=WishlistOrigin.POLICY,
+        added_at=ahora - timedelta(days=30), last_searched_at=ahora - timedelta(days=2))
+    async with mundo.fab() as s:
+        orq = mundo.orquestador(s)
+        orq._forum_candidates = _foro_en_espera()
+        cargado = await s.get(Wishlist, item.id)
+        await orq.preview_candidates(cargado)
+        await s.commit()
+        assert await orq._usadas_en_la_hora() == 0
+    visto = await mundo.ver(item)
+    assert visto.next_retry_at is not None
