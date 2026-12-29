@@ -316,7 +316,6 @@ _NOTAS: tuple[tuple[re.Pattern[str], MotivoAbstencion | None], ...] = tuple(
         (r"sin título/número tras capas", MotivoAbstencion.SIN_SERIE),
         (r"ningún candidato supera umbral", MotivoAbstencion.SIN_SERIE),
         (r"parece un anual y no hay una serie anual", MotivoAbstencion.SIN_SERIE),
-        (r"el patrón activo de un alias apunta a más de una serie", MotivoAbstencion.AMBIGUA),
         (r"el patrón activo apunta a más de una serie", MotivoAbstencion.AMBIGUA),
         (r"empate ambiguo:", MotivoAbstencion.AMBIGUA),
         (r"el patrón activo de un alias apunta a más de una serie", MotivoAbstencion.AMBIGUA),

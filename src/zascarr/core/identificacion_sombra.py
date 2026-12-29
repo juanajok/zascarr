@@ -63,7 +63,6 @@ _POR_NOTA: dict[str, tuple[Causa, Subcausa | None]] = {
     r"sin título/número tras capas": (Causa.INFORMACION_INSUFICIENTE, None),
     r"ningún candidato supera umbral": (Causa.SIN_SERIE_CANDIDATA, None),
     r"parece un anual y no hay una serie anual": (Causa.NUMERACION_INCOMPATIBLE, Subcausa.ACREDITADA),
-    r"el patrón activo de un alias apunta a más de una serie": (Causa.VARIAS_EDICIONES, None),
     r"el patrón activo apunta a más de una serie": (Causa.VARIAS_EDICIONES, None),
     r"empate ambiguo:": (Causa.VARIAS_EDICIONES, None),
     r"el patrón activo de un alias apunta a más de una serie": (Causa.VARIAS_EDICIONES, None),
