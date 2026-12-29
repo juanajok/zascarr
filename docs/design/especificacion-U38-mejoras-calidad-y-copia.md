@@ -18,10 +18,12 @@ identificarla.
   resuelve a un archivo; si no hay archivo, «Archivo actual: no consta».
 - **U38-C03.** Al crear una propuesta, `escanear_mejoras` guarda el `file_id` de la copia
   actual de mejor calidad (el mismo archivo que decide `current_tier`). Las propuestas ya
-  existentes con `file_id` vacío se muestran como «no consta» sin inventar un archivo.
+  existentes con `file_id` vacío muestran «no consta» salvo que U39 resuelva al vuelo la copia
+  actual desde los archivos del número.
 - **U38-C04.** No cambian el escaneo, la descarga, el descarte, el token ni la sustitución.
-  La lista sigue siendo una sola consulta: se añade el `outerjoin` al archivo, no una consulta
-  por fila. Las pruebas de BL-D3 y BL-D3 legal siguen en verde.
+  La lista añade el `outerjoin` al archivo, sin una consulta por fila; U39 puede añadir una
+  sola consulta de respaldo para propuestas antiguas sin archivo. Las pruebas de BL-D3 y BL-D3
+  legal siguen en verde.
 
 ## Pruebas de aceptación
 
@@ -36,7 +38,8 @@ identificarla.
 
 - Cambiar los niveles de calidad o la puntuación de los releases.
 - Explicar el tamaño en MB ni otros metadatos de la descarga.
-- Rellenar retroactivamente propuestas antiguas sin `file_id` mediante migración.
+- Rellenar retroactivamente propuestas antiguas sin `file_id` mediante migración (U39 las
+  resuelve al vuelo).
 - Modificar la descarga o la importación.
 
 ## Notas de implementación
