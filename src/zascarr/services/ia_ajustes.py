@@ -266,6 +266,10 @@ async def _guardar(db: AsyncSession, form: FormularioIA, s: Any, resolutor, hoy:
     borrar = origen_cambia and clave_guardada and not clave_nueva
     if borrar:
         await RuntimeSettingsService(db).borrar_secreto("ia_api_key")
+    # Un permiso de función atado al origen caduca al cambiar de proveedor: aunque la marca
+    # HMAC deje de valer mientras apunta a otro, al volver al primero no debe reactivarse solo.
+    if origen_cambia and getattr(s, "ia_redescubrir_permiso", ""):
+        await RuntimeSettingsService(db).borrar_secreto("ia_redescubrir_permiso")
 
     tarifas_previas = (getattr(s, "ia_tarifa_entrada_eur_mtok", "") or "",
                        getattr(s, "ia_tarifa_salida_eur_mtok", "") or "")
