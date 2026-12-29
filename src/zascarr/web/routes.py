@@ -14,6 +14,7 @@ from fastapi import APIRouter
 from fastapi.templating import Jinja2Templates
 
 from zascarr.config import get_settings
+from zascarr.core.generos import etiquetas_de_generos
 from zascarr.services.primeros_pasos import fecha_llana
 from zascarr.utils.ruta_visible import ruta_visible
 from zascarr.web.componentes import registrar as registrar_componentes
@@ -74,5 +75,6 @@ def crear_templates() -> Jinja2Templates:
     templates.env.filters["ruta_visible"] = ruta_visible
     # V2: macros de componentes (chip, aviso, grupo…) disponibles en TODAS las plantillas.
     templates.env.filters["icono"] = icono
+    templates.env.filters["generos"] = etiquetas_de_generos
     registrar_componentes(templates.env)
     return templates
