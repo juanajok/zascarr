@@ -937,7 +937,7 @@ button[type="submit"].btn-sugerencia {
 .wishlist-idioma { flex: 1 1 100%; display: flex; align-items: center; gap: var(--space-2);
   flex-wrap: wrap; }
 .wishlist-idioma label { font-size: var(--text-secundario); }
-.wishlist-idioma select, .wishlist-idioma-buscar { max-width: 14rem; }
+.wishlist-idioma select { max-width: 14rem; }
 /* UX 2026-11-16: al añadir sin recargar, el texto de «lista vacía» desaparece
    en cuanto la lista tiene filas (selector de hermano siguiente). */
 p.empty:has(+ #wishlist-list:not(:empty)) { display: none; }
