@@ -1264,13 +1264,13 @@ la Pi. El informe completo, el método, las capturas y los descartes están en
 **No es una prueba con personas** y no sustituye U10. La base es un árbol limpio creado desde
 `origin/main` en `246d83b5`; no incluye los cambios locales de tema y lector de la otra rama.
 La ronda anotó 71 hallazgos de sesión (4 A, 34 M, 33 B); tras agrupar los que repiten causa,
-las tarjetas nuevas son U30–U39. El resto de observaciones queda en §2 del informe con su motivo.
+las tarjetas nuevas son U30–U42. El resto de observaciones queda en §2 del informe con su motivo.
 
 **Cómo se trabaja: SDD + TDD.** Cada tarjeta nace con su especificación en `docs/design/`, con
 el contrato y una prueba prevista por criterio. Antes de programar se aprueba la spec; después
 se acredita el rojo por el motivo esperado, se implementa lo mínimo y se refactoriza en verde.
 Las pruebas de navegador/JavaScript se ejecutan con los patrones ya existentes; no añaden
-dependencias al runtime. Las tarjetas U30–U39 se implementaron en la corrección del
+dependencias al runtime. Las tarjetas U30–U42 se implementaron en la corrección del
 2026-12-28 y tienen pruebas en verde; queda la revisión del PO.
 
 | ID | Historia | Aceptación | P | Est |
@@ -1285,15 +1285,17 @@ dependencias al runtime. Las tarjetas U30–U39 se implementaron en la correcci�
 | U37 | Como lector, quiero ver en la barra del lector la lista desde la que estoy leyendo, para volver a ella sin llegar al final ni recordar su nombre | La barra muestra un enlace `Lista «Nombre»` cuando hay contexto de lista válido, también en el último número; sin lista o con contexto inválido no aparece; no cambia el final ni el orden de controles ni añade JS ([especificación](design/especificacion-U37-lista-en-lector.md)) | P2 | S |
 | U38 | Como coleccionista, quiero entender en Mejoras qué significan los niveles de calidad y las semillas, y saber qué archivo de mi biblioteca es la copia actual, para decidir mejor | Ayuda desplegable con la escala y las semillas; «Archivo actual: «nombre»» o «no consta» por propuesta; el escaneo guarda el `file_id` de la copia de mejor calidad; sin consultas por fila ni cambios en acciones ([especificación](design/especificacion-U38-mejoras-calidad-y-copia.md)) | P2 | S |
 | U39 | Como coleccionista, quiero que las propuestas de Mejoras que ya existían también digan qué archivo es la copia actual, aunque no se haya guardado su identificador, para no ver «no consta» sin motivo | Si la propuesta no resuelve archivo, se elige el archivo no desaparecido del número de mayor calidad; sin archivos se mantiene «no consta»; no escribe en BD ni añade una consulta por fila ([especificación](design/especificacion-U39-copia-actual-antigua.md)) | P2 | S |
+| U40 | Como coleccionista que usa teclado, quiero ver dónde queda el foco al usar «Saltar al contenido», para no aterrizar a ciegas | `#main:focus` pinta un anillo sólido de 3 px con el color de foco; no cambia el enlace ni el HTML; el anillo global sigue igual ([especificación](design/especificacion-U40-foco-salto-visible.md)) | P2 | XS |
+| U41 | Como coleccionista que usa teclado, quiero llegar a los resultados de una búsqueda sin tabular por media pantalla | Si se envía la búsqueda con Intro desde el campo, el foco pasa a la rejilla; con el botón o al cambiar filtros no se mueve; fallo/cancelación no deja la marca; sin script nuevo y con `biblioteca-filtros.js` en 150 líneas ([especificación](design/especificacion-U41-foco-resultados-teclado.md)) | P2 | S |
+| U42 | Como coleccionista, quiero saber que el desplegable de la barra lateral es el tema, antes de abrirlo | El selector muestra visible «Tema» y conserva su `label for`; sigue oculto sin JavaScript y no cambian opciones ni disposición ([especificación](design/especificacion-U42-etiqueta-tema-visible.md)) | P2 | XS |
 
 **Hallazgos de la ronda sin tarjeta de implementación:**
 
-- **M/B que se retoman al tocar su pantalla:** foco tras navegación completa y paradas de
-  tabulación en resultados; panel de filtros con pie fijo; barra de secciones desplazable;
-  títulos con elipsis; formato del tamaño en Mejoras; Inicio sin frase de producto;
-  Ajustes sin jerarquía de
-  obligatorio/opcional; entrada de Ayuda; etiqueta visible de tema; campos de seguridad;
-  títulos de Inicio; accesos de «Más» con desplazamiento.
+- **M/B que se retoman al tocar su pantalla:** foco tras navegación completa; panel de
+  filtros con pie fijo; barra de secciones desplazable; títulos con elipsis; formato del
+  tamaño en Mejoras; Inicio sin frase de producto; Ajustes sin jerarquía de
+  obligatorio/opcional; entrada de Ayuda; campos de seguridad; títulos de Inicio; accesos
+  de «Más» con desplazamiento.
 - **Decisiones ya tomadas que no se reabren:** Sagas fuera del menú «Más» (BL-UX12/F4);
   «Continuar leyendo» debajo de dos pantallas (U27-C05); «Solo con sugerencia» con candidata
   no fiable en «Otras opciones» (BL-UX10); otra raíz de biblioteca montada y reiniciada.

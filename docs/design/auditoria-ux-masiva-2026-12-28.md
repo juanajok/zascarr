@@ -49,7 +49,7 @@ tareas 4–5. Los demás perfiles completaron su recorrido.
 
 La ronda anotó **71 hallazgos de sesión**: 4 de nivel **A**, 34 **M** y 33 **B**. Varios
 perfiles repiten la misma causa; el informe los agrupa por problema. Las tarjetas nuevas son
-**U30–U39**; el resto queda como observación o descarte con su motivo.
+**U30–U42**; el resto queda como observación o descarte con su motivo.
 
 ### Altos
 
@@ -109,19 +109,18 @@ perfiles repiten la misma causa; el informe los agrupa por problema. Las tarjeta
   limitaciones de la sintaxis de etiquetas. Los botones «Añadir»/«Sin» de la nube y el nombre
   de una búsqueda guardada que no queda visible como filtro activo son mejoras menores. Se
   retoman si se toca el panel o se acuerda un cambio de contrato.
-- **Teclado (M):** tras una navegación completa el foco vuelve al principio; el resultado de
-  búsqueda queda detrás de 18 paradas. Es una mejora de gestión de foco que exige tocar la
-  arquitectura de navegación y la lista cerrada de scripts (ADR 0033), no un arreglo de texto.
+- **Teclado (M):** U40 hace visible el foco al aterrizar en el contenido y U41 lleva el foco a
+  los resultados al buscar con Intro. Queda como observación que una navegación completa no
+  coloque el foco en el contenido; eso exige una decisión global de navegación/ADR.
 - **Ficha y tarjetas (M/B):** la barra de secciones es una fila desplazable en móvil, el
   pie de filtros es fijo a propósito y los títulos largos usan elipsis; se conservan como
   decisiones de maquetación. Quedan como observaciones los títulos de Inicio, «17 series
-  catalogadas» cortado, el campo de número sin etiqueta visible, la acción de favoritos solo
-  al enfocar y el enlace de salto sin indicación visible.
+  catalogadas» cortado, el campo de número sin etiqueta visible y la acción de favoritos solo
+  al enfocar.
 - **Inicio y Ajustes (M/B):** no hay una frase de qué es ZascArr antes de las cifras; Ajustes
-  no distingue qué es opcional o primero; no hay entrada de Ayuda; el selector de tema no
-  muestra la palabra «Tema»; los campos de seguridad no aclaran cuándo son necesarios; las
-  tarjetas de Ajustes se estiran y dejan paneles vacíos. Son decisiones de producto/IA y no se
-  cambian en una ronda de correcciones.
+  no distingue qué es opcional o primero; no hay entrada de Ayuda; los campos de seguridad no
+  aclaran cuándo son necesarios; las tarjetas de Ajustes se estiran y dejan paneles vacíos.
+  U42 ya muestra la etiqueta «Tema»; el resto son decisiones de producto/IA.
 - **Mejoras (B):** U38 explica la escala de calidad y las semillas y muestra el archivo actual;
   U39 resuelve la copia actual de las propuestas antiguas sin `file_id` sin migrar datos. El
   formato del tamaño en MB y otros metadatos de la descarga quedan como detalle menor.
@@ -175,8 +174,8 @@ perfiles repiten la misma causa; el informe los agrupa por problema. Las tarjeta
 
 ## 4. Lo que funcionó bien
 
-- La base de teclado conserva el salto al contenido, foco visible y orden coherente; el
-  problema de 18 paradas es de longitud, no de trampa.
+- La base de teclado conserva el salto al contenido, foco visible y orden coherente; U40 y
+  U41 mejoran el aterrizaje y la búsqueda. El tramo sin resolver es la navegación completa.
 - Búsqueda, filtros, orden y URL conservan el estado; los chips y la vuelta atrás funcionan.
 - El Escaparate, Inicio, Listas/Sagas/Colecciones y la ficha se entienden; los contadores de
   Inicio cuadran y el paso «Toca ahora» guía.
@@ -191,7 +190,7 @@ perfiles repiten la misma causa; el informe los agrupa por problema. Las tarjeta
 
 ## 5. Backlog y SDD/TDD
 
-Las tarjetas **U30–U39** están en la
+Las tarjetas **U30–U42** están en la
 [Épica U](../BACKLOG.md#ampliación-de-la-épica-u-ronda-masiva-con-subagentes-2026-12-28) y cada
 una enlaza a su especificación:
 
@@ -205,6 +204,9 @@ una enlaza a su especificación:
 - [U37 — la barra del lector muestra la lista](especificacion-U37-lista-en-lector.md)
 - [U38 — Mejoras explica la calidad y la copia actual](especificacion-U38-mejoras-calidad-y-copia.md)
 - [U39 — Mejoras resuelve la copia actual de propuestas antiguas](especificacion-U39-copia-actual-antigua.md)
+- [U40 — El destino de «Saltar al contenido» muestra el foco](especificacion-U40-foco-salto-visible.md)
+- [U41 — Al buscar con teclado, el foco pasa a los resultados](especificacion-U41-foco-resultados-teclado.md)
+- [U42 — El selector de tema muestra la palabra «Tema»](especificacion-U42-etiqueta-tema-visible.md)
 
 Cada especificación tiene un contrato con criterios C01… y una prueba prevista por criterio.
 El orden de trabajo es el de CLAUDE.md §9: **spec → test rojo por el motivo esperado →
@@ -229,11 +231,11 @@ con su motivo; no se crean filas duplicadas en el backlog.
 
 ## 7. Correcciones y verificación (2026-12-28)
 
-Se implementaron U30–U39 con sus specs, sus pruebas rojas y la implementación mínima. La
+Se implementaron U30–U42 con sus specs, sus pruebas rojas y la implementación mínima. La
 verificación se ejecutó sobre el árbol de la rama:
 
-- **Suite unitaria (sin `TEST_DATABASE_URL`, como usuario no root):** 14.152 passed, 2 failed,
-  3.162 skipped, 11 xfailed y 382 subtests en 11:41. Los dos fallos son los mismos ajenos que
+- **Suite unitaria (sin `TEST_DATABASE_URL`, como usuario no root):** 14.155 passed, 2 failed,
+  3.164 skipped, 11 xfailed y 382 subtests en 15:49. Los dos fallos son los mismos ajenos que
   ya documentó la ronda anterior: `test_ensayo_f1bis_arnes` (el hijo que ignora TERM no
   arranca) y `test_lector_rar` (motivo ilegible en vez de demasiado grande). No tocan ficheros
   de esta ronda.
@@ -242,6 +244,8 @@ verificación se ejecutó sobre el árbol de la rama:
   `test_web_carpetas_pg`, `test_asistente_carpetas_pg`, `test_busqueda_series_pg`,
   `test_orden_biblioteca_pg`, `test_filtro_genero_pg` y `test_upgrades_pg`. Incluye las
   pruebas nuevas de U30, U31, U33, U36, U38 y U39 y las de regresión de los módulos tocados.
+  Junto a `test_extension_en_mayusculas_pg` y `test_alta_desde_archivo_pg` del `main`
+  integrado, el conjunto suma 221 passed en 3:38.
 - **Lint y estáticos:** `ruff check src/`, `ruff check --select S src/` y
   `scripts/auditar_css.py --strict` en verde.
 
