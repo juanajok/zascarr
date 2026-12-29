@@ -1,7 +1,7 @@
 # Especificación — BL-QUIERO3: «Lo que haya ahora y lo que salga»
 
 > **Estado:** aprobada por el encargo directo del PO de seguir con el lote 5 (2026-12-29);
-> implementación en curso.
+> implementada en la rama `feat/bl-quiero3`, pendiente de revisión, fusión y despliegue.
 > **Alcance:** lote 5 del [plan de búsquedas](auditoria-busquedas-2026-12-28.md), H-03 y la
 > parte de H-07 que cubre la petición actual. No incluye RSS (lote 6), cadencia/veto (lote 7),
 > packs ni manga. **Base:** `feat/bl-foro2`, apilada mientras no se fusione.
@@ -83,7 +83,21 @@ búsqueda inmediata como antes.
 - «Los que haya ahora» y «Solo los que salgan» conservan su comportamiento.
 - Si ya seguía, la fecha no se mueve.
 
-## 5. Cierre
+## 5. Implementación y verificación
+
+- Rama `feat/bl-quiero3`, apilada sobre `feat/bl-foro2`: `359bfb05` especificación y pruebas en
+  rojo, `c4a82ee6` implementación.
+- `Pregunta.opciones` ofrece `ahora_y_salgan` como primera opción solo cuando no hay total fiable;
+  el paso de números conserva el intento en `seguir` y `pedir_numeros` enciende `_seguir` al
+  confirmar los marcados. La respuesta añade «También se pedirá cada número nuevo cuando salga.».
+- Verificación: **678** pruebas unitarias dirigidas y **72** de QUIERO con Postgres, en verde.
+  Incluye que la opción no enciende seguimiento al abrirse, que lo enciende al confirmar, que no
+  cambia el total ni la política, que AniList no ofrece «Todos» y que «Los que haya ahora» y
+  «Solo los que salgan» conservan su comportamiento.
+- **No desplegado.** La Pi sigue en `main@246d83b5`; no se ha probado en navegador ni con una
+  serie real sin total. No hay migración.
+
+## 6. Cierre
 
 Sin migración. La Pi no se despliega; tras desplegar se comprobará en una serie sin total que
 la nueva opción aparece, el seguimiento solo se enciende al confirmar y los números elegidos
