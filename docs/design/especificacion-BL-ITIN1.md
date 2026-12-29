@@ -22,7 +22,8 @@ archivo, carpetas ni portadas.»
 
 Lista cerrada: `interes` (texto de la persona), `series` (`ref`, `titulo`, `editorial`, `anio`; ≤ 300) y
 `sagas` (`ref`, `titulo`; ≤ 60). Todo por `ia_saneado.sanear_campo`; cuerpo ≤ 32 KiB. Si no caben, van
-primero las series y sagas cuyo título comparte una palabra (≥ 4 letras) con el interés.
+primero las series y sagas cuyo título comparte una palabra (≥ 4 letras) con el interés. Si tras sanear no
+queda ninguna serie ni saga, no hay llamada.
 
 ### Texto libre: riesgo residual (ADR 0031, punto 4)
 
@@ -49,13 +50,15 @@ lectura», para no guardar lo que la persona escribió.
 La persona pulsa «Guardar como lista», con el nombre editable. El formulario lleva `serie:<id>` o `saga:<id>`;
 el servidor los vuelve a leer y arma la lista: de una saga, sus números disponibles en su orden; de una serie,
 sus números con archivo por orden de número. Sin repetidos, como mucho 500. Id desconocido: se ignora. Sin
-ningún número: no se crea.
+ningún número: no se crea. Guardar no llama al proveedor ni exige el permiso de itinerarios: los números se
+releen de la biblioteca.
 
 ## 6. Pruebas (`tests/test_itinerarios.py`, `tests/test_itinerarios_pg.py`)
 
-Permiso propio y sin llamada sin él; interés vacío o saneado a nada sin llamada; el mensaje lleva solo la lista
-cerrada y ninguna lectura; prioridad por palabras y tope; respuesta no válida y referencia inventada; lagunas
-de saga; pantalla escapada; consultas y creación de la lista en Postgres.
+Permiso propio y sin llamada sin él; interés vacío o saneado a nada sin llamada; sin obras saneables no hay
+llamada; el mensaje lleva solo la lista cerrada y ninguna lectura; prioridad por palabras y tope de series y
+sagas; respuesta no válida y referencia inventada; lagunas de saga; pantalla escapada; guardado de la lista
+(sin permiso y con el nombre por defecto); tope de 500 y consultas de obras en Postgres.
 
 ## 7. Fuera
 
