@@ -60,13 +60,14 @@ async def test_escanear_crea_propuesta_y_no_repite():
                 issue = Issue(id=uuid4(), series_id=serie.id, issue_number="1", volume=1)
                 s.add(issue)
                 await s.flush()
-                s.add(File(id=uuid4(), issue_id=issue.id, file_path="/l/b1.cbz",
-                           file_name="b1.cbz", file_format=FileFormat.CBZ,
-                           is_missing=False, source_tag="scan", width_px=1000))
+                archivo = File(id=uuid4(), issue_id=issue.id, file_path="/l/b1.cbz",
+                               file_name="b1.cbz", file_format=FileFormat.CBZ,
+                               is_missing=False, source_tag="scan", width_px=1000)
+                s.add(archivo)
                 await s.commit()
                 resultado = ResultadoMejoras(
                     True, None,
-                    [ArchivoActual("b1.cbz", Calidad(1, "básica", "1000 px"))],
+                    [ArchivoActual("b1.cbz", Calidad(1, "básica", "1000 px"), archivo.id)],
                     [_candidato()])
                 with patch("zascarr.services.upgrades.is_acknowledged",
                            AsyncMock(return_value=True)), \
@@ -84,6 +85,8 @@ async def test_escanear_crea_propuesta_y_no_repite():
                 assert propuestas[0].candidate_tier == 3
                 pagina = await listar_mejoras(s)
                 assert len(pagina.filas) == 1 and pagina.filas[0].candidate_label == "alta"
+                assert pagina.filas[0].archivo is not None
+                assert pagina.filas[0].archivo.file_name == "b1.cbz"
                 assert await descartar_mejora(s, propuestas[0].id)
                 await s.commit()
                 assert (await listar_mejoras(s)).filas == []
@@ -206,5 +209,109 @@ async def test_conciliar_propuesta_cuando_importa_el_archivo():
                 assert propuesta.status == "importada" and propuesta.file_id == file_id
                 historial = await historial_mejoras(s)
                 assert historial and historial[0].estado_label == "Importada en tu biblioteca"
+        finally:
+            await motor.dispose()
+
+
+@pytest.mark.asyncio
+async def test_listar_mejoras_resuelve_la_copia_actual_de_una_propuesta_antigua():
+    """U39-C01/C02: una propuesta sin file_id usa el archivo actual de mayor calidad."""
+    async with bd_efimera(TEST_DATABASE_URL) as url:
+        alembic(url, "upgrade", "head")
+        motor = create_async_engine(url_asyncpg(url), poolclass=NullPool)
+        fab = async_sessionmaker(motor, expire_on_commit=False)
+        try:
+            async with fab() as s:
+                serie = Series(id=uuid4(), title="Batman")
+                s.add(serie)
+                await s.flush()
+                issue = Issue(id=uuid4(), series_id=serie.id, issue_number="1")
+                s.add(issue)
+                await s.flush()
+                s.add_all([
+                    File(id=uuid4(), issue_id=issue.id, file_path="/l/b1-scan.cbz",
+                         file_name="b1-scan.cbz", file_format=FileFormat.CBZ,
+                         is_missing=False, source_tag="scan", width_px=1000),
+                    File(id=uuid4(), issue_id=issue.id, file_path="/l/b1-digital.cbz",
+                         file_name="b1-digital.cbz", file_format=FileFormat.CBZ,
+                         is_missing=False, source_tag="digital", width_px=2000),
+                ])
+                propuesta = UpgradeProposal(
+                    issue_id=issue.id, file_id=None, current_tier=1,
+                    candidate_title="Batman 001 (Digital).cbz",
+                    candidate_indexer="idx", candidate_url="magnet:?xt=u39-1",
+                    candidate_size_bytes=1, candidate_seeders=1, candidate_tier=3,
+                    status="pendiente")
+                s.add(propuesta)
+                await s.commit()
+                await listar_mejoras(s)
+                pagina = await listar_mejoras(s)
+                assert pagina.filas[0].archivo is not None
+                assert pagina.filas[0].archivo.file_name == "b1-digital.cbz"
+                await s.refresh(propuesta)
+                assert propuesta.file_id is None
+        finally:
+            await motor.dispose()
+
+
+@pytest.mark.asyncio
+async def test_listar_mejoras_resuelve_varias_propuestas_sin_archivo():
+    """U39-C01/C03: la consulta de respaldo resuelve todas las propuestas de la página."""
+    async with bd_efimera(TEST_DATABASE_URL) as url:
+        alembic(url, "upgrade", "head")
+        motor = create_async_engine(url_asyncpg(url), poolclass=NullPool)
+        fab = async_sessionmaker(motor, expire_on_commit=False)
+        try:
+            async with fab() as s:
+                for n in ("1", "2"):
+                    serie = Series(id=uuid4(), title=f"Serie {n}")
+                    s.add(serie)
+                    await s.flush()
+                    issue = Issue(id=uuid4(), series_id=serie.id, issue_number="1")
+                    s.add(issue)
+                    await s.flush()
+                    s.add(File(id=uuid4(), issue_id=issue.id, file_path=f"/l/s{n}.cbz",
+                               file_name=f"s{n}.cbz", file_format=FileFormat.CBZ,
+                               is_missing=False, source_tag="scan", width_px=1000))
+                    s.add(UpgradeProposal(
+                        issue_id=issue.id, file_id=None, current_tier=1,
+                        candidate_title=f"Serie {n} 001 (Digital).cbz",
+                        candidate_indexer="idx", candidate_url=f"magnet:?xt=u39-{n}",
+                        candidate_size_bytes=1, candidate_seeders=1, candidate_tier=3,
+                        status="pendiente"))
+                await s.commit()
+                pagina = await listar_mejoras(s)
+                assert len(pagina.filas) == 2
+                assert all(fila.archivo is not None for fila in pagina.filas)
+                assert {fila.archivo.file_name for fila in pagina.filas} == {"s1.cbz", "s2.cbz"}
+        finally:
+            await motor.dispose()
+
+
+@pytest.mark.asyncio
+async def test_listar_mejoras_sin_archivos_actuales_no_inventa_copia():
+    """U39-C01: sin archivos en el número, la propuesta se lista sin copia actual."""
+    async with bd_efimera(TEST_DATABASE_URL) as url:
+        alembic(url, "upgrade", "head")
+        motor = create_async_engine(url_asyncpg(url), poolclass=NullPool)
+        fab = async_sessionmaker(motor, expire_on_commit=False)
+        try:
+            async with fab() as s:
+                serie = Series(id=uuid4(), title="Sin archivos")
+                s.add(serie)
+                await s.flush()
+                issue = Issue(id=uuid4(), series_id=serie.id, issue_number="1")
+                s.add(issue)
+                await s.flush()
+                s.add(UpgradeProposal(
+                    issue_id=issue.id, file_id=None, current_tier=0,
+                    candidate_title="Sin archivos 001 (Digital).cbz",
+                    candidate_indexer="idx", candidate_url="magnet:?xt=u39-none",
+                    candidate_size_bytes=1, candidate_seeders=1, candidate_tier=3,
+                    status="pendiente"))
+                await s.commit()
+                pagina = await listar_mejoras(s)
+                assert len(pagina.filas) == 1
+                assert pagina.filas[0].archivo is None
         finally:
             await motor.dispose()

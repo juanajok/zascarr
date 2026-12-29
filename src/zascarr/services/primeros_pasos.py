@@ -209,7 +209,7 @@ def _paso_series(e: EstadoInicio) -> Paso:
     n = e.series_seguidas
     if n:
         return Paso(ClavePaso.SERIES, f"Sigues {n} {_plural(n, 'serie', 'series')}",
-                    "Tienes peticiones suyas en Deseados.",
+                    "Tienes peticiones de estas series en Deseados.",
                     EstadoPaso.HECHO, False, "/ui/descubrir", "Buscar más")
     return Paso(ClavePaso.SERIES, "Elige las series que quieres seguir",
                 "Búscalas por título y las damos de alta con portada y datos.",

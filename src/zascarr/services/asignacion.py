@@ -161,6 +161,8 @@ class PreviaAsignacion:
     motivo: str = ""
     #: BL-ASIG1: la serie es tomo único y este número no existe en ella; al confirmar pasa a serie normal.
     tomo_unico: bool = False
+    #: U31: otra copia con el mismo contenido ya está en la biblioteca; se avisa sin bloquear.
+    aviso_duplicado: str = ""
 
 
 def _pide_serie_normal(serie: Series, issue: Issue | None) -> bool:
@@ -1043,6 +1045,34 @@ async def reconciliar_al_arrancar(servicio: AsignacionService | None = None) -> 
     return 0
 
 
+async def _aviso_duplicado(db: AsyncSession, file: File) -> str:
+    """U31: otra copia con el mismo contenido ya en la biblioteca, sin bloquear."""
+    if not file.sha256_hash:
+        return ""
+    copia = (await db.execute(
+        select(File, Issue, Series)
+        .outerjoin(Issue, Issue.id == File.issue_id)
+        .outerjoin(Series, Series.id == Issue.series_id)
+        .where(
+            File.id != file.id,
+            File.sha256_hash == file.sha256_hash,
+            File.is_missing.is_(False),
+        )
+        .order_by(File.id)
+        .limit(1)
+    )).first()
+    if copia is None:
+        return ""
+    otro, su_issue, su_serie = copia
+    if su_serie is None:
+        return f"El archivo «{otro.file_name}» es idéntico y ya está en tu biblioteca."
+    destino = su_serie.title
+    if su_issue is not None and su_issue.issue_number:
+        destino += f" #{su_issue.issue_number}"
+    return (f"El archivo «{otro.file_name}» es idéntico y ya está en tu biblioteca, "
+            f"en «{destino}».")
+
+
 async def previsualizar_asignacion(
     db: AsyncSession,
     biblioteca: Path,
@@ -1098,6 +1128,7 @@ async def previsualizar_asignacion(
         raiz.path, serie, numero, origen.suffix,
         issue_title=issue.title if issue is not None else None,
         issue_format=issue.format if issue is not None else None)
+    aviso_duplicado = await _aviso_duplicado(db, file)
     for k in range(0, 1000):
         candidato = canonico if k == 0 else canonico.with_name(
             f"{canonico.stem} ({k}){canonico.suffix}")
@@ -1110,5 +1141,6 @@ async def previsualizar_asignacion(
         return PreviaAsignacion(
             "ok", serie=serie.title, numero=numero,
             carpeta=canonico.parent.name, nombre=candidato.name,
-            tomo_unico=_pide_serie_normal(serie, issue))
+            tomo_unico=_pide_serie_normal(serie, issue),
+            aviso_duplicado=aviso_duplicado)
     return PreviaAsignacion("error", motivo="No se encontró un nombre de destino libre.")
