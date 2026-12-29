@@ -117,11 +117,14 @@ async def escanear_mejoras(db: AsyncSession,
         )).scalar_one_or_none()
         if ya_visto is not None:
             continue
-        actual = max((a.calidad.puntuacion for a in resultado.actual), default=0)
+        actual_file = max(resultado.actual, key=lambda a: a.calidad.puntuacion,
+                          default=None)
+        actual = actual_file.calidad.puntuacion if actual_file is not None else 0
         try:
             async with db.begin_nested():
                 db.add(UpgradeProposal(
                     issue_id=issue.id,
+                    file_id=getattr(actual_file, "file_id", None),
                     current_tier=actual,
                     candidate_title=mejor.resultado.title,
                     candidate_indexer=mejor.resultado.indexer,
@@ -152,6 +155,8 @@ class MejoraPendiente:
     propuesta: UpgradeProposal
     issue: Issue
     serie: Series
+    #: U38: el archivo que representaba la copia actual al crear la propuesta.
+    archivo: File | None = None
 
     @property
     def estado_label(self) -> str:
@@ -197,14 +202,15 @@ async def listar_mejoras(db: AsyncSession, pagina: int = 1) -> PaginaMejoras:
     paginas = max(1, (total + POR_PAGINA - 1) // POR_PAGINA)
     pagina = min(max(1, pagina), paginas)
     filas = (await db.execute(
-        select(UpgradeProposal, Issue, Series)
+        select(UpgradeProposal, Issue, Series, File)
         .join(Issue, Issue.id == UpgradeProposal.issue_id)
         .join(Series, Series.id == Issue.series_id)
+        .outerjoin(File, File.id == UpgradeProposal.file_id)
         .where(UpgradeProposal.status == "pendiente")
         .order_by(UpgradeProposal.created_at.desc())
         .offset((pagina - 1) * POR_PAGINA).limit(POR_PAGINA)
     )).all()
-    return PaginaMejoras([MejoraPendiente(p, i, s) for p, i, s in filas],
+    return PaginaMejoras([MejoraPendiente(p, i, s, f) for p, i, s, f in filas],
                          total, pagina, paginas)
 
 
