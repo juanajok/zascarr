@@ -1,8 +1,9 @@
 # Especificación — BL-PORT9: comparar la portada del número con las candidatas de las fuentes
 
-**Estado:** v1.2 (2026-12-29), aprobada por el PO. Comparación visual implementada y medida sobre
-la Pi; la insignia automática está implementada **solo para la coincidencia positiva** con el umbral
-acreditado de 11/64. No se afirma falta de parecido.
+**Estado:** v1.3 (2026-12-29), aprobada por el PO. Implementada, medida y validada en Chrome 159;
+fusionada en #1666 (`4ac610ec`) y desplegada en la Pi. El 500 de comparación se corrigió en #1668
+(`a1fd9006`) y el desbordamiento del título de carpeta en #1669. La insignia automática es **solo
+positiva**, con el umbral acreditado de 11/64; no se afirma falta de parecido.
 **Base contrastada:** `origin/main` = `5c9c4c49` (2026-12-28, incluye BL-PORT8).
 **Semilla:** conversación del PO del 2026-12-28; [BL-ALTA1](especificacion-BL-ALTA1.md);
 [BL-PORT8](especificacion-BL-PORT8-miniatura-por-revisar.md).
@@ -379,11 +380,21 @@ nuevo.
   negativa ni texto de «no se parece».
 - Medido: 2026-12-28 en la Pi; ver [la medición](medicion-BL-PORT9-2026-12-28.md). Umbral
   conservador 11/64; 0 falsos positivos en 1.482 pares incorrectos. Muestra solo de Comic Vine.
-- Pendiente: revisión y fusión; no hay PR abierta.
+- Fusionada y desplegada: PR #1666 (`4ac610ec`), 2026-12-29. La validación destapó y se corrigió
+  el 500 por leer `archivo_row.file_name` caducado tras el rollback de la previa (#1668,
+  `a1fd9006`).
+- Validación en Chrome 159 headless sobre la Pi (`a1fd9006`): PASS del resultado con coincidencia
+  real a 1280/375/320 px y en claro/oscuro; el chip y las didascalias miden 14 px; las dos imágenes
+  cargan; no sale «no se parece»; con Tab se llega al botón y el foco se ve. El caso sin insignia
+  no se repitió en navegador porque el pendiente de prueba dejó de estar pendiente; las pruebas
+  cubren el estado.
+- Hallazgo previo de esa validación: a 320/375 la página del asistente se ensanchaba a ~464 px por
+  el `h2` con la ruta de carpeta (`.titulo-frase`), no por el bloque de portadas. Corregido en
+  #1669 con `overflow-wrap: anywhere` y prueba en `tests/test_web_css_320.py`.
 - Pruebas dirigidas: `tests/test_portada_comparacion.py`, `tests/test_portada_fuente.py`,
   `tests/test_alta_desde_archivo_pg.py` (`TestPortadaDelArchivoYCandidatas`),
-  `tests/test_web_discovery.py` (CDN Fandom) y `tests/test_medir_portadas_candidatas.py`; más las
-  suites de BL-ALTA1, portadas y pendientes.
+  `tests/test_web_discovery.py` (CDN Fandom), `tests/test_medir_portadas_candidatas.py` y
+  `tests/test_web_css_320.py`; más las suites de BL-ALTA1, portadas y pendientes.
 
 ## 12. Referencias
 
@@ -398,3 +409,4 @@ nuevo.
 - `services/portada_numero.py`, `utils/cover.py`, `utils/url_portada.py`, `web/discovery.py`.
 - `tests/test_asistente_carpetas.py` (o el archivo de pruebas del asistente que corresponda),
   `tests/test_comic_vine.py`, `tests/test_fandom.py`, `tests/test_cover.py`.
+- [Validación BL-PORT9 (2026-12-29)](validacion-BL-PORT9-2026-12-29.md).

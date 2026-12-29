@@ -35,7 +35,8 @@ async def importar_propuestas(db: AsyncSession, serie: Series,
     for alias in aliases or ():
         original = (alias or "").strip()
         patron = normalize_title(original)
-        if not patron or patron == titulo or patron in originales:
+        if not patron or patron in titulo or patron in originales:
+            # Un alias que ya está dentro del título canónico no añade una búsqueda nueva.
             continue
         patrones.append(patron)
         originales[patron] = original
