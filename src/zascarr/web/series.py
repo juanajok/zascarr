@@ -606,6 +606,8 @@ def _fuentes_de_seguimiento_activas() -> bool:
          and getattr(settings, "forum_username", ""))
         or (getattr(settings, "prowlarr_enabled", False)
             and getattr(settings, "prowlarr_api_key", ""))
+        or (getattr(settings, "blog_feed_enabled", False)
+            and (getattr(settings, "blog_feed_url", "") or "").strip())
     )
 
 

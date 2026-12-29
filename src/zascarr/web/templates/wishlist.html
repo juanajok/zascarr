@@ -43,6 +43,11 @@
 <p class="muted wishlist-resumen">{{ total }} deseo{{ 's' if total != 1 }}
   {% if en_descarga %}· {{ en_descarga }} en descarga{% endif %}</p>
 {% endif %}
+<p class="muted wishlist-ciclo" role="status">
+  Última pasada: {{ resumen_ciclo.ultima }}.
+  Próximo intento: {{ resumen_ciclo.proximo }}.
+  Cupo de política: {{ resumen_ciclo.cupo }}.
+</p>
 
 <div id="busqueda-lote"{% if not rows %} hidden{% endif %}>
 <form class="wishlist-lote" id="form-lote" data-max-lote="{{ max_lote }}" hx-post="/ui/wishlist/buscar-lote"
