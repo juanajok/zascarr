@@ -30,7 +30,7 @@ def _cerrar():
     app.dependency_overrides.pop(require_legal_acknowledgment, None)
 
 
-def _fila():
+def _fila(*, archivo=True):
     serie = SimpleNamespace(id=uuid4(), title="Batman")
     issue = SimpleNamespace(id=uuid4(), issue_number="1")
     propuesta = SimpleNamespace(
@@ -38,7 +38,8 @@ def _fila():
         candidate_title="Batman 001 (Digital).cbz", candidate_indexer="idx",
         candidate_size_bytes=20_000_000, candidate_seeders=5,
         candidate_url="magnet:?xt=1", status="pendiente")
-    return MejoraPendiente(propuesta, issue, serie)
+    actual = SimpleNamespace(file_name="Batman 001.cbz") if archivo else None
+    return MejoraPendiente(propuesta, issue, serie, actual)
 
 
 def _pagina(filas):
@@ -61,7 +62,22 @@ def test_lista_de_mejoras_y_estado_vacio():
     assert r.status_code == 200
     assert "Batman 001 (Digital)" in r.text and "Descargar esta copia" in r.text
     assert "Tu copia: básica · propuesta: alta" in r.text
+    assert "Archivo actual: «Batman 001.cbz»" in r.text
+    assert "¿Qué significan «básica», «media» y «alta»?" in r.text
+    assert "Las semillas son las fuentes" in r.text
     assert vacia.status_code == 200 and "No hay mejoras pendientes" in vacia.text
+
+
+def test_mejoras_sin_archivo_actual_lo_dice():
+    c = _cliente()
+    try:
+        with patch("zascarr.web.mejoras.listar_mejoras",
+                   AsyncMock(return_value=_pagina([_fila(archivo=False)]))),              patch("zascarr.web.mejoras.historial_mejoras", AsyncMock(return_value=[])):
+            r = c.get("/ui/mejoras")
+    finally:
+        _cerrar()
+    assert r.status_code == 200
+    assert "Archivo actual: no consta" in r.text
 
 
 def test_mejoras_avisa_si_no_hay_fuente_ni_cliente():

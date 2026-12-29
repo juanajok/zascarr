@@ -60,13 +60,14 @@ async def test_escanear_crea_propuesta_y_no_repite():
                 issue = Issue(id=uuid4(), series_id=serie.id, issue_number="1", volume=1)
                 s.add(issue)
                 await s.flush()
-                s.add(File(id=uuid4(), issue_id=issue.id, file_path="/l/b1.cbz",
-                           file_name="b1.cbz", file_format=FileFormat.CBZ,
-                           is_missing=False, source_tag="scan", width_px=1000))
+                archivo = File(id=uuid4(), issue_id=issue.id, file_path="/l/b1.cbz",
+                               file_name="b1.cbz", file_format=FileFormat.CBZ,
+                               is_missing=False, source_tag="scan", width_px=1000)
+                s.add(archivo)
                 await s.commit()
                 resultado = ResultadoMejoras(
                     True, None,
-                    [ArchivoActual("b1.cbz", Calidad(1, "básica", "1000 px"))],
+                    [ArchivoActual("b1.cbz", Calidad(1, "básica", "1000 px"), archivo.id)],
                     [_candidato()])
                 with patch("zascarr.services.upgrades.is_acknowledged",
                            AsyncMock(return_value=True)), \
@@ -84,6 +85,8 @@ async def test_escanear_crea_propuesta_y_no_repite():
                 assert propuestas[0].candidate_tier == 3
                 pagina = await listar_mejoras(s)
                 assert len(pagina.filas) == 1 and pagina.filas[0].candidate_label == "alta"
+                assert pagina.filas[0].archivo is not None
+                assert pagina.filas[0].archivo.file_name == "b1.cbz"
                 assert await descartar_mejora(s, propuestas[0].id)
                 await s.commit()
                 assert (await listar_mejoras(s)).filas == []
