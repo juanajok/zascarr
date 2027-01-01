@@ -245,7 +245,9 @@ async def proponer(db: AsyncSession, interes: str, *, settings: Any, libro: Any,
             return Resultado(error=redescubrir.SIN_PRESUPUESTO)
         except (ia_coste.CosteNoCalculableError, ia_coste.GastoNoApuntadoError):
             return Resultado(error=redescubrir.NO_DISPONIBLE)
-        except ia_proveedor.ErrorProveedor:
+        except ia_proveedor.ErrorProveedor as e:
+            if e.codigo in redescubrir.ERRORES_NO_DISPONIBLE:
+                return Resultado(error=redescubrir.NO_DISPONIBLE)
             return Resultado(error=redescubrir.SIN_RESPUESTA)
         resultado = leer_respuesta(respuesta.texto, refs, valores)
         if resultado is None:

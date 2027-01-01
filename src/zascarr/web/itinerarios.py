@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from zascarr.config import get_settings
 from zascarr.database import async_session_factory, get_db
 from zascarr.services import ia_ajustes, ia_coste, itinerarios, listas_lectura, redescubrir
+from zascarr.services.legal import require_legal_acknowledgment
 from zascarr.services.seguridad import hay_contrasena
 from zascarr.web.routes import crear_templates
 
@@ -26,6 +27,7 @@ def _pintar(request: Request, *, interes: str = "", error: str | None = None,
     respuesta = templates.TemplateResponse(request, "itinerarios.html", {
         "permiso": redescubrir.permiso_vigente(settings, itinerarios.CLAVE_PERMISO),
         "proveedor": direccion.host if direccion else "",
+        "ia_http": bool(direccion and direccion.esquema == "http"),
         "marca": ia_ajustes.marca_aviso(settings, direccion),
         "hay_contrasena": hay_contrasena(settings),
         "maximo": itinerarios.MAXIMO_INTERES,
@@ -42,7 +44,8 @@ async def pantalla(request: Request) -> Response:
     return _pintar(request)
 
 
-@router.post("/activar", response_class=HTMLResponse)
+@router.post("/activar", response_class=HTMLResponse,
+             dependencies=[Depends(require_legal_acknowledgment)])
 async def activar(request: Request, marca: str = Form(default=""),
                   contrasena_actual: str = Form(default=""),
                   db: AsyncSession = Depends(get_db)) -> Response:
@@ -62,7 +65,8 @@ async def desactivar(db: AsyncSession = Depends(get_db)) -> Response:
     return RedirectResponse("/ui/itinerarios", status_code=303)
 
 
-@router.post("/proponer", response_class=HTMLResponse)
+@router.post("/proponer", response_class=HTMLResponse,
+             dependencies=[Depends(require_legal_acknowledgment)])
 async def proponer(request: Request, interes: str = Form(default=""),
                    db: AsyncSession = Depends(get_db)) -> Response:
     vigentes = get_settings()

@@ -95,8 +95,10 @@ _RETORNOS_LEGALES: tuple[tuple[re.Pattern[str], frozenset[str]], ...] = (
     # Mejoras: solo el estado de paginación; `guardado`/`error` son banderas de
     # un solo uso que repintarían un éxito falso al volver.
     (re.compile(r"/ui/mejoras"), frozenset({"pagina"})),
-    # Redescubrir: sus acciones envían datos al proveedor de IA y piden la aceptación legal.
+    # Redescubrir e Itinerarios: sus acciones envían datos al proveedor de IA y piden la
+    # aceptación legal.
     (re.compile(r"/ui/redescubrir"), frozenset()),
+    (re.compile(r"/ui/itinerarios"), frozenset()),
     # Ficha de serie: enlaces directos de seguimiento y política, más el
     # `volver` anidado de BL-IT03 (su valor lo valida la propia ficha).
     (re.compile(

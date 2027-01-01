@@ -69,7 +69,7 @@ _MAX_MOTIVO = 200
 _MAX_TOKENS_SALIDA = 4000
 _SITUACIONES = ("sin_empezar", "a_medias", "terminada")
 #: Códigos del cliente que significan que la IA no está configurada o que el proveedor cambió.
-_ERRORES_NO_DISPONIBLE = frozenset({"no_configurada", "ajustes_cambiados"})
+ERRORES_NO_DISPONIBLE = frozenset({"no_configurada", "ajustes_cambiados"})
 
 SIN_CANDIDATOS = "Todavía no hay nada que redescubrir: vuelve cuando lleves un tiempo leyendo."
 SIN_PRESUPUESTO = "Se ha llegado al presupuesto del mes. Se reanuda el mes que viene."
@@ -311,7 +311,7 @@ async def proponer(db: AsyncSession, *, settings: Any, libro: Any, vigentes: Any
         except (ia_coste.CosteNoCalculableError, ia_coste.GastoNoApuntadoError):
             return Resultado(error=NO_DISPONIBLE)
         except ia_proveedor.ErrorProveedor as e:
-            if e.codigo in _ERRORES_NO_DISPONIBLE:
+            if e.codigo in ERRORES_NO_DISPONIBLE:
                 return Resultado(error=NO_DISPONIBLE)
             return Resultado(error=SIN_RESPUESTA)
         propuestas = leer_respuesta(respuesta.texto, refs, valores)

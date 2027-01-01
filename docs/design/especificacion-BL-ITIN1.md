@@ -18,6 +18,10 @@ actual, apagado por defecto. Aviso: «Se enviarán a {proveedor} lo que escribas
 sagas, con su editorial y año. No escribas datos personales. No se envía qué has leído, ni archivos, nombres de
 archivo, carpetas ni portadas.»
 
+Como en BL-REDESC1 (añadido el 2027-01-01, al integrar sus últimos arreglos): activar y proponer exigen la
+aceptación legal vigente; el permiso se borra al cambiar de proveedor, así que volver al anterior no lo
+reactiva; y con `http://` la pantalla avisa de que los datos viajan sin cifrar.
+
 ## 3. Datos que salen
 
 Lista cerrada: `interes` (texto de la persona), `series` (`ref`, `titulo`, `editorial`, `anio`; ≤ 300) y
