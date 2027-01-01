@@ -469,6 +469,7 @@ class Settings(BaseSettings):
     log_dir: Path = Field(default=Path("/config/logs"))
     log_max_bytes: int = Field(default=5 * 1024 * 1024, ge=1024)
     log_backups: int = Field(default=3, ge=0, le=50)
+    log_max_total_bytes: int = Field(default=200 * 1024 * 1024, ge=1024)
     log_retention_days: int = Field(default=30, ge=1, le=3650)
     debug: bool = False
 

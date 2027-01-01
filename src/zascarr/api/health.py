@@ -42,6 +42,9 @@ from zascarr.utils import lector_rar
 
 logger = structlog.get_logger()
 
+#: Último resultado conocido de la base, para registrar los cambios y no cada sonda.
+_bd_caida = False
+
 #: #418: texto para el coleccionista si falta la herramienta de los .cbr (qué falla y qué hacer).
 AVISO_LECTOR_RAR = (
     "Falta el programa que lee los archivos .cbr, así que sus portadas no se pueden mostrar. "
@@ -295,13 +298,20 @@ def _alembic_head() -> str | None:
 async def _database_status(db: AsyncSession) -> tuple[str, str]:
     """Estado de la BD en cuatro valores (E6): unreachable | migration_required
     | schema_incompatible | ok. Devuelve también un detalle en español."""
+    global _bd_caida
     try:
         await db.execute(text("SELECT 1"))
     except Exception:
         # El detalle de la excepción (DSN, SQL, credenciales) se queda en el
         # servidor; /api/health es público y no debe exponerlo.
-        logger.exception("health.db_unreachable")
+        # Docker sondea cada 30 s: la traza va al caer, no en cada sonda.
+        if not _bd_caida:
+            logger.exception("health.db_unreachable")
+        _bd_caida = True
         return "unreachable", "No se puede conectar con PostgreSQL."
+    if _bd_caida:
+        logger.info("health.db_recuperada")
+    _bd_caida = False
 
     head = _alembic_head()
     try:
