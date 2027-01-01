@@ -151,6 +151,8 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 
 ### Añadido
 
+- **Corregir un tomo no deja números vacíos (BL-COMP1, 2027-01-01).** Al acortar los números que recopila un tomo, se retiran
+  las fichas que creó y nadie ha usado. Las que tienen lectura, nota, saga o algún dato se quedan.
 - **Relacionadas en tu biblioteca (BL-GRAF1, 2027-01-01).** La ficha de una serie dice qué otras series tuyas comparten saga,
   autor o personaje, y cuál. Desde ahí puedes ver todo lo de ese autor o personaje. Sustituye a «Más en tu biblioteca».
 - **Números que recopila un tomo (BL-COMP1, 2027-01-01).** En la ficha de un tomo puedes decir, y corregir, qué números de la
