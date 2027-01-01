@@ -90,6 +90,26 @@
 </section>
 {% endif %}
 
+{#- #328: solo informa; no cuenta como hallazgo ni ofrece acciones. #}
+{% if informe.leidos_como_zip %}
+{% set ensenados = informe.leidos_como_zip|length %}
+<section class="audit-block">
+  <h2 class="titulo-frase">Se leen bien con otro nombre <span class="audit-count">{{ informe.total_leidos_como_zip }}</span></h2>
+  <p class="audit-why">{{ ui.chip("neutro", "Solo informa") }} {{ INFO_CBR_ES_ZIP }}</p>
+  <details class="audit-plegado">
+    <summary>
+      {%- if informe.total_leidos_como_zip > ensenados %}Ver los primeros {{ ensenados }} de {{ informe.total_leidos_como_zip }}
+      {%- elif ensenados == 1 %}Ver el archivo
+      {%- else %}Ver los {{ ensenados }} archivos
+      {%- endif -%}
+    </summary>
+    {% for ruta in informe.leidos_como_zip %}
+    <div class="audit-item"><div class="audit-path">{{ ruta | ruta_visible }}</div></div>
+    {% endfor %}
+  </details>
+</section>
+{% endif %}
+
 {#- BL-UX31: solo informa, así que va al final y plegado; la cifra es el total, no los casos guardados. #}
 {% if informe.misma_obra %}
 {% set ensenados = informe.misma_obra|length %}
