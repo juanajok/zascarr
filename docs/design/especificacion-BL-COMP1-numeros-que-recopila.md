@@ -16,7 +16,7 @@ desaparece, la ficha de la serie sigue contando esos números como tuyos; las sa
 | D | Decisión | Por qué |
 |---|---|---|
 | D-1 | Se conserva que un número recopilado cuenta como tuyo | Decisión del PO del 2026-11-16 |
-| D-2 | Lo dicho se guarda donde ya estaba: `numeros_cubiertos` en el archivo y `cubierto_por_tomo` en cada número. Sin migración | El modelo de ediciones de `identidad-editorial-cobertura.md` es un cambio de catálogo aparte; esto no lo impide |
+| D-2 | Lo dicho se guarda donde ya estaba: `numeros_cubiertos` en el archivo. Sin migración | El modelo de ediciones de `identidad-editorial-cobertura.md` es un cambio de catálogo aparte; esto no lo impide |
 | D-3 | La lista del archivo es lo único que se guarda. Qué tomo recopila cada número se calcula al leer; la marca `cubierto_por_tomo` ya no se escribe ni se mira | Revisado el 2027-01-01 (#1729): la marca solo nombraba un tomo. Si su archivo desaparecía, las sagas daban el número por perdido aunque otro tomo lo recopilara; y no seguía a un tomo que cambiaba de serie |
 | D-4 | Solo números de la misma serie | Cruzar series exige identificar ediciones |
 | D-5 | Un número creado al declararlo se retira al corregir la lista solo si nadie lo ha usado: lo creó un tomo, ya no lo recopila ninguno, sigue sin datos y ninguna tabla lo nombra (archivo, lectura, nota, saga, deseado…). Si no, se queda, sin contar como tuyo | Revisado el 2027-01-01 (#1729): antes no se borraba nunca y un «1-60» escrito por error dejaba 54 fichas vacías. Lo que tenga algo tuyo no se toca |
