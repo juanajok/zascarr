@@ -133,6 +133,10 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
   colecciones, la lista de alta permite series que ya están en otras y la política efectiva
   combina las colecciones: `excluir` gana sobre `incluir`, y `incluir` sobre la política guardada.
   Portada y exportación leen la tabla puente.
+- **Registros fiables para saber qué falló (BL-OBS1, 2027-01-01).** El visor enseña lo último, no lo primero del día, y filtra
+  por gravedad y por código. La página de error da ese código. Ya llegan al registro los errores 500 y los de las bibliotecas, y
+  las trazas largas conservan la causa. Cada 15 minutos se anota un resumen de salud (`zascarr.latido`): respuestas, errores,
+  memoria y trabajos periódicos. Nuevo tope de disco, `LOG_MAX_TOTAL_BYTES` (200 MiB). Nada sale de tu equipo.
 
 ### Corregido
 

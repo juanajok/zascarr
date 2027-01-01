@@ -50,7 +50,8 @@ def _descarga(contenido: str, ahora: str) -> Response:
 @router.get("/logs")
 async def descargar_logs(
     fecha: str = Query(default=""), hora: str = Query(default=""),
-    evento: str = Query(default=""), limite: int = Query(default=1000, ge=1, le=1000),
+    evento: str = Query(default=""), nivel: str = Query(default=""),
+    codigo: str = Query(default=""), limite: int = Query(default=1000, ge=1, le=1000),
 ) -> Response:
     """Descarga logs filtrados del fichero rotado; si no hay, usa el búfer.
 
@@ -59,24 +60,25 @@ async def descargar_logs(
     adjuntar a una incidencia sin exponer rutas ni secretos.
     """
     ahora = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
-    filtros = bool(fecha or hora or evento)
+    filtros = bool(fecha or hora or evento or nivel or codigo)
     hay_ficheros = bool(await asyncio.to_thread(logs_persistidos.dias_disponibles))
     if filtros or hay_ficheros:
         eventos = await asyncio.to_thread(
             logs_persistidos.leer_eventos, fecha=fecha, hora=hora,
-            evento=evento, limite=limite)
+            evento=evento, nivel=nivel, codigo=codigo.strip(), limite=limite)
         if not eventos:
             return _descarga("No hay registros para esos filtros.\n", ahora)
-        return _descarga(logs_persistidos.texto_jsonl(eventos), ahora)
+        return _descarga(logs_persistidos.texto_jsonl(eventos[::-1]), ahora)
     return _descarga(texto_reciente(), ahora)
 
 
 @router.get("/logs/visor", response_class=HTMLResponse)
 async def visor_logs(
     request: Request, fecha: str = Query(default=""), hora: str = Query(default=""),
-    evento: str = Query(default=""),
+    evento: str = Query(default=""), nivel: str = Query(default=""),
+    codigo: str = Query(default=""),
 ) -> HTMLResponse:
-    """Pantalla para elegir fecha/hora/evento y descargar el subconjunto."""
+    """Pantalla para elegir fecha/hora/evento/gravedad/código y descargar el subconjunto."""
     dias = await asyncio.to_thread(logs_persistidos.dias_disponibles)
     eventos_disponibles = await asyncio.to_thread(
         logs_persistidos.eventos_disponibles, fecha=fecha)
@@ -84,9 +86,10 @@ async def visor_logs(
     if dias:
         filas = await asyncio.to_thread(
             logs_persistidos.leer_eventos, fecha=fecha, hora=hora,
-            evento=evento, limite=300)
+            evento=evento, nivel=nivel, codigo=codigo.strip(), limite=300)
     return templates.TemplateResponse(request, "_logs_visor.html", {
         "dias": dias, "eventos": eventos_disponibles, "filas": filas,
         "fecha": fecha, "hora": hora, "evento": evento,
+        "nivel": nivel, "codigo": codigo.strip(),
         "sin_ficheros": not dias,
     })

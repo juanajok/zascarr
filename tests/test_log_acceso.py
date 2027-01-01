@@ -434,6 +434,8 @@ PARAMETROS_DE_QUERY = frozenset({
     "abrir",
     # Logs persistidos: filtros de fecha/hora/evento (solo lectura, saneados).
     "fecha", "hora", "evento",
+    # BL-OBS1: gravedad mínima y código de petición/ciclo del visor; no llevan datos de la persona.
+    "nivel", "codigo",
     # #1160: marca interna del sondeo de «Actualizar la biblioteca» («1» = el cliente ya muestra «en curso»);
     # sin datos de la persona.
     "curso",

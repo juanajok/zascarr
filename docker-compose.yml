@@ -175,6 +175,7 @@ services:
       - LOG_DIR=/config/logs
       - LOG_MAX_BYTES=${LOG_MAX_BYTES:-5242880}
       - LOG_BACKUPS=${LOG_BACKUPS:-3}
+      - LOG_MAX_TOTAL_BYTES=${LOG_MAX_TOTAL_BYTES:-209715200}
       - LOG_RETENTION_DAYS=${LOG_RETENTION_DAYS:-30}
       # #418 (ADR 0015): interruptor del lector de .cbr con `unar` (por defecto, encendido)
       - LECTOR_RAR_ENABLED=${LECTOR_RAR_ENABLED:-true}

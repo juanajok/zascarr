@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """Configuración única de logging de ZascArr.
 
 El formato y el nivel se deciden aquí, no en cada módulo: JSON estructurado en
@@ -12,8 +13,11 @@ from __future__ import annotations
 
 import logging
 import sys
+import threading
 
 import structlog
+
+from zascarr.utils.observabilidad import TextoDelCodigo, poner_plantilla
 
 _RENDER_EXCEPCION = structlog.processors.ExceptionRenderer()
 
@@ -21,6 +25,57 @@ _RENDER_EXCEPCION = structlog.processors.ExceptionRenderer()
 def _formatear_exc_info(_logger, _metodo, evento):
     """Nombre estable para que el saneador y las pruebas lo reconozcan."""
     return _RENDER_EXCEPCION(_logger, _metodo, evento)
+
+
+class PuenteStructlog(logging.Handler):
+    """Lleva lo que escriben las bibliotecas con `logging` a la misma cadena (JSON, fichero y visor).
+
+    Sin él, una tarea que muere sola («Task exception was never retrieved») o un aviso de SQLAlchemy solo salían
+    por stderr. Lo ajeno entra desde WARNING; uvicorn, desde INFO (arranque y parada). El saneo lo hacen la fábrica
+    de registros (#369) y, otra vez, la cadena.
+    """
+
+    def emit(self, record: logging.LogRecord) -> None:
+        if record.levelno < logging.WARNING and not record.name.startswith("uvicorn"):
+            return
+        if getattr(record, "ya_registrada", False):
+            return
+        try:
+            extra = {"exception": record.exc_text} if record.exc_text else {}
+            structlog.get_logger().log(
+                record.levelno if record.levelno in _NIVELES.values() else logging.INFO,
+                f"lib.{record.name}", mensaje=record.getMessage(), **extra)
+        except Exception:  # noqa: BLE001 — contrato de logging: un handler no tumba a quien registra
+            self.handleError(record)
+
+
+#: Reentrante, por lo mismo que los del fichero y el visor: el de structlog no lo es.
+_CERROJO_SALIDA = threading.RLock()
+
+
+class SalidaEstandar(structlog.PrintLogger):
+    def __init__(self) -> None:
+        super().__init__()
+        self._lock = _CERROJO_SALIDA
+
+
+def _conectar_stdlib() -> None:
+    """Un solo puente, en la raíz. El acceso de uvicorn conserva su salida propia (contrato #361)."""
+    raiz = logging.getLogger()
+    if not any(isinstance(h, PuenteStructlog) for h in raiz.handlers):
+        raiz.addHandler(PuenteStructlog())
+    uvicorn = logging.getLogger("uvicorn")
+    uvicorn.handlers.clear()
+    uvicorn.propagate = True
+
+
+def _anadir_version(texto: str):
+    version = TextoDelCodigo(texto)
+
+    def anadir_version(_logger, _metodo, evento):
+        evento.setdefault("version", version)
+        return evento
+    return anadir_version
 
 
 _NIVELES = {
@@ -64,19 +119,22 @@ def configurar_logs(settings=None) -> None:
             structlog.contextvars.merge_contextvars,
             structlog.processors.add_log_level,
             structlog.processors.TimeStamper(fmt="iso", utc=True, key="timestamp"),
+            _anadir_version(str(getattr(ajustes, "app_version", ""))),
+            poner_plantilla,
             structlog.processors.StackInfoRenderer(),
             _formatear_exc_info,
             *conservar,
             renderer,
         ],
         wrapper_class=structlog.make_filtering_bound_logger(nivel),
-        logger_factory=structlog.PrintLoggerFactory(),
+        logger_factory=lambda *_: SalidaEstandar(),
         # False a propósito: `capture_logs` de las pruebas y una
         # reconfiguración en caliente deben ver los procesadores nuevos.
         cache_logger_on_first_use=False,
     )
-    # stdlib/uvicorn: mismo umbral, sin añadir un segundo handler (uvicorn ya
-    # escribe su acceso) y sin bajar httpx/httpcore, que podrían filtrar URLs.
+    # stdlib/uvicorn: mismo umbral, a la misma cadena, y sin bajar httpx/httpcore,
+    # que podrían filtrar URLs.
+    _conectar_stdlib()
     logging.getLogger().setLevel(nivel)
     for nombre in ("uvicorn", "uvicorn.error", "uvicorn.access"):
         logging.getLogger(nombre).setLevel(nivel)
