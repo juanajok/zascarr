@@ -3154,6 +3154,14 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
    La portada es la de la serie local si el número casa; si no, `ui.portada`
    pinta su marcador (trama + inicial), nunca una imagen externa. La rejilla
    es fluida: 1 columna en móvil, 2–3 en escritorio, sin recortar el título. */
+.semana-nav { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); max-width: 24rem; }
+.semana-nav p { margin: 0; font-weight: 700; }
+.semana-nav .btn { text-decoration: none; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+.semana-nav + .muted { margin: var(--space-2) 0 0; }
+.novedades-filtros .search-form { justify-content: flex-start; }
+#novedades-semana .seccion { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-4); }
+#novedades-semana .novedades-filtros + section .seccion { margin-top: var(--space-2); }
+.novedades-filtros > summary { cursor: pointer; font-weight: 700; min-height: 44px; align-content: center; }
 .novedades-dia {
   list-style: none; margin: var(--space-2) 0 0; padding: 0;
   display: grid; gap: var(--space-2); grid-template-columns: 1fr;

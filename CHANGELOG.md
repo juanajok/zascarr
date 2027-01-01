@@ -25,10 +25,10 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 
 ### Cambiado
 
-- **Registros fiables para saber qué falló (BL-OBS1, 2027-01-01).** El visor enseña lo último, no lo primero del día, y filtra
-  por gravedad y por código. La página de error da ese código. Ya llegan al registro los errores 500 y los de las bibliotecas, y
-  las trazas largas conservan la causa. Cada 15 minutos se anota un resumen de salud (`zascarr.latido`): respuestas, errores,
-  memoria y trabajos periódicos. Nuevo tope de disco, `LOG_MAX_TOTAL_BYTES` (200 MiB). Nada sale de tu equipo.
+- **Novedades enseña antes lo tuyo (#980, 2027-01-01).** En el móvil la primera
+  tarjeta se ve sin desplazarse; cada día van primero las
+  series que sigues; las que no tienes enlazan a Descubrir; y se avisa si Comic
+  Vine está apagado.
 - **Lo que ZascArr encuentra llega a Transmission (BL-ENVIO1, 2027-01-01).** Los archivos de Prowlarr los abre ZascArr y a
   Transmission le llega el contenido: antes recibía una dirección que solo valía dentro del contenedor y la descarga se
   perdía. Si un enlace guardado ya no funciona se prueba el siguiente, y si no sirve ninguno se vuelve a buscar.
@@ -133,6 +133,10 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
   colecciones, la lista de alta permite series que ya están en otras y la política efectiva
   combina las colecciones: `excluir` gana sobre `incluir`, y `incluir` sobre la política guardada.
   Portada y exportación leen la tabla puente.
+- **Registros fiables para saber qué falló (BL-OBS1, 2027-01-01).** El visor enseña lo último, no lo primero del día, y filtra
+  por gravedad y por código. La página de error da ese código. Ya llegan al registro los errores 500 y los de las bibliotecas, y
+  las trazas largas conservan la causa. Cada 15 minutos se anota un resumen de salud (`zascarr.latido`): respuestas, errores,
+  memoria y trabajos periódicos. Nuevo tope de disco, `LOG_MAX_TOTAL_BYTES` (200 MiB). Nada sale de tu equipo.
 
 ### Corregido
 
