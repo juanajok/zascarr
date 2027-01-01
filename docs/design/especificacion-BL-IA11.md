@@ -119,12 +119,15 @@ Antes de exponer nada, `ia_saneado` reconoce también:
 
 | Caso | Qué se hace |
 |---|---|
-| Nombres de equipo: `nas.local`, `.lan`, `.home`, `.internal`, `.home.arpa` | Se quita el nombre |
-| IP privadas con `_` o `-`: `192_168_1_10` | Se quita |
-| `../x`, `..\x` y `\\servidor` | Se omite el campo |
+| Nombres de equipo: una palabra y `.local`, `.home` o `.internal`; cualquiera acabado en `.lan` o `.home.arpa` | Se quita el nombre |
+| IP privadas con `_` o `-`: `192_168_1_10`, `172-16-0-4`; las de `10` solo con `_` | Se quita |
+| `../x`, `..\x` y `\servidor`, también en mitad del texto | Se omite el campo |
 
-Afecta también a lo que se envía al proveedor de IA: solo puede omitir más. Un título terminado en una de esas palabras
-tras un punto («Algo.home») la pierde. **Riesgo residual:** sigue sin detectarse todo (ADR 0031, punto 10).
+**Acotado al escribir las pruebas (2027-01-01):** el nombre de equipo solo cuenta si acaba ahí (final, espacio, puntuación
+o extensión de tebeo). Así «The.Long.Way.Home.01.cbz» y los números «10-11-12-13» no cambian.
+
+Afecta también a lo que se envía al proveedor de IA: solo puede omitir más. «Going.Home.cbz» pierde el título.
+**Riesgo residual:** sigue sin detectarse todo (ADR 0031, punto 10).
 
 ## 6. Ajustes
 
