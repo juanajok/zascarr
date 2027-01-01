@@ -1,6 +1,6 @@
 # Especificación #1588: entregar el mismo archivo que se comprobó
 
-**Estado:** pendiente de aprobación del PO (decisiones D1 y D2, §4).
+**Estado:** aprobada por el PO el 2027-01-01, con D1 (a) y D2 (a).
 **Origen:** hallazgos S1, S4 y S5 de SecOps en [BL-LEC11](especificacion-BL-LEC11.md).
 **Base contrastada:** `0ecb7c44`.
 
@@ -16,7 +16,7 @@ La descarga de una serie en ZIP ya lee del archivo abierto (`services/descarga_s
 
 1. `preparar_descarga` abre el archivo una vez, lo comprueba y lo devuelve **abierto**, con su `stat`.
 2. La ruta entrega ese archivo abierto. El nombre en disco no se vuelve a usar.
-3. El archivo se cierra siempre al terminar: descarga completa, `HEAD`, `416`, cliente que se va o error.
+3. El archivo se cierra siempre al terminar: descarga completa, tramo, `416`, cliente que se va o error.
 
 **Mecanismo.** Una subclase de `FileResponse` recibe el archivo abierto, sirve
 `/proc/self/fd/<n>` y lo cierra en un `finally`. Así se conservan `Range`, `If-Range` y `ETag` sin
@@ -63,14 +63,16 @@ En `tests/test_descarga_dispositivo.py`.
 |---|---|---|
 | P1 | Sustituido tras la comprobación: salen los bytes comprobados, con `200` y con `Range` | Rojo |
 | P2 | Borrado tras la comprobación: se entrega entero | Rojo |
-| P3 | El archivo queda cerrado tras `200`, `206`, `416`, `HEAD`, error y cliente que se va; y si no se llega a entregar | Rojo |
+| P3 | El archivo queda cerrado tras `200`, `206`, `416`, `400`, error y cliente que se va; y si no se llega a entregar | Rojo |
 | P4 | Enlace en carpeta intermedia, según D1; enlace final, `404` | Fija lo actual |
 | P5 | `Range` múltiple: cada tramo es el pedido | Fija lo actual |
 | P6 | 0 bytes: `200` vacío con `Content-Length: 0`; con `Range`, `416` | Fija lo actual |
 | P7 | Acortado durante la descarga: no termina como si estuviera completa | Fija lo actual |
 | P8 | Autenticación Basic, con clave buena y mala | Fija lo actual |
-| P9 | `Host` no permitido: se rechaza sin bytes | Fija lo actual |
+| P9 | `Host` no permitido: se rechaza sin bytes. Sin contraseña, que es cuando `services/auth.py` lo comprueba | Fija lo actual |
 | P10 | BD degradada: error claro, sin bytes ni ruta | Fija lo actual |
+
+La ruta solo admite `GET`: con `HEAD` responde `405` sin abrir el archivo, y así se queda.
 
 Las de «fija lo actual» son casos sin prueba. Si alguna sale en rojo, es un hallazgo: se anota aquí y se
 decide antes de cambiar nada.
