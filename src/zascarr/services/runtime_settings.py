@@ -85,6 +85,8 @@ OVERRIDABLE_FIELDS: dict[str, tuple[str, ...]] = {
         # BL-REDESC1: permiso propio; la regla vive en services/redescubrir.py.
         "ia_redescubrir_permiso", "ia_itinerario_permiso",
     ),
+    # BL-IA11: «Consultar desde otra aplicación». La regla vive en services/mcp_ajustes.py.
+    "mcp": ("mcp_enabled", "mcp_proxy_en_mi_red"),
 }
 # Nunca se devuelven en claro tras guardarse (D11): la UI los muestra
 # como "configurado"/"no configurado", nunca con el valor real.

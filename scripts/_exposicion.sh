@@ -385,6 +385,8 @@ resumen_exposicion() {
             echo "  El proxy y el HTTPS los pones tú. Ejemplo con Caddy (en esta misma máquina):"
             echo ""
             echo "    ${url#https://} {"
+            # BL-IA11: las consultas desde otra aplicación son solo para la red de casa.
+            echo "        respond /mcp 403"
             echo "        reverse_proxy 127.0.0.1:8000"
             echo "    }"
             ;;

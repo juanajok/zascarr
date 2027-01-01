@@ -17,6 +17,7 @@ from urllib.parse import urlsplit
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.config import get_settings
+from zascarr.services import mcp_credenciales
 from zascarr.services.auth import hash_password_async, limpiar_cache_basic
 from zascarr.services.reautenticacion import Reauth, comprobar_contrasena_actual
 from zascarr.services.runtime_settings import RuntimeSettingsService
@@ -310,6 +311,10 @@ async def _guardar_seguridad(
         cambios["auth_password_hash"] = await hash_password_async(password)
     if cambia:
         cambios["auth_session_version"] = settings.auth_session_version + 1
+    if cambia and modo == "none":
+        # BL-IA11 §4: sin contraseña no hay MCP; en la misma transacción, para que no reviva al volver.
+        cambios["mcp_enabled"] = False
+        await mcp_credenciales.revocar_todas(db)
     await RuntimeSettingsService(db).save(cambios)
     if cambia:
         # La caché de aciertos de Basic Auth queda inservible al cambiar las

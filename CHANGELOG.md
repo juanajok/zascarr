@@ -25,6 +25,9 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 
 ### Cambiado
 
+- **Consultar desde otra aplicación (BL-IA10 y BL-IA11, 2027-01-01).** Un programa de tu red, por ejemplo uno de IA, puede leer
+  datos de tu biblioteca por MCP con una clave que creas en Ajustes. No puede cambiar nada. Viene apagado y exige contraseña.
+  Cambia el aviso legal: se vuelve a pedir la aceptación.
 - **Redescubrir e Itinerarios (BL-REDESC1 y BL-ITIN1, 2027-01-01).** Con «Investigar con IA» configurado, la Biblioteca puede
   proponer qué leer entre lo que ya tienes y ordenar un recorrido de lectura, que se guarda como lista. Vienen apagados, cada
   uno con su permiso, y solo envían datos al pulsar. Cambia el aviso legal: se vuelve a pedir la aceptación.

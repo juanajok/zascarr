@@ -106,6 +106,8 @@ async def listar_pendientes(db: AsyncSession, entrada: ListarPendientes, avisos:
 
 
 HERRAMIENTAS = (
-    ToolSpec(name="listar_pendientes", input_model=ListarPendientes, output_model=Pendientes,
+    ToolSpec(name="listar_pendientes", title="Tebeos por revisar",
+             description="Archivos que ZascArr aún no ha asignado a un número.",
+             input_model=ListarPendientes, output_model=Pendientes,
              scopes=frozenset({"pending:read"}), handler=listar_pendientes),
 )

@@ -450,6 +450,12 @@ class Settings(BaseSettings):
     #: BL-ITIN1: lo mismo para «Itinerarios», que además envía texto escrito.
     ia_itinerario_permiso: str = Field(default="")
 
+    # ── Consultar desde otra aplicación (MCP, BL-IA11) ─────────────
+    # Como los `ia_*`, el `.env` no los gobierna: solo la tarjeta de Ajustes.
+    mcp_enabled: bool = Field(default=False)
+    #: El coleccionista declara que su proxy solo se alcanza desde casa; no se puede comprobar.
+    mcp_proxy_en_mi_red: bool = Field(default=False)
+
     # ── App ────────────────────────────────────────────────────────
     app_name: str = "ZascArr"
     app_version: str = "1.15.1"
@@ -468,9 +474,9 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _ia_solo_desde_ajustes(self) -> "Settings":
-        """El `.env` no gobierna la IA (BL-IA03 §3.1): cada `ia_*` vuelve a su valor por defecto."""
+        """El `.env` no gobierna la IA (BL-IA03 §3.1) ni el MCP (BL-IA11): vuelven a su defecto."""
         for nombre, campo in type(self).model_fields.items():
-            if nombre.startswith("ia_"):
+            if nombre.startswith(("ia_", "mcp_")):
                 setattr(self, nombre, campo.default)
         return self
 

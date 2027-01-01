@@ -1445,6 +1445,22 @@ class LegalAcknowledgment(Base):
     legal_version: Mapped[str]      = mapped_column(String(64), nullable=False)
 
 
+class McpCredential(Base):
+    """BL-IA11: clave de conexión del MCP de solo lectura. Solo se guarda su SHA-256."""
+    __tablename__ = "mcp_credentials"
+    id: Mapped[str] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid4)
+    public_id: Mapped[str] = mapped_column(String(16), unique=True, nullable=False)
+    label: Mapped[str] = mapped_column(String(60), nullable=False)
+    secret_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    scopes: Mapped[list] = mapped_column(ARRAY(Text), nullable=False)
+    #: Versión de sesión con la que se creó: al cambiar la contraseña, la clave deja de valer.
+    session_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime|None] = mapped_column(DateTime(timezone=True))
+    last_used_at: Mapped[datetime|None] = mapped_column(DateTime(timezone=True))
+
+
 class RuntimeSetting(Base):
     """D11: ajustes de integraciones (Comic Vine, Prowlarr, Transmission,
     aMule) editables desde /ui/ajustes, sin editar .env ni reiniciar.
