@@ -15,6 +15,7 @@ import asyncio
 import contextlib
 import hashlib
 import os
+import stat
 import tempfile
 import threading
 import zipfile
@@ -174,6 +175,17 @@ class TestEscritura:
         with zipfile.ZipFile(ruta) as zf:
             nombres = [i.filename for i in zf.infolist()]
         assert all(p in nombres for p in PAGINAS)
+
+    @pytest.mark.asyncio
+    async def test_etiquetar_conserva_los_permisos_del_tebeo(self, db, tmp_path):
+        """BL-PERM1 (#1162): el tebeo quedaba 0600 y Kavita o Samba ya no podían abrirlo."""
+        archivo, ruta = await _montar(db, tmp_path)
+        ruta.chmod(0o664)
+
+        r = await TaggerService(db).ejecutar(archivo, dry_run=False)
+
+        assert r.accion == ESCRITO
+        assert oct(stat.S_IMODE(ruta.stat().st_mode)) == oct(0o664)
 
     @pytest.mark.asyncio
     async def test_es_idempotente(self, db, tmp_path):

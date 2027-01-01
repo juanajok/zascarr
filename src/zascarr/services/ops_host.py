@@ -55,6 +55,11 @@ CLAVES_FIRMA_RESTAURAR = ("v", "id", "accion", "copia", "creada", "prueba")
 _RE_COPIA = re.compile(r"backup-[0-9]{8}_[0-9]{6}")
 #: Pasados estos minutos sin que la copia pedida dé señales, se deja de decir «en marcha» (FR-22).
 SIN_NOTICIAS_TRAS_S = 35 * 60
+#: Un éxito (actualización o restauración) se enseña en verde este tiempo; después es una línea con fecha (BL-UX32).
+EXITO_RECIENTE_S = 24 * 3600
+#: Sin copia completa en este tiempo, la copia está atrasada (#334: la diaria tolera 2 h de retraso). Un solo
+#: límite para la fila de `/api/health` y para el verde del bloque «Copias de seguridad».
+BACKUP_WARN_AFTER_S = 26 * 3600
 #: Tope de lo que se lee de cualquiera de los ficheros de estado (son JSON de unos cientos de bytes).
 MAX_FICHERO_ESTADO = 256 * 1024
 MAX_COPIAS_LISTADO = 30
@@ -335,7 +340,7 @@ class VistaCopias:
     extra: dict = field(default_factory=dict)
 
 
-MSG_NO_ACTIVADO = "Hacer copias desde aquí no está activado en este equipo. Las copias de cada noche siguen funcionando."
+MSG_NO_ACTIVADO = "Hacer copias desde aquí no está activado en este equipo."
 MSG_EN_MARCHA = "Copia en marcha. Puede tardar unos minutos."
 MSG_NO_ARRANCO = "No se pudo hacer la copia: había otra tarea en marcha. Vuelve a pedirla cuando termine."
 MSG_SIN_NOTICIAS = ("No hay noticias de la copia. Revisa el resumen de arriba; si no dice nada, avisa a quien instaló ZascArr.")
@@ -395,8 +400,10 @@ def _resultado(estado: dict, pedida_hecha: bool, ahora: int) -> VistaCopias:
         situacion = "degraded"             # la copia existe y es válida: solo falta anotarla (no es un fallo)
         causa = CAUSAS_COPIA["manifest_failed"]
     if situacion == "ok" and (pedida_hecha or intento):
+        completa = _epoch(estado.get("last_success_at_epoch")) or intento or 0
         return VistaCopias(EstadoCopia.HECHA if pedida_hecha else EstadoCopia.DIARIO,
-                           f"Copia hecha {cuando} y comprobada.", nivel="ok")
+                           f"Copia hecha {cuando} y comprobada.",
+                           nivel="" if ahora - completa > BACKUP_WARN_AFTER_S else "ok")
     if situacion == "degraded":
         if error == "manifest_failed":
             return VistaCopias(EstadoCopia.CON_AVISO if pedida_hecha else EstadoCopia.DIARIO,
@@ -506,6 +513,7 @@ MSG_REST_HECHA = ("Copia del {fecha} restaurada: {series} series, {issues} núme
                   "Entra con tu contraseña de siempre.")
 MSG_REST_HECHA_SIN_FECHA = ("Se restauró una copia: {series} series, {issues} números y {files} archivos anotados. "
                             "Entra con tu contraseña de siempre.")
+MSG_REST_ANTIGUA = "Última restauración: {cuando}."
 MSG_LOGIN_RESTAURADA = "Se restauró una copia. Entra con tu contraseña de siempre."
 MSG_REST_BASE_FUERA = " ZascArr podría no responder ahora mismo."
 GENERICA_RESTAURAR = "No se sabe por qué falló. Si ZascArr no responde, avisa a quien instaló ZascArr."
@@ -653,6 +661,10 @@ def resolver_restauracion(settings: Settings, ahora: int | None = None) -> Vista
     # 3) Hecha, con recuentos (solo números) y fecha de la copia.
     if resultado == "hecha":
         recuentos = _recuentos_restaurar(datos.get("recuentos"))
+        if actualizado is not None and ahora - actualizado > EXITO_RECIENTE_S:
+            return VistaRestaurar(EstadoRestaurar.HECHA,
+                                  MSG_REST_ANTIGUA.format(cuando=hora_llana(actualizado, ahora)),
+                                  recuentos=recuentos, copia_epoch=copia_epoch, **extras)
         if recuentos is None:
             return VistaRestaurar(EstadoRestaurar.HECHA, MSG_LOGIN_RESTAURADA, nivel="ok",
                                   copia_epoch=copia_epoch, **extras)

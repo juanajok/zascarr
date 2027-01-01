@@ -42,6 +42,7 @@ PREFIJOS: dict[str, str] = {
     "sin_numero": "sin número en el nombre",
     "anual_sin_serie": "parece un anual y no hay una serie anual",
     "guarda_volumen": "volumen distinto:",
+    "guarda_anio": "año incompatible:",
     "guarda_edicion": "número '",
     "guarda_coleccion": "el número '",
     "guarda_especial": "parece un especial",
@@ -93,7 +94,7 @@ CLASES: tuple[str, ...] = (
 #: Agregado por tarea de G0-b (§4.8 c); lo que no está aquí va a `fuera_de_g0b`.
 TAREAS: dict[str, tuple[str, ...]] = {
     "elegir_edicion": (AMBIGUO_EMPATE, AMBIGUO_BAJO_UMBRAL, "no_ambiguo:guarda_volumen",
-                       "no_ambiguo:guarda_edicion"),
+                       "no_ambiguo:guarda_anio", "no_ambiguo:guarda_edicion"),
     "encontrar_edicion": (SIN_CANDIDATOS, FALTA_TITULO, FALTA_TITULO_Y_NUMERO),
     "identificar_numero": (FALTA_NUMERO,),
 }

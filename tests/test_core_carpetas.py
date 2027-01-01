@@ -24,7 +24,7 @@ class TestLimpiarCarpeta:
     @pytest.mark.parametrize("carpeta,titulo,anio", [
         ("Flash (1987)", "Flash", 1987),
         ("JSA (1999)", "JSA", 1999),
-        ("Arrowsmith (COMPLETO)(CRG)", "Arrowsmith", None),
+        ("Ferrowing (COMPLETO)(CRG)", "Ferrowing", None),
         ("Superman Vol2 (Ed.Zinco)(1987-96)", "Superman Vol2", 1987),
         ("Locke & Key [HD]", "Locke & Key", None),
         ("Green Lantern - Saga de Geoff Johns", "Green Lantern - Saga de Geoff Johns", None),
@@ -34,7 +34,7 @@ class TestLimpiarCarpeta:
         assert (t, a) == (titulo, anio)
 
     def test_las_etiquetas_se_separan_no_se_pierden(self):
-        _, _, etiquetas = limpiar_carpeta("Arrowsmith (COMPLETO)(CRG)")
+        _, _, etiquetas = limpiar_carpeta("Ferrowing (COMPLETO)(CRG)")
         assert etiquetas == ["(COMPLETO)", "(CRG)"]
 
 
@@ -87,7 +87,7 @@ class TestAnalizarCarpeta:
         assert analizar_carpeta("Historias (Eduardo)").calificadores == []
 
     def test_las_etiquetas_de_release_no_son_calificadores(self):
-        c = analizar_carpeta("Arrowsmith (COMPLETO)(CRG)")
+        c = analizar_carpeta("Ferrowing (COMPLETO)(CRG)")
         assert c.calificadores == [] and c.etiquetas == ["(COMPLETO)", "(CRG)"]
 
     def test_sin_adornos(self):

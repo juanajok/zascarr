@@ -147,6 +147,16 @@ defecto, con un interruptor «mostrar también tomos únicos» para reemplazos.
 5. **Sin backfill** de obras existentes en v1; si se quiere, será un dry-run separado con
    confirmación.
 
+## Nota del 2026-12-25 (BL-ASIG1): cuando el número lo escribe la persona
+
+La decisión 1 solo hablaba del número que da una fuente. En la práctica, organizar un archivo con el número escrito a mano en
+una serie `one_shot` descartaba ese número en silencio. Desde BL-ASIG1:
+
+- un número **nuevo** en un tomo único no se guarda ni se descarta sin preguntar: la vista previa lo avisa y, si la persona
+  confirma, la serie **deja de ser `one_shot`** y pasa a `regular`;
+- si el número ya existe en la serie, es otra copia de lo mismo y no se pregunta nada;
+- las altas de tomo único **sin** número siguen igual: `issue_number = NULL`, sin inventar un «#1».
+
 ## No verificado / NOT RUN
 
 - No se ha hecho censo de cuántas series reales tienen `total_issues=1` con formatos no-grapa.

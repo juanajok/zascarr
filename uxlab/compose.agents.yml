@@ -22,7 +22,7 @@ services:
     networks: [test-only, deepseek-egress]
     secrets: [deepseek_api_key]
     environment:
-      BASE_URL: http://app:8000
+      BASE_URL: http://uxlab-app:8000
       PLAYWRIGHT_WS: ws://browser:3000/
       DEEPSEEK_MODEL: deepseek-flash
       DEEPSEEK_MAX_USD: ${DEEPSEEK_MAX_USD:-0.05}

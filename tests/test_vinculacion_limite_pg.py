@@ -235,7 +235,7 @@ class TestFronteraHTTP:
         assert r.status_code == 422 and isinstance(r.json()["detail"], dict)
         assert await sin_efectos(ent) == antes
 
-    async def test_la_firma_se_exige_con_la_longitud_exacta_y_el_proposito_a_cuatro_caracteres(self, ent):
+    async def test_la_firma_se_exige_con_la_longitud_exacta_y_el_proposito_a_ocho_caracteres(self, ent):
         clave = CARACTER_MAS_PESADO_DE_UNA_CLAVE * MAX_CLAVE_GRUPO
         serie = await serie_de_prueba(ent)
         t = token_maximo(clave, serie)
@@ -248,10 +248,10 @@ class TestFronteraHTTP:
         assert r.status_code == 422 and r.json()["detail"]["codigo"] == "token_invalido", r.text[:200]
 
         # propósito: los MISMOS datos del peor caso firmados como un token de alta. «alta» tiene 4 caracteres menos que
-        # «vincular», así que mide hasta 4 menos que el máximo (no puede ser exacto sin inventar un propósito).
+        # «vincular»: en base64, hasta 8 menos que el máximo (no puede ser exacto sin inventar un propósito).
         datos = verificar_token(t, "vincular", clave, SECRETO, ahora=EPOCA_DEL_PEOR_CASO)
         como_alta = crear_token(PROPOSITO_ALTA, clave, datos, SECRETO, ahora=EPOCA_DEL_PEOR_CASO)
-        assert MAX_TOKEN_VINCULACION - 4 <= len(como_alta) <= MAX_TOKEN_VINCULACION
+        assert MAX_TOKEN_VINCULACION - 8 <= len(como_alta) <= MAX_TOKEN_VINCULACION
         r = await confirmar(como_alta)
         assert r.status_code == 422 and r.json()["detail"]["codigo"] == "token_invalido"
         assert await sin_efectos(ent) == antes

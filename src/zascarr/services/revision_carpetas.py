@@ -31,6 +31,7 @@ from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.config import get_settings
+from zascarr.core.anio_de_carpeta import anio_del_archivo
 from zascarr.core.carpetas import (
     UMBRAL_AUTOR_O_CONTENEDOR,
     analizar_carpeta,
@@ -220,6 +221,12 @@ class _Archivo:
     titulo_norm: str
     anio: int | None
     candidata: _Candidata | None = None
+    #: BL-MATCH3: el año de su carpeta, si es solo un año y vale como evidencia de este archivo.
+    anio_de_carpeta: int | None = None
+
+
+#: El pendiente leído, para quien lo agrupa de otra forma (`services/series_que_faltan.py`).
+ArchivoPendiente = _Archivo
 
 
 @dataclass
@@ -310,6 +317,21 @@ def clave_de_grupo(file_path: str) -> str:
     pura (sin disco ni base de datos); la usa «Buscar edición en las fuentes» de «Por revisar» (BL-ALTA1)."""
     biblioteca = PurePosixPath(str(get_settings().library_path))
     return dividir_ruta(_carpetas_de_una_ruta(file_path, biblioteca)).clave
+
+
+def condicion_con_serie_sugerida():
+    """El conjunto B: con serie sugerida y sin número, así que no están en «Por revisar»."""
+    candidatas = File.metadata_["candidates"]
+    hay_candidatas = case(
+        (func.jsonb_typeof(candidatas) == "array", func.jsonb_array_length(candidatas)),
+        else_=0,
+    ) > 0
+    return and_(
+        File.issue_id.is_(None),
+        File.review_dismissed.is_(False),
+        File.metadata_["match_status"].astext != "unsorted",
+        hay_candidatas,
+    )
 
 
 class RevisionCarpetas:
@@ -548,6 +570,10 @@ class RevisionCarpetas:
             hay_siguiente=fin < total,
         )
 
+    async def pendientes(self) -> list[ArchivoPendiente]:
+        """Los pendientes con lo que dice su nombre, sin agrupar: la misma lectura que `carpetas()` (BL-INT12, fase 2)."""
+        return await self._leer()
+
     async def _leer(self) -> list[_Archivo]:
         """UNA consulta para A ∪ B, columnas mínimas. A reutiliza el filtro de «Por revisar».
 
@@ -555,16 +581,7 @@ class RevisionCarpetas:
         archivos por nombre e id), no el que devuelva la base de datos."""
         es_a = and_(*ReviewService._condiciones_pendientes())
         candidatas = File.metadata_["candidates"]
-        hay_candidatas = case(
-            (func.jsonb_typeof(candidatas) == "array", func.jsonb_array_length(candidatas)),
-            else_=0,
-        ) > 0
-        es_b = and_(
-            File.issue_id.is_(None),
-            File.review_dismissed.is_(False),
-            File.metadata_["match_status"].astext != "unsorted",
-            hay_candidatas,
-        )
+        es_b = condicion_con_serie_sugerida()
         filas = (await self._db.execute(
             select(File.id, File.file_path, File.file_name, es_a.label("es_a"), candidatas.label("cand"))
             .where(or_(es_a, es_b))
@@ -573,9 +590,11 @@ class RevisionCarpetas:
         salida: list[_Archivo] = []
         for fid, ruta, nombre, sin_serie, cand in filas:
             p = parse_comic_filename(nombre)
+            carpetas = self._carpetas_de(ruta)
             salida.append(_Archivo(
                 id=str(fid), nombre=nombre, sin_serie=bool(sin_serie),
-                carpetas=self._carpetas_de(ruta),
+                carpetas=carpetas,
+                anio_de_carpeta=anio_del_archivo(carpetas[-1] if carpetas else "", nombre, p),
                 titulo=p.series, titulo_norm=normalize_title(p.series), anio=p.year,
                 candidata=None if sin_serie else _top_candidata(cand),
             ))

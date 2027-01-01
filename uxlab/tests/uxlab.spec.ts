@@ -18,6 +18,15 @@ async function openFilters(page: Page) {
   await expect(panel.locator('#f-tradition')).toBeVisible();
 }
 
+// Al aplicar un filtro, el panel se cierra para no tapar los resultados (H-21). Hay que esperar a
+// ese cierre antes de volver a abrirlo para el siguiente.
+async function applyFilter(page: Page, select: string, option: string | { label: string }, url: RegExp) {
+  await openFilters(page);
+  await page.locator(select).selectOption(option);
+  await expect(page).toHaveURL(url);
+  await expect(page.locator('#panel-filtros')).not.toHaveAttribute('open');
+}
+
 test('UX-01: encuentra ciencia ficción por etiquetas visibles', async ({ page }) => {
   await openLibrary(page);
   await openFilters(page);
@@ -33,13 +42,9 @@ test('UX-01: encuentra ciencia ficción por etiquetas visibles', async ({ page }
 
 test('UX-02: conserva tres filtros tras intercambios HTMX', async ({ page }) => {
   await openLibrary(page);
-  await openFilters(page);
-  await page.locator('#f-tradition').selectOption('american');
-  await expect(page).toHaveURL(/tradition=american/);
-  await page.locator('#f-publisher').selectOption({ label: 'UXLAB-Editorial Horizonte-nebula' });
-  await expect(page).toHaveURL(/publisher_id=/);
-  await page.locator('#f-leido').selectOption('leyendo');
-  await expect(page).toHaveURL(/leido=leyendo/);
+  await applyFilter(page, '#f-tradition', 'american', /tradition=american/);
+  await applyFilter(page, '#f-publisher', { label: 'UXLAB-Editorial Horizonte-nebula' }, /publisher_id=/);
+  await applyFilter(page, '#f-leido', 'leyendo', /leido=leyendo/);
   const url = new URL(page.url());
   expect(url.searchParams.get('tradition')).toBe('american');
   expect(url.searchParams.get('publisher_id')).toBeTruthy();
@@ -68,10 +73,8 @@ test('UX-04: Escaparate permite continuar en página guardada', async ({ page })
     .filter({ has: page.locator('#escaparate-continuar') })
     .getByRole('link', { name: /Nebulosa de Papel/ });
   await expect(card).toBeVisible();
-  await card.click();
-  const resume = page.getByRole('link', { name: /Continuar.*pág\. 3/ });
-  await expect(resume).toBeVisible();
-  await resume.click();
+  await expect(card).toContainText('pág. 3 de 6');
+  await card.click();  // lleva directamente al lector (BL-UX4), sin pasar por la ficha
   await expect(page.locator('[data-lector]')).toHaveAttribute('data-pagina', '3');
   await expect(page.locator('#lector-contador')).toContainText('Página 3 de 6');
 });

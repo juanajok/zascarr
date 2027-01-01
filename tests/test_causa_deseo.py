@@ -14,7 +14,7 @@ from zascarr.services.causa_deseo import (
     cliente_de_descarga,
 )
 
-TIPOS = {"sin_configurar", "en_espera", "fallo", "sin_resultados"}
+TIPOS = {"sin_configurar", "en_espera", "fallo", "sin_resultados", "elegir"}
 
 
 @pytest.mark.parametrize("motivo, tipo", [

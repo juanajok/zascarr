@@ -57,6 +57,7 @@ from zascarr.core.matcher import normalize_title
 from zascarr.models import ImportRun, Tratamiento
 from zascarr.services.importer import COMIC_EXTS
 from zascarr.services.raices import FotoDeRaices
+from zascarr.utils.fs import buscar_por_extension, listar_comics
 from zascarr.utils.naming import parse_comic_filename
 
 logger = structlog.get_logger()
@@ -201,7 +202,10 @@ class LibraryAudit:
         await asyncio.to_thread(self._analizar, report)
 
         report.finished_at = datetime.now(UTC)
-        await self._persistir(report)
+        # BL-UX15: una revisión sin archivos (carpeta vacía o disco sin montar) no es un informe:
+        # guardarla ocultaba el último real y dejaba a Inicio diciendo «había 0 tebeos».
+        if report.files_scanned:
+            await self._persistir(report)
         return report
 
     def _analizar(self, report: AuditReport) -> None:
@@ -222,22 +226,12 @@ class LibraryAudit:
         rutas que son el mismo inodo (hardlink, o el mismo disco montado
         dos veces) no son dos tebeos, es el mismo. Mismo criterio que
         Importer.scan_and_import."""
-        vistos: set[tuple[int, int]] = set()
         archivos: list[tuple[Path, int]] = []
-        for raiz in self._rutas_de_escaneo:
-            for ext in COMIC_EXTS:
-                for f in raiz.rglob(f"*{ext}"):
-                    if not _fuera_de_zascarr(f):
-                        continue
-                    try:
-                        st = f.stat()
-                    except OSError:
-                        continue
-                    clave = (st.st_dev, st.st_ino)
-                    if clave in vistos:
-                        continue
-                    vistos.add(clave)
-                    archivos.append((f, st.st_size))
+        for f in listar_comics(self._rutas_de_escaneo, COMIC_EXTS):
+            try:
+                archivos.append((f, f.stat().st_size))
+            except OSError:
+                continue
         return archivos
 
     # ── Detectores ───────────────────────────────────────────────────
@@ -345,22 +339,18 @@ class LibraryAudit:
         report.carpetas_vacias = vacias
 
     def _tiene_algun_comic(self, carpeta: Path) -> bool:
-        return any(next((f for f in carpeta.rglob(f"*{ext}") if _fuera_de_zascarr(f)), None)
-                   is not None for ext in COMIC_EXTS)
+        return next(buscar_por_extension(carpeta, COMIC_EXTS), None) is not None
 
     def _detectar_no_reconocidos(self, report: AuditReport) -> None:
         """RF-02: dos formas concretas de "parece un tebeo, no lo es para
         ZascArr" — nunca un intento de adivinar formatos nuevos."""
         hallados: list[NoReconocido] = []
         for raiz in self._rutas_de_escaneo:
-            for ext in CONTENEDORES_NO_SOPORTADOS:
-                for f in raiz.rglob(f"*{ext}"):
-                    if not _fuera_de_zascarr(f):
-                        continue
-                    hallados.append(NoReconocido(
-                        ruta=str(f),
-                        motivo=aviso_de_extension(ext),
-                    ))
+            for f in buscar_por_extension(raiz, CONTENEDORES_NO_SOPORTADOS):
+                hallados.append(NoReconocido(
+                    ruta=str(f),
+                    motivo=aviso_de_extension(f.suffix.lower()),
+                ))
 
         comic_exts_lower = {e.lower() for e in COMIC_EXTS}
         for raiz in self._rutas_de_escaneo:
@@ -368,9 +358,9 @@ class LibraryAudit:
                 if not f.is_file():
                     continue
                 # Doble extensión: "Las guerras....cbr.zip" — el sufijo final
-                # (".zip") no es de cómic, pero el que queda debajo SÍ lo es.
-                # rglob("*.cbr") nunca lo encuentra porque el nombre no TERMINA
-                # en ".cbr" — por eso hace falta este barrido aparte.
+                # (".zip") no es de cómic, pero el que queda debajo SÍ lo es. La
+                # búsqueda por extensión no lo encuentra porque el nombre no TERMINA
+                # en una de cómic — por eso hace falta este barrido aparte.
                 suffixes = [s.lower() for s in f.suffixes]
                 if len(suffixes) >= 2 and suffixes[-1] not in comic_exts_lower \
                         and suffixes[-2] in comic_exts_lower:

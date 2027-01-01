@@ -51,3 +51,23 @@ obligan a atribución visible (no se escriben en el XML). Una fila nueva en `LEG
 
 **Revisión:** si el PO pide rellenar series **sin** identificador previo (búsqueda por título), o que Metron/OL aporten portadas, se
 reabre este ADR con un benchmark §13 y una decisión de producto explícita; no se implementa como añadido silencioso.
+
+## Enmienda de 2026-12-24 (BL-SINOP4): la sinopsis de Comic Vine, también por identificador
+
+Adoptada dentro del encargo del PO de seguir de forma autónoma. Mismas reglas (identificador ya guardado, solo vacíos, 30 días,
+5 por ciclo, fuente apagada = cero tráfico), con dos límites: solo `description`, y solo en series cuyo `metadata_source` ya es
+`comic_vine`, así que ni la fuente ni la atribución de la serie cambian. Motivo: 90 series de la Pi con `comic_vine_id` estaban
+sin sinopsis y ningún paso la pedía. La búsqueda por título sigue descartada para el relleno. Ver
+[especificación](../design/especificacion-BL-SINOP4.md).
+
+## Enmienda de 2026-12-25 (BL-NUM1): la lista de números y el total de Comic Vine
+
+Aprobada por el PO. En series cuyo `metadata_source` ya es `comic_vine`, se consulta por `comic_vine_id` la lista de sus números
+y se guarda en `metadata_["numeros_fuente"]`. Cambia dos reglas de este ADR, solo para este dato:
+
+- **`total_issues` sí se actualiza**, aunque no esté vacío, porque es un recuento de la misma fuente que caduca. Un total escrito
+  a mano (`locked_fields`) no se toca ni se consulta.
+- **Se relee cada 7 días**, no cada 30: una serie en curso saca números nuevos.
+
+Siguen igual el tope de 5 series por ciclo, la cortesía, la fuente apagada = cero tráfico y la prohibición de buscar por título.
+Una lista incompleta no se guarda. Ver [especificación](../design/especificacion-BL-NUM1.md).

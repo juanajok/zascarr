@@ -50,7 +50,7 @@ class Settings(BaseSettings):
     # acotado a 1–16 MiB; el `.env` puede subirlo/bajarlo. No se expone en Ajustes.
     # NFR-03 (#363): tope del cuerpo de una petición de escritura (formularios y API),
     # comprobado en `middleware_cuerpo.py` antes de que FastAPI lo parsee. El cuerpo
-    # válido máximo de #115 mide ~73,5 KiB (token de hasta 73.229 caracteres más
+    # válido máximo de #115 mide ~77 KiB (token de hasta 76.965 caracteres más
     # campos); 256 KiB deja margen >3×. Es un contrato distinto del límite del campo
     # `token` de #115. Solo por `.env`; no se expone en Ajustes.
     max_cuerpo_peticion_bytes: int = Field(
@@ -218,7 +218,8 @@ class Settings(BaseSettings):
     host_library_dir: str = Field(default="")
     # Rutas REALES del host para traducir las que devuelven los clientes de descargas
     # (HOST_DOWNLOADS_DIR/HOST_AMULE_INCOMING_DIR del .env). No se usan para acceder a
-    # nada: solo para reconocer un archivo compartido (#488).
+    # nada: solo para reconocer un archivo compartido (#488) y para decirle a Transmission su
+    # carpeta con el nombre que tiene en la Pi (BL-CICLO2).
     host_downloads_dir: str = Field(default="")
     host_amule_incoming_dir: str = Field(default="")
     downloads_path: Path = Field(default=Path("/media/downloads"))
@@ -249,9 +250,9 @@ class Settings(BaseSettings):
     # CVE-2026-14164 corregida. `false` lo apaga y todo es como en el ADR 0015.
     # Con `lector_rar_enabled=false` no se usa ninguno de los dos.
     lector_rar_libarchive_enabled: bool = Field(default=True)
-    # UXA-08b (#1205): prueba controlada de la barra inferior del móvil. «a» (por defecto) es la
-    # de siempre; «b» pone Biblioteca en la barra y Estado en «Más», con un punto de aviso en «Más».
-    nav_movil_variante: Literal["a", "b"] = Field(default="a")
+    # UXA-08b: «b» pone Biblioteca en la barra y Estado en «Más», con un punto de aviso.
+    # «a» conserva la distribución anterior para comparaciones.
+    nav_movil_variante: Literal["a", "b"] = Field(default="b")
     # #123b: rutas LOCALES (dentro del contenedor) para el aviso de disco.
     # Lista separada por comas; no se mira la biblioteca de red. `/config/covers`
     # cuelga del volumen de datos y es local; de cada ruta se usa su primer ancestro existente;
@@ -309,14 +310,17 @@ class Settings(BaseSettings):
     seguimiento_foro_id: int = Field(default=5, ge=1)
     seguimiento_max_temas: int = Field(default=10, ge=0, le=100)
     seguimiento_max_series_prowlarr: int = Field(default=10, ge=0, le=100)
+    # BL-RSS1: feeds de Prowlarr por indexador. La medición del 2026-12-29
+    # (24 soportan RSS, 10 respondieron 429 de golpe) obliga a rotar.
+    seguimiento_max_indexers_rss: int = Field(default=6, ge=0, le=100)
+    seguimiento_rss_ventana_dias: int = Field(default=2, ge=0, le=30)
     seguimiento_max_deseos: int = Field(default=10, ge=0, le=100)
     seguimiento_max_avisos: int = Field(default=5, ge=0, le=50)
     seguimiento_retencion_dias: int = Field(default=90, ge=1, le=3650)
     max_concurrent_downloads: int = 2
-    # D1: cuánto esperar antes de reintentar un item sin resultados o cuya
-    # descarga falló (mismo patrón que enrichment_attempted_at del enricher,
-    # pero mucho más corto: la disponibilidad en un indexer/foro cambia en
-    # horas, no en meses).
+    # D1/BL-CAD1: primer tramo de la cadencia (6 h los dos primeros días; después
+    # diario hasta dos semanas y semanal). El backoff de un fallo de envío sigue
+    # aparte (`BACKOFF_ENVIOS`).
     orchestrator_retry_cooldown_hours: int = 6
     # D8: cuántos items puede MATERIALIZAR la política en un ciclo. La
     # generación es declarativa (todo lo que la política quiere y no existe),
@@ -333,7 +337,7 @@ class Settings(BaseSettings):
     # `last_searched_at` no distingue quién disparó la búsqueda (ciclo o «Buscar ahora») y el
     # reintento manual la pone a None, así que el techo es APROXIMADO. 0 desactiva estas búsquedas
     # automáticas. Es un ajuste propio: `max_concurrent_downloads` no cambia (sigue acotando lo
-    # manual del ciclo y `check_completions`).
+    # manual del ciclo; el cierre de lo que ya llegó no lleva límite, BL-CICLO1).
     politica_busquedas_por_hora: int = Field(default=2, ge=0, le=10)
     # BL-D2/D3: perfil de calidad y escaneo de mejoras. "mejor" solo propone
     # calidad alta; "equilibrado", media o alta; "cualquiera" no propone.

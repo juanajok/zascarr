@@ -20,8 +20,12 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.config import get_settings
+from zascarr.core.identidad_descarga import ObjetivoDeDeseo, dictaminar
 from zascarr.core.matcher import normalize_title
+from zascarr.core.volumen import volumen_explicito
 from zascarr.models import (
+    Collection,
+    CollectionAutoSearch,
     EstadoAlias,
     File,
     Issue,
@@ -32,10 +36,13 @@ from zascarr.models import (
     Wishlist,
     WishlistOrigin,
     WishlistStatus,
+    collection_series,
 )
+from zascarr.services.blog_feed import EntradaFeed
+from zascarr.services.candidatos import serializar_candidatos
 from zascarr.services.legal import is_acknowledged
+from zascarr.services.prowlarr import SearchResult, prowlarr_indexers_seleccionados
 from zascarr.services.series import numero_de_grapa
-from zascarr.utils.naming import normalize_series_name, parse_comic_filename
 
 logger = structlog.get_logger()
 
@@ -63,6 +70,8 @@ class Hallazgo:
     serie_id: UUID
     numero: int
     titulo: str | None
+    #: BL-CAND1: release que lo originó, para ofrecer «Enviar este» sin otra búsqueda.
+    candidate: SearchResult | None = None
 
 
 @dataclass
@@ -79,66 +88,43 @@ def _norm_alias(valor: str) -> str:
     return normalize_title(valor or "")
 
 
-#: Marcadores de recopilatorio que el parser de nombres no siempre marca como
-#: edición («One Piece 01 - Edición 3 en 1»): no identifican UNA grapa.
-_RECOPILATORIO = re.compile(
-    r"\b(?:\d+\s*en\s*1|integral|omnibus|omnigold|deluxe|colecci[oó]n|collection|pack)\b",
-    re.IGNORECASE)
-
-
 def casar_fichero(nombre: str, serie: Series, alias: set[str]) -> int | None:
     """Número de una grapa si el nombre de fichero casa con la serie, o None.
 
-    Regla de identidad (la misma de `_candidato_es_del_numero`): parsear el
-    NOMBRE DE FICHERO, rechazar tomos/ómnibus/anuales/especiales/packs y números
-    no enteros, y exigir igualdad del nombre normalizado con el título o un alias
-    local. Falla cerrado; nunca usa el título del hilo ni el título del release.
+    BL-IDENT1: delega en la misma identidad que el envío automático. La serie
+    aporta su tradición, su `kind` y su volumen; los alias se normalizan. Un
+    anual casa si la serie es anual; un `Tnn` solo es número en el BD; los
+    tomos, recopilatorios, packs, especiales y números no enteros no casan.
+    Falla cerrado; nunca usa el título del hilo ni el título del release.
     """
-    if _RECOPILATORIO.search(nombre or ""):
-        return None
-    parsed = parse_comic_filename(nombre)
-    if parsed.edition_kind is not None:
-        return None
-    if parsed.is_annual or parsed.is_special or parsed.is_pack:
-        return None
-    texto = (parsed.issue_number or "").strip()
-    if not texto.isdigit():
-        return None
-    candidato = normalize_series_name(parsed.series or "")
-    if not candidato:
-        return None
-    titulo = normalize_series_name(serie.title or "")
-    if titulo and candidato == titulo:
-        return int(texto)
-    alias_norm = {normalize_title(a) for a in (alias or set())}
-    return int(texto) if candidato in alias_norm else None
+    kind = getattr(serie, "kind", None) or SeriesKind.REGULAR
+    objetivo = ObjetivoDeDeseo(
+        titulo=serie.title or "",
+        alias=frozenset(normalize_title(a) for a in (alias or set())),
+        numero=None,
+        kind=kind,
+        tradition=getattr(serie, "tradition", None),
+        unica=kind == SeriesKind.ONE_SHOT,
+        volumen=volumen_explicito(getattr(serie, "volume", None), serie.title or ""),
+    )
+    veredicto = dictaminar(nombre, objetivo)
+    return veredicto.numero if veredicto.coincide else None
 
 
 def elegir_serie(parsed, series_seguidas: list[Series],
                  alias_por_serie: dict[UUID, set[str]]) -> tuple[Series, int] | None:
     """Elige una única serie seguida para el nombre/parseo; ambigüedad ⇒ None.
 
-    Acepta tanto el nombre de fichero como el `ParsedComicName` ya parseado, para
-    que los adaptadores no tengan que volver a parsear. Se registra
+    Acepta tanto el nombre de fichero como el `ParsedComicName` ya parseado (se
+    reutiliza su nombre original para pasar por la misma identidad). Se registra
     `seguimiento.ambiguo` sin el nombre completo del release (solo número y series).
     """
+    nombre = parsed if isinstance(parsed, str) else (getattr(parsed, "original_filename", "") or "")
+    if not nombre:
+        return None
     candidatas: list[tuple[Series, int]] = []
     for serie in series_seguidas:
-        if isinstance(parsed, str):
-            numero = casar_fichero(parsed, serie, alias_por_serie.get(serie.id, set()))
-        else:
-            parsed.edition_kind = getattr(parsed, "edition_kind", None)
-            texto = (getattr(parsed, "issue_number", "") or "").strip()
-            if (parsed.edition_kind is not None or getattr(parsed, "is_annual", False)
-                    or getattr(parsed, "is_special", False) or getattr(parsed, "is_pack", False)
-                    or not texto.isdigit()):
-                numero = None
-            else:
-                candidato = normalize_series_name(getattr(parsed, "series", "") or "")
-                titulo = normalize_series_name(serie.title or "")
-                aliases = {normalize_title(a) for a in alias_por_serie.get(serie.id, set())}
-                numero = (int(texto) if candidato and
-                          (candidato == titulo or candidato in aliases) else None)
+        numero = casar_fichero(nombre, serie, alias_por_serie.get(serie.id, set()))
         if numero is not None:
             candidatas.append((serie, numero))
     if not candidatas:
@@ -150,23 +136,34 @@ def elegir_serie(parsed, series_seguidas: list[Series],
     return candidatas[0]
 
 
-def nombres_de_enlaces(ed2k: list[str], magnet: list[str]) -> list[str]:
-    """Nombres de fichero contenidos en enlaces eD2K/magnet (sin guardar enlaces)."""
-    nombres: list[str] = []
+def enlaces_con_nombre(ed2k: list[str], magnet: list[str]) -> list[tuple[str, str]]:
+    """Pares (nombre de fichero, enlace) de los enlaces eD2K/magnet, sin repetir."""
+    pares: list[tuple[str, str]] = []
+    vistos: set[tuple[str, str]] = set()
     for enlace in [*(ed2k or []), *(magnet or [])]:
         enlace = unescape(enlace)
+        nombre = ""
         if enlace.lower().startswith("ed2k://|file|"):
             partes = enlace.split("|")
             if len(partes) > 2 and partes[2]:
-                nombres.append(unquote_plus(partes[2]))
+                nombre = unquote_plus(partes[2])
         elif enlace.lower().startswith("magnet:?"):
             try:
                 dn = parse_qs(urlsplit(enlace).query).get("dn", [])
             except ValueError:
                 dn = []
             if dn and dn[0]:
-                nombres.append(unquote_plus(dn[0]))
-    return list(dict.fromkeys(n for n in nombres if n))
+                nombre = unquote_plus(dn[0])
+        clave = (nombre, enlace)
+        if nombre and clave not in vistos:
+            vistos.add(clave)
+            pares.append(clave)
+    return pares
+
+
+def nombres_de_enlaces(ed2k: list[str], magnet: list[str]) -> list[str]:
+    """Nombres de fichero contenidos en enlaces eD2K/magnet (sin guardar enlaces)."""
+    return list(dict.fromkeys(nombre for nombre, _ in enlaces_con_nombre(ed2k, magnet)))
 
 
 _MESES_ACTIVIDAD = {nombre: i for i, nombre in enumerate(
@@ -180,7 +177,6 @@ _MESES_ACTIVIDAD.update({nombre[:3]: i for nombre, i in list(_MESES_ACTIVIDAD.it
 
 def _fecha_con_mes(limpio: str) -> datetime | None:
     """Fecha IPB en inglés o español («5th August 2026 - 18:24», «Nov 14 2019, 14:38»)."""
-    import re
 
     # Quita ordinales ingleses y normaliza el separador fecha/hora.
     normal = re.sub(r"(\d{1,2})(?:st|nd|rd|th)\b", r"\1", limpio, flags=re.I)
@@ -252,6 +248,12 @@ async def cargar_series_seguidas(db: AsyncSession) -> tuple[list[Series], dict[U
         select(Series)
         .where(Series.follow_new_issues.is_(True))
         .where(Series.kind != SeriesKind.ONE_SHOT)
+        # BL-CAD1: una colección que no busca automáticamente veta también el seguimiento.
+        .where(~Series.id.in_(
+            select(collection_series.c.series_id)
+            .join(Collection, Collection.id == collection_series.c.collection_id)
+            .where(Collection.auto_search == CollectionAutoSearch.EXCLUIR)
+        ))
     )).scalars().all())
     alias: dict[UUID, set[str]] = {}
     if series:
@@ -352,6 +354,8 @@ async def crear_deseos(db: AsyncSession, hallazgos: list[Hallazgo]) -> list[Hall
                 series_id=serie_id, status=WishlistStatus.WANTED,
                 origen=WishlistOrigin.SEGUIMIENTO, priority=PRIORIDAD_DE_SEGUIMIENTO,
                 numero=numero, added_at=datetime.now(UTC),
+                candidates=(serializar_candidatos([hallazgo.candidate])
+                            if hallazgo.candidate is not None else []),
             ))
             creados.append(hallazgo)
     if creados:
@@ -424,8 +428,7 @@ async def _procesar_foro(
             informe.errores.append(f"foro:{type(exc).__name__}")
             logger.warning("seguimiento.foro_tema_fallido", error=type(exc).__name__)
             break
-        nombres = nombres_de_enlaces(resultado.ed2k_links, resultado.magnet_links)
-        for nombre in nombres:
+        for nombre, enlace in enlaces_con_nombre(resultado.ed2k_links, resultado.magnet_links):
             elegido = elegir_serie(nombre, series, alias)
             if elegido is None:
                 continue
@@ -440,7 +443,8 @@ async def _procesar_foro(
                 continue
             hallazgos.append(Hallazgo(
                 fuente="foro", clave=f"tema:{tema.id}:{numero}", serie_id=serie.id,
-                numero=numero, titulo=serie.title))
+                numero=numero, titulo=serie.title,
+                candidate=SearchResult(nombre, "foro", enlace, 0, 0, "comics")))
         await _marcar_visto(db, "foro", clave, tema.ultima_actividad, ahora)
         if len(hallazgos) >= limite_deseos:
             break
@@ -449,66 +453,86 @@ async def _procesar_foro(
 
 async def _procesar_prowlarr(
     db: AsyncSession, prowlarr, series: list[Series], alias: dict[UUID, set[str]],
-    ahora: datetime, informe: InformeSeguimiento, *, max_series: int,
-    limite_deseos: int,
+    ahora: datetime, informe: InformeSeguimiento, *, max_indexers: int,
+    limite_deseos: int, ventana_dias: int,
 ) -> list[Hallazgo]:
-    """Prowlarr: rotación por serie (clave `serie:<uuid>`), una consulta por serie."""
-    if prowlarr is None or max_series <= 0:
+    """Prowlarr RSS: rota indexadores, conserva el release y aplica la ventana.
+
+    Cada indexador tiene su cursor: `visto_en` es la última tentativa (para no
+    repetirlo en la rotación) y `procesado_en` la última lectura correcta (para
+    la ventana). Un 429 o un fallo mueven la tentativa pero no la ventana.
+    """
+    if prowlarr is None or max_indexers <= 0 or limite_deseos <= 0:
         return []
-    rotacion = (await db.execute(
-        select(SeguimientoVisto)
-        .where(SeguimientoVisto.fuente == "prowlarr")
-        .where(SeguimientoVisto.clave.like("serie:%"))
-        .order_by(SeguimientoVisto.visto_en.asc())
-        .limit(max_series * 3)
-    )).scalars().all()
-    ultima: dict[str, SeguimientoVisto] = {r.clave: r for r in rotacion}
-
-    def _turno(s: Series) -> tuple[datetime, str]:
-        fila = ultima.get(f"serie:{s.id}")
-        return (fila.visto_en if fila is not None else datetime.min.replace(tzinfo=UTC),
-                str(s.id))
-
-    ordenadas = sorted(series, key=_turno)[:max_series]
-    hallazgos: list[Hallazgo] = []
-    for serie in ordenadas:
-        since = serie.follow_new_issues_since
-        if since is None:
-            # Sin frontera no se puede distinguir lo nuevo de lo histórico: no se toca.
-            continue
+    settings = get_settings()
+    ids = prowlarr_indexers_seleccionados(settings)
+    if not ids:
         try:
-            from zascarr.services.prowlarr import (
-                COMIC_CATEGORIES,
-                prowlarr_indexers_seleccionados,
-            )
-            seleccionados = prowlarr_indexers_seleccionados(get_settings())
-            opciones = {"categories": COMIC_CATEGORIES}
-            if seleccionados:
-                opciones["indexer_ids"] = seleccionados
-            resultados = await prowlarr.search(serie.title, **opciones)
+            ids = [i.id for i in await prowlarr.list_indexers()
+                   if getattr(i, "supports_rss", False)]
         except Exception as exc:
-            informe.errores.append(f"prowlarr:{type(exc).__name__}")
-            logger.warning("seguimiento.prowlarr_fallido", error=type(exc).__name__)
+            informe.errores.append(f"prowlarr-rss:{type(exc).__name__}")
+            logger.warning("seguimiento.prowlarr_rss_indexers_fallido",
+                           error=type(exc).__name__)
+            return []
+    if not ids:
+        return []
+
+    filas = (await db.execute(
+        select(SeguimientoVisto)
+        .where(SeguimientoVisto.fuente == "prowlarr-rss")
+        .where(SeguimientoVisto.clave.like("indexer:%"))
+        .order_by(SeguimientoVisto.visto_en.asc())
+    )).scalars().all()
+    cursor = {f.clave: f for f in filas}
+    minimo = datetime.min.replace(tzinfo=UTC)
+
+    def _ultima_tentativa(indexer_id: int) -> datetime:
+        fila = cursor.get(f"indexer:{indexer_id}")
+        return fila.visto_en if fila is not None and fila.visto_en is not None else minimo
+
+    ordenados = sorted(ids, key=lambda i: (_ultima_tentativa(i), i))[:max_indexers]
+    hallazgos: list[Hallazgo] = []
+    for indexer_id in ordenados:
+        if len(hallazgos) >= limite_deseos:
+            break
+        clave_cursor = f"indexer:{indexer_id}"
+        fila = cursor.get(clave_cursor)
+        ultima = fila.procesado_en if fila is not None else None
+        desde = ultima - timedelta(days=ventana_dias) if ultima is not None else None
+        try:
+            resultados = await prowlarr.recent(indexer_id, limit=100)
+        except Exception as exc:
+            informe.errores.append(f"prowlarr-rss:{type(exc).__name__}")
+            logger.warning("seguimiento.prowlarr_rss_fallido", indexer=indexer_id,
+                           error=type(exc).__name__)
+            if fila is None:
+                db.add(SeguimientoVisto(
+                    fuente="prowlarr-rss", clave=clave_cursor, visto_en=ahora,
+                    procesado_en=None))
+            else:
+                fila.visto_en = ahora
             continue
-        clave_serie = f"serie:{serie.id}"
-        fila = ultima.get(clave_serie)
-        if fila is None:
-            fila = SeguimientoVisto(fuente="prowlarr", clave=clave_serie,
-                                    visto_en=ahora, procesado_en=ahora)
-            db.add(fila)
-        else:
-            fila.visto_en = ahora
-            fila.procesado_en = ahora
+
+        completo = True
+        # Lo más reciente primero: si el cupo corta, lo nuevo ya ha entrado y
+        # la ventana conserva el resto para la pasada siguiente.
+        def _fecha_de(r):
+            return _fecha_de_actividad(getattr(r, "publish_date", None), ahora)
+
+        resultados = sorted(resultados, key=lambda r: _fecha_de(r) or minimo, reverse=True)
         for resultado in resultados:
-            fecha = _fecha_de_actividad(getattr(resultado, "publish_date", None), ahora)
-            # AC-8: sin fecha o anterior a la frontera no es un número nuevo.
-            if fecha is None or (since is not None and fecha < since):
+            fecha = _fecha_de(resultado)
+            if fecha is None:
+                continue  # sin fecha no se adivina novedad
+            if desde is not None and fecha < desde:
                 continue
             elegido = elegir_serie(resultado.title, series, alias)
             if elegido is None:
                 continue
-            serie_elegida, numero = elegido
-            if serie_elegida.id != serie.id:
+            serie, numero = elegido
+            since = serie.follow_new_issues_since
+            if since is None or fecha < since:
                 continue
             huella = _huella_release(
                 getattr(resultado, "indexer", ""), resultado.title,
@@ -521,22 +545,104 @@ async def _procesar_prowlarr(
             if visto is not None:
                 informe.desde_cache += 1
                 continue
-            db.add(SeguimientoVisto(fuente="prowlarr", clave=clave, huella=fecha.isoformat()
-                                    if fecha else None, visto_en=ahora,
-                                    procesado_en=ahora))
-            hallazgos.append(Hallazgo(fuente="prowlarr", clave=clave,
+            db.add(SeguimientoVisto(fuente="prowlarr", clave=clave, huella=fecha.isoformat(),
+                                    visto_en=ahora, procesado_en=ahora))
+            hallazgos.append(Hallazgo(fuente="prowlarr-rss", clave=clave,
                                       serie_id=serie.id, numero=numero,
-                                      titulo=serie.title))
+                                      titulo=serie.title, candidate=resultado))
             if len(hallazgos) >= limite_deseos:
+                completo = False
                 break
+
+        if fila is None:
+            db.add(SeguimientoVisto(
+                fuente="prowlarr-rss", clave=clave_cursor, visto_en=ahora,
+                procesado_en=ahora if completo else None))
+        else:
+            fila.visto_en = ahora
+            if completo:
+                fila.procesado_en = ahora
+    return hallazgos
+
+
+async def _procesar_blog(
+    db: AsyncSession, blog, url: str, series: list[Series], alias: dict[UUID, set[str]],
+    ahora: datetime, informe: InformeSeguimiento, *, limite_deseos: int,
+    ventana_dias: int,
+) -> list[Hallazgo]:
+    """Blog/RSS del usuario: feed genérico, sin scrapear posts, con ventana."""
+    if blog is None or limite_deseos <= 0:
+        return []
+    from urllib.parse import urlsplit as _urlsplit
+    host = _urlsplit(url).hostname or "blog"
+    clave_cursor = f"feed:{host}"
+    fila = (await db.execute(
+        select(SeguimientoVisto).where(SeguimientoVisto.fuente == "blog",
+                                       SeguimientoVisto.clave == clave_cursor)
+    )).scalar_one_or_none()
+    ultima = fila.procesado_en if fila is not None else None
+    desde = ultima - timedelta(days=ventana_dias) if ultima is not None else None
+    try:
+        entradas = await blog(url, "")
+    except Exception as exc:
+        informe.errores.append(f"blog:{type(exc).__name__}")
+        logger.warning("seguimiento.blog_fallido", error=type(exc).__name__)
+        return []
+    hallazgos: list[Hallazgo] = []
+    completo = True
+
+    def _fecha_de(e: EntradaFeed):
+        return _fecha_de_actividad(e.publicado, ahora)
+
+    for entrada in sorted(entradas, key=lambda e: _fecha_de(e) or datetime.min.replace(tzinfo=UTC),
+                          reverse=True):
+        fecha = _fecha_de(entrada)
+        if fecha is None:
+            continue
+        if desde is not None and fecha < desde:
+            continue
+        elegido = elegir_serie(entrada.titulo, series, alias)
+        if elegido is None:
+            continue
+        serie, numero = elegido
+        since = serie.follow_new_issues_since
+        if since is None or fecha < since:
+            continue
+        huella = _huella_release(f"blog:{host}", entrada.titulo, 0)
+        clave = PLANTILLA_CLAVE_RELEASE.format(huella=huella)
+        visto = (await db.execute(
+            select(SeguimientoVisto).where(SeguimientoVisto.fuente == "blog",
+                                           SeguimientoVisto.clave == clave)
+        )).scalar_one_or_none()
+        if visto is not None:
+            informe.desde_cache += 1
+            continue
+        db.add(SeguimientoVisto(fuente="blog", clave=clave, huella=fecha.isoformat(),
+                                visto_en=ahora, procesado_en=ahora))
+        candidato = SearchResult(
+            title=entrada.titulo, indexer=f"blog:{host}",
+            download_url=entrada.descarga_url or "", size_bytes=0, seeders=0,
+            category="blog", publish_date=entrada.publicado)
+        hallazgos.append(Hallazgo(fuente="blog", clave=clave, serie_id=serie.id,
+                                  numero=numero, titulo=serie.title,
+                                  candidate=candidato))
         if len(hallazgos) >= limite_deseos:
+            completo = False
             break
+    if fila is None:
+        db.add(SeguimientoVisto(
+            fuente="blog", clave=clave_cursor, visto_en=ahora,
+            procesado_en=ahora if completo else None))
+    else:
+        fila.visto_en = ahora
+        if completo:
+            fila.procesado_en = ahora
     return hallazgos
 
 
 async def ejecutar_pasada(
     db: AsyncSession, *, ahora: datetime | None = None, foro=None, prowlarr=None,
-    notifier=None,
+    blog=None, notifier=None,
 ) -> InformeSeguimiento:
     """Una pasada completa: detecta, crea deseos, commit y avisa (una vez)."""
     ahora = ahora or datetime.now(UTC)
@@ -589,13 +695,31 @@ async def ejecutar_pasada(
         try:
             de_prowlarr = await _procesar_prowlarr(
                 db, prowlarr, series, alias, ahora, informe,
-                max_series=getattr(settings, "seguimiento_max_series_prowlarr", 10),
-                limite_deseos=getattr(settings, "seguimiento_max_deseos", 10))
+                max_indexers=getattr(settings, "seguimiento_max_indexers_rss", 6),
+                limite_deseos=getattr(settings, "seguimiento_max_deseos", 10),
+                ventana_dias=getattr(settings, "seguimiento_rss_ventana_dias", 2))
             informe.hallazgos += len(de_prowlarr)
             hallazgos.extend(de_prowlarr)
         except Exception as exc:
             informe.errores.append(f"prowlarr:{type(exc).__name__}")
             logger.warning("seguimiento.prowlarr_fallido", error=type(exc).__name__)
+
+    url_blog = (getattr(settings, "blog_feed_url", "") or "").strip()
+    blog_configurado = bool(getattr(settings, "blog_feed_enabled", False) and url_blog)
+    if blog is None and blog_configurado:
+        from zascarr.services.blog_feed import buscar_en_feed
+        blog = buscar_en_feed
+    if blog is not None:
+        try:
+            de_blog = await _procesar_blog(
+                db, blog, url_blog, series, alias, ahora, informe,
+                limite_deseos=getattr(settings, "seguimiento_max_deseos", 10),
+                ventana_dias=getattr(settings, "seguimiento_rss_ventana_dias", 2))
+            informe.hallazgos += len(de_blog)
+            hallazgos.extend(de_blog)
+        except Exception as exc:
+            informe.errores.append(f"blog:{type(exc).__name__}")
+            logger.warning("seguimiento.blog_fallido", error=type(exc).__name__)
 
     # Un deseo por (serie, número), como mucho el cupo de la pasada.
     unicos: list[Hallazgo] = []

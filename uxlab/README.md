@@ -37,6 +37,12 @@ Si el contenedor `seed` termina con código 1, no significa que falle Playwright
 
 Ejecutar de nuevo después de actualizar la rama y consultar `bootstrap.log`. El traceback indica si ha fallado Alembic, la inserción de fixtures o los permisos. No se recomienda inferir la causa solo a partir de `service "seed" didn't complete successfully: exit 1`.
 
+## El nombre de la aplicación dentro del laboratorio
+
+El navegador entra por `http://uxlab-app:8000`, un alias del servicio `app`. No usar `app` a secas: Chromium solo abre por HTTPS el dominio `.app` (lista HSTS precargada) y una máquina con ese nombre cae en la misma regla. Con Playwright 1.66, `http://app:8000` da `ERR_SSL_PROTOCOL_ERROR` en las 12 pruebas.
+
+El CI no abre el navegador: solo comprueba que el nombre, la imagen y el paquete de Playwright sean coherentes. Al subir Playwright hay que pasar `bash uxlab/run.sh`.
+
 ## Escenarios y oráculos
 
 | ID | Comprobación determinista |

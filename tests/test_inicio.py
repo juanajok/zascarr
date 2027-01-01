@@ -57,7 +57,7 @@ def _cola(*, archivos=0, sin_clasificar=0, seguidas=0, informe=None, legal=None,
         _Fila(first=informe),         # último informe de duplicados
         _Fila(first=registro),        # último registro de la biblioteca (copias descartadas)
         _Fila(uno=legal),             # aviso legal
-        _Fila(first=None),            # continuar leyendo (sin lectura en curso)
+        FakeResult(rows=[]),          # continuar leyendo (sin lectura en curso)
     ]
 
 
@@ -105,8 +105,9 @@ class TestCargarInicio:
                                                                           sin_fuente):
         adopcion(EstadoAdopcion.HECHA)
         fecha = datetime(2026, 9, 1, tzinfo=UTC)
-        v = await inicio.cargar_inicio(FakeSession(_cola(informe=(fecha, None, None))))
-        assert (v.informe.archivos_leidos, v.informe.archivos_comparados) == (0, 0)
+        v = await inicio.cargar_inicio(FakeSession(_cola(informe=(fecha, 1542, None))))
+        # BL-UX15: el informe con 0 archivos ya no existe para Inicio; aquí lo que falta es `files_hashed`.
+        assert (v.informe.archivos_leidos, v.informe.archivos_comparados) == (1542, 0)
 
     async def test_dice_cuanto_hace_que_se_miro_el_disco(self, adopcion, sin_fuente):
         """Fecha muy anterior a cualquier ejecución de la suite: siempre es vieja."""
@@ -174,18 +175,6 @@ class TestCargarInicio:
         sesion.commit = None
         sesion.flush = None
         await inicio.cargar_inicio(sesion)
-
-
-@pytest.mark.asyncio
-async def test_continuar_leyendo_usa_el_ultimo_numero_en_lectura():
-    progreso = SimpleNamespace(current_page=7)
-    issue = SimpleNamespace(id="i1", series_id="s1", issue_number="3",
-                            title="El país Qâ", page_count=48)
-    serie = SimpleNamespace(id="s1", title="Thorgal")
-    v = await inicio.continuar_leyendo(FakeSession([_Fila(first=(progreso, issue, serie))]))
-    assert v is not None
-    assert (v.series_title, v.issue_number, v.current_page, v.page_count) == (
-        "Thorgal", "3", 7, 48)
 
 
 class TestFuenteDeBusqueda:

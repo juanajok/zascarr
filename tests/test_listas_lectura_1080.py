@@ -14,7 +14,10 @@ def test_formularios_apilados_y_44():
     assert ".formulario-listas input, .formulario-listas textarea, .formulario-listas select { width: 100%; min-height: 44px;" in css
     assert ".formulario-listas .btn { min-height: 44px;" in css
     assert ".lista-item-acciones" in css and "min-height: 44px" in css
-    assert "@media (max-width: 480px) { .lista-item-acciones" in css
+    # U51: a 320 px las acciones caben en una fila que salta de línea; apiladas, cada número
+    # ocupaba media pantalla.
+    assert ".lista-item-acciones { display: flex; flex-wrap: wrap;" in css
+    assert "@media (max-width: 480px) { .lista-item-acciones" not in css
 
 
 def test_detalle_de_issue_apunta_al_hijo_y_cierra():

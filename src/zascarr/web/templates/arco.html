@@ -4,6 +4,7 @@
 {% from "_atribucion_fandom.html" import aviso_de_atribucion %}
 <p><a class="back-link" href="/ui/arcos">← Volver a sagas</a></p>
 {% if aviso %}{{ ui.aviso("ok", aviso, foco=(not importada and not pedido)) }}{% endif %}
+{% if aviso_quiero %}{{ ui.aviso(aviso_quiero[0], aviso_quiero[1], foco=true) }}{% endif %}
 {% if importada %}
 {{ ui.aviso("ok", "Guía importada: " ~ importada.enlazados ~ " números enlazados, " ~ importada.omitidos ~ " omitidos." ~ (" Motivos: " ~ importada.motivos ~ "." if importada.motivos else ""), foco=(not pedido)) }}
 {% endif %}
@@ -31,20 +32,67 @@
 {% endif %}
 {{ aviso_de_atribucion(atribucion_fandom, "esta saga") }}
 {% set faltan = arco.filas | rejectattr("disponible") | list | length %}
+{% set d = arco.destino %}
+{% if d %}
+{% set textos = {"empezar": "Empezar la saga", "continuar": "Continuar la saga", "releer": "Leer la saga de nuevo"} %}
+<p class="arco-lectura">
+  <a class="btn primary" href="/ui/leer/{{ d.archivo_id }}?saga={{ arco.id }}&amp;en={{ d.issue_id }}">{{ textos[d.tipo] }}</a>
+  <span class="arco-destino">{{ d.nombre }}{% if d.pagina %}{% if d.en_tomo %}, en un tomo{% endif %}, página {{ d.pagina }}{% endif %}</span>
+</p>
+{% if d.previos == 1 %}
+<p class="caption">Antes va 1 número que no puedes leer aquí.</p>
+{% elif d.previos %}
+<p class="caption">Antes van {{ d.previos }} números que no puedes leer aquí.</p>
+{% endif %}
+{% endif %}
 <div class="arco-acciones">
   {% if faltan %}
   <form method="post" action="/ui/arcos/{{ arco.id }}/pedir">
-    <button class="btn primary" type="submit">Pedir los números que faltan</button>
+    <button class="btn{% if not d %} primary{% endif %}" type="submit">Pedir los números que faltan</button>
   </form>
   {% endif %}
+  {% if d or quiero_leer %}{% set quiero_ruta = "/ui/arcos/%s" % arco.id %}{% include "_quiero_leer_boton.html" %}{% endif %}
   <a class="btn ghost sm" href="/ui/arcos/{{ arco.id }}/editar">Editar la saga</a>
   <a class="btn btn-ignorar sm" href="/ui/arcos/{{ arco.id }}/eliminar">Eliminar la saga</a>
 </div>
 
+<p class="muted">{{ arco.filas | length }} {{ "número" if arco.filas | length == 1 else "números" }} · {{ arco.series }} {{ "serie" if arco.series == 1 else "series" }}</p>
+{% if not arco.filas %}
+{{ ui.estado_vacio("Esta saga no tiene números enlazados", "No hay un orden de lectura que mostrar todavía.") }}
+{% else %}
+<ol class="arco-orden">
+  {% for f in arco.filas %}
+  <li>
+    <span class="arco-posicion">{{ f.orden }}</span>
+    <a href="/ui/series/{{ f.series_id }}/numero/{{ f.issue_id }}">{{ f.nombre_en_fila }}{% if f.titulo and f.numerado %} · {{ f.titulo }}{% endif %}</a>
+    {% if f.fecha %}<span class="muted">{{ f.fecha }}</span>{% endif %}
+    {% if f.en_tomo %}{{ ui.chip("ok", "En un tomo") }}{% elif f.disponible %}{{ ui.chip("ok", "En tu biblioteca") }}{% else %}{{ ui.chip("neutro", "No disponible") }}{% endif %}
+    {% if f.leido %}{{ ui.chip("ok", "Leído") }}{% endif %}
+    {% if f.archivo_id %}
+    <a class="btn sm" href="/ui/leer/{{ f.archivo_id }}?saga={{ arco.id }}&amp;en={{ f.issue_id }}">Leer<span class="sr"> {{ f.nombre_en_fila }}</span></a>
+    {% elif f.disponible %}
+    <span class="muted">Sin archivo para leer</span>
+    {% endif %}
+    <span class="arco-controles">
+      <form method="post" action="/ui/arcos/{{ arco.id }}/numeros/{{ f.issue_id }}/mover" class="inline-desbloquear">
+        <input type="hidden" name="subir" value="true"><button type="submit" class="btn ghost sm" aria-label="Subir {{ f.series }} #{{ f.numero }} una posición">Subir una posición</button>
+      </form>
+      <form method="post" action="/ui/arcos/{{ arco.id }}/numeros/{{ f.issue_id }}/mover" class="inline-desbloquear">
+        <input type="hidden" name="subir" value="false"><button type="submit" class="btn ghost sm" aria-label="Bajar {{ f.series }} #{{ f.numero }} una posición">Bajar una posición</button>
+      </form>
+      <form method="post" action="/ui/arcos/{{ arco.id }}/numeros/{{ f.issue_id }}/quitar" class="inline-desbloquear">
+        <button type="submit" class="btn ghost sm" aria-label="Quitar {{ f.series }} #{{ f.numero }} de la saga">Quitar de la saga</button>
+      </form>
+    </span>
+  </li>
+  {% endfor %}
+</ol>
+{% endif %}
 {#- Añadir un número a mano: la ruta POST ya existía pero no había formulario. Es una acción
-    secundaria (botón neutro, no `.primary`) para no competir con el recorrido de la saga. -#}
-<section class="edicion-manuales" aria-labelledby="arco-anadir-titulo">
-  <h2 id="arco-anadir-titulo" class="titulo-frase">Añadir un número</h2>
+    secundaria (botón neutro, no `.primary`) para no competir con el recorrido de la saga. U57: plegada
+    y detrás del orden de lectura, que es a lo que se viene. -#}
+<details class="lista-editar" id="anadir-numero"{% if errores or anadir_abierto or not arco.filas %} open{% endif %}>
+  <summary class="btn sm">Añadir un número</summary>
   {% if errores.general %}{{ ui.aviso("amber", errores.general) }}{% endif %}
   {% set orden_campos = ["serie", "numero", "orden"] %}
 {{ ui.resumen_errores(errores, orden_campos) }}
@@ -65,37 +113,11 @@
         {% if errores.orden %}<span class="campo-error" id="error-orden">{{ errores.orden }}</span>{% endif %}
       </label>
     </div>
-    <p class="muted" id="arco-anadir-ayuda">Escribe el título tal como aparece en tu biblioteca. La posición es opcional: si la dejas vacía, el número va al final.</p>
+    <p class="muted" id="arco-anadir-ayuda">Si hay dos series con el mismo título, añade el año: «Título (2021)». La posición es opcional: si la dejas vacía, el número va al final.</p>
     <p class="caption">Solo cambia el orden de lectura en ZascArr: no se toca ningún número ni archivo.</p>
     <div class="edicion-acciones">
       <button type="submit" class="btn ghost">Añadir número</button>
     </div>
   </form>
-</section>
-<p class="muted">{{ arco.filas | length }} {{ "número" if arco.filas | length == 1 else "números" }} · {{ arco.series }} {{ "serie" if arco.series == 1 else "series" }}</p>
-{% if not arco.filas %}
-{{ ui.estado_vacio("Esta saga no tiene números enlazados", "No hay un orden de lectura que mostrar todavía.") }}
-{% else %}
-<ol class="arco-orden">
-  {% for f in arco.filas %}
-  <li>
-    <span class="arco-posicion">{{ f.orden }}</span>
-    <a href="/ui/series/{{ f.series_id }}/numero/{{ f.issue_id }}">{{ f.series }} #{{ f.numero }}{% if f.titulo %} · {{ f.titulo }}{% endif %}</a>
-    {% if f.fecha %}<span class="muted">{{ f.fecha }}</span>{% endif %}
-    {% if f.disponible %}{{ ui.chip("ok", "En tu biblioteca") }}{% else %}{{ ui.chip("neutro", "No disponible") }}{% endif %}
-    <span class="arco-controles">
-      <form method="post" action="/ui/arcos/{{ arco.id }}/numeros/{{ f.issue_id }}/mover" class="inline-desbloquear">
-        <input type="hidden" name="subir" value="true"><button type="submit" class="btn ghost sm" aria-label="Subir {{ f.series }} #{{ f.numero }} una posición">Subir una posición</button>
-      </form>
-      <form method="post" action="/ui/arcos/{{ arco.id }}/numeros/{{ f.issue_id }}/mover" class="inline-desbloquear">
-        <input type="hidden" name="subir" value="false"><button type="submit" class="btn ghost sm" aria-label="Bajar {{ f.series }} #{{ f.numero }} una posición">Bajar una posición</button>
-      </form>
-      <form method="post" action="/ui/arcos/{{ arco.id }}/numeros/{{ f.issue_id }}/quitar" class="inline-desbloquear">
-        <button type="submit" class="btn ghost sm" aria-label="Quitar {{ f.series }} #{{ f.numero }} de la saga">Quitar de la saga</button>
-      </form>
-    </span>
-  </li>
-  {% endfor %}
-</ol>
-{% endif %}
+</details>
 {% endblock %}

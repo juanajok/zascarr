@@ -63,6 +63,8 @@ Regla para todos: **una pantalla, una decisión; ZascArr propone y lo demás se 
 | 3. Por revisar guiado | Tarjeta con una acción propuesta y «Otras opciones»; primero lo que tiene sugerencia; cabecera de una línea; en Inicio, el paso actual arriba | B3, B4, B5 | M | Reabre F1 y F3 de la [revisión de «Por revisar»](revision-ux-por-revisar-2026-11-13.md) |
 | 4. Mantenimiento | Duplicados con resumen y nombres cortos; Ajustes básico y avanzado | B6, C3 | M cada uno | U8 y U5 ya están en el backlog |
 
+**Lotes 3 y 4 aprobados por el PO el 2026-12-10.** Cada historia lleva su especificación antes de programar.
+
 ### Decisiones del PO antes del lote 2
 
 Cambian decisiones ya aprobadas; no se tocan sin visto bueno.

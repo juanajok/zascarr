@@ -52,19 +52,26 @@ class TestPantallaIncremental:
 
     def test_con_el_registro_hecho_ofrece_buscar_y_no_promete_que_no_haya_nada(self):
         t = _texto(_render())
-        assert "Tu biblioteca ya está registrada" in t and "Buscar archivos sin registrar" in t
+        assert "Tu biblioteca ya está registrada" in t and "Ver archivos nuevos (solo lectura)" in t
         assert "No hay nada nuevo" not in t                                    # ya no se afirma sin mirar
+
+    def test_la_busqueda_manual_es_un_paso_previo_y_no_el_principal(self):
+        crudo = _render()
+        t = _texto(crudo)
+        assert "Ver archivos nuevos (solo lectura)" in t
+        assert "<details" in crudo and "audit-avanzado" in crudo
+        assert 'class="btn primary"' not in crudo
 
     def test_la_revision_dice_que_solo_mira_nombres_y_que_no_toca_nada(self):
         t = _texto(_render(inc=_inv(["/a", "/b"])))
         assert "no se ha abierto ninguno ni se ha escrito nada" in t and "ninguna fuente de internet" in t
         assert "no se vincula nada solo por el nombre de su carpeta" in t
-        assert "Registrar los 2 archivos sin registrar" in t and 'name="huella"' in _render(inc=_inv(["/a", "/b"]))
+        assert "Registrar los 2 archivos nuevos" in t and 'name="huella"' in _render(inc=_inv(["/a", "/b"]))
         assert "no se añade dos veces" in t                                    # y que una copia idéntica seguirá saliendo
 
     def test_sin_nuevos_no_hay_boton_de_registrar(self):
         h = _render(inc=_inv([]))
-        assert "No hay archivos sin registrar" in _texto(h) and "Registrar los" not in _texto(h)
+        assert "No hay archivos nuevos" in _texto(h) and "Registrar los" not in _texto(h)
 
     def test_carpeta_inaccesible_no_ofrece_registrar_ni_da_nada_por_perdido(self):
         h = _render(inc=_inv([], carpeta_accesible=False, en_disco=0, nuevos=0, ya_registrados=0))
@@ -83,18 +90,18 @@ class TestPantallaIncremental:
         reg = EstadoRegistro(fase=FaseRegistro.TERMINADO, incremental=True, total=10, procesados=10, registrados=4, reenlazados=1, sin_identificar=2,
                              repetidos=2, ambiguos=["X.cbz — su contenido coincide con 2 archivos que ya no están"], omitidos=["Y.cbz — desapareció antes de leerlo"])
         t = _texto(_render(reg=reg))
-        assert "<strong>5</strong> filas nuevas" not in t and "5 filas nuevas" in t        # 4 - 1 + 2
+        assert "5 tebeos nuevos" in t and "5 filas nuevas" not in t        # 4 - 1 + 2
         assert "3 con serie sugerida" in t and "2 sin identificar" in t
         assert "1 eran un archivo que ya conocías" in t and "no son filas nuevas" in t
         assert "2 repetidos" in t and "No se ha borrado ni movido ninguna copia" in t
         assert "1 que ZascArr no ha podido atribuir con seguridad" in t
         assert "1 de la lista que confirmaste no se han tratado" in t and "no son un error, pero tampoco están registrados" in t.lower()
-        assert "Buscar archivos sin registrar otra vez" in t and "Continuar el registro" not in t
+        assert "Ver archivos nuevos (solo lectura)" in t and "Continuar el registro" not in t
 
     def test_con_errores_no_se_dice_revisados_a_secas(self):
         reg = EstadoRegistro(fase=FaseRegistro.TERMINADO, incremental=True, total=3, procesados=3, errores=["X.cbz: no se pudo registrar (RuntimeError)"])
         t = _texto(_render(reg=reg))
-        assert "ha quedado incompleto" in t and "Archivos sin registrar revisados" not in t
+        assert "ha quedado incompleto" in t and "Archivos nuevos revisados" not in t
 
     def test_el_texto_no_usa_palabras_internas(self):
         textos = [_texto(_render(inc=_inv(["/a"]))), _texto(_render(reg=EstadoRegistro(fase=FaseRegistro.TERMINADO, incremental=True)))]
@@ -112,7 +119,7 @@ class TestPantallaRecorridoIncompleto:
         h = _render(inc=inv)
         t = _texto(h)
         assert "No se ha podido leer 2 carpetas o archivos" in t and "puede estar incompleta" in t and "No se da por perdido ningún archivo" in t
-        assert "Registrar los" not in t and "No hay archivos sin registrar" not in t
+        assert "Registrar los" not in t and "No hay archivos nuevos" not in t
 
     def test_con_el_recorrido_completo_si_se_puede_confirmar(self):
         assert _inv(["/a"]).se_puede_confirmar is True and _inv([]).se_puede_confirmar is False
@@ -126,7 +133,7 @@ class TestPantallaRecorridoIncompleto:
 
     def test_otro_registro_en_marcha_lo_dice_y_no_hace_nada(self):
         t = _texto(_render(reg=EstadoRegistro(fase=FaseRegistro.OCUPADO)))
-        assert "El catálogo estaba ocupado" in t and "una importación de descargas" in t and "Lo que ya estuviera guardado se conserva" in t
+        assert "La biblioteca estaba ocupada" in t and "una importación de descargas" in t and "Lo que ya estuviera guardado se conserva" in t
 
 
 class TestRecorrerComics:
@@ -206,7 +213,7 @@ class TestEstadoConRecorridoIlegible:
     def test_la_pantalla_incremental_con_ilegibles_tampoco_dice_revisados_a_secas(self):
         t = _texto(_render(reg=EstadoRegistro(fase=FaseRegistro.TERMINADO, incremental=True, total=5, procesados=5, ilegibles=1)))
         assert "ha quedado incompleto" in t and "No se ha podido leer 1 carpeta o archivo" in t
-        assert "Archivos sin registrar revisados" not in t and "No se pudo registrar 0" not in t
+        assert "Archivos nuevos revisados" not in t and "No se pudo registrar 0" not in t
 
 
 class TestMarcadorInvalidoEnPantalla:
@@ -218,7 +225,7 @@ class TestMarcadorInvalidoEnPantalla:
         t = _texto(_render(estado=EstadoAdopcion.MARCADOR_INVALIDO, adopcion=adopcion))
         assert "No se puede verificar el registro" in t
         assert "ya está registrada" not in t
-        assert "Buscar archivos sin registrar" not in t
+        assert "Ver archivos nuevos (solo lectura)" not in t
         assert "marcador no es válido" in t
 
 
@@ -231,4 +238,4 @@ class TestMarcadorInvalidoEnPantalla:
         assert "No se puede verificar el registro" in t
         assert "aceptación guardada sin marcador" in t
         assert "Registrar mi biblioteca" not in t
-        assert "Buscar archivos sin registrar" not in t
+        assert "Ver archivos nuevos (solo lectura)" not in t

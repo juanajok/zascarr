@@ -45,6 +45,7 @@ from zascarr.models import (
     Series,
     VinculacionOperacion,
 )
+from zascarr.services.cerrojo_de_numero import tomar_cerrojo_de_numero
 from zascarr.services.tokens_revision import (
     TTL_SEGUNDOS,
     ArchivoFirmado,
@@ -59,7 +60,8 @@ VERSION_RESULTADO = 1
 RETENCION_HORAS = 24
 LOTE_DE_PURGA = 100
 _ESPACIO_OPERACION = "vinc_op:"
-_ESPACIO_NUMERO = "vinc_num:"
+#: Cuánto se intenta el cerrojo de cada número antes de pedir que se repita la confirmación.
+ESPERA_POR_EL_NUMERO_S = 10.0
 
 #: Impedimentos PREVISTOS: el archivo se omite con este código y el resto se confirma junto.
 MOTIVOS = ("archivo_inexistente", "descartado", "ya_vinculado_a_otro", "en_curso", "origen_no_encontrado",
@@ -307,9 +309,11 @@ class VinculacionDeArchivos:
         #    consulta el `Issue` (sin filtrar por volumen), se bloquea la fila y se vuelve a contar su ocupación.
         por_clave = {clave_de_numero(a.numero): a for a in pendientes}
         claves = sorted(por_clave)
+        #    BL-INT9 (R9): sin quedarse esperando dentro de Postgres; el importador puede tenerlo todo un ciclo.
+        hasta = time.monotonic() + ESPERA_POR_EL_NUMERO_S
         for k in claves:
-            await db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k || :s || ':' || :n, 0))"),
-                             {"k": _ESPACIO_NUMERO, "s": str(serie_id), "n": k})
+            if not await tomar_cerrojo_de_numero(db, serie_id, k, hasta=hasta):
+                raise ConflictoDeBloqueoError("Otra operación coincidió; repite la confirmación.")
         for k in claves:
             await self._decidir(por_clave[k], k, filas, serie_id, operacion, resultados)
 
@@ -455,8 +459,10 @@ class VinculacionDeArchivos:
     async def _purgar(self) -> None:
         """Borra, de forma ACOTADA, informes con las dos condiciones (creados hace más de 24 h Y con el token ya
         caducado). Solo toca `vinculacion_operaciones`: nunca series, números ni archivos."""
+        # `= ANY(ARRAY(…))` y no `IN`: con `IN`, Postgres puede repetir la subconsulta
+        # y saltarse el LIMIT (BL-PURGA1).
         await self._db.execute(text(
-            "DELETE FROM vinculacion_operaciones WHERE operacion_id IN ("
+            "DELETE FROM vinculacion_operaciones WHERE operacion_id = ANY(ARRAY("
             " SELECT operacion_id FROM vinculacion_operaciones"
             " WHERE creada < now() - make_interval(hours => :h) AND token_hasta < now()"
-            " ORDER BY creada LIMIT :n FOR UPDATE SKIP LOCKED)"), {"h": RETENCION_HORAS, "n": LOTE_DE_PURGA})
+            " ORDER BY creada LIMIT :n FOR UPDATE SKIP LOCKED))"), {"h": RETENCION_HORAS, "n": LOTE_DE_PURGA})

@@ -9,6 +9,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import unicodedata
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -22,7 +23,7 @@ CLAVES_DATOS = {"pendiente", "tarea", "fichas", "catalogo", "consultas_hechas", 
 CLAVES_PENDIENTE = {"nombre", "titulo", "numero", "anio", "volumen"}
 CLAVES_FICHA = {"ref", "fuente", "titulo", "anio_inicio", "anio_fin", "editorial", "volumen",
                 "numeros_declarados", "pais", "idioma", "tipo"}
-CLAVES_CATALOGO = {"ref", "titulo", "editorial", "anio", "volumen", "numeros"}
+CLAVES_CATALOGO = {"ref", "titulo", "editorial", "anio_inicio", "volumen", "numeros"}
 CLAVES_CONSULTA = {"texto", "fuente", "estado", "resultados"}
 CLAVES_PRESUPUESTO = {"consultas_restantes"}
 FUENTES = {"comic_vine", "anilist", "tebeosfera", "gcd"}
@@ -232,21 +233,21 @@ def test_consultas_derivadas_de_la_carpeta_no_salen_al_proveedor(me):
 # ── I24 ────────────────────────────────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize(("nombre", "prohibido"), [
-    ("/media/WDElements/Tebeos/Spirou/Spirou 01.cbz", "/"),
+    ("/media/disco/Tebeos/Spirou/Spirou 01.cbz", "/"),
     ("C:\\Comics\\Spirou\\Spirou 01.cbz", "\\"),
     ("Spi\x00rou\x1f 01\n\r.cbz", "\x00"),
     ("Spirou \u202eevil\u202c 01.cbz", "\u202e"),
     ("Spirou 192.168.1.10 01.cbz", "192.168"),
     ("Spirou [fe80::1] 01.cbz", "fe80"),
     ("Spirou www.tracker.example 01.cbz", "tracker.example"),
-    ("Spirou wdelements 01.cbz", "wdelements"),
+    ("Spirou disco 01.cbz", "disco"),
     ("Spirou 192.168.1.10.cbz", "192.168"),                 # H1: IPv4 seguida de la extensión
     ("Spirou 01 192.168.1.10.", "192.168"),                  # H1: IPv4 a final de frase
-    ("Spirou_WDElements_01.cbz", "wdelements"),              # H2: «_» separa palabras
-    ("Spirou WDE\x00lements 01.cbz", "wdelements"),         # H5: el control se quita sin espacio
+    ("Spirou_disco_01.cbz", "disco"),              # H2: «_» separa palabras
+    ("Spirou WDE\x00lements 01.cbz", "disco"),         # H5: el control se quita sin espacio
 ])
 def test_saneado_nombre_f1_f4(sa, nombre, prohibido):
-    resultado = sa.nombre_final(nombre, frozenset({"WDElements"}))
+    resultado = sa.nombre_final(nombre, frozenset({"disco"}))
     assert resultado is not None and "Spirou" in resultado
     assert prohibido.casefold() not in resultado.casefold()
     assert not any(unicodedata.category(c) in {"Cc", "Cf"} for c in resultado)
@@ -271,14 +272,14 @@ def test_saneado_tabulador_y_ancho_completo(sa):
     # H5: el tabulador separa palabras, como un salto de línea.
     assert sa.sanear_campo("Spirou\tSuperman", 200, frozenset()) == "Spirou Superman"
     # Observación (a): un valor de la instalación en ancho completo omite el campo; el texto no se toca.
-    assert sa.sanear_campo("Spirou ＷＤＥｌｅｍｅｎｔｓ", 200, frozenset({"WDElements"})) is None
-    assert sa.sanear_campo("Ｓｐｉｒｏｕ", 200, frozenset({"WDElements"})) == "Ｓｐｉｒｏｕ"
-    assert sa.contiene_valor_de_la_instalacion("ＷＤＥｌｅｍｅｎｔｓ", frozenset({"WDElements"}))
-    assert sa.contiene_valor_de_la_instalacion("buscar_WDElements", frozenset({"WDElements"}))
+    assert sa.sanear_campo("Spirou ＤＩＳＣＯ", 200, frozenset({"disco"})) is None
+    assert sa.sanear_campo("Ｓｐｉｒｏｕ", 200, frozenset({"disco"})) == "Ｓｐｉｒｏｕ"
+    assert sa.contiene_valor_de_la_instalacion("ＤＩＳＣＯ", frozenset({"disco"}))
+    assert sa.contiene_valor_de_la_instalacion("buscar_disco", frozenset({"disco"}))
 
 
 def test_tarea_no_valida_no_construye_nada(me):
-    entrada = dataclasses.replace(_entrada(me), tarea="CUALQUIER COSA /media/WDElements")
+    entrada = dataclasses.replace(_entrada(me), tarea="CUALQUIER COSA /media/disco")
     with pytest.raises(me.TareaNoValidaError):
         _construir(me, entrada)
 
@@ -293,19 +294,19 @@ def test_parece_ruta(sa):
 def test_valores_de_la_instalacion(sa, monkeypatch):
     monkeypatch.setattr(sa.socket, "gethostname", lambda: "pi-del-salon")
     ajustes = SimpleNamespace(
-        library_path="/media/WDElements/Tebeos", library_roots="/srv/OtraRaiz;/media/WDElements/Tebeos",
+        library_path="/media/disco/Tebeos", library_roots="/srv/OtraRaiz;/media/disco/Tebeos",
         downloads_path="/media/downloads", transmission_url="http://nas-casa.lan:9091",
         transmission_username="usuario_trans", forum_url="https://foro.privado.example/x",
         forum_username="yo_en_el_foro", auth_username="admin_zas", comicvine_api_key="CLAVESECRETA123",
         forum_password="", prowlarr_url="", amule_url="", base_url="", webhook_url="", blog_feed_url="",
     )
     valores = sa.valores_de_la_instalacion(ajustes)
-    for esperado in ("/media/WDElements/Tebeos", "WDElements", "OtraRaiz", "pi-del-salon", "nas-casa.lan",
+    for esperado in ("/media/disco/Tebeos", "disco", "OtraRaiz", "pi-del-salon", "nas-casa.lan",
                      "foro.privado.example", "usuario_trans", "yo_en_el_foro", "admin_zas", "CLAVESECRETA123"):
         assert esperado in valores, esperado
     for generico in ("media", "srv", "downloads", "", "Tebeos"):
         assert generico not in valores, generico
-    assert sa.contiene_valor_de_la_instalacion("buscar wdelements ya", valores)
+    assert sa.contiene_valor_de_la_instalacion("buscar disco ya", valores)
     assert not sa.contiene_valor_de_la_instalacion("Spirou", valores)
     # Por palabra completa: un valor corto no se come un título.
     assert sa.sanear_campo("Spirou", 200, frozenset({"pir"})) == "Spirou"
@@ -393,9 +394,51 @@ def test_codigo_del_saneado_sin_caracteres_invisibles_literales():
     from pathlib import Path
 
     raiz = Path(__file__).resolve().parents[1] / "src" / "zascarr" / "services"
-    for nombre in ("ia_saneado.py", "ia_mensaje.py"):
+    for nombre in ("ia_saneado.py", "ia_mensaje.py", "investigar_pendiente.py", "ia_proveedor.py",
+                   "ia_coste.py"):
         texto = (raiz / nombre).read_text(encoding="utf-8")
         invisibles = sorted({f"U+{ord(c):04X}" for c in texto
                              if unicodedata.category(c) in {"Cf", "Zl", "Zp"}
                              or (unicodedata.category(c) == "Cc" and c not in "\n")})
         assert not invisibles, (nombre, invisibles)
+
+
+# --- BL-IA05 C1: las instrucciones ----------------------------------------------------------------
+
+
+def test_p1_ia06_las_instrucciones_son_las_de_la_especificacion():
+    from zascarr.services import ia_mensaje as m
+
+    spec = (Path(__file__).resolve().parents[1] / "docs/design/especificacion-BL-IA06.md").read_text("utf-8")
+    texto = spec.split("### 3.1 C1")[1].split("```text\n")[1].split("```")[0]
+    assert m.VERSION_PROMPT == "4"
+    assert texto.rstrip("\n") == m.PROMPT_SISTEMA
+
+
+def test_p13_las_series_del_catalogo_dicen_anio_inicio(me):
+    entrada = _entrada(me, catalogo=[_serie(me)])
+    _, datos = _datos(_construir(me, entrada))
+    assert datos["catalogo"][0]["anio_inicio"] == 1990
+    assert "anio" not in datos["catalogo"][0]
+
+
+def test_p14_el_cuerpo_pide_8000_tokens_de_salida(me):
+    cuerpo, _ = _datos(_construir(me, _entrada(me)))
+    assert me.MAX_TOKENS_SALIDA == 8000 and cuerpo["max_tokens"] == 8000
+
+
+def test_p7_el_cuerpo_no_lleva_diagnostico_y_la_estimacion_sale_de_sus_bytes(me):
+    from decimal import Decimal
+
+    from zascarr.services import ia_coste
+
+    mensaje = _construir(me, _entrada(me))
+    cuerpo, _ = _datos(mensaje)
+    texto = mensaje.cuerpo.decode("utf-8")
+    for campo in ("finish_reason", "motivo_fin", "reasoning", "razonamiento", "caracteres_contenido"):
+        assert campo not in set(cuerpo) and f'"{campo}"' not in texto
+    s = SimpleNamespace(ia_modo_coste="por_uso", ia_tarifa_entrada_eur_mtok="0.27",
+                        ia_tarifa_salida_eur_mtok="1.1", ia_peticiones_mes=0)
+    e = ia_coste.estimar(mensaje.cuerpo, settings=s)
+    bruto = (len(mensaje.cuerpo) * Decimal("0.27") + me.MAX_TOKENS_SALIDA * Decimal("1.1")) / 10**6
+    assert e.eur >= bruto and e.eur - bruto < Decimal("0.0001")

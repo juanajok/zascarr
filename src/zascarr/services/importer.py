@@ -9,8 +9,12 @@ Pipeline por archivo:
   1. SHA256 (deduplicación)
   2. Triage (capa 0): ComicInfo.xml + width_px + source_tag
   3. Matcher (capas 1-2): naming.py → pg_trgm
-  4. Mover a /library/{tradición}/{Serie (Año)}/{Serie #NNN.ext}
-  5. Registrar en tabla files
+  4. Preparar en /library/{tradición}/{Serie (Año)}/, con un nombre oculto
+  5. Registrar en tabla files, y guardar (un `commit` por archivo)
+  6. Hacerlo visible como {Serie #NNN.ext} y, al final, borrar el original
+
+El orden de 4 a 6 es a propósito (ADR 0034): si se corta, el siguiente ciclo completa la misma
+ficha.
 
 Cada ciclo produce un ImportReport (B1/B3 del backlog): quién se importó,
 quién se descartó por duplicado y de qué, quién quedó sin clasificar y por
@@ -25,6 +29,8 @@ import json
 import os
 import re
 import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -33,9 +39,11 @@ from uuid import UUID
 import structlog
 from sqlalchemy import cast, func, literal, or_, select, text, update
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.config import get_settings
+from zascarr.core.anio_de_carpeta import anio_del_archivo
 from zascarr.core.cohort import (
     PistaDeCohorte,
     detectar_ordenes_de_lectura,
@@ -54,8 +62,9 @@ from zascarr.models import (
     ResultadoComprobacion,
     Series,
 )
-from zascarr.services import tareas
+from zascarr.services import numero_pedido, tareas
 from zascarr.services.comicinfo import aplicar_a_issue
+from zascarr.services.compartidos import carpeta_transmission_local
 from zascarr.services.etiquetas_comicinfo import aplicar_comicinfo
 from zascarr.services.raices import (
     FotoDeRaices,
@@ -65,7 +74,16 @@ from zascarr.services.raices import (
 )
 from zascarr.services.upgrades import reconciliar_mejora_importada
 from zascarr.utils.espacio import EspacioInsuficienteError, comprobar_espacio
-from zascarr.utils.fs import listar_comics, safe_move_en_raiz_async, sanitize_segment
+from zascarr.utils.fs import (
+    ArchivoPreparado,
+    borrar_original,
+    colocar_en_raiz,
+    descartar_preparado,
+    listar_comics,
+    preparar_en_raiz,
+    ruta_oculta,
+    sanitize_segment,
+)
 from zascarr.utils.naming import ParsedComicName, parse_comic_filename
 from zascarr.utils.nombres_biblioteca import construir_nombre, es_pack
 
@@ -96,6 +114,16 @@ TRADITION_MAP = {
     "british":        "Comics",
     "other":          "_Unsorted",
 }
+
+
+# BL-REC1 §5: lo que se lee en «Comprobar el disco» cuando un archivo no llega a su sitio.
+NO_GUARDADO = "no se ha podido guardar. Sigue en descargas y se volverá a intentar."
+NO_COLOCADO = ("no se ha podido colocar en la biblioteca. "
+               "Sigue en descargas y se volverá a intentar.")
+NO_BORRADO = ("ya está en la biblioteca, pero no se ha podido borrar de descargas. "
+              "Puedes borrarlo tú.")
+#: Veces que se busca otro nombre si alguien ocupa el elegido justo antes de colocar.
+INTENTOS_DE_COLOCAR = 10
 
 
 # #231: errores de `stat` que significan «esa ruta no está». Cualquier otro (permiso, E/S, red) NO
@@ -160,6 +188,19 @@ class ComprobacionBiblioteca:
         """Si el ciclo NO miró (o no se fió de) las rutas: no se marcó ninguna baja ni alta."""
         return self.resultado is not ResultadoComprobacion.COMPROBADA
 
+    def anotar(self, root_id: UUID | None, *, archivos: int = 0, ausentes: int = 0) -> None:
+        """Pone los recuentos al día con lo que el ciclo importa después de comprobar."""
+        if self.archivos_registrados is not None:
+            self.archivos_registrados += archivos
+        if self.ausentes is not None:
+            self.ausentes = max(0, self.ausentes + ausentes)
+        for raiz in self.raices:
+            if raiz["id"] == (str(root_id) if root_id is not None else None):
+                raiz["archivos"] += archivos
+                if raiz["ausentes"] is not None:
+                    raiz["ausentes"] = max(0, raiz["ausentes"] + ausentes)
+                return
+
     def como_dict(self) -> dict:
         return {
             "ambito": self.ambito,
@@ -198,6 +239,20 @@ class ImportReport:
     # #232: id del ImportRun persistido y origen de la ejecución (manual/automatico).
     run_id: UUID | None = None
     disparador: str = "automatico"
+    #: Archivos que siguen en descargas porque algo falló (`errors` lleva además otros avisos).
+    no_importados: int = 0
+
+    def fallo(self, archivo: str, causa: str) -> None:
+        self.errors.append(f"{archivo}: {causa}")
+        self.no_importados += 1
+
+    @property
+    def resumen(self) -> str:
+        if not self.no_importados:
+            return "Descargas revisadas"
+        if self.no_importados == 1:
+            return "Descargas revisadas. 1 archivo no se ha podido importar."
+        return f"Descargas revisadas. {self.no_importados} archivos no se han podido importar."
 
     @property
     def imported_count(self) -> int:
@@ -234,6 +289,7 @@ class _Outcome:
     error_lectura: str | None = None
     result: MatchResult | None = None  # None si es un duplicado o una recuperación
     duplicate_of: str | None = None
+    ruta_duplicado: str | None = None
     # Integridad (benchmark-integridad-hash-dedupe): cuando TODAS las
     # coincidencias por hash están `is_missing`, el fichero que vuelve a llegar
     # es el mismo contenido que una fila desaparecida — se reenlaza esa fila en
@@ -254,6 +310,8 @@ class _Outcome:
     # para que ReviewService.assign_to_series sepa qué Issue.format poner
     # al confirmar la asignación, en vez de SINGLE_ISSUE por defecto.
     edition_kind: str | None = None
+    #: El nombre tal como lo ha leído el matcher (BL-INT9).
+    parsed: ParsedComicName | None = None
 
 
 def _dispositivo(ruta: str | Path) -> int:
@@ -345,10 +403,10 @@ async def _coincidencias_de_hash(db: AsyncSession, sha256: str) -> list[File]:
 
 
 async def _reenlazar_fila(fila: File, tr: TriageResult, dest: Path, *,
-                          root_id: UUID | None = None) -> None:
-    """Actualiza la fila `is_missing` para que describa el fichero que YA está
-    en `dest` (quien llama decide si lo movió —Importer— o ya estaba ahí
-    —LibraryAdopter—).
+                          root_id: UUID | None = None,
+                          st: os.stat_result | None = None) -> None:
+    """Actualiza la fila `is_missing` para que describa el fichero de `dest`: el que YA está ahí
+    (LibraryAdopter) o el que se va a colocar después, con su `st` (Importer, ADR 0034).
 
     Conserva el enlace a Issue/Series y `original_sha256`; reinicia `imported_at`
     (D8 cierra por `File.imported_at >= Wishlist.added_at`, y reactivar un
@@ -364,7 +422,7 @@ async def _reenlazar_fila(fila: File, tr: TriageResult, dest: Path, *,
         fila.root_id = root_id
     fila.file_name = dest.name
     fila.file_format = FileFormat(dest.suffix.lstrip(".").lower())
-    stat_dest = dest.stat()
+    stat_dest = st or dest.stat()
     fila.file_size_bytes = stat_dest.st_size
     # BL-R9: el stat guardado describe los bytes del hash guardado.
     fila.file_mtime_ns = stat_dest.st_mtime_ns
@@ -458,6 +516,11 @@ async def decidir_por_nombre(matcher: SeriesMatcher, tr, parsed: ParsedComicName
     if parsed.volume is not None:
         kwargs["volumen_del_nombre"] = parsed.volume
         kwargs["volumen_es_el_numero"] = parsed.volumen_es_el_numero
+    # BL-MATCH3: el año de una carpeta que es solo un año.
+    anio = anio_del_archivo(tr.path.parent.name, tr.path.name, parsed,
+                            getattr(tr.comic_info, "year", None))
+    if anio is not None:
+        kwargs["anio_de_carpeta"] = anio
     return await matcher.decide(
         tr, extractor=extractor, formato_esperado=formato_esperado,
         annual=parsed.is_annual, **kwargs,
@@ -500,7 +563,8 @@ async def _triage_and_match(
                 if fila.is_missing:
                     continue
                 if await asyncio.to_thread(_fichero_de_la_fila_existe, fila.file_path, tr.path):
-                    return _Outcome(tr=tr, result=None, duplicate_of=fila.file_name)
+                    return _Outcome(tr=tr, result=None, duplicate_of=fila.file_name,
+                                    ruta_duplicado=fila.file_path)
                 logger.info("importer.referencia_obsoleta", fila=str(fila.id))  # sin ruta (§5.4)
             # Ninguna coincidencia tiene su fichero (desaparecidas o con la ruta obsoleta):
             # recuperar la más antigua en vez de descartar o crear una fila nueva.
@@ -511,7 +575,7 @@ async def _triage_and_match(
     parsed, aplicada = parsear_nombre(tr.path, pista)
     edition_kind = parsed.edition_kind
     result = await decidir_por_nombre(matcher, tr, parsed)
-    outcome = _Outcome(tr=tr, result=result, edition_kind=edition_kind)
+    outcome = _Outcome(tr=tr, result=result, edition_kind=edition_kind, parsed=parsed)
     if aplicada:
         outcome.cohorte_explicacion = pista.explicacion
     return outcome
@@ -554,21 +618,31 @@ class Importer:
         s = get_settings()
         self._library = s.library_path
         self._scan_dirs = [
-            Path(s.transmission_download_dir),
+            Path(carpeta_transmission_local(s)),
             Path(s.amule_incoming_dir),
             s.downloads_path,
         ]
 
     async def scan_and_import(self, *, disparador: str = "automatico") -> ImportReport:
+        """Un ciclo completo. Guarda por su cuenta, archivo a archivo: quien lo llama no puede
+        contar con deshacerlo, y sus propios objetos de la sesión pueden quedar caducados."""
+        tarea = None
         try:
             # Foto nueva por ciclo: un cambio de mapeo a mitad no cambia el destino de este ciclo.
             self._foto_raices = getattr(self, "_foto_inyectada", None)
             report = ImportReport(started_at=datetime.now(UTC), disparador=disparador)
+            tarea = tareas.iniciar("importar", enlace="/ui/no-disponibles#comprobar-disco",
+                                   origen=f"importar:{disparador}")
+
+            # B7: revisión de la biblioteca YA importada. Va antes que las descargas para poder
+            # completar en este mismo ciclo lo que quedó a medias en otro disco (BL-REC1, R7).
+            comprobacion = await self._comprobar_y_guardar()
+            report.comprobacion = comprobacion
+            report.disappeared = comprobacion.desaparecidos
+            report.reappeared = comprobacion.reaparecidos
 
             # Dedupe por (st_dev, st_ino), no por ruta: ver `listar_comics`. El
             # recorrido va en un hilo — bloquea en E/S (CLAUDE.md §4).
-            tarea = tareas.iniciar("importar", enlace="/ui/no-disponibles#comprobar-disco",
-                                   origen=f"importar:{disparador}")
             files = await asyncio.to_thread(listar_comics, self._scan_dirs, COMIC_EXTS)
             report.files_scanned = len(files)
             if tarea is not None:
@@ -585,13 +659,14 @@ class Importer:
                     tareas.actualizar(tarea.id, hechos=indice)
                 try:
                     await self._import_file(path, report, pistas.get(path.name))
+                    await self._db.commit()
                 except CerrojoDeContenidoOcupado:
                     # Otra operación (p. ej. un registro de la biblioteca) lleva mucho
                     # con el cerrojo: el archivo se queda donde está y se reintenta.
                     logger.warning("importer.cerrojo_de_contenido_ocupado")
-                    report.errors.append(
-                        f"{path.name}: otra operación estaba registrando contenido; "
-                        "se reintentará en el próximo ciclo")
+                    await self._deshacer()
+                    report.fallo(path.name, "otra operación estaba registrando contenido; "
+                                            "se reintentará en el próximo ciclo")
                     # Los demás esperarían lo mismo (60 s cada uno): se corta el
                     # recorrido. Siguen en descargas y el próximo ciclo los retoma.
                     report.errors.append(
@@ -606,27 +681,14 @@ class Importer:
                         "importer.file_failed", inodo=inodo,
                         formato=path.suffix.lstrip(".") or "sin_extension",
                         error_tipo=type(exc).__name__)
-                    report.errors.append(f"{path.name}: {_mensaje_sin_rutas(exc, path)}")
-
-            # B7: revisión de la biblioteca YA importada, no de lo nuevo que
-            # acaba de llegar — un paso independiente del bucle de arriba.
-            try:
-                comprobacion = await self._comprobar_biblioteca()
-            except Exception as exc:
-                # Un fallo no marca ninguna baja, pero tampoco puede pasar por «no pasó nada»: queda
-                # escrito en el informe (#231, criterio 11), sin afirmar causa.
-                logger.error("importer.deteccion_desaparecidos_fallida",
-                             error=type(exc).__name__)
-                comprobacion = ComprobacionBiblioteca(
-                    resultado=ResultadoComprobacion.FALLO_DETECCION, fecha=datetime.now(UTC))
-            report.comprobacion = comprobacion
-            report.disappeared = comprobacion.desaparecidos
-            report.reappeared = comprobacion.reaparecidos
+                    await self._deshacer()
+                    report.fallo(path.name, NO_GUARDADO)
 
             report.finished_at = datetime.now(UTC)
             if tarea is not None:
-                tareas.terminar(tarea.id, resumen="Descargas revisadas")
+                tareas.terminar(tarea.id, resumen=report.resumen)
             await self._persist_run(report)
+            await self._db.commit()
             return report
 
         except BaseException as exc:
@@ -636,6 +698,26 @@ class Importer:
         finally:
             if tarea is not None and tarea.estado.value == "en_curso":
                 tareas.terminar(tarea.id, resumen="Descargas revisadas")
+
+    async def _deshacer(self) -> None:
+        """Deja la sesión lista para el siguiente archivo, aunque la conexión se haya cortado."""
+        try:
+            await self._db.rollback()
+        except Exception as exc:  # noqa: BLE001 — el siguiente archivo abre otra conexión
+            logger.warning("importer.deshacer_fallido", error=type(exc).__name__)
+
+    async def _comprobar_y_guardar(self) -> ComprobacionBiblioteca:
+        try:
+            comprobacion = await self._comprobar_biblioteca()
+            await self._db.commit()
+            return comprobacion
+        except Exception as exc:
+            # Un fallo no marca ninguna baja, pero tampoco puede pasar por «no pasó nada»: queda
+            # escrito en el informe (#231, criterio 11), sin afirmar causa.
+            logger.error("importer.deteccion_desaparecidos_fallida", error=type(exc).__name__)
+            await self._deshacer()
+            return ComprobacionBiblioteca(
+                resultado=ResultadoComprobacion.FALLO_DETECCION, fecha=datetime.now(UTC))
 
     async def rellenar_formato_contenido(
         self, limite: int = LOTE_FORMATO_CONTENIDO
@@ -876,7 +958,7 @@ class Importer:
         outcome = await _triage_and_match(self._db, path, pista)
         if outcome.error_lectura:
             # Se pudo `stat` pero no leer: no se mueve, no se crea fila y se informa con la causa.
-            report.errors.append(f"{path.name}: no se pudo leer ({outcome.error_lectura})")
+            report.fallo(path.name, f"no se pudo leer ({outcome.error_lectura})")
             return
         if outcome.recuperar is not None:
             await self._reenlazar(outcome.recuperar, path, outcome.tr, report)
@@ -885,6 +967,11 @@ class Importer:
             report.duplicates.append(
                 f"{path.name} — duplicado de {outcome.duplicate_of}, descartado"
             )
+            if outcome.ruta_duplicado and outcome.tr.sha256:
+                # Si un ciclo murió justo tras colocarlo, le queda también el nombre oculto.
+                oculto = ruta_oculta(Path(outcome.ruta_duplicado).parent, outcome.tr.sha256)
+                with suppress(OSError):
+                    await asyncio.to_thread(oculto.unlink, missing_ok=True)
             logger.debug(
                 "importer.duplicate",
                 inodo=path.stat(follow_symlinks=False).st_ino,
@@ -892,8 +979,18 @@ class Importer:
             )
             return
         tr, result = outcome.tr, outcome.result
-        is_unsorted = result.status == MatchStatus.UNSORTED or not result.series_id
         ajustes = get_settings()
+        numero = numero_pedido.numero_leido(tr, outcome.parsed)
+        if await numero_pedido.lo_pide_otra_edicion(self._db, path, result, numero, ajustes):
+            # BL-INT9 (R21): el deseo solo frena; la edición la elige una persona.
+            titulo = result.empatadas_por_numero[0].title
+            result = outcome.result = MatchResult(
+                MatchStatus.UNSORTED, candidates=list(result.empatadas_por_numero),
+                notes=[*result.notes, "otra de las series empatadas tiene pedido ese número"],
+                motivo_revision=(f"Pediste el número {numero} de otra edición de «{titulo}». "
+                                 "Comprueba la serie antes de organizar."))
+        pedido = await numero_pedido.acreditar(self._db, path, result, tr, numero, ajustes)
+        is_unsorted = result.status == MatchStatus.UNSORTED or not result.series_id
 
         # Resolver la raíz ANTES de construir la ruta o mover: si no está
         # disponible, el archivo se queda en la cola y no se inventa otra.
@@ -914,7 +1011,7 @@ class Importer:
             # Sin la opción B23 se conserva el nombre original: es el contrato
             # histórico de los archivos que no tienen número enlazado.
             numero_destino = None
-        # El número se crea DESPUÉS de mover: si falla la raíz o el espacio,
+        # El número se crea con el archivo ya preparado: si falla la raíz o el espacio,
         # no puede quedar un Issue huérfano. Si ya hay catálogo, el archivo no
         # inventa el número: va a Pendientes como discrepancia. Un especial,
         # un pack o un nombre poco fiable tampoco identifican UNA grapa.
@@ -925,7 +1022,9 @@ class Importer:
             and not parsed_para_destino.is_pack
             and (tr.strong_candidate or parsed_para_destino.confidence >= 0.7)
         )
-        if (not is_unsorted and result.issue_id is None and crear_numero
+        if pedido is not None:
+            numero_destino = str(pedido.numero)
+        elif (not is_unsorted and result.issue_id is None and crear_numero
                 and (not puede_crear_numero
                      or await self._serie_tiene_numeros(result.series_id))):
             is_unsorted = True
@@ -943,8 +1042,7 @@ class Importer:
             foto, raiz = await self._raiz(
                 getattr(series_obj, "tradition", None), por_defecto=is_unsorted)
         except RaizNoDisponibleError as exc:
-            causa = _mensaje_sin_rutas(exc, path)
-            report.errors.append(f"{path.name}: {causa}")
+            report.fallo(path.name, _mensaje_sin_rutas(exc, path))
             logger.warning("importer.raiz_no_disponible",
                            raiz=exc.raiz, motivo=type(exc).__name__,
                            formato=path.suffix.lstrip(".") or "sin_extension")
@@ -960,95 +1058,89 @@ class Importer:
             await asyncio.to_thread(
                 comprobar_espacio, raiz.path, path.stat().st_size, "importar a la biblioteca")
         except EspacioInsuficienteError as exc:
-            report.errors.append(f"{path.name}: {_mensaje_sin_rutas(exc, path)}")
+            report.fallo(path.name, _mensaje_sin_rutas(exc, path))
             logger.warning("importer.raiz_sin_espacio", raiz=raiz.name,
                            formato=path.suffix.lstrip(".") or "sin_extension")
             return
         except OSError as exc:
-            report.errors.append(
-                f"{path.name}: no se pudo comprobar el espacio de la raíz: "
-                f"{_mensaje_sin_rutas(exc, path)}")
+            report.fallo(path.name, "no se pudo comprobar el espacio de la raíz: "
+                                    f"{_mensaje_sin_rutas(exc, path)}")
             return
 
-        # A3: mover a destino verificado — nunca sobreescribe y no borra el
-        # original hasta que la copia está completa (ver utils/fs.safe_move).
-        final_dest = await safe_move_en_raiz_async(path, dest, raiz.path)
-        dest_stat = final_dest.stat()
+        async with self._preparado(path, dest, raiz, tr, report) as preparado:
+            if preparado is None:
+                return
+            if not is_unsorted and result.issue_id is None and numero_destino is not None:
+                # Antes de colocarlo: sin número no puede quedarse en la carpeta de la serie.
+                creado = (await self._crear_numero_pedido(pedido, outcome) if pedido is not None
+                          else await self._crear_issue_de_serie_vacia(result, tr, path))
+                if creado is None:
+                    dest = raiz.path / "_Unsorted" / path.name
+                    result.status = MatchStatus.UNSORTED
+                    result.notes.append("no se pudo crear el número al importar")
+                    is_unsorted = True
 
-        metadata: dict = {
-            "match_status": result.status,
-            "match_score": result.score,
-            "notes": result.notes,
-            "candidates": serialize_candidates(result.candidates),
-        }
-        metadata = anotar_motivo_de_guarda(metadata, result.motivo_revision)
-        if outcome.cohorte_explicacion:
-            metadata["cohorte"] = outcome.cohorte_explicacion
-        if outcome.edition_kind:
-            metadata["edicion"] = outcome.edition_kind
-        # #307: formato REAL por contenido (file_format sigue siendo la extensión)
-        if tr.formato_contenido:
-            metadata["formato_contenido"] = tr.formato_contenido
+            metadata: dict = {
+                "match_status": result.status,
+                "match_score": result.score,
+                "notes": result.notes,
+                "candidates": serialize_candidates(result.candidates),
+            }
+            metadata = anotar_motivo_de_guarda(metadata, result.motivo_revision)
+            if outcome.cohorte_explicacion:
+                metadata["cohorte"] = outcome.cohorte_explicacion
+            if outcome.edition_kind:
+                metadata["edicion"] = outcome.edition_kind
+            # #307: formato REAL por contenido (file_format sigue siendo la extensión)
+            if tr.formato_contenido:
+                metadata["formato_contenido"] = tr.formato_contenido
 
-        file_rec = File(
-            issue_id=str(result.issue_id) if result.issue_id else None,
-            root_id=raiz.id,
-            file_path=str(final_dest),
-            file_name=final_dest.name,
-            file_format=FileFormat(path.suffix.lstrip(".").lower()),
-            file_size_bytes=dest_stat.st_size,
-            # BL-R9: el stat guardado describe los bytes del hash guardado.
-            file_mtime_ns=dest_stat.st_mtime_ns,
-            sha256_hash=tr.sha256,
-            source_tag=tr.source_tag,
-            width_px=tr.width_px,
-            covered_issue_ids=[],
-            # 'manual' está reservado para correcciones humanas (nunca las
-            # toca el enricher). Un match por naming.py es una heurística,
-            # no una corrección: se deja en NULL para que el enricher pueda
-            # completarlo más tarde. Solo ComicInfo.xml, que trae metadatos
-            # estructurados de la propia release, se marca como fuente.
-            metadata_source="comicinfo_xml" if tr.strong_candidate else None,
-            metadata_=metadata,
-        )
-        self._db.add(file_rec)
-        await self._db.flush()
-        if (not is_unsorted and result.issue_id is None and crear_numero
-                and numero_destino is not None):
-            creado = await self._crear_issue_de_serie_vacia(result, tr, path)
-            if creado is not None:
-                file_rec.issue_id = result.issue_id
-                await self._db.flush()
-            else:
-                # No se puede dejar un archivo en la carpeta de la serie sin
-                # número: se mueve a _Unsorted y se declara Pendientes.
-                from zascarr.utils.fs import safe_move_async
+            final_dest = await self._ruta_libre(dest)
+            file_rec = File(
+                issue_id=str(result.issue_id) if result.issue_id else None,
+                root_id=raiz.id,
+                file_path=str(final_dest),
+                file_name=final_dest.name,
+                file_format=FileFormat(path.suffix.lstrip(".").lower()),
+                file_size_bytes=preparado.st.st_size,
+                # BL-R9: el stat guardado describe los bytes del hash guardado.
+                file_mtime_ns=preparado.st.st_mtime_ns,
+                sha256_hash=tr.sha256,
+                source_tag=tr.source_tag,
+                width_px=tr.width_px,
+                covered_issue_ids=[],
+                # 'manual' está reservado para correcciones humanas (nunca las
+                # toca el enricher). Un match por naming.py es una heurística,
+                # no una corrección: se deja en NULL para que el enricher pueda
+                # completarlo más tarde. Solo ComicInfo.xml, que trae metadatos
+                # estructurados de la propia release, se marca como fuente.
+                metadata_source="comicinfo_xml" if tr.strong_candidate else None,
+                metadata_=metadata,
+            )
+            self._db.add(file_rec)
+            await self._db.flush()
+            avisos: list[str] = []
+            if not is_unsorted:
+                if result.issue_id is not None:
+                    try:
+                        async with self._db.begin_nested():
+                            await reconciliar_mejora_importada(
+                                self._db, result.issue_id, file_rec.id)
+                    except Exception:  # noqa: BLE001 — la conciliación no tumba la importación
+                        logger.warning("upgrade.reconciliacion_fallida",
+                                       issue_id=str(result.issue_id))
+                avisos = await self._aplicar_comicinfo(result, tr, path)
+            colocado = await self._guardar_y_colocar(file_rec, preparado, dest, raiz, report)
+            if report.comprobacion is not None:
+                report.comprobacion.anotar(raiz.id, archivos=1, ausentes=int(not colocado))
+            if not colocado:
+                return
 
-                destino_pendiente = raiz.path / "_Unsorted" / final_dest.name
-                final_dest = await safe_move_async(final_dest, destino_pendiente)
-                file_rec.file_path = str(final_dest)
-                file_rec.file_name = final_dest.name
-                file_rec.metadata_ = {
-                    **(file_rec.metadata_ or {}),
-                    "match_status": MatchStatus.UNSORTED.value,
-                }
-                result.status = MatchStatus.UNSORTED
-                result.notes.append("no se pudo crear el número al importar")
-                is_unsorted = True
-        if result.issue_id is not None and not is_unsorted:
-            try:
-                await reconciliar_mejora_importada(
-                    self._db, result.issue_id, file_rec.id)
-            except Exception:  # noqa: BLE001 — la conciliación no tumba la importación
-                logger.warning("upgrade.reconciliacion_fallida",
-                               issue_id=str(result.issue_id))
-
+        final_dest, file_id = Path(file_rec.file_path), file_rec.id
         if (getattr(ajustes, "import_convert_cbr", False)
                 and not is_unsorted and result.series_id is not None
                 and path.suffix.lower() == ".cbr"):
-            convertido = await self._convertir_cbr_importado(file_rec, result)
-            if convertido is not None:
-                final_dest = convertido
+            final_dest = await self._convertir_cbr_importado(file_rec, result) or final_dest
 
         prefijo_raiz = "" if len(foto.raices) <= 1 else f"{raiz.name}: "
         if is_unsorted:
@@ -1056,13 +1148,91 @@ class Importer:
             report.unsorted.append(
                 f"{path.name} → {prefijo_raiz}_Unsorted ({motivo})")
         else:
-            avisos = await self._aplicar_comicinfo(result, tr, final_dest)
             sufijo = f" (ComicInfo: {'; '.join(avisos)})" if avisos else ""
             report.imported.append(
                 f"{path.name} → {prefijo_raiz}{final_dest.relative_to(raiz.path)}{sufijo}")
-        logger.info("importer.imported", file_id=str(file_rec.id), root=raiz.name,
+        logger.info("importer.imported", file_id=str(file_id), root=raiz.name,
                     formato=path.suffix.lstrip(".") or "sin_extension",
                     status=result.status)
+
+    # ── La ficha antes que el archivo (BL-REC1, ADR 0034) ───────────────────
+
+    @asynccontextmanager
+    async def _preparado(
+        self, path: Path, dest: Path, raiz: RaizResuelta, tr: TriageResult, report: ImportReport,
+    ) -> AsyncIterator[ArchivoPreparado | None]:
+        """El archivo, oculto en su carpeta de destino mientras se guarda la ficha. `None` si no se
+        puede preparar: queda dicho en el informe, y el original sigue en descargas."""
+        try:
+            preparado = await asyncio.to_thread(
+                preparar_en_raiz, path, dest, raiz.path, sha256=tr.sha256)
+        except OSError as exc:
+            logger.warning("importer.no_preparado", error=type(exc).__name__, root=raiz.name)
+            report.fallo(path.name, _mensaje_sin_rutas(exc, path))
+            yield None
+            return
+        try:
+            yield preparado
+        except asyncio.CancelledError:
+            raise       # un hilo puede estar usándolo todavía: lo sustituye el próximo ciclo
+        except BaseException:
+            await asyncio.to_thread(descartar_preparado, preparado, raiz.path)
+            raise
+        else:
+            await asyncio.to_thread(descartar_preparado, preparado, raiz.path)
+
+    async def _ruta_libre(self, dest: Path, fila_id: UUID | None = None) -> Path:
+        """`dest`, o con « (1)», « (2)»… si lo usa otro archivo u otra ficha, aunque a esa ficha le
+        falte ahora el archivo."""
+        dest = await asyncio.to_thread(dest.parent.resolve) / dest.name
+        raiz, extension = os.path.splitext(dest.name)
+        ruta, n = dest, 0
+        while (await asyncio.to_thread(os.path.lexists, ruta)
+               or await self._es_de_otra_ficha(ruta, fila_id)):
+            n += 1
+            ruta = dest.with_name(f"{raiz} ({n}){extension}")
+        return ruta
+
+    async def _es_de_otra_ficha(self, ruta: Path, fila_id: UUID | None) -> bool:
+        if not isinstance(self._db, AsyncSession):      # dobles de prueba
+            return False
+        duena = (await self._db.execute(
+            select(File.id).where(File.file_path == str(ruta)))).scalar_one_or_none()
+        return duena is not None and duena != fila_id
+
+    async def _guardar_y_colocar(
+        self, fila: File, preparado: ArchivoPreparado, dest: Path, raiz: RaizResuelta,
+        report: ImportReport,
+    ) -> bool:
+        """Guarda la ficha, coloca el archivo y borra el original, en ese orden.
+
+        Si el guardado falla, o no se sabe si llegó, la excepción sale antes de tocar nada."""
+        nombre = preparado.origen.name
+        await self._db.commit()
+        for quedan in reversed(range(INTENTOS_DE_COLOCAR)):
+            try:
+                await asyncio.to_thread(colocar_en_raiz, preparado, fila.file_path, raiz.path)
+                break
+            except OSError as exc:
+                if isinstance(exc, FileExistsError) and quedan:
+                    libre = await self._ruta_libre(dest, fila.id)
+                    fila.file_path, fila.file_name = str(libre), libre.name
+                    await self._db.commit()
+                    continue
+                logger.error("importer.no_colocado", file_id=str(fila.id), root=raiz.name,
+                             error=type(exc).__name__)
+                # Sin su archivo no cuenta como importado, y el deseo sigue abierto.
+                fila.is_missing, fila.missing_since = True, datetime.now(UTC)
+                await self._db.commit()
+                report.fallo(nombre, NO_COLOCADO)
+                return False
+        try:
+            await asyncio.to_thread(borrar_original, preparado)
+        except OSError as exc:
+            logger.warning("importer.original_no_borrado", file_id=str(fila.id),
+                           error=type(exc).__name__)
+            report.errors.append(f"{nombre}: {NO_BORRADO}")
+        return True
 
     async def _aplicar_comicinfo(
             self, result: MatchResult, tr: TriageResult, ruta: Path) -> list[str]:
@@ -1075,10 +1245,14 @@ class Importer:
             return []
         if tr.comic_info is None:
             return []
-        aplicado = await aplicar_comicinfo(
-            self._db, result.series_id,
-            tags=tr.comic_info.tags, genres=tr.comic_info.genres,
-        )
+        avisos: list[str] = []
+        try:
+            async with self._db.begin_nested():
+                avisos = (await aplicar_comicinfo(
+                    self._db, result.series_id,
+                    tags=tr.comic_info.tags, genres=tr.comic_info.genres)).avisos
+        except Exception as exc:  # noqa: BLE001 — unas etiquetas no tumban la importación
+            logger.warning("importer.etiquetas_no_aplicadas", error=type(exc).__name__)
         if result.issue_id is not None:
             try:
                 async with self._db.begin_nested():
@@ -1087,7 +1261,7 @@ class Importer:
                         await aplicar_a_issue(self._db, issue, ruta)
             except Exception:  # noqa: BLE001, S110 — un XML ajeno no tumba la importación
                 pass
-        return [*tr.comic_info.warnings, *aplicado.avisos]
+        return [*tr.comic_info.warnings, *avisos]
 
     async def _reenlazar(
         self, fila: File, path: Path, tr: TriageResult, report: ImportReport
@@ -1120,8 +1294,7 @@ class Importer:
             foto, raiz = await self._raiz(
                 getattr(serie, "tradition", None), por_defecto=serie is None)
         except RaizNoDisponibleError as exc:
-            causa = _mensaje_sin_rutas(exc, path)
-            report.errors.append(f"{path.name}: {causa}")
+            report.fallo(path.name, _mensaje_sin_rutas(exc, path))
             logger.warning("importer.raiz_no_disponible",
                            raiz=exc.raiz, motivo=type(exc).__name__,
                            formato=path.suffix.lstrip(".") or "sin_extension")
@@ -1136,15 +1309,24 @@ class Importer:
             await asyncio.to_thread(
                 comprobar_espacio, raiz.path, path.stat().st_size, "recuperar en la biblioteca")
         except (EspacioInsuficienteError, OSError) as exc:
-            report.errors.append(
-                f"{path.name}: no se pudo comprobar el espacio: {_mensaje_sin_rutas(exc, path)}")
+            report.fallo(path.name,
+                         f"no se pudo comprobar el espacio: {_mensaje_sin_rutas(exc, path)}")
             return
 
-        # A3: mismo mover verificado que una importación normal.
-        final_dest = await safe_move_en_raiz_async(path, dest, raiz.path)
-
-        await _reenlazar_fila(fila, tr, final_dest, root_id=raiz.id)
-        await self._db.flush()
+        # El mismo orden que una importación normal: la ficha, el archivo y el original.
+        async with self._preparado(path, dest, raiz, tr, report) as preparado:
+            if preparado is None:
+                return
+            anterior, root_anterior = fila.file_name, fila.root_id
+            await _reenlazar_fila(fila, tr, await self._ruta_libre(dest, fila.id),
+                                  root_id=raiz.id, st=preparado.st)
+            if not await self._guardar_y_colocar(fila, preparado, dest, raiz, report):
+                return
+        final_dest = Path(fila.file_path)
+        if report.comprobacion is not None:
+            report.comprobacion.anotar(root_anterior, ausentes=-1)
+        if anterior in report.disappeared:      # se daba por desaparecido al empezar este ciclo
+            report.disappeared.remove(anterior)
 
         prefijo_raiz = "" if len(foto.raices) <= 1 else f"{raiz.name}: "
         report.imported.append(
@@ -1183,6 +1365,41 @@ class Importer:
         return bool((await self._db.execute(
             select(func.count()).select_from(Issue).where(Issue.series_id == series_id)
         )).scalar_one())
+
+    async def _crear_numero_pedido(
+        self, pedido: numero_pedido.Pedido, outcome: _Outcome
+    ) -> str | None:
+        """BL-INT9 (R7, R9 y R20): crea el número que pide el deseo, o usa el que haya aparecido.
+
+        Con la serie, el deseo y el número bloqueados se vuelve a decidir: si alguien ha creado el
+        número mientras se movía el archivo, valen las mismas comprobaciones que siempre."""
+        if not await numero_pedido.bloquear(self._db, pedido):
+            return None
+        numero = str(pedido.numero)
+        for _ in range(2):      # la segunda, si lo crea a la vez quien no usa el cerrojo
+            ahora = await decidir_por_nombre(
+                SeriesMatcher(self._db), outcome.tr, outcome.parsed)
+            if ahora.status != MatchStatus.DIRECT or ahora.series_id != pedido.series_id:
+                return None
+            if ahora.issue_id is None:
+                ahora.issue_id = await self._insertar_grapa(pedido.series_id, numero)
+            if ahora.issue_id is not None:
+                outcome.result.issue_id = ahora.issue_id
+                return numero
+        return None
+
+    async def _insertar_grapa(self, series_id: UUID, numero: str) -> UUID | None:
+        issue = Issue(
+            series_id=series_id, issue_number=numero, format=IssueFormat.SINGLE_ISSUE,
+            sort_order=float(numero), metadata_={"origen": "importador"}, locked_fields=[])
+        try:
+            async with self._db.begin_nested():
+                self._db.add(issue)
+                await self._db.flush()
+        except DBAPIError:
+            logger.info("importer.numero_pedido_no_creado", serie=str(series_id))
+            return None
+        return issue.id
 
     async def _crear_issue_de_serie_vacia(
         self, result: MatchResult, tr: TriageResult, path: Path
@@ -1248,28 +1465,31 @@ class Importer:
         """B23: convierte el CBR importado con la verificación reversible de siempre."""
         if result.series_id is None:
             return None
+        file_id = file_rec.id       # si la conversión se deshace, la ficha caduca en la sesión
         try:
             from zascarr.services.conversion import ConversionDeArchivo
             from zascarr.services.conversion_cbr import MAX_CBR_AUTOMATICO
 
             servicio = ConversionDeArchivo(self._db, secret=get_settings().secret_key,
                                            tope_bytes=MAX_CBR_AUTOMATICO)
-            vista = await servicio.previsualizar(result.series_id, file_rec.id)
+            vista = await servicio.previsualizar(result.series_id, file_id)
             if not vista.puede_convertir or not vista.token:
                 logger.info("importer.conversion_omitida",
-                            file_id=str(file_rec.id), motivo=vista.motivo)
+                            file_id=str(file_id), motivo=vista.motivo)
                 return None
-            resultado = await servicio.confirmar(vista.token, forzar_compartido=True)
+            resultado = await servicio.confirmar(
+                vista.token, forzar_compartido=True, cerrojo_tomado=True)
             if resultado.resultado not in ("convertida", "ya_convertida"):
                 logger.info("importer.conversion_no_aplicada",
-                            file_id=str(file_rec.id), resultado=resultado.resultado)
+                            file_id=str(file_id), resultado=resultado.resultado)
                 return None
             ruta = Path(file_rec.file_path)
-            logger.info("importer.conversion_ok", file_id=str(file_rec.id),
+            logger.info("importer.conversion_ok", file_id=str(file_id),
                         formato=ruta.suffix.lstrip(".") or "sin_extension")
             return ruta
         except Exception:  # noqa: BLE001 — nunca se pierde el CBR por una conversión
-            logger.exception("importer.conversion_fallida", file_id=str(file_rec.id))
+            logger.exception("importer.conversion_fallida", file_id=str(file_id))
+            await self._deshacer()
             return None
 
     def _build_dest(self, series, tr: TriageResult, orig: Path, *, base: Path,

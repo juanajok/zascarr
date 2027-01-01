@@ -1,0 +1,1431 @@
+{
+ "casos": [
+  {
+   "id": "C-001",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "motivo": "cifra-en-titulo"
+      },
+      "estado": "observacion",
+      "fin": 16,
+      "funcion_candidata": "descartado",
+      "inicio": 14,
+      "literal": "20",
+      "origen": "nombre",
+      "regla": "P-TITULO"
+     }
+    ],
+    "serie": "Jamás Quendel"
+   }
+  },
+  {
+   "id": "C-002",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "valor": 1957
+      },
+      "estado": "observacion",
+      "fin": 21,
+      "funcion_candidata": "anio",
+      "inicio": 17,
+      "literal": "1957",
+      "origen": "nombre",
+      "regla": "P1-SUELTO"
+     }
+    ],
+    "serie": "Zorvak Quendel"
+   }
+  },
+  {
+   "id": "C-003",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "valor": 1988
+      },
+      "estado": "observacion",
+      "fin": 4,
+      "funcion_candidata": "anio",
+      "inicio": 0,
+      "literal": "1988",
+      "origen": "nombre",
+      "regla": "P1-PREFIJO"
+     },
+     {
+      "detalle": {
+       "motivo": "cifra-en-titulo"
+      },
+      "estado": "observacion",
+      "fin": 7,
+      "funcion_candidata": "descartado",
+      "inicio": 5,
+      "literal": "03",
+      "origen": "nombre",
+      "regla": "P-TITULO"
+     },
+     {
+      "detalle": {
+       "marca": "suelto"
+      },
+      "estado": "observacion",
+      "fin": 28,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 25,
+      "literal": "596",
+      "origen": "nombre",
+      "regla": "D3-SUELTO"
+     },
+     {
+      "detalle": {
+       "entero": 596
+      },
+      "estado": "observacion",
+      "fin": 28,
+      "funcion_candidata": "base",
+      "inicio": 25,
+      "literal": "596",
+      "origen": "nombre",
+      "regla": "D3-SUELTO"
+     }
+    ],
+    "serie": "1988 03"
+   }
+  },
+  {
+   "id": "C-004",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "parte": 1,
+       "total": 4
+      },
+      "estado": "observacion",
+      "fin": 36,
+      "funcion_candidata": "entrega",
+      "inicio": 30,
+      "literal": "1 de 4",
+      "origen": "nombre",
+      "regla": "D11-N-DE-M"
+     }
+    ],
+    "serie": "Zorvak Quendel"
+   }
+  },
+  {
+   "id": "C-005",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "motivo": "anio-en-titulo"
+      },
+      "estado": "observacion",
+      "fin": 4,
+      "funcion_candidata": "descartado",
+      "inicio": 0,
+      "literal": "2002",
+      "origen": "nombre",
+      "regla": "P1"
+     },
+     {
+      "detalle": {
+       "marca": "suelto"
+      },
+      "estado": "observacion",
+      "fin": 7,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 5,
+      "literal": "15",
+      "origen": "nombre",
+      "regla": "D3-SUELTO"
+     },
+     {
+      "detalle": {
+       "entero": 15
+      },
+      "estado": "observacion",
+      "fin": 7,
+      "funcion_candidata": "base",
+      "inicio": 5,
+      "literal": "15",
+      "origen": "nombre",
+      "regla": "D3-SUELTO"
+     },
+     {
+      "detalle": {
+       "motivo": "cifra-en-titulo"
+      },
+      "estado": "observacion",
+      "fin": 14,
+      "funcion_candidata": "descartado",
+      "inicio": 11,
+      "literal": "601",
+      "origen": "nombre",
+      "regla": "P-TITULO"
+     }
+    ],
+    "serie": "XXX601xZorvak Quendel"
+   }
+  },
+  {
+   "id": "C-006",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "marca": "almohadilla"
+      },
+      "estado": "observacion",
+      "fin": 10,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 7,
+      "literal": "38b",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     },
+     {
+      "detalle": {
+       "entero": 38
+      },
+      "estado": "observacion",
+      "fin": 9,
+      "funcion_candidata": "base",
+      "inicio": 7,
+      "literal": "38",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     },
+     {
+      "detalle": {
+       "union": "pegado"
+      },
+      "estado": "sin_atribuir",
+      "fin": 10,
+      "funcion_candidata": "sufijo",
+      "inicio": 9,
+      "literal": "b",
+      "origen": "nombre",
+      "regla": "SUF-PEGADO"
+     }
+    ],
+    "serie": "X Men"
+   }
+  },
+  {
+   "id": "C-007",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "marca": "almohadilla"
+      },
+      "estado": "observacion",
+      "fin": 11,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 7,
+      "literal": "38 b",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     },
+     {
+      "detalle": {
+       "entero": 38
+      },
+      "estado": "observacion",
+      "fin": 9,
+      "funcion_candidata": "base",
+      "inicio": 7,
+      "literal": "38",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     },
+     {
+      "detalle": {
+       "union": "espacio"
+      },
+      "estado": "sin_atribuir",
+      "fin": 11,
+      "funcion_candidata": "sufijo",
+      "inicio": 10,
+      "literal": "b",
+      "origen": "nombre",
+      "regla": "SUF-ESPACIO"
+     }
+    ],
+    "serie": "X Men"
+   }
+  },
+  {
+   "id": "C-008",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "entero": 7
+      },
+      "estado": "sin_atribuir",
+      "fin": 2,
+      "funcion_candidata": "candidato",
+      "inicio": 0,
+      "literal": "07",
+      "origen": "nombre",
+      "regla": "POS-CANDIDATO"
+     },
+     {
+      "detalle": {
+       "entero": 2
+      },
+      "estado": "observacion",
+      "fin": 18,
+      "funcion_candidata": "volumen",
+      "inicio": 12,
+      "literal": "Vol 02",
+      "origen": "nombre",
+      "regla": "D8-VOL"
+     }
+    ],
+    "serie": "Catwoman"
+   }
+  },
+  {
+   "id": "C-009",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "parte": 3,
+       "total": 12
+      },
+      "estado": "observacion",
+      "fin": 13,
+      "funcion_candidata": "entrega",
+      "inicio": 6,
+      "literal": "3 de 12",
+      "origen": "nombre",
+      "regla": "D11-N-DE-M"
+     }
+    ],
+    "serie": "Serie"
+   }
+  },
+  {
+   "id": "C-010",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "marca": "suelto"
+      },
+      "estado": "observacion",
+      "fin": 7,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 6,
+      "literal": "5",
+      "origen": "nombre",
+      "regla": "D3-SUELTO"
+     },
+     {
+      "detalle": {
+       "entero": 5
+      },
+      "estado": "observacion",
+      "fin": 7,
+      "funcion_candidata": "base",
+      "inicio": 6,
+      "literal": "5",
+      "origen": "nombre",
+      "regla": "D3-SUELTO"
+     }
+    ],
+    "serie": "Serie"
+   }
+  },
+  {
+   "id": "C-011",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "marca": "suelto"
+      },
+      "estado": "observacion",
+      "fin": 7,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 6,
+      "literal": "5",
+      "origen": "nombre",
+      "regla": "D3-SUELTO"
+     },
+     {
+      "detalle": {
+       "entero": 5
+      },
+      "estado": "observacion",
+      "fin": 7,
+      "funcion_candidata": "base",
+      "inicio": 6,
+      "literal": "5",
+      "origen": "nombre",
+      "regla": "D3-SUELTO"
+     }
+    ],
+    "serie": "Serie"
+   }
+  },
+  {
+   "id": "C-012",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "parte": 3,
+       "total": 12
+      },
+      "estado": "observacion",
+      "fin": 13,
+      "funcion_candidata": "entrega",
+      "inicio": 6,
+      "literal": "3 of 12",
+      "origen": "nombre",
+      "regla": "D11-N-DE-M"
+     }
+    ],
+    "serie": "Serie"
+   }
+  },
+  {
+   "id": "C-013",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "marca": "almohadilla"
+      },
+      "estado": "observacion",
+      "fin": 18,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 16,
+      "literal": "20",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     },
+     {
+      "detalle": {
+       "entero": 20
+      },
+      "estado": "observacion",
+      "fin": 18,
+      "funcion_candidata": "base",
+      "inicio": 16,
+      "literal": "20",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     }
+    ],
+    "serie": "Zorvak Quendel"
+   }
+  },
+  {
+   "id": "C-014",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "motivo": "cifra-en-titulo"
+      },
+      "estado": "observacion",
+      "fin": 17,
+      "funcion_candidata": "descartado",
+      "inicio": 15,
+      "literal": "20",
+      "origen": "nombre",
+      "regla": "P-TITULO"
+     },
+     {
+      "detalle": {
+       "marca": "almohadilla"
+      },
+      "estado": "observacion",
+      "fin": 25,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 24,
+      "literal": "5",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     },
+     {
+      "detalle": {
+       "entero": 5
+      },
+      "estado": "observacion",
+      "fin": 25,
+      "funcion_candidata": "base",
+      "inicio": 24,
+      "literal": "5",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     }
+    ],
+    "serie": "Zorvak Quendel 20 años"
+   }
+  },
+  {
+   "id": "C-015",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "marca": "almohadilla"
+      },
+      "estado": "observacion",
+      "fin": 18,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 16,
+      "literal": "03",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     },
+     {
+      "detalle": {
+       "entero": 3
+      },
+      "estado": "observacion",
+      "fin": 18,
+      "funcion_candidata": "base",
+      "inicio": 16,
+      "literal": "03",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     }
+    ],
+    "serie": "Zorvak Quendel"
+   }
+  },
+  {
+   "id": "C-016",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "valor": 1957
+      },
+      "estado": "observacion",
+      "fin": 20,
+      "funcion_candidata": "anio",
+      "inicio": 16,
+      "literal": "1957",
+      "origen": "nombre",
+      "regla": "P1-PAR"
+     },
+     {
+      "detalle": {
+       "marca": "almohadilla"
+      },
+      "estado": "observacion",
+      "fin": 25,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 23,
+      "literal": "03",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     },
+     {
+      "detalle": {
+       "entero": 3
+      },
+      "estado": "observacion",
+      "fin": 25,
+      "funcion_candidata": "base",
+      "inicio": 23,
+      "literal": "03",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     }
+    ],
+    "serie": "Zorvak Quendel"
+   }
+  },
+  {
+   "id": "C-017",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "marca": "almohadilla"
+      },
+      "estado": "observacion",
+      "fin": 18,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 16,
+      "literal": "03",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     },
+     {
+      "detalle": {
+       "entero": 3
+      },
+      "estado": "observacion",
+      "fin": 18,
+      "funcion_candidata": "base",
+      "inicio": 16,
+      "literal": "03",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     },
+     {
+      "detalle": {
+       "valor": 1957
+      },
+      "estado": "observacion",
+      "fin": 24,
+      "funcion_candidata": "anio",
+      "inicio": 20,
+      "literal": "1957",
+      "origen": "nombre",
+      "regla": "P1-PAR"
+     }
+    ],
+    "serie": "Zorvak Quendel"
+   }
+  },
+  {
+   "id": "C-018",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "marca": "almohadilla"
+      },
+      "estado": "observacion",
+      "fin": 18,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 16,
+      "literal": "20",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     },
+     {
+      "detalle": {
+       "entero": 20
+      },
+      "estado": "observacion",
+      "fin": 18,
+      "funcion_candidata": "base",
+      "inicio": 16,
+      "literal": "20",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     },
+     {
+      "detalle": {
+       "valor": 1957
+      },
+      "estado": "observacion",
+      "fin": 24,
+      "funcion_candidata": "anio",
+      "inicio": 20,
+      "literal": "1957",
+      "origen": "nombre",
+      "regla": "P1-PAR"
+     }
+    ],
+    "serie": "Zorvak Quendel"
+   }
+  },
+  {
+   "id": "C-019",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "marca": "almohadilla"
+      },
+      "estado": "observacion",
+      "fin": 19,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 16,
+      "literal": "596",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     },
+     {
+      "detalle": {
+       "entero": 596
+      },
+      "estado": "observacion",
+      "fin": 19,
+      "funcion_candidata": "base",
+      "inicio": 16,
+      "literal": "596",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     }
+    ],
+    "serie": "Zorvak Quendel"
+   }
+  },
+  {
+   "id": "C-020",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "entero": 3
+      },
+      "estado": "sin_atribuir",
+      "fin": 2,
+      "funcion_candidata": "candidato",
+      "inicio": 0,
+      "literal": "03",
+      "origen": "nombre",
+      "regla": "POS-CANDIDATO"
+     }
+    ],
+    "serie": "Zorvak Quendel"
+   }
+  },
+  {
+   "id": "C-021",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "entero": 596
+      },
+      "estado": "sin_atribuir",
+      "fin": 3,
+      "funcion_candidata": "candidato",
+      "inicio": 0,
+      "literal": "596",
+      "origen": "nombre",
+      "regla": "POS-CANDIDATO"
+     }
+    ],
+    "serie": "Zorvak Quendel"
+   }
+  },
+  {
+   "id": "C-022",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "marca": "almohadilla"
+      },
+      "estado": "observacion",
+      "fin": 17,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 16,
+      "literal": "3",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     },
+     {
+      "detalle": {
+       "entero": 3
+      },
+      "estado": "observacion",
+      "fin": 17,
+      "funcion_candidata": "base",
+      "inicio": 16,
+      "literal": "3",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     },
+     {
+      "detalle": {
+       "parte": null,
+       "total": 12
+      },
+      "estado": "observacion",
+      "fin": 24,
+      "funcion_candidata": "entrega",
+      "inicio": 19,
+      "literal": "de 12",
+      "origen": "nombre",
+      "regla": "D11-N-DE-M"
+     }
+    ],
+    "serie": "Zorvak Quendel"
+   }
+  },
+  {
+   "id": "C-023",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "marca": "almohadilla"
+      },
+      "estado": "observacion",
+      "fin": 17,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 16,
+      "literal": "3",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     },
+     {
+      "detalle": {
+       "entero": 3
+      },
+      "estado": "observacion",
+      "fin": 17,
+      "funcion_candidata": "base",
+      "inicio": 16,
+      "literal": "3",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     },
+     {
+      "detalle": {
+       "parte": null,
+       "total": 12
+      },
+      "estado": "observacion",
+      "fin": 24,
+      "funcion_candidata": "entrega",
+      "inicio": 19,
+      "literal": "of 12",
+      "origen": "nombre",
+      "regla": "D11-N-DE-M"
+     }
+    ],
+    "serie": "Zorvak Quendel"
+   }
+  },
+  {
+   "id": "C-024",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "marca": "almohadilla"
+      },
+      "estado": "observacion",
+      "fin": 17,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 16,
+      "literal": "7",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     },
+     {
+      "detalle": {
+       "entero": 7
+      },
+      "estado": "observacion",
+      "fin": 17,
+      "funcion_candidata": "base",
+      "inicio": 16,
+      "literal": "7",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     }
+    ],
+    "serie": "Zorvak Quendel"
+   }
+  },
+  {
+   "id": "C-025",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "marca": "suelto"
+      },
+      "estado": "observacion",
+      "fin": 18,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 15,
+      "literal": "601",
+      "origen": "nombre",
+      "regla": "D3-SUELTO"
+     },
+     {
+      "detalle": {
+       "entero": 601
+      },
+      "estado": "observacion",
+      "fin": 18,
+      "funcion_candidata": "base",
+      "inicio": 15,
+      "literal": "601",
+      "origen": "nombre",
+      "regla": "D3-SUELTO"
+     }
+    ],
+    "serie": "Zorvak Quendel"
+   }
+  },
+  {
+   "id": "C-026",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "marca": "suelto"
+      },
+      "estado": "observacion",
+      "fin": 31,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 30,
+      "literal": "3",
+      "origen": "nombre",
+      "regla": "D3-SUELTO"
+     },
+     {
+      "detalle": {
+       "entero": 3
+      },
+      "estado": "observacion",
+      "fin": 31,
+      "funcion_candidata": "base",
+      "inicio": 30,
+      "literal": "3",
+      "origen": "nombre",
+      "regla": "D3-SUELTO"
+     }
+    ],
+    "serie": "Zorvak Quendel"
+   }
+  },
+  {
+   "id": "C-027",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "marca": "almohadilla"
+      },
+      "estado": "observacion",
+      "fin": 18,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 16,
+      "literal": "15",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     },
+     {
+      "detalle": {
+       "entero": 15
+      },
+      "estado": "observacion",
+      "fin": 18,
+      "funcion_candidata": "base",
+      "inicio": 16,
+      "literal": "15",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     }
+    ],
+    "serie": "Zorvak Quendel"
+   }
+  },
+  {
+   "id": "C-028",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "marca": "almohadilla"
+      },
+      "estado": "observacion",
+      "fin": 9,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 7,
+      "literal": "38",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     },
+     {
+      "detalle": {
+       "entero": 38
+      },
+      "estado": "observacion",
+      "fin": 9,
+      "funcion_candidata": "base",
+      "inicio": 7,
+      "literal": "38",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     }
+    ],
+    "serie": "X Men"
+   }
+  },
+  {
+   "id": "C-029",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "marca": "almohadilla"
+      },
+      "estado": "observacion",
+      "fin": 10,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 7,
+      "literal": "38a",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     },
+     {
+      "detalle": {
+       "entero": 38
+      },
+      "estado": "observacion",
+      "fin": 9,
+      "funcion_candidata": "base",
+      "inicio": 7,
+      "literal": "38",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     },
+     {
+      "detalle": {
+       "union": "pegado"
+      },
+      "estado": "sin_atribuir",
+      "fin": 10,
+      "funcion_candidata": "sufijo",
+      "inicio": 9,
+      "literal": "a",
+      "origen": "nombre",
+      "regla": "SUF-PEGADO"
+     }
+    ],
+    "serie": "X Men"
+   }
+  },
+  {
+   "id": "C-030",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "marca": "almohadilla"
+      },
+      "estado": "observacion",
+      "fin": 11,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 7,
+      "literal": "038b",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     },
+     {
+      "detalle": {
+       "entero": 38
+      },
+      "estado": "observacion",
+      "fin": 10,
+      "funcion_candidata": "base",
+      "inicio": 7,
+      "literal": "038",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     },
+     {
+      "detalle": {
+       "union": "pegado"
+      },
+      "estado": "sin_atribuir",
+      "fin": 11,
+      "funcion_candidata": "sufijo",
+      "inicio": 10,
+      "literal": "b",
+      "origen": "nombre",
+      "regla": "SUF-PEGADO"
+     }
+    ],
+    "serie": "X Men"
+   }
+  },
+  {
+   "id": "C-031",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "entero": 2
+      },
+      "estado": "observacion",
+      "fin": 15,
+      "funcion_candidata": "volumen",
+      "inicio": 9,
+      "literal": "Vol 02",
+      "origen": "nombre",
+      "regla": "D8-VOL"
+     },
+     {
+      "detalle": {
+       "marca": "almohadilla"
+      },
+      "estado": "observacion",
+      "fin": 19,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 17,
+      "literal": "07",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     },
+     {
+      "detalle": {
+       "entero": 7
+      },
+      "estado": "observacion",
+      "fin": 19,
+      "funcion_candidata": "base",
+      "inicio": 17,
+      "literal": "07",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     }
+    ],
+    "serie": "Catwoman"
+   }
+  },
+  {
+   "id": "C-032",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "entero": 2
+      },
+      "estado": "observacion",
+      "fin": 15,
+      "funcion_candidata": "volumen",
+      "inicio": 9,
+      "literal": "Vol. 2",
+      "origen": "nombre",
+      "regla": "D8-VOL"
+     },
+     {
+      "detalle": {
+       "marca": "almohadilla"
+      },
+      "estado": "observacion",
+      "fin": 19,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 17,
+      "literal": "07",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     },
+     {
+      "detalle": {
+       "entero": 7
+      },
+      "estado": "observacion",
+      "fin": 19,
+      "funcion_candidata": "base",
+      "inicio": 17,
+      "literal": "07",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     }
+    ],
+    "serie": "Catwoman"
+   }
+  },
+  {
+   "id": "C-033",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "marca": "almohadilla"
+      },
+      "estado": "observacion",
+      "fin": 12,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 10,
+      "literal": "07",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     },
+     {
+      "detalle": {
+       "entero": 7
+      },
+      "estado": "observacion",
+      "fin": 12,
+      "funcion_candidata": "base",
+      "inicio": 10,
+      "literal": "07",
+      "origen": "nombre",
+      "regla": "D3-ALMOHADILLA"
+     }
+    ],
+    "serie": "Catwoman"
+   }
+  },
+  {
+   "id": "C-034",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "marca": "suelto"
+      },
+      "estado": "observacion",
+      "fin": 7,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 6,
+      "literal": "5",
+      "origen": "nombre",
+      "regla": "D3-SUELTO"
+     },
+     {
+      "detalle": {
+       "entero": 5
+      },
+      "estado": "observacion",
+      "fin": 7,
+      "funcion_candidata": "base",
+      "inicio": 6,
+      "literal": "5",
+      "origen": "nombre",
+      "regla": "D3-SUELTO"
+     }
+    ],
+    "serie": "Serie"
+   }
+  },
+  {
+   "id": "C-035",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "marca": "suelto"
+      },
+      "estado": "observacion",
+      "fin": 7,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 6,
+      "literal": "5",
+      "origen": "nombre",
+      "regla": "D3-SUELTO"
+     },
+     {
+      "detalle": {
+       "entero": 5
+      },
+      "estado": "observacion",
+      "fin": 7,
+      "funcion_candidata": "base",
+      "inicio": 6,
+      "literal": "5",
+      "origen": "nombre",
+      "regla": "D3-SUELTO"
+     }
+    ],
+    "serie": "Serie"
+   }
+  },
+  {
+   "id": "C-036",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "marca": "suelto"
+      },
+      "estado": "observacion",
+      "fin": 7,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 6,
+      "literal": "5",
+      "origen": "nombre",
+      "regla": "D3-SUELTO"
+     },
+     {
+      "detalle": {
+       "entero": 5
+      },
+      "estado": "observacion",
+      "fin": 7,
+      "funcion_candidata": "base",
+      "inicio": 6,
+      "literal": "5",
+      "origen": "nombre",
+      "regla": "D3-SUELTO"
+     }
+    ],
+    "serie": "Serie"
+   }
+  },
+  {
+   "id": "C-037",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "marca": "suelto"
+      },
+      "estado": "observacion",
+      "fin": 17,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 15,
+      "literal": "03",
+      "origen": "nombre",
+      "regla": "D3-SUELTO"
+     },
+     {
+      "detalle": {
+       "entero": 3
+      },
+      "estado": "observacion",
+      "fin": 17,
+      "funcion_candidata": "base",
+      "inicio": 15,
+      "literal": "03",
+      "origen": "nombre",
+      "regla": "D3-SUELTO"
+     }
+    ],
+    "serie": "Zorvak Quendel"
+   }
+  },
+  {
+   "id": "C-038",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "marca": "suelto"
+      },
+      "estado": "observacion",
+      "fin": 17,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 15,
+      "literal": "03",
+      "origen": "nombre",
+      "regla": "D3-SUELTO"
+     },
+     {
+      "detalle": {
+       "entero": 3
+      },
+      "estado": "observacion",
+      "fin": 17,
+      "funcion_candidata": "base",
+      "inicio": 15,
+      "literal": "03",
+      "origen": "nombre",
+      "regla": "D3-SUELTO"
+     }
+    ],
+    "serie": "Zorvak Quendel"
+   }
+  },
+  {
+   "id": "C-039",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "marca": "suelto"
+      },
+      "estado": "observacion",
+      "fin": 17,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 15,
+      "literal": "03",
+      "origen": "nombre",
+      "regla": "D3-SUELTO"
+     },
+     {
+      "detalle": {
+       "entero": 3
+      },
+      "estado": "observacion",
+      "fin": 17,
+      "funcion_candidata": "base",
+      "inicio": 15,
+      "literal": "03",
+      "origen": "nombre",
+      "regla": "D3-SUELTO"
+     }
+    ],
+    "serie": "Zorvak Quendel"
+   }
+  },
+  {
+   "id": "C-040",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "marca": "suelto"
+      },
+      "estado": "observacion",
+      "fin": 17,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 15,
+      "literal": "03",
+      "origen": "nombre",
+      "regla": "D3-SUELTO"
+     },
+     {
+      "detalle": {
+       "entero": 3
+      },
+      "estado": "observacion",
+      "fin": 17,
+      "funcion_candidata": "base",
+      "inicio": 15,
+      "literal": "03",
+      "origen": "nombre",
+      "regla": "D3-SUELTO"
+     }
+    ],
+    "serie": "Zorvak Quendel"
+   }
+  },
+  {
+   "id": "C-041",
+   "salida": {
+    "expresiones": [
+     {
+      "detalle": {
+       "marca": "suelto"
+      },
+      "estado": "observacion",
+      "fin": 17,
+      "funcion_candidata": "numero_escrito",
+      "inicio": 15,
+      "literal": "03",
+      "origen": "nombre",
+      "regla": "D3-SUELTO"
+     },
+     {
+      "detalle": {
+       "entero": 3
+      },
+      "estado": "observacion",
+      "fin": 17,
+      "funcion_candidata": "base",
+      "inicio": 15,
+      "literal": "03",
+      "origen": "nombre",
+      "regla": "D3-SUELTO"
+     }
+    ],
+    "serie": "Zorvak Quendel"
+   }
+  }
+ ],
+ "nota": "Salida de observar_numeracion ANTES de BL-INT7a.1 sobre los 41 nombres sinteticos de parser-instantanea-int7a.json (C-A1-38).",
+ "version": "int7a1-previo-f8643cf6"
+}

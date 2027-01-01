@@ -137,10 +137,12 @@ def _redirigir(destino: str) -> RedirectResponse:
 
 
 @router.get("", response_class=HTMLResponse)
-async def colecciones(request: Request, guardado: str = "", db: AsyncSession = Depends(get_db)):
+async def colecciones(request: Request, guardado: str = "", abrir: str = "",
+                      db: AsyncSession = Depends(get_db)):
     return _respuesta(request, "colecciones.html", {
         "colecciones": await listar_colecciones(db),
         "politicas": POLITICAS,
+        "abrir": abrir,
         "aviso": {
             "creada": "Colección creada.",
             "guardada": "Colección guardada.",

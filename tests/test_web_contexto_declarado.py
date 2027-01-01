@@ -138,7 +138,7 @@ def test_ruta_invalida_y_raiz_sin_formulario(monkeypatch):
         _cerrar()
     assert r.status_code == 200 and "La ruta de esta carpeta no es válida." in r.text
     assert "No sabemos qué carpeta quieres declarar." in r2.text
-    assert "<form" not in r.text
+    assert "<form" not in r.text.split("<main", 1)[1]  # la barra lateral lleva el buscador (BL-UX11)
 
 
 def test_cambiar_reducir_y_desactivar_reactivar_retirar(monkeypatch):
@@ -216,7 +216,7 @@ def test_raiz_de_biblioteca_tiene_su_mensaje(monkeypatch):
         _cerrar()
     assert "No se puede declarar la raíz de la biblioteca" in r.text
     assert "alcanzaría todas las carpetas" in r.text
-    assert "<form" not in r.text
+    assert "<form" not in r.text.split("<main", 1)[1]  # la barra lateral lleva el buscador (BL-UX11)
 
 
 def test_aviso_de_error_recibe_foco(monkeypatch):

@@ -126,11 +126,14 @@ def _bloque(fuente, destino):
     from jinja2 import Environment
     leer = fuente[fuente.index("{% if destino_lectura %}"):]
     leer = leer[:leer.index("{% endif %}\n    {#- «Completa»") + len("{% endif %}")]
-    # La fila de acciones de la cabecera (revisión del 2026-11-21), sin el include de la favorita.
-    acciones = fuente[fuente.index('<div class="series-acciones">'):]
-    acciones = acciones[:acciones.index("</div>") + 6]
+    # Las acciones de la cabecera (revisión del 2026-11-21), sin el include de la favorita. Desde
+    # BL-UX33 «Añadir números del disco» va en su bloque, antes de la fila: se recortan los dos.
+    acciones = fuente[fuente.index('<div class="series-accion-disco">'):]
+    acciones = acciones[:acciones.index("</div>", acciones.index('<div class="series-acciones">')) + 6]
     favorita = '{% set compacto = false %}{% include "_favorito_boton.html" %}'
     acciones = acciones.replace(favorita, "")
+    # BL-OBJ1: «Quiero leerla» es neutro y tiene sus pruebas en `test_quiero_leer_pg.py`.
+    acciones = acciones.replace('{% include "_quiero_leer_boton.html" %}', "")
     return Environment(autoescape=True).from_string(leer + acciones).render(
         series=type("S", (), {"id": "sid"})(), destino_lectura=destino)
 

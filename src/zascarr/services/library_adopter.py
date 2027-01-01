@@ -87,7 +87,7 @@ from zascarr.services.relacion_confirmada import (
     relacion_actual,
 )
 from zascarr.utils.bloqueo_archivo import bloquear_archivo
-from zascarr.utils.fs import recorrer_comics
+from zascarr.utils.fs import buscar_por_extension, recorrer_comics
 from zascarr.utils.naming import parse_comic_filename
 
 logger = structlog.get_logger()
@@ -390,14 +390,9 @@ class LibraryAdopter:
 
     def _primer_comic(self, rutas: list[Path] | None = None) -> Path | None:
         for raiz in (rutas or [self._library]):
-            if not raiz.is_dir():
-                continue
-            for ext in COMIC_EXTS:
-                try:
-                    return next(f for f in raiz.rglob(f"*{ext}")
-                                if ".zascarr" not in f.parts)
-                except StopIteration:
-                    continue
+            primero = next(buscar_por_extension(raiz, COMIC_EXTS), None)
+            if primero is not None:
+                return primero
         return None
 
     async def adopt(

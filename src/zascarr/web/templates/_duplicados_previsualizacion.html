@@ -34,7 +34,8 @@
       <p><span class="duplicado-etiqueta">Destino</span>
         <code>{{ p.cuarentena.ruta | ruta_visible }}</code>, conservando su ruta relativa.</p>
       <p><span class="duplicado-etiqueta">Disco</span>
-        Se liberan <strong>{{ item.bytes | tamano }}</strong>.</p>
+        Siguen ocupando <strong>{{ item.bytes | tamano }}</strong> en la cuarentena; no se libera
+        espacio hasta retirarlas de allí.</p>
       <p><span class="duplicado-etiqueta">Deshacer</span>
         Se puede deshacer mientras la copia siga en la cuarentena.</p>
     </div>

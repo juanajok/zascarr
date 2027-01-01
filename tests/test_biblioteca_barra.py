@@ -55,11 +55,24 @@ def test_panel_tiene_labels_visibles_y_los_siete_filtros():
         ("Tradición", "f-tradition"), ("Editorial", "f-publisher"),
         ("Lectura", "f-leido"), ("Personaje", "f-personaje"),
         ("Saga", "f-saga"), ("Autor", "f-autor"), ("Idioma", "f-idioma"),
+        ("Género", "f-genero"),
         ("Edición", "f-edicion"), ("Desde el año", "f-anio-desde"),
         ("Hasta el año", "f-anio-hasta"), ("Etiquetas", "f-etiquetas"),
     ):
         assert f'<label for="{campo}">{etiqueta}</label>' in panel
     assert "<noscript>" in panel and "Aplicar filtros" in panel
+
+
+def test_idioma_seleccion_legible_y_desconocidos_en_resultados():
+    html = _index(path="/ui/biblioteca?idioma=es")
+    assert '<option value="es" selected>Español</option>' in html
+    assert "Idioma: Español" in html
+    assert "Idioma no indicado" in html
+
+
+def test_idioma_conserva_codigos_de_busquedas_existentes():
+    html = _index(path="/ui/biblioteca?idioma=ca")
+    assert '<option value="ca" selected>ca</option>' in html
 
 
 def test_fragmento_actualiza_contador_y_cuenta_por_oob():
@@ -242,7 +255,10 @@ def test_summary_es_un_boton_con_chevron_y_estado_abierto():
 def test_vista_es_segmentada_con_aria_current_y_oob():
     html = _index()
     assert '<div id="control-vista" class="barra-vista barra-vista-grupo" role="group"' in html
-    assert html.count('class="barra-vista-opcion') == 2
+    # BL-UX5: el selector de modo también usa barra-vista-opcion; se cuenta solo el de vista.
+    vista = html[html.index('id="control-vista"'):]
+    vista = vista[:vista.index("</div>")]
+    assert vista.count('class="barra-vista-opcion') == 2
     assert 'aria-current="page"' in html
     assert ">Tarjetas</span>" in html and ">Lista</span>" in html
     fragmento = _index(path="/ui/biblioteca/resultados?vista=lista")
@@ -286,9 +302,9 @@ def test_cabecera_accion_es_boton_y_no_enlace_subrayado():
     from pathlib import Path
     html = _index()
     assert 'class="biblioteca-acciones"' in html
-    # Tres enlaces y «Actualizar la biblioteca» (#1160).
+    # BL-UX17: el único botón es «Actualizar la biblioteca» (#1160); lo demás son enlaces, no botones.
     # Botón neutro del sistema de diseño (`.btn.sm`: borde, papel y sombra), no un `ghost` repintado.
-    assert html.count('class="btn sm biblioteca-accion"') == 4
+    assert html.count('class="btn sm biblioteca-accion"') == 1
     assert "ghost" not in html.split('class="biblioteca-acciones"', 1)[1].split("</div>", 1)[0]
     assert 'href="/ui/mejoras"' in html
     css = Path("src/zascarr/static/web.css").read_text(encoding="utf-8")

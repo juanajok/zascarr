@@ -22,9 +22,9 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.models import File, Issue, Series, SeriesKind
+from zascarr.services.numeros_fuente import contar
 from zascarr.services.series import (
     UNIDAD_DE_GRAPA,
-    compute_missing_issues,
     numeros_poseidos_por_serie,
 )
 
@@ -85,7 +85,7 @@ async def resumen_biblioteca(db: AsyncSession) -> ResumenBiblioteca:
 
     # Huecos pendientes: UNA consulta para todas las series (no una query por
     # serie), luego se agrega en Python reusando la misma función pura
-    # (compute_missing_issues) que usa la ficha de serie. La posesión sale del
+    # (`contar`, BL-NUM1) que usa la ficha de serie. La posesión sale del
     # DISCO (archivo disponible) y del formato, NO de `sort_order` — que ningún
     # código de main escribe y hacía que el contador sumara el catálogo entero.
     # Solo entran las series cuyo `total_issues` está acreditado como recuento
@@ -93,7 +93,7 @@ async def resumen_biblioteca(db: AsyncSession) -> ResumenBiblioteca:
     # de Tebeosfera con grapas sería mezclar unidades.
     series_totales = (await db.execute(
         select(Series.id, Series.total_issues, Series.metadata_source, Series.metadata_,
-               Series.kind)
+               Series.kind, Series.comic_vine_id, Series.locked_fields)
     )).all()
 
     poseidos_por_serie = await numeros_poseidos_por_serie(db)
@@ -107,6 +107,7 @@ async def resumen_biblioteca(db: AsyncSession) -> ResumenBiblioteca:
         series_id, total, fuente = tuple(fila)[:3]
         metadata = tuple(fila)[3] if len(tuple(fila)) > 3 else None
         kind = tuple(fila)[4] if len(tuple(fila)) > 4 else None
+        cv_id, protegidos = tuple(fila)[5:7] if len(tuple(fila)) > 6 else (None, None)
         if kind == SeriesKind.ONE_SHOT:
             continue                    # #1027: no suma números ni huecos de grapa
         if isinstance(metadata, dict) and (metadata.get("coleccion") or {}).get("no_completar"):
@@ -114,11 +115,13 @@ async def resumen_biblioteca(db: AsyncSession) -> ResumenBiblioteca:
             continue
         if fuente not in UNIDAD_DE_GRAPA or not total:
             continue
+        cuenta = contar(total, poseidos_por_serie.get(series_id, set()), metadata=metadata,
+                        comic_vine_id=cv_id, protegidos=protegidos)
+        if cuenta.otra_edicion:
+            continue                    # la ficha dice «No sabemos cuáles faltan»
         series_con_recuento += 1
-        numeros_con_recuento += total
-        huecos_pendientes += len(
-            compute_missing_issues(total, poseidos_por_serie.get(series_id, set()))
-        )
+        numeros_con_recuento += cuenta.total
+        huecos_pendientes += len(cuenta.faltantes)
 
     completitud = None
     if numeros_con_recuento:

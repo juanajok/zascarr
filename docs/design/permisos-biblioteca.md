@@ -12,7 +12,7 @@ ninguna umask cambia. Lo vio SecOps al revisar la primera versión de #1156 (F-1
 - `utils/fs.py`: carpetas nuevas `0o775` (conservando el setgid heredado, `_crear_carpeta`) y archivos `0o664`
   con `fchmod` DESPUÉS de verificar tamaño y sha256 y ANTES de publicarlos; el temporal sigue naciendo `0600`.
   Vale con cualquier umask.
-- `docker-entrypoint.sh` fija `umask 002` antes de ceder el proceso (`runuser` la hereda): el resto de lo que crea
+- `docker-entrypoint.sh` fija `umask 002` antes de ceder el proceso (la app la hereda): el resto de lo que crea
   el contenedor (portadas, huellas, carpetas auxiliares) nace `2775`/`664`.
 - `tests/test_entrypoint_umask.py` fija ambos.
 
@@ -21,13 +21,19 @@ el grupo `media` (Transmission, Sonarr, Prowlarr, Kavita, Samba) puede alterar u
 (`zipfile`/`unar`, ADR 0015); no contradice CLAUDE.md §5, SECURITY.md ni ADR 0012. Si alguien necesita más
 estricto, se añade una variable `UMASK` con 022 por defecto.
 
+**Carpeta de exportación a Kavita (BL-EXP1).** Docker la crea como root si no existe, y la app no podía escribir en ella.
+`docker-entrypoint.sh` se la cede a ZascArr con `2775` **solo si es de root y está vacía**; en cualquier otro caso no la toca
+y la pantalla de la colección explica qué pasa ([especificación](especificacion-BL-EXP1.md)).
+
 **Límites.**
 - No cambia lo que ya existía: eso se arregla una vez con un `chmod`/`chown` acotado a las rutas afectadas.
-- Un archivo creado con `tempfile.mkstemp` nace `0600` aunque la umask sea 002; quien lo cree dentro de la
-  biblioteca debe copiar el modo (como hace `services/conversion.py::_copiar_permisos`). Pendiente de revisar,
-  fuera de #1156: `services/exportacion_kavita.py` (cuatro `mkstemp` en carpetas que Kavita lee) y
-  `utils/cbz.py` (`mkstemp` + `os.replace` sin copiar el modo).
-- `safe_move_en_raiz` (lo usa el importador) enlaza en el mismo dispositivo SOLO si el archivo es del proceso (o root): tras el `os.link` se le da `0664` antes de borrar el origen. Si es de otro usuario (p. ej. Transmission) no se puede cambiar su modo, así que se copia y la copia nace con el modo de la biblioteca (cuesta espacio y tiempo extra en ese caso).
+- Un archivo creado con `tempfile.mkstemp` nace `0600` aunque la umask sea 002. **Regla:** quien sustituya con él un
+  archivo de la biblioteca copia los permisos del original por descriptor, con `utils/fs.py::heredar_permisos`; quien
+  cree uno nuevo le da `MODO_ARCHIVO`. `services/conversion.py::_copiar_permisos` hace lo primero, pero por nombre.
+- Guardar la ficha en un CBZ (`utils/cbz.py`) y exportar con ficha para Kavita dejaban el archivo en `0600` hasta
+  BL-PERM1 ([especificación](especificacion-BL-PERM1.md)). Los que quedaron así antes no se reparan solos: se cuentan y se
+  corrigen una vez, como el resto de lo que ya existía.
+- `preparar_en_raiz` (el importador, desde BL-REC1) y `safe_move_en_raiz` enlazan en el mismo dispositivo SOLO si el archivo es del proceso (o root): tras el `os.link` se le da `0664` antes de borrar el origen; en el importador, antes de que se vea. Si es de otro usuario (p. ej. Transmission) no se puede cambiar su modo, así que se copia y la copia nace con el modo de la biblioteca (cuesta espacio y tiempo extra en ese caso).
 - Con origen de otro usuario que el grupo no puede leer (p. ej. `0600` de Transmission), antes se enlazaba sin leer el
   contenido; ahora se intenta copiar y falla con un mensaje de permisos (ya no habla de symlink). Las descargas
   suelen ser legibles por el grupo.

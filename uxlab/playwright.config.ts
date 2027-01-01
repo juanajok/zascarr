@@ -7,7 +7,7 @@ export default defineConfig({
   retries: 0,
   timeout: 45_000,
   use: {
-    baseURL: process.env.BASE_URL ?? 'http://app:8000',
+    baseURL: process.env.BASE_URL ?? 'http://uxlab-app:8000',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     actionTimeout: 8_000,

@@ -14,6 +14,7 @@ from fastapi import APIRouter
 from fastapi.templating import Jinja2Templates
 
 from zascarr.config import get_settings
+from zascarr.services.idiomas import etiqueta_idioma
 from zascarr.services.primeros_pasos import fecha_llana
 from zascarr.utils.ruta_visible import ruta_visible
 from zascarr.web.componentes import registrar as registrar_componentes
@@ -54,6 +55,7 @@ def crear_templates() -> Jinja2Templates:
             "contexto_query": contexto.query,
             "contexto_campos": contexto.campos,
             "con_contexto": _con_contexto,
+            "lista_de_origen": contexto,
         }
 
     templates = Jinja2Templates(
@@ -67,6 +69,7 @@ def crear_templates() -> Jinja2Templates:
     templates.env.filters["etiqueta_procedencia"] = etiqueta_procedencia
     # Fechas legibles sin depender del locale del sistema (la Pi puede no tener es_ES).
     templates.env.filters["fecha_llana"] = fecha_llana
+    templates.env.filters["etiqueta_idioma"] = etiqueta_idioma
     # #294: una sola forma de enseñar una ruta —la del disco de la persona, no la del contenedor—
     # en todas las pantallas. Va en la fábrica, no en un router, para que la siguiente pantalla
     # que enseñe una ruta la tenga sin acordarse (y para que no vuelvan a convivir las dos formas).

@@ -37,7 +37,7 @@
 - [ ] 0.3 CI bloqueante **en verde sobre `SHA_DESPLIEGUE` exacto** (no sobre `4ab462b` ni sobre una cabeza anterior) (Suite unitaria, Pruebas con Postgres real, Docker build, pip-audit; `ruff` informativo puede estar en rojo).
 - [ ] 0.4 PO autoriza **desplegar en la Pi** con ese SHA (fecha/quién): ____________
 - [ ] 0.5 Ventana acordada y la persona que aceptará el aviso legal está presente (paso 4).
-- [ ] 0.6 **Ruta real de la biblioteca en la Pi fijada y anotada en la hoja de evidencia (§8)**: `RUTA_BIBLIOTECA = /media/WDElements/Tebeos` (confirmada por el PO el 2026-10-20). Se usa en 2.3 y 3.6; no se deja por decidir el día de la ejecución. **Es un disco externo: comprobar que está montado** antes de cualquier inventario (`findmnt /media/WDElements` debe responder). **Un aviso de montaje obliga a parar y consultar al PO; no se continúa**: un inventario de un disco no montado saldría vacío y parecería «sin cambios».
+- [ ] 0.6 **Ruta real de la biblioteca en la Pi fijada y anotada en la hoja de evidencia (§8)**: `RUTA_BIBLIOTECA = /media/disco/Tebeos` (confirmada por el PO el 2026-10-20). Se usa en 2.3 y 3.6; no se deja por decidir el día de la ejecución. **Es un disco externo: comprobar que está montado** antes de cualquier inventario (`findmnt /media/disco` debe responder). **Un aviso de montaje obliga a parar y consultar al PO; no se continúa**: un inventario de un disco no montado saldría vacío y parecería «sin cambios».
 - [ ] 0.7 **Condición de entrada (§1.3):** la predicción de la migración 0020 está **escrita y revisada por el PO** (nombre/fecha: ____________). **No se ejecuta `update.sh` mientras esta casilla esté sin marcar.**
 
 ## 1. Estado previo (solo lectura) y qué se espera
@@ -88,8 +88,8 @@ sudo sha256sum /opt/zascarr/.env | cut -d' ' -f1 > "$EV/env-sha256-antes.txt"   
 - [ ] 2.2 **Configuración (`.env`):** es un secreto y vive solo en la Pi. Antes de actualizar: copia con `sudo install -m 600 -o root -g root /opt/zascarr/.env /var/backups/zascarr/env-antes-despliegue-243` (queda **en la Pi**, nunca en la evidencia ni en Drive) y registrar **solo su SHA-256** (`env-sha256-antes.txt`).
 - [ ] 2.3 **Biblioteca:** no se copia (el actualizador no la toca). Se toma un **inventario** antes y después para demostrar que no cambió: **ruta, tamaño y fecha de modificación de todos los ficheros**, y **SHA-256 de una muestra determinista** (un SHA-256 de toda la biblioteca en una Pi con disco USB puede tardar horas y aporta poco a este objetivo: tamaño y fecha detectan cualquier cambio relevante; la muestra añade comprobación de contenido).
   ```bash
-  RUTA_BIBLIOTECA=/media/WDElements/Tebeos
-  findmnt /media/WDElements >/dev/null || echo "DISCO NO MONTADO: PARAR Y CONSULTAR AL PO (no continuar con los comandos siguientes)"
+  RUTA_BIBLIOTECA=/media/disco/Tebeos
+  findmnt /media/disco >/dev/null || echo "DISCO NO MONTADO: PARAR Y CONSULTAR AL PO (no continuar con los comandos siguientes)"
   cd "$RUTA_BIBLIOTECA"
   # inventario completo: ruta <TAB> tamaño <TAB> mtime (ordenado, reproducible)
   sudo find . -type f -printf '%P\t%s\t%T@\n' | LC_ALL=C sort > "$EV/biblioteca-antes.tsv"
@@ -115,7 +115,7 @@ sudo bash /opt/zascarr/zascarr/scripts/update.sh 2>&1 | tee "$EV/update.log"
   `docker exec zascarr-db psql -U comics_admin -d zascarr -tAc 'select version_num from alembic_version' | tee "$EV/alembic-despues.txt"`.
 - [ ] 3.4 `/api/health` → 200; contenedores `zascarr-orquestador` y `zascarr-db` en `healthy` (`docker ps`); `credenciales` terminado con código 0.
 - [ ] 3.5 `.env` byte a byte: `sudo sha256sum /opt/zascarr/.env` = `env-sha256-antes.txt`.
-- [ ] 3.6 Biblioteca intacta, **con el disco montado** (`findmnt /media/WDElements`): repetir el inventario de 2.3 como `biblioteca-despues.tsv` y comprobar `diff "$EV/biblioteca-antes.tsv" "$EV/biblioteca-despues.tsv"` **vacío** (ruta, tamaño y mtime), y `cd "$RUTA_BIBLIOTECA" && sudo sha256sum -c "$EV/biblioteca-muestra-antes.sha256"` → **todo OK**. Cualquier diferencia: se detiene y se informa al PO (no se repara).
+- [ ] 3.6 Biblioteca intacta, **con el disco montado** (`findmnt /media/disco`): repetir el inventario de 2.3 como `biblioteca-despues.tsv` y comprobar `diff "$EV/biblioteca-antes.tsv" "$EV/biblioteca-despues.tsv"` **vacío** (ruta, tamaño y mtime), y `cd "$RUTA_BIBLIOTECA" && sudo sha256sum -c "$EV/biblioteca-muestra-antes.sha256"` → **todo OK**. Cualquier diferencia: se detiene y se informa al PO (no se repara).
 
 ## 4. Reaceptación legal (consecuencia esperada del cambio de política)
 
@@ -177,7 +177,7 @@ Disparadores: `update.sh` falla a partir de su paso 5, la 0020 no deja el result
 | Paso | Hora | Quién | Resultado | Evidencia |
 |---|---|---|---|---|
 | 0.1 fusión autorizada | | | | |
-| 0.6 ruta de la biblioteca fijada y disco montado | | | `RUTA_BIBLIOTECA=/media/WDElements/Tebeos` | |
+| 0.6 ruta de la biblioteca fijada y disco montado | | | `RUTA_BIBLIOTECA=/media/disco/Tebeos` | |
 | 0.7 predicción 0020 revisada por el PO | | | | `prediccion-0020.txt` |
 | 0.4 despliegue autorizado | | | | |
 | 3 `update.sh` | | | | `update.log` |
@@ -221,13 +221,13 @@ A diferencia de la primera tanda (§9), esta vez **sí se siguió un plan con pa
 | Infraestructura | Solo `docker-compose.yml` (+3 líneas, `HOST_LIBRARY_DIR`); `scripts/`, `Dockerfile` y `alembic/` no cambian |
 | Aviso legal | `LEGAL.md` no cambia: la aceptación vigente (`cf5bde4f949117a1`) sigue siéndolo; no se aceptó nada |
 | Estado tras actualizar | `/api/health` 200; `zascarr-db` `healthy`; `zascarr-orquestador` pasó de `starting` a **`healthy` a las 14:23:01** (la única comprobación en ✗ del script, por tardar en arrancar tras recrear el contenedor; no es un fallo); 0 *tracebacks* en los 10 minutos siguientes |
-| `HOST_LIBRARY_DIR` | Vacío dentro del contenedor antes; **`/media/WDElements/Tebeos`** después; el montaje `/media/WDElements/Tebeos -> /media/library` no cambió |
+| `HOST_LIBRARY_DIR` | Vacío dentro del contenedor antes; **`/media/disco/Tebeos`** después; el montaje `/media/disco/Tebeos -> /media/library` no cambió |
 | `.env` | Hash idéntico antes y después (el contenido nunca sale de la Pi) |
 | Biblioteca | Inventario idéntico (ruta, tamaño y fecha de **1577** ficheros) antes y después |
 | Evidencia | Paquete previo SHA-256 `c918a1be477b20fcb511b60ca79c9df0d3dedd44e8576c8e3207ff49d5b2ef9f`; paquete final SHA-256 `4f1d94f10246773448374e0d9aceb6c64359dd4099007d162a2f41d20f4321db` (en la Pi; sin `.env`) |
 
 **Verificación visual por el PO (solo lectura):**
-- **Ruta real en la vista previa de «Desvincular» (#279): VERIFICADO.** En la ficha de *AIDP* (`#1`, vinculado el 21/10/2026), «Dónde está el archivo» dice `/media/WDElements/Tebeos/Comics/AIDP (2004)/AIDP 01 - Las Tierras Huecas […].cbr`, la ruta real del host y no `/media/library/…`. **No se pulsó «Desvincular el archivo».**
+- **Ruta real en la vista previa de «Desvincular» (#279): VERIFICADO.** En la ficha de *AIDP* (`#1`, vinculado el 21/10/2026), «Dónde está el archivo» dice `/media/disco/Tebeos/Comics/AIDP (2004)/AIDP 01 - Las Tierras Huecas […].cbr`, la ruta real del host y no `/media/library/…`. **No se pulsó «Desvincular el archivo».**
 - **«Pendientes por carpeta» (#273): VERIFICADO.** Frase de entrada «Elige una carpeta para revisar sus archivos.», «¿De dónde salen estos datos?» plegado, tres chips (`1121 sin serie`, `8 con serie sugerida`, `103 carpetas`) y, en cada carpeta, «Elegir la serie de esta carpeta» con la garantía justo debajo («No se crea ni se asigna nada hasta que confirmes.») y los detalles plegados.
 - **Ficha de una serie (#280): VERIFICADO** (*La espada del inmortal*, unos 30 números): primero «Consulta tus números y ajusta la búsqueda automática.» y la política de búsqueda; después «En tu biblioteca» y «Archivos por número»; «Fuentes y atribución» plegado. Observación: la sección de búsqueda automática enseña dos avisos largos seguidos («Al cambiar el selector se guarda al momento…» y «“Números que aún no han salido” está deshabilitado…»); no es un fallo de este despliegue, queda para la revisión de texto (U21 sigue abierta para la ficha).
 - **Descubrir (#281): VERIFICADO** (búsqueda «one piece», 40 resultados): el selector sale **sin preselección** («Elige la tradición…») y bajo cada resultado de Comic Vine dice «La fuente no indica tradición: se sugiere Grapa americana por defecto. Es solo una pista de la fuente, no de la obra: elige tú.» Es la variante **«por defecto»** de la procedencia, no «la fuente lo clasifica como…»; para *One Piece* (un manga) la pista por defecto de Comic Vine es la que ya se sabía poco fiable y por eso se dice que es solo una pista. No se comprobó una fuente que no dé ninguna sugerencia (GCD o Tebeosfera sin dato).

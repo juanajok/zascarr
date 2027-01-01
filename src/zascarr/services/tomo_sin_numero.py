@@ -16,6 +16,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from zascarr.core.numero_para_revisar import numero_para_revisar
 from zascarr.models import (
     ASIGNACION_ESTADOS_VIVOS,
     AsignacionOperacion,
@@ -42,6 +43,10 @@ FORMATOS = {
     "suelto": FORMATOS_ESPECIAL,
 }
 NADA = "No se ha vinculado nada."
+# BL-UX8: formatos de la vista previa de una serie nueva (valen para las dos opciones).
+FORMATOS_EN_EL_ALTA = tuple(
+    (f.value, ETIQUETAS_DE_FORMATO[f])
+    for f in FORMATOS["obra"] if f in FORMATOS["suelto"])
 
 
 @dataclass(frozen=True)
@@ -60,9 +65,9 @@ class SinNumeroError(ValueError):
     """No se puede vincular; el mensaje es para la persona."""
 
 
-def _sin_numero_en_el_nombre(nombre: str) -> bool:
+def sin_numero_en_el_nombre(nombre: str) -> bool:
     p = parse_comic_filename(nombre)
-    return not p.issue_number and not p.is_pack
+    return not numero_para_revisar(nombre, p).numero and not p.is_pack
 
 
 async def _publicaciones(db: AsyncSession, serie_id: UUID) -> list[tuple[Issue, int]]:
@@ -88,7 +93,7 @@ async def opciones_sin_numero(db: AsyncSession, archivo_id: str, serie_id: UUID)
     archivo = await db.get(File, UUID(archivo_id))
     serie = await db.get(Series, serie_id)
     if (archivo is None or serie is None or archivo.issue_id is not None
-            or archivo.review_dismissed or not _sin_numero_en_el_nombre(archivo.file_name)):
+            or archivo.review_dismissed or not sin_numero_en_el_nombre(archivo.file_name)):
         return None
     publicaciones = await _publicaciones(db, serie.id)
     return Opciones(titulo=serie.title, obra=_admite_obra(serie, publicaciones),
@@ -114,7 +119,7 @@ async def vincular_sin_numero(
     archivo = await db.get(File, file_id, with_for_update=True)
     if archivo is None or archivo.issue_id is not None or archivo.review_dismissed:
         raise SinNumeroError(f"Ese archivo ya no está pendiente. {NADA}")
-    if not _sin_numero_en_el_nombre(archivo.file_name):
+    if not sin_numero_en_el_nombre(archivo.file_name):
         raise SinNumeroError(f"El nombre del archivo trae número. {NADA}")
     en_curso = await db.execute(select(AsignacionOperacion.id).where(
         AsignacionOperacion.file_id == file_id,

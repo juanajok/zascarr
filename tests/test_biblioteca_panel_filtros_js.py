@@ -25,6 +25,7 @@ const boton = Object.assign(new Element(), { focus() { activo = this; }, getBoun
 const cerrar = Object.assign(new Element(), { closest(s) { return s === "[data-cerrar-filtros]" ? this : null; } });
 const campo = Object.assign(new Element(), { closest() { return null; } });
 const fuera = Object.assign(new Element(), { closest() { return null; } });
+const rejilla = Object.assign(new Element(), { focus() { activo = this; } });
 const panel = {
   open: true,
   querySelector(s) { return s === "summary" ? boton : null; },
@@ -32,7 +33,7 @@ const panel = {
   contains(e) { return e === cerrar || e === campo; },
 };
 const documento = {
-  getElementById: (id) => (id === "panel-filtros" ? panel : null),
+  getElementById: (id) => (id === "panel-filtros" ? panel : id === "rejilla" ? rejilla : null),
   addEventListener: (tipo, f) => { escuchas[tipo] = f; },
   body: { addEventListener() {} },
   get activeElement() { return activo; },
@@ -62,6 +63,19 @@ salida.escapeCerradoNoMueveFoco = activo === null;
 panel.open = true;
 escuchas.click({ target: fuera });
 salida.fueraCierra = panel.open === false;
+
+// H-21: tras aplicar, el panel se cierra; si el foco estaba dentro, pasa a los resultados.
+const aplicar = () => {
+  escuchas["htmx:before:swap"]({ detail: { ctx: { target: rejilla } } });
+  escuchas["htmx:after:swap"]({ detail: { ctx: { target: rejilla } } });
+};
+panel.open = true; activo = campo;
+aplicar();
+salida.filtroCierraTrasAplicar = panel.open === false;
+salida.focoPasaALosResultados = activo === rejilla;
+panel.open = true; activo = fuera;
+aplicar();
+salida.filtroCierraSinMoverFoco = panel.open === false && activo === fuera;
 console.log(JSON.stringify(salida));
 '''
 
@@ -80,4 +94,7 @@ def test_cerrar_filtros_cierra_el_panel_y_devuelve_el_foco(tmp_path):
         "escapeCierra": True,
         "escapeCerradoNoMueveFoco": True,
         "fueraCierra": True,
+        "filtroCierraTrasAplicar": True,
+        "focoPasaALosResultados": True,
+        "filtroCierraSinMoverFoco": True,
     }

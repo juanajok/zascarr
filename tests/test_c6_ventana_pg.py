@@ -7,6 +7,7 @@ ciclo hace commits cortos (la marca se confirma antes de la petición externa), 
 from __future__ import annotations
 
 import os
+from datetime import datetime, timedelta
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
@@ -155,7 +156,7 @@ class TestVentana:
         class RelojAtrasado(mod.datetime):
             @classmethod
             def now(cls, tz=None):
-                return super().now(tz) - mod.timedelta(days=2)
+                return datetime.now(tz) - timedelta(days=2)
 
         for n in range(1, 6):
             await mundo.item(n)
@@ -228,7 +229,7 @@ class TestVentana:
         class RelojAdelantado(mod.datetime):
             @classmethod
             def now(cls, tz=None):
-                return super().now(tz) + mod.timedelta(days=30)
+                return datetime.now(tz) + timedelta(days=30)
 
         await mundo.item(1, hace_min=20)
         await mundo.item(2, hace_min=40)
@@ -270,9 +271,10 @@ class TestManualesYAjustes:
                                       "and last_searched_at is not null"))).scalar()
         assert n == 2                                                     # lote = limit, aunque R = 0
 
-    def test_ac09_check_completions_sigue_usando_max_concurrent_downloads(self):
+    def test_ac09_solo_las_busquedas_usan_max_concurrent_downloads(self):
+        """BL-CICLO1 (D1, 2026-12-23): cerrar lo que ya llegó no usa la red y no lleva límite."""
         main = open("src/zascarr/main.py", encoding="utf-8").read()
-        assert "check_completions(limit=limit)" in main and "process_wishlist(limit=limit)" in main
+        assert "check_completions()" in main and "process_wishlist(limit=limit)" in main
 
     def test_ac30_r_fuera_de_0_a_10_se_rechaza(self):
         from pydantic import ValidationError

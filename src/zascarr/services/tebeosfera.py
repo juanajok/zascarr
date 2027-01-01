@@ -57,6 +57,7 @@ import structlog
 from lxml import html as lxml_html
 
 from zascarr.config import get_settings
+from zascarr.core.numeros_coleccion import ObservacionColeccion, analizar_numeros_coleccion
 from zascarr.utils.cortesia import (
     CortesiaProceso,
     PoliticaFuente,
@@ -113,6 +114,31 @@ _COUNT_RE = re.compile(r"(\d{1,4})\s*n[uú]meros?", re.IGNORECASE)
 _TITLE_SUFFIX_RE = re.compile(r"\s*\([^)]*\).*$")
 
 
+# Título de fila de una COLECCIÓN: «…(AAAA, EDITORIAL)» con el último paréntesis y, a lo
+# sumo, un sufijo «-SUBCOLECCION-». Sin coma, con barra, anidado o con varias editoriales
+# no hay editorial (ante la duda, nada).
+_EDITORIAL_CATALOGO_RE = re.compile(
+    r"\((\d{4}),\s*([^(),/;]{1,60}?)\)(?:\s+-[^-()]+-)?\s*$")
+# Una línea de la fila que sea EXACTAMENTE un intervalo «AAAA a AAAA».
+_INTERVALO_RE = re.compile(r"^\s*(\d{4})\s+a\s+(\d{4})\s*$", re.MULTILINE)
+
+
+def _editorial_de_coleccion(titulo_fila: str) -> str | None:
+    m = _EDITORIAL_CATALOGO_RE.search(titulo_fila)
+    if m is None or not 1800 <= int(m.group(1)) <= 2100:
+        return None
+    editorial = m.group(2).strip()
+    return editorial if editorial and not editorial.isdigit() else None
+
+
+def _anio_fin_de_intervalo(texto_fila: str) -> int | None:
+    intervalos = _INTERVALO_RE.findall(texto_fila)
+    if len(intervalos) != 1:
+        return None
+    inicio, fin = (int(x) for x in intervalos[0])
+    return fin if 1800 <= inicio <= fin <= 2100 else None
+
+
 @dataclass
 class TebeosferaResult:
     slug: str
@@ -123,6 +149,9 @@ class TebeosferaResult:
     cover_url: str | None = None
     description: str | None = None  # solo disponible a veces, en sagas
     site_url: str | None = None
+    # BL-IA08a (D7): solo de la fila de búsqueda, solo en colecciones y con patrón estricto.
+    editorial: str | None = None
+    end_year: int | None = None
 
 
 #: Palabras vacías que no aportan relevancia al comparar títulos.
@@ -259,6 +288,8 @@ class TebeosferaColeccion:
     peticiones: int = 1
     #: Slugs de las fichas de número enlazadas desde la colección (para resolver un nº).
     numeros_slugs: tuple[str, ...] = ()
+    #: Números propios observados (BL-IA08c): filtrados, deduplicados, con cobertura (diagnóstico).
+    observacion: ObservacionColeccion | None = None
 
     @property
     def formato(self) -> str | None:
@@ -619,14 +650,8 @@ def _parse_collection(html_fragment: str, slug: str) -> TebeosferaColeccion | No
         if len(valores) == 1:
             paginas = valores.pop()
 
-    numeros_slugs: list[str] = []
-    for enlace in ficha.xpath('.//a[contains(@href,"/numeros/")]'):
-        href = enlace.get("href") or ""
-        if "/numeros/" not in href:
-            continue
-        slug_numero = href.split("/numeros/", 1)[1].split(".html", 1)[0].strip("/")
-        if slug_numero and slug_numero not in numeros_slugs:
-            numeros_slugs.append(slug_numero)
+    observacion = analizar_numeros_coleccion(html_fragment, slug)
+    numeros_slugs = [n.slug for n in observacion.numeros]
 
     return TebeosferaColeccion(
         slug=slug,
@@ -646,6 +671,7 @@ def _parse_collection(html_fragment: str, slug: str) -> TebeosferaColeccion | No
         url_ficha=f"{_BASE_URL}/colecciones/{quote(slug, safe='-_.~')}.html",
         peticiones=1,
         numeros_slugs=tuple(numeros_slugs),
+        observacion=observacion,
     )
 
 
@@ -703,5 +729,7 @@ def _parse_results(html_fragment: str, kind: str) -> list[TebeosferaResult]:
             count_of_issues=int(count_match.group(1)) if count_match else None,
             cover_url=thumb[0] if thumb else None,
             site_url=f"{_BASE_URL}{href}",
+            editorial=_editorial_de_coleccion(raw_title) if kind == "collection" else None,
+            end_year=_anio_fin_de_intervalo(row_text) if kind == "collection" else None,
         ))
     return results

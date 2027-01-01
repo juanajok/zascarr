@@ -47,7 +47,7 @@ import hashlib
 import os
 import shutil
 import weakref
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -57,10 +57,17 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from zascarr.models import EDITION_KIND_A_FORMAT, File, Issue, IssueFormat, MetadataSource, Series
+from zascarr.models import (
+    EDITION_KIND_A_FORMAT,
+    File,
+    Issue,
+    IssueFormat,
+    MetadataSource,
+    Series,
+    SeriesKind,
+)
 from zascarr.services.comicinfo import aplicar_a_issue
 from zascarr.services.importer import build_library_path
-from zascarr.services.obra_unica import numero_y_formato_de_alta
 from zascarr.services.raices import (
     FotoDeRaices,
     RaizNoDisponibleError,
@@ -105,6 +112,7 @@ class EstadoResultado(enum.StrEnum):
     DESTINO_OCUPADO = "destino_ocupado"                           # CANCELA la operación y libera la reserva
     COLISION_EDICION = "colision_edicion"
     DATOS_NO_VALIDOS = "datos_no_validos"                         # p. ej. número vacío: la petición está mal
+    OBRA_UNICA = "obra_unica"                                     # tomo único y número nuevo, sin confirmar: no se toca nada
     NO_ENCONTRADO = "no_encontrado"
     ERROR = "error"
 
@@ -151,6 +159,15 @@ class PreviaAsignacion:
     carpeta: str | None = None
     nombre: str | None = None
     motivo: str = ""
+    #: BL-ASIG1: la serie es tomo único y este número no existe en ella; al confirmar pasa a serie normal.
+    tomo_unico: bool = False
+    #: U31: otra copia con el mismo contenido ya está en la biblioteca; se avisa sin bloquear.
+    aviso_duplicado: str = ""
+
+
+def _pide_serie_normal(serie: Series, issue: Issue | None) -> bool:
+    """BL-ASIG1: un número NUEVO en un tomo único (ADR 0022: una sola publicación) exige que la persona lo confirme."""
+    return issue is None and serie.kind == SeriesKind.ONE_SHOT
 
 
 async def _no_hacer_nada(_punto: str) -> None:
@@ -363,14 +380,18 @@ class AsignacionService:
     # ── API ──────────────────────────────────────────────────────────────────
 
     async def asignar(self, file_id: UUID, series_id: UUID, issue_number: str, *,
-                       aprender_alias: bool = True) -> Resultado:
+                       aprender_alias: bool = True, serie_normal: bool = False) -> Resultado:
         """Prepara (con commit) y ejecuta. La ejecución no se cancela con el cliente.
+
+        `serie_normal`: la persona ha confirmado que un tomo único pase a serie normal para admitir este número
+        (BL-ASIG1). Sin esa confirmación el resultado es `obra_unica` y no se toca nada.
 
         Si el destino lo ocupa un ajeno justo antes de publicar (`destino_ocupado`), la operación queda
         cancelada y se reintenta con el siguiente nombre libre (hasta `_REINTENTOS_DESTINO` veces)."""
         resultado = Resultado(EstadoResultado.ERROR, "sin intentar")
         for _ in range(_REINTENTOS_DESTINO):
-            preparada = await self._preparar(file_id, series_id, (issue_number or "").strip(), aprender_alias)
+            preparada = await self._preparar(file_id, series_id, (issue_number or "").strip(), aprender_alias,
+                                             serie_normal)
             if isinstance(preparada, Resultado):
                 return preparada
             resultado = await asyncio.shield(self._ejecutar(preparada))
@@ -378,11 +399,15 @@ class AsignacionService:
                 return resultado
         return resultado
 
-    async def reconciliar(self) -> list[Resultado]:
-        """Continúa o cierra las operaciones vivas. Consulta SOLO la tabla (índice parcial): no recorre la biblioteca."""
+    async def reconciliar(self, solo: Iterable[UUID] | None = None) -> list[Resultado]:
+        """Continúa o cierra las operaciones vivas (o, de ellas, solo las de `solo`). Consulta SOLO la tabla (índice
+        parcial): no recorre la biblioteca."""
         async with self._fabrica() as s:
             ids = [r[0] for r in (await s.execute(text(
                 f"SELECT id FROM asignacion_operaciones WHERE {VIVAS} ORDER BY creada"))).all()]  # noqa: S608 (solo interpola VIVAS)
+        if solo is not None:
+            pedidas = set(solo)
+            ids = [i for i in ids if i in pedidas]
         resultados = []
         for i in ids:
             r = await self._ejecutar(i)
@@ -392,7 +417,8 @@ class AsignacionService:
 
     # ── 1. preparar ──────────────────────────────────────────────────────────
 
-    async def _preparar(self, file_id, series_id, issue_number, aprender_alias: bool = True) -> UUID | Resultado:
+    async def _preparar(self, file_id, series_id, issue_number, aprender_alias: bool = True,
+                        serie_normal: bool = False) -> UUID | Resultado:
         if not issue_number:
             return Resultado(EstadoResultado.DATOS_NO_VALIDOS, "El número de issue no puede estar vacío")
         async with self._fabrica() as s:
@@ -421,6 +447,9 @@ class AsignacionService:
                 return Resultado(EstadoResultado.COLISION_EDICION, "Ese número ya existe como otra edición")
             if issue is not None and file.issue_id == issue.id:
                 return Resultado("ya_asignado", "Ya estaba asignado", file.file_path)
+            pasa_a_normal = _pide_serie_normal(serie, issue)
+            if pasa_a_normal and not serie_normal:
+                return Resultado(EstadoResultado.OBRA_UNICA, "La serie es tomo único: falta confirmar que pase a normal")
 
             origen = Path(file.file_path)
             try:
@@ -457,6 +486,8 @@ class AsignacionService:
                              "t": str(candidato.with_name(f".{candidato.name}.{op_id.hex[:8]}.part")),
                              "sz": st.st_size, "mt": st.st_mtime_ns, "sha": sha, "s": series_id,
                              "n": issue_number, "fmt": formato.value, "alias": aprender_alias})
+                    if pasa_a_normal:             # en la MISMA transacción: sin operación, la serie no cambia
+                        serie.kind = SeriesKind.REGULAR
                     await s.commit()
                     return op_id
                 except IntegrityError as exc:
@@ -786,11 +817,11 @@ class AsignacionService:
                     return await self._abandonar(op, prop, Resultado(
                         EstadoResultado.COLISION_EDICION, "Ese número apareció como otra edición mientras se copiaba"))
                 if issue is None:
-                    numero_alta, formato_alta = numero_y_formato_de_alta(
-                        serie, op["issue_number"], IssueFormat(op["formato"]))
-                    issue = Issue(series_id=serie.id, issue_number=numero_alta,
+                    # BL-ASIG1: SIEMPRE el número y el formato de la operación. `_bd_apunta_al_destino` compara con
+                    # ellos antes de retirar el original: si aquí se guardara otra cosa, no se cerraría nunca.
+                    issue = Issue(series_id=serie.id, issue_number=op["issue_number"],
                                   locked_fields=["series_id", "issue_number"],
-                                  format=formato_alta)
+                                  format=IssueFormat(op["formato"]))
                     s.add(issue)
                     await s.flush()
                 nombre_original = file.file_name
@@ -1014,6 +1045,34 @@ async def reconciliar_al_arrancar(servicio: AsignacionService | None = None) -> 
     return 0
 
 
+async def _aviso_duplicado(db: AsyncSession, file: File) -> str:
+    """U31: otra copia con el mismo contenido ya en la biblioteca, sin bloquear."""
+    if not file.sha256_hash:
+        return ""
+    copia = (await db.execute(
+        select(File, Issue, Series)
+        .outerjoin(Issue, Issue.id == File.issue_id)
+        .outerjoin(Series, Series.id == Issue.series_id)
+        .where(
+            File.id != file.id,
+            File.sha256_hash == file.sha256_hash,
+            File.is_missing.is_(False),
+        )
+        .order_by(File.id)
+        .limit(1)
+    )).first()
+    if copia is None:
+        return ""
+    otro, su_issue, su_serie = copia
+    if su_serie is None:
+        return f"El archivo «{otro.file_name}» es idéntico y ya está en tu biblioteca."
+    destino = su_serie.title
+    if su_issue is not None and su_issue.issue_number:
+        destino += f" #{su_issue.issue_number}"
+    return (f"El archivo «{otro.file_name}» es idéntico y ya está en tu biblioteca, "
+            f"en «{destino}».")
+
+
 async def previsualizar_asignacion(
     db: AsyncSession,
     biblioteca: Path,
@@ -1069,6 +1128,7 @@ async def previsualizar_asignacion(
         raiz.path, serie, numero, origen.suffix,
         issue_title=issue.title if issue is not None else None,
         issue_format=issue.format if issue is not None else None)
+    aviso_duplicado = await _aviso_duplicado(db, file)
     for k in range(0, 1000):
         candidato = canonico if k == 0 else canonico.with_name(
             f"{canonico.stem} ({k}){canonico.suffix}")
@@ -1080,5 +1140,7 @@ async def previsualizar_asignacion(
             continue
         return PreviaAsignacion(
             "ok", serie=serie.title, numero=numero,
-            carpeta=canonico.parent.name, nombre=candidato.name)
+            carpeta=canonico.parent.name, nombre=candidato.name,
+            tomo_unico=_pide_serie_normal(serie, issue),
+            aviso_duplicado=aviso_duplicado)
     return PreviaAsignacion("error", motivo="No se encontró un nombre de destino libre.")

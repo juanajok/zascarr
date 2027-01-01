@@ -1,0 +1,6 @@
+{#- BL-OBJ1: `quiero_ruta` (ficha) y `quiero_leer` (¿ya apuntada?). Neutro: el principal es leer. -#}
+<form method="post" action="{{ quiero_ruta }}/quiero-leer" class="quiero-leer-form">
+  <input type="hidden" name="accion" value="{{ 'quitar' if quiero_leer else 'apuntar' }}">
+  {% if volver %}<input type="hidden" name="volver" value="{{ volver }}">{% endif %}
+  <button type="submit" class="btn sm">{{ "Ya no quiero leerla" if quiero_leer else "Quiero leerla" }}</button>
+</form>

@@ -1,26 +1,36 @@
 """Cliente Transmission JSON-RPC."""
+import asyncio
+
 import httpx
 import structlog
 
 from zascarr.config import get_settings
+from zascarr.services.compartidos import carpeta_para_transmission, dentro_de
 
 logger = structlog.get_logger()
 
+#: BL-CICLO2: lo que pueden durar, todas juntas, las preguntas sobre la carpeta.
+PLAZO_PREGUNTAS_S = 10.0
+
 
 class TransmissionClient:
-    def __init__(self):
+    def __init__(self, url: str | None = None, auth: tuple[str, str] | None = None):
+        """Sin `url`, lo guardado; con ella, lo que se está probando en Ajustes."""
         s = get_settings()
-        self._rpc_url = f"{s.transmission_url}/transmission/rpc"
-        self._auth = (
-            (s.transmission_username, s.transmission_password) if s.transmission_username else None
-        )
+        if url is None:
+            url = s.transmission_url
+            auth = ((s.transmission_username, s.transmission_password)
+                    if s.transmission_username else None)
+        self._rpc_url = f"{url}/transmission/rpc"
+        self._auth = auth
         self._session_id = ""
 
-    async def _rpc(self, method: str, arguments: dict | None = None) -> dict:
+    async def _rpc(self, method: str, arguments: dict | None = None,
+                   *, timeout: float = 30.0) -> dict:
         payload = {"method": method}
         if arguments:
             payload["arguments"] = arguments
-        async with httpx.AsyncClient(timeout=30.0) as client:
+        async with httpx.AsyncClient(timeout=timeout) as client:
             for _ in range(2):
                 headers = {}
                 if self._session_id:
@@ -33,14 +43,55 @@ class TransmissionClient:
                 return r.json()
         return {"result": "error", "arguments": {}}
 
+    async def _existe(self, carpeta: str) -> bool | None:
+        """¿Existe para Transmission? `None` si no se puede saber."""
+        try:
+            data = await self._rpc("free-space", {"path": carpeta}, timeout=5.0)
+            libre = data["arguments"]["size-bytes"]
+        except Exception:  # noqa: BLE001 — preguntar nunca puede impedir un envío
+            return None
+        if isinstance(libre, bool) or not isinstance(libre, (int, float)):
+            return None
+        return libre >= 0
+
+    async def carpeta_sirve(self, carpeta: str) -> bool | None:
+        """Existe, o es una subcarpeta de la de descargas: esa la crea Transmission."""
+        existe = await self._existe(carpeta)
+        if existe is not False:
+            return existe
+        s = get_settings()
+        for raiz in (getattr(s, "host_downloads_dir", ""), getattr(s, "downloads_path", None)):
+            resto = dentro_de(carpeta, raiz)
+            if resto is not None and resto.parts:
+                return await self._existe(str(raiz))
+        return False
+
+    async def elegir_carpeta(self, configurada: str) -> tuple[str | None, bool | None]:
+        """BL-CICLO2: a qué carpeta se envía y si sirve (`None`: no se ha podido comprobar)."""
+        traducida = carpeta_para_transmission(configurada, get_settings())
+        try:
+            async with asyncio.timeout(PLAZO_PREGUNTAS_S):
+                for carpeta in dict.fromkeys((traducida, configurada)):
+                    sirve = await self.carpeta_sirve(carpeta)
+                    if sirve is None:
+                        return traducida, None
+                    if sirve:
+                        return carpeta, True
+        except TimeoutError:
+            return traducida, None
+        return None, False
+
     async def add_torrent(self, url: str, download_dir: str | None = None) -> dict | None:
         s = get_settings()
-        dir_configurado = download_dir or s.transmission_download_dir
-        data = await self._rpc("torrent-add", {
-            "filename": url,
-            "download-dir": dir_configurado,
-            "paused": False,
-        })
+        configurada = str(download_dir or s.transmission_download_dir or "")
+        # BL-CICLO2: Transmission acepta una carpeta que no existe y falla al terminar, con
+        # todo descargado en la temporal. Por eso se comprueba antes de enviar.
+        carpeta, sirve = await self.elegir_carpeta(configurada) if configurada else (None, None)
+        if sirve is False:
+            logger.warning("transmission.download_dir_invalido", resultado="no existe")
+        envio = {"filename": url, "paused": False}
+        data = await self._rpc(
+            "torrent-add", {**envio, "download-dir": carpeta} if carpeta else envio)
         agregado = data.get("arguments", {}) or {}
         added = agregado.get("torrent-added") or agregado.get("torrent-duplicate")
         if added:
@@ -48,18 +99,13 @@ class TransmissionClient:
             return added
 
         # Un «torrent-add» que no devuelve torrent-added ni duplicate es un
-        # fallo que antes se perdía en silencio (2026-11-16). El caso habitual
-        # es una `download-dir` que no existe en el host: se reintenta con la
+        # fallo que antes se perdía en silencio (2026-11-16): se reintenta con la
         # carpeta por defecto de Transmission, que el importador también ve a
         # través del montaje de descargas, en vez de dejar el deseo colgado.
-        logger.warning("transmission.download_dir_invalido",
-                       carpeta=dir_configurado,
-                       resultado=str(data.get("result"))[:80])
-        if dir_configurado:
-            data = await self._rpc("torrent-add", {
-                "filename": url,
-                "paused": False,
-            })
+        if carpeta:
+            logger.warning("transmission.download_dir_invalido",
+                           resultado=str(data.get("result"))[:80])
+            data = await self._rpc("torrent-add", envio)
             agregado = data.get("arguments", {}) or {}
             added = (agregado.get("torrent-added")
                      or agregado.get("torrent-duplicate"))

@@ -28,7 +28,6 @@ from zascarr.services.series import (  # noqa: F401
     UNIDAD_DE_GRAPA,
     Huecos,
     SeriesService,
-    compute_missing_issues,
     huecos_de_serie,
     numeros_poseidos,
     numeros_poseidos_por_serie,
@@ -331,7 +330,7 @@ async def retirar_serie(
 
 @router.get("/{series_id}/missing")
 async def get_missing_issues(series_id: UUID, db: AsyncSession = Depends(get_db)):
-    """Números faltantes respecto a total_issues. Alimenta la wishlist.
+    """Números de la serie que no tienes (BL-NUM1). Alimenta la wishlist.
 
     Sin total conocido devuelve lista vacía (no se inventa nada)."""
     series = (await db.execute(select(Series).where(Series.id == series_id))).scalar_one_or_none()

@@ -1,0 +1,65 @@
+{#- BL-ASIG1 §3: vista previa y resultado de «Recuperar números». Sin reglas propias: todo sale de `services/recuperar_numeros.py`.
+    El panel se sustituye a sí mismo; sin JS el formulario es un POST normal y la respuesta, la página entera. -#}
+{% set url = "/ui/series/" ~ series_id ~ "/recuperar-numeros" %}
+{% macro pl(n, uno, varios) %}{{ uno if n == 1 else varios }}{% endmacro %}
+<section id="recuperar-numeros" class="card" aria-labelledby="rec-titulo">
+  {% if recuperados %}
+  <h2 id="rec-titulo" class="titulo-frase">{{ recuperados }} {{ pl(recuperados, "número recuperado", "números recuperados") }}.</h2>
+  {{ ui.aviso("ok", "ZascArr comprueba cada copia antes de borrar su original.") }}
+
+  {% elif aviso %}
+  <h2 id="rec-titulo" class="titulo-frase">{{ titulo }}</h2>
+  {{ ui.aviso(aviso[0], aviso[1]) }}
+
+  {% elif not p.elegibles %}
+  <h2 id="rec-titulo" class="titulo-frase">{{ titulo }}</h2>
+  {% if p.por_retirar %}
+  {{ ui.aviso("info", pl(p.por_retirar, "Queda 1 original", "Quedan " ~ p.por_retirar ~ " originales") ~ " por retirar. ZascArr lo vuelve a intentar cada vez que arranca.") }}
+  {% elif not p.fuera %}
+  {{ ui.aviso("info", "No hay nada que recuperar en esta serie.") }}
+  {% endif %}
+
+  {% else %}
+  {% set n = p.elegibles | length %}
+  <h2 id="rec-titulo" class="titulo-frase">{{ n }} {{ pl(n, "número vuelve", "números vuelven") }} a su sitio.</h2>
+  <ul class="desv-lista">
+    {% if p.pasa_a_serie_normal %}<li>«{{ p.titulo }}» deja de ser tomo único y pasa a serie normal.</li>{% endif %}
+    {% if p.originales %}
+    <li>{{ pl(p.originales, "Se borra 1 archivo original", "Se borran " ~ p.originales ~ " archivos originales") }} ({{ p.bytes | tamano }}),
+      {{ pl(p.originales, "solo", "cada uno solo") }} si su copia en la biblioteca es idéntica.</li>
+    {% endif %}
+    {% if p.sin_numero %}<li>{{ p.sin_numero }} {{ pl(p.sin_numero, "publicación sin número se queda como está", "publicaciones sin número se quedan como están") }}.</li>{% endif %}
+  </ul>
+  <details>
+    <summary>{{ pl(n, "Ver el archivo", "Ver los " ~ n ~ " archivos") }}</summary>
+    <ul class="desv-lista">
+      {% for a in p.elegibles %}
+      <li><strong>Nº {{ a.numero }}</strong> · <span class="nombre-archivo">{{ a.original | nombre_de_ruta }}</span>
+        <span class="nombre-archivo muted">{{ a.original | carpeta_visible }}</span><br>
+        En tu biblioteca: <span class="nombre-archivo">{{ a.nombre }}</span></li>
+      {% endfor %}
+    </ul>
+  </details>
+  <p class="muted">Si alguno no es de esta serie, recupéralo igual y usa después «Desvincular» en la ficha.</p>
+  {% endif %}
+
+  {% if p and p.fuera %}
+  <h3 class="titulo-frase">{{ pl(p.fuera | length, "1 archivo se queda como está", (p.fuera | length) ~ " archivos se quedan como están") }}</h3>
+  <ul class="desv-lista">
+    {% for a in p.fuera %}<li><span class="nombre-archivo">{{ a.original | nombre_de_ruta }}</span>: ya hay otro nº {{ a.numero }} en esta serie.</li>{% endfor %}
+  </ul>
+  {% endif %}
+
+  <div class="vinc-acciones">
+    {% if p and p.elegibles %}
+    <form method="post" action="{{ url }}" hx-post="{{ url }}" hx-target="#recuperar-numeros" hx-swap="outerHTML"
+          hx-disable="find button">
+      <input type="hidden" name="token" value="{{ p.token }}">
+      <button type="submit" class="primary">Recuperar {{ p.elegibles | length }} {{ pl(p.elegibles | length, "número", "números") }}{% if p.originales %} y borrar {{ pl(p.originales, "el original", "los originales") }}{% endif %}</button>
+    </form>
+    {% elif aviso and aviso[0] == "warn" %}
+    <a class="btn primary" href="{{ url }}">Abrir de nuevo</a>
+    {% endif %}
+    <a class="btn ghost sm" href="/ui/series/{{ series_id }}">Volver a la serie</a>
+  </div>
+</section>

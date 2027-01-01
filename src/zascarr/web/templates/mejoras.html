@@ -4,8 +4,17 @@
 <p><a class="back-link" href="/ui/biblioteca">← Volver a Biblioteca</a></p>
 <h1>Mejoras</h1>
 <p class="subtitle">Mejores copias para números que ya tienes. ZascArr propone; tú decides.</p>
+<details class="mejora-ayuda">
+  <summary>¿Qué significan «básica», «media» y «alta»?</summary>
+  <p class="caption">La calidad es una orientación: «alta» es una copia digital declarada; «media»,
+    un escaneo de alta calidad; «básica», un escaneo sin más datos; si no consta, dice «sin datos».
+    Las semillas son las fuentes que comparten la descarga: más semillas suelen descargar antes,
+    pero no garantizan mejor calidad. La copia actual se indica en cada propuesta.</p>
+</details>
 {% if aviso %}{{ ui.aviso("ok", aviso) }}{% endif %}
 {% if error %}{{ ui.aviso("amber", error) }}{% endif %}
+{% if aviso_escaneo %}{{ ui.aviso("info", aviso_escaneo) }}{% endif %}
+{% if aviso_descarga %}{{ ui.aviso("info", aviso_descarga) }}{% endif %}
 <form method="post" action="/ui/mejoras/escanear" class="mejoras-escanear">
   <button type="submit" class="btn ghost">Buscar mejoras ahora</button>
 </form>
@@ -18,6 +27,7 @@
     <div>
       <a href="/ui/series/{{ fila.m.serie.id }}/numero/{{ fila.m.issue.id }}">{{ fila.m.serie.title }} #{{ fila.m.issue.issue_number or "(sin número)" }}</a>
       <p class="muted">Tu copia: {{ fila.m.current_label }} · propuesta: {{ fila.m.candidate_label }}</p>
+      <p class="muted">Archivo actual: {% if fila.m.archivo %}«{{ fila.m.archivo.file_name }}»{% else %}no consta{% endif %}</p>
       <strong>{{ fila.m.propuesta.candidate_title }}</strong>
       <p class="muted">{{ fila.m.propuesta.candidate_indexer }} · {{ (fila.m.propuesta.candidate_size_bytes / 1048576) | round(1) }} MB · {{ fila.m.propuesta.candidate_seeders }} semillas</p>
     </div>

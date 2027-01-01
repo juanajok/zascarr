@@ -124,6 +124,23 @@ def _resultado(**kw):
 @pytest.mark.usefixtures("con_clave_de_firma")
 class TestBuscar:
 
+    def test_idioma_seleccionado_conserva_desconocidos_y_excluye_otro(self):
+        resultados = [
+            _resultado(title="En español", idioma="es", external_id="1"),
+            _resultado(title="Sin dato", idioma=None, external_id="2"),
+            _resultado(title="En inglés", idioma="en", external_id="3"),
+        ]
+        buscar = AsyncMock(return_value=Busqueda(resultados, [], {"comic_vine": "ok"}))
+        with use_fake_session(FakeSession()) as client, \
+             patch("zascarr.web.discovery.DiscoveryService.search_detallada", buscar):
+            respuesta = client.get("/ui/descubrir/buscar", params={"q": "serie", "idioma": "es"})
+        assert respuesta.status_code == 200
+        assert "En español" in respuesta.text and "Sin dato" in respuesta.text
+        assert "En inglés" not in respuesta.text
+        assert "Idioma no indicado" in respuesta.text
+        assert "idioma=es" in respuesta.headers["HX-Replace-Url"]
+        buscar.assert_awaited_once_with("serie", idioma="es")
+
     def test_busca_y_renderiza_resultados(self):
         with use_fake_session(FakeSession()) as client, \
              patch("zascarr.web.discovery.DiscoveryService.search_detallada",
@@ -212,13 +229,12 @@ class TestBuscar:
         assert (c.fuente, c.id_externo, c.titulo, c.anio) == ("comic_vine", "1234", "Batman", 2011)
         assert verificar_token_candidata(token, "Comics/Flash (1987)", SECRETO) is None     # no vale en un grupo
 
-    def test_la_tradicion_no_viene_preseleccionada_y_la_sugerencia_es_solo_un_texto(self):
+    def test_la_tradicion_explicita_sale_preseleccionada_y_se_puede_cambiar(self):
         html = self._buscar([_resultado(tradition_guess=ComicTradition.MANGA,
                                         tradition_provenance=ProcedenciaTradicion.EXPLICITA)])
         select = html[html.index("<select"):html.index("</select>")]
-        assert "required" in select and select.count("selected") == 1          # solo el marcador vacío
-        assert 'value="" selected disabled' in select
-        assert 'value="manga" selected' not in select
+        assert "required" in select and select.count("selected") == 1          # BL-QUIERO1 (R1.2)
+        assert 'value="manga" selected' in select and 'value="" disabled' in select
         assert "La fuente lo clasifica como Manga" in html
         assert "no de la obra: elige tú" in html
 
@@ -258,15 +274,14 @@ class TestEscenariosCA6DeU15:
     def _select(html: str) -> str:
         return html[html.index("<select"):html.index("</select>")]
 
-    def test_dato_explicito_respaldado_se_presenta_como_pista_y_no_se_preselecciona(self):
-        """AniList declara el tipo manga: se conserva la copy original de U15 y no se preselecciona."""
+    def test_dato_explicito_respaldado_se_preselecciona_y_conserva_la_pista(self):
+        """AniList declara el tipo manga: se conserva la copy de U15; desde BL-QUIERO1 sale marcada."""
         html = self._buscar([_resultado(
             source=MetadataSource.ANILIST, external_id="1", title="One Piece", start_year=1997,
             site_url=None, tradition_guess=ComicTradition.MANGA,
             tradition_provenance=ProcedenciaTradicion.EXPLICITA)])
         select = self._select(html)
-        assert select.count("selected") == 1 and 'value="" selected disabled' in select
-        assert 'value="manga" selected' not in select
+        assert select.count("selected") == 1 and 'value="manga" selected' in select
         assert "La fuente lo clasifica como Manga" in html
         assert "no de la obra: elige tú" in html
 
@@ -369,6 +384,28 @@ class TestPortada:
             "source": "comic_vine",
         })
         assert r.status_code == 400
+
+    @pytest.mark.parametrize("source", ["fandom_dc", "fandom_marvel"])
+    def test_host_de_fandom_sirve_su_portada(self, tmp_path, monkeypatch, source):
+        """BL-PORT9: la portada del número de Fandom usa el CDN permitido de las dos wikis."""
+        from zascarr.config import get_settings
+        get_settings.cache_clear()
+        monkeypatch.setenv("COVERS_CACHE_PATH", str(tmp_path))
+
+        async def fake_fetch(url, dest, **kwargs):
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(b"\xff\xd8\xff")
+            return True
+
+        with patch("zascarr.web.discovery.fetch_and_cache_cover", fake_fetch):
+            client = TestClient(app)
+            r = client.get("/ui/descubrir/portada", params={
+                "url": "https://static.wikia.nocookie.net/marvel_dc/images/x.jpg",
+                "source": source,
+            })
+
+        get_settings.cache_clear()
+        assert r.status_code == 200
 
     def test_host_permitido_sirve_la_imagen_cacheada(self, tmp_path, monkeypatch):
         from zascarr.config import get_settings

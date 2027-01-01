@@ -9,6 +9,7 @@ lógica de negocio (ya cubierta en test_wishlist_service.py).
 from __future__ import annotations
 
 import re
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
@@ -18,7 +19,15 @@ from fastapi.testclient import TestClient
 from zascarr.config import get_settings
 from zascarr.database import get_db
 from zascarr.main import app
-from zascarr.models import ComicTradition, LegalAcknowledgment, Series, Wishlist, WishlistStatus
+from zascarr.models import (
+    ComicTradition,
+    LegalAcknowledgment,
+    Series,
+    Wishlist,
+    WishlistOrigin,
+    WishlistStatus,
+)
+from zascarr.services.candidatos import serializar_candidato
 from zascarr.services.orchestrator import Orchestrator, crear_token_candidato
 from zascarr.services.prowlarr import SearchResult
 
@@ -99,6 +108,41 @@ def make_wishlist_item(series=None, status=WishlistStatus.WANTED) -> Wishlist:
 
 
 class TestIndex:
+
+    def test_muestra_el_candidato_guardado_con_enviar_este(self):
+        series = Series(id=uuid4(), title="Absolute Batman", tradition=ComicTradition.AMERICAN)
+        item = make_wishlist_item(series)
+        item.series = series
+        item.issue = None
+        item.candidates = [serializar_candidato(SearchResult(
+            "Absolute Batman 17 [HenryKabuto CRG].cbz", "forum:crg",
+            "ed2k://|file|Absolute%20Batman%2017.cbz|1|H|/", 1, 0, "comics"))]
+        sesion = FakeSession(exec_queue=[FakeExecResult([item]), _accepted()])
+        with use_fake_session(sesion) as client:
+            r = client.get("/ui/wishlist")
+
+        assert "Absolute Batman 17 [HenryKabuto CRG].cbz" in r.text
+        assert "Enviar este" in r.text
+        assert f'/ui/wishlist/{item.id}/enviar-candidato' in r.text
+
+    def test_muestra_ultima_pasada_cupo_y_proximo_intento(self):
+        series = Series(id=uuid4(), title="Antigua", tradition=ComicTradition.AMERICAN)
+        item = make_wishlist_item(series)
+        item.series = series
+        item.issue = None
+        ahora = datetime.now(UTC)
+        item.added_at = ahora - timedelta(days=3)
+        item.last_searched_at = ahora - timedelta(minutes=30)
+        item.origen = WishlistOrigin.POLICY
+        sesion = FakeSession(exec_queue=[FakeExecResult([item]), _accepted()])
+        with use_fake_session(sesion) as client:
+            r = client.get("/ui/wishlist")
+
+        assert "Última pasada:" in r.text
+        assert "Próximo intento:" in r.text
+        assert "Búsquedas automáticas para completar series:" in r.text
+        assert "1 usada en la última hora" in r.text
+        assert "Próximo intento: " in r.text
 
     def test_pagina_lista_items(self):
         series = Series(id=uuid4(), title="Sandman", tradition=ComicTradition.AMERICAN)
@@ -189,6 +233,14 @@ class TestEstadosRetiradoD8:
 
 class TestBuscarSerie:
 
+    def test_idioma_mantiene_consulta_y_senala_ausencia(self):
+        series = Series(id=uuid4(), title="Batman", tradition=ComicTradition.AMERICAN)
+        with use_fake_session(FakeSession(exec_queue=[FakeExecResult([series])])) as client:
+            r = client.get("/ui/wishlist/buscar-serie", params={"q": "bat", "idioma": "es"})
+        assert r.status_code == 200
+        assert "Batman" in r.text and "Idioma no indicado" in r.text
+        assert "idioma=es" in r.headers["HX-Replace-Url"]
+
     def test_devuelve_resultados_como_fragmento(self):
         series = Series(id=uuid4(), title="Batman", tradition=ComicTradition.AMERICAN, start_year=2011)
         with use_fake_session(FakeSession(exec_queue=[FakeExecResult([series])])) as client:
@@ -202,13 +254,14 @@ class TestBuscarSerie:
         assert "Sin coincidencias" in r.text
 
     def test_el_boton_no_dice_anadido_si_la_peticion_falla(self):
-        """OCTA-C2: el texto de éxito solo se pone con event.detail.successful."""
+        """OCTA-C2: el botón no dice «Añadido» por su cuenta. Desde BL-QUIERO1 (R6) solo abre la
+        pregunta; lo que ha pasado lo dice la respuesta del servidor."""
         series = Series(id=uuid4(), title="Batman", tradition=ComicTradition.AMERICAN)
         with use_fake_session(FakeSession(exec_queue=[FakeExecResult([series])])) as client:
             r = client.get("/ui/wishlist/buscar-serie?q=bat")
         assert r.status_code == 200
-        assert "event.detail.successful" in r.text
-        assert "No se pudo añadir" in r.text
+        assert f'hx-get="/ui/wishlist/pedir?series_id={series.id}"' in r.text
+        assert "Añadido" not in r.text
 
 
 class TestAnadir:
@@ -498,12 +551,12 @@ def test_buscar_ahora_avisa_de_que_puede_tardar_y_se_deshabilita():
     assert 'hx-post="/ui/wishlist/' in r.text and "buscar-ahora" in r.text
     assert 'hx-disable="this"' in r.text
     assert 'role="status" aria-live="polite"' in r.text
-    assert "puede tardar hasta 2 minutos" in r.text
+    assert "se atienden por turno" in r.text
 
 
-def test_anadir_deseo_inserta_la_fila_sin_recargar_la_pagina(monkeypatch):
-    """UX 2026-11-16: el botón recargaba con un hook que no se ejecutaba y la fila
-    no aparecía hasta refrescar a mano. Ahora se inserta al final de la lista."""
+def test_anadir_a_deseados_pregunta_sin_recargar_la_pagina(monkeypatch):
+    """UX 2026-11-16: el botón recargaba con un hook que no se ejecutaba. Desde BL-QUIERO1 (R6)
+    abre la pregunta debajo de la serie, sin recargar."""
     series = Series(id=uuid4(), title="DC K.O.", tradition=ComicTradition.AMERICAN)
     monkeypatch.setattr(
         "zascarr.web.wishlist.WishlistService.search_series",
@@ -511,9 +564,9 @@ def test_anadir_deseo_inserta_la_fila_sin_recargar_la_pagina(monkeypatch):
     with use_fake_session(FakeSession()) as client:
         r = client.get("/ui/wishlist/buscar-serie", params={"q": "DC"})
     assert r.status_code == 200
-    assert 'hx-target="#wishlist-list" hx-swap="beforeend"' in r.text
+    assert 'hx-target="next .pedir-paso" hx-swap="innerHTML"' in r.text
     assert "window.location.reload" not in r.text
-    assert "this.disabled = true" in r.text
+    assert "/ui/wishlist/anadir" not in r.text
 
 
 def test_un_deseo_descargado_se_puede_marcar_como_conseguido():
@@ -551,6 +604,41 @@ def test_la_fila_descargando_ofrece_ya_lo_tengo():
     assert r.status_code == 200
     assert "Ya lo tengo" in r.text
     assert "/marcar-conseguido" in r.text
+
+
+def test_quitar_confirma_segun_el_estado_del_deseo():
+    """U25: la confirmación no puede ser la misma para un deseo parado y para una descarga viva."""
+    series_parada = Series(id=uuid4(), title="Sandman", tradition=ComicTradition.AMERICAN)
+    parada = make_wishlist_item(series_parada, status=WishlistStatus.WANTED)
+    parada.series = series_parada
+    parada.issue = None
+    series_viva = Series(id=uuid4(), title="Flash", tradition=ComicTradition.AMERICAN)
+    viva = make_wishlist_item(series_viva, status=WishlistStatus.DOWNLOADING)
+    viva.series = series_viva
+    viva.issue = None
+    sesion = FakeSession(exec_queue=[FakeExecResult([parada, viva]), FakeExecResult([])])
+    with use_fake_session(sesion) as client:
+        r = client.get("/ui/wishlist")
+    assert r.status_code == 200
+    assert "¿Quitar «Sandman» de Deseados? No se descarga ni se borra nada." in r.text
+    assert "¿Quitar «Flash» de Deseados? No se cancela la descarga ni se borra el archivo; si llega, se importará." in r.text
+
+
+def test_el_panel_de_progreso_no_contradice_la_etiqueta_de_la_fila(monkeypatch):
+    """U25: el mismo deseo no se ve como «En cola» y «Descargando» a la vez."""
+    series = Series(id=uuid4(), title="Sandman", tradition=ComicTradition.AMERICAN)
+    item = make_wishlist_item(series, status=WishlistStatus.DOWNLOADING)
+    item.series = series
+    item.issue = None
+    item.download_backend = ""
+    item.download_ref = None
+    ajustes = get_settings().model_copy(update={"transmission_enabled": False})
+    monkeypatch.setattr("zascarr.web.wishlist.get_settings", lambda: ajustes)
+    sesion = FakeSession(exec_queue=[FakeExecResult([item])])
+    with use_fake_session(sesion) as client:
+        r = client.get("/ui/wishlist/progreso")
+    assert "Descargando…" in r.text
+    assert "En cola de descarga" not in r.text
 
 
 def test_la_pagina_explica_sin_ruido_y_resume_la_lista():
@@ -755,6 +843,22 @@ class TestUatp04Referencias:
     def _index(self, *items):
         return FakeSession(exec_queue=[FakeExecResult(list(items)), _accepted()])
 
+    def test_indice_distingue_numeros_guardados_en_el_deseo(self):
+        serie = Series(id=uuid4(), title="Green Lantern", tradition=ComicTradition.AMERICAN)
+        items = []
+        for numero in (0, 26, 27):
+            item = make_wishlist_item(serie)
+            item.series = serie
+            item.issue = None
+            item.numero = numero
+            items.append(item)
+        with use_fake_session(self._index(*items)) as client:
+            respuesta = client.get("/ui/wishlist")
+        for numero in (0, 26, 27):
+            referencia = f"Green Lantern #{numero}"
+            assert f'aria-label="Seleccionar {referencia}"' in respuesta.text
+            assert f'aria-label="Quitar {referencia} de Deseados"' in respuesta.text
+
     def test_row_usa_reference_name_con_fallback_title(self):
         from zascarr.web.wishlist import _row
 
@@ -833,7 +937,6 @@ class TestUatp04Referencias:
         assert "Flash (1987)" in r.text
         assert '<span data-texto>Añadir a deseados</span>' in r.text
         assert "Añadir a deseados</span><span class=\"sr\">: Flash (1987)" in r.text
-        assert "querySelector('[data-texto]')" in r.text
         assert "this.textContent" not in r.text
 
     def test_resultados_es_region_viva(self):
@@ -924,3 +1027,34 @@ class TestCausaYConfirmacion:
         assert "hx-confirm" not in t          # confirmación visible, no un diálogo
         assert t.index('<details class="candidato-confirmar">') < t.index("enviar-candidato")
         assert "Sí, descargar" in t and 'name="token"' in t
+
+
+class TestIdiomaDeseo:
+    def test_la_pagina_tiene_selector_de_idioma_de_edicion_y_de_descarga(self):
+        series = Series(id=uuid4(), title="Batman", tradition=ComicTradition.AMERICAN)
+        item = make_wishlist_item(series)
+        item.series = series
+        item.issue = None
+        sesion = FakeSession(exec_queue=[FakeExecResult([item]), _accepted()])
+        with use_fake_session(sesion) as client:
+            r = client.get("/ui/wishlist")
+
+        assert 'id="idioma-deseados"' in r.text
+        assert "Idioma de descarga" in r.text
+
+    def test_cambiar_idioma_no_busca_y_limpia_candidatos(self):
+        series = Series(id=uuid4(), title="Batman", tradition=ComicTradition.AMERICAN)
+        item = make_wishlist_item(series)
+        item.series = series
+        item.issue = None
+        item.candidates = [{"title": "Batman 012.cbz"}]
+        item.language = None
+        sesion = FakeSession(get_map={(Wishlist, item.id): item},
+                             exec_queue=[FakeExecResult([item]), _accepted()])   # U56
+        with use_fake_session(sesion) as client:
+            r = client.post(f"/ui/wishlist/{item.id}/idioma", data={"idioma": "es"})
+
+        assert r.status_code == 200
+        assert item.language == "es" and item.candidates == []
+        assert "Idioma de descarga" in r.text
+        assert 'value="es" selected' in r.text

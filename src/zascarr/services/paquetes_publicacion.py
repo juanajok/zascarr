@@ -19,9 +19,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from zascarr.config import get_settings
 from zascarr.models import PaqueteEstado, PaqueteOperacion
 from zascarr.services.asignacion import _renameat2_noreplace
+from zascarr.services.compartidos import carpeta_transmission_local
+from zascarr.services.comprobacion_disco import cerrojo_de_ciclo
 from zascarr.services.importer import Importer
 
 logger = structlog.get_logger()
+
+#: Lo que espera un paquete a que acabe otra importación (BL-REC1, R16).
+ESPERA_MAXIMA_CICLO_S = 600.0
+NO_TERMINO = "La importación no terminó correctamente; se puede reintentar."
 
 
 class PaquetePublicacionError(Exception):
@@ -33,7 +39,7 @@ class PaquetePublicacionError(Exception):
 
 def _descargas() -> Path:
     a = get_settings()
-    for valor in (a.transmission_download_dir, a.amule_incoming_dir, a.downloads_path):
+    for valor in (carpeta_transmission_local(a), a.downloads_path, a.amule_incoming_dir):
         if valor:
             p = Path(valor)
             if p.is_dir():
@@ -122,23 +128,29 @@ async def publicar_e_importar(s: AsyncSession, operacion_id: UUID) -> PaqueteOpe
         op.destino_dir = str(final)
         s.add(op)
         await s.commit()
-        for item in op.items:
-            origen = temp / item["nombre"]
-            if not origen.is_file() or origen.is_symlink():
-                raise PaquetePublicacionError("item", "Falta un tebeo extraído.")
-            shutil.copy2(origen, staging / item["nombre"])
-        try:
-            _renameat2_noreplace(staging, final)
-        except FileExistsError:
-            final = _nombre_libre(descargas, Path(op.paquete_path).stem + " bis")
-            _renameat2_noreplace(staging, final)
-            op.destino_dir = str(final)
-        op.estado = PaqueteEstado.IMPORTANDO
-        s.add(op)
-        await s.commit()
-        importador = Importer(s)
-        importador._scan_dirs = [final]
-        reporte = await importador.scan_and_import(disparador="paquete")
+        # Con el cerrojo desde antes de publicar: el ciclo no puede ver la carpeta y adelantarse.
+        async with cerrojo_de_ciclo(s.bind, espera_s=ESPERA_MAXIMA_CICLO_S) as libre:
+            if not libre:
+                raise PaquetePublicacionError("importacion", NO_TERMINO)
+            for item in op.items:
+                origen = temp / item["nombre"]
+                if not origen.is_file() or origen.is_symlink():
+                    raise PaquetePublicacionError("item", "Falta un tebeo extraído.")
+                shutil.copy2(origen, staging / item["nombre"])
+            try:
+                _renameat2_noreplace(staging, final)
+            except FileExistsError:
+                final = _nombre_libre(descargas, Path(op.paquete_path).stem + " bis")
+                _renameat2_noreplace(staging, final)
+                op.destino_dir = str(final)
+            op.estado = PaqueteEstado.IMPORTANDO
+            s.add(op)
+            await s.commit()
+            importador = Importer(s)
+            importador._scan_dirs = [final]
+            reporte = await importador.scan_and_import(disparador="paquete")
+        # Si un tebeo ha fallado, el importador ha deshecho su parte y `op` ha caducado.
+        await s.refresh(op)
         por_nombre = {_nombre_reporte(x): "importado" for x in reporte.imported}
         por_nombre.update({_nombre_reporte(x): "duplicado" for x in reporte.duplicates})
         por_nombre.update({_nombre_reporte(x): "revisar" for x in reporte.unsorted})
@@ -165,7 +177,7 @@ async def publicar_e_importar(s: AsyncSession, operacion_id: UUID) -> PaqueteOpe
         else:
             op.estado = PaqueteEstado.ERROR
             op.error_codigo = "importacion"
-            op.error_mensaje = "La importación no terminó correctamente; se puede reintentar."
+            op.error_mensaje = NO_TERMINO
         s.add(op)
         await s.commit()
         await asyncio.to_thread(shutil.rmtree, temp, True)

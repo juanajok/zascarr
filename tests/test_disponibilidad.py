@@ -273,6 +273,11 @@ class TestMensajes:
         assert "120 rutas" in html and "3 no estaban" in html
         assert "sin verificar" not in html
 
+    def test_la_fecha_de_disponibilidad_se_llama_comprobacion(self):
+        html = _html(EstadoComprobacion(resultado=R.COMPROBADA, fecha=AHORA, archivos_registrados=1))
+        assert "Última comprobación de archivos:" in html
+        assert "Última revisión de la biblioteca" not in html
+
 
 class TestPulidoVisual:
     """Hallazgos de la validación en navegador real (2026-10-28): paréntesis anidados, una caja dentro de otra caja y un
@@ -398,7 +403,7 @@ class TestRutas:
         r = _cliente(SesionQueFalla()).get("/estado")
 
         assert r.status_code == 200
-        assert "No se ha podido leer el resultado de la última revisión" in r.text
+        assert "No se ha podido leer el resultado de la última comprobación" in r.text
         assert "Esto no significa que todo esté disponible" in r.text
         assert "/srv/secreto" not in r.text
 

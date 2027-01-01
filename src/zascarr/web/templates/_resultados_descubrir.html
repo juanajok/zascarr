@@ -28,6 +28,7 @@
 {% if resultados %}<p class="discovery-count" aria-hidden="true">{{ resultados | length }} resultado{{ "s" if resultados | length != 1 }}</p>{% endif %}
 {% if not resultados %}
 {% if hay_resultados %}<p class="no-results">Ningún resultado se puede dar de alta.</p>
+{% elif idioma and hay_consultadas %}<p class="no-results">No hay resultados para este idioma en {{ consultadas }}.</p>
 {% elif hay_consultadas %}<p class="no-results">Sin coincidencias en {{ consultadas }}.</p>{% endif %}
 {% else %}
 <ul class="discovery-list">
@@ -37,6 +38,7 @@
     <div class="discovery-card-body">
       <div class="discovery-card-title">
         {{ r.titulo }}{% if r.anio %} ({{ r.anio }}){% endif %}
+        {% if idioma and not (r.idioma or '')|trim %}<span>Idioma no indicado</span>{% endif %}
         <span class="rotulo">{{ r.fuente | etiqueta_fuente }}</span>
         {% if r.sitio_url %}
         <a href="{{ r.sitio_url }}" target="_blank" rel="noopener noreferrer" title="Ver ficha original para confirmar"
@@ -52,12 +54,14 @@
         <input type="hidden" name="candidata" value="{{ r.token }}">
         <div class="discovery-card-actions">
           <select name="tradition" required aria-label="Tradición">
-            <option value="" selected disabled>Elige la tradición…</option>
+            {% set marcada = tradicion_preseleccionada(r.sugerida, r.procedencia) %}
+            <option value=""{% if not marcada %} selected{% endif %} disabled>Elige la tradición…</option>
             {% for value, label in tradiciones %}
-            <option value="{{ value }}">{{ label }}</option>
+            <option value="{{ value }}"{% if value == marcada %} selected{% endif %}>{{ label }}</option>
             {% endfor %}
           </select>
-          <button type="submit">Revisar</button>
+          <button type="submit" name="intencion" value="quiero">Lo quiero</button>
+          <button type="submit">Solo añadir a la biblioteca</button>
         </div>
         {% if r.sugerida %}
         {% set etiqueta = tradiciones | selectattr(0, "equalto", r.sugerida.value) | map(attribute=1) | first %}

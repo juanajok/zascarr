@@ -72,9 +72,9 @@ def test_por_revisar_usa_pendientes_y_no_archivos(monkeypatch):
                         lambda _db, _archivos: _async({}))
     html = _get("/ui/pendientes")
     t = visible(html)
-    assert "Pendientes que el sistema no supo clasificar solo." in t
-    assert "resuelves varios pendientes con una sola decisión" in t
+    assert "resuelves varios con una sola decisión" in t        # BL-UX10 R4
     assert "Ver los pendientes sueltos" in t
+    assert "_Unsorted" not in t
     assert "Archivos que el sistema" not in t
     assert "varios archivos" not in t
     assert "Ver los archivos sueltos" not in t

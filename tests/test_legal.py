@@ -88,6 +88,29 @@ class TestTextoDelAviso:
         crudo = LEGAL_MD_PATH.read_text(encoding="utf-8")
         assert current_legal_version() == hashlib.sha256(crudo.encode("utf-8")).hexdigest()[:16]
 
+    def test_el_aviso_no_tiene_marcadores_de_plantilla(self):
+        """U29: el texto que se sirve no deja huecos que parezcan sin terminar."""
+        from zascarr.services.legal import LEGAL_MD_PATH
+        texto = LEGAL_MD_PATH.read_text(encoding="utf-8")
+        for marca in ("[tu-", "ejemplo.com", "[tu ciudad", "tu-email@"):
+            assert marca not in texto
+
+    def test_el_cuerpo_no_nombra_internos_de_implementacion(self):
+        """U29: tablas, columnas, marcas de trazabilidad y nombres de campo se quedan fuera."""
+        from zascarr.services.legal import LEGAL_MD_PATH
+        texto = LEGAL_MD_PATH.read_text(encoding="utf-8")
+        for interno in (
+            "legal_acknowledgments", "accepted_at", "legal_version", "append-only",
+            "OCTA-E3", "OCTA-E4", "OCTA-E5", "ComicInfo.xml", "metadata_source",
+            "comicinfo_propio", "File.metadata_", "CNV5-4",
+        ):
+            assert interno not in texto
+
+    def test_el_aviso_empieza_por_un_resumen_llano(self):
+        from zascarr.services.legal import LEGAL_MD_PATH
+        texto = LEGAL_MD_PATH.read_text(encoding="utf-8")
+        assert "## 0. En resumen" in texto
+
 
 class TestVersion:
 
@@ -324,6 +347,7 @@ class TestVolverLegal:
         "/ui/descubrir/identificador?identificador=urn%3Aisbn%3A9788467900000",
         "/ui/mejoras",
         "/ui/mejoras?pagina=2",
+        f"/ui/arcos/{_ARCHIVO}",
         f"/ui/series/{_SERIE}",
         f"/ui/series/{_SERIE}?volver={_CONTEXTO_BIBLIOTECA}",
         f"/ui/series/{_SERIE}/numero/{_NUMERO}",
@@ -368,6 +392,9 @@ class TestVolverLegal:
         "/ui/wishlist?q=a&q=b",
         "/ui/wishlist?foo=bar",
         "/ui/mejoras?foo=bar",
+        "/ui/arcos",
+        f"/ui/arcos/{_ARCHIVO}?guardado=pedido",
+        f"/ui/arcos/{_ARCHIVO}/pedir",
         "/ui/mejoras?guardado=escaneado",
         "/ui/mejoras?pagina=0",
         "/ui/mejoras?pagina=abc",
@@ -446,6 +473,7 @@ class TestEtiquetasDeRetorno:
         (f"/ui/series/{_SERIE}", "a la serie"),
         (f"/ui/series/{_SERIE}/numero/{_NUMERO}", "al número"),
         (f"/ui/leer/{_ARCHIVO}", "al lector"),
+        (f"/ui/arcos/{_ARCHIVO}", "a la saga"),
     ])
     def test_rama_aceptada_nombra_el_destino(self, destino, etiqueta):
         ack = LegalAcknowledgment(legal_version=current_legal_version(),
@@ -680,7 +708,7 @@ class TestUatp01RetornoDelAviso:
         assert 'tabindex="-1" autofocus' in r.text
         # Debajo de la frase de entrada y antes del formulario.
         assert r.text.index('class="subtitle"') < r.text.index("Faltan casillas por marcar")
-        assert r.text.index("Faltan casillas por marcar") < r.text.index("<form")
+        assert r.text.index("Faltan casillas por marcar") < r.text.index("<form", r.text.index("<main"))
 
     def test_solo_hay_un_autofocus_en_el_wizard(self):
         with use_fake_session(FakeSession(rows=[])) as client:

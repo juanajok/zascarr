@@ -1,0 +1,11 @@
+{#- R3.5: la serie quedó añadida y lo pedido no. Repetir es seguro: ni duplica la serie ni los deseos. -#}
+<div class="alta-paso">
+  {{ ui.aviso("warn", "La serie se ha añadido a tu biblioteca, pero no se ha podido guardar lo que pediste.") }}
+  <form hx-post="/ui/descubrir/lo-quiero" hx-target="closest .alta-paso" hx-swap="outerHTML" hx-disable="find button">
+    <input type="hidden" name="token" value="{{ token }}">
+    <input type="hidden" name="alcance" value="{{ alcance }}">
+    <input type="hidden" name="numero" value="{{ numero }}">
+    <div class="discovery-card-actions"><button type="submit" class="primary">Volver a intentarlo</button></div>
+  </form>
+  <p class="quiero-enlaces"><a class="btn ghost" href="/ui/series/{{ series_id }}">Ver la ficha</a></p>
+</div>

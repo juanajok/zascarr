@@ -41,6 +41,9 @@
             <input type="text" inputmode="decimal" name="presupuesto" value="{{ ia_presupuesto }}" maxlength="12">
           </label>
           <p class="ajustes-hint">El presupuesto es una estimación de ZascArr y no es una garantía del importe facturado: fija también un límite en tu proveedor.</p>
+          {#- Pieza E (E2): gasto del mes, solo lectura; distingue presupuesto agotado y parada por cobro mayor. -#}
+          {% if ia_gasto_consumo %}<p class="ajustes-hint">{{ ia_gasto_consumo }}</p>{% endif %}
+          {% if ia_gasto_aviso %}{{ ui.aviso(ia_gasto_aviso_tipo, ia_gasto_aviso, viva=false) }}{% endif %}
           {% if hay_contrasena %}
           <label>Tu contraseña actual
             <input id="ia-contrasena-actual" type="password" name="contrasena_actual" autocomplete="current-password">

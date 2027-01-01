@@ -65,10 +65,28 @@ if [ "$(id -u zascarr)" != "${PUID}" ] || [ "$(id -g zascarr)" != "${PGID}" ]; t
     chown -R zascarr:zascarr /app /config/covers 2>/dev/null || true
 fi
 
+# BL-EXP1: si la carpeta de exportación no existe en el host, Docker la crea como root y la app (que no lo es)
+# no podía escribir en ella: exportar a Kavita fallaba. Se le cede solo si es de root y está VACÍA, como la deja
+# Docker. Con algo dentro, o de otra persona, es de quien la preparó: no se toca y la app explica qué pasa.
+EXPORTACION="${EXPORT_PATH:-/media/export}"
+if [ -d "${EXPORTACION}" ] && [ ! -L "${EXPORTACION}" ] \
+    && [ "$(stat -c %u "${EXPORTACION}")" = 0 ] \
+    && CONTENIDO="$(ls -A "${EXPORTACION}")" && [ -z "${CONTENIDO}" ]; then
+    { chown zascarr:zascarr "${EXPORTACION}" && chmod 2775 "${EXPORTACION}"; } 2>/dev/null || \
+        echo "Aviso: no se pudo dar a ZascArr la carpeta de exportación; exportar a Kavita puede fallar." >&2
+fi
+
 # Permisos de lo que ZascArr crea en la biblioteca: con la umask 022 por defecto las carpetas nacían
 # 2755 y dueño zascarr, y el coleccionista (otro usuario del mismo grupo, p. ej. por Samba) no podía
-# mover ni borrar series enteras desde el PC. Con 002 nacen 2775 / 664: el grupo escribe. `runuser`
+# mover ni borrar series enteras desde el PC. Con 002 nacen 2775 / 664: el grupo escribe. La app
 # hereda la umask. No toca lo que ya existe (eso lo arregla el operador una vez, ver docs/design).
 umask 002
 
-exec runuser -u zascarr -- "$@"
+# `setpriv` cambia de usuario y se SUSTITUYE por la app. `runuser` se quedaba como padre y, al parar el
+# contenedor, la mataba a los 2 s aunque Docker esperase más (BL-LEC11-D2). A diferencia de él, no fija
+# estas variables; `--reset-env` no vale: borraría la configuración que pasa Compose.
+export HOME=/home/zascarr USER=zascarr LOGNAME=zascarr
+# `runuser` también dejaba en 1024 los archivos y conexiones abiertos; `setpriv` hereda lo que dé Docker,
+# que puede ser muchísimo más (H1 de SecOps). Si el máximo de Docker es menor, se queda el suyo.
+ulimit -Sn 1024 2>/dev/null || true
+exec setpriv --reuid zascarr --regid zascarr --init-groups -- "$@"

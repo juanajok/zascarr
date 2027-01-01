@@ -7,13 +7,10 @@
 {% endif %}
 <header class="biblioteca-cabecera">
   <h1>Biblioteca</h1>
-  <p class="subtitle">Busca por título y acota el resto desde «Filtros». <a class="enlace-resultados" href="#rejilla">Ir a los resultados</a></p>
+  <p class="subtitle">Busca por título y acota el resto desde «Filtros».</p>
 </header>
 
-<div class="modo-biblioteca">
-  <a class="btn sm selector-modo{% if modo != 'escaparate' %} primary{% endif %}" href="/ui/biblioteca?modo=gestion"{% if modo != 'escaparate' %} aria-current="page"{% endif %}>Gestión</a>
-  <a class="btn sm selector-modo{% if modo == 'escaparate' %} primary{% endif %}" href="/ui/biblioteca?modo=escaparate"{% if modo == 'escaparate' %} aria-current="page"{% endif %}>Escaparate</a>
-</div>
+{% include "_selector_modo.html" %}
 {% if modo == "escaparate" %}
 {% include "_biblioteca_auxiliar.html" %}
 {% include "_escaparate.html" %}
@@ -61,6 +58,7 @@
 <div id="busquedas-guardadas" hx-get="/ui/biblioteca/busquedas/lista"
      hx-trigger="load" hx-swap="outerHTML">
   <a href="/ui/biblioteca/busquedas">Búsquedas guardadas</a>
+  <p class="caption">{{ ui.frase_agrupacion("busquedas") }}</p>
 </div>
 
 {#- UXA-08: búsqueda y filtros van antes que las acciones auxiliares (orden de lectura y de teclado). -#}

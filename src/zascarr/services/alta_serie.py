@@ -27,6 +27,7 @@ Tres reglas que lo sostienen:
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal
@@ -50,6 +51,7 @@ from zascarr.models import (
     Series,
     Wishlist,
     WishlistPolicy,
+    WishlistStatus,
 )
 from zascarr.services.descubrimiento_grupo import (
     MOTIVO_PARECIDA,
@@ -147,7 +149,7 @@ class SerieNoEncontradaError(AltaError):
 
 class NoSePuedeDeshacerError(AltaError):
     """`motivo`: `no_creada_por_esta_operacion`, `tiene_archivos`, `tiene_numeros`, `operacion_viva`,
-    `tiene_deseados`."""
+    `tiene_deseados`, `en_marcha`."""
     codigo = "no_se_puede_deshacer"
 
     def __init__(self, motivo: str):
@@ -302,12 +304,13 @@ class AltaDeSerie:
             titulo, anio = _limpiar_titulo(c.titulo), c.anio
             descripcion = c.descripcion
             cover = c.cover_url if c.cover_url and es_url_de_portada_permitida(c.cover_url) else None
+            total: int | None = c.total
             sugerida: str | None = c.tradicion
             procedencia: str | None = c.procedencia
         elif manual is not None:
             origen, fuente, id_externo = "manual", None, None
             titulo, anio = _limpiar_titulo(manual.titulo), manual.anio
-            descripcion = cover = sugerida = procedencia = None
+            descripcion = cover = sugerida = procedencia = total = None
         if anio is not None and not (ANIO_MIN <= anio <= ANIO_MAX):
             raise DatosInvalidosError("El año no es válido.")
 
@@ -315,7 +318,7 @@ class AltaDeSerie:
         parecidas = [] if existente is not None else await self._parecidas(titulo, anio, tradicion, excluir=None)
         operacion = str(uuid4())
         base = dict(clave=clave, origen=origen, fuente=fuente, id_externo=id_externo, titulo=titulo, anio=anio,
-                    tradicion=tradicion.value, descripcion=descripcion, cover_url=cover, operacion=operacion)
+                    tradicion=tradicion.value, descripcion=descripcion, cover_url=cover, operacion=operacion, total=total)
 
         if existente is not None:
             # La única coincidencia automática: el mismo identificador externo. No se modifica la existente.
@@ -494,11 +497,13 @@ class AltaDeSerie:
     async def _purgar(self) -> None:
         """Borra, de forma ACOTADA, comprobantes que cumplen las dos condiciones (creados hace más de 24 h Y con
         el token ya caducado). Solo toca `alta_operaciones`: nunca series. No espera a filas ajenas."""
+        # `= ANY(ARRAY(…))` y no `IN`: con `IN`, Postgres puede repetir la subconsulta
+        # y saltarse el LIMIT (BL-PURGA1).
         await self._db.execute(text(
-            "DELETE FROM alta_operaciones WHERE operacion_id IN ("
+            "DELETE FROM alta_operaciones WHERE operacion_id = ANY(ARRAY("
             " SELECT operacion_id FROM alta_operaciones"
             " WHERE creada < now() - make_interval(hours => :h) AND token_hasta < now()"
-            " ORDER BY creada LIMIT :n FOR UPDATE SKIP LOCKED)"), {"h": RETENCION_HORAS, "n": LOTE_DE_PURGA})
+            " ORDER BY creada LIMIT :n FOR UPDATE SKIP LOCKED))"), {"h": RETENCION_HORAS, "n": LOTE_DE_PURGA})
 
     def _procedencia(self, alta: AltaFirmada) -> dict:
         inicio = self._ahora if self._ahora is not None else datetime.now(UTC).timestamp()
@@ -530,7 +535,8 @@ class AltaDeSerie:
 
     # ── Deshacer ─────────────────────────────────────────────────────────────────────────────────
 
-    async def deshacer(self, series_id: UUID, operacion_id: UUID) -> ResultadoDeshacer:
+    async def deshacer(self, series_id: UUID, operacion_id: UUID, *, con_deseos: bool = False,
+                       ocupada: Callable[[UUID], bool] | None = None) -> ResultadoDeshacer:
         """Borra la serie SOLO si la creó esa operación y nada depende de ella; y marca la operación `deshecha`
         en la MISMA transacción, para que reenviar su token no la recree.
 
@@ -539,17 +545,27 @@ class AltaDeSerie:
         espera a ese candado o lo hace esperar; y como se exige que NO tenga ningún número, un archivo solo puede
         vincularse a un número que antes se creó. Quien vincule archivos a números existentes de esta serie (2d)
         debe tomar `FOR SHARE` sobre la serie antes de comprobar (ficha, bloque D).
+
+        `con_deseos` (BL-QUIERO1, R7): borra también lo pedido, y la política que lo pidió, mientras nada
+        se esté buscando, descargando ni conseguido; `ocupada` dice si hay una búsqueda inmediata suya.
         """
         db = self._db
         try:
-            return await self._deshacer_en_transaccion(series_id, operacion_id)
+            return await self._deshacer_en_transaccion(series_id, operacion_id, con_deseos, ocupada)
         except BaseException:
             await db.rollback()
             raise
 
-    async def _deshacer_en_transaccion(self, series_id: UUID, operacion_id: UUID) -> ResultadoDeshacer:
+    async def _deshacer_en_transaccion(
+            self, series_id: UUID, operacion_id: UUID, con_deseos: bool,
+            ocupada: Callable[[UUID], bool] | None) -> ResultadoDeshacer:
         db = self._db
         await self._bloquear_operacion(str(operacion_id))
+        # Antes de bloquear la serie: mientras se busca, esa transacción la retiene y se esperaría a
+        # las fuentes para acabar diciendo que no.
+        if con_deseos and ((ocupada is not None and ocupada(series_id))
+                           or not await self._deseos_sin_empezar(series_id)):
+            raise NoSePuedeDeshacerError("en_marcha")
         serie = (await db.execute(select(Series).where(Series.id == series_id).with_for_update())).scalar_one_or_none()
         if serie is None:
             raise SerieNoEncontradaError(str(series_id))
@@ -571,16 +587,31 @@ class AltaDeSerie:
                 AsignacionOperacion.series_id == series_id,
                 AsignacionOperacion.estado.in_(ASIGNACION_ESTADOS_VIVOS))):
             motivo = "operacion_viva"
-        elif serie.wishlist_policy != WishlistPolicy.NONE or await hay(
-                select(Wishlist.id).where(Wishlist.series_id == series_id)):
+        elif not con_deseos and (serie.wishlist_policy != WishlistPolicy.NONE or await hay(
+                select(Wishlist.id).where(Wishlist.series_id == series_id))):
             motivo = "tiene_deseados"
         if motivo is not None:
             raise NoSePuedeDeshacerError(motivo)
         titulo = serie.title
         await self._marcar_deshecha(operacion_id)
+        if con_deseos:
+            await db.execute(delete(Wishlist).where(Wishlist.series_id == series_id))
         await db.execute(delete(Series).where(Series.id == series_id))
         await db.commit()
         return ResultadoDeshacer(deshecho=True, series_id=str(series_id), titulo=titulo)
+
+    async def _deseos_sin_empezar(self, series_id: UUID) -> bool:
+        """¿Siguen sin empezar TODOS los deseos de la serie? `SKIP LOCKED`: mientras se busca, el
+        estado «buscando» no está confirmado, pero la fila está bloqueada y aquí no aparece."""
+        todos = (await self._db.execute(
+            select(func.count()).select_from(Wishlist)
+            .where(Wishlist.series_id == series_id))).scalar_one()
+        libres = (await self._db.execute(
+            select(Wishlist.id)
+            .where(Wishlist.series_id == series_id, Wishlist.status.in_(
+                [WishlistStatus.WANTED, WishlistStatus.FAILED, WishlistStatus.RETIRADO]))
+            .with_for_update(skip_locked=True))).all()
+        return len(libres) == todos
 
     async def _marcar_deshecha(self, operacion_id: UUID) -> None:
         await self._db.execute(update(AltaOperacion).where(AltaOperacion.operacion_id == operacion_id).values(

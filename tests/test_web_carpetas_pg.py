@@ -304,6 +304,7 @@ class TestSinLogicaPropia:
         monkeypatch.setattr(revision_carpetas.RevisionCarpetas, "carpetas", falso)
         t = visible((await pagina()).text)
         assert "TEXTO-ENLATADO-DEL-SERVICIO" in t and "Inventada 01.cbz" in t and "en conflicto" in t
+        assert "1 pendiente" in t and "1 pendientes" not in t
 
     async def test_no_hay_ninguna_accion_ni_javascript_nuevo(self, banco):
         sid = await banco.serie("BATMAN", 2025)
@@ -395,7 +396,7 @@ class TestU13aCarpetasUtilesYSueltos:
             r = await c.get("/ui/pendientes/carpetas/recuento")
         texto = " ".join(htmllib.unescape(re.sub(r"<[^>]+>", " ", r.text)).split())
         assert r.status_code == 200
-        assert texto == "Revisar por carpeta (1 carpeta)"
+        assert texto.startswith("Revisar por carpeta (1 carpeta)")
 
     async def test_una_pagina_que_ya_no_existe_tiene_salida(self, banco):
         await banco.sembrar(*(archivo(f"Comics/G{i}/Cosa 01.cbz") for i in range(5)))

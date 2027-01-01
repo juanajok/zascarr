@@ -339,7 +339,8 @@ async def test_logs_sin_texto_enviado_clave_cuerpo_de_error_ni_excepcion(respond
         assert secreto not in volcado
     [evento] = [x for x in logs if x["event"] == "ia.llamada"]
     assert set(evento) - {"event", "log_level"} == {
-        "funcion", "host", "duracion_ms", "tokens_entrada", "tokens_salida", "resultado"}
+        "funcion", "host", "duracion_ms", "tokens_entrada", "tokens_salida", "resultado",
+        "motivo_fin", "tokens_razonamiento", "caracteres_contenido"}
     assert evento["host"] == "api.proveedor.example"
 
 
@@ -421,3 +422,75 @@ async def test_k6_ajustes_cambiados_durante_la_resolucion_no_cambian_la_clave_en
     [p] = registro.peticiones
     assert p.headers["authorization"] == f"Bearer {CLAVE}"
     assert p.headers["host"] == "viejo.example"
+
+
+# ── §6.7.3: los ajustes vigentes se comprueban justo antes de cada envío (condición de F3) ──────
+
+@pytest.mark.parametrize("vigentes, codigo", [
+    (_ajustes(activada=False), "no_configurada"),
+    (_ajustes(modelo=""), "no_configurada"),
+    (_ajustes(modelo="m-2"), "ajustes_cambiados"),
+    (_ajustes(url="https://api.otro.example/v1"), "ajustes_cambiados"),
+    (_ajustes(clase="privada"), "ajustes_cambiados"),
+    (_ajustes(clave="sk-otra-clave"), "ajustes_cambiados"),
+])
+@pytest.mark.asyncio
+async def test_llamar_comprueba_los_ajustes_vigentes_antes_de_enviar(vigentes, codigo):
+    registro = _Registro(lambda p: _respuesta_ok())
+    with pytest.raises(ip.ErrorProveedor) as e:
+        await ip.llamar(CUERPO, settings=_ajustes(), vigentes=vigentes,
+                        resolutor=_resolutor("93.184.216.34"), crear_cliente=registro.crear)
+    assert e.value.codigo == codigo
+    assert registro.peticiones == []
+
+
+@pytest.mark.asyncio
+async def test_llamar_con_ajustes_vigentes_iguales_envia():
+    registro = _Registro(lambda p: _respuesta_ok())
+    await ip.llamar(CUERPO, settings=_ajustes(), vigentes=_ajustes(),
+                    resolutor=_resolutor("93.184.216.34"), crear_cliente=registro.crear)
+    assert len(registro.peticiones) == 1
+
+
+# ── BL-IA06 C2: diagnóstico de la respuesta (solo para el registro local) ──────────────────────
+
+def _cuerpo_con(**eleccion):
+    return json.dumps({"choices": [eleccion],
+                       "usage": {"prompt_tokens": 9, "completion_tokens": 8,
+                                 "completion_tokens_details": {"reasoning_tokens": 5}}}).encode()
+
+
+def test_p2_lee_el_motivo_de_fin_de_la_lista_cerrada_y_los_tokens_de_razonamiento():
+    r = ip._leer_respuesta(_cuerpo_con(message={"content": "{}"}, finish_reason="length"))
+    assert (r.texto, r.motivo_fin, r.tokens_razonamiento, r.caracteres_contenido) == ("{}", "length", 5, 2)
+    for raro in ("me_lo_invento", 7, None):
+        assert ip._leer_respuesta(_cuerpo_con(message={"content": "{}"}, finish_reason=raro)).motivo_fin is None
+    sin_detalle = json.dumps({"choices": [{"message": {"content": "{}"}}], "usage": {"completion_tokens": 3}}).encode()
+    assert ip._leer_respuesta(sin_detalle).tokens_razonamiento is None
+    malo = json.dumps({"choices": [{"message": {"content": "{}"}}],
+                       "usage": {"completion_tokens_details": {"reasoning_tokens": -1}}}).encode()
+    assert ip._leer_respuesta(malo).tokens_razonamiento is None
+
+
+def test_p2_un_contenido_nulo_solo_vale_si_el_motivo_de_fin_es_length():
+    r = ip._leer_respuesta(_cuerpo_con(message={"content": None}, finish_reason="length"))
+    assert (r.texto, r.motivo_fin, r.caracteres_contenido) == ("", "length", 0)
+    for fin in ("stop", None):
+        with pytest.raises(ip.ErrorProveedor) as e:
+            ip._leer_respuesta(_cuerpo_con(message={"content": None}, finish_reason=fin))
+        assert e.value.codigo == "respuesta_no_valida"
+
+
+@pytest.mark.asyncio
+async def test_p3_el_registro_lleva_el_diagnostico_y_nunca_el_contenido():
+    texto = "CONTENIDO-SECRETO-ZZZ"
+    cuerpo = {"choices": [{"message": {"content": texto}, "finish_reason": "stop"}],
+              "usage": {"prompt_tokens": 7, "completion_tokens": 2,
+                        "completion_tokens_details": {"reasoning_tokens": 1}}}
+    registro = _Registro(lambda r: httpx.Response(200, json=cuerpo))
+    with structlog.testing.capture_logs() as logs:
+        await ip.llamar(CUERPO, settings=_ajustes(), resolutor=_resolutor("93.184.216.34"),
+                        crear_cliente=registro.crear)
+    [evento] = [x for x in logs if x["event"] == "ia.llamada"]
+    assert (evento["motivo_fin"], evento["tokens_razonamiento"], evento["caracteres_contenido"]) == ("stop", 1, len(texto))
+    assert texto not in repr(logs)

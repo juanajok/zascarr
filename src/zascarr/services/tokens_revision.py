@@ -92,6 +92,15 @@ def _textos_acotados(titulo: str, id_externo: str, descripcion: str | None, cove
             and (cover is None or (len(cover) <= MAX_COVER_URL and texto_firmable(cover))))
 
 
+#: BL-QUIERO1: el total de números que dio la fuente. Por encima no es un total creíble y no viaja.
+MAX_TOTAL_FIRMABLE = 9999
+
+
+def _total_firmable(total: object) -> bool:
+    return total is None or (isinstance(total, int) and not isinstance(total, bool)
+                             and 0 < total <= MAX_TOTAL_FIRMABLE)
+
+
 def _anio_firmable(anio: object) -> bool:
     return anio is None or (isinstance(anio, int) and not isinstance(anio, bool)
                             and ANIO_MIN_FIRMABLE <= anio <= ANIO_MAX_FIRMABLE)
@@ -157,6 +166,8 @@ class CandidataFirmada:
     descripcion: str | None
     cover_url: str | None
     procedencia: str | None = None
+    #: BL-QUIERO1: cuántos números dice la fuente que tiene la serie (hoy, solo Comic Vine).
+    total: int | None = None
 
 
 def _tradicion_valida(tradicion: object) -> bool:
@@ -169,7 +180,8 @@ def _procedencia_valida(procedencia: object) -> bool:
 
 def candidata_firmable(fuente: str, id_externo: object, titulo: str | None, anio: int | None,
                        tradicion: str | None, descripcion: str | None, cover_url: str | None,
-                       procedencia: str | None = None) -> CandidataFirmada | None:
+                       procedencia: str | None = None,
+                       total: int | None = None) -> CandidataFirmada | None:
     """La candidata TAL COMO se firmará, o `None` si no se puede dar de alta (su título o su identificador no caben
     en lo que la base guarda, o llevan caracteres no firmables). El resto se ajusta sin descartar: el título pierde
     controles y espacios sobrantes (el alta hace lo mismo), la descripción se depura y se recorta, la portada se
@@ -190,7 +202,7 @@ def candidata_firmable(fuente: str, id_externo: object, titulo: str | None, anio
     desc = desc if desc.strip() else None
     cover = cover_url if cover_url and len(cover_url) <= MAX_COVER_URL and texto_firmable(cover_url) else None
     return CandidataFirmada(fuente, ident, limpio, anio if _anio_firmable(anio) else None, tradicion, desc, cover,
-                            procedencia)
+                            procedencia, total if _total_firmable(total) else None)
 
 
 def crear_token_candidata(clave: str, c: CandidataFirmada, secret: str, *, ahora: float | None = None) -> str:
@@ -204,6 +216,8 @@ def crear_token_candidata(clave: str, c: CandidataFirmada, secret: str, *, ahora
         datos["tradicion"] = c.tradicion
     if c.procedencia is not None:
         datos["procedencia"] = c.procedencia
+    if c.total is not None:
+        datos["total"] = c.total
     return crear_token(PROPOSITO_CANDIDATA, clave, datos, secret, ahora=ahora)
 
 
@@ -236,9 +250,12 @@ def verificar_token_candidata(token: str, clave: str, secret: str, *,
             cover is not None and not isinstance(cover, str)):
         return None
     # Las cotas de `MAX_TOKEN_CANDIDATA`: un token firmado por el servidor ya las cumple; se exigen igualmente.
-    if not _anio_firmable(anio) or not _textos_acotados(titulo, id_externo, descripcion, cover):
+    total = d.get("total")
+    if not _anio_firmable(anio) or not _total_firmable(total):
         return None
-    return CandidataFirmada(fuente, id_externo, titulo, anio, tradicion, descripcion, cover, procedencia)
+    if not _textos_acotados(titulo, id_externo, descripcion, cover):
+        return None
+    return CandidataFirmada(fuente, id_externo, titulo, anio, tradicion, descripcion, cover, procedencia, total)
 
 
 # ── Token del alta (2b) ──────────────────────────────────────────────────────────────────────────
@@ -274,6 +291,8 @@ class AltaFirmada:
     criterio: str | None = None
     #: Instante (época, segundos) hasta el que el token es válido: `exp` del propio token, ya verificado.
     caduca: int = 0
+    #: BL-QUIERO1: el total de la candidata (opcional: los permisos ya emitidos no lo llevan).
+    total: int | None = None
 
 
 def crear_token_alta(a: AltaFirmada, secret: str, *, ahora: float | None = None) -> str:
@@ -282,6 +301,7 @@ def crear_token_alta(a: AltaFirmada, secret: str, *, ahora: float | None = None)
         "anio": a.anio, "tradicion": a.tradicion, "descripcion": (a.descripcion or "")[:MAX_DESCRIPCION] or None,
         "cover_url": a.cover_url, "serie_id": a.serie_id, "vistas": sorted(a.vistas), "operacion": a.operacion,
         "criterio": a.criterio,
+        **({} if a.total is None else {"total": a.total}),
     }, secret, ahora=ahora)
 
 
@@ -390,10 +410,11 @@ def verificar_token_alta(token: str, secret: str, *, ahora: float | None = None)
     # Las cotas de `MAX_TOKEN_ALTA`. `fuente` e `id` solo existen con origen `descubrir`, y entonces son cadenas.
     if len(vistas) > MAX_PARECIDAS_FIRMADAS or not _anio_firmable(anio):
         return None
-    if not _textos_acotados(titulo, id_externo or "", descripcion, cover):
+    total = d.get("total")
+    if not _textos_acotados(titulo, id_externo or "", descripcion, cover) or not _total_firmable(total):
         return None
     return AltaFirmada(clave, modo, origen, fuente, id_externo, titulo, anio, tradicion, descripcion, cover,
-                       serie_id, tuple(vistas), operacion, criterio, caduca)
+                       serie_id, tuple(vistas), operacion, criterio, caduca, total)
 
 
 # ── Token de la vinculación (2c) ─────────────────────────────────────────────────────────────────
@@ -671,12 +692,14 @@ CONTROLES_DE_SEIS_BYTES_EN_UN_NUMERO = tuple(chr(o) for o in (*range(0x01, 0x08)
 #: No se recorta ni se rechaza ninguna fecha: es solo el número con el que se calcula el máximo.
 MAX_TAMANO_STAT = 2**63 - 1
 MAX_MTIME_NS_STAT = (2**63 - 1) * 10**9 + 999_999_999
-#: Los códigos que la vista previa PUEDE firmar como conflicto (los de `RevisionCarpetas._senales`). Una prueba
-#: comprueba que coinciden con los del código fuente: si se añade uno nuevo, el límite se recalcula solo.
+#: BL-INT9 (R17): el número del archivo no está en la lista de Comic Vine de la serie.
+NUMERO_FUERA_DE_LA_FUENTE = "numero_fuera_de_la_fuente"
+#: Los códigos que la vista previa PUEDE firmar como conflicto: los de `RevisionCarpetas._senales` y el de arriba. Una
+#: prueba comprueba que coinciden con los del código fuente: si se añade uno nuevo, el límite se recalcula solo.
 CODIGOS_DE_SENAL = (
     "anio_discrepa", "calificador_de_carpeta", "candidatas_distintas", "titulo_distinto",
     "titulo_exacto_sin_corroboracion", "carpeta_de_autor_o_contenedor", "coincide_y_corrobora",
-    "sin_contexto_de_carpeta",
+    "sin_contexto_de_carpeta", NUMERO_FUERA_DE_LA_FUENTE,
 )
 
 
@@ -699,7 +722,7 @@ def _longitud_peor_caso_del_token_de_vinculacion() -> int:
     emite»: reúne a la vez cosas que hoy ningún recorrido junta). Reúne: 100 archivos, cada uno con un número de 20
     controles de seis bytes (lo escribe la persona y la vista previa los admite), la edición de nombre más largo,
     `tamano` y `mtime_ns` en el máximo del ABI (`MAX_TAMANO_STAT`, `MAX_MTIME_NS_STAT`) y TODOS los códigos de señal como
-    conflicto (hoy un archivo no da más de 3; se cuentan los 8 para no depender de las exclusiones entre señales), en un
+    conflicto (hoy un archivo no da más de 4; se cuentan los 9 para no depender de las exclusiones entre señales), en un
     grupo cuya `clave` tiene 1000 caracteres de seis bytes (la ruta de la carpeta, tal cual). Sale de
     `crear_token_vinculacion`, es decir, de la serialización, la codificación y la firma reales."""
     ident = "00000000-0000-4000-8000-000000000000"
@@ -735,7 +758,7 @@ def _longitud_peor_caso_del_token_de_candidata(clave: str | None = None) -> int:
     tradicion = max((t.value for t in ComicTradition), key=len)
     procedencia = max((p.value for p in ProcedenciaTradicion), key=len)
     c = CandidataFirmada(fuente, ch * MAX_ID_EXTERNO, ch * MAX_TITULO, ANIO_MIN_FIRMABLE, tradicion,
-                         ch * MAX_DESCRIPCION, ch * MAX_COVER_URL, procedencia)
+                         ch * MAX_DESCRIPCION, ch * MAX_COVER_URL, procedencia, MAX_TOTAL_FIRMABLE)
     return len(crear_token_candidata(clave, c, "x" * 32, ahora=EPOCA_DEL_PEOR_CASO))
 
 
@@ -750,7 +773,8 @@ def _longitud_peor_caso_del_token_de_alta(clave: str | None = None) -> int:
     tradicion = max((t.value for t in ComicTradition), key=len)
     comunes = dict(clave=clave, origen="descubrir", fuente=fuente,
                    id_externo=ch * MAX_ID_EXTERNO, titulo=ch * MAX_TITULO, anio=ANIO_MIN_FIRMABLE, tradicion=tradicion,
-                   descripcion=ch * MAX_DESCRIPCION, cover_url=ch * MAX_COVER_URL, operacion=ident)
+                   descripcion=ch * MAX_DESCRIPCION, cover_url=ch * MAX_COVER_URL, operacion=ident,
+                   total=MAX_TOTAL_FIRMABLE)
     vistas = tuple(f"{i:08d}-0000-4000-8000-000000000000" for i in range(MAX_PARECIDAS_FIRMADAS))
     crea = AltaFirmada(modo="crear", serie_id=None, vistas=vistas, **comunes)
     reutiliza = AltaFirmada(modo="reutilizar", criterio="identificador", serie_id=ident, vistas=(), **comunes)

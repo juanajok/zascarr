@@ -34,6 +34,12 @@ def test_faltan_n_cuando_es_computable():
     assert estado.etiqueta == "Te faltan 3"
 
 
+def test_falta_uno_usa_singular():
+    estado = estado_puro(_serie(total=3), {1, 2})
+    assert estado.faltantes == (3,)
+    assert estado.etiqueta == "Te falta 1"
+
+
 def test_no_calculable_sin_total_o_sin_unidad_de_grapa():
     assert estado_puro(_serie(total=None), set()).tipo == NO_CALCULABLE
     anilist = estado_puro(_serie(total=20, fuente=MetadataSource.ANILIST.value), set())

@@ -40,5 +40,5 @@ class TestEstadoTemplate:
         """El aviso de la VPN traía una ruta y «el timer no corre»: va plegado, y con textContent
         (el detalle puede llevar rutas o mensajes de error; nunca innerHTML)."""
         html = (TEMPLATES_DIR / "estado.html").read_text(encoding="utf-8")
-        assert 'sum.textContent = "Detalle técnico"' in html
+        assert 'sum.textContent = "Detalle técnico: " + (CHECK_LABELS[key] || key)' in html
         assert "pre.textContent = raw" in html

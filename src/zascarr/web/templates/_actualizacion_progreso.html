@@ -21,7 +21,7 @@
 {%- else %}
 <div id="actualizacion-progreso" class="actualizacion-progreso" data-activa="no">
   {%- if vista.texto %}
-  {% call ui.aviso(vista.clase) %}{{ vista.texto }}{% endcall %}
+  {% if vista.clase %}{% call ui.aviso(vista.clase) %}{{ vista.texto }}{% endcall %}{% else %}<p>{{ vista.texto }}</p>{% endif %}
   {%- endif %}
   {%- if vista.detalle %}
   <details class="actualizacion-detalle"><summary>Detalle técnico</summary><p>{{ vista.detalle }}</p></details>

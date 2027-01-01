@@ -13,6 +13,8 @@ es la implementación de esa regla para todo lo que mueve ficheros:
     importado. Nunca sobreescribe un destino ocupado y, cuando origen y
     destino viven en discos distintos (el caso real: descargas en un disco,
     biblioteca en otro), copia y verifica ANTES de borrar el original.
+  - `preparar_en_raiz`, `colocar_en_raiz` y `borrar_original`: los tres pasos de ese
+    movimiento, por separado, para guardar la ficha entre el primero y el segundo (ADR 0034).
   - `safe_move_async`: el mismo `safe_move` en un hilo aparte, para llamarlo
     desde handlers async sin congelar el event loop (CLAUDE.md §4).
   - `listar_comics`: el recorrido de carpetas que comparten el importador y el
@@ -32,8 +34,10 @@ import shutil
 import stat
 import tempfile
 import uuid
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import BinaryIO
 
 from zascarr.utils.espacio import comprobar_espacio
 
@@ -46,6 +50,28 @@ _MAX_SEGMENT_BYTES = 240
 #: umask no basta porque esta capa crea con modos explícitos (#1155).
 MODO_CARPETA = 0o775
 MODO_ARCHIVO = 0o664
+
+
+def heredar_permisos(fd: int, original: os.stat_result) -> bool:
+    """Deja el fichero abierto en `fd` con el grupo y los permisos de `original` (BL-PERM1).
+
+    Para quien sustituye un fichero por un temporal de `mkstemp`, que nace `0600` con cualquier
+    umask. Por descriptor y no por nombre: la carpeta es escribible por el grupo y un nombre
+    cambiado por un enlace haría `chmod` sobre otro archivo (SecOps, F-2). El dueño no se copia:
+    exige ser root. Nunca lanza por permisos: devuelve si el modo quedó igual, porque hay discos
+    que no lo admiten y eso no puede impedir guardar."""
+    modo = original.st_mode & 0o777
+    with contextlib.suppress(OSError):
+        os.fchown(fd, -1, original.st_gid)
+    with contextlib.suppress(OSError):
+        os.fchmod(fd, modo)
+    return os.fstat(fd).st_mode & 0o777 == modo
+
+
+def comprobar_escritura(carpeta: str | Path) -> None:
+    """Prueba real de escritura: crea y borra un temporal. Lanza `OSError` si no se puede."""
+    with tempfile.NamedTemporaryFile(prefix=".zascarr-prueba-", dir=carpeta):
+        pass
 
 
 @dataclass(frozen=True)
@@ -549,6 +575,139 @@ async def safe_move_en_raiz_async(src: str | Path, dest: str | Path,
     return await asyncio.to_thread(safe_move_en_raiz, src, dest, raiz)
 
 
+# ── Colocar en tres pasos (BL-REC1, ADR 0034) ───────────────────────────────────────────────────
+
+@dataclass(frozen=True)
+class ArchivoPreparado:
+    """Un archivo ya en su carpeta de la biblioteca, pero oculto: el original o su copia."""
+    origen: Path
+    oculto: Path
+    abierto: BinaryIO
+    st: os.stat_result          # de lo que se va a ver en la biblioteca
+    st_origen: os.stat_result
+
+
+@contextlib.contextmanager
+def _padre_en_raiz(ruta: str | Path, raiz: str | Path, *,
+                   crear: bool = True) -> Iterator[tuple[int, str]]:
+    """El descriptor de la carpeta de `ruta`, dentro de la raíz, y el nombre del archivo."""
+    root_res, root_fd = _abrir_raiz_verificada(raiz)
+    parent_fd = root_fd
+    try:
+        ruta = Path(ruta)
+        try:
+            relativo = (ruta.parent.resolve(strict=False) / ruta.name).relative_to(root_res)
+        except ValueError:
+            raise DestinoFueraDeRaizError("El destino no cuelga de la raíz autorizada.") from None
+        parent_fd, nombre = _abrir_padre_en_raiz(root_fd, relativo, crear=crear)
+        yield parent_fd, nombre
+    finally:
+        if parent_fd != root_fd:
+            os.close(parent_fd)
+        os.close(root_fd)
+
+
+def ruta_oculta(carpeta: Path, clave: str) -> Path:
+    """Depende solo del contenido: un reintento sustituye lo que dejara el anterior."""
+    return carpeta / f".zascarr-{clave}.part"
+
+
+def _abrir_origen(src: Path) -> BinaryIO:
+    try:
+        return os.fdopen(os.open(src, os.O_RDONLY | os.O_NOFOLLOW), "rb")
+    except OSError as exc:
+        if exc.errno in (errno.EACCES, errno.EPERM):
+            raise DestinoFueraDeRaizError(
+                "No se puede leer el archivo de origen: el servicio no tiene permiso "
+                "sobre él (¿es de otro usuario y no lo puede leer el grupo?).") from exc
+        raise DestinoFueraDeRaizError("El origen es un symlink o no se puede abrir.") from exc
+
+
+def preparar_en_raiz(src: str | Path, dest: str | Path, raiz: str | Path, *,
+                     sha256: str | None) -> ArchivoPreparado:
+    """Deja el archivo listo en la carpeta de `dest`, con un nombre oculto. El original no se toca.
+
+    Es un enlace si se puede y, si no (otro disco, otro montaje o un archivo de otro usuario), una
+    copia comprobada. Probarlo aquí evita descubrir que hay que copiar con la ficha ya guardada."""
+    origen = Path(src)
+    clave = sha256 or hashlib.sha256(os.fsencode(origen)).hexdigest()
+    oculto = ruta_oculta(Path(dest).parent, clave)
+    abierto = _abrir_origen(origen)
+    try:
+        st_origen = os.fstat(abierto.fileno())
+        with _padre_en_raiz(oculto, raiz) as (carpeta, nombre):
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(nombre, dir_fd=carpeta)
+            # Solo el dueño puede dar escritura de grupo, y el enlace comparte permisos.
+            if (st_origen.st_dev == os.fstat(carpeta).st_dev
+                    and os.geteuid() in (0, st_origen.st_uid)):
+                try:
+                    os.link(f"/proc/self/fd/{abierto.fileno()}", nombre, dst_dir_fd=carpeta,
+                            follow_symlinks=True)
+                except OSError as exc:
+                    if exc.errno != errno.EXDEV:
+                        raise
+                else:
+                    os.fchmod(abierto.fileno(), MODO_ARCHIVO)
+                    return ArchivoPreparado(origen, oculto, abierto, st_origen, st_origen)
+        copia = copiar_en_raiz(origen, oculto, raiz, sha256=sha256, size=st_origen.st_size)
+    except BaseException:
+        abierto.close()
+        raise
+    abierto.close()
+    fichero = os.fdopen(copia.fd, "rb")
+    return ArchivoPreparado(origen, oculto, fichero, os.fstat(copia.fd), st_origen)
+
+
+def colocar_en_raiz(preparado: ArchivoPreparado, dest: str | Path, raiz: str | Path) -> None:
+    """Hace visible el archivo con ese nombre exacto y lo asegura en disco.
+
+    Si el nombre está ocupado lanza `FileExistsError`: nunca pisa a nadie ni elige otro."""
+    with _padre_en_raiz(dest, raiz) as (carpeta, nombre):
+        os.link(f"/proc/self/fd/{preparado.abierto.fileno()}", nombre, dst_dir_fd=carpeta,
+                follow_symlinks=True)
+    descartar_preparado(preparado, raiz)
+    _asegurar_carpetas(Path(dest).parent, Path(raiz))
+
+
+def descartar_preparado(preparado: ArchivoPreparado, raiz: str | Path) -> None:
+    """Quita el nombre oculto. Se puede repetir."""
+    preparado.abierto.close()
+    with (contextlib.suppress(OSError),
+          _padre_en_raiz(preparado.oculto, raiz, crear=False) as (carpeta, nombre)):
+        os.unlink(nombre, dir_fd=carpeta)
+
+
+def _asegurar_carpetas(carpeta: Path, raiz: Path) -> None:
+    """`fsync` de la carpeta y de las que cuelgan entre ella y la raíz, por si son nuevas."""
+    raiz = raiz.resolve()
+    carpeta = carpeta.resolve()
+    for actual in (carpeta, *carpeta.parents):
+        fd = os.open(actual, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(fd)
+        except OSError as exc:
+            if exc.errno not in (errno.EINVAL, errno.ENOTSUP):  # discos de red que no lo admiten
+                raise
+        finally:
+            os.close(fd)
+        if actual == raiz:
+            return
+
+
+def borrar_original(preparado: ArchivoPreparado) -> None:
+    """Borra el original de descargas, salvo que ya sea otro archivo."""
+    try:
+        actual = os.stat(preparado.origen, follow_symlinks=False)
+    except FileNotFoundError:
+        return
+    antes = preparado.st_origen
+    if ((actual.st_dev, actual.st_ino, actual.st_size, actual.st_mtime_ns)
+            != (antes.st_dev, antes.st_ino, antes.st_size, antes.st_mtime_ns)):
+        raise OSError(errno.EBUSY, "el original ha cambiado")
+    os.unlink(preparado.origen)
+
+
 def sanitize_segment(name: str | None) -> str:
     """Convierte un nombre en un segmento de ruta seguro, de un solo nivel.
 
@@ -700,6 +859,27 @@ async def safe_move_async(src: str | Path, dest: str | Path, *,
     return await asyncio.to_thread(safe_move, src, dest, raiz=raiz)
 
 
+def tiene_extension(nombre: str, extensiones) -> bool:
+    """¿Es su extensión una de `extensiones` (en minúsculas, con punto), venga en mayúsculas o
+    en minúsculas? Un nombre como `.cbr` no tiene extensión (BL-EXT1)."""
+    return os.path.splitext(nombre)[1].lower() in extensiones
+
+
+def buscar_por_extension(raiz, extensiones, onerror=None) -> Iterator[Path]:
+    """Archivos bajo `raiz` con una de esas extensiones, en una sola pasada. No entra en
+    `.zascarr/` (#478/#564: cuarentena y diario de conversión) ni sigue enlaces a carpetas.
+    `onerror` recibe cada carpeta que no se puede listar; sin él se salta.
+
+    Bloquea (E/S de disco): como los recorridos que la usan, desde un hilo."""
+    for carpeta, subcarpetas, nombres in os.walk(raiz, onerror=onerror):
+        subcarpetas[:] = [c for c in subcarpetas if c != ".zascarr"]
+        if ".zascarr" in Path(carpeta).parts:
+            continue
+        for nombre in nombres:
+            if tiene_extension(nombre, extensiones):
+                yield Path(carpeta) / nombre
+
+
 def listar_comics(dirs, extensiones) -> list[Path]:
     """Cómics bajo `dirs`, sin repetir el mismo fichero.
 
@@ -712,24 +892,7 @@ def listar_comics(dirs, extensiones) -> list[Path]:
     Bloquea (E/S de disco): llamarla siempre con `asyncio.to_thread` desde
     código async (CLAUDE.md §4).
     """
-    vistos: set[tuple[int, int]] = set()
-    archivos: list[Path] = []
-    for d in dirs:
-        if not d.exists():
-            continue
-        for ext in extensiones:
-            for f in d.rglob(f"*{ext}"):
-                if ".zascarr" in f.parts:
-                    continue
-                try:
-                    st = f.stat()
-                except OSError:
-                    continue
-                clave = (st.st_dev, st.st_ino)
-                if clave not in vistos:
-                    vistos.add(clave)
-                    archivos.append(f)
-    return archivos
+    return recorrer_comics([d for d in dirs if d.exists()], extensiones).archivos
 
 
 @dataclass(frozen=True)
@@ -745,14 +908,12 @@ class Recorrido:
 
 
 def recorrer_comics(dirs, extensiones) -> Recorrido:
-    """Como `listar_comics` (nombre que acaba en la extensión, sin repetir el inodo, sin seguir
-    enlaces a carpetas), pero DICE lo que no pudo mirar. `Path.rglob` salta en silencio una
-    subcarpeta sin permisos o un disco que falla a mitad; aquí cada carpeta que no se puede
-    listar, cada archivo que no se puede consultar y cada raíz que no existe suman a `ilegibles`.
+    """Como `listar_comics`, pero DICE lo que no pudo mirar: cada carpeta que no se puede
+    listar, cada archivo que no se puede consultar y cada raíz que no existe suman a
+    `ilegibles`.
 
     Bloquea (E/S de disco): llamarla siempre con `asyncio.to_thread` desde código async
     (CLAUDE.md §4)."""
-    exts = tuple(extensiones)
     vistos: set[tuple[int, int]] = set()
     archivos: list[Path] = []
     ilegibles = 0
@@ -765,23 +926,14 @@ def recorrer_comics(dirs, extensiones) -> Recorrido:
         if not d.is_dir():
             ilegibles += 1
             continue
-        for carpeta, subcarpetas, nombres in os.walk(d, onerror=_fallo):
-            # #478/#564: la cuarentena y el diario de conversión viven bajo
-            # `.zascarr/` dentro de la biblioteca; no son cómics que registrar.
-            subcarpetas[:] = [c for c in subcarpetas if c != ".zascarr"]
-            if ".zascarr" in Path(carpeta).parts:
+        for f in buscar_por_extension(d, extensiones, onerror=_fallo):
+            try:
+                st = f.stat()
+            except OSError:
+                ilegibles += 1
                 continue
-            for nombre in nombres:
-                if not nombre.endswith(exts):
-                    continue
-                f = Path(carpeta) / nombre
-                try:
-                    st = f.stat()
-                except OSError:
-                    ilegibles += 1
-                    continue
-                clave = (st.st_dev, st.st_ino)
-                if clave not in vistos:
-                    vistos.add(clave)
-                    archivos.append(f)
+            clave = (st.st_dev, st.st_ino)
+            if clave not in vistos:
+                vistos.add(clave)
+                archivos.append(f)
     return Recorrido(archivos, ilegibles)

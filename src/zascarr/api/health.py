@@ -35,6 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from zascarr.config import get_settings
 from zascarr.database import get_db
 from zascarr.services import salud_resumen
+from zascarr.services.ops_host import BACKUP_WARN_AFTER_S
 from zascarr.services.salud_resumen import registro_ausente
 from zascarr.services.seguridad import aviso_de_exposicion, estado_de_seguridad
 from zascarr.utils import lector_rar
@@ -61,9 +62,8 @@ _EXTERNAL_CHECK_TIMEOUT_S = 3.0
 # "stale": el script del host probablemente ha muerto sin avisar.
 VPN_STALE_AFTER_S = 300  # 5 minutos (el timer corre cada minuto)
 
-# #334: la copia diaria corre una vez al día. 26 h tolera un ciclo perdido;
-# 48 h ya es un fallo visible (dos ciclos sin copia completa).
-BACKUP_WARN_AFTER_S = 26 * 3600
+# #334: la copia diaria corre una vez al día. 26 h (`ops_host.BACKUP_WARN_AFTER_S`) tolera un ciclo
+# perdido; 48 h ya es un fallo visible (dos ciclos sin copia completa).
 BACKUP_FAIL_AFTER_S = 48 * 3600
 
 _BACKUP_ERRORES = {
@@ -154,8 +154,9 @@ def _backup_status() -> tuple[str, str]:
     state_path = Path(settings.backup_status_file)
 
     if not state_path.exists():
-        return "error", ("No hay registro de copias: el timer no ha corrido "
-                         "o no está instalado.")
+        # U24: no haber ejecutado nunca una copia no es que la última haya fallado.
+        return "no_record", ("No hay registro de copias: el timer no ha corrido "
+                             "o no está instalado.")
 
     try:
         state = json.loads(state_path.read_text(encoding="utf-8"))
@@ -200,8 +201,9 @@ def _restore_status() -> tuple[str, str]:
     state_path = Path(settings.restore_status_file)
 
     if not state_path.exists():
-        return "error", ("No hay registro de restauración: el timer no ha "
-                         "corrido o no está instalado.")
+        # U24: sin registro, el estado es «sin comprobación», no «la última falló».
+        return "no_record", ("No hay registro de restauración: el timer no ha "
+                             "corrido o no está instalado.")
 
     try:
         state = json.loads(state_path.read_text(encoding="utf-8"))

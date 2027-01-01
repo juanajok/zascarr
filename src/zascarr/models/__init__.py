@@ -1,6 +1,7 @@
 """Modelos ORM de ZascArr — mapeo 1:1 con tebeoteca_schema.sql."""
 import enum
 from datetime import date, datetime
+from decimal import Decimal
 from uuid import uuid4
 
 from sqlalchemy import (
@@ -17,6 +18,7 @@ from sqlalchemy import (
     Index,
     Integer,
     LargeBinary,
+    Numeric,
     PrimaryKeyConstraint,
     SmallInteger,
     String,
@@ -544,6 +546,26 @@ class LibrarySavedView(Base):
         DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class IaGasto(Base):
+    """BL-IA03, pieza E: libro de gasto de «Investigar con IA», una fila por mes (§7.1).
+
+    Solo cifras: ni texto enviado, ni respuesta, ni modelo, ni host. `detenida` (decisión E1 del
+    PO) para la función hasta el mes siguiente cuando el proveedor cobró más que la reserva.
+    """
+    __tablename__ = "ia_gasto"
+    __table_args__ = (
+        CheckConstraint("reservado_eur >= 0", name="ck_ia_gasto_reservado"),
+        CheckConstraint("peticiones >= 0", name="ck_ia_gasto_peticiones"),
+    )
+    mes: Mapped[date] = mapped_column(Date, primary_key=True)
+    reservado_eur: Mapped[Decimal] = mapped_column(
+        Numeric(12, 4), nullable=False, default=Decimal("0"), server_default=text("0"))
+    peticiones: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0"))
+    detenida: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false"))
 
 
 class Series(Base):
@@ -1199,6 +1221,14 @@ class Wishlist(Base):
     last_searched_at: Mapped[datetime|None]   = mapped_column(DateTime(timezone=True))
     downloaded_at:    Mapped[datetime|None]   = mapped_column(DateTime(timezone=True))
     notes:            Mapped[str|None]        = mapped_column(Text)
+    #: BL-IDIOMA1: idioma que se quiere descargar para este deseo (ISO corto).
+    #: NULL = «cualquier idioma»: no se hereda del idioma de la edición.
+    language:         Mapped[str|None]        = mapped_column(String(10))
+    #: BL-CAND1: candidatos seguros encontrados por una búsqueda o el seguimiento.
+    #: Se guardan para ofrecer «Enviar este» sin volver a buscar. La clave de
+    #: Prowlarr se sustituye por un marcador; nunca se guarda en claro.
+    candidates:       Mapped[list]            = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
     # D1: solo observabilidad (qué backend, qué hash) — no participan en
     # detectar si algo terminó; eso lo hace Orchestrator.check_completions
     # comprobando si ya existe un File enlazado, agnóstico de backend.
@@ -1308,6 +1338,22 @@ class ReadingProgress(Base):
     #: #1088: última lectura real (no se toca al marcar visto).
     last_read_at: Mapped[datetime|None] = mapped_column(DateTime(timezone=True))
     issue: Mapped["Issue"] = relationship(back_populates="reading_progress")
+
+
+class ReadingGoal(Base):
+    """BL-OBJ1: serie o saga que la persona se propone leer («Quiero leer»)."""
+    __tablename__ = "reading_goals"
+    __table_args__ = (
+        CheckConstraint("num_nonnulls(series_id, story_arc_id) = 1",
+                        name="ck_reading_goals_un_destino"),
+    )
+    id: Mapped[str] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid4)
+    series_id: Mapped[str|None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("series.id", ondelete="CASCADE"), unique=True)
+    story_arc_id: Mapped[str|None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("story_arcs.id", ondelete="CASCADE"), unique=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
 class ReadingList(Base):

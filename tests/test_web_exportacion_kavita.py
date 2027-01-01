@@ -1,10 +1,12 @@
 """B20: API y UI de exportación (servicio sustituido)."""
 from __future__ import annotations
 
+import os
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 from uuid import uuid4
 
+import pytest
 from fastapi.testclient import TestClient
 
 from zascarr.database import get_db
@@ -88,3 +90,53 @@ def test_ui_exige_confirmacion_antes_de_exportar():
         _cerrar()
     assert r.status_code == 200 and "Marca la confirmación" in r.text
     llamada.assert_not_awaited()
+
+
+@pytest.fixture
+def exportacion_cerrada(tmp_path, monkeypatch):
+    """La carpeta de exportación como la deja Docker: existe, pero ZascArr no puede escribir."""
+    if os.geteuid() == 0:
+        pytest.skip("root escribe en cualquier carpeta")
+    raiz = tmp_path / "export"
+    raiz.mkdir()
+    raiz.chmod(0o555)
+    ajustes = SimpleNamespace(export_path=raiz, host_export_dir="/media/disco/export")
+    monkeypatch.setattr("zascarr.services.exportacion_kavita.get_settings", lambda: ajustes)
+    coleccion = SimpleNamespace(id=uuid4(), name="Grapas", auto_search="heredar")
+    vacio = SimpleNamespace(all=list, scalars=lambda: SimpleNamespace(all=list))
+    db = SimpleNamespace(commit=AsyncMock(), rollback=AsyncMock(), flush=AsyncMock(), add=Mock(),
+                         get=AsyncMock(return_value=coleccion),
+                         execute=AsyncMock(return_value=vacio))
+
+    async def _db():
+        yield db
+    app.dependency_overrides[get_db] = _db
+    try:
+        yield SimpleNamespace(cliente=TestClient(app), id=coleccion.id, db=db)
+    finally:
+        _cerrar()
+        raiz.chmod(0o755)
+
+
+def test_ui_explica_que_no_puede_escribir_en_la_carpeta_de_exportacion(exportacion_cerrada):
+    """Regresión (BL-EXP1): salía la página de error general, sin causa ni solución."""
+    from zascarr.services.colecciones import DetalleColeccion
+
+    e = exportacion_cerrada
+    detalle = DetalleColeccion(str(e.id), "Grapas", None, "heredar", [])
+    with patch("zascarr.web.colecciones.detalle_coleccion", AsyncMock(return_value=detalle)), \
+         patch("zascarr.web.colecciones.historial_exportaciones", AsyncMock(return_value=[])):
+        r = e.cliente.post(f"/ui/colecciones/{e.id}/exportar", data={"confirmo": "1"})
+    assert r.status_code == 200
+    assert "ZascArr no puede escribir en la carpeta de exportación (/media/disco/export)" in r.text
+    assert "Tu biblioteca no ha cambiado" in r.text
+    assert "Exportación terminada" not in r.text
+    e.db.add.assert_not_called()
+
+
+def test_api_devuelve_409_si_no_puede_escribir_en_la_carpeta_de_exportacion(exportacion_cerrada):
+    e = exportacion_cerrada
+    r = e.cliente.post(f"/api/export/collections/{e.id}")
+    assert r.status_code == 409
+    assert "no puede escribir en la carpeta de exportación" in r.json()["detail"]
+    e.db.commit.assert_not_awaited()

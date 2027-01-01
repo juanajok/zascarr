@@ -22,11 +22,12 @@ def test_precedencia_escaparate():
 
 def test_plantilla_escaparate_y_sugerencias():
     bib = Path("src/zascarr/web/templates/biblioteca.html").read_text()
+    sel = Path("src/zascarr/web/templates/_selector_modo.html").read_text()
     esc = Path("src/zascarr/web/templates/_escaparate.html").read_text()
     sug = Path("src/zascarr/web/templates/_sugerencias_escaparate.html").read_text()
     css = Path("src/zascarr/static/web.css").read_text()
     assert 'include "_escaparate.html"' in bib
-    assert "Escaparate" in bib and "Gestión" in bib
+    assert "Escaparate" in sel and "Explorar" in sel
     for bloque in ("Continuar leyendo", "Vistos recientemente", "Recién incorporados",
                    "Redescubre tu estantería", "Accesos rápidos", "Autores destacados"):
         assert bloque in esc
@@ -36,11 +37,11 @@ def test_plantilla_escaparate_y_sugerencias():
 
 
 def test_selector_aria_css_y_vacio():
-    bib = Path("src/zascarr/web/templates/biblioteca.html").read_text()
+    sel = Path("src/zascarr/web/templates/_selector_modo.html").read_text()
     sug = Path("src/zascarr/web/templates/_sugerencias_escaparate.html").read_text()
     esc = Path("src/zascarr/web/templates/_escaparate.html").read_text()
     css = Path("src/zascarr/static/web.css").read_text()
-    assert 'aria-current="page"' in bib and "selector-modo" in bib
+    assert 'aria-current="page"' in sel and "barra-modo" in sel
     assert "No hay más sugerencias por ahora" in sug
     assert "min-width: 0" in css and "scrollbar-width: none" in css
     assert "::-webkit-scrollbar { display: none; }" in css

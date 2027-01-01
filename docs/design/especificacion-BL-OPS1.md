@@ -465,7 +465,7 @@ el contenedor, reinicio del socket sin reiniciar el contenedor, `systemctl start
 | La copia pedida no arrancó (`omitida.json`) | «No se pudo hacer la copia: había otra tarea en marcha. Vuelve a pedirla cuando termine.» |
 | Copia diaria omitida (FR-33) | «La copia de la noche del <día> se omitió: había otra tarea en marcha.» |
 | Sin noticias (> 35 min) | «No hay noticias de la copia. Revisa el resumen de arriba; si no dice nada, avisa a quien instaló ZascArr.» |
-| Sin auxiliar | «Hacer copias desde aquí no está activado en este equipo. Las copias de cada noche siguen funcionando.» |
+| Sin auxiliar | «Hacer copias desde aquí no está activado en este equipo.» (U24: no se promete el temporizador nocturno sin dato que lo acredite) |
 | Listado | «Copias guardadas (n)»; por copia: fecha, tamaño y «también en el disco de respaldo: sí/no» |
 | `<details>` | Rótulo **«Para quien instaló ZascArr»**: «Para activarlo, en el equipo donde corre ZascArr: `sudo bash scripts/instalar_ops.sh`. Sin contraseña en ZascArr, **cualquiera que pueda abrir ZascArr** puede pedir una copia. Una copia solo ocupa disco; no cambia nada más.» |
 

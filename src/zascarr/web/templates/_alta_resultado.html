@@ -15,19 +15,17 @@
   <div class="discovery-card-actions">
     <a class="btn" href="/ui/series/{{ r.serie.series_id }}">Ver ficha</a>
     <button type="button"
-            hx-post="/ui/wishlist/anadir"
-            hx-vals='{"series_id": "{{ r.serie.series_id }}"}'
-            hx-swap="none"
-            hx-disable="this"
-            hx-on::before-request="this.textContent='Añadiendo…'"
-            hx-on::after-request="if (event.detail.successful) { this.textContent='Añadida a deseados'; this.disabled = true; } else { this.textContent='No se pudo añadir'; this.disabled = false; }">
+            hx-get="/ui/wishlist/pedir?series_id={{ r.serie.series_id }}"
+            hx-target="next .pedir-paso" hx-swap="innerHTML"
+            hx-disable="this">
       Añadir a deseados
     </button>
   </div>
+  <div class="pedir-paso" aria-live="polite"></div>
   {% if grupo and archivo %}
   {#- BL-ALTA1 (R5): alcance «un archivo». Con número acreditado se ofrece revisar el vínculo; si no, la serie queda y el archivo sigue pendiente. -#}
   <div class="alta-entrega">
-    {% if acreditado %}
+    {% if acreditado or por_comprobar %}
     <p>Siguiente paso, que <strong>todavía no se ha hecho</strong>: revisar el vínculo de este archivo con la serie.
       Confirmar el alta no vincula nada; la revisión y su confirmación son pasos aparte.</p>
     <a class="btn primary" href="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion?clave=' ~ (grupo | urlencode) ~ '&series_id=' ~ r.serie.series_id ~ '&archivo=' ~ archivo) }}">Revisar el vínculo de este archivo</a>
@@ -42,7 +40,7 @@
   <div class="alta-entrega">
     <p>Siguiente paso, que <strong>todavía no se ha hecho</strong>: revisar qué archivos de la carpeta «{{ grupo }}» se vinculan a esta serie.
       Confirmar el alta no vincula nada; la revisión y su confirmación son pasos aparte.</p>
-    <a class="btn primary" href="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion?clave=' ~ (grupo | urlencode) ~ '&series_id=' ~ r.serie.series_id) }}">Revisar los archivos de esta carpeta</a>
+    <a class="btn primary" href="{{ con_contexto('/ui/pendientes/carpetas/asistente/vinculacion?clave=' ~ (grupo | urlencode) ~ '&series_id=' ~ r.serie.series_id ~ '&preparar=1') }}">Revisar los archivos de esta carpeta</a>
     <p class="muted">Si recargas o vuelves a esta pantalla, lo que consta de esta alta sigue disponible: <a href="{{ con_contexto('/ui/pendientes/carpetas/asistente/alta/resultado?clave=' ~ (grupo | urlencode) ~ '&series_id=' ~ r.serie.series_id ~ ('&operacion=' ~ r.deshacer.operacion_id if r.deshacer else '')) }}">enlace al estado de esta alta</a>.</p>
   </div>
   {% else %}

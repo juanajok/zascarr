@@ -4,6 +4,9 @@
     zascarr-reclasificar --aplicar    # refresca las sugerencias (nunca vincula)
     zascarr-reclasificar --deshacer   # vuelve atrás lo que nadie ha cambiado después
 
+Con `--ocultos` (BL-MATCH3) mira los pendientes que no están en «Por revisar» porque ya tienen una
+serie sugerida, y pasa a la cola solo aquellos cuya serie empezó después del año de su carpeta.
+
 Sin opción solo muestra la ayuda. La salida no lleva rutas, nombres ni títulos; los avisos del
 registro van por stderr.
 """
@@ -22,6 +25,9 @@ _RESULTADOS = {
     "sugerencia_igual": "con la misma sugerencia",
     "sin_sugerencia": "sin sugerencia",
 }
+_RESULTADOS_DE_OCULTOS = {
+    rp.INCOMPATIBLE: "pasan a «Por revisar» porque la serie empezó después",
+}
 _OMITIDOS = {
     "omitido:comicinfo": "su decisión vino del ComicInfo",
     "omitido:sin_cambios_de_version": "ya revisados con esta versión",
@@ -29,6 +35,7 @@ _OMITIDOS = {
     "omitido:ya_no_pendiente": "ya no están pendientes",
     "omitido:cambio_posterior": "cambiaron después de revisarlos",
     "omitido:sin_marca": "no tenían nada que deshacer",
+    rp.COMPATIBLE: "el año no contradice su serie",
 }
 
 
@@ -55,18 +62,21 @@ def _parser() -> argparse.ArgumentParser:
     accion.add_argument("--aplicar", action="store_true", help="refresca las sugerencias guardadas")
     accion.add_argument("--deshacer", action="store_true",
                         help="restaura lo anterior donde nada cambió desde entonces")
+    p.add_argument("--ocultos", action="store_true",
+                   help="con --simular, --aplicar o --deshacer: los pendientes con serie "
+                        "sugerida que no están en «Por revisar», solo si la serie empezó después")
     p.add_argument("--lote", type=int, default=50, help="archivos por transacción (50)")
     return p
 
 
-def _informe(resumen: rp.Resumen, *, deshacer: bool, simular: bool) -> str:
+def _informe(resumen: rp.Resumen, *, deshacer: bool, simular: bool, ocultos: bool) -> str:
     lineas = []
     if deshacer:
         lineas.append(f"Pendientes restaurados: {resumen.restaurados}")
     else:
         titulo = "Simulación (no se ha escrito nada)" if simular else "Pendientes revisados"
         lineas.append(f"{titulo}: {resumen.revisados}")
-        for clave, texto in _RESULTADOS.items():
+        for clave, texto in (_RESULTADOS_DE_OCULTOS if ocultos else _RESULTADOS).items():
             lineas.append(f"  {texto}: {resumen.por_resultado.get(clave, 0)}")
     omitidos = {k: v for k, v in resumen.omitidos.items() if v}
     if omitidos:
@@ -81,11 +91,11 @@ def _informe(resumen: rp.Resumen, *, deshacer: bool, simular: bool) -> str:
 async def _ejecutar(args) -> int:
     fabrica = _fabrica()
     if args.deshacer:
-        resumen = await rp.deshacer(fabrica, lote=args.lote)
+        resumen = await rp.deshacer(fabrica, lote=args.lote, ocultos=args.ocultos)
     else:
         resumen = await rp.reclasificar(fabrica, version=_version(), simular=args.simular,
-                                        lote=args.lote)
-    print(_informe(resumen, deshacer=args.deshacer, simular=args.simular))
+                                        lote=args.lote, ocultos=args.ocultos)
+    print(_informe(resumen, deshacer=args.deshacer, simular=args.simular, ocultos=args.ocultos))
     return 0
 
 

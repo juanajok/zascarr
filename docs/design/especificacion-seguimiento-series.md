@@ -262,3 +262,19 @@ para seguimiento o basta el `notify_imported` actual? (v1: el actual); (e) ¿cre
 - **O-3 — cobertura cerrada.** `tests/test_seguimiento_prowlarr.py` (rotación/cupo, corte por `publish_date`, cupo de deseos, una consulta por serie),
   aviso único y máximo 5 en `tests/test_seguimiento_pasada.py`, AC-16 explícito y humo del parser con el fixture real anonimizado.
 - **O-4 — sigue abierta como deuda menor.** `crear_deseos` no usa `ON CONFLICT`; el job es secuencial y de un solo worker, sin cambio en esta deuda.
+
+
+## 13. Addendum (2026-12-29): el adaptador de Prowlarr y la entrega
+
+`BL-RSS1` sustituye el adaptador v1 de Prowlarr por serie: el seguimiento lee el RSS Torznab
+por indexador, rota hasta 6 feeds por pasada y aplica una ventana válida de 2 días por cursor.
+El blog/RSS entra como tercera fuente. El release se conserva en `Wishlist.candidates` y el
+ciclo lo envía con `send_manual_candidate` si `es_seguro`; no se descarga dentro del job de
+seguimiento. El foro conserva su listado, su marca por tema y su frontera por serie.
+
+
+## 14. Addendum BL-CAD1 (2026-12-29)
+
+`cargar_series_seguidas` excluye las series que están en una colección con
+`CollectionAutoSearch.EXCLUIR`; el flag `follow_new_issues` y su fecha se conservan. Al quitar el
+veto, la serie vuelve a entrar en la siguiente pasada.

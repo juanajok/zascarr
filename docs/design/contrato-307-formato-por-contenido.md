@@ -41,7 +41,7 @@ clasificar_zip(path) -> ClaseZip         # solo directorio central, con topes (�
 | `core/importer_triage.py::triage` | `ext in {.cbz,.zip}` → abre; si no, solo hash | `firma_de` → `tratamiento`; abre como ZIP si `LEER_COMO_ZIP` |
 | `utils/cover.py::puede_tener_portada` / `extract_cover_thumbnail` | solo extensión, sin abrir (a propósito: se llama en listados). **`extract_cover_thumbnail` no tiene ningún tope**: `zf.read(pages[0])` | `puede_tener_portada`: **sin E/S**, lee `metadata.formato_contenido` ya guardado; si no hay, cae a la extensión (como hoy). `extract_cover_thumbnail`: **tope por entrada leída** (§6) |
 | `services/library_audit.py` (B16) | avisa `.rar`/`.7z`/doble extensión | usa `tratamiento` y añade avisos de §7 |
-| `services/importer.py` / `utils/fs.py::listar_comics` | `rglob("*{ext}")` por extensión | **sin cambios** (los 56 ya se listan). Ver D1 para sin extensión |
+| `services/importer.py` / `utils/fs.py::listar_comics` | Por extensión | **sin cambios** por este contrato (los 56 ya se listan). Desde [BL-EXT1](especificacion-BL-EXT1.md), una sola pasada y sin distinguir mayúsculas. Ver D1 para sin extensión |
 | `services/tagger.py` | solo escribe si `file_format is CBZ` | **sin cambios** y deliberadamente: `file_format` sigue siendo la extensión **declarada**, así el tagger nunca escribe en un ZIP que se llama `.cbr` |
 
 ## 4. Matriz: extensión declarada × firma → tratamiento
@@ -156,7 +156,7 @@ La garantía y el **único camino verificado** van **una vez**, en la cabecera d
 Comando (solo lectura, ~2 min en el disco USB):
 
 ```bash
-python3 censo_zip_por_contenido.py /media/WDElements/Tebeos --tsv ~/eval-rar/salida/zip-por-contenido.tsv
+python3 censo_zip_por_contenido.py /media/disco/Tebeos --tsv ~/eval-rar/salida/zip-por-contenido.tsv
 ```
 
 ## 10. Pruebas (se escriben con la implementación; PASS/FAIL/NOT RUN separados)

@@ -35,8 +35,8 @@ async function main() {
   const dir = path.resolve('results/agents',runId,scenarioId+'-'+personaId);
   await mkdir(path.join(dir,'screenshots'),{recursive:true});
   const eventsFile = path.join(dir,'steps.jsonl');
-  const baseUrl = process.env.BASE_URL || 'http://app:8000';
-  if (baseUrl !== 'http://app:8000') throw Error('Origen app inesperado: solo UXLab');
+  const baseUrl = process.env.BASE_URL || 'http://uxlab-app:8000';
+  if (baseUrl !== 'http://uxlab-app:8000') throw Error('Origen app inesperado: solo UXLab');
   const ds = new DeepSeekFlash({maxUSD:Number(process.env.DEEPSEEK_MAX_USD || '0.05'), maxCalls:SESSION_LIMIT_STEPS, maxInputTokens:Number(process.env.UXLAB_MAX_INPUT_TOKENS || '60000')});
   let infraError = false, started = Date.now(), finished = false, declared = false;
   let reason='max_steps', invalids=0, repeated=0, backtracks=0;

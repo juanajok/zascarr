@@ -29,6 +29,7 @@ TITULOS = {
     "descarga": "Descargando de Deseados",
     "copia": "Copiando y verificando",
     "vinculos": "Buscando vínculos dudosos",
+    "numeros": "Retirando originales repetidos",
 }
 
 
@@ -42,6 +43,7 @@ class TipoTarea(StrEnum):
     DESCARGA = "descarga"
     COPIA = "copia"
     VINCULOS = "vinculos"
+    NUMEROS = "numeros"
 
 
 class EstadoTarea(StrEnum):
@@ -118,7 +120,8 @@ def iniciar(tipo: TipoTarea | str, *, total: int | None = None, fase: str | None
         unidades = {"importar": "archivos", "registrar": "archivos",
                     "rescanear": "archivos", "descarga": "deseos",
                     "copia": "elementos", "convertir": "tebeos", "deshacer": "tebeos",
-                    "paquete": "tebeos", "vinculos": "archivos"}
+                    "paquete": "tebeos", "vinculos": "archivos",
+                    "numeros": "archivos"}
         t = Tarea(id=secrets.token_hex(4), tipo=tipo, titulo=TITULOS[tipo.value],
                   fase=fase, total=total, enlace=enlace, run_id=run_id,
                   unidad=unidades.get(tipo.value),

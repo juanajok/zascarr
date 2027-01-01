@@ -84,8 +84,8 @@ def _destino_serie(series: dict[UUID, str], destino_id: UUID) -> str:
 
 def _efectos_aprendido(estado: EstadoAlias) -> str:
     if estado is EstadoAlias.ACTIVO:
-        return ("Se aplica a nuevas interpretaciones del matcher, si no lo bloquea una "
-                "decisión local; no cambia lo ya decidido.")
+        return ("Se usa en nuevas búsquedas de Deseados y en la interpretación de archivos, "
+                "si no lo bloquea una decisión local; no cambia lo ya decidido.")
     if estado is EstadoAlias.PROPUESTO:
         return "No se aplica hasta que lo actives."
     return "No se aplica."
@@ -93,11 +93,11 @@ def _efectos_aprendido(estado: EstadoAlias) -> str:
 
 def _efectos_importado(estado: EstadoAlias) -> str:
     if estado is EstadoAlias.ACTIVO:
-        return ("Sugerencia importada activa: subordinada a la declaración local. "
-                "No se aplica automáticamente en esta entrega.")
+        return ("Se usa en nuevas búsquedas de Deseados y en la identificación de archivos, "
+                "subordinado a la decisión local; no cambia lo ya decidido.")
     if estado is EstadoAlias.PROPUESTO:
-        return "Sugerencia importada pendiente de activar; no se aplica."
-    return "No se aplica."
+        return "No se usa hasta que lo actives."
+    return "No se usa."
 
 
 def _acciones_alias(estado: EstadoAlias, *, importado: bool) -> tuple[str, ...]:
@@ -237,8 +237,8 @@ async def listar_decisiones(
             conflictos.append("Hay decisiones locales activas que mandan sobre este alias "
                               "(es global). No se elige aquí.")
         if any(i.patron_norm == a.pattern_norm for i in importados_activos):
-            conflictos.append("Un alias importado activo usa el mismo patrón; "
-                              "la capa 2 va por delante.")
+            conflictos.append("Un alias importado activo usa el mismo patrón; el enlace "
+                              "automático de archivos no se hace mientras estén los dos.")
         filas.append(Decision(
             tipo="alias_aprendido", id=a.id, fila_id=a.id,
             origen=a.origen.value, estado=a.estado.value, version=a.version,
@@ -259,13 +259,14 @@ async def listar_decisiones(
             conflictos.append("Hay una decisión local para esa carpeta: la local tiene "
                               "prioridad; el alias no se borra.")
         if any(x.pattern_norm == a.patron_norm for x in aprendidos_activos):
-            conflictos.append("Un alias aprendido activo usa el mismo patrón; "
-                              "la capa 3 queda por debajo.")
+            conflictos.append("Un alias aprendido activo usa el mismo patrón; el enlace "
+                              "automático de archivos no se hace mientras estén los dos.")
         filas.append(Decision(
             tipo="alias_importado", id=a.alias_id, fila_id=a.id,
             origen="importacion", estado=a.estado.value, version=a.version,
             contexto=a.scope_path or "Global",
-            alcance=(f"{a.scope_path} y subcarpetas" if a.scope_path else "Global"),
+            alcance=((f"{a.scope_path} y subcarpetas" if a.scope_path else "Global")
+                     + f" — patrón «{a.patron_norm}»"),
             destino=_destino_serie(series, a.series_id),
             efectos=_efectos_importado(a.estado),
             precedencia=_precedencia("alias_importado", a.origen.value),

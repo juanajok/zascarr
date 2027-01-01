@@ -1,0 +1,976 @@
+{
+  "version": "v1",
+  "casos": [
+    {
+      "id": "C-001",
+      "procedencia": "real-anonimizado",
+      "familia": "numero-en-titulo",
+      "tipo": "defecto",
+      "nombre": "Jamás Quendel 20 años.cbz",
+      "correcto": {
+        "parseo": {
+          "titulo": "Jamás Quendel 20 años",
+          "numero": null
+        }
+      },
+      "nota": "numero-en-titulo",
+      "actual_conocido": {
+        "parseo": {
+          "titulo": "Jamás Quendel",
+          "subtitulo": null,
+          "numero": "20",
+          "volumen": null,
+          "anio": null,
+          "total": null
+        },
+        "piloto": {
+          "tipo": "numerado",
+          "numero": "20",
+          "alternativas": [
+            "20"
+          ],
+          "copia": "sin_etiqueta"
+        }
+      }
+    },
+    {
+      "id": "C-002",
+      "procedencia": "real-anonimizado",
+      "familia": "anio-en-titulo",
+      "tipo": "defecto",
+      "nombre": "Zorvak Quendel - 1957.cbz",
+      "correcto": {
+        "parseo": {
+          "numero": null
+        },
+        "piloto": {
+          "numero": null
+        }
+      },
+      "nota": "anio-en-titulo",
+      "actual_conocido": {
+        "parseo": {
+          "titulo": "Zorvak Quendel",
+          "subtitulo": null,
+          "numero": "1957",
+          "volumen": null,
+          "anio": null,
+          "total": null
+        },
+        "piloto": {
+          "tipo": "numerado",
+          "numero": "1957",
+          "alternativas": [
+            "1957"
+          ],
+          "copia": "sin_etiqueta"
+        }
+      }
+    },
+    {
+      "id": "C-003",
+      "procedencia": "real-anonimizado",
+      "familia": "prefijo-anio-posicion",
+      "tipo": "defecto",
+      "nombre": "1988 03 - Zorvak Quendel 596.cbz",
+      "correcto": {
+        "parseo": {
+          "titulo": "Zorvak Quendel"
+        },
+        "piloto": {
+          "alternativas_incluye": [
+            "596"
+          ]
+        }
+      },
+      "nota": "prefijo-anio-posicion",
+      "actual_conocido": {
+        "parseo": {
+          "titulo": "1988 03",
+          "subtitulo": "Zorvak Quendel",
+          "numero": "596",
+          "volumen": null,
+          "anio": null,
+          "total": null
+        },
+        "piloto": {
+          "tipo": "ilegible",
+          "numero": null,
+          "alternativas": [
+            "596",
+            "3"
+          ],
+          "copia": "sin_etiqueta"
+        }
+      }
+    },
+    {
+      "id": "C-004",
+      "procedencia": "real-anonimizado",
+      "familia": "n-de-m",
+      "tipo": "defecto",
+      "nombre": "Zorvak Quendel - Hexel Dravia 1 de 4.cbz",
+      "correcto": {
+        "parseo": {
+          "titulo": "Zorvak Quendel",
+          "subtitulo": "Hexel Dravia",
+          "numero": "1",
+          "total": 4
+        },
+        "piloto": {
+          "tipo": "numerado",
+          "numero": "1"
+        }
+      },
+      "nota": "n-de-m-con-subtitulo",
+      "actual_conocido": {
+        "parseo": {
+          "titulo": "Zorvak Quendel",
+          "subtitulo": "Hexel Dravia",
+          "numero": null,
+          "volumen": null,
+          "anio": null,
+          "total": 4
+        },
+        "piloto": {
+          "tipo": "ilegible",
+          "numero": null,
+          "alternativas": [
+            "4",
+            "1"
+          ],
+          "copia": "sin_etiqueta"
+        }
+      }
+    },
+    {
+      "id": "C-005",
+      "procedencia": "real-anonimizado",
+      "familia": "pegados",
+      "tipo": "sin_acreditar",
+      "nombre": "2002-15-XXX601xZorvak Quendel.cbz",
+      "nota": "pegados-sin-acreditar",
+      "actual_conocido": {
+        "parseo": {
+          "titulo": "XXX601xZorvak Quendel",
+          "subtitulo": null,
+          "numero": null,
+          "volumen": null,
+          "anio": null,
+          "total": null
+        },
+        "piloto": {
+          "tipo": "ilegible",
+          "numero": null,
+          "alternativas": [],
+          "copia": "sin_etiqueta"
+        }
+      }
+    },
+    {
+      "id": "C-006",
+      "procedencia": "sintetico",
+      "familia": "sufijo-b",
+      "tipo": "correcto",
+      "nombre": "X-Men #38b.cbr",
+      "correcto": {
+        "parseo": {
+          "titulo": "X Men",
+          "numero": "38b"
+        },
+        "piloto": {
+          "numero": "38b"
+        }
+      },
+      "nota": "sufijo-b-correcto"
+    },
+    {
+      "id": "C-007",
+      "procedencia": "sintetico",
+      "familia": "sufijo-b",
+      "tipo": "defecto",
+      "nombre": "X-Men #38 b.cbr",
+      "correcto": {
+        "parseo": {
+          "numero_excluye": [
+            "38"
+          ]
+        },
+        "piloto": {
+          "numero_excluye": [
+            "38"
+          ]
+        }
+      },
+      "nota": "sufijo-b-espacio",
+      "actual_conocido": {
+        "parseo": {
+          "titulo": "X Men",
+          "subtitulo": null,
+          "numero": "38",
+          "volumen": null,
+          "anio": null,
+          "total": null
+        },
+        "piloto": {
+          "tipo": "numerado",
+          "numero": "38",
+          "alternativas": [
+            "38"
+          ],
+          "copia": "sin_etiqueta"
+        }
+      }
+    },
+    {
+      "id": "C-008",
+      "procedencia": "sintetico",
+      "familia": "volumen-y-posicion",
+      "tipo": "defecto",
+      "nombre": "07 Catwoman Vol 02.cbz",
+      "correcto": {
+        "parseo": {
+          "titulo": "Catwoman",
+          "volumen": 2
+        },
+        "piloto": {
+          "tipo": "ilegible",
+          "alternativas_incluye": [
+            "7"
+          ],
+          "alternativas_excluye": [
+            "2"
+          ]
+        }
+      },
+      "nota": "volumen-y-posicion",
+      "actual_conocido": {
+        "parseo": {
+          "titulo": "Catwoman",
+          "subtitulo": null,
+          "numero": "7",
+          "volumen": 2,
+          "anio": null,
+          "total": null
+        },
+        "piloto": {
+          "tipo": "ilegible",
+          "numero": null,
+          "alternativas": [
+            "2",
+            "7"
+          ],
+          "copia": "sin_etiqueta"
+        }
+      }
+    },
+    {
+      "id": "C-009",
+      "procedencia": "sintetico",
+      "familia": "n-de-m",
+      "tipo": "defecto",
+      "nombre": "Serie 3 de 12.cbz",
+      "correcto": {
+        "parseo": {
+          "titulo": "Serie",
+          "numero": "3",
+          "total": 12
+        },
+        "piloto": {
+          "tipo": "numerado",
+          "numero": "3"
+        }
+      },
+      "nota": "n-de-m",
+      "actual_conocido": {
+        "parseo": {
+          "titulo": "Serie",
+          "subtitulo": null,
+          "numero": null,
+          "volumen": null,
+          "anio": null,
+          "total": 12
+        },
+        "piloto": {
+          "tipo": "ilegible",
+          "numero": null,
+          "alternativas": [
+            "12",
+            "3"
+          ],
+          "copia": "sin_etiqueta"
+        }
+      }
+    },
+    {
+      "id": "C-010",
+      "procedencia": "sintetico",
+      "familia": "etiquetas",
+      "tipo": "defecto",
+      "nombre": "Serie 5 [Traducción aficionados] [Grupo].cbz",
+      "catalogo": {
+        "series": [
+          {
+            "titulo": "Serie",
+            "editorial": null
+          }
+        ],
+        "editoriales": []
+      },
+      "vinculable": false,
+      "correcto": {
+        "piloto": {
+          "copia": "traduccion_aficionados",
+          "veredicto": "retenida_traduccion"
+        }
+      },
+      "nota": "etiquetas-orden",
+      "actual_conocido": {
+        "parseo": {
+          "titulo": "Serie",
+          "subtitulo": null,
+          "numero": "5",
+          "volumen": null,
+          "anio": null,
+          "total": null
+        },
+        "piloto": {
+          "tipo": "numerado",
+          "numero": "5",
+          "alternativas": [
+            "5"
+          ],
+          "copia": "escaneo",
+          "veredicto": "candidata"
+        }
+      }
+    },
+    {
+      "id": "C-011",
+      "procedencia": "sintetico",
+      "familia": "etiquetas",
+      "tipo": "correcto",
+      "nombre": "Serie 5 [Grupo] [Traducción aficionados].cbz",
+      "catalogo": {
+        "series": [
+          {
+            "titulo": "Serie",
+            "editorial": null
+          }
+        ],
+        "editoriales": []
+      },
+      "vinculable": false,
+      "correcto": {
+        "piloto": {
+          "copia": "traduccion_aficionados",
+          "veredicto": "retenida_traduccion"
+        }
+      },
+      "nota": "etiquetas-correcto"
+    },
+    {
+      "id": "C-012",
+      "procedencia": "sintetico",
+      "familia": "n-de-m",
+      "tipo": "defecto",
+      "nombre": "Serie 3 of 12.cbz",
+      "correcto": {
+        "parseo": {
+          "titulo": "Serie",
+          "numero": "3",
+          "total": 12
+        },
+        "piloto": {
+          "tipo": "numerado",
+          "numero": "3"
+        }
+      },
+      "nota": "n-de-m",
+      "actual_conocido": {
+        "parseo": {
+          "titulo": "Serie",
+          "subtitulo": null,
+          "numero": "3",
+          "volumen": null,
+          "anio": null,
+          "total": 12
+        },
+        "piloto": {
+          "tipo": "ilegible",
+          "numero": null,
+          "alternativas": [
+            "12",
+            "3"
+          ],
+          "copia": "sin_etiqueta"
+        }
+      }
+    },
+    {
+      "id": "C-013",
+      "procedencia": "sintetico",
+      "familia": "numero-en-titulo",
+      "tipo": "negativo",
+      "nombre": "Zorvak Quendel #20.cbz",
+      "correcto": {
+        "parseo": {
+          "titulo": "Zorvak Quendel",
+          "numero": "20"
+        },
+        "piloto": {
+          "tipo": "numerado",
+          "numero": "20"
+        }
+      },
+      "nota": "negativo-habitual"
+    },
+    {
+      "id": "C-014",
+      "procedencia": "sintetico",
+      "familia": "numero-en-titulo",
+      "tipo": "negativo",
+      "nombre": "Zorvak Quendel 20 años #5.cbz",
+      "correcto": {
+        "parseo": {
+          "titulo": "Zorvak Quendel 20 años",
+          "numero": "5"
+        },
+        "piloto": {
+          "numero": "5"
+        }
+      },
+      "nota": "negativo-habitual"
+    },
+    {
+      "id": "C-015",
+      "procedencia": "sintetico",
+      "familia": "numero-en-titulo",
+      "tipo": "negativo",
+      "nombre": "Zorvak Quendel #03.cbz",
+      "correcto": {
+        "parseo": {
+          "titulo": "Zorvak Quendel",
+          "numero": "3"
+        },
+        "piloto": {
+          "numero": "3"
+        }
+      },
+      "nota": "negativo-habitual"
+    },
+    {
+      "id": "C-016",
+      "procedencia": "sintetico",
+      "familia": "anio-en-titulo",
+      "tipo": "negativo",
+      "nombre": "Zorvak Quendel (1957) #03.cbz",
+      "correcto": {
+        "parseo": {
+          "titulo": "Zorvak Quendel",
+          "numero": "3",
+          "anio": 1957
+        },
+        "piloto": {
+          "numero": "3"
+        }
+      },
+      "nota": "negativo-habitual"
+    },
+    {
+      "id": "C-017",
+      "procedencia": "sintetico",
+      "familia": "anio-en-titulo",
+      "tipo": "negativo",
+      "nombre": "Zorvak Quendel #03 (1957).cbz",
+      "correcto": {
+        "parseo": {
+          "titulo": "Zorvak Quendel",
+          "numero": "3",
+          "anio": 1957
+        },
+        "piloto": {
+          "numero": "3"
+        }
+      },
+      "nota": "negativo-habitual"
+    },
+    {
+      "id": "C-018",
+      "procedencia": "sintetico",
+      "familia": "anio-en-titulo",
+      "tipo": "negativo",
+      "nombre": "Zorvak Quendel #20 (1957).cbz",
+      "correcto": {
+        "parseo": {
+          "titulo": "Zorvak Quendel",
+          "numero": "20",
+          "anio": 1957
+        },
+        "piloto": {
+          "numero": "20"
+        }
+      },
+      "nota": "negativo-habitual"
+    },
+    {
+      "id": "C-019",
+      "procedencia": "sintetico",
+      "familia": "prefijo-anio-posicion",
+      "tipo": "negativo",
+      "nombre": "Zorvak Quendel #596.cbz",
+      "correcto": {
+        "parseo": {
+          "titulo": "Zorvak Quendel",
+          "numero": "596"
+        },
+        "piloto": {
+          "numero": "596"
+        }
+      },
+      "nota": "negativo-habitual"
+    },
+    {
+      "id": "C-020",
+      "procedencia": "sintetico",
+      "familia": "prefijo-anio-posicion",
+      "tipo": "negativo",
+      "nombre": "03 - Zorvak Quendel.cbz",
+      "correcto": {
+        "parseo": {
+          "titulo": "Zorvak Quendel"
+        }
+      },
+      "nota": "negativo-habitual"
+    },
+    {
+      "id": "C-021",
+      "procedencia": "sintetico",
+      "familia": "prefijo-anio-posicion",
+      "tipo": "negativo",
+      "nombre": "596 - Zorvak Quendel.cbz",
+      "correcto": {
+        "parseo": {
+          "titulo": "Zorvak Quendel"
+        }
+      },
+      "nota": "negativo-habitual"
+    },
+    {
+      "id": "C-022",
+      "procedencia": "sintetico",
+      "familia": "n-de-m",
+      "tipo": "negativo",
+      "nombre": "Zorvak Quendel #3 (de 12).cbz",
+      "correcto": {
+        "parseo": {
+          "titulo": "Zorvak Quendel",
+          "numero": "3"
+        },
+        "piloto": {
+          "numero": "3"
+        }
+      },
+      "nota": "negativo-habitual"
+    },
+    {
+      "id": "C-023",
+      "procedencia": "sintetico",
+      "familia": "n-de-m",
+      "tipo": "negativo",
+      "nombre": "Zorvak Quendel #3 (of 12).cbz",
+      "correcto": {
+        "parseo": {
+          "titulo": "Zorvak Quendel",
+          "numero": "3"
+        },
+        "piloto": {
+          "numero": "3"
+        }
+      },
+      "nota": "negativo-habitual"
+    },
+    {
+      "id": "C-024",
+      "procedencia": "sintetico",
+      "familia": "n-de-m",
+      "tipo": "negativo",
+      "nombre": "Zorvak Quendel #7.cbz",
+      "correcto": {
+        "parseo": {
+          "titulo": "Zorvak Quendel",
+          "numero": "7",
+          "total": null
+        },
+        "piloto": {
+          "numero": "7"
+        }
+      },
+      "nota": "negativo-habitual"
+    },
+    {
+      "id": "C-025",
+      "procedencia": "sintetico",
+      "familia": "pegados",
+      "tipo": "negativo",
+      "nombre": "Zorvak Quendel 601.cbz",
+      "correcto": {
+        "parseo": {
+          "titulo": "Zorvak Quendel",
+          "numero": "601"
+        },
+        "piloto": {
+          "numero": "601"
+        }
+      },
+      "nota": "negativo-habitual"
+    },
+    {
+      "id": "C-026",
+      "procedencia": "sintetico",
+      "familia": "pegados",
+      "tipo": "negativo",
+      "nombre": "Zorvak Quendel - Hexel Dravia 3.cbz",
+      "correcto": {
+        "parseo": {
+          "titulo": "Zorvak Quendel",
+          "subtitulo": "Hexel Dravia",
+          "numero": "3"
+        },
+        "piloto": {
+          "numero": "3"
+        }
+      },
+      "nota": "negativo-habitual"
+    },
+    {
+      "id": "C-027",
+      "procedencia": "sintetico",
+      "familia": "pegados",
+      "tipo": "negativo",
+      "nombre": "Zorvak Quendel #15 - Hexel Dravia.cbz",
+      "correcto": {
+        "parseo": {
+          "titulo": "Zorvak Quendel",
+          "numero": "15"
+        },
+        "piloto": {
+          "numero": "15"
+        }
+      },
+      "nota": "negativo-habitual"
+    },
+    {
+      "id": "C-028",
+      "procedencia": "sintetico",
+      "familia": "sufijo-b",
+      "tipo": "negativo",
+      "nombre": "X-Men #38.cbr",
+      "correcto": {
+        "parseo": {
+          "titulo": "X Men",
+          "numero": "38"
+        },
+        "piloto": {
+          "numero": "38"
+        }
+      },
+      "nota": "negativo-habitual"
+    },
+    {
+      "id": "C-029",
+      "procedencia": "sintetico",
+      "familia": "sufijo-b",
+      "tipo": "negativo",
+      "nombre": "X-Men #38a.cbr",
+      "correcto": {
+        "parseo": {
+          "titulo": "X Men",
+          "numero": "38a"
+        },
+        "piloto": {
+          "numero": "38a"
+        }
+      },
+      "nota": "negativo-habitual"
+    },
+    {
+      "id": "C-030",
+      "procedencia": "sintetico",
+      "familia": "sufijo-b",
+      "tipo": "negativo",
+      "nombre": "X-Men #038b.cbz",
+      "correcto": {
+        "parseo": {
+          "titulo": "X Men",
+          "numero": "38b"
+        },
+        "piloto": {
+          "numero": "38b"
+        }
+      },
+      "nota": "negativo-habitual"
+    },
+    {
+      "id": "C-031",
+      "procedencia": "sintetico",
+      "familia": "volumen-y-posicion",
+      "tipo": "negativo",
+      "nombre": "Catwoman Vol 02 #07.cbz",
+      "correcto": {
+        "parseo": {
+          "titulo": "Catwoman",
+          "numero": "7",
+          "volumen": 2
+        },
+        "piloto": {
+          "numero": "7"
+        }
+      },
+      "nota": "negativo-habitual"
+    },
+    {
+      "id": "C-032",
+      "procedencia": "sintetico",
+      "familia": "volumen-y-posicion",
+      "tipo": "negativo",
+      "nombre": "Catwoman Vol. 2 #07.cbz",
+      "correcto": {
+        "parseo": {
+          "titulo": "Catwoman",
+          "numero": "7",
+          "volumen": 2
+        },
+        "piloto": {
+          "numero": "7"
+        }
+      },
+      "nota": "negativo-habitual"
+    },
+    {
+      "id": "C-033",
+      "procedencia": "sintetico",
+      "familia": "volumen-y-posicion",
+      "tipo": "negativo",
+      "nombre": "Catwoman #07.cbz",
+      "correcto": {
+        "parseo": {
+          "titulo": "Catwoman",
+          "numero": "7",
+          "volumen": null
+        },
+        "piloto": {
+          "numero": "7"
+        }
+      },
+      "nota": "negativo-habitual"
+    },
+    {
+      "id": "C-034",
+      "procedencia": "sintetico",
+      "familia": "etiquetas",
+      "tipo": "negativo",
+      "nombre": "Serie 5 [Grupo Escaneo].cbz",
+      "catalogo": {
+        "series": [
+          {
+            "titulo": "Serie",
+            "editorial": null
+          }
+        ],
+        "editoriales": []
+      },
+      "vinculable": true,
+      "correcto": {
+        "piloto": {
+          "copia": "escaneo",
+          "veredicto": "candidata"
+        }
+      },
+      "nota": "negativo-habitual"
+    },
+    {
+      "id": "C-035",
+      "procedencia": "sintetico",
+      "familia": "etiquetas",
+      "tipo": "negativo",
+      "nombre": "Serie 5.cbz",
+      "catalogo": {
+        "series": [
+          {
+            "titulo": "Serie",
+            "editorial": null
+          }
+        ],
+        "editoriales": []
+      },
+      "vinculable": true,
+      "correcto": {
+        "piloto": {
+          "copia": "sin_etiqueta",
+          "veredicto": "candidata"
+        }
+      },
+      "nota": "negativo-habitual"
+    },
+    {
+      "id": "C-036",
+      "procedencia": "sintetico",
+      "familia": "etiquetas",
+      "tipo": "negativo",
+      "nombre": "Serie 5 [Grupo] [Otro Grupo].cbz",
+      "catalogo": {
+        "series": [
+          {
+            "titulo": "Serie",
+            "editorial": null
+          }
+        ],
+        "editoriales": []
+      },
+      "vinculable": true,
+      "correcto": {
+        "piloto": {
+          "copia": "escaneo",
+          "veredicto": "candidata"
+        }
+      },
+      "nota": "negativo-habitual"
+    },
+    {
+      "id": "C-037",
+      "procedencia": "sintetico",
+      "familia": "editorial",
+      "tipo": "negativo",
+      "nombre": "Zorvak Quendel 03.cbz",
+      "carpeta": "Zorvak Quendel (Panini)",
+      "catalogo": {
+        "series": [
+          {
+            "titulo": "Zorvak Quendel",
+            "editorial": "Panini Comics"
+          }
+        ],
+        "editoriales": [
+          "Panini Comics",
+          "Editorial Original"
+        ]
+      },
+      "vinculable": true,
+      "correcto": {
+        "piloto": {
+          "veredicto": "candidata"
+        }
+      },
+      "nota": "editorial-habitual"
+    },
+    {
+      "id": "C-038",
+      "procedencia": "sintetico",
+      "familia": "editorial",
+      "tipo": "negativo",
+      "nombre": "Zorvak Quendel 03.cbz",
+      "carpeta": "Zorvak Quendel (Panini)",
+      "catalogo": {
+        "series": [
+          {
+            "titulo": "Zorvak Quendel",
+            "editorial": "Editorial Original"
+          }
+        ],
+        "editoriales": [
+          "Panini Comics",
+          "Editorial Original"
+        ]
+      },
+      "vinculable": false,
+      "correcto": {
+        "piloto": {
+          "veredicto": "edicion_sin_serie_propia"
+        }
+      },
+      "nota": "editorial-habitual"
+    },
+    {
+      "id": "C-039",
+      "procedencia": "sintetico",
+      "familia": "editorial",
+      "tipo": "negativo",
+      "nombre": "Zorvak Quendel 03.cbz",
+      "carpeta": "Raiz (Panini)/Zorvak Quendel",
+      "catalogo": {
+        "series": [
+          {
+            "titulo": "Zorvak Quendel",
+            "editorial": "Editorial Original"
+          }
+        ],
+        "editoriales": [
+          "Panini Comics",
+          "Editorial Original"
+        ]
+      },
+      "vinculable": false,
+      "correcto": {
+        "piloto": {
+          "veredicto": "edicion_por_confirmar"
+        }
+      },
+      "nota": "editorial-habitual"
+    },
+    {
+      "id": "C-040",
+      "procedencia": "sintetico",
+      "familia": "editorial",
+      "tipo": "negativo",
+      "nombre": "Zorvak Quendel 03 (Panini).cbz",
+      "carpeta": "Raiz (Panini)/Zorvak Quendel",
+      "catalogo": {
+        "series": [
+          {
+            "titulo": "Zorvak Quendel",
+            "editorial": "Editorial Original"
+          }
+        ],
+        "editoriales": [
+          "Panini Comics",
+          "Editorial Original"
+        ]
+      },
+      "vinculable": false,
+      "correcto": {
+        "piloto": {
+          "veredicto": "edicion_sin_serie_propia"
+        }
+      },
+      "nota": "editorial-habitual"
+    },
+    {
+      "id": "C-041",
+      "procedencia": "sintetico",
+      "familia": "editorial",
+      "tipo": "negativo",
+      "nombre": "Zorvak Quendel 03.cbz",
+      "carpeta": "Raiz (Panini)/Zorvak Quendel",
+      "catalogo": {
+        "series": [
+          {
+            "titulo": "Zorvak Quendel",
+            "editorial": "Panini Comics"
+          }
+        ],
+        "editoriales": [
+          "Panini Comics",
+          "Editorial Original"
+        ]
+      },
+      "vinculable": true,
+      "correcto": {
+        "piloto": {
+          "veredicto": "candidata"
+        }
+      },
+      "nota": "editorial-habitual"
+    }
+  ]
+}

@@ -58,7 +58,7 @@ revisión humana manda sobre la simulada y revierte varias decisiones:
 - `Catwoman 11.1 Annual 01`: annual de Catwoman, serie aparte con dependencia
   de la madre. `Catwoman 22.1 Year One`: se trata como especial análogo a un
   annual.
-- `Horizontes Lejanos`: tomo de Las aventuras del Capitán Torrezno.
+- `Horizontes Lejanos`: tomo de Las aventuras del Capitán Cebolleta.
 - `Bad Weekend - Criminal`: spin-off, se trata de forma análoga a
   anuales/especiales.
 - `Lobo y Sovereign Seven`: se trata como especial.

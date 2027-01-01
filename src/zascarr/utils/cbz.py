@@ -10,7 +10,9 @@ original in situ:
      (`O_EXCL`, mismo directorio ⇒ mismo sistema de ficheros);
   5. se **verifica**: ZIP íntegro, manifiesto idéntico y **exactamente una**
      entrada `ComicInfo.xml`;
-  6. `fsync` del temporal, `os.replace` (atómico) y `fsync` del directorio
+  6. el temporal, que nace `0600`, recibe los **permisos del original**: sin eso
+     Kavita o Samba dejaban de poder abrir el tebeo (BL-PERM1);
+  7. `fsync` del temporal, `os.replace` (atómico) y `fsync` del directorio
      (durabilidad ≠ atomicidad).
 
 Un fallo en cualquier paso deja el **original intacto** y limpia el temporal.
@@ -48,6 +50,7 @@ from zascarr.core.comicinfo_write import (
 )
 from zascarr.core.formato_contenedor import EntradaNoLegible, leer_acotado
 from zascarr.utils.espacio import EspacioInsuficienteError, comprobar_espacio
+from zascarr.utils.fs import heredar_permisos
 
 logger = structlog.get_logger()
 
@@ -158,9 +161,9 @@ def _reescribir(path: Path, xml: bytes) -> None:
     except (OSError, zipfile.BadZipFile) as exc:
         raise CbzInvalidoError(f"CBZ ilegible: {exc}") from exc
 
-    original_size = path.stat().st_size
+    original = path.stat()
     comprobar_espacio(
-        path.parent, original_size, "reescribir el CBZ",
+        path.parent, original.st_size, "reescribir el CBZ",
         libre=shutil.disk_usage(path.parent).free,
     )
 
@@ -184,9 +187,12 @@ def _reescribir(path: Path, xml: bytes) -> None:
 
         _verificar(temporal, manifiesto_original)
 
-        # Durabilidad: el contenido del temporal a disco ANTES de renombrarlo.
-        dfd = os.open(temporal, os.O_RDONLY)
+        # Durabilidad: el temporal a disco, ya con los permisos del original, ANTES de
+        # renombrarlo. Sin seguir enlaces: la carpeta es escribible por el grupo.
+        dfd = os.open(temporal, os.O_RDONLY | os.O_NOFOLLOW)
         try:
+            if not heredar_permisos(dfd, original):
+                logger.warning("cbz.permisos_no_conservados")
             os.fsync(dfd)
         finally:
             os.close(dfd)

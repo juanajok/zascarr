@@ -93,6 +93,14 @@ class TestIndex:
             r = client.get("/ui/auditoria")
         assert "no borra" in r.text and "no mueve" in r.text
 
+    def test_la_intro_no_presupone_biblioteca_sin_registrar(self):
+        """U28: la intro sirve igual con biblioteca registrada o pendiente."""
+        with use_fake_session(FakeSession([FakeExecResult(None)])) as client:
+            r = client.get("/ui/auditoria")
+        assert "Antes de meter tu colección" not in r.text
+        assert "ZascArr mira qué hay en el disco" in r.text
+        assert "La revisión no borra" in r.text
+
     def test_carpetas_repetidas_se_muestran_con_las_dos_rutas(self):
         informe = informe_falso(carpetas_repetidas=[
             {"ruta_a": "/lib/Comics/Superman (1987)",
@@ -174,7 +182,7 @@ class TestRutasDelHost:
     pasaría en vacío y daría una red que no es red.
     """
 
-    HOST = "/media/WDElements/Tebeos"
+    HOST = "/media/disco/Tebeos"
 
     def _informe(self):
         return informe_falso(
@@ -200,7 +208,7 @@ class TestRutasDelHost:
 
     def test_la_ruta_que_se_ve_es_la_del_host_y_no_la_del_contenedor(self, monkeypatch):
         # Caso real (Pi, 2026-10-22): la pantalla decía /media/library/… y el disco de la persona es
-        # /media/WDElements/Tebeos.
+        # /media/disco/Tebeos.
         self._con_host(monkeypatch, self.HOST)
         with use_fake_session(FakeSession([FakeExecResult(self._informe())])) as client:
             r = client.get("/ui/auditoria")

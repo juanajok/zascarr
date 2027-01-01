@@ -110,6 +110,9 @@ services:
         ZASCARR_BUILD_SHA: ${ZASCARR_BUILD_SHA:-}
     container_name: zascarr-orquestador
     restart: unless-stopped
+    # BL-LEC11-D2: uvicorn corta las peticiones a los 5 s de pedirle parar (`CMD` del Dockerfile); el resto es para el
+    # cierre de la app. Docker solo la mata si no ha terminado al cumplirse este plazo.
+    stop_grace_period: 20s
     logging: *logging
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -142,7 +145,7 @@ services:
       - LIBRARY_ROOTS=${LIBRARY_ROOTS:-}
       - HOST_LIBRARY_ROOTS=${HOST_LIBRARY_ROOTS:-}
       - EXPORT_PATH=${EXPORT_PATH:-/media/export}
-      - HOST_EXPORT_DIR=${HOST_EXPORT_DIR:-}
+      - HOST_EXPORT_DIR=${HOST_EXPORT_DIR:-/media/data/export}
       # La ruta REAL de la biblioteca en el host: la app solo la usa para MOSTRARLA (la vista previa de «Desvincular»
       # dice dónde está el archivo en tu disco, no en el contenedor). Vacía = se enseña la ruta del contenedor.
       - HOST_LIBRARY_DIR=${HOST_LIBRARY_DIR:-}
@@ -177,8 +180,8 @@ services:
       - LECTOR_RAR_ENABLED=${LECTOR_RAR_ENABLED:-true}
       # BL-LEC6/BL-LEC7 (ADR 0028, 0029): segundo lector de .cbr con `bsdtar` cuando `unar` no puede (por defecto, encendido)
       - LECTOR_RAR_LIBARCHIVE_ENABLED=${LECTOR_RAR_LIBARCHIVE_ENABLED:-true}
-      # UXA-08b (#1205): prueba controlada de la barra inferior del móvil («a» = la de siempre)
-      - NAV_MOVIL_VARIANTE=${NAV_MOVIL_VARIANTE:-a}
+      # UXA-08b: Biblioteca en la barra móvil; «a» conserva la distribución anterior.
+      - NAV_MOVIL_VARIANTE=${NAV_MOVIL_VARIANTE:-b}
       - TZ=${TZ:-Europe/Madrid}
       # Observabilidad: nivel real de structlog y formato JSON/consola.
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
@@ -189,6 +192,8 @@ services:
       - SEGUIMIENTO_INTERVAL_MINUTES=${SEGUIMIENTO_INTERVAL_MINUTES:-45}
       - SEGUIMIENTO_MAX_TEMAS=${SEGUIMIENTO_MAX_TEMAS:-10}
       - SEGUIMIENTO_MAX_SERIES_PROWLARR=${SEGUIMIENTO_MAX_SERIES_PROWLARR:-10}
+      - SEGUIMIENTO_MAX_INDEXERS_RSS=${SEGUIMIENTO_MAX_INDEXERS_RSS:-6}
+      - SEGUIMIENTO_RSS_VENTANA_DIAS=${SEGUIMIENTO_RSS_VENTANA_DIAS:-2}
       - SEGUIMIENTO_MAX_DESEOS=${SEGUIMIENTO_MAX_DESEOS:-10}
       - SEGUIMIENTO_MAX_AVISOS=${SEGUIMIENTO_MAX_AVISOS:-5}
       - SEGUIMIENTO_RETENCION_DIAS=${SEGUIMIENTO_RETENCION_DIAS:-90}
@@ -224,7 +229,7 @@ services:
     # #418 (ADR 0015): esta app abre con `unar` archivos de terceros que llegan por P2P. Sin
     # `no-new-privileges` ningún proceso del contenedor puede ganar privilegios (setuid); el tope de
     # procesos (`deploy.resources.limits.pids`, abajo) acota una bifurcación descontrolada. El arranque
-    # como root + `runuser` no los necesita.
+    # como root + `setpriv` no los necesita.
     security_opt:
       - no-new-privileges:true
     depends_on:

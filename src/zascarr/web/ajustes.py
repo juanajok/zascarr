@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from zascarr.config import get_settings
 from zascarr.database import get_db
 from zascarr.models import ComicTradition
+from zascarr.services import ia_coste
 from zascarr.services import raices as servicio_raices
 from zascarr.services.amule import AMuleClient
 from zascarr.services.auth import (
@@ -33,6 +34,7 @@ from zascarr.services.auth import (
     crear_cookie_sesion,
 )
 from zascarr.services.blog_feed import estado_feed
+from zascarr.services.compartidos import carpeta_para_transmission, dentro_de
 from zascarr.services.cortesia_estado import texto_politica_ajustes
 from zascarr.services.forum_scraper import (
     ForumFloodControl,
@@ -52,6 +54,7 @@ from zascarr.services.seguridad import (
     fijar_seguridad,
     hay_contrasena,
 )
+from zascarr.services.transmission import TransmissionClient
 from zascarr.utils.cortesia import (
     CortesiaEnEspera,
     FuenteApagada,
@@ -159,7 +162,9 @@ def _contexto() -> dict:
         "prowlarr_indexer_ids": getattr(s, "prowlarr_indexer_ids", ""),
         "prowlarr_indexers_elegidos": _ids_prowlarr(s),
         "transmission_url": s.transmission_url,
-        "transmission_download_dir": getattr(s, "transmission_download_dir", ""),
+        # BL-CICLO2: la ruta como la ve Transmission; lo guardado no cambia por mirarlo.
+        "transmission_download_dir": carpeta_para_transmission(
+            getattr(s, "transmission_download_dir", "") or "", s),
         "transmission_username": s.transmission_username,
         "transmission_password_configurada": bool(s.transmission_password),
         "transmission_enabled": s.transmission_enabled,
@@ -247,6 +252,7 @@ def _contexto_ia(s) -> dict:
 TRADICIONES_ETIQUETAS = {
     "american": "Grapa americana",
     "british": "Británico",
+    "hispanoamericano": "Hispanoamericano",
     "manga": "Manga",
     "manhwa": "Manhwa",
     "manhua": "Manhua",
@@ -277,7 +283,8 @@ async def _contexto_raices(db: AsyncSession) -> dict:
                 "estado": servicio_raices.estado_de_raiz(r),
                 "archivos": int(recuentos.get(r.id, 0)),
                 "tradiciones": sorted(
-                    t.tradition.value for t in getattr(r, "traditions", []) or []),
+                    TRADICIONES_ETIQUETAS.get(t.tradition.value, t.tradition.value)
+                    for t in getattr(r, "traditions", []) or []),
             })
         return {
             "raices_admin": datos, "mapa_tradiciones": mapa,
@@ -294,10 +301,26 @@ async def _contexto_raices(db: AsyncSession) -> dict:
                 "tradiciones_admin": []}
 
 
+async def _contexto_gasto_ia(db: AsyncSession) -> dict:
+    """BL-IA03, pieza E (E2): gasto del mes de «Investigar con IA», solo lectura.
+
+    Un fallo al leer el libro no rompe Ajustes: la línea no se pinta.
+    """
+    try:
+        mes = ia_coste.mes_actual()
+        resumen = ia_coste.resumen_ajustes(get_settings(), await ia_coste.leer_estado(db, mes), mes)
+    except Exception:  # noqa: BLE001 — la tarjeta no puede tumbar Ajustes si la BD no responde
+        logger.warning("ajustes.gasto_ia_no_disponible", exc_info=False)
+        resumen = ia_coste.ResumenGasto(None, None)
+    return {"ia_gasto_consumo": resumen.consumo, "ia_gasto_aviso": resumen.aviso,
+            "ia_gasto_aviso_tipo": resumen.aviso_tipo}
+
+
 @router.get("", response_class=HTMLResponse)
 async def index(request: Request, db: AsyncSession = Depends(get_db)) -> HTMLResponse:
     contexto = _contexto()
     contexto.update(await _contexto_raices(db))
+    contexto.update(await _contexto_gasto_ia(db))
     return _sin_cache(templates.TemplateResponse(request, "ajustes.html", contexto))
 
 
@@ -833,7 +856,8 @@ async def guardar_transmission(
     })
     contexto = _contexto_transmission_campos(
         transmission_url=transmission_url.rstrip("/"), transmission_username=transmission_username,
-        transmission_download_dir=carpeta, transmission_enabled=transmission_enabled, errores={},
+        transmission_download_dir=carpeta_para_transmission(carpeta, get_settings()),
+        transmission_enabled=transmission_enabled, errores={},
     )
     contexto["nombre"] = "Transmission"
     return templates.TemplateResponse(request, "_ajustes_guardado.html", contexto)
@@ -1376,6 +1400,30 @@ def _aviso_de_carpeta_transmission(esperada: str, real: str | None) -> str | Non
             "los torrents a la primera: si no existe en la Pi, el envío fallará.")
 
 
+async def _aviso_de_carpeta(
+    cliente: TransmissionClient, configurada: str, real: str | None
+) -> str | None:
+    """BL-CICLO2: qué pasará con lo que se descargue en esa carpeta, preguntando a Transmission."""
+    if not configurada:
+        return None
+    s = get_settings()
+    traducida = carpeta_para_transmission(configurada, s)
+    carpeta, sirve = await cliente.elegir_carpeta(configurada)
+    if sirve is None:
+        return _aviso_de_carpeta_transmission(traducida, real)
+    if not sirve:
+        ejemplo = f", por ejemplo la suya: «{real}»" if real else ""
+        return (f"Conexión correcta, pero Transmission no encuentra la carpeta «{traducida}». "
+                f"Pon una que exista en la Pi{ejemplo}.")
+    host = getattr(s, "host_downloads_dir", "")
+    visibles = (host, getattr(s, "downloads_path", None),
+                getattr(s, "host_amule_incoming_dir", ""), getattr(s, "amule_incoming_dir", ""))
+    if host and all(dentro_de(carpeta, raiz) is None for raiz in visibles):
+        return (f"Conexión correcta, pero ZascArr no ve la carpeta «{carpeta}»: lo que se "
+                f"descargue ahí no llegará a la biblioteca. Usa una que esté dentro de «{host}».")
+    return None
+
+
 async def _test_transmission(
     url: str, username: str, password: str, download_dir: str = ""
 ) -> tuple[bool, str, bool]:
@@ -1411,7 +1459,7 @@ async def _test_transmission(
             real = argumentos.get("download-dir")
             if real is not None and not isinstance(real, str):
                 return False, "Transmission devolvió una respuesta inesperada.", False
-            aviso = _aviso_de_carpeta_transmission(download_dir, real)
+            aviso = await _aviso_de_carpeta(TransmissionClient(url, auth), download_dir, real)
             if aviso:
                 return True, aviso, True
             return True, "Conexión correcta.", False

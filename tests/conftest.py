@@ -15,6 +15,18 @@ def pytest_configure(config):
 
 
 @pytest.fixture(autouse=True)
+def _cache_de_settings_por_prueba():
+    """La caché de `get_settings` no se filtra a la prueba siguiente (ver `tests/_settings_cache.py`).
+
+    Va la PRIMERA de las autouse y sin pedir `monkeypatch`: así se cierra DESPUÉS de que
+    `monkeypatch` haya devuelto el entorno, y nada vuelve a llenar la caché con el entorno
+    de la prueba entre una cosa y otra."""
+    from tests._settings_cache import vigilar_cache_de_settings
+
+    yield from vigilar_cache_de_settings()
+
+
+@pytest.fixture(autouse=True)
 def _limpiar_cortesia():
     """El limitador compartido es estado de módulo: se reinicia entre pruebas para que una espera
     no se filtre de un test a otro (y para que la suite no duerma de verdad)."""

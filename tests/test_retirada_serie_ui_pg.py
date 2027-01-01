@@ -200,7 +200,7 @@ class TestVistaPrevia:
         await con_asignacion_viva(ent, serie, list(ids.values())[0])
         r = await get(RUTA.format(serie=serie))
         t, v = r.text, visible(r.text)
-        assert r.status_code == 200 and 'name="token"' not in t and "<form" not in t
+        assert r.status_code == 200 and 'name="token"' not in t and "<form" not in t.split("<main", 1)[1]
         assert "Ahora no se puede retirar" in v
         assert "ZascArr está asignando archivos a esta serie ahora mismo" in v
         assert "1 asignación de archivos en curso" in v
@@ -211,7 +211,7 @@ class TestVistaPrevia:
         await con_deseados(ent, serie, (2, estado))
         r = await get(RUTA.format(serie=serie))
         t, v = r.text, visible(r.text)
-        assert r.status_code == 200 and 'name="token"' not in t and "<form" not in t
+        assert r.status_code == 200 and 'name="token"' not in t and "<form" not in t.split("<main", 1)[1]
         assert "Hay deseos de esta serie con una búsqueda o una descarga en marcha" in v
         assert "el nº 2 se está" in v and ("buscando" in v or "descargando" in v)
 

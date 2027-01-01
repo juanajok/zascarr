@@ -1,4 +1,7 @@
 """Cliente Prowlarr REST API."""
+from __future__ import annotations
+
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 
 import httpx
@@ -30,6 +33,7 @@ class IndexerProwlarr:
     name: str
     enabled: bool
     categories: list[str]
+    supports_rss: bool = True
 
     @property
     def relevantes(self) -> list[str]:
@@ -83,6 +87,89 @@ def _url_de_descarga(item: dict) -> str:
     return ""
 
 
+def _local(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1].lower()
+
+
+def _url_de_item(item: ET.Element) -> str:
+    """URL de descarga del RSS, con prioridad a la directa.
+
+    El orden importa: el `guid` suele ser el magnet original y el `link`/`enclosure`
+    el proxy de descarga de Prowlarr (mismo criterio que `_url_de_descarga` en la
+    búsqueda JSON).
+    """
+    candidatos: dict[str, str] = {}
+    for hijo in item:
+        nombre = _local(hijo.tag)
+        if nombre == "enclosure" and "enclosure" not in candidatos:
+            candidatos["enclosure"] = hijo.get("url") or ""
+        elif nombre == "link" and "link" not in candidatos:
+            candidatos["link"] = hijo.text or ""
+        elif nombre == "guid" and "guid" not in candidatos:
+            candidatos["guid"] = hijo.text or ""
+        elif nombre == "attr" and (hijo.get("name") or "").lower() == "magneturl":
+            candidatos.setdefault("magneturl", hijo.get("value") or "")
+    for clave in ("enclosure", "link", "magneturl", "guid"):
+        limpio = (candidatos.get(clave) or "").strip()
+        if limpio.startswith(("http://", "https://", "magnet:", "ed2k://")):
+            return limpio
+    return ""
+
+
+def _entero(valor, defecto: int = 0) -> int:
+    try:
+        return int(valor)
+    except (TypeError, ValueError):
+        return defecto
+
+
+def _resultados_de_rss(xml_texto: str | bytes) -> list[SearchResult]:
+    """Parseo mínimo del RSS Torznab de Prowlarr (sin resolver entidades)."""
+    try:
+        raiz = ET.fromstring(xml_texto)  # noqa: S314
+    except ET.ParseError:
+        logger.warning("prowlarr.rss_xml_invalido")
+        return []
+    resultados: list[SearchResult] = []
+    for item in (e for e in raiz.iter() if _local(e.tag) == "item"):
+        titulo = ""
+        fecha = None
+        tamano = 0
+        seeders = 0
+        categoria = ""
+        indexer = ""
+        for hijo in item:
+            nombre = _local(hijo.tag)
+            texto = (hijo.text or "").strip()
+            if nombre == "title" and not titulo:
+                titulo = texto
+            elif nombre in ("pubdate", "published", "updated", "date") and fecha is None:
+                fecha = texto
+            elif nombre == "size":
+                tamano = _entero(texto, tamano)
+            elif nombre == "category" and not categoria:
+                categoria = texto
+            elif nombre == "prowlarrindexer":
+                indexer = texto
+            elif nombre == "attr":
+                clave = (hijo.get("name") or "").lower()
+                if clave == "seeders":
+                    seeders = _entero(hijo.get("value"), seeders)
+                elif clave == "size" and not tamano:
+                    tamano = _entero(hijo.get("value"), tamano)
+                elif clave == "category" and not categoria:
+                    categoria = (hijo.get("value") or "").strip()
+        url = _url_de_item(item)
+        if not titulo or not url:
+            continue
+        resultados.append(SearchResult(
+            title=titulo, indexer=indexer or "Prowlarr", download_url=url,
+            size_bytes=tamano, seeders=seeders, category=categoria,
+            publish_date=fecha or None,
+        ))
+    return resultados
+
+
 class ProwlarrClient:
     def __init__(self, transporte: httpx.AsyncBaseTransport | None = None):
         s = get_settings()
@@ -120,6 +207,23 @@ class ProwlarrClient:
         return results
 
 
+    async def recent(self, indexer_id: int, limit: int = 100) -> list[SearchResult]:
+        """Novedades de un indexador concreto vía su RSS Torznab.
+
+        Prowlarr identifica una búsqueda sin `query` como RSS. No hay endpoint
+        agregado; se consulta un indexador por petición y se rota fuera de aquí.
+        """
+        if not self._api_key:
+            logger.warning("prowlarr.no_api_key")
+            return []
+        url = f"{self._base.rstrip('/')}/{int(indexer_id)}/api"
+        params = {"t": "search", "apikey": self._api_key, "limit": int(limit)}
+        async with httpx.AsyncClient(timeout=60.0, transport=self._transporte) as client:
+            r = await client.get(url, params=params)
+            r.raise_for_status()
+            contenido = r.content
+        return _resultados_de_rss(contenido)
+
     async def list_indexers(self) -> list[IndexerProwlarr]:
         """Indexers que Prowlarr conoce, para elegir cuáles usa ZascArr."""
         if not self._api_key:
@@ -142,7 +246,8 @@ class ProwlarrClient:
                     categorias.append(str(cat["name"]))
             indexers.append(IndexerProwlarr(
                 id=int(item["id"]), name=str(item.get("name") or f"Indexer {item['id']}"),
-                enabled=bool(item.get("enable", True)), categories=categorias))
+                enabled=bool(item.get("enable", True)), categories=categorias,
+                supports_rss=bool(item.get("supportsRss", False))))
         # Los que declaran cómic/libros primero: son los útiles para ZascArr.
         indexers.sort(key=lambda i: (
             not i.tiene_categorias_relevantes, not i.enabled, i.name.casefold()))

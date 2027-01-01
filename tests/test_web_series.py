@@ -582,7 +582,7 @@ class TestPresupuestoTextoU21:
         antes = html.split('id="wishlist_policy"', 1)[0]
         # Presupuesto explícito de #304: .series-acciones tiene su propio límite
         # (test_presupuesto_de_la_accion_nueva); este cómputo mide la entrada de #208.
-        antes = re.sub(r'<div class="series-acciones">.*?</div>', '', antes, flags=re.S)
+        antes = re.sub(r'<div class="series-accion(?:es|-disco)">.*?</div>', '', antes, flags=re.S)
         antes = re.sub(r'<p class="muted" id="series-garantia">.*?</p>', '', antes, flags=re.S)
         # BL-INF1 (#447): el bloque informativo va después de la cabecera y no compite
         # con el presupuesto de la entrada de #208.
@@ -625,13 +625,22 @@ class TestPresupuestoTextoU21:
         html = self._render()
         # Revisión del 2026-11-21: la fila de acciones de la cabecera y su garantía, sin la marca de
         # favorita (un control con su propio texto, como en la medición de la entrada).
-        accion = re.search(r'<div class="series-acciones">(.*?)</div>\s*<div id="anuncio-favorito".*?'
-                           r'<p class="muted" id="series-garantia">(.*?)</p>', html, re.S)
-        assert accion is not None
-        botones = re.sub(r'<form[^>]*class="favorito-form".*?</form>', '', accion.group(1), flags=re.S)
-        palabras = re.findall(r"\w+", self._texto(botones + " " + accion.group(2)))
+        disco = re.search(r'<div class="series-accion-disco">(.*?)</div>', html, re.S)
+        fila = re.search(r'<div class="series-acciones">(.*?)</div>\s*<div id="anuncio-favorito"', html, re.S)
+        assert disco is not None and fila is not None
+        botones = re.sub(r'<form[^>]*class="favorito-form".*?</form>', '', fila.group(1), flags=re.S)
+        palabras = re.findall(r"\w+", self._texto(disco.group(1) + " " + botones))
         assert len(palabras) <= 24, (len(palabras), " ".join(palabras))
-        assert "Añadir números del disco" in self._texto(accion.group(1))
+        assert "Añadir números del disco" in self._texto(disco.group(1))
+
+    def test_la_ayuda_va_pegada_a_su_boton(self):
+        """BL-UX33 (E9): la ayuda salía debajo de toda la fila, lejos de «Añadir números del disco»."""
+        html = self._render()
+        assert re.search(
+            r'<a class="btn sm[^"]*" href="/ui/pendientes/carpetas\?serie=[^"]+" '
+            r'aria-describedby="series-garantia">Añadir números del disco</a>\s*'
+            r'<p class="muted" id="series-garantia">', html)
+        assert html.index('id="series-garantia"') < html.index("Editar la ficha")
 
     def test_los_numeros_van_antes_que_la_politica(self):
         html = self._render()
@@ -1407,8 +1416,9 @@ def test_serie_larga_colapsa_los_numeros_y_deja_los_primeros_visibles():
         r = client.get(f"/ui/series/{series.id}")
     assert r.status_code == 200
     assert r.text.count('class="ficha-mas"') == 2
-    assert "Ver los 70 números que faltan" in r.text
-    assert "Ver los 70 números que tienes" in r.text
+    # BL-UX18: lo que queda se llama «restantes»; lo plegado entero lleva el total.
+    assert "Ver los 70 números restantes" in r.text
+    assert "Ver los 100 números que tienes" in r.text
     assert "#1" in r.text and "#100" in r.text
     assert "#101" in r.text and "#200" in r.text
 

@@ -16,6 +16,7 @@ Los fallos recuperables se pintan dentro de la página con 200 (htmx no sustituy
 """
 from __future__ import annotations
 
+from urllib.parse import urlencode
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
@@ -25,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from zascarr.api.revision import buscar_a_ritmo
 from zascarr.config import get_settings
 from zascarr.database import get_db
-from zascarr.models import ComicTradition
+from zascarr.models import ComicTradition, File, MetadataSource
 from zascarr.services.alta_serie import AltaDeSerie
 from zascarr.services.descubrimiento_grupo import (
     DescubrimientoDeGrupo,
@@ -44,6 +45,14 @@ from zascarr.services.discovery import (
     EstadoFuente,
     fuentes_encendidas,
 )
+from zascarr.services.portada_comparacion import comparar_portada_con_numero
+from zascarr.services.portada_fuente import (
+    EstadoPortadaNumero,
+    ResultadoPortadaNumero,
+    fuentes_activas_con_portada_de_numero,
+    portada_de_numero_en_fuente,
+)
+from zascarr.services.portada_numero import puede_tener_previa, ruta_previa_de_archivo
 from zascarr.services.review import ReviewService
 from zascarr.services.revision_carpetas import RevisionCarpetas
 from zascarr.services.tokens_revision import (
@@ -58,9 +67,14 @@ from zascarr.services.tomo_sin_numero import (
     opciones_sin_numero,
     vincular_sin_numero,
 )
-from zascarr.services.vinculacion_previa import numero_acreditado_de_un_archivo
+from zascarr.services.tradicion_clara import tradicion_clara
+from zascarr.services.vinculacion_previa import (
+    estado_del_numero_de_un_archivo,
+    numero_del_archivo_pendiente,
+)
+from zascarr.utils.url_portada import es_url_de_portada_permitida
 from zascarr.web.descubrir_texto import detalles_visibles
-from zascarr.web.discovery import preparar_vista_previa
+from zascarr.web.discovery import cover_host_allowed, preparar_vista_previa
 from zascarr.web.library import _TRADICION_LABEL
 from zascarr.web.pendientes import RECONTAR_MENU
 from zascarr.web.routes import crear_templates
@@ -73,7 +87,8 @@ RUTA = "/ui/pendientes/carpetas/asistente"
 
 _NOMBRE_FUENTE = {
     "comic_vine": "Comic Vine", "anilist": "AniList", "tebeosfera": "Tebeosfera",
-    "gcd": "GCD", "metron": "Metron", "open_library": "Open Library"}
+    "gcd": "GCD", "metron": "Metron", "open_library": "Open Library",
+    "fandom_dc": "DC Database", "fandom_marvel": "Marvel Database"}
 
 #: Estados del conjunto cerrado #133 que implican que la fuente SÍ llegó a consultarse (o se
 #: intentó). Los demás (apagada, sin configurar) no generan tráfico.
@@ -146,7 +161,7 @@ def _pista_de_carpeta(clave: str, tradiciones: list[str]) -> dict | None:
 
 
 async def _pagina(request: Request, db: AsyncSession, clave: str, *, manual_abierto: bool = False,
-                  consulta: str = "", archivo: str = "") -> HTMLResponse:
+                  consulta: str = "", archivo: str = "", buscar: bool = False, titulo: str = "") -> HTMLResponse:
     contexto, id_ = _alcance(clave, archivo)
     apertura = None
     if contexto is not None:
@@ -169,8 +184,11 @@ async def _pagina(request: Request, db: AsyncSession, clave: str, *, manual_abie
         "apertura": apertura, "clave": clave, "archivo": id_ or "",
         "pista": _pista_de_carpeta(clave, apertura.tradiciones_de_la_carpeta),
         "manual_abierto": manual_abierto, "tradiciones": _tradiciones(),
-        "titulo": apertura.consulta_propuesta, "anio": "", "error": None, "tradicion_elegida": "",
+        "titulo": titulo or apertura.consulta_propuesta, "anio": "", "error": None, "tradicion_elegida": "",
         "consulta_escrita": consulta,
+        # BL-UX3 R1: solo con alcance «un archivo», alguna fuente encendida y un título que proponer. La búsqueda la pide la
+        # propia página al cargarse; abrir no consulta nada en el servidor.
+        "buscar_al_abrir": bool(buscar and id_ and n_fuentes > 0 and apertura.consulta_propuesta and not consulta),
     }))
 
 
@@ -178,11 +196,11 @@ async def _pagina(request: Request, db: AsyncSession, clave: str, *, manual_abie
 async def abrir(
     request: Request, clave: str = Query(..., min_length=1, max_length=MAX_CLAVE_GRUPO),
     consulta: str = Query(default="", max_length=200), archivo: str = Query(default="", max_length=64),
-    db: AsyncSession = Depends(get_db),
+    buscar: str = Query(default="", max_length=1), db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     """Abre el asistente sobre un grupo (o, con `archivo`, sobre UN archivo de él: BL-ALTA1). **No consulta ninguna fuente** (ni usa la red). `consulta` (U19, al volver) solo
     rellena el campo de búsqueda: nunca la ejecuta."""
-    return await _pagina(request, db, clave, consulta=consulta, archivo=archivo)
+    return await _pagina(request, db, clave, consulta=consulta, archivo=archivo, buscar=buscar == "1")
 
 
 def _detalles_de(r) -> dict[str, EstadoFuente]:
@@ -206,12 +224,29 @@ async def buscar(
     contexto, id_ = _alcance(clave, archivo)
     if contexto is None or (id_ and await RevisionCarpetas(db).archivos_del_grupo(contexto) is None):
         return _fragmento_error(request, MENSAJE_ARCHIVO_NO_PENDIENTE)       # sin consultar ninguna fuente
+    ajustes = get_settings()
+    archivo_row = await db.get(File, UUID(id_)) if id_ else None
+    numero_leido = None
+    numero_por_comprobar = False
+    con_portada_archivo = False
+    if archivo_row is not None:
+        numero_leido, numero_por_comprobar = numero_del_archivo_pendiente(archivo_row)
+        con_portada_archivo = puede_tener_previa(
+            archivo_row.file_path, (archivo_row.metadata_ or {}).get("formato_contenido"),
+            lector_rar=getattr(ajustes, "lector_rar_enabled", True))
+    comun = {
+        "clave": clave, "archivo": id_ or "",
+        "archivo_nombre": archivo_row.file_name if archivo_row is not None else None,
+        "numero_leido": numero_leido, "numero_por_comprobar": numero_por_comprobar,
+        "con_portada_archivo": con_portada_archivo,
+        "fuentes_con_portada": fuentes_activas_con_portada_de_numero(ajustes),
+    }
     try:
         r: RespuestaDescubrir = await buscar_a_ritmo(db, contexto, consulta)
     except HTTPException as e:
         espera = e.headers.get("Retry-After") if e.headers else None
         return _sin_cache(templates.TemplateResponse(request, "_asistente_resultados.html", {
-            "error": str(e.detail), "espera": espera, "clave": clave, "archivo": id_ or "", "r": None}))
+            "error": str(e.detail), "espera": espera, "r": None, **comun}))
     fuentes = [
         {"nombre": d.fuente, "capacidad": d.capacidad, "estado": d.estado, "chip": d.chip,
          "texto": d.texto, "motivo": d.motivo, "reintentar_en": d.reintentar_en}
@@ -227,7 +262,7 @@ async def buscar(
     # del servicio solo se conserva lo que NO tiene estado por fuente: resultados omitidos al firmar.
     avisos_de_omision = [a for a in r.avisos if a.startswith(_PREFIJO_DE_OMISION)]
     return _sin_cache(templates.TemplateResponse(request, "_asistente_resultados.html", {
-        "error": None, "espera": None, "clave": clave, "archivo": id_ or "", "r": r, "fuentes": fuentes,
+        "error": None, "espera": None, "r": r, "fuentes": fuentes,
         "con_error": con_error, "con_limite": con_limite, "sin_configurar": sin_configurar,
         "apagadas": apagadas, "respondieron": respondieron, "hubo_consulta": hubo_consulta,
         "avisos_de_omision": avisos_de_omision,
@@ -235,6 +270,93 @@ async def buscar(
         "pista": _pista_de_carpeta(clave, tradiciones_de_la_carpeta(clave)),
         "etiqueta_de_tradicion": _etiqueta_de_tradicion,
         "nombre_fuente": lambda v: _NOMBRE_FUENTE.get(v, v),
+        **comun,
+    }))
+
+
+def _mensaje_portada(resultado: ResultadoPortadaNumero, numero: str) -> str | None:
+    """Lo que se dice cuando no hay dos portadas que enseñar. Sin veredicto de parecido."""
+    estado = resultado.estado
+    if estado is EstadoPortadaNumero.OK:
+        return None
+    if estado is EstadoPortadaNumero.SIN_NUMERO:
+        return f"Esta fuente no tiene el nº {numero}."
+    if estado is EstadoPortadaNumero.SIN_PORTADA:
+        return f"Esta fuente no tiene la portada del nº {numero}."
+    if estado is EstadoPortadaNumero.NO_SOPORTADA:
+        return "Esta fuente no ofrece la portada de los números."
+    if estado is EstadoPortadaNumero.APAGADA:
+        return "Esta fuente está apagada en Ajustes."
+    if estado is EstadoPortadaNumero.SIN_CONFIGURAR:
+        return "Esta fuente no tiene su clave configurada."
+    if estado is EstadoPortadaNumero.CORTESIA:
+        espera = f" en {round(resultado.espera_s)} s" if resultado.espera_s else ""
+        return f"La fuente ha pedido esperar. Vuelve a intentarlo{espera}."
+    return "No se ha podido consultar esta fuente. Vuelve a intentarlo."
+
+
+@router.post("/comparar-portada", response_class=HTMLResponse)
+async def comparar_portada(
+    request: Request,
+    clave: str = Form(..., min_length=1, max_length=MAX_CLAVE_GRUPO),
+    archivo: str = Form(default="", max_length=64),
+    candidata_comparar: str = Form(..., min_length=1, max_length=MAX_TOKEN_CANDIDATA),
+    db: AsyncSession = Depends(get_db),
+) -> HTMLResponse:
+    """BL-PORT9: pide y enseña la portada del número en la fuente de una candidata.
+
+    Solo lee: no crea series ni vinculación. Si el dHash de las dos imágenes está dentro del
+    umbral medido, añade la pista positiva de coincidencia; si no, no afirma nada y deja las dos
+    portadas para que la persona decida.
+    """
+    contexto, id_ = _alcance(clave, archivo)
+    if contexto is None or not id_:
+        return _fragmento_error(request, MENSAJE_ARCHIVO_NO_PENDIENTE)
+    ajustes = get_settings()
+    secreto = ajustes.secret_key
+    if not secreto:
+        return _fragmento_error(request, MENSAJE_SIN_CLAVE)
+    firmada = verificar_token_candidata(candidata_comparar, contexto, secreto)
+    if firmada is None:
+        return _fragmento_error(request, MENSAJE_BUSQUEDA_CADUCADA)
+    if await RevisionCarpetas(db).archivos_del_grupo(contexto) is None:
+        return _fragmento_error(request, MENSAJE_ARCHIVO_NO_PENDIENTE)
+    archivo_row = await db.get(File, UUID(id_))
+    if archivo_row is None or archivo_row.issue_id is not None or archivo_row.review_dismissed:
+        return _fragmento_error(request, MENSAJE_ARCHIVO_NO_PENDIENTE)
+    archivo_nombre = archivo_row.file_name
+    numero, _por_confirmar = numero_del_archivo_pendiente(archivo_row)
+    if numero is None:
+        return _sin_cache(templates.TemplateResponse(request, "_comparar_portada.html", {
+            "archivo": id_, "archivo_nombre": archivo_nombre, "numero": None,
+            "mensaje": "Este archivo no tiene un número que comparar."}))
+    ruta_local = await ruta_previa_de_archivo(db, UUID(id_))
+    if ruta_local is None:
+        return _sin_cache(templates.TemplateResponse(request, "_comparar_portada.html", {
+            "archivo": id_, "archivo_nombre": archivo_nombre, "numero": numero,
+            "mensaje": "Este archivo no tiene una portada que comparar."}))
+    resultado = await portada_de_numero_en_fuente(
+        firmada.fuente, firmada.id_externo, numero, settings=ajustes)
+    if resultado.estado is EstadoPortadaNumero.OK and resultado.url:
+        fuente = MetadataSource(firmada.fuente)
+        if (not es_url_de_portada_permitida(resultado.url)
+                or not cover_host_allowed(resultado.url, fuente)):
+            resultado = ResultadoPortadaNumero(EstadoPortadaNumero.SIN_PORTADA)
+    mensaje = _mensaje_portada(resultado, numero)
+    portada_fuente = None
+    if resultado.estado is EstadoPortadaNumero.OK and resultado.url:
+        portada_fuente = "/ui/descubrir/portada?" + urlencode(
+            {"url": resultado.url, "source": firmada.fuente})
+    coincide = None
+    if portada_fuente and resultado.url:
+        coincide = await comparar_portada_con_numero(
+            ruta_local, resultado.url, settings=ajustes)
+    return _sin_cache(templates.TemplateResponse(request, "_comparar_portada.html", {
+        "archivo": id_, "archivo_nombre": archivo_nombre, "numero": numero,
+        "portada_local": f"/ui/pendientes/{id_}/portada",
+        "portada_fuente": portada_fuente, "coincide": coincide, "mensaje": mensaje,
+        "fuente_nombre": _NOMBRE_FUENTE.get(firmada.fuente, firmada.fuente),
+        "candidata_titulo": firmada.titulo,
     }))
 
 
@@ -247,7 +369,7 @@ async def manual(
     """El formulario a mano. **No consulta fuentes ni necesita sus claves**; solo lee el grupo para precargar el título."""
     if "hx-request" not in request.headers:
         # Un enlace directo (sin htmx): la página completa con el formulario ya abierto, no un fragmento suelto.
-        return await _pagina(request, db, clave, manual_abierto=True, archivo=archivo)
+        return await _pagina(request, db, clave, manual_abierto=True, archivo=archivo, titulo=titulo)
     contexto, id_ = _alcance(clave, archivo)
     if contexto is None:
         return _fragmento_error(request, MENSAJE_ARCHIVO_NO_PENDIENTE)
@@ -293,6 +415,12 @@ async def elegir(
     firmada = verificar_token_candidata(candidata, contexto, secreto)
     if firmada is None:
         return _fragmento_error(request, MENSAJE_BUSQUEDA_CADUCADA)
+    clara = None
+    if tradicion is None:
+        # BL-UX3 R2 (D2): si la fuente y la carpeta dejan clara la tradición, se aplica (visible y cambiable en la vista previa).
+        clara = tradicion_clara(firmada.tradicion, firmada.procedencia, tradiciones_de_la_carpeta(clave))
+        if clara is not None:
+            tradicion = ComicTradition(clara.valor)
     if tradicion is None:
         # La tradición se pide en el paso de confirmación, no en la tarjeta de resultados.
         return _sin_cache(templates.TemplateResponse(request, "_asistente_tradicion.html", {
@@ -313,7 +441,8 @@ async def elegir(
         "tradition": tradicion.value, "consulta": consulta,
         "eleccion_fuente": _NOMBRE_FUENTE.get(firmada.fuente, firmada.fuente), "eleccion_titulo": firmada.titulo,
         "eleccion_anio": firmada.anio, "eleccion_tradicion": _TRADICION_LABEL[tradicion],
-        "eleccion_sugerida": _etiqueta_de_tradicion(firmada.tradicion) if firmada.tradicion else None}))
+        "eleccion_sugerida": None if clara else (_etiqueta_de_tradicion(firmada.tradicion) if firmada.tradicion else None),
+        "tradicion_clara": None if clara is None else {"motivo": clara.motivo, "carpeta": clave.split("/", 1)[0]}}))
 
 
 # ── U19: volver sin perder la elección (ficha §6.4) ──────────────────────────────────────────────
@@ -405,12 +534,14 @@ async def alta_resultado(
     pendientes = None if grupo is None else len(grupo[1])
     # BL-ALTA1 (R5): con alcance «un archivo», lo que sigue depende de si su número está acreditado. «Usar esta serie»
     # (una serie que ya tienes) llega aquí sin alta: `hechos` solo dice que la serie existe.
-    acreditado = await numero_acreditado_de_un_archivo(db, id_) if id_ else None
+    estado = await estado_del_numero_de_un_archivo(db, id_) if id_ else None
+    acreditado = None if estado is None else estado == "acreditado"
     # BL-UX2: si el nombre no trae número, se ofrece decir qué es (obra entera o tomo suelto).
     opciones = (await opciones_sin_numero(db, id_, sid)
                 if acreditado is False and sid is not None else None)
     return _sin_cache(templates.TemplateResponse(request, "asistente_alta_resultado.html", {
-        "clave": clave, "archivo": id_ or "", "acreditado": acreditado, "opciones": opciones,
+        "clave": clave, "archivo": id_ or "", "acreditado": acreditado,
+        "por_comprobar": estado == "por_comprobar", "opciones": opciones,
         "series_id": series_id, "hechos": hechos, "pendientes": pendientes}))
 
 

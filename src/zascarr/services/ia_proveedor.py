@@ -13,6 +13,7 @@ Sin reintentos (R5): cada petición es una llamada.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import ipaddress
 import json
 import time
@@ -73,6 +74,11 @@ class RespuestaModelo:
     texto: str
     tokens_entrada: int | None
     tokens_salida: int | None
+    # BL-IA06 C2: solo para el registro local; nunca salen del proceso ni cambian lo que se envía.
+    motivo_fin: str | None = None
+    tokens_razonamiento: int | None = None
+    caracteres_contenido: int | None = None
+    duracion_ms: int | None = None        # BL-IA07: de la llamada entera, solo para medir
 
 
 def analizar_direccion(url: str) -> Direccion:
@@ -153,18 +159,31 @@ def _tokens(valor: Any) -> int | None:
     return valor if type(valor) is int and valor >= 0 else None
 
 
+_MOTIVOS_FIN = frozenset({"stop", "length", "content_filter", "tool_calls",
+                          "insufficient_system_resource"})
+
+
 def _leer_respuesta(cuerpo: bytes) -> RespuestaModelo:
     try:
         datos = json.loads(cuerpo)
-        texto = datos["choices"][0]["message"]["content"]
+        eleccion = datos["choices"][0]
+        texto = eleccion["message"]["content"]
     except (ValueError, KeyError, IndexError, TypeError):
         raise ErrorProveedor("respuesta_no_valida") from None
+    fin = eleccion.get("finish_reason") if isinstance(eleccion, dict) else None
+    fin = fin if isinstance(fin, str) and fin in _MOTIVOS_FIN else None
+    if texto is None and fin == "length":
+        texto = ""          # un corte por límite de tokens puede llegar sin contenido (BL-IA06 C3)
     if not isinstance(texto, str):
         raise ErrorProveedor("respuesta_no_valida")
     uso = datos.get("usage") if isinstance(datos, dict) else None
     uso = uso if isinstance(uso, dict) else {}
+    detalle = uso.get("completion_tokens_details")
+    detalle = detalle if isinstance(detalle, dict) else {}
     return RespuestaModelo(texto, _tokens(uso.get("prompt_tokens")),
-                           _tokens(uso.get("completion_tokens")))
+                           _tokens(uso.get("completion_tokens")), motivo_fin=fin,
+                           tokens_razonamiento=_tokens(detalle.get("reasoning_tokens")),
+                           caracteres_contenido=len(texto))
 
 
 async def _pedir(cliente: httpx.AsyncClient, direccion: Direccion, ip: str, clave: str,
@@ -204,12 +223,18 @@ async def _pedir(cliente: httpx.AsyncClient, direccion: Direccion, ip: str, clav
     return _leer_respuesta(bytes(cuerpo))
 
 
+#: Lo que identifica al proveedor: si cambia entre la instantánea y el envío, no se envía (§6.7.3).
+_IDENTIDAD_PROVEEDOR = ("ia_base_url", "ia_base_url_clase", "ia_api_key", "ia_modelo")
+
+
 async def llamar(cuerpo: bytes, *, settings: Any, resolutor: Resolutor | None = None,
                  crear_cliente: CreadorDeCliente | None = None,
-                 funcion: str = "investigar_pendiente") -> RespuestaModelo:
+                 funcion: str = "investigar_pendiente", vigentes: Any = None) -> RespuestaModelo:
     """Una llamada al proveedor configurado en Ajustes. Todo fallo es `ErrorProveedor`.
 
-    `cuerpo` son los bytes de `ia_mensaje.Mensaje.cuerpo` y se envían tal cual (K1)."""
+    `cuerpo` son los bytes de `ia_mensaje.Mensaje.cuerpo` y se envían tal cual (K1). Con
+    `vigentes` (los ajustes de ahora, no la instantánea de la investigación), justo antes de enviar
+    se exige que la IA siga activada y configurada y que el proveedor sea el mismo (§6.7.3)."""
     from zascarr.services.ia_ajustes import ia_configurada
     from zascarr.services.ia_mensaje import TOPE_BYTES
     resolutor = resolutor or resolver_dns
@@ -231,6 +256,12 @@ async def llamar(cuerpo: bytes, *, settings: Any, resolutor: Resolutor | None = 
                 clave = getattr(settings, "ia_api_key", "") or ""
                 if not configurada:
                     raise ErrorProveedor("no_configurada")
+                if vigentes is not None:
+                    if not ia_configurada(vigentes):
+                        raise ErrorProveedor("no_configurada")
+                    if any((getattr(vigentes, k, "") or "") != (getattr(settings, k, "") or "")
+                           for k in _IDENTIDAD_PROVEEDOR):
+                        raise ErrorProveedor("ajustes_cambiados")
                 direccion = analizar_direccion(url)
                 host = direccion.host
                 if not clave:
@@ -241,6 +272,8 @@ async def llamar(cuerpo: bytes, *, settings: Any, resolutor: Resolutor | None = 
                         raise ErrorProveedor("clase_cambiada")
                     async with crear_cliente() as cliente:
                         respuesta = await _pedir(cliente, direccion, ip, clave, cuerpo)
+                        respuesta = dataclasses.replace(
+                            respuesta, duracion_ms=int((time.monotonic() - inicio) * 1000))
             except DireccionNoPermitidaError as e:
                 raise ErrorProveedor(str(e)) from None
             except TimeoutError:
@@ -263,5 +296,8 @@ async def llamar(cuerpo: bytes, *, settings: Any, resolutor: Resolutor | None = 
             duracion_ms=int((time.monotonic() - inicio) * 1000),
             tokens_entrada=respuesta.tokens_entrada if respuesta else None,
             tokens_salida=respuesta.tokens_salida if respuesta else None,
+            motivo_fin=respuesta.motivo_fin if respuesta else None,
+            tokens_razonamiento=respuesta.tokens_razonamiento if respuesta else None,
+            caracteres_contenido=respuesta.caracteres_contenido if respuesta else None,
             resultado=resultado,
         )

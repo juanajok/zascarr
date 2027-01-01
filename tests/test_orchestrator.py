@@ -8,6 +8,7 @@ Transmission/aMule ni Prowlarr reales.
 """
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
@@ -16,6 +17,7 @@ import pytest
 from sqlalchemy import select
 
 from zascarr.config import get_settings
+from zascarr.core.identidad_descarga import ObjetivoDeDeseo
 from zascarr.models import (
     ComicTradition,
     File,
@@ -27,12 +29,12 @@ from zascarr.models import (
     WishlistStatus,
 )
 from zascarr.services.orchestrator import (
+    MOTIVO_AMULE_INACCESIBLE,
     MOTIVO_CANDIDATO_INVALIDO,
     MOTIVO_CANDIDATO_RECHAZADO,
     MOTIVO_CLIENTE_INACCESIBLE,
     MOTIVO_ERROR_INESPERADO,
     MOTIVO_FUENTE_INACCESIBLE,
-    MOTIVO_AMULE_INACCESIBLE,
     MOTIVO_NUMERO_DISTINTO,
     MOTIVO_SIN_FUENTE,
     MOTIVO_SIN_RESULTADOS,
@@ -54,6 +56,7 @@ from zascarr.services.politica import (
     stmt_retirada,
 )
 from zascarr.services.prowlarr import SearchResult
+from zascarr.utils.naming import normalize_series_name, palabras_de_nombre
 
 
 @pytest.fixture(autouse=True)
@@ -1067,8 +1070,10 @@ class TestFiltroPorNumeroD8:
     def _candidato(titulo: str) -> SearchResult:
         return SearchResult(titulo, "indexer", "magnet:?xt=urn:btih:abc", 100, 5, "comics")
 
-    def _acepta(self, titulo: str, numero: int, serie: str) -> bool:
-        return Orchestrator._candidato_es_del_numero(self._candidato(titulo), numero, serie)
+    def _acepta(self, titulo: str, numero: int, serie: str, *,
+                tradition: ComicTradition | None = None) -> bool:
+        return Orchestrator._candidato_es_del_numero(
+            self._candidato(titulo), numero, serie, tradition=tradition)
 
     def test_el_numero_correcto_de_la_serie_pasa(self):
         assert self._acepta("Batman 004 (2019) (Digital).cbz", 4, "Batman")
@@ -1104,7 +1109,9 @@ class TestFiltroPorNumeroD8:
     def test_el_subtitulo_tras_guion_lo_separa_el_parser(self):
         """RF-04/B5: "Asterix T01 - Asterix el Galo" → serie "Asterix", así que
         la igualdad no pierde este caso (era el motivo para usar contención)."""
-        assert self._acepta("Asterix T01 - Asterix el Galo.cbz", 1, "Asterix")
+        assert self._acepta("Asterix T01 - Asterix el Galo.cbz", 1, "Asterix",
+                            tradition=ComicTradition.FRANCO_BELGIAN)
+        assert not self._acepta("Asterix T01 - Asterix el Galo.cbz", 1, "Asterix")
 
 
 class TestMotivoNumeroDistintoD8:
@@ -1178,15 +1185,17 @@ class TestMedicionD8ContraElBancoReal:
     sobre-captura del parser, y el filtro tiene que rechazarlos. Así los números
     del docstring no se quedan viejos."""
 
-    @staticmethod
-    def _banco():
-        import csv
-        from pathlib import Path
-        ruta = (Path(__file__).resolve().parents[1]
-                / "scripts" / "medicion" / "muestra81_etiquetada.csv")
-        assert ruta.exists(), "el banco real de medición tiene que estar en el repo"
-        with ruta.open(encoding="utf-8") as f:
-            return list(csv.DictReader(f))
+    #: (serie_real, parser_serie): banco **sintético** (el repo es público; las rutas medidas no se versionan).
+    #: Reproduce los dos mecanismos vistos: coletilla pegada al título y autor delante de la obra.
+    _SOBRE_CAPTURA = [("Zarpa", "Zarpa La Historia completa"), ("Nebulon", "Ana Ruiz's Nebulon"),
+                      ("Faro", "Faro Edicion definitiva")]
+    _IGUALES = ["Brumas", "El Pozo", "La Torre Verde", "Marea Alta", "Pico de Hierro", "Ronda", "Salitre",
+                "Umbral", "Vega Roja", "El Último Tren", "Cuervos", "Los Nadies"]
+
+    @classmethod
+    def _banco(cls):
+        filas = [{"serie_real": real, "parser_serie": leido} for real, leido in cls._SOBRE_CAPTURA]
+        return filas + [{"serie_real": t, "parser_serie": t} for t in cls._IGUALES]
 
     def test_la_sobre_captura_del_parser_se_rechaza(self):
         """El rechazo tiene que ser POR TÍTULO. Si el parser leyera otro número
@@ -1211,12 +1220,12 @@ class TestMedicionD8ContraElBancoReal:
                 f"«{parseado}» no debería valer para «{real}» (mismo número, distinto título)"
         # Suelo alto a propósito: si el parser cambia y solo un caso sigue
         # cumpliendo la precondición, la prueba pasaría casi vacía sin que nadie
-        # se enterara. Se exigen los tres que cumplen hoy y, por nombre, los dos
+        # se enterara. Se exigen los tres y, por nombre, los dos mecanismos
         # de sobre-captura que justifican la decisión en el docstring.
         assert len(comprobados) >= 3, \
             f"solo {len(comprobados)} caso(s) demuestran el rechazo por título: {comprobados}"
-        assert any("taxus" in c.lower() for c in comprobados), comprobados
-        assert any("dreadstar" in c.lower() for c in comprobados), comprobados
+        assert any("zarpa" in c.lower() for c in comprobados), comprobados
+        assert any("nebulon" in c.lower() for c in comprobados), comprobados
 
     def test_la_igualdad_es_la_mayoria_del_banco(self):
         """La medición que justifica elegir igualdad: si esto baja mucho, la
@@ -1506,6 +1515,61 @@ class TestSincronizacionD8:
 
         orch._prowlarr.search.assert_awaited_once_with(
             "Batman", categories=[7030, 7020], indexer_ids=[3, 7])
+
+
+class TestNombresConPuntos:
+    """BL-FILTRO1: `Vision.001.cbr` se quedaba en `vision001cbr` y no pasaba el filtro."""
+
+    def _pasa(self, nombre: str, serie: str) -> bool:
+        return bool(Orchestrator(db=FakeSession())._relevantes([make_result(title=nombre)], serie))
+
+    @pytest.mark.parametrize("nombre", ["Vision.001.cbr", "The.Vision.001.(2016).cbz"])
+    def test_relevantes_acepta_nombres_con_puntos(self, nombre):
+        assert self._pasa(nombre, "Vision")
+
+    def test_relevantes_acepta_guion_bajo(self):
+        assert self._pasa("Vision_001.cbr", "Vision")
+
+    @pytest.mark.parametrize(("nombre", "serie"), [
+        ("DC.K.O.001.cbz", "DC K.O."),
+        ("DC K.O. 001.cbz", "DC K.O."),
+        ("S.H.I.E.L.D..001.cbz", "S.H.I.E.L.D."),
+        ("S.H.I.E.L.D..001.cbz", "SHIELD"),
+    ])
+    def test_relevantes_siglas_con_puntos(self, nombre, serie):
+        assert self._pasa(nombre, serie)
+
+    @pytest.mark.parametrize("nombre", ["Television.001.cbr", "Vision2.001.cbr"])
+    def test_relevantes_no_acepta_subcadenas(self, nombre):
+        assert not self._pasa(nombre, "Vision")
+
+    @pytest.mark.parametrize("nombre", [
+        "Vision 001.cbr", "DC K.O. 001.cbz", "X-Men 01.cbz", "11.1 Annual 01 Catwoman.cbr",
+        "Konar H. DC Dutta.pdf", "La_Vision.K.O_2.cbr",
+    ])
+    def test_las_dos_lecturas_son_un_superconjunto(self, nombre):
+        antes = set(re.findall(r"\w+", normalize_series_name(nombre)))
+        assert antes <= palabras_de_nombre(nombre)
+
+    def test_score_igual_con_puntos(self):
+        con = make_result(title="Absolute.Batman.001.cbz")
+        sin = make_result(title="Absolute Batman 001.cbz")
+        assert (Orchestrator._score(con, "absolute batman")
+                == Orchestrator._score(sin, "absolute batman"))
+
+    @pytest.mark.asyncio
+    async def test_ciclo_envia_nombre_con_puntos(self):
+        item = Wishlist(id=uuid4(), search_query="Vision 1", numero=1,
+                        status=WishlistStatus.WANTED)
+        orch = Orchestrator(db=FakeSession())
+        orch._objetivo_de = AsyncMock(return_value=ObjetivoDeDeseo(titulo="Vision", numero=1))
+        orch._prowlarr = AsyncMock()
+        orch._prowlarr.search.return_value = [make_result(title="Vision.001.cbr")]
+        orch._transmission = AsyncMock()
+        orch._transmission.add_torrent.return_value = {"hashString": "abc", "name": "x"}
+
+        assert await orch._process_item(item) is True
+        assert item.status == WishlistStatus.DOWNLOADING
 
 
 class TestRelevanciaDeBusqueda:

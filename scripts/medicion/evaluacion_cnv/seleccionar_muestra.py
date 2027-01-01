@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 BASE = Path("/home/pi/eval-cnv")
-ROOT = Path("/media/WDElements/Tebeos")
+ROOT = Path("/media/disco/Tebeos")
 LIMITE = 300 * 1024 * 1024
 
 

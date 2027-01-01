@@ -47,7 +47,10 @@ def test_ninguna_accion_va_corrida_ni_con_otro_alto():
 
 def test_leer_es_la_principal_y_va_primero():
     bloque = acciones()
-    assert bloque.count("primary") == 1
+    # U54: «Añadir a Deseados» ocupa su sitio solo cuando no hay nada que leer.
+    assert bloque.count("primary") == 2
+    assert bloque.index("{% if lector_archivo %}") < bloque.index("primary")
+    assert bloque.index("Leer") < bloque.index('{% if pedido == "se_puede_pedir" %}')
     assert bloque.index("primary") < bloque.index("Editar el número")
 
 
@@ -81,6 +84,8 @@ def test_la_garantia_va_junto_al_boton_de_guardar():
 
 def test_solo_la_garantia_va_en_caja_amarilla():
     """La ayuda es texto secundario; el amarillo, solo para la garantía (PO, 2026-11-20)."""
-    assert '<p class="muted">{{ textos_lectura.ayuda }}</p>' in LECTURA
+    # BL-UX32: la ayuda depende de si hay archivo que leer y va en la ficha, fuera de lo que htmx recambia.
+    assert '<p class="muted">{{ textos_lectura.ayuda if lector_archivo else' in FICHA
+    assert "textos_lectura.ayuda" not in LECTURA
     assert LECTURA.count('class="caption"') == 1
     assert '<p class="caption">{{ textos_lectura.garantia }}</p>' in LECTURA

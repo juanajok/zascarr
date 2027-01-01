@@ -82,17 +82,18 @@ def _aviso_importada(n: str, f: str) -> str:
 
 
 async def _indice(request: Request, db: AsyncSession, *, aviso: str = "", error: str = "",
-                  destino: str = "", status: int = 200) -> HTMLResponse:
+                  destino: str = "", abrir: str = "",
+                  status: int = 200) -> HTMLResponse:
     identificador = _uuid(destino)
     return _respuesta(request, "listas.html", {
         "listas": await servicio.listar(db), "aviso": aviso, "error": error,
-        "destino": str(identificador) if identificador else ""}, status=status)
+        "destino": str(identificador) if identificador else "", "abrir": abrir}, status=status)
 
 
 @router.get("", response_class=HTMLResponse)
 async def indice(request: Request, guardado: str = "", destino: str = "",
-                 db: AsyncSession = Depends(get_db)):
-    return await _indice(request, db, destino=destino, aviso={
+                 abrir: str = "", db: AsyncSession = Depends(get_db)):
+    return await _indice(request, db, destino=destino, abrir=abrir, aviso={
         "creada": "Lista creada.",
         "guardada": "Lista guardada.",
         "borrada": "Lista borrada. Los números siguen en tu biblioteca.",
@@ -290,6 +291,16 @@ async def editar(request: Request, lista_id: UUID, name: str = Form(""),
             **datos, "aviso": "", "error": str(exc),
             "valores": {"name": name, "description": description}}, status=400)
     return _hecho(request, f"/ui/listas/{lista_id}?guardado=guardada")
+
+
+@router.get("/{lista_id}/borrar", response_class=HTMLResponse)
+async def confirmar_borrado(request: Request, lista_id: UUID,
+                            db: AsyncSession = Depends(get_db)):
+    """U50: borrar una lista no se puede deshacer; se pregunta antes."""
+    datos = await servicio.detalle(db, lista_id)
+    if datos is None:
+        return _respuesta(request, "lista_detalle.html", {"lista": None}, status=404)
+    return _respuesta(request, "lista_borrar.html", datos)
 
 
 @router.post("/{lista_id}/borrar")

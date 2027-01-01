@@ -213,7 +213,7 @@ conserva el `403` con `detail`. `volver` se valida contra una lista cerrada).
 | auth | POST | `/logout` | — | (redirige) | 303 | — |
 | dashboard | GET | `/ui/` | — | dashboard.html | — | — |
 | discovery | GET | `/ui/descubrir` | — | descubrir.html | — | — |
-| discovery | GET | `/ui/descubrir/buscar` | q | _resultados_descubrir.html | — | — |
+| discovery | GET | `/ui/descubrir/buscar` | q,idioma | _resultados_descubrir.html | — | — |
 | discovery | GET | `/ui/descubrir/portada` | — | (otra) | 400,404 | — |
 | discovery | POST | `/ui/descubrir/crear` | source*,external_id*,title*,tradition*,start_year,description,cover_url | _serie_creada.html | 400 | — |
 | estado | GET | `/estado` | — | estado.html | — | — |
@@ -225,6 +225,9 @@ conserva el `403` con `detail`. `volver` se valida contra una lista cerrada).
 | lector | POST | `/ui/leer/{file_id}/progreso` | pagina | (204/vacío) | — | — |
 | lector | POST | `/ui/leer/{file_id}/sentido` | sentido | (vacío) | — | — |
 | lector | GET | `/ui/leer/{file_id}/pagina/{n}` | — | imagen de página | 404,416 | — |
+| descarga_dispositivo | GET | `/ui/archivos/{file_id}/descargar` | — | archivo original (200/206) | 404,416 | — |
+| descarga_serie | GET | `/ui/series/{series_id}/descargar` | — | `descargar_serie.html` | 404 | — |
+| descarga_serie | GET | `/ui/series/{series_id}/descargar/{parte}` | `v` | ZIP al vuelo (200) | 404,409,429 | — |
 | library | GET | `/ui/biblioteca` | page,tradition,publisher_id,character_id,story_arc_id,q,vista,etiquetas,leido,orden,coleccion,author_id,favoritos,idioma,edicion,anio_desde,anio_hasta,densidad,modo,naturaleza,formato,puntuacion,foco | biblioteca.html | — | — |
 | library | GET | `/ui/biblioteca/resultados` | page,tradition,publisher_id,character_id,story_arc_id,q,vista,etiquetas,leido,orden,coleccion,author_id,favoritos,idioma,edicion,anio_desde,anio_hasta,densidad,modo,naturaleza,formato,puntuacion | _rejilla_biblioteca.html | — | — |
 | library | GET | `/ui/biblioteca/buscar-personaje` | q | _resultados_personaje.html | — | — |
@@ -241,7 +244,7 @@ conserva el `403` con `detail`. `volver` se valida contra una lista cerrada).
 | series | GET | `/ui/series/{series_id}/archivos/{file_id}/deshacer` | — | desvinculacion.html / _desvinculacion_panel.html | 404,503 | — |
 | series | POST | `/ui/series/{series_id}/archivos/{file_id}/deshacer` | token* | desvinculacion.html / _desvinculacion_panel.html | 422 | — |
 | wishlist | GET | `/ui/wishlist` | — | wishlist.html | — | — |
-| wishlist | GET | `/ui/wishlist/buscar-serie` | q | _resultados_series_wishlist.html | — | — |
+| wishlist | GET | `/ui/wishlist/buscar-serie` | q,idioma | _resultados_series_wishlist.html | — | — |
 | wishlist | POST | `/ui/wishlist/anadir` | series_id* | _fila_wishlist.html | 400 | sí |
 | wishlist | POST | `/ui/wishlist/{item_id}/quitar` | — | (vacío) | 404 | — |
 | wishlist | POST | `/ui/wishlist/{item_id}/reintentar` | — | _fila_wishlist.html | 404 | sí |

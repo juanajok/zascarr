@@ -825,6 +825,18 @@ async def alta_manual(ent) -> tuple[UUID, str]:
     return UUID(c["serie"]["series_id"]), c["deshacer"]["operacion_id"]
 
 
+async def esperar_a_una_sesion_bloqueada(ent, espera: float = 20.0) -> None:
+    """Hasta que Postgres dice que una sesión de esta base espera un candado (sin suponer cuánto tarda en llegar)."""
+    consulta = text("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
+    hasta = time.monotonic() + espera
+    while time.monotonic() < hasta:
+        async with ent.banco.fabrica() as s:
+            if (await s.execute(consulta)).scalar_one():
+                return
+        await asyncio.sleep(0.05)
+    raise AssertionError("ninguna sesión llegó a esperar un candado")
+
+
 class TestConcurrencia:
 
     async def test_tokens_distintos_sobre_el_mismo_archivo_el_segundo_no_reasigna(self, ent):
@@ -995,10 +1007,16 @@ class TestConcurrencia:
             assert (await s.execute(text("SELECT count(*) FROM series"))).scalar_one() == 1
             assert (await s.execute(text("SELECT count(*) FROM files WHERE issue_id IS NOT NULL"))).scalar_one() == 1
 
-    async def test_un_interbloqueo_provocado_se_observa_y_la_integridad_se_mantiene_sea_cual_sea_la_victima(self, ent):
+    @pytest.mark.parametrize("retraso", [0.0, 1.0], ids=["maquina_rapida", "maquina_lenta"])
+    async def test_un_interbloqueo_provocado_se_observa_y_la_integridad_se_mantiene_sea_cual_sea_la_victima(self, ent, retraso):
         """Prueba de INTEGRACIÓN, observacional: Postgres elige la víctima (en la práctica, la sesión que lleva más
         esperando), y eso NO es una propiedad garantizada del servicio. Se comprueba la integridad en cualquier caso;
-        la respuesta 503 y el rollback del servicio se demuestran de forma determinista con la inyección de `40P01`."""
+        la respuesta 503 y el rollback del servicio se demuestran de forma determinista con la inyección de `40P01`.
+        `retraso`: el servicio tarda en llegar a los archivos (máquina cargada); el interbloqueo se provoca igual."""
+        async def confirmar_con_retraso():
+            await asyncio.sleep(retraso)
+            return await confirmar(token)
+
         serie = await serie_de_prueba(ent)
         ids = await archivos(ent, "Flash 01 (1987).cbz", "Flash 02 (1987).cbz")
         token = await token_de(serie, ids.values())
@@ -1007,8 +1025,8 @@ class TestConcurrencia:
         victima_x = False
         async with ent.banco.fabrica() as x:
             await x.execute(text("SELECT id FROM files WHERE id = :f FOR UPDATE"), {"f": segundo})      # X retiene el 2.º
-            servicio = asyncio.create_task(confirmar(token))                                              # bloquea el 1.º y espera el 2.º
-            await asyncio.sleep(0.5)
+            servicio = asyncio.create_task(confirmar_con_retraso())                                       # bloquea el 1.º y espera el 2.º
+            await esperar_a_una_sesion_bloqueada(ent)
             try:
                 await asyncio.wait_for(x.execute(text("SELECT id FROM files WHERE id = :f FOR UPDATE"), {"f": primero}), 20)
                 await x.commit()
@@ -1324,9 +1342,11 @@ class TestTamanoDelToken:
             MAX_CLAVE_GRUPO,
             MAX_NUMERO,
             MAX_TOKEN_VINCULACION,
+            NUMERO_FUERA_DE_LA_FUENTE,
         )
         fuente = Path(revision_carpetas.__file__).read_text(encoding="utf-8")
-        assert set(CODIGOS_DE_SENAL) == set(re.findall(r'codigo="([a-z_]+)"', fuente)), "hay códigos de señal nuevos: actualiza CODIGOS_DE_SENAL"
+        de_la_carpeta = set(re.findall(r'codigo="([a-z_]+)"', fuente))
+        assert set(CODIGOS_DE_SENAL) == de_la_carpeta | {NUMERO_FUERA_DE_LA_FUENTE}, "hay códigos de señal nuevos: actualiza CODIGOS_DE_SENAL"
         formato = max((f.value for f in IssueFormat), key=len)
         grande = 2**63 - 1                                                             # tamaño: off_t de 64 bits con signo
         mtime = (2**63 - 1) * 10**9 + 999_999_999                                       # mtime_ns: time_t de 64 bits × 10**9 + nsec

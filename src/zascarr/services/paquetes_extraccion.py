@@ -38,6 +38,7 @@ from zascarr.core.formato_contenedor import (
     firma_de_bytes,
 )
 from zascarr.models import PaqueteEstado, PaqueteOperacion
+from zascarr.services.compartidos import carpeta_transmission_local
 from zascarr.services.paquetes import (
     MAX_BYTES_ENTRADA,
     MAX_BYTES_TOTAL,
@@ -85,7 +86,7 @@ def _base_temporal() -> Path:
     base = Path(ajustes.covers_cache_path) / ".paquetes"
     prohibidas: list[Path] = []
     for valor in (getattr(ajustes, "library_path", None),
-                  getattr(ajustes, "transmission_download_dir", None),
+                  carpeta_transmission_local(ajustes),
                   getattr(ajustes, "amule_incoming_dir", None),
                   getattr(ajustes, "downloads_path", None)):
         if valor:

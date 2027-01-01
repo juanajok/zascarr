@@ -42,6 +42,9 @@ class FakeDb:
     async def flush(self):
         pass
 
+    async def commit(self):
+        pass
+
 
 def raiz(tmp_path, tradicion, *, name="Biblioteca", default=False, enabled=True):
     path = tmp_path / name.lower().replace(" ", "-")
@@ -75,7 +78,7 @@ def preparar(tmp_path, monkeypatch, *, raices, result=None, serie_obj=None):
         MatchStatus.DIRECT, series_id=serie_obj.id if serie_obj else None, issue_id=None)
     outcome = SimpleNamespace(
         tr=tr, result=result, error_lectura=None, recuperar=None, duplicate_of=None,
-        cohorte_explicacion=None, edition_kind=None)
+        cohorte_explicacion=None, edition_kind=None, parsed=None)
     async def triage(_db, _path, _pista=None):
         return outcome
     monkeypatch.setattr(mod, "_triage_and_match", triage)

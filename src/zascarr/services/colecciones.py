@@ -17,7 +17,6 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.config import get_settings
-from zascarr.core.matcher import normalize_title
 from zascarr.models import (
     Collection,
     CollectionAutoSearch,
@@ -26,6 +25,7 @@ from zascarr.models import (
     WishlistPolicy,
     collection_series,
 )
+from zascarr.services.busqueda_titulo import condicion_de_titulo
 from zascarr.services.portada_coleccion import VERSION as PORTADA_VERSION
 from zascarr.services.portada_coleccion import portada_cacheada
 
@@ -50,6 +50,11 @@ ETIQUETAS_POLITICA = {
     WishlistPolicy.FUTURE.value: "Números futuros (todavía no disponible)",
     WishlistPolicy.ALL.value: "Todos los números (reservado)",
 }
+
+
+def texto_de_veto(nombre: str) -> str:
+    """Lo que se dice cuando una colección impide buscar (ficha de serie y «Lo quiero»)."""
+    return f"La colección «{nombre}» veta la búsqueda automática."
 
 
 def etiqueta_politica(valor: str | WishlistPolicy | None) -> str:
@@ -282,11 +287,9 @@ def _filtro_disponibles(q: str, tradicion: str, coleccion_id: UUID | None = None
             collection_series.c.collection_id == coleccion_id))
     else:
         filtros.append(~exists().where(collection_series.c.series_id == Series.id))
-    texto = (q or "").strip()[:120]
-    if texto:
-        normalizado = normalize_title(texto)
-        if normalizado:
-            filtros.append(Series.title_norm.like(f"%{normalizado}%"))
+    condicion = condicion_de_titulo((q or "")[:120])
+    if condicion is not None:
+        filtros.append(condicion)
     if tradicion in {t.value for t in ComicTradition}:
         filtros.append(Series.tradition == ComicTradition(tradicion))
     return filtros

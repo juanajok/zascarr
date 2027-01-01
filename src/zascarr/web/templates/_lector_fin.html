@@ -5,21 +5,28 @@
     leído» es explícito y neutro (D-LEC-2, FR-14).
     BL-LEC9: con contexto de lista (`siguiente.lista`, ya validado en el servidor) se propone el
     siguiente de la lista, la lista viaja en los enlaces y formularios y el pie vuelve a la lista;
-    nunca «Añadir a Deseados» ni el siguiente de la serie. -#}
+    nunca «Añadir a Deseados» ni el siguiente de la serie.
+    BL-SAGA1: lo mismo con una saga (`siguiente.saga`); `en` es el número por el que se va, porque
+    un tomo puede cubrir varios. -#}
 {% set lista = siguiente.lista if siguiente else none %}
+{% set saga = siguiente.saga if siguiente else none %}
+{% macro contexto() %}
+  {% if lista %}<input type="hidden" name="lista" value="{{ lista.id }}">{% endif %}
+  {% if saga %}<input type="hidden" name="saga" value="{{ saga.id }}"><input type="hidden" name="en" value="{{ siguiente.en }}">{% endif %}
+{% endmacro %}
 {% if leido %}
 <p><strong>Guardado: Leído.</strong></p>
 <form method="post" action="/ui/leer/{{ archivo.id }}/leido"
       hx-post="/ui/leer/{{ archivo.id }}/leido" hx-target="#fin-acciones" hx-swap="innerHTML">
   <input type="hidden" name="operacion" value="deshacer">
-  {% if lista %}<input type="hidden" name="lista" value="{{ lista.id }}">{% endif %}
+  {{ contexto() }}
   <button type="submit" class="btn ghost sm" data-lector-leido="true">Deshacer</button>
 </form>
 {% else %}
 <form method="post" action="/ui/leer/{{ archivo.id }}/leido"
       hx-post="/ui/leer/{{ archivo.id }}/leido" hx-target="#fin-acciones" hx-swap="innerHTML">
   <input type="hidden" name="operacion" value="marcar">
-  {% if lista %}<input type="hidden" name="lista" value="{{ lista.id }}">{% endif %}
+  {{ contexto() }}
   <button type="submit" class="btn" data-lector-leido="false">Marcar como leído</button>
 </form>
 {% endif %}
@@ -37,6 +44,23 @@
 <p>Los números que quedan en la lista «{{ lista.name }}» no tienen archivo para leer.</p>
 {% else %}
 <p>Es el último número de la lista «{{ lista.name }}».</p>
+{% endif %}
+{% elif saga %}
+{% if siguiente.estado == "leer" %}
+<p>Has terminado {% if siguiente.en != numero.id|string %}el tomo{% if numero.title %} «{{ numero.title }}»{% endif %}{% elif numero.issue_number %}el #{{ numero.issue_number }}{% else %}{{ numero.title or "el número" }}{% endif %}. Siguiente en la saga «{{ saga.title }}»: <strong>{{ siguiente.nombre }}</strong>.</p>
+{% if siguiente.en_tomo %}<p class="caption">Está en un tomo: se abrirá el tomo entero.</p>{% endif %}
+{% elif siguiente.no_legibles %}
+<p>No queda nada más que puedas leer en la saga «{{ saga.title }}».</p>
+{% else %}
+<p>Has llegado al final de la saga «{{ saga.title }}».</p>
+{% endif %}
+{% if siguiente.no_legibles|length == 1 %}
+<p class="caption">Te saltas {{ siguiente.texto_no_legibles }}: no tiene archivo para leer.</p>
+{% elif siguiente.no_legibles %}
+<p class="caption">Te saltas {{ siguiente.no_legibles|length }} números sin archivo para leer: {{ siguiente.texto_no_legibles }}.</p>
+{% endif %}
+{% if siguiente.estado == "leer" %}
+<p><a class="btn primary" href="/ui/leer/{{ siguiente.archivo.id }}?saga={{ saga.id }}&amp;en={{ siguiente.issue.id }}">{% if siguiente.issue.issue_number %}Leer el #{{ siguiente.issue.issue_number }}{% else %}Leer el siguiente{% endif %}</a></p>
 {% endif %}
 {% elif siguiente.estado == "leer" %}
 <p>Has terminado el #{{ numero.issue_number or "?" }}. Siguiente: <strong>#{{ siguiente.numero }}</strong>.</p>
@@ -58,6 +82,8 @@
 {% endif %}
 {% if lista %}
 <p><a class="btn ghost" href="/ui/listas/{{ lista.id }}">Volver a la lista</a></p>
+{% elif saga %}
+<p><a class="btn ghost" href="/ui/arcos/{{ saga.id }}">Volver a la saga</a></p>
 {% else %}
 <p><a class="btn ghost" href="/ui/series/{{ serie.id }}">Volver a la serie</a></p>
 {% endif %}

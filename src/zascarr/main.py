@@ -291,8 +291,13 @@ async def _orchestrator_loop(interval_minutes: int, limit: int) -> None:
                 # retira lo que ya no), y solo después se busca — así los items
                 # recién generados entran en el mismo ciclo.
                 politica = await orchestrator.sync_policy_items()
+                # BL-QUIERO1: se confirma antes de buscar para no retener filas mientras se espera
+                # al cerrojo (quien pide desde la web no debe quedarse esperando a las fuentes).
+                await session.commit()
                 sent = await orchestrator.process_wishlist(limit=limit)
-                imported = await orchestrator.check_completions(limit=limit)
+                # BL-CICLO1: un fallo al cerrar no deshace lo generado ni lo buscado.
+                await session.commit()
+                imported = await orchestrator.check_completions()
                 await session.commit()
             if politica.generados or politica.retirados or sent or imported:
                 logger.info(
@@ -585,6 +590,8 @@ def create_app() -> FastAPI:
     from zascarr.web.dashboard import router as dashboard_router
     from zascarr.web.datos import router as datos_ui_router
     from zascarr.web.decisiones_reutilizables import router as decisiones_router
+    from zascarr.web.descarga_dispositivo import router as descarga_dispositivo_router
+    from zascarr.web.descarga_serie import router as descarga_serie_router
     from zascarr.web.desvinculacion import router as desvinculacion_ui_router
     from zascarr.web.desvinculacion_lote import router as desvinculacion_lote_ui_router
     from zascarr.web.discovery import router as discovery_router
@@ -605,7 +612,9 @@ def create_app() -> FastAPI:
     from zascarr.web.navegacion import router as navegacion_router
     from zascarr.web.novedades import api_router as novedades_api_router
     from zascarr.web.novedades import router as novedades_ui_router
+    from zascarr.web.objetivos import router as objetivos_ui_router
     from zascarr.web.pendientes import router as pendientes_router
+    from zascarr.web.recuperar_numeros import router as recuperar_numeros_ui_router
     from zascarr.web.retirada_serie import router as retirada_serie_ui_router
     from zascarr.web.routes import router as ui_router
     from zascarr.web.series import router as series_ui_router
@@ -665,6 +674,8 @@ def create_app() -> FastAPI:
     app.include_router(busquedas_guardadas_ui_router)
     app.include_router(library_router)
     app.include_router(lector_router)
+    app.include_router(descarga_dispositivo_router)
+    app.include_router(descarga_serie_router)
     app.include_router(mejoras_ui_router)
     app.include_router(arcos_ui_router)
     app.include_router(novedades_ui_router)
@@ -677,6 +688,8 @@ def create_app() -> FastAPI:
     app.include_router(decisiones_router)
     app.include_router(vistas_router)
     app.include_router(retirada_serie_ui_router)
+    app.include_router(recuperar_numeros_ui_router)
+    app.include_router(objetivos_ui_router)
     app.include_router(series_ui_router)
     app.include_router(datos_ui_router)
     app.include_router(asociar_fuente_ui_router)

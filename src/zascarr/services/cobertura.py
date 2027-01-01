@@ -10,10 +10,15 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
-from sqlalchemy import text
+from sqlalchemy import and_, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from zascarr.models import MetadataSource
+from zascarr.models import MetadataSource, Series
+from zascarr.services.enricher import (
+    _ANILIST_TRADITIONS,
+    _COMIC_VINE_TRADITIONS,
+    _condiciones_pendientes,
+)
 
 SIN_REGISTRAR = "sin_registrar"
 #: Etiquetas visibles; nada de valores internos en pantalla.
@@ -67,13 +72,6 @@ class Cobertura:
         return (f"Números: {self.numeros_sinopsis} de {self.numeros_total} con sinopsis; "
                 f"{self.numeros_autores} de {self.numeros_total} con autores; "
                 f"{self.numeros_fecha} de {self.numeros_total} con fecha de portada.")
-
-    @property
-    def texto_accion(self) -> str | None:
-        if not self.baja:
-            return None
-        return ("Puedes leer la información de tus archivos o encender una fuente "
-                "en Ajustes; ZascArr no ha hecho nada por su cuenta.")
 
     @property
     def texto_fecha(self) -> str:
@@ -167,3 +165,102 @@ async def calcular(db: AsyncSession) -> Cobertura:
         series_por_fuente=_mapa(fila["series_fuentes"]),
         numeros_por_fuente=_mapa(fila["numeros_fuentes"]),
     )
+
+
+def fuentes_de_sinopsis(ajustes) -> list[str]:
+    """Las fuentes que el enriquecedor consulta de verdad y traen sinopsis, por su nombre visible.
+
+    Sin su clave o su token no se consultan. GCD y Tebeosfera no traen sinopsis."""
+    consultadas = {
+        "Comic Vine": ajustes.comicvine_enabled and (ajustes.comicvine_api_key or "").strip(),
+        "AniList": ajustes.anilist_enabled,
+        "Metron": ajustes.metron_enabled and (ajustes.metron_token or "").strip(),
+        "Open Library": ajustes.open_library_enabled,
+        "DC Database": ajustes.fandom_dc_enabled,
+        "Marvel Database": ajustes.fandom_marvel_enabled,
+    }
+    return [nombre for nombre, activa in consultadas.items() if activa]
+
+
+# ── BL-UX23: el paso que falta para tener sinopsis (aviso del Inicio) ─────────────────────────
+
+
+@dataclass(frozen=True)
+class PasoMetadatos:
+    """El único paso que daría sinopsis a más series; solo informa, no enciende nada (ADR 0013)."""
+    total: int
+    con_sinopsis: int
+    fuente: str                 # «Comic Vine» | «AniList»
+    #: series sin sinopsis que esa fuente consultaría si se enciende
+    consultables: int
+    falta_clave: bool = False
+
+    @property
+    def texto_cifra(self) -> str:
+        if self.total == 1:
+            return "Tu serie no tiene sinopsis."
+        if not self.con_sinopsis:
+            return f"Ninguna de tus {self.total} series tiene sinopsis."
+        verbo = "tiene" if self.con_sinopsis == 1 else "tienen"
+        return f"{self.con_sinopsis} de tus {self.total} series {verbo} sinopsis."
+
+    @property
+    def texto_paso(self) -> str:
+        if self.falta_clave:
+            return "Comic Vine está encendida, pero le falta la clave gratuita."
+        cuantas = "una" if self.consultables == 1 else str(self.consultables)
+        if self.fuente == "AniList":
+            return f"AniList puede tener la de {cuantas} de manga, manhwa o manhua."
+        return (f"Comic Vine puede tener la de {cuantas} de grapa americana o británica. "
+                "Necesita una clave gratuita.")
+
+    @property
+    def garantia(self) -> str:
+        if self.falta_clave:
+            return "Al guardarla, se le envían los títulos de tus series."
+        return ("Si la enciendes, se le envían los títulos de tus series. "
+                "ZascArr no la enciende por su cuenta.")
+
+    @property
+    def accion(self) -> str:
+        return "Añadir la clave" if self.falta_clave else "Elegir fuentes"
+
+    @property
+    def enlace(self) -> str:
+        return "/ui/ajustes#ajustes-comic-vine" if self.falta_clave else "/ui/ajustes#ajustes-metadatos"
+
+
+def elegir_paso_metadatos(*, total: int, con_sinopsis: int, comic_vine: int, anilist: int,
+                          ajustes) -> PasoMetadatos | None:
+    """Pura. `comic_vine` y `anilist`: series que cada fuente consultaría si se enciende.
+
+    Tebeosfera no entra: su cliente no trae sinopsis."""
+    if con_sinopsis * 2 >= total:
+        return None
+    con_clave = bool((ajustes.comicvine_api_key or "").strip())
+    if ((ajustes.comicvine_enabled and con_clave)
+            or ajustes.fandom_dc_enabled or ajustes.fandom_marvel_enabled):
+        comic_vine = 0
+    if ajustes.anilist_enabled:
+        anilist = 0
+    if not comic_vine and not anilist:
+        return None
+    if anilist > comic_vine:
+        return PasoMetadatos(total, con_sinopsis, "AniList", anilist)
+    return PasoMetadatos(total, con_sinopsis, "Comic Vine", comic_vine,
+                         falta_clave=bool(ajustes.comicvine_enabled))
+
+
+async def aviso_metadatos(db: AsyncSession, ajustes) -> PasoMetadatos | None:
+    """Una consulta agregada; «tener sinopsis» es lo mismo que en `_SQL` (Estado)."""
+    con = func.btrim(func.coalesce(Series.description, "")) != ""
+    # Las condiciones son las del enriquecedor: lo que no volvería a consultar no se promete.
+    consultable = and_(~con, *_condiciones_pendientes())
+    total, con_sinopsis, comic_vine, anilist = (await db.execute(select(
+        func.count(),
+        func.count().filter(con),
+        func.count().filter(consultable, Series.tradition.in_(_COMIC_VINE_TRADITIONS)),
+        func.count().filter(consultable, Series.tradition.in_(_ANILIST_TRADITIONS)),
+    ).select_from(Series))).one()
+    return elegir_paso_metadatos(total=total, con_sinopsis=con_sinopsis, comic_vine=comic_vine,
+                                 anilist=anilist, ajustes=ajustes)

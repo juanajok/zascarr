@@ -26,7 +26,10 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from etiquetas import ETIQUETAS  # noqa: E402
+try:  # fichero local, sin versionar: lleva nombres de la biblioteca medida
+    from etiquetas import ETIQUETAS  # noqa: E402
+except ImportError:
+    ETIQUETAS = None
 
 from zascarr.core.cohort import detectar_ordenes_de_lectura, quitar_prefijo_de_cohorte
 from zascarr.core.importer_triage import triage
@@ -79,6 +82,9 @@ def _ponderado(filas: list[dict]) -> tuple[float, float]:
 
 
 def main() -> None:
+    if ETIQUETAS is None:
+        raise SystemExit("Falta etiquetas.py (ETIQUETAS = {nombre: (serie, numero, tipo, requiere_contexto)}). "
+                         "Es local: no se versiona.")
     muestra_csv = Path(__file__).parent / "muestra_bruta.csv"
     filas_in = list(csv.DictReader(open(muestra_csv))) if muestra_csv.exists() else []
     if not filas_in:

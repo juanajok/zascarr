@@ -5,8 +5,9 @@ sesión falsa del resto de pruebas de Por revisar; la verificación en NAVEGADOR
 
 Los tres casos de portada (decisión de producto del revisor de #213, **revisada** por el PO el 2026-11-13 al
 cerrar la deuda 6 y 7 de la revisión del sistema de diseño): la tarjeta usa `ui.portada` como la Biblioteca:
-  · AUSENCIA CONOCIDA (CBR, PDF…): marcador con su inicial; **ni `<img>` ni petición `/portada`** (no se pide lo
+  · AUSENCIA CONOCIDA (CB7, PDF, EPUB…): marcador con su inicial; **ni `<img>` ni petición `/portada`** (no se pide lo
     que el servidor ya sabe que dará 404);
+  · CBR/RAR: si el lector de RAR está encendido, cuenta como disponibilidad desconocida (BL-PORT8);
   · DISPONIBILIDAD DESCONOCIDA (`.cbz`/`.zip`): marcador debajo y `<img loading="lazy" alt="">` encima, sin
     `onerror`; si falla se ve el marcador;
   · DISPONIBLE: va ARRIBA del nombre, para que la fila empiece a la misma altura.
@@ -19,6 +20,7 @@ from __future__ import annotations
 import re
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -55,7 +57,7 @@ def _tarjetas(*archivos: File) -> dict[str, str]:
 class TestAusenciaConocida:
 
     @pytest.mark.parametrize("nombre,formato", [
-        ("Flash 01.cbr", FileFormat.CBR), ("Flash 02.cb7", FileFormat.CB7),
+        ("Flash 02.cb7", FileFormat.CB7),
         ("Flash 03.pdf", FileFormat.PDF), ("Flash 04.epub", FileFormat.EPUB)])
     def test_sin_extractor_hay_marcador_pero_no_img_ni_peticion(self, nombre, formato):
         t = _tarjetas(_archivo(nombre, formato))[nombre]
@@ -83,6 +85,29 @@ class TestAusenciaConocida:
     def test_el_predicado_no_distingue_mayusculas_ni_toca_el_disco(self):
         assert puede_tener_portada("FLASH 01.CBZ") and not puede_tener_portada("Flash 01.CBR")
         assert not puede_tener_portada("sin_extension")
+
+
+class TestDisponibilidadRar:
+    """BL-PORT8: un .cbr/.rar RAR se pide como disponibilidad desconocida si el lector está encendido."""
+
+    def test_lector_encendido_pide_la_portada(self, monkeypatch):
+        from zascarr.web import pendientes
+        monkeypatch.setattr(pendientes, "get_settings",
+                            lambda: SimpleNamespace(lector_rar_enabled=True))
+        for nombre in ("Flash 01.cbr", "Flash 02.rar"):
+            t = _tarjetas(_archivo(nombre, FileFormat.CBR))[nombre]
+            img = re.search(r"<img[^>]*>", t, re.S).group(0)
+            assert 'loading="lazy"' in img and 'alt=""' in img
+            assert "portada-marca" in t
+            assert "onerror" not in t
+
+    def test_lector_apagado_no_pide_la_portada(self, monkeypatch):
+        from zascarr.web import pendientes
+        monkeypatch.setattr(pendientes, "get_settings",
+                            lambda: SimpleNamespace(lector_rar_enabled=False))
+        for nombre in ("Flash 01.cbr", "Flash 02.rar"):
+            t = _tarjetas(_archivo(nombre, FileFormat.CBR))[nombre]
+            assert "<img" not in t and "/portada" not in t
 
 
 # ── 10. Disponibilidad desconocida: sin hueco y sin onerror ───────────────────────────────────
@@ -198,7 +223,7 @@ def test_un_solo_campo_de_numero_compartido_por_las_acciones():
     t = _tarjetas(archivo)["Flash 01.cbz"]
     assert t.count('id="n-') == 1
     assert 'id="nv-' not in t
-    assert 'hx-include="closest form"' in t
+    assert re.search(r'hx-include="#asignar-[0-9a-f-]+"', t)
 
 
 def test_la_lista_es_una_lista_y_el_vacio_usa_el_componente_del_sistema(monkeypatch):
@@ -223,7 +248,6 @@ def test_ignorar_deja_el_recuento_fuera_de_la_fila_que_se_sustituye():
 
 
 # ── BL-PARSE3 (F2): la carpeta sugiere la serie ──────────────────────────────────────────────
-from types import SimpleNamespace  # noqa: E402
 from unittest.mock import AsyncMock  # noqa: E402
 
 from tests.test_pendientes import FakeSession as _FakeSession  # noqa: E402
@@ -278,7 +302,7 @@ def test_tarjeta_repintada_conserva_la_sugerencia_por_la_carpeta(monkeypatch):
     f = _en_carpeta("Flash 12.cbz")
     monkeypatch.setattr(web_pendientes, "vincular_en_sitio", AsyncMock(
         return_value=SimpleNamespace(estado="sin_numero", texto="Ese número no existe todavía.")))
-    sesion = _FakeSession(get_map={(File, f.id): f}, exec_queue=[_ResultadoHermanos(_hermanos(sid))])
+    sesion = _FakeSession(get_map={(File, f.id): f}, exec_queue=[_ResultadoHermanos(_hermanos(sid)), _ResultadoHermanos([])])  # BL-UX10: vinculables
     with use_fake_session(sesion) as client:
         r = client.post(f"/ui/pendientes/{f.id}/vincular", data={"series_id": str(sid), "issue_number": "12"},
                         headers={"HX-Request": "true"})

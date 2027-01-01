@@ -10,7 +10,9 @@
 {% else %}
 <p class="muted" role="status">No hay más sugerencias por ahora.</p>
 {% endif %}
+{% if hay_mas_sugerencias %}
 <button type="button" class="btn sugerencias-rotar"
         hx-get="/ui/biblioteca/sugerencias?offset={{ offset_siguiente }}"
         hx-target="#sugerencias" hx-swap="innerHTML">Cambiar sugerencias</button>
+{% endif %}
 <div id="sugerencias-estado" class="sr" role="status" aria-live="polite">{% if actualizado %}Sugerencias actualizadas.{% endif %}</div>

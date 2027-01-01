@@ -1,12 +1,11 @@
 """Motor de base de datos async (SQLAlchemy 2.0 + asyncpg)."""
-import os
 from collections.abc import AsyncGenerator
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
 from zascarr.config import get_settings
-from zascarr.utils.credenciales import url_bd_compose
+from zascarr.utils.credenciales import resolver_url_bd
 
 
 class Base(DeclarativeBase):
@@ -15,12 +14,7 @@ class Base(DeclarativeBase):
 
 settings = get_settings()
 
-password_compose = os.environ.get("ZASCARR_DB_PASSWORD")
-database_url = (
-    url_bd_compose(password_compose)
-    if password_compose is not None and not os.environ.get("DATABASE_URL")
-    else settings.database_url
-)
+database_url = resolver_url_bd(settings.database_url)
 
 engine = create_async_engine(
     database_url,

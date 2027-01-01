@@ -100,7 +100,9 @@ def test_pagina_no_prescosecha_y_muestra_hechos(tmp_path):
     assert "Batman 001.cbz" in seccion
     assert "Detectado, sin mover nada" in seccion
     assert "Revisar qué se apartará" in seccion
-    assert "No está en el catálogo" in seccion
+    assert "No está en la biblioteca" in seccion
+    assert "Se liberarían" not in seccion
+    assert "Apartarlas no libera espacio por sí solo" in seccion
     assert "Nombre:" in seccion and "Modificado:" in seccion
     assert "Copias apartadas" in seccion
     assert "No se borran automáticamente" in seccion
@@ -153,7 +155,7 @@ def test_previsualizar_sin_escribir_y_confirmar_por_grupo(tmp_path, monkeypatch)
     assert "Se queda" in r.text
     assert "Destino" in r.text
     assert "Deshacer" in r.text
-    assert "Se liberan" in r.text
+    assert "Siguen ocupando" in r.text
     assert "Volver sin apartar" in r.text
     m = re.search(r'name="token" value="([^"]+)"', r.text)
     assert m

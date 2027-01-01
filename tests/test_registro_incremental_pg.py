@@ -287,10 +287,10 @@ class TestEnSegundoPlanoYPantalla:
         n, runs = len(await _filas(mundo)), await _n_runs(mundo, "registro_incremental")
         async with cliente as c:
             r = await c.get("/ui/auditoria/registro")
-            assert "Tu biblioteca ya está registrada" in r.text and "Buscar archivos sin registrar" in r.text
+            assert "Tu biblioteca ya está registrada" in r.text and "Ver archivos nuevos (solo lectura)" in r.text
             r2 = await c.get("/ui/auditoria/nuevos")
         assert "<strong>1</strong> en una ruta sin registrar" in r2.text
-        assert "Registrar los 1 archivos sin registrar" in r2.text and 'name="huella"' in r2.text
+        assert "Registrar los 1 archivos nuevos" in r2.text and 'name="huella"' in r2.text
         plano = " ".join(r2.text.split())
         assert "no se ha abierto ninguno" in plano and "ninguna fuente de internet" in plano
         assert len(await _filas(mundo)) == n and await _n_runs(mundo, "registro_incremental") == runs
@@ -306,11 +306,11 @@ class TestEnSegundoPlanoYPantalla:
             assert "Registrando los archivos encontrados" in r.text and 'hx-trigger="every 2s"' in r.text
             await asyncio.wait_for(registro_biblioteca._tarea, 60)
             r2 = await c.get("/ui/auditoria/registro")
-        assert "Archivos sin registrar revisados" in r2.text and "every 2s" not in r2.text
+        assert "Archivos nuevos revisados" in r2.text and "every 2s" not in r2.text
         assert "<strong>2</strong> de <strong>2</strong> archivos mirados" in r2.text
-        assert "<strong>1</strong> filas nuevas en el catálogo" in r2.text
+        assert "<strong>1</strong> tebeos nuevos en la biblioteca" in r2.text
         assert "<strong>1</strong> repetidos" in r2.text and "No se ha borrado ni movido ninguna copia" in r2.text
-        assert "Buscar archivos sin registrar otra vez" in r2.text and "Continuar el registro" not in r2.text
+        assert "Ver archivos nuevos (solo lectura)" in r2.text and "Continuar el registro" not in r2.text
         assert await mundo.marcador() is True
 
     async def test_si_la_carpeta_cambio_tras_revisar_no_se_registra_nada(self, mundo, cliente):
@@ -320,7 +320,7 @@ class TestEnSegundoPlanoYPantalla:
         n = len(await _filas(mundo))
         async with cliente as c:
             r = await c.post("/ui/auditoria/registrar-nuevos", data={"huella": visto.huella})
-        assert "ha cambiado desde que lo revisaste" in r.text and "Registrar los 2 archivos sin registrar" in r.text
+        assert "ha cambiado desde que lo revisaste" in r.text and "Registrar los 2 archivos nuevos" in r.text
         assert not registro_biblioteca.estado_actual().en_marcha and len(await _filas(mundo)) == n
 
     async def test_sin_registro_inicial_o_con_otra_en_marcha_no_lanza_nada(self, mundo, cliente):
@@ -487,7 +487,7 @@ class TestExclusionEntreProcesos:
         finally:
             await ajeno.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": registro_biblioteca._CLAVE_CERROJO})
             await ajeno.close()
-        assert "El catálogo estaba ocupado" in r.text
+        assert "La biblioteca estaba ocupada" in r.text
 
 
 class TestArchivoQueCambiaOSeVa:
@@ -701,11 +701,15 @@ class TestCarreraConElImportadorDeDescargas:
         siguiente = await _ciclo_del_importador(mundo)                        # sin el cerrojo ocupado, el siguiente ciclo los incorpora
         assert not siguiente.errors and len(await _filas(mundo)) == n + 2
 
-    async def test_el_cerrojo_se_toma_antes_de_buscar_por_contenido_y_se_suelta_tras_el_commit_del_ciclo(self, mundo, descargas, monkeypatch):
+    async def test_el_cerrojo_se_toma_antes_de_buscar_por_contenido_y_se_suelta_al_guardar_cada_archivo(
+            self, mundo, descargas, monkeypatch):
+        """BL-REC1 (R14): antes duraba todo el ciclo; ahora, hasta que se guarda la ficha de ese archivo."""
         import zascarr.services.importer as imp
-        _en_biblioteca, _en_descargas, _sha = self._preparar(mundo, descargas)
+        _cbz(descargas / "Una.cbz", "J")
+        _cbz(descargas / "Otra.cbz", "K")
         pasos: list[str] = []
         original_cerrojo, original_busqueda = imp.tomar_cerrojo_de_contenido, imp._coincidencias_de_hash
+        original_guardar = imp.Importer._guardar_y_colocar
 
         async def cerrojo(db):
             pasos.append("cerrojo")
@@ -714,21 +718,29 @@ class TestCarreraConElImportadorDeDescargas:
         async def busqueda(db, sha):
             pasos.append("busqueda")
             return await original_busqueda(db, sha)
+
+        async def esta_libre() -> bool:
+            async with mundo.fabrica() as otro:
+                try:
+                    await original_cerrojo(otro)
+                except imp.CerrojoDeContenidoOcupado:
+                    return False
+                finally:
+                    await otro.rollback()
+            return True
+
+        async def guardar(self, *args):
+            antes = await esta_libre()
+            colocado = await original_guardar(self, *args)
+            pasos.append(f"libre antes de guardar: {antes}; después: {await esta_libre()}")
+            return colocado
         monkeypatch.setattr(imp, "tomar_cerrojo_de_contenido", cerrojo)
         monkeypatch.setattr(imp, "_coincidencias_de_hash", busqueda)
-        from zascarr.services.importer import Importer
+        monkeypatch.setattr(imp.Importer, "_guardar_y_colocar", guardar)
+        monkeypatch.setattr(imp, "ESPERA_MAXIMA_CERROJO_CONTENIDO_S", 0.3)
         async with mundo.fabrica() as s:
-            await Importer(s).scan_and_import()
-            assert pasos[:2] == ["cerrojo", "busqueda"]                       # primero el cerrojo, después la búsqueda por contenido
-            monkeypatch.setattr(imp, "ESPERA_MAXIMA_CERROJO_CONTENIDO_S", 0.3)
-            async with mundo.fabrica() as otro:
-                with pytest.raises(imp.CerrojoDeContenidoOcupado):            # ANTES del commit sigue tomado
-                    await original_cerrojo(otro)
-                await otro.rollback()
-            await s.commit()
-        async with mundo.fabrica() as otro:
-            await original_cerrojo(otro)                                      # TRAS el commit, libre
-            await otro.rollback()
+            await imp.Importer(s).scan_and_import()
+        assert pasos == ["cerrojo", "busqueda", "libre antes de guardar: False; después: True"] * 2
 
     async def test_si_el_ciclo_del_importador_falla_a_medias_el_cerrojo_se_suelta_al_cerrar_la_sesion(self, mundo, descargas, monkeypatch):
         import zascarr.services.importer as imp

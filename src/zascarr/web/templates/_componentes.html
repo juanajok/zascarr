@@ -107,19 +107,63 @@
 <div id="{{ id }}" class="region-viva" tabindex="-1" aria-live="polite" aria-atomic="true"{% if autofoco %} autofocus{% endif %}>{% if caller is defined %}{{ caller() }}{% endif %}</div>
 {%- endmacro %}
 
-{#- menu(ruta): navegación principal (V3). Los enlaces están SIEMPRE en el marcado (no los trae ningún
+{#- frase_agrupacion(clave): BL-UX12. La frase fija que distingue colecciones, listas, sagas y búsquedas guardadas
+    (web/menu.py::FRASES_AGRUPACIONES, el único sitio donde vive el texto). -#}
+{% macro frase_agrupacion(clave) -%}{{ FRASES_AGRUPACIONES[clave] }}{%- endmacro %}
+
+{#- otras_pantallas(): BL-UX17. Enlaces (no botones: no hacen nada, solo llevan) a las pantallas vecinas de
+    Biblioteca, cada uno con la frase que dice qué hay antes de pulsar. -#}
+{% macro otras_pantallas() -%}
+<section class="otras-pantallas" aria-labelledby="otras-pantallas-titulo">
+  <h2 id="otras-pantallas-titulo" class="titulo-frase">Otras pantallas</h2>
+  <ul>
+    {%- for url, etiqueta, ayuda, frase in (
+        ("/ui/mejoras", "Mejoras", "ayuda-mejoras", FRASES_OTRAS_PANTALLAS["mejoras"]),
+        ("/ui/arcos", "Sagas en orden", "ayuda-sagas", FRASES_AGRUPACIONES["sagas"]),
+        ("/ui/biblioteca/comicinfo", "Leer la información de mis archivos", "ayuda-comicinfo",
+         FRASES_OTRAS_PANTALLAS["comicinfo"])) %}
+    <li><a href="{{ url }}" aria-describedby="{{ ayuda }}">{{ etiqueta }}{{ icono("chevron_right") }}</a>
+      <p id="{{ ayuda }}" class="muted">{{ frase }}</p></li>
+    {%- endfor %}
+  </ul>
+</section>
+{%- endmacro %}
+
+{#- buscador_biblioteca(id, clase): BL-UX11 (D5). Formulario GET hacia la Biblioteca, sin JS: busca entre lo que ya
+    tienes (las fuentes siguen en Descubrir). No se pinta en la propia Biblioteca, que ya tiene el suyo. -#}
+{% macro buscador_biblioteca(id, clase="") -%}
+<form method="get" action="/ui/biblioteca" role="search" class="nav-buscar{% if clase %} {{ clase }}{% endif %}">
+  <label class="sr" for="{{ id }}">Buscar en tu biblioteca</label>
+  <input type="search" id="{{ id }}" name="q" maxlength="200" required placeholder="Buscar…" autocomplete="off">
+  <button type="submit" class="btn sm">Buscar</button>
+</form>
+{%- endmacro %}
+
+{#- cerrar_sesion(): el formulario de salida (POST, sin JS). Se pinta al pie de la barra lateral y en «Más». -#}
+{% macro cerrar_sesion() -%}
+<form method="post" action="/logout" class="nav-logout">
+  <button type="submit" class="btn-logout">Cerrar sesión</button>
+</form>
+{%- endmacro %}
+
+{#- menu(ruta, con_sesion): navegación principal (V3). Los enlaces están SIEMPRE en el marcado (no los trae ningún
     fragmento): los contadores son marcadores `hidden` que rellena después `GET /ui/_nav/estado` por
     intercambio fuera de banda, con `hx-swap="none"`, de modo que nada puede reemplazar un enlace.
     Un solo origen de datos (web/menu.py) para tres presentaciones: barra lateral (escritorio), barra
     inferior con las entradas principales (móvil) y el panel «Más» con el resto (móvil). Las entradas
     secundarias salen dos veces en el DOM (barra y panel) y CSS muestra solo una por tamaño de
-    pantalla: la que está oculta no existe para el lector de pantalla. -#}
-{% macro menu(ruta) -%}
+    pantalla: la que está oculta no existe para el lector de pantalla. `con_sesion` (BL-UX25): con la
+    contraseña activa, «Más» termina con «Cerrar sesión», que en escritorio está al pie de la barra. -#}
+{% macro menu(ruta, con_sesion=false) -%}
 {%- set activa = entrada_activa(ruta) -%}
-{%- macro enlace(e, extra="", con_contador=true) -%}
-<a href="{{ e.url }}" class="nav-enlace{{ extra }}"{% if e.clave == activa %} aria-current="page"{% endif %}><span class="ico" aria-hidden="true">{{ icono(e.icono) }}</span><span class="nav-texto">{% if e.corta %}<span class="nav-largo">{{ e.etiqueta }}</span><span class="nav-corto" aria-hidden="true">{{ e.corta }}</span>{% else %}{{ e.etiqueta }}{% endif %}</span>{% if not con_contador %}{% elif e.contador == "estado" %}<span id="cnt-estado" class="dot" hidden></span>{% elif e.contador %}<span id="cnt-{{ e.contador }}" class="badge{% if e.contador == "pendientes" %} hot{% endif %}" hidden></span>{% endif %}</a>
+{%- set en_biblioteca = (ruta or "").split("?", 1)[0].rstrip("/") == "/ui/biblioteca" -%}
+{%- macro enlace(e, extra="", con_contador=true, sufijo="") -%}
+<a href="{{ e.url }}" class="nav-enlace{{ extra }}"{% if e.clave == activa %} aria-current="page"{% endif %}{% if e.ayuda %} aria-describedby="ayuda-{{ e.clave }}{{ sufijo }}"{% endif %}><span class="ico" aria-hidden="true">{{ icono(e.icono) }}</span><span class="nav-texto">{% if e.corta %}<span class="nav-largo">{{ e.etiqueta }}</span><span class="nav-corto" aria-hidden="true">{{ e.corta }}</span>{% else %}{{ e.etiqueta }}{% endif %}{% if e.ayuda %}<span id="ayuda-{{ e.clave }}{{ sufijo }}" class="nav-ayuda" aria-hidden="true">{{ e.ayuda }}</span>{% endif %}</span>{% if not con_contador %}{% elif e.contador == "estado" %}<span id="cnt-estado" class="dot" hidden></span>{% elif e.contador %}<span id="cnt-{{ e.contador }}" class="badge{% if e.contador == "pendientes" %} hot{% endif %}" hidden></span>{% endif %}</a>
 {%- endmacro -%}
 <nav class="nav" aria-label="Navegación principal">
+  {%- if not en_biblioteca %}
+  {{ buscador_biblioteca("q-nav", "nav-buscar-barra") }}
+  {%- endif %}
   {%- for g in GRUPOS %}
   <div class="nav-grupo" role="group" aria-label="{{ g }}">
     <span class="grp" aria-hidden="true">{{ g }}</span>
@@ -131,10 +175,16 @@
   <details class="nav-mas{% if activa and not (ENTRADAS | selectattr("clave", "equalto", activa) | first).movil_principal %} nav-mas-activa{% endif %}">
     <summary class="nav-enlace"><span class="ico" aria-hidden="true">{{ icono("mas") }}</span><span class="nav-texto">Más</span>{% if mas_con_aviso %}<span id="cnt-mas" class="dot" hidden></span>{% endif %}</summary>
     <div class="nav-mas-panel">
+      {%- if not en_biblioteca %}
+      {{ buscador_biblioteca("q-nav-mas") }}
+      {%- endif %}
       {#- Sin contador: la entrada ya sale con él en la barra/lateral y un `id` repetido no es válido. -#}
       {%- for e in ENTRADAS if not e.movil_principal %}
-      {{ enlace(e, "", false) }}
+      {{ enlace(e, "", false, "-mas") }}
       {%- endfor %}
+      {%- if con_sesion %}
+      <div class="nav-mas-salir">{{ cerrar_sesion() }}</div>
+      {%- endif %}
     </div>
   </details>
   <span class="nav-sondeo" hidden hx-get="/ui/_nav/estado" hx-trigger="load, every 30s" hx-swap="none"></span>

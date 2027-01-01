@@ -138,3 +138,35 @@ def test_una_serie_ya_local_enlaza_sin_ofrecer_candidata():
         _cerrar()
     assert f"/ui/series/{local.id}" in r.text
     assert "ya está en tu biblioteca" in r.text
+
+
+def _pantalla(resolucion) -> str:
+    p1, p2 = _resolver(resolucion)
+    c = _cliente()
+    try:
+        with p1, p2:
+            return c.get("/ui/descubrir/identificador", params={"identificador": "x"}).text
+    finally:
+        _cerrar()
+
+
+def test_encontrada_se_dice_una_vez_y_con_el_nombre_de_la_fuente():
+    """BL-UX30: el motivo del servicio repetía el aviso con el nombre interno «comic_vine»."""
+    html = _pantalla(ResolucionIdentificador(
+        camino="identificador", identificador=Identificador(MetadataSource.COMIC_VINE, "12345"),
+        resultado=_resultado(),
+        estado=EstadoFuente(fuente="comic_vine", capacidad=CAPACIDAD_DETALLE, estado=FUENTE_OK),
+        motivo="Encontrada por identificador en comic_vine."))
+    assert html.count("Encontrada por identificador en") == 1
+    assert "Encontrada por identificador en Comic Vine, sin buscar por título." in html
+
+
+def test_sin_ficha_no_se_pinta_un_recuento_sin_fuente():
+    """BL-UX30: salía «Sin coincidencias en .»; la causa ya va en el aviso."""
+    html = _pantalla(ResolucionIdentificador(
+        camino="sin_resultado", identificador=Identificador(MetadataSource.GCD, "999"),
+        estado=EstadoFuente(fuente="gcd", capacidad=CAPACIDAD_DETALLE,
+                            estado=FUENTE_SIN_RESULTADOS, motivo="Otra forma de decirlo."),
+        motivo="Ese identificador no existe en la fuente."))
+    assert "Sin coincidencias en" not in html
+    assert html.count("Ese identificador no existe en la fuente.") == 1

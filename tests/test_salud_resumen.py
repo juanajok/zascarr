@@ -198,7 +198,8 @@ def test_sin_registros_estado_dice_atencion_pero_el_menu_no_enciende(monkeypatch
     _con_registros(monkeypatch, tmp_path, copia=None, restauracion=None)
     cuerpo = _health(monkeypatch, amule_ok=True, amule_on=False)
     assert cuerpo["status"] == "degraded"          # Estado no cambia
-    assert cuerpo["checks"]["backup"] == "error" and cuerpo["checks"]["restore"] == "error"
+    # U24: sin registro no se presenta como fallo, pero el estado sigue pidiendo atención.
+    assert cuerpo["checks"]["backup"] == "no_record" and cuerpo["checks"]["restore"] == "no_record"
     assert requiere_atencion() is False            # pero el menú no avisa de lo que no se configuró
 
 

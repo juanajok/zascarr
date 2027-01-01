@@ -1,6 +1,7 @@
 """B7: la pantalla Estado pinta el último intento solo con la bandera encendida."""
 from __future__ import annotations
 
+import time
 from unittest.mock import AsyncMock
 
 import pytest
@@ -44,7 +45,8 @@ def _intento(estado=EstadoActualizacion.HECHA, **cambios):
 
 
 def test_textos_cerrados_sin_id_ni_rutas() -> None:
-    hecha = web_estado._texto_actualizacion(_intento())[0]
+    # Recién terminada: a las 24 horas cambia de texto (BL-UX32, `test_estado_ux32.py`).
+    hecha = web_estado._texto_actualizacion(_intento(), 1_700_000_120)[0]
     # PR-6 (especificacion-ops4-progreso.md): sin SHA en el texto; van en «Detalle técnico».
     assert "ZascArr se ha actualizado a la versión más reciente el " in hecha
     assert "aaaaaaa" not in hecha and "bbbbbbb" not in hecha
@@ -123,9 +125,10 @@ def test_con_bandera_apagada_no_aparece_bloque(cliente, tmp_path, monkeypatch) -
 
 def test_con_hecha_pinta_fechas_y_no_id(cliente, tmp_path, monkeypatch) -> None:
     ruta = tmp_path / "estado.json"
-    inicial = estado_inicial("c" * 32, 1_700_000_000)
+    hace_un_rato = int(time.time()) - 600
+    inicial = estado_inicial("c" * 32, hace_un_rato - 60)
     hecha = calcular_transicion(
-        inicial, "hecha", ahora=1_700_000_060, fase="fin", codigo="success:exited:0",
+        inicial, "hecha", ahora=hace_un_rato, fase="fin", codigo="success:exited:0",
         head0="a" * 40, sha_actual="b" * 40,
     )
     assert hecha is not None

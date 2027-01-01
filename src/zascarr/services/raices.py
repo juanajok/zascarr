@@ -22,6 +22,7 @@ from sqlalchemy.orm import selectinload
 
 from zascarr.config import get_settings
 from zascarr.models import ComicTradition, File, LibraryRoot, LibraryRootTradition
+from zascarr.utils.fs import comprobar_escritura
 
 
 class RaizInvalidaError(ValueError):
@@ -143,10 +144,8 @@ def _mismo_inodo(a: Path, b: Path) -> bool:
 
 def _comprobar_escritura(ruta: Path) -> None:
     """Prueba real de lectura/escritura con un temporal creado y borrado."""
-    import tempfile
     try:
-        with tempfile.NamedTemporaryFile(prefix=".zascarr-prueba-", dir=ruta, delete=True):
-            pass
+        comprobar_escritura(ruta)
     except OSError as exc:
         raise RaizInvalidaError(
             f"La raíz no es legible/escribible para el usuario del servicio: {ruta}") from exc
@@ -339,6 +338,17 @@ class RaizResuelta:
     host_path: str | None = None
 
 
+@dataclass(frozen=True)
+class RaizDeLaFoto:
+    """Una raíz como estaba al hacer la foto. Sin sesión: sirve aunque se deshaga la operación."""
+    id: UUID
+    name: str
+    path: str
+    host_path: str | None
+    enabled: bool
+    is_default: bool
+
+
 class FotoDeRaices:
     """Foto inmutable del mapeo de raíces al empezar un ciclo/operación.
 
@@ -371,19 +381,17 @@ class FotoDeRaices:
             .outerjoin(LibraryRootTradition, LibraryRootTradition.root_id == LibraryRoot.id)
             .order_by(LibraryRoot.created_at, LibraryRoot.id, LibraryRootTradition.tradition)
         )).all()
-        raices: list[LibraryRoot] = []
-        por_tradicion: dict[str, LibraryRoot] = {}
-        vistos: set[str] = set()
-        for raiz, asignacion in filas:
-            clave = str(raiz.id)
-            if clave not in vistos:
-                vistos.add(clave)
-                raices.append(raiz)
+        raices: dict[UUID, RaizDeLaFoto] = {}
+        por_tradicion: dict[str, RaizDeLaFoto] = {}
+        for fila, asignacion in filas:
+            raiz = raices.setdefault(fila.id, RaizDeLaFoto(
+                id=fila.id, name=fila.name, path=fila.path, host_path=fila.host_path,
+                enabled=fila.enabled, is_default=fila.is_default))
             if asignacion is not None:
                 por_tradicion[ComicTradition(asignacion.tradition).value] = raiz
         from zascarr.utils.saneado_logs import refrescar_raices
-        refrescar_raices([r.path for r in raices])
-        return cls(raices, por_tradicion=por_tradicion)
+        refrescar_raices([r.path for r in raices.values()])
+        return cls(list(raices.values()), por_tradicion=por_tradicion)
 
     @classmethod
     def compatibilidad(cls, path: Path | None = None) -> FotoDeRaices:

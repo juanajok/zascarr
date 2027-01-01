@@ -7,7 +7,7 @@ añade lo que se calcula EN LOCAL: si ya existe la serie (mismo id externo), qu�
 si la carpeta corrobora o contradice el resultado (las MISMAS señales de la rebanada 1).
 
 Lo que NO hace: no escribe nada, no crea series, no vincula, no elige ni recomienda. Ningún campo ni orden
-indica «la mejor»; el orden es el fijo de las fuentes y luego el título. La red solo se usa dentro de
+indica «la mejor»; el orden es por parecido a la consulta (BL-UX3, que cambia #276) y, en los empates, el fijo de las fuentes y luego el título. La red solo se usa dentro de
 `descubrir()`, que solo se invoca a petición (botón), nunca al abrir el grupo.
 """
 from __future__ import annotations
@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from zascarr.core.carpetas import analizar_carpeta
 from zascarr.core.matcher import normalize_title
 from zascarr.core.volumen import volumen_explicito
-from zascarr.models import ComicTradition, Series
+from zascarr.models import ComicTradition, MetadataSource, Series
 from zascarr.services.comic_vine import es_portada_de_relleno
 from zascarr.services.discovery import (
     CAMPO_ID_EXTERNO,
@@ -100,6 +100,8 @@ class Candidata(BaseModel):
     # Son para la pantalla: `exclude=True` los deja fuera de la respuesta de la API, cuyo esquema no cambia.
     editorial: str | None = Field(default=None, exclude=True)
     volumen: int | None = Field(default=None, exclude=True)
+    # BL-UX3 R4: por qué sale en este lugar («titulo_anio», «titulo», «parecido» o `None`). Solo para la pantalla.
+    parecido: str | None = Field(default=None, exclude=True)
 
 
 class GrupoResumen(BaseModel):
@@ -279,6 +281,18 @@ def _puntuacion_candidato(resultado: Any, consulta: str, *,
     return puntos
 
 
+def _por_que_sale_arriba(consulta: str, titulo: str, anio: int | None, anio_esperado: int | None) -> str | None:
+    """BL-UX3 R4: la razón visible de la posición, sin puntuaciones ni «mejor»."""
+    c, t = _normalizar_ranking(consulta), _normalizar_ranking(titulo)
+    if not c or not t:
+        return None
+    if c == t:
+        return "titulo_anio" if anio_esperado is not None and anio == anio_esperado else "titulo"
+    if c in t or (set(c.split()) - _STOPWORDS_RANKING) & (set(t.split()) - _STOPWORDS_RANKING):
+        return "parecido"
+    return None
+
+
 def ordenar_candidatos(resultados: Sequence[Any], consulta: str, *,
                        anio_esperado: int | None = None,
                        editorial_esperada: str | None = None) -> list[Any]:
@@ -343,7 +357,9 @@ class DescubrimientoDeGrupo:
         # Primero se PREPARA cada resultado (lo que se firmará, se mostrará y se usará en las consultas), y solo después
         # se consulta la base: un resultado que no se puede dar de alta (título o identificador que no caben en lo que se
         # guarda, o con caracteres no firmables) no llega a ninguna consulta, ni a la BD ni al token. Se avisa, no se calla.
-        preparados, omitidas = self._preparar(self._ordenar(busqueda))
+        # BL-UX3 R4 (D4 = B): del orden fijo (#276) se pasa al orden por parecido (#526); los empates conservan el fijo.
+        ordenados = ordenar_candidatos(self._ordenar(busqueda), usada, anio_esperado=carpeta.anio if carpeta is not None else None)
+        preparados, omitidas = self._preparar(ordenados)
         locales = await self._buscar_locales(preparados)
         avisos = list(busqueda.avisos)
         if omitidas:
@@ -353,7 +369,7 @@ class DescubrimientoDeGrupo:
             consulta=usada, consulta_propuesta=propuesta,
             grupo=GrupoResumen(clave=clave, carpeta_contextual=div.contextual, n_archivos=len(archivos)),
             fuentes=busqueda.fuentes, avisos=avisos, detalles=busqueda.detalles,
-            candidatas=[self._candidata(clave, p, locales, carpeta, archivos, bool(div.contextual))
+            candidatas=[self._candidata(clave, p, locales, carpeta, archivos, bool(div.contextual), usada)
                         for p in preparados],
         )
 
@@ -394,7 +410,9 @@ class DescubrimientoDeGrupo:
                 r.source.value, r.external_id, r.title, r.start_year,
                 None if r.tradition_guess is None else r.tradition_guess.value, r.description,
                 r.cover_url if portada_ok else None,
-                None if r.procedencia is None else r.procedencia.value)
+                None if r.procedencia is None else r.procedencia.value,
+                # BL-QUIERO1: solo Comic Vine cuenta números; los demás no acreditan la unidad.
+                r.numeros_declarados if r.source == MetadataSource.COMIC_VINE else None)
             if firmable is None:
                 continue
             sitio = r.site_url if r.site_url is None or texto_firmable(r.site_url) else None
@@ -436,7 +454,7 @@ class DescubrimientoDeGrupo:
         return _Locales(por_id, por_titulo)
 
     def _candidata(self, clave: str, p: _Preparado, locales: _Locales, carpeta, archivos,
-                   tiene_contexto: bool) -> Candidata:
+                   tiene_contexto: bool, consulta: str = "") -> Candidata:
         r, firmable = p.resultado, p.firmable
         campo = CAMPO_ID_EXTERNO.get(r.source)
         ya = locales.por_id.get((campo, firmable.id_externo)) if campo else None
@@ -447,6 +465,7 @@ class DescubrimientoDeGrupo:
             if (ya is None or s.id != ya.id) and _anios_compatibles(firmable.anio, s.start_year)
         ]
         senales = senales_contra_serie(archivos, carpeta, firmable.titulo, firmable.anio, tiene_contexto=tiene_contexto)
+        parecido = _por_que_sale_arriba(consulta, firmable.titulo, firmable.anio, carpeta.anio if carpeta is not None else None)
 
         cover = firmable.cover_url
         token = crear_token_candidata(clave, firmable, self._secret, ahora=self._ahora)
@@ -462,6 +481,6 @@ class DescubrimientoDeGrupo:
             coincidencia_con_la_carpeta=Coincidencia(
                 en_conflicto=any(s.severidad == "conflicto" for s in senales), senales=senales),
             editorial=(r.editorial or "").strip()[:MAX_EDITORIAL_VISTA] or None,
-            volumen=volumen_explicito(None, firmable.titulo),
+            volumen=volumen_explicito(None, firmable.titulo), parecido=parecido,
         )
 

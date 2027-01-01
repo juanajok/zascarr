@@ -341,7 +341,7 @@ class TestProgreso:
         assert 'class="htmx-indicator indicador-diferido"' in m.group(1)
 
     def test_el_campo_lo_enlaza_con_hx_indicator(self, web):
-        campo = re.search(r'<input type="search"[^>]*>', self._pagina(), re.S).group(0)
+        campo = re.search(r'<input type="search"[^>]*aria-label="Título de la serie"[^>]*>', self._pagina(), re.S).group(0)
         assert 'hx-indicator="#buscando-descubrir"' in campo
 
     @pytest.mark.parametrize("kw,texto", [
