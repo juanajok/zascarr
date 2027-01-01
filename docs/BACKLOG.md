@@ -1284,8 +1284,8 @@ dependencias al runtime. Las tarjetas U30–U42 se implementaron en la correcci�
 2026-12-28; se fusionaron en la PR #1663 (squash `bd922268`) y se desplegaron en la Pi el
 2026-12-29 (`bd92226`), con backup previo `update_20261229_171546.sql.gz`. La validación real
 está en el [informe](design/auditoria-ux-masiva-2026-12-28.md#8-despliegue-y-validación-real-2026-12-29).
-**U43** nace de esa validación y queda en la rama `feat/u43-genero-en-espanol`, pendiente de
-revisión y despliegue.
+**U43** nace de esa validación. Fusionada ([PR 1672](https://github.com/juanajok/zascarr/pull/1672)) y desplegada en la Pi el
+2027-01-01, pendiente de la comprobación del PO.
 
 | ID | Historia | Aceptación | P | Est |
 |---|---|---|---|---|
@@ -1359,7 +1359,9 @@ del PO**.
 ([PR 1691](https://github.com/juanajok/zascarr/pull/1691)) y desplegadas en la Pi el 2027-01-01: **pendientes de la comprobación del PO**.
 U60 sale de comprobar U49 allí ([especificación](design/especificacion-U60-articulo-en-la-busqueda.md)) y está fusionada (PR #1693) y desplegada en la Pi el 2027-01-01,
 pendiente de la comprobación del PO.
-U61 sale de comprobar U43 allí ([especificación](design/especificacion-U61-codigo-como-genero.md)): implementada, pendiente de fusionar.
+U61 sale de comprobar U43 allí ([especificación](design/especificacion-U61-codigo-como-genero.md)): fusionada (PR #1698) y desplegada en la Pi el 2027-01-01,
+pendiente de la comprobación del PO.
+U62 sale de medir el filtro de género allí ([especificación](design/especificacion-U62-genero-en-etiquetas.md)): implementada, pendiente de fusionar.
 
 | ID | Historia | Aceptación | P | Est |
 |---|---|---|---|---|
@@ -1370,6 +1372,7 @@ U61 sale de comprobar U43 allí ([especificación](design/especificacion-U61-cod
 | U59 | Como lector, quiero saber qué significan las marcas de los números, para distinguir lo leído de lo que no | Si hay algún número leído o empezado, una línea explica las marcas: «✓ sin leer · i leyendo · sin marca, leído». Sin ninguno leído ni empezado, la línea no aparece. Las marcas y sus textos para lector de pantalla no cambian (V1, BL-INF10). ([issue](https://github.com/juanajok/zascarr/issues/1690)) | P2 | XS |
 | U60 | Como coleccionista, quiero encontrar una serie escriba donde escriba su artículo, para no tener que recordar cómo está guardado el título | Un artículo (the, el, la, los, las, le, les, il, lo, die, der, das) en cualquier posición no impide encontrar la serie si hay más palabras. Una búsqueda hecha solo de artículos se comporta como hasta ahora. Las demás palabras y el año siguen siendo obligatorios. La normalización que enlaza archivos con series no cambia. ([issue](https://github.com/juanajok/zascarr/issues/1692)) | P2 | XS |
 | U61 | Como coleccionista, quiero que el género de una serie sea un género de verdad, para que la ficha y el filtro me sirvan | Un código de Comic Vine (`CVDB45955`) en el ComicInfo no se guarda como género ni como etiqueta, y el informe lo dice; lo que lo acompaña se conserva. Al actualizar se quitan los géneros así guardados, y esas series vuelven a aceptar los de las fuentes. ([issue](https://github.com/juanajok/zascarr/issues/1697)) | P2 | XS |
+| U62 | Como coleccionista, quiero que el filtro «Género» encuentre también las series que he etiquetado con ese género, para aprovechar lo que ya tengo clasificado | Entra la serie con una etiqueta visible que es, entera, el género buscado o uno de sus equivalentes de U43. No cuentan mayúsculas ni tildes, ni las etiquetas ocultas. Cada serie sale una vez y se combina con los demás filtros. No cambian los datos ni la ficha. ([issue](https://github.com/juanajok/zascarr/issues/1700)) | P1 | XS |
 
 ### Épica V — "La UI nueva llega a casa" (migración a la maqueta)
 
