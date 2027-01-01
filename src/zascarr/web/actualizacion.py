@@ -58,10 +58,12 @@ _OTRA_TAREA = (
 )
 
 
-def _mensaje_operacion_en_curso(ruta: object) -> str:
+def _mensaje_operacion_en_curso(ruta: object) -> str | None:
     """Texto cerrado para `operacion_en_curso` según el último intento (H-3, OC-2).
 
-    Síncrono: se ejecuta fuera del bucle. Nunca pinta id, rutas ni códigos.
+    `None` si lo que está en marcha es una actualización viva: su sitio es el panel
+    de progreso (PR-8b). Síncrono: se ejecuta fuera del bucle. Nunca pinta id, rutas
+    ni códigos.
     """
     if not isinstance(ruta, str) or not ruta:
         return _OTRA_TAREA
@@ -71,14 +73,10 @@ def _mensaje_operacion_en_curso(ruta: object) -> str:
         return _OTRA_TAREA
     if intento is None:
         return _OTRA_TAREA
-    desde = datetime.fromtimestamp(intento.inicio_epoch).strftime("%d/%m/%Y %H:%M")
     if intento.estado in (EstadoActualizacion.ACEPTADA, EstadoActualizacion.EN_CURSO):
-        return (
-            f"Ya hay una actualización en marcha desde el {desde}; no vuelvas a pulsar. "
-            "Si el equipo se apagó mientras tanto, no terminará sola: "
-            "revisa el equipo donde corre ZascArr."
-        )
+        return None
     if intento.estado is EstadoActualizacion.INCIERTA and intento.sin_noticias:
+        desde = datetime.fromtimestamp(intento.inicio_epoch).strftime("%d/%m/%Y %H:%M")
         return (
             f"Hay una actualización anterior sin cerrar desde el {desde}. "
             "No vuelvas a intentarlo: revisa el equipo donde corre ZascArr antes de actuar."
@@ -125,13 +123,17 @@ async def actualizar(
         settings, clave=clave, contrasena=contrasena, entiendo=True,
         habilitada=True,
     )
+    al_progreso = resultado.resultado is ResultadoSolicitudV4.ACEPTADA
     if resultado.resultado is ResultadoSolicitudV4.OPERACION_EN_CURSO:
         mensaje = await asyncio.to_thread(
             _mensaje_operacion_en_curso, getattr(settings, "ops4_estado_file", None),
         )
-        return _respuesta(request, mensaje, "warn", 200)
-    if resultado.resultado is ResultadoSolicitudV4.ACEPTADA:
-        # PR-8: de vuelta a Estado, donde el panel enseña el progreso leído del estado durable.
+        if mensaje is not None:
+            return _respuesta(request, mensaje, "warn", 200)
+        al_progreso = True
+    if al_progreso:
+        # PR-8 y PR-8b: de vuelta a Estado, al panel de progreso. Un doble clic envía dos
+        # peticiones y el navegador enseña la respuesta de la segunda.
         return RedirectResponse("/estado#actualizacion", status_code=303)
     mensaje = _MENSAJES.get(
         resultado.resultado, "No se pudo completar la solicitud.",

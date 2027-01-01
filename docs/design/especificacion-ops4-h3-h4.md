@@ -27,6 +27,9 @@ resuelve y el texto contradice CLAUDE.md §6 (causa → acción).
 | OC-3 | Ningún texto de OC-2 lleva `id`, rutas, códigos internos ni salida de comandos, y ninguno dice «espera un momento». La respuesta no lleva la línea de estado (`estado_texto`). |
 | OC-4 | El `OCUPADA` de la preparación conserva su texto: «Hay otra comprobación en curso; espera un momento.» |
 
+> **Enmienda (2027-01-01, #1420):** con una actualización viva, el caso a) ya no pinta su texto: responde 303 al panel
+> de progreso. Ver PR-8b en `especificacion-ops4-progreso.md`. Los casos b) y c) no cambian.
+
 ## 2. H-4: `rollback.sh` no realinea los auxiliares
 
 | ID | Regla |
@@ -38,7 +41,7 @@ resuelve y el texto contradice CLAUDE.md §6 (causa → acción).
 | ID | Prueba |
 |---|---|
 | OC-1 | `test_transporte_ocupada_es_operacion_en_curso`, `test_preparacion_ocupada_sigue_siendo_ocupada` (`tests/test_ops4_solicitud_v4.py`) |
-| OC-2 a) | `test_operacion_en_curso_con_actualizacion_activa` (`tests/test_ops4_ui_actualizacion.py`) |
+| OC-2 a) | `test_doble_pulsacion_lleva_al_progreso` (`tests/test_ops4_ui_actualizacion.py`) |
 | OC-2 b) | `test_operacion_en_curso_sin_noticias` |
 | OC-2 c), OC-3 | `test_operacion_en_curso_sin_actualizacion_activa` (intento terminal y fichero ausente) |
 | OC-4 | `test_ocupada_no_se_convierte_en_incierta_por_leer_estado` (la que ya existe) |
