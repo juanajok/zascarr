@@ -481,6 +481,49 @@ def test_descarga_cierra_el_archivo_si_falla_el_commit(tmp_path, al_comprobar):
     assert [d.archivo.closed for d in preparadas] == [True]
 
 
+@pytest.mark.asyncio
+async def test_descarga_cierra_el_archivo_si_se_cancela_en_el_commit(tmp_path, al_comprobar):
+    """#1733: cancelar no lanza una `Exception`; capturar solo esas dejaría el archivo abierto.
+    FastAPI deja acabar el `commit` y cancela después."""
+    preparadas = al_comprobar()
+    f = _en_disco(tmp_path)
+    en_commit, acabar_commit = asyncio.Event(), asyncio.Event()
+    enviados: list = []
+
+    async def _get_db():
+        yield FakeSession(get_map={(File, f.id): f})
+        en_commit.set()
+        await acabar_commit.wait()
+
+    async def recibir():
+        return await asyncio.Event().wait()
+
+    async def enviar(mensaje):
+        enviados.append(mensaje)
+
+    ruta = f"/ui/archivos/{f.id}/descargar"
+    app.dependency_overrides[get_db] = _get_db
+    peticion = asyncio.create_task(app(
+        {"type": "http", "asgi": {"version": "3.0", "spec_version": "2.3"}, "http_version": "1.1",
+         "method": "GET", "scheme": "http", "path": ruta, "raw_path": ruta.encode(),
+         "root_path": "", "query_string": b"", "headers": [(b"host", b"localhost")],
+         "client": ("127.0.0.1", 1), "server": ("localhost", 80)}, recibir, enviar))
+    try:
+        await asyncio.wait_for(en_commit.wait(), timeout=10)
+        assert [d.archivo.closed for d in preparadas] == [False]
+        peticion.cancel()
+        await asyncio.sleep(0.05)         # que la cancelación llegue antes de acabar el `commit`
+        acabar_commit.set()
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(peticion, timeout=10)
+    finally:
+        acabar_commit.set()
+        peticion.cancel()
+        app.dependency_overrides.pop(get_db, None)
+    assert enviados == []
+    assert [d.archivo.closed for d in preparadas] == [True]
+
+
 def test_lo_que_se_rechaza_no_se_queda_abierto(tmp_path):
     from zascarr.services.descarga_dispositivo import abrir_comprobado
     with pytest.raises(OSError, match="no es un archivo normal"):
