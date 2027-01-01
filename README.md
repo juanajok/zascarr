@@ -390,6 +390,10 @@ reinicio completo de la app, no de tu colección):
 sudo make uninstall-purge
 ```
 
+También borra los registros y las cachés de portadas y del lector. Lo que no es
+de la app en `ZASCARR_DATA_DIR` (las carpetas de las copias y de los servicios
+del equipo) se conserva, y el resumen final dice qué queda.
+
 ## Integraciones (todas opcionales y desactivadas por defecto)
 
 | Tipo | Integración | Activación |
