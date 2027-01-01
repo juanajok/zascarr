@@ -134,9 +134,9 @@ class EspecialesService:
             "match_status": "manual_especial",
         }
         if cubiertos:
-            archivo.metadata_["numeros_cubiertos"] = cubiertos
+            archivo.metadata_[tomos.LISTA] = cubiertos
             await self.db.flush()
-            await tomos.recalcular(self.db, serie.id)
+            await tomos.crear_fichas(self.db, serie.id)
 
         if mover:
             from zascarr.services.importer import build_library_path

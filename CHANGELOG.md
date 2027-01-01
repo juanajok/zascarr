@@ -149,6 +149,8 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 
 ### Añadido
 
+- **Dos tomos con el mismo número (BL-COMP1, 2027-01-01).** Si desaparece el archivo de uno, las sagas y el porcentaje leído usan
+  el otro. Antes daban el número por perdido.
 - **Corregir un tomo no deja números vacíos (BL-COMP1, 2027-01-01).** Al acortar los números que recopila un tomo, se retiran
   las fichas que creó y nadie ha usado. Las que tienen lectura, nota, saga o algún dato se quedan.
 - **Relacionadas en tu biblioteca (BL-GRAF1, 2027-01-01).** La ficha de una serie dice qué otras series tuyas comparten saga,
