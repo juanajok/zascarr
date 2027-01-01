@@ -28,7 +28,7 @@ from zascarr.services.cadencia import proximo_intento, texto_de_proximo
 from zascarr.services.candidatos import desserializar_candidato
 from zascarr.services.causa_deseo import causa_de_motivo, cliente_de_descarga, motivo_visible
 from zascarr.services.cola_busqueda import cupo_de_busqueda
-from zascarr.services.estado_deseo import aspecto_de_deseo
+from zascarr.services.estado_deseo import aspecto_de_deseo, dias_sin_terminar
 from zascarr.services.idiomas import (
     OPCIONES_IDIOMA,
     etiqueta_idioma,
@@ -374,12 +374,15 @@ async def progreso(request: Request, db: AsyncSession = Depends(get_db)) -> HTML
         row = _row(item)
         backend = (item.download_backend or "").lower()
         pct: int | None = None
+        dias: int | None = None
         detalle = "Descargando…"
         if backend == "transmission" and item.download_ref:
             torrent = torrents.get(str(item.download_ref).lower())
             if torrent is not None:
                 pct = round(float(torrent.get("percentDone") or 0) * 100)
                 detalle = "Completado, pendiente de importar" if pct >= 100 else "Transmission"
+                if pct < 100:
+                    dias = dias_sin_terminar(item.last_searched_at, datetime.now(UTC))
             else:
                 detalle = "Transmission (no está en la lista del cliente)"
         elif backend == "amule":
@@ -390,6 +393,7 @@ async def progreso(request: Request, db: AsyncSession = Depends(get_db)) -> HTML
             "backend": backend,
             "pct": pct,
             "detalle": detalle,
+            "dias": dias,
         })
     return templates.TemplateResponse(
         request, "_progreso_wishlist.html", {"filas": filas})
