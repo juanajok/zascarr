@@ -1,0 +1,14 @@
+{#- BL-GRAF1: sin relaciones, la respuesta va vacía y no queda bloque. -#}
+{% if relacionadas.series %}
+<section class="relacionadas card ficha-bloque" aria-labelledby="relacionadas-titulo">
+  <h2 id="relacionadas-titulo" class="titulo-frase">Relacionadas en tu biblioteca</h2>
+  <ul class="escaparate-lista" tabindex="0" aria-label="Series relacionadas">
+    {% for x in relacionadas.series %}
+    <li><a class="escaparate-tarjeta" href="/ui/series/{{ x.id }}"><span class="escaparate-titulo">{{ x.titulo }}</span>{% for r in x.razones %}<span class="muted">{{ r }}</span>{% endfor %}</a></li>
+    {% endfor %}
+  </ul>
+  {% if relacionadas.hilos %}
+  <p class="relacionadas-hilos">{% for h in relacionadas.hilos %}<a class="chip chip-filtro" href="{{ h.enlace }}">Todo lo de {{ h.nombre }}</a> {% endfor %}</p>
+  {% endif %}
+</section>
+{% endif %}

@@ -50,9 +50,12 @@ def test_selector_aria_css_y_vacio():
     assert "ui.chip" in esc
 
 
-def test_ficha_mas_de_la_serie_plantilla():
-    ficha = Path("src/zascarr/web/templates/series_detail.html").read_text()
-    assert "mas-serie" in ficha and "relacionadas.series" in ficha and "escaparate-tarjeta" in ficha
+def test_relacionadas_usa_las_tarjetas_del_escaparate():
+    bloque = Path("src/zascarr/web/templates/_relacionadas_serie.html").read_text()
+    assert "escaparate-lista" in bloque and "escaparate-tarjeta" in bloque
+    css = Path("src/zascarr/static/web.css").read_text()
+    regla = css.split(".relacionadas-hilos .chip {", 1)[1].split("}", 1)[0]
+    assert "min-height: 44px" in regla
 
 
 def test_flechas_funcionan_con_lista_anidada_y_tras_swap():

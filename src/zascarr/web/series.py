@@ -864,7 +864,6 @@ async def detalle(series_id: UUID, request: Request, volver: str = Query(default
         "serie_vacia": serie_vacia,
         "missing": huecos.faltantes, "huecos": huecos, "extras": _frase_de_extras(huecos),
         "nota_serie": nota_serie,
-        "relacionadas": await relacionadas(db, series_id),
         "notas_numeros": notas_numeros,
         "nota_aviso": {
             "vacia": "La nota no puede estar vacía.",
@@ -1465,6 +1464,17 @@ async def panel_sagas(series_id: UUID, request: Request,
     sagas = await sagas_de_serie(db, series.id)
     respuesta = templates.TemplateResponse(
         request, "_sagas_serie.html", {"series": series, "sagas": sagas})
+    respuesta.headers["Cache-Control"] = "no-store"
+    return respuesta
+
+
+@router.get("/{series_id}/relacionadas", response_class=HTMLResponse)
+async def panel_relacionadas(series_id: UUID, request: Request,
+                             db: AsyncSession = Depends(get_db)) -> HTMLResponse:
+    """Fragmento perezoso: otras series tuyas relacionadas con esta y por qué (BL-GRAF1)."""
+    series = await _serie_o_404(db, series_id)
+    respuesta = templates.TemplateResponse(
+        request, "_relacionadas_serie.html", {"relacionadas": await relacionadas(db, series.id)})
     respuesta.headers["Cache-Control"] = "no-store"
     return respuesta
 

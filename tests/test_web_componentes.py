@@ -490,6 +490,7 @@ class TestAliasRetirados:
                 # Los chips de filtros activos son la excepción: son texto plano con
                 # el mismo aspecto de píldora, sin el icono de flecha de `ui.chip`.
                 if f.name in ("_rejilla_biblioteca.html", "series_detail.html",
+                              "_relacionadas_serie.html",
                               "_escaparate.html", "_sugerencias_escaparate.html"):
                     encontrados -= {"chip"}
                 usadas |= encontrados
