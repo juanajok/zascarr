@@ -110,7 +110,7 @@ async def test_el_filtro_cuenta_los_cubiertos_por_un_tomo(db):  # noqa: F811
     db.add(File(id=archivo, issue_id=tomo, file_path=f"/tmp/{archivo}.cbz", file_name="t.cbz",
                 file_format=FileFormat.CBZ, metadata_={"numeros_cubiertos": ["2"]}))
     db.add(Issue(id=uuid4(), series_id=serie.id, issue_number="2",
-                 format=IssueFormat.SINGLE_ISSUE, metadata_={"cubierto_por_tomo": str(archivo)}))
+                 format=IssueFormat.SINGLE_ISSUE))
     await db.flush()
     assert (await estado_de_coleccion(db, serie)).tipo == COMPLETA
     assert await _filtros(db, serie) == {COMPLETA}
