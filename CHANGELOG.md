@@ -28,6 +28,9 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 - **Lo que ZascArr encuentra llega a Transmission (BL-ENVIO1, 2027-01-01).** Los archivos de Prowlarr los abre ZascArr y a
   Transmission le llega el contenido: antes recibía una dirección que solo valía dentro del contenedor y la descarga se
   perdía. Si un enlace guardado ya no funciona se prueba el siguiente, y si no sirve ninguno se vuelve a buscar.
+- **El foro se lee entero y dice si falla (BL-FORO3, 2027-01-01).** Se reconocen los enlaces con espacios y los magnets
+  completos, se abren primero los temas con el número pedido y, si el foro pide esperar a mitad, se usa lo ya leído. Si el
+  foro falla o no acepta tu usuario, Deseados lo dice.
 - **Las claves de mantenimiento pueden tener su propio grupo (#1420, 2027-01-01).** Nuevo `scripts/separar_grupo_ops.sh`: las claves
   de «Hacer una copia ahora» y «Actualizar ZascArr» dejan de ser legibles por el grupo `media`. Hay que ejecutarlo una vez; actualizar
   no lo hace solo.

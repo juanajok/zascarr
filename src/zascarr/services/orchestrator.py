@@ -177,6 +177,8 @@ MOTIVO_FUENTE_INACCESIBLE = (
 MOTIVO_SIN_RESULTADOS = "No se encontró nada en las fuentes activas"
 #: SCR4: el foro pidió esperar (Search Flood Control) — no es «sin resultados».
 MOTIVO_FORO_ESPERA = "El foro pidió esperar unos segundos; se reintentará"
+#: BL-FORO3: el foro falló; no es «no se encontró nada».
+MOTIVO_FORO_FALLO = "El foro no respondió o no aceptó tu usuario — se reintentará"
 #: El foro esperaba Y además Prowlarr trajo cosas que se descartaron: decir solo
 #: «el foro pidió esperar» ocultaba el motivo real (bug de UX 2026-11-16).
 MOTIVO_ESPERA_CON_DESCARTES = (
@@ -392,6 +394,9 @@ class Orchestrator:
         self._objetivos: dict[object, ObjetivoDeDeseo] = {}
         #: El foro falló (no «pidió esperar»): el ciclo lo omite; quien enseña resultados lo dice.
         self.foro_fallo = False
+        #: BL-FORO3: la última respuesta del foro se cortó por una espera o dejó temas sin abrir.
+        self._foro_a_medias = False
+        self._foro_sin_abrir = False
         #: BL-ENVIO1: por qué falló el último `_send`, si no fue el cliente de descarga.
         self._motivo_envio: str | None = None
         # BL-FORO1: lo que el foro ha devuelto para cada serie (dura lo que este orquestador, es
@@ -702,6 +707,7 @@ class Orchestrator:
         alias_consultas = objetivo.alias_consulta
         if objetivo.numero is None and query != objetivo.titulo:
             alias_consultas = ()
+        self.foro_fallo = self._foro_a_medias = False  # lo de otro deseo no cuenta en este
         consulta = await self.consultar_fuentes(
             query, alias_serie, ident=str(item.id),
             alias_consultas=alias_consultas,
@@ -757,7 +763,8 @@ class Orchestrator:
                 # Si Prowlarr sí respondió pero todo se descartó, no mentir con un
                 # «el foro pidió esperar» que oculta de dónde venir el problema.
                 item.last_error = (
-                    MOTIVO_ESPERA_CON_DESCARTES if unicos else MOTIVO_FORO_ESPERA)
+                    MOTIVO_ESPERA_CON_DESCARTES if unicos and not self._foro_a_medias
+                    else MOTIVO_FORO_ESPERA)
                 await self._restaurar_marca(item, marca_previa)
                 await self.db.flush()
                 return []
@@ -786,7 +793,8 @@ class Orchestrator:
             else:
                 sin_nombre = any(m is MotivoApartado.SIN_EL_NOMBRE for _, m in apartados)
                 item.last_error = motivo_prowlarr or motivo_blog or (
-                    MOTIVO_OTRO_NOMBRE if sin_nombre else MOTIVO_SIN_RESULTADOS)
+                    MOTIVO_FORO_FALLO if self.foro_fallo
+                    else MOTIVO_OTRO_NOMBRE if sin_nombre else MOTIVO_SIN_RESULTADOS)
             await self.db.flush()
             return []
 
@@ -836,10 +844,10 @@ class Orchestrator:
             results, motivo_prowlarr = resultado_prowlarr
 
         forum_flood = isinstance(resultado_foro, ForumFloodControl)
-        forum_espera = isinstance(resultado_foro, CortesiaEnEspera)
+        forum_espera = isinstance(resultado_foro, CortesiaEnEspera) or self._foro_a_medias
         if forum_flood:
             logger.info("orchestrator.forum_flood_sin_bloquear_prowlarr", id=ident)
-        elif forum_espera:
+        elif isinstance(resultado_foro, CortesiaEnEspera):
             logger.info("orchestrator.forum_cortesia_sin_bloquear_prowlarr", id=ident)
         elif isinstance(resultado_foro, BaseException):
             self.foro_fallo = True
@@ -1291,18 +1299,23 @@ class Orchestrator:
             encontrados = self._foro_por_serie.get(nombre)
             if encontrados is None:
                 # Una espera del foro sale como excepción: no se guarda.
-                encontrados = await self._forum_candidates(nombre)
-                self._foro_por_serie[nombre] = encontrados
+                self._foro_sin_abrir = False
+                encontrados = await self._forum_candidates(nombre, objetivo.numero)
+                # BL-FORO3: lo leído a medias, con fallos o eligiendo temas para este número no
+                # vale para otro deseo de la serie.
+                if not (self._foro_sin_abrir or self._foro_a_medias or self.foro_fallo):
+                    self._foro_por_serie[nombre] = encontrados
             resultados.extend(encontrados)
         return _sin_duplicados_de_foro(resultados)
 
-    async def _forum_candidates(self, query: str) -> list[SearchResult]:
+    async def _forum_candidates(
+            self, query: str, numero: int | None = None) -> list[SearchResult]:
         """Candidatos del foro configurado; admite dobles antiguos que devolvían uno solo.
 
         El scraper recorre TODOS los temas y enlaces de la búsqueda, no solo el
         primero: el foro suele tener varias ediciones/releases en la misma página.
         """
-        resultado = await self._forum_fallback(query, propagar_espera=True)
+        resultado = await self._forum_fallback(query, propagar_espera=True, numero=numero)
         if resultado is None:
             return []
         if isinstance(resultado, SearchResult):
@@ -1310,7 +1323,8 @@ class Orchestrator:
         return list(resultado)
 
     async def _forum_fallback(
-            self, query: str, *, propagar_espera: bool = False) -> list[SearchResult]:
+            self, query: str, *, propagar_espera: bool = False,
+            numero: int | None = None) -> list[SearchResult]:
         s = get_settings()
         # forum_url vacío por defecto a propósito (blindaje legal): es un
         # plugin IPB genérico, la URL la aporta el usuario, el proyecto no
@@ -1328,7 +1342,12 @@ class Orchestrator:
                 return []
             encontrados: list[SearchResult] = []
             vistos: set[str] = set()
-            for fr in await scraper.use_ipb_search(query):
+            temas = await scraper.use_ipb_search(query, numero=numero)
+            # Con valor por defecto: un doble de pruebas puede no declararlos.
+            self._foro_a_medias |= getattr(scraper, "a_medias", False)
+            self._foro_sin_abrir |= getattr(scraper, "sin_abrir", 0) > 0
+            self.foro_fallo |= getattr(scraper, "fallo", False)
+            for fr in temas:
                 for enlace in (*fr.ed2k_links, *fr.magnet_links):
                     clave = _clave_de_enlace_de_foro(enlace)
                     if clave in vistos:

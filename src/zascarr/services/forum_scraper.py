@@ -59,8 +59,16 @@ from zascarr.utils.robots import USER_AGENT
 
 logger = structlog.get_logger()
 
-ED2K_PATTERN   = re.compile(r'ed2k://\|file\|[^"<\s]+', re.IGNORECASE)
-MAGNET_PATTERN = re.compile(r'magnet:\?xt=urn:[^"<\s]+', re.IGNORECASE)
+#: BL-FORO3: el nombre puede llevar espacios y apóstrofos; lo que cierra el enlace es su formato
+#: (`|tamaño|hash|`), no el primer espacio.
+ED2K_PATTERN = re.compile(
+    r'''ed2k://\|file\|[^|"<>\r\n]+\|\d+\|[0-9a-z]+\|(?:[^"'<>\s]*/)?''', re.IGNORECASE)
+#: Entre comillas llega hasta la comilla de cierre; suelto, hasta el primer espacio.
+MAGNET_PATTERN = re.compile(
+    r'''(?<=")magnet:\?xt=urn:[^"<>\r\n]+|(?<=')magnet:\?xt=urn:[^'<>\r\n]+'''
+    r'''|magnet:\?xt=urn:[^"'<>\s]+''', re.IGNORECASE)
+#: Temas que se abren por búsqueda: cada uno es una petición con su espera de cortesía.
+MAX_TEMAS = 10
 #: `showtopic=N` con lo que IPB añada detrás (`&s=<sesión>`, `&st=…`): si se exige que el número
 #: cierre la URL, los temas con sesión en la query no se detectan (visto en la spec, AC de lectura).
 TOPIC_PATTERN = re.compile(
@@ -94,6 +102,23 @@ _ACTIVIDAD_DE_FORO = re.compile(
     r"|\b\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]+\s+\d{4}(?:\s*[-–,]\s*\d{1,2}:\d{2})?"
     r"|\b[A-Za-z]+\s+\d{1,2},?\s+\d{4}(?:,?\s*\d{1,2}:\d{2})?",
     re.IGNORECASE)
+
+
+def enlaces_de_html(html: str) -> tuple[list[str], list[str]]:
+    """Enlaces (ed2k, magnet) de una página, enteros, sin entidades de HTML y sin repetir."""
+    def limpios(patron: re.Pattern[str]) -> list[str]:
+        return list(dict.fromkeys(unescape(e).strip() for e in patron.findall(html)))
+
+    return limpios(ED2K_PATTERN), limpios(MAGNET_PATTERN)
+
+
+def _lleva_el_numero(titulo: str, numero: int) -> bool:
+    """¿El título del tema lleva ese número, suelto («#017») o en un tramo («1-25»)?"""
+    texto = _texto_plano(titulo)
+    if any(int(n) == numero for n in re.findall(r"(?<!\d)\d{1,4}(?!\d)", texto)):
+        return True
+    return any(int(a) <= numero <= int(b) for a, b in re.findall(
+        r"(?<!\d)(\d{1,4})\s*(?:-|–|a|al)\s*#?(\d{1,4})(?!\d)", texto))
 
 
 def _texto_plano(html: str) -> str:
@@ -425,6 +450,8 @@ class ForumScraper:
         #: La prueba manual de Ajustes es la excepción explícita a «fuente apagada».
         self._permitir_apagada = bool(permitir_apagada)
         self._cookies: dict = {}
+        # BL-FORO3: cómo acabó la última búsqueda (ver `use_ipb_search`).
+        self.sin_abrir, self.a_medias, self.fallo = 0, False, False
         self._charset: str | None = None
         #: `(cabecera, meta, usado)` del último GET de entrada; lo usa el script de diagnóstico.
         self.charset_entrada: tuple[str | None, str | None, str] | None = None
@@ -612,8 +639,7 @@ class ForumScraper:
 
     def _enlaces_del_tema(self, topic_html: str, url: str,
                           title: str) -> ForumResult:
-        ed2k = list(dict.fromkeys(ED2K_PATTERN.findall(topic_html)))
-        magnets = list(dict.fromkeys(MAGNET_PATTERN.findall(topic_html)))
+        ed2k, magnets = enlaces_de_html(topic_html)
         return ForumResult(title.strip(), url, ed2k, magnets)
 
     async def listar_temas(self, foro_id: int = 5, limite: int = 50) -> list:
@@ -674,12 +700,19 @@ class ForumScraper:
         self._comprobar_flood(texto)
         return texto
 
-    async def use_ipb_search(self, query: str, *, abrir_temas: bool = True) -> list[ForumResult]:
-        """Busca en el foro. Un flood lanza; un vacío real devuelve `[]`."""
+    async def use_ipb_search(self, query: str, *, abrir_temas: bool = True,
+                             numero: int | None = None) -> list[ForumResult]:
+        """Busca en el foro. Un flood lanza; un vacío real devuelve `[]`.
+
+        BL-FORO3: con `numero` se abren primero los temas que lo llevan en el título. Deja dicho
+        cuántos temas quedaron `sin_abrir`, si se paró `a_medias` por una espera y si hubo `fallo`.
+        """
+        self.sin_abrir, self.a_medias, self.fallo = 0, False, False
         try:
             html = await self._buscar_ipb(query)
         except OrigenNoPermitidoError as exc:
             logger.warning("forum.search_rechazada", motivo=str(exc))
+            self.fallo = True
             return []
         except (CortesiaEnEspera, FuenteApagada):
             # AC-16: una espera o una fuente apagada NO es «sin resultados» ni un fallo.
@@ -687,9 +720,15 @@ class ForumScraper:
         except Exception as exc:
             # m-3 (SecOps): tipo del error, nunca la excepción/URL con `s=` (privacidad §6.6).
             logger.warning("forum.search_failed", error=type(exc).__name__)
+            self.fallo = True
             return []
         results: list[ForumResult] = []
-        for href, title in temas_de_busqueda(html)[:10]:
+        temas = temas_de_busqueda(html)
+        if numero is not None:
+            temas.sort(key=lambda tema: not _lleva_el_numero(tema[1], numero))  # orden estable
+        self.sin_abrir = max(0, len(temas) - MAX_TEMAS)
+        ilegibles = 0
+        for href, title in temas[:MAX_TEMAS]:
             href = unescape(href)  # `&amp;` del HTML, no parte de la ruta
             # El título viene del HTML de una página de resultados: `&lt;`/`&amp;` deben
             # quedar como texto (si no, la UI muestra «&lt; Superman &gt;»).
@@ -708,10 +747,18 @@ class ForumScraper:
                 results.append(self._enlaces_del_tema(topic_html, url_tema, title))
             except OrigenNoPermitidoError as exc:
                 logger.warning("forum.tema_rechazado", motivo=str(exc))
-            except (CortesiaEnEspera, FuenteApagada):
-                raise
+            except (CortesiaEnEspera, FuenteApagada) as exc:
+                if not any(r.ed2k_links or r.magnet_links for r in results):
+                    raise
+                # Lo ya leído vale: se usa y se deja de pedir.
+                logger.info("forum.busqueda_a_medias", leidos=len(results),
+                            motivo=getattr(exc, "motivo", "apagada"))
+                self.a_medias = True
+                break
             except Exception as exc:
+                ilegibles += 1
                 # Solo el host y el tipo: la URL del tema puede llevar `s=<sesión>` (m-3).
                 logger.warning("forum.topic_failed", host=_host_para_log(url_tema),
                                error=type(exc).__name__)
+        self.fallo = bool(ilegibles and not results)
         return results
