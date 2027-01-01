@@ -237,7 +237,7 @@ class TestPasosEnLaPlantilla:
 
     def test_biblioteca_pendiente_es_la_accion_principal(self):
         html = pagina(vista(adopcion=EstadoAdopcion.PENDIENTE))
-        assert 'class="btn primary" href="/ui/auditoria">Preparar mi biblioteca' in html
+        assert 'class="btn primary" href="/ui/auditoria#registro">Preparar mi biblioteca' in html
         assert html.count('class="btn primary"') == 1
         assert 'aria-current="step"' in html
         assert "Toca ahora" in html
@@ -276,7 +276,7 @@ class TestPasosEnLaPlantilla:
 
     def test_la_lista_abierta_tiene_un_primario_y_fuera_de_details(self):
         html = pagina(vista(adopcion=EstadoAdopcion.PENDIENTE))
-        assert _primarios_dentro_y_fuera_de_details(html) == ([], ["/ui/auditoria"])
+        assert _primarios_dentro_y_fuera_de_details(html) == ([], ["/ui/auditoria#registro"])
 
     def test_el_boton_de_buscar_es_secundario(self):
         """Un envío ya no es amarillo por serlo (el amarillo es opt-in con `.primary`): el de
@@ -291,7 +291,7 @@ class TestPasosEnLaPlantilla:
         """BL-UX10 R5."""
         html = pagina(vista(adopcion=EstadoAdopcion.PENDIENTE))
         dentro, fuera = _primarios_dentro_y_fuera_de_details(html)
-        assert fuera == ["/ui/auditoria"] and dentro == []
+        assert fuera == ["/ui/auditoria#registro"] and dentro == []
         assert '<details class="pasos-plegados">' in html
         assert "Tu tebeoteca, paso a paso" in html
 
