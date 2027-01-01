@@ -70,7 +70,8 @@ está escribiendo, nunca.
 ### 2.5 Pantallas
 
 - Visor: lo más reciente primero. Filtros nuevos «Gravedad» (`nivel`: todas / avisos y errores / solo errores) y
-  «Código» (`codigo`: `request_id` o `ciclo_id` exacto). La descarga acepta los mismos y va en orden cronológico.
+  «Código» (`codigo`: `request_id` o `ciclo_id` exacto). Cada incidencia
+  muestra sus campos como `clave=valor` y la traza plegada. La descarga acepta los mismos y va en orden cronológico.
 - Página 500: «Código del error: …», que es el `request_id`; también en la cabecera.
 
 ### 2.6 Trabajos periódicos

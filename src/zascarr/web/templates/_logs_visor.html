@@ -2,7 +2,7 @@
 {% block title %}Registros — ZascArr{% endblock %}
 {% block content %}
 <h1>Registros</h1>
-<p class="subtitle">Consulta las incidencias por fecha, hora o tipo de evento y descarga solo lo que necesites.</p>
+<p class="subtitle">Consulta las incidencias por fecha, hora, gravedad o código y descarga solo lo que necesites. Las horas son UTC.</p>
 
 {% if sin_ficheros %}
 <div class="empty-state">
@@ -41,10 +41,13 @@
 <div class="tabla-logs">
   {% for e in filas %}
   <article class="log-linea">
-    <span class="log-fecha">{{ e.timestamp or "" }}</span>
-    <span class="log-nivel">{{ e.level or "" }}</span>
-    <strong>{{ e.event or "(sin evento)" }}</strong>
-    <code>{{ e | tojson }}</code>
+    <p class="log-cabecera">
+      <span class="log-fecha">{{ (e.timestamp or "")[:19] | replace("T", " ") }}</span>
+      <span class="log-nivel log-nivel-{{ e.level if e.level in ("warning", "error", "critical") else "info" }}">{{ {"warning": "Aviso", "error": "Error", "critical": "Error grave", "debug": "Detalle"}.get(e.level, "Información") }}</span>
+      <strong>{{ e.event or "(sin evento)" }}</strong>
+    </p>
+    <code class="log-datos">{% for k, v in e.items() if k not in ("timestamp", "level", "event", "version", "exception") %}{{ k }}={{ v if v is string else v | tojson }} {% endfor %}</code>
+    {% if e.exception %}<details class="log-traza"><summary>Ver la traza</summary><pre>{{ e.exception }}</pre></details>{% endif %}
   </article>
   {% endfor %}
 </div>

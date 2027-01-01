@@ -3697,6 +3697,17 @@ body:has(.lector-escena) .skip { display: none; }
 .quiero:has([name="alcance"][type="radio"]:not([value="todos"]):checked) .quiero-solo-todos,
 .quiero:has([value="tomo"]:checked) .quiero-sustituye { display: none; }
 
+/* Registros (BL-OBS1): filtros en fila y una incidencia por bloque, con la traza plegada. */
+.filtros-logs { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); align-items: end; margin-bottom: var(--space-3); }
+.filtros-logs label { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); min-width: 0; max-width: 100%; }
+.filtros-logs select, .filtros-logs input { max-width: 100%; min-height: 44px; }
+.log-linea { padding: var(--space-2) 0; border-top: var(--border-line) solid var(--ink-soft); overflow-wrap: anywhere; }
+.log-cabecera { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); margin: 0; }
+.log-fecha { font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+.log-nivel-warning, .log-nivel-error, .log-nivel-critical { color: var(--warn-t); font-weight: 700; }
+.log-traza summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.log-traza pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
 @media (prefers-contrast: more), (forced-colors: active) {
   body::before,
   .metric-card::before,

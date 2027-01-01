@@ -101,6 +101,8 @@ def test_filtros_de_gravedad_y_codigo(tmp_path, monkeypatch):
     monkeypatch.setattr(logs_persistidos, "get_settings", lambda: ajustes)
     html = TestClient(app).get("/ui/logs/visor?nivel=error&codigo=abc123").text
     assert "Gravedad" in html and "Código" in html and 'value="abc123"' in html
+    html_traza = TestClient(app).get("/ui/logs/visor?nivel=warning").text
+    assert "Error" in html_traza and "Aviso" in html_traza and "otra=abc123" in html_traza
     assert "nivel=error" in html and "codigo=abc123" in html, "la descarga conserva los filtros"
 
 
