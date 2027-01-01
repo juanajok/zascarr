@@ -23,6 +23,7 @@ DESCARGAS = AJUSTES + "#ajustes-descargas"
 PROWLARR = AJUSTES + "#ajustes-prowlarr"
 TRANSMISSION = AJUSTES + "#ajustes-transmission"
 AMULE = AJUSTES + "#ajustes-amule"
+FORO = AJUSTES + "#ajustes-foro"
 PENDIENTES = "/ui/pendientes"
 
 
@@ -77,6 +78,9 @@ _POR_MOTIVO: dict[str, CausaDeDeseo] = {
         AMULE, "Ir a Ajustes"),
     o.MOTIVO_ENLACE_NO_SIRVE: _fallo(
         "No hace falta hacer nada. Si no quieres esperar, pulsa «Buscar ahora» y elige otra opción."),
+    o.MOTIVO_FORO_FALLO: _fallo(
+        "Comprueba el usuario y la contraseña del foro. Si son correctos, no hace falta hacer nada.",
+        FORO, "Ir a Ajustes"),
     o.MOTIVO_ERROR_INESPERADO: _fallo("Pulsa «Reintentar»; si se repite, mira Estado.", "/estado", "Ver Estado"),
     o.MOTIVO_CANDIDATO_INVALIDO: _fallo("Pulsa «Buscar ahora» y elige uno de la lista nueva."),
     o.MOTIVO_SIN_RESULTADOS: _sin_resultados(
