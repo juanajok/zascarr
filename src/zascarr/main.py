@@ -571,6 +571,7 @@ def create_app() -> FastAPI:
     from zascarr.api.revision import router as revision_router
     from zascarr.api.series import router as series_router
     from zascarr.api.wishlist import router as wishlist_router
+    from zascarr.mcp.rutas import router as mcp_router
     from zascarr.middleware_cuerpo import LimiteCuerpoMiddleware
     from zascarr.services.auth import AuthMiddleware
     from zascarr.web.actualizacion import router as actualizacion_ui_router
@@ -604,6 +605,7 @@ def create_app() -> FastAPI:
     )
     from zascarr.web.estado import router as estado_router
     from zascarr.web.exportar import router as exportar_router
+    from zascarr.web.itinerarios import router as itinerarios_ui_router
     from zascarr.web.lector import router as lector_router
     from zascarr.web.legal import router as legal_ui_router
     from zascarr.web.library import router as library_router
@@ -615,6 +617,7 @@ def create_app() -> FastAPI:
     from zascarr.web.objetivos import router as objetivos_ui_router
     from zascarr.web.pendientes import router as pendientes_router
     from zascarr.web.recuperar_numeros import router as recuperar_numeros_ui_router
+    from zascarr.web.redescubrir import router as redescubrir_ui_router
     from zascarr.web.retirada_serie import router as retirada_serie_ui_router
     from zascarr.web.routes import router as ui_router
     from zascarr.web.series import router as series_ui_router
@@ -654,6 +657,7 @@ def create_app() -> FastAPI:
     app.include_router(revision_router, prefix="/api")
     app.include_router(series_router, prefix="/api")
     app.include_router(opds_router)
+    app.include_router(mcp_router)
     app.include_router(wishlist_router, prefix="/api")
     app.include_router(auth_router)
     app.include_router(ui_router)
@@ -690,6 +694,8 @@ def create_app() -> FastAPI:
     app.include_router(retirada_serie_ui_router)
     app.include_router(recuperar_numeros_ui_router)
     app.include_router(objetivos_ui_router)
+    app.include_router(redescubrir_ui_router)
+    app.include_router(itinerarios_ui_router)
     app.include_router(series_ui_router)
     app.include_router(datos_ui_router)
     app.include_router(asociar_fuente_ui_router)

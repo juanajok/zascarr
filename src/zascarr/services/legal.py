@@ -95,6 +95,10 @@ _RETORNOS_LEGALES: tuple[tuple[re.Pattern[str], frozenset[str]], ...] = (
     # Mejoras: solo el estado de paginación; `guardado`/`error` son banderas de
     # un solo uso que repintarían un éxito falso al volver.
     (re.compile(r"/ui/mejoras"), frozenset({"pagina"})),
+    # Redescubrir e Itinerarios: sus acciones envían datos al proveedor de IA y piden la
+    # aceptación legal.
+    (re.compile(r"/ui/redescubrir"), frozenset()),
+    (re.compile(r"/ui/itinerarios"), frozenset()),
     # Ficha de serie: enlaces directos de seguimiento y política, más el
     # `volver` anidado de BL-IT03 (su valor lo valida la propia ficha).
     (re.compile(
@@ -258,8 +262,9 @@ def resolver_destino_legal(
 async def require_legal_acknowledgment(
     request: Request, db: AsyncSession = Depends(get_db)
 ) -> None:
-    """Dependencia de FastAPI — aplicar SOLO a rutas que disparen
-    búsqueda/descarga (crear o reintentar un item de wishlist).
+    """Dependencia de FastAPI — aplicar SOLO a rutas que disparen una acción
+    de riesgo: búsqueda o descarga (Deseados, Mejoras) o envío de datos a un
+    proveedor externo de IA (Redescubrir, Itinerarios).
 
     - htmx: 403 con `HX-Redirect` a /ui/legal — mecanismo nativo, cero JS nuevo.
     - formulario normal bajo `/ui/` con `Accept: text/html`: 303 con `Location`

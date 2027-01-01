@@ -448,7 +448,17 @@ async def health_check(db: AsyncSession = Depends(get_db)):
         and (restore_ok or registro_ausente(settings.restore_status_file))
         and disk_ok
     )
-    salud_resumen.registrar("healthy" if menu_ok else ("degraded" if core_ok else "unhealthy"))
+    checks = {
+        "database":     db_status,
+        "transmission": transmission,   # ok | unreachable | disabled
+        "amule":        amule,
+        "vpn":          vpn_status,
+        "backup":       backup_status,
+        "restore":      restore_status,
+        "disk":         disk_status,
+    }
+    salud_resumen.registrar("healthy" if menu_ok else ("degraded" if core_ok else "unhealthy"),
+                            comprobaciones=checks)
 
     # Si la VPN está en warning/stale, no baja el status global pero
     # añade "warnings" al payload para que sea VISIBLE (no silencioso).
@@ -478,15 +488,7 @@ async def health_check(db: AsyncSession = Depends(get_db)):
         "version": settings.app_version,
         "build_sha": (settings.build_sha
                       if re.fullmatch(r"[0-9a-f]{40}", settings.build_sha or "") else None),
-        "checks": {
-            "database":     db_status,
-            "transmission": transmission,   # ok | unreachable | disabled
-            "amule":        amule,
-            "vpn":          vpn_status,
-            "backup":       backup_status,
-            "restore":      restore_status,
-            "disk":         disk_status,
-        },
+        "checks": checks,
         # B8: estado de cada fuente de metadatos (on/off en Ajustes).
         # GCD hoy solo participa en Descubrir (el enricher no lo consulta).
         "fuentes": {

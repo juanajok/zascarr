@@ -28,6 +28,15 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 - **Géneros en español (U43, 2027-01-01).** La ficha de serie y el filtro de Biblioteca reconocen los nombres de las fuentes:
   «Sci-Fi» se lee «Ciencia ficción» y «horror», «Terror», y se encuentran escribiéndolos de cualquiera de las dos formas.
   No cambia ningún dato guardado.
+- **Ajustes de revisión y asociación (2027-01-01).** «Por revisar» ya no sugiere una serie que se borró: usa la actual si es
+  una sola y clara. Al asociar una fuente se guarda también su ficha y se ve si es colección, one-shot o saga. «Completar
+  datos» avisa cuando una fuente trae datos de edición que no se usan.
+- **Consultar desde otra aplicación (BL-IA10 y BL-IA11, 2027-01-01).** Un programa de tu red, por ejemplo uno de IA, puede leer
+  datos de tu biblioteca por MCP con una clave que creas en Ajustes. No puede cambiar nada. Viene apagado y exige contraseña.
+  Cambia el aviso legal: se vuelve a pedir la aceptación.
+- **Redescubrir e Itinerarios (BL-REDESC1 y BL-ITIN1, 2027-01-01).** Con «Investigar con IA» configurado, la Biblioteca puede
+  proponer qué leer entre lo que ya tienes y ordenar un recorrido de lectura, que se guarda como lista. Vienen apagados, cada
+  uno con su permiso, y solo envían datos al pulsar. Cambia el aviso legal: se vuelve a pedir la aceptación.
 - **Remates de la ronda de aceptación (U55–U59, 2027-01-01).** En el móvil, la pastilla de tareas ya no tapa el menú «Más»
   ni el final de la página; Deseados dice que las búsquedas están en pausa si falta el aviso legal; la saga enseña su orden
   antes que el formulario de añadir; el Inicio lleva directo al registro de la biblioteca; y la ficha de serie explica las

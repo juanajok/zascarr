@@ -647,7 +647,7 @@ combinar_seguridad() { # $1 vigente, $2 copia, $3 destino
     jq -c -n --slurpfile c "$1" --slurpfile r "$2" '
         def segura($k):
             ((["auth_mode", "auth_username", "auth_password_hash", "secret_key",
-                "base_url", "fuentes_heredadas"] | index($k)) != null)
+                "base_url", "fuentes_heredadas", "mcp_proxy_en_mi_red"] | index($k)) != null)
             or ($k | endswith("_enabled")) or ($k | startswith("webhook_"));
         def version($v):
             if (($v | type) == "number" and $v >= 0 and $v == ($v | floor)) then $v else 0 end;
