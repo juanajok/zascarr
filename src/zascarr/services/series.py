@@ -21,7 +21,6 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.core.generos import patrones_de_genero
-from zascarr.core.matcher import normalize_title
 from zascarr.models import (
     Character,
     Creator,
