@@ -158,3 +158,10 @@ def test_el_ejemplo_de_proxy_bloquea_mcp():
     guion = (Path(__file__).resolve().parents[1] / "scripts" / "_exposicion.sh").read_text("utf-8")
     bloque = guion[guion.index("Ejemplo con Caddy"):guion.index("reverse_proxy 127.0.0.1:8000")]
     assert "respond /mcp 403" in bloque
+
+
+def test_tras_revocar_el_foco_va_al_mensaje(web):
+    """El botón pulsado desaparece con la tarjeta: sin esto el foco vuelve al principio de la página."""
+    r = _post(web, f"claves/{uuid4()}/revocar")
+    assert re.search(r'<p[^>]*tabindex="-1" autofocus[^>]*>Clave revocada', r.text)
+    assert "autofocus" not in web.cliente.get("/ui/ajustes").text
