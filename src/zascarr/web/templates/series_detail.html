@@ -188,6 +188,9 @@
 
 {% if present or sin_numero %}
 <h2>En tu biblioteca{% if present %} ({{ present|length }}){% endif %}</h2>
+{% if lecturas and lecturas.values()|selectattr("estado", "in", ("completed", "reading"))|list %}
+<p class="caption">Marcas: ✓ sin leer · i leyendo · sin marca, leído.</p>
+{% endif %}
 {% endif %}
 {#- BL-UX18: lo accionable es «Te faltan»; lo que ya tienes se consulta, así que con más de `limite` números va
     entero plegado (con el total en el resumen) y con `limite` o menos se enseña entero. -#}

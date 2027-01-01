@@ -177,6 +177,9 @@ async def index(
     # una fila concreta) — se muestra como banner aparte, no se escribe
     # en Wishlist.last_error de cada item (ver services/orchestrator.py).
     aviso_legal_pendiente = not await is_acknowledged(db)
+    if aviso_legal_pendiente:
+        for row in rows:
+            row["proximo_intento_texto"] = None  # U56: sin aviso legal no se busca nada
     settings = get_settings()
     prowlarr_incompleto = bool(
         getattr(settings, "prowlarr_enabled", False) and not prowlarr_configurado(settings))
@@ -207,7 +210,7 @@ async def index(
                    f"{ultima_busqueda.astimezone().strftime('%H:%M')}"
                    if ultima_busqueda else "sin dato"),
         "proximo": texto_de_proximo(proximo, ahora) or "no hay deseos en espera",
-        "cupo": ("desactivado" if not cupo
+        "cupo": ("desactivadas" if not cupo
                  else f"{cupo} por hora ({usadas} "
                       f"{'usada' if usadas == 1 else 'usadas'} en la última hora)"),
     }
@@ -463,6 +466,8 @@ async def cambiar_idioma(
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     row = await _get_row(db, item_id)
+    if row["proximo_intento_texto"] and not await is_acknowledged(db):
+        row["proximo_intento_texto"] = None      # U56: esta ruta no exige el aviso legal
     return templates.TemplateResponse(request, "_fila_wishlist.html", {"row": row})
 
 

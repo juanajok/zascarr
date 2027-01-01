@@ -466,6 +466,7 @@ async def arco(arco_id: UUID, request: Request, guardado: str = Query(default=""
         # El formulario de «Añadir un número» pinta siempre sus errores/valores: en el GET,
         # vacíos; el POST de error los rellena para no perder lo escrito.
         "errores": {}, "valores": {"serie": "", "numero": "", "orden": ""},
+        "anadir_abierto": guardado == "numero",
         "importada": {"enlazados": enlazados, "omitidos": omitidos,
                       "motivos": motivos[:400]} if importada == "1" else None,
         "pedido": {"anadidos": anadidos, "ya_pedidos": ya_pedidos,

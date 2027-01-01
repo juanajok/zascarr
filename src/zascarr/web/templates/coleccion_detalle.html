@@ -113,7 +113,7 @@
 
 <section class="coleccion-panel">
   <h2>Datos y búsqueda</h2>
-  <form method="post" action="/ui/colecciones/{{ coleccion.id }}/editar" class="formulario">
+  <form method="post" action="/ui/colecciones/{{ coleccion.id }}/editar" class="formulario formulario-listas">
     <label for="name">Nombre</label>
     <input id="name" name="name" maxlength="120" required value="{{ valores.name if valores else coleccion.name }}">
     <label for="description">Descripción (opcional)</label>

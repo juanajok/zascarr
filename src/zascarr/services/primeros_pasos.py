@@ -156,7 +156,7 @@ def _paso_biblioteca(e: EstadoInicio) -> Paso | None:
                     "Hay tebeos en la carpeta de tu biblioteca que ZascArr aún no tiene registrados. "
                     "Antes de empezar verás cuántos son. Tus series y lo que ya hayas asignado se "
                     "conservan, y registrarlos no mueve, renombra ni borra nada.",
-                    EstadoPaso.SIGUIENTE, True, "/ui/auditoria", "Ver y registrar →")
+                    EstadoPaso.SIGUIENTE, True, "/ui/auditoria#registro", "Ver y registrar →")
     if e.adopcion is EstadoAdopcion.HECHA:
         if e.archivos_registrados:
             n = e.archivos_registrados
@@ -180,7 +180,7 @@ def _paso_biblioteca(e: EstadoInicio) -> Paso | None:
         else:
             detalle += " Antes puedes ver qué hay repetido en tu disco; tampoco cambia nada."
         return Paso(ClavePaso.BIBLIOTECA, "Registra tu biblioteca", detalle,
-                    EstadoPaso.SIGUIENTE, True, "/ui/auditoria", "Preparar mi biblioteca →")
+                    EstadoPaso.SIGUIENTE, True, "/ui/auditoria#registro", "Preparar mi biblioteca →")
     # SIN_TEBEOS
     return Paso(ClavePaso.BIBLIOTECA, "Registra tu biblioteca",
                 "No hemos encontrado tebeos (.cbz, .cbr) en la carpeta de tu biblioteca. "
