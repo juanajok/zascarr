@@ -2,8 +2,9 @@
 """#129 B: B2 y procedencia H12, sin red."""
 from __future__ import annotations
 
+import asyncio
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
@@ -229,3 +230,72 @@ def test_b2_token_real_de_otra_serie_no_llega_al_servicio_ni_escribe(monkeypatch
     assert r.status_code == 400 and "otra serie" in r.text
     # Solo la lectura de la serie de la URL; el servicio ni siquiera llega a la transacción.
     assert llamadas and all(stmt.__class__.__name__ == "Select" for stmt in llamadas)
+
+
+class _SesionContada(_FakeSession):
+    def __init__(self, serie):
+        super().__init__(serie)
+        self.commits = self.rollbacks = 0
+
+    async def commit(self):
+        self.commits += 1
+
+    async def rollback(self):
+        self.rollbacks += 1
+
+
+def _confirmar_con_recolector(monkeypatch, recolectar, resultado=None):
+    """Confirma con un recolector falso; devuelve (respuesta, sesión, llamadas)."""
+    from zascarr.services.consolidacion import adaptadores, recolector
+    serie, llamadas = _serie(), []
+    sesion = _SesionContada(serie)
+
+    async def _abrir():
+        return {"adaptadores": {"gcd": object()}, "pila": SimpleNamespace(aclose=AsyncMock())}
+
+    class _Recolector:
+        def __init__(self, *_a):
+            pass
+
+        async def recolectar_serie(self, s):
+            llamadas.append(s)
+            await recolectar()
+
+    monkeypatch.setattr(adaptadores, "abrir_adaptadores", _abrir)
+    monkeypatch.setattr(recolector, "Recolector", _Recolector)
+    monkeypatch.setattr(web, "get_settings", _settings)
+    monkeypatch.setattr(web, "AsociacionDeFuente", _FakeServicio(resultado or _resultado()))
+
+    async def _db():
+        yield sesion
+    app.dependency_overrides[get_db] = _db
+    try:
+        r = TestClient(app).post(f"/ui/series/{serie.id}/asociar/confirmar", data={"token": _token(serie)})
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+    return r, sesion, llamadas
+
+
+def test_confirmar_guarda_la_evidencia_de_la_fuente(monkeypatch):
+    r, sesion, llamadas = _confirmar_con_recolector(monkeypatch, AsyncMock())
+    assert r.status_code == 200 and len(llamadas) == 1
+    assert (sesion.commits, sesion.rollbacks) == (1, 0)
+
+
+def test_si_la_evidencia_falla_la_asociacion_sigue_y_la_sesion_queda_limpia(monkeypatch):
+    """Sin deshacer, el commit final de `get_db` fallaría y la pantalla daría error."""
+    r, sesion, _ = _confirmar_con_recolector(monkeypatch, AsyncMock(side_effect=RuntimeError("bd")))
+    assert r.status_code == 200 and "Ficha asociada" in r.text
+    assert (sesion.commits, sesion.rollbacks) == (0, 1)
+
+
+def test_una_fuente_lenta_no_deja_esperando_la_confirmacion(monkeypatch):
+    monkeypatch.setattr(web, "PLAZO_EVIDENCIA_S", 0.01, raising=False)
+    r, sesion, _ = _confirmar_con_recolector(monkeypatch, lambda: asyncio.sleep(3))
+    assert r.status_code == 200 and sesion.rollbacks == 1
+
+
+def test_sin_asociacion_no_se_consulta_la_fuente(monkeypatch):
+    _, _, llamadas = _confirmar_con_recolector(
+        monkeypatch, AsyncMock(), _resultado("omitida", "conflicto_identificador"))
+    assert llamadas == []

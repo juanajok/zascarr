@@ -116,6 +116,47 @@ def _suggestion(file: File, por_carpeta: SugerenciaCarpeta | None = None) -> dic
     }
 
 
+_SIN_COMPROBAR = object()
+
+
+def _uuid_o_none(valor: object) -> UUID | None:
+    try:
+        return UUID(str(valor))
+    except ValueError:
+        return None
+
+
+async def _candidatas_vigentes(db: AsyncSession, archivos: list[File]) -> dict[UUID, dict | None]:
+    """La sugerencia guardada de cada archivo, comprobada contra las series que existen AHORA.
+
+    `metadata.candidates` se guarda al importar y no se actualiza: si la serie se borró y se volvió
+    a crear (otro id), la tarjeta ofrecía un id que ya no existe y el botón fallaba (#1151). La
+    candidata que sigue existiendo se deja tal cual; si no, sirve la ÚNICA serie actual con el mismo
+    título normalizado (y el mismo año, si la candidata lo traía). Sin una clara, ninguna.
+    Solo lectura: una consulta por página y otra si hay ids obsoletos."""
+    guardadas = {f.id: s for f in archivos if (s := _suggestion(f)) is not None}
+    ids = {u for s in guardadas.values() if (u := _uuid_o_none(s["series_id"])) is not None}
+    if not guardadas:
+        return {}
+    existentes = set((await db.execute(
+        select(Series.id).where(Series.id.in_(ids)))).scalars().all()) if ids else set()
+    obsoletas = {k: s for k, s in guardadas.items()
+                 if _uuid_o_none(s["series_id"]) not in existentes}
+    if not obsoletas:
+        return guardadas
+    actuales = (await db.execute(
+        select(Series.id, Series.title, Series.title_norm, Series.start_year)
+        .where(Series.title_norm.in_({normalize_title(s["title"]) for s in obsoletas.values()}))
+    )).all()
+    vigentes: dict[UUID, dict | None] = dict(guardadas)
+    for clave, s in obsoletas.items():
+        iguales = [a for a in actuales if a.title_norm == normalize_title(s["title"])
+                   and (s["start_year"] is None or a.start_year == s["start_year"])]
+        vigentes[clave] = ({**s, "series_id": str(iguales[0].id), "title": iguales[0].title,
+                            "start_year": iguales[0].start_year} if len(iguales) == 1 else None)
+    return vigentes
+
+
 def _puede_vincular(f: File) -> bool:
     """Vincular solo donde puede funcionar: en la biblioteca, sin _Unsorted y sin pack."""
     try:
@@ -129,7 +170,8 @@ async def _cards(db: AsyncSession, archivos: list[File]) -> list[dict]:
     """Las tarjetas de una página, con la sugerencia por la carpeta (una consulta, BL-PARSE3) y,
     en las fiables, si la publicación se puede vincular (otra, BL-UX10)."""
     por_carpeta = await sugerencias_por_carpeta(db, archivos)
-    cards = [_card(f, por_carpeta.get(f.id)) for f in archivos]
+    vigentes = await _candidatas_vigentes(db, archivos)
+    cards = [_card(f, por_carpeta.get(f.id), vigentes.get(f.id)) for f in archivos]
     pedidos = {}
     for c in cards:
         s = c["suggestion"]
@@ -152,8 +194,13 @@ async def _card_sola(db: AsyncSession, f: File, accion: str) -> dict:
     return {**card, "abrir": card["propuesta"] != accion}
 
 
-def _card(f: File, por_carpeta: SugerenciaCarpeta | None = None) -> dict:
-    fiable = por_carpeta is not None or sugerencia_fiable(f)
+def _card(f: File, por_carpeta: SugerenciaCarpeta | None = None,
+          vigente: dict | None | object = _SIN_COMPROBAR) -> dict:
+    """`vigente` es la sugerencia guardada ya comprobada (`_candidatas_vigentes`); la carpeta manda
+    sobre ella. Sin sugerencia que enseñar, la tarjeta no propone organizar."""
+    sugerencia = (_suggestion(f, por_carpeta)
+                  if por_carpeta is not None or vigente is _SIN_COMPROBAR else vigente)
+    fiable = por_carpeta is not None or (sugerencia is not None and sugerencia_fiable(f))
     return {
         # BL-UX10 R1: la única acción que la tarjeta pone delante.
         "propuesta": "organizar" if fiable else "buscar",
@@ -165,7 +212,7 @@ def _card(f: File, por_carpeta: SugerenciaCarpeta | None = None) -> dict:
         "formato": ((f.file_format.value.upper()
                      if getattr(f, "file_format", None) is not None else
                      Path(f.file_name).suffix.lstrip(".").upper()) or "?"),
-        "suggestion": _suggestion(f, por_carpeta),
+        "suggestion": sugerencia,
         "puede_vincular": _puede_vincular(f),
         # BL-ALTA1: la carpeta (grupo) del archivo, para «Buscar edición en las fuentes».
         "clave_carpeta": clave_de_grupo(f.file_path),
