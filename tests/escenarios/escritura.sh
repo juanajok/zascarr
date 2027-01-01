@@ -31,10 +31,10 @@ RAIZ="${W}/opt/zascarr"
 instalacion_heredada "${RAIZ}" "cambia_esto_ahora"
 chmod 666 "${RAIZ}/.env"                                          # peor aún que 644: lo escribe cualquiera
 export MV_LOG="${W}/mv.log"; : > "${MV_LOG}"
-printf '%s\n%s\n%s\n' "${W}/biblioteca" "${W}/descargas" es | \
-    env PATH="${W}/bin:${PATH}" STUB_LOG="${W}/docker.log" MV_LOG="${MV_LOG}" _ZASCARR_YA_ACTUALIZADO=1 \
-        ZASCARR_DATA_DIR="${W}/datos" ZASCARR_USER="${SVC}" ZASCARR_GROUP="${SVC}" \
-        bash "${RAIZ}/zascarr/bootstrap.sh" >"${W}/salida.out" 2>"${W}/salida.err"
+env PATH="${W}/bin:${PATH}" STUB_LOG="${W}/docker.log" MV_LOG="${MV_LOG}" _ZASCARR_YA_ACTUALIZADO=1 \
+    ZASCARR_LIBRARY_DIR="${W}/biblioteca" ZASCARR_DOWNLOADS_DIR="${W}/descargas" ZASCARR_LOCALE=es \
+    ZASCARR_DATA_DIR="${W}/datos" ZASCARR_USER="${SVC}" ZASCARR_GROUP="${SVC}" \
+    bash "${RAIZ}/zascarr/bootstrap.sh" </dev/null >"${W}/salida.out" 2>"${W}/salida.err"
 RC=$?
 V="$(valor_de "${RAIZ}/.env")"
 if [[ ${#V} -ge 32 && "${V}" != "cambia_esto_ahora" ]]; then pass W01 "el instalador generó la contraseña sobre un .env heredado en 666"

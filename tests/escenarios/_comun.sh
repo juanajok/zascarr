@@ -113,11 +113,11 @@ STUB
 # Ejecuta el instalador REAL (bootstrap.sh) con el `docker` de pega. Salida en ${W}/salida.{out,err}.
 ejecutar_instalador() {
     local raiz="$1" usuario="${2:-${SVC}}"
-    # A7: la cuarta respuesta es el usuario de servicio; vacía = valor por defecto.
-    printf '%s\n%s\n%s\n%s\n' "${W}/biblioteca" "${W}/descargas" es "${usuario}" | \
-        env PATH="${W}/bin:${PATH}" STUB_LOG="${W}/docker.log" _ZASCARR_YA_ACTUALIZADO=1 \
-            ZASCARR_DATA_DIR="${W}/datos" ZASCARR_USER="${usuario}" ZASCARR_GROUP="${usuario}" \
-            bash "${raiz}/zascarr/bootstrap.sh" >"${W}/salida.out" 2>"${W}/salida.err"
+    # BL-INST1: sin terminal las respuestas llegan por entorno (la entrada ya no se lee).
+    env PATH="${W}/bin:${PATH}" STUB_LOG="${W}/docker.log" _ZASCARR_YA_ACTUALIZADO=1 \
+        ZASCARR_LIBRARY_DIR="${W}/biblioteca" ZASCARR_DOWNLOADS_DIR="${W}/descargas" ZASCARR_LOCALE=es \
+        ZASCARR_DATA_DIR="${W}/datos" ZASCARR_USER="${usuario}" ZASCARR_GROUP="${usuario}" \
+        bash "${raiz}/zascarr/bootstrap.sh" </dev/null >"${W}/salida.out" 2>"${W}/salida.err"
     RC=$?
 }
 llego_a_postgres() { grep -q 'up -d postgres' "${W}/docker.log"; }

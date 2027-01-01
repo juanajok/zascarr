@@ -35,11 +35,12 @@ RAIZ2="${W}/opt2/zascarr"; mkdir -p "${RAIZ2}"; copiar_repo "${RAIZ2}"
 mkdir -p "${W}/datos/postgres" && echo 15 > "${W}/datos/postgres/PG_VERSION"
 : > "${W}/docker.log"
 ejecutar_instalador "${RAIZ2}"
-if [[ "${RC}" -ne 0 ]] && ! llego_a_postgres && grep -q 'No he cambiado ninguna contraseña' "${W}/salida.err"; then
+if [[ "${RC}" -eq 20 ]] && ! llego_a_postgres && grep -q 'No he cambiado ninguna contraseña' "${W}/salida.err"; then
     pass I05 "con una base ya creada y sin contraseña, el instalador se detiene con mensaje de recuperación"
 else fail I05 "rc=${RC}; llegó a Postgres=$(llego_a_postgres && echo si || echo no)"; fi
-if grep -q '^DB_PASSWORD=cambia_esto_ahora$' "${RAIZ2}/.env"; then pass I05b "y no inventó una contraseña nueva en el .env"
-else fail I05b "el .env cambió"; fi
+# BL-INST1 R0: se para en la fase de comprobación, antes de copiar .env.example: no queda ningún .env.
+if [[ ! -e "${RAIZ2}/.env" ]]; then pass I05b "y no creó un .env ni inventó una contraseña"
+else fail I05b "dejó un .env que no estaba"; fi
 rm -rf "${W}/datos/postgres"
 
 # ── I06: una credencial válida y existente se conserva ───────────────────────────────────────────
@@ -76,10 +77,10 @@ RF="${W}/opt_fallo"; mkdir -p "${RF}"; copiar_repo "${RF}"
 ANTES_F="$(huella "${RF}/.env")"
 mkdir -p "${W}/roto"; printf '#!/bin/sh\nexit 1\n' > "${W}/roto/mv"; chmod 755 "${W}/roto/mv"
 : > "${W}/docker.log"
-printf '%s\n%s\n%s\n' "${W}/biblioteca" "${W}/descargas" es | \
-    env PATH="${W}/roto:${W}/bin:${PATH}" STUB_LOG="${W}/docker.log" _ZASCARR_YA_ACTUALIZADO=1 \
-        ZASCARR_DATA_DIR="${W}/datos" ZASCARR_USER="${SVC}" ZASCARR_GROUP="${SVC}" \
-        bash "${RF}/zascarr/bootstrap.sh" >"${W}/salida.out" 2>"${W}/salida.err"
+env PATH="${W}/roto:${W}/bin:${PATH}" STUB_LOG="${W}/docker.log" _ZASCARR_YA_ACTUALIZADO=1 \
+    ZASCARR_LIBRARY_DIR="${W}/biblioteca" ZASCARR_DOWNLOADS_DIR="${W}/descargas" ZASCARR_LOCALE=es \
+    ZASCARR_DATA_DIR="${W}/datos" ZASCARR_USER="${SVC}" ZASCARR_GROUP="${SVC}" \
+    bash "${RF}/zascarr/bootstrap.sh" </dev/null >"${W}/salida.out" 2>"${W}/salida.err"
 RCF=$?
 SOBRAN="$(find "${RF}" -maxdepth 1 -name '.env.tmp.*' | wc -l)"
 if [[ "${RCF}" -ne 0 && "$(huella "${RF}/.env")" == "${ANTES_F}" && "${SOBRAN}" -eq 0 ]] && ! llego_a_postgres \
@@ -92,20 +93,20 @@ PL="$(grep '^DB_PASSWORD=' "${REPO}/.env.example" | cut -d= -f2-)"
 if [[ -z "${PL}" || "${PL}" == "cambia_esto_ahora" ]]; then pass I08 ".env.example: DB_PASSWORD vacío o placeholder obvio"
 else fail I08 ".env.example lleva un valor que no es un placeholder"; fi
 
-# ── I11 (A7): el usuario de servicio se elige en la pregunta, no solo por entorno ────────────────
+# ── I11 (A7): un usuario de servicio nuevo se crea y queda en .env/PUID (la pregunta, en test_bootstrap_desatendido) ─
 NUEVO_USR="a7u$$"
 RAIZ_A7="${W}/opt_a7"; mkdir -p "${RAIZ_A7}"; copiar_repo "${RAIZ_A7}"
-printf '%s\n%s\n%s\n%s\n' "${W}/biblioteca" "${W}/descargas" es "${NUEVO_USR}" | \
-    env PATH="${W}/bin:${PATH}" STUB_LOG="${W}/docker.log" _ZASCARR_YA_ACTUALIZADO=1 \
-        ZASCARR_DATA_DIR="${W}/datos_a7" \
-        bash "${RAIZ_A7}/zascarr/bootstrap.sh" >"${W}/salida.out" 2>"${W}/salida.err"
+env PATH="${W}/bin:${PATH}" STUB_LOG="${W}/docker.log" _ZASCARR_YA_ACTUALIZADO=1 \
+    ZASCARR_LIBRARY_DIR="${W}/biblioteca" ZASCARR_DOWNLOADS_DIR="${W}/descargas" ZASCARR_LOCALE=es ZASCARR_USER="${NUEVO_USR}" \
+    ZASCARR_DATA_DIR="${W}/datos_a7" \
+    bash "${RAIZ_A7}/zascarr/bootstrap.sh" </dev/null >"${W}/salida.out" 2>"${W}/salida.err"
 RC=$?
 PUID_A7="$(id -u "${NUEVO_USR}" 2>/dev/null || true)"
 if getent passwd "${NUEVO_USR}" >/dev/null && getent group "${NUEVO_USR}" >/dev/null \
    && grep -q "^ZASCARR_USER=${NUEVO_USR}$" "${RAIZ_A7}/.env" \
    && grep -q "^ZASCARR_GROUP=${NUEVO_USR}$" "${RAIZ_A7}/.env" \
    && grep -q "^PUID=${PUID_A7}$" "${RAIZ_A7}/.env"; then
-    pass I11 "el usuario elegido en la pregunta se crea y queda en .env/PUID"
+    pass I11 "el usuario elegido se crea y queda en .env/PUID"
 else
     fail I11 "no se creó o no quedó configurado el usuario elegido (rc=${RC})"
 fi
