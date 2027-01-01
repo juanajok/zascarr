@@ -90,7 +90,7 @@ async def fuentes(entorno, monkeypatch):
             await f.puerta.wait()
         return [release(n, i) for i, n in enumerate(f.nombres)], None
 
-    async def foro(self, query):
+    async def foro(self, query, numero=None):
         if f.foro_espera:
             raise ForumFloodControl("foro.example:80", 30.0)
         return []
