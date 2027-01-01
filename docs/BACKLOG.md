@@ -2455,7 +2455,7 @@ su causa, 500 y bibliotecas fuera del fichero, `path` siempre `[ruta]`, `X-Reque
 acceso sin duración, trabajos parados indistinguibles de ociosos, pérdidas de disco mudas y traza repetida con la base caída.
 Mecanismo: `utils/observabilidad.py` (contadores de memoria constante, `ciclo()` y latido), un `Handler` que lleva `logging` a
 structlog y un middleware ASGI puro. Contrato: `docs/design/especificacion-BL-OBS1-registros.md`. **Falta** la pasada de SecOps
-(toca el saneo #369: `sanear_traza` y `PlantillaDeRuta`) y medirlo en arm64.
+(toca el saneo #369: `sanear_traza` y `TextoDelCodigo`) y medirlo en arm64.
 
 ## Deuda técnica registrada (observabilidad del logging, 2026-09-30) — resuelta parcialmente 2026-11-17
 

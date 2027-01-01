@@ -138,6 +138,22 @@ def test_el_recorte_no_destapa_un_secreto(relleno):
     assert sanear_traza(saneado) == saneado, "sanear dos veces no recorta más"
 
 
+def test_la_traza_de_la_base_no_lleva_los_valores(fichero):
+    """El final de una traza de SQLAlchemy trae los parámetros: títulos y nombres de la biblioteca."""
+    from sqlalchemy.exc import IntegrityError
+    # Los valores van en variables: la traza cita la línea del `raise` tal como está escrita.
+    orig = Exception('duplicate key value violates unique constraint "uq"\nDETAIL:  Key (title, year)=(Privada (1987), 3) already exists.')
+    valores = ("Serie Privada\ncon salto", 3)
+    try:
+        raise IntegrityError("INSERT INTO series (title) VALUES ($1)", valores, orig)
+    except IntegrityError:
+        log.exception("prueba.sql")
+    log.warning("prueba.sql_texto", error=str(IntegrityError("SELECT 1", {"t": "Privada"}, orig)))
+    salida = json.dumps(fichero(), ensure_ascii=False) + registro_reciente.texto_reciente()
+    assert "Privada" not in salida and "1987" not in salida
+    assert "INSERT INTO series" in salida and "(title, year)" in salida, "se conserva lo que sirve para diagnosticar"
+
+
 # ── F3, F5, F6, F8 ────────────────────────────────────────────
 
 def test_un_500_se_registra_una_vez_con_su_codigo(fichero):

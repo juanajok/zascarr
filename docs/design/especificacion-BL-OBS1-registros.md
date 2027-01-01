@@ -59,6 +59,9 @@ El latido resume las cuatro señales (latencia, tráfico, errores, saturación) 
 Se sanea y se conserva principio y **final** (8.000 caracteres). El corte cae siempre en un salto de línea: cortar a
 mitad de una línea podría separar un secreto de la clave que permite reconocerlo.
 
+Como ahora se conserva el final, los errores de la base pierden los **valores** (`[parameters: …]`, `Key (…)=(…)`,
+`Failing row contains (…)`), que llevan títulos; quedan la consulta y las columnas.
+
 ### 2.4 Disco
 
 `LOG_MAX_TOTAL_BYTES` (200 MiB): al cambiar de día y al rotar se borran primero los ficheros más antiguos; el que se
@@ -86,7 +89,8 @@ bien, `tarea.recuperada`. Lo mismo para la base caída en `/api/health`: traza a
 ## 4. Pruebas (`tests/test_observabilidad.py`)
 
 Una por fallo: F1 `test_el_visor_da_lo_mas_reciente`; F2 `test_la_traza_conserva_la_causa` y
-`test_el_recorte_no_destapa_un_secreto`; F3 `test_un_500_se_registra_una_vez_con_su_codigo`; F4
+`test_el_recorte_no_destapa_un_secreto`, más
+`test_la_traza_de_la_base_no_lleva_los_valores`; F3 `test_un_500_se_registra_una_vez_con_su_codigo`; F4
 `test_lo_de_las_bibliotecas_llega_a_la_cadena`; F5 `test_path_es_la_plantilla`; F6
 `test_un_request_id_invalido_se_sustituye`; F7 `test_el_bufer_conserva_el_nivel`; F8 `test_nivel_de_cada_peticion`; F9
 `test_un_ciclo_fallido_se_cuenta_y_no_sale` y `test_el_latido_resume`; F10 `test_el_disco_lleno_se_dice_una_vez` y

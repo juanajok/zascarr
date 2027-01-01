@@ -15,7 +15,7 @@ from typing import Any
 
 import structlog
 
-from zascarr.utils.observabilidad import PlantillaDeRuta, ya_registrada
+from zascarr.utils.observabilidad import TextoDelCodigo, ya_registrada
 
 _CLAVE_SECRETA = re.compile(
     r"(?i)(password|passwd|contrase(?:n|ñ)a|secret|token|api[_-]?key|authorization|cookie|bearer|session)")
@@ -39,6 +39,11 @@ _RUTA_ABS = re.compile(
 #: Placeholders de printf en un `LogRecord.msg` con `args`: el saneo de la
 #: plantilla no puede cambiar su número, o `record.getMessage()` revienta.
 _FORMATO = re.compile(r"%(?:\([^)]+\))?[#0\- +]?\d*(?:\.\d+)?[hlL]?[diouxXeEfFgGcrsa%]")
+#: Valores de una consulta en un error de SQLAlchemy/PostgreSQL: títulos y nombres de la biblioteca.
+#: Se conservan la consulta y las columnas, que son código.
+_PARAMETROS_SQL = re.compile(r"\[parameters: .*", re.MULTILINE)
+_DETALLE_PG = re.compile(r"(Key \([^)\n]*\)=)\(.*")
+_FILA_PG = re.compile(r"(Failing row contains )\(.*")
 _MAX = 2000
 #: Una traza se recorta por el medio: el principio dice dónde empezó y el final, la causa.
 _MAX_TRAZA = 8000
@@ -46,7 +51,8 @@ _CABEZA_TRAZA = 1800
 _MARCA_RECORTE = "[… traza recortada …]"
 #: Prefiltro barato: si no hay nada con pinta sensible, no se recorren los regex.
 _SOSPECHOSO = re.compile(
-    r"[/:@=.#'\"\\]|(?i:bearer|password|passwd|contrase|secret|token|api[_-]?key|authorization|cookie|session)")
+    r"[/:@=.#'\"\\]|Failing row|"
+    r"(?i:bearer|password|passwd|contrase|secret|token|api[_-]?key|authorization|cookie|session)")
 
 _raices: tuple[str, ...] = ()
 _lock = threading.Lock()
@@ -90,6 +96,8 @@ def _redactar_url(texto: str) -> str:
 
 
 def _redactar_credenciales(texto: str) -> str:
+    texto = _PARAMETROS_SQL.sub("[parameters: omitidos]", texto)
+    texto = _FILA_PG.sub(r"\1[valores]", _DETALLE_PG.sub(r"\1[valores]", texto))
     texto = _CREDENCIAL_CITA.sub(r'\1\2[credencial]\2', texto)
     texto = _CREDENCIAL.sub(r"\1[credencial]", texto)
     return _BEARER.sub(r"\1[credencial]", texto)
@@ -164,7 +172,7 @@ def sanear_valor(valor: Any, *, clave: str = "", profundidad: int = 0) -> Any:
     try:
         if _CLAVE_SECRETA.search(clave):
             return "[credencial]"
-        if isinstance(valor, PlantillaDeRuta):
+        if isinstance(valor, TextoDelCodigo):
             return valor
         if isinstance(valor, str):
             return sanear_texto(valor)

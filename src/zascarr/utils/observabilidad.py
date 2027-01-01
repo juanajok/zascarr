@@ -40,10 +40,11 @@ _ATRIBUTO_REGISTRADA = "_zascarr_registrada"
 
 # ── Ruta de la petición ───────────────────────────────────────
 
-class PlantillaDeRuta(str):
-    """Plantilla declarada en el código (`/ui/series/{series_id}`), no un dato: el saneador la respeta.
+class TextoDelCodigo(str):
+    """Texto escrito en el código, no un dato: el saneador lo respeta (y no gasta tiempo en él).
 
-    Solo la crea `plantilla_de_ruta`; envolver aquí un texto de fuera se saltaría #369."""
+    Solo para la plantilla de la ruta (`/ui/series/{series_id}`) y la versión; envolver aquí un texto de fuera se
+    saltaría #369."""
 
     __slots__ = ()
 
@@ -51,7 +52,7 @@ class PlantillaDeRuta(str):
 peticion_actual: ContextVar[dict[str, Any] | None] = ContextVar("zascarr_peticion", default=None)
 
 
-def plantilla_de_ruta(scope: dict[str, Any]) -> PlantillaDeRuta:
+def plantilla_de_ruta(scope: dict[str, Any]) -> TextoDelCodigo:
     """Ruta declarada que atiende la petición; nunca la URL, que puede llevar nombres de la biblioteca."""
     # En un router incluido con prefijo, `route.path` no lo lleva: la ruta entera está en el contexto de FastAPI.
     # No es API pública; si desapareciera, queda la plantilla sin prefijo (incompleta, pero nunca un dato).
@@ -60,12 +61,12 @@ def plantilla_de_ruta(scope: dict[str, Any]) -> PlantillaDeRuta:
     for origen in (efectiva, scope.get("route")):
         plantilla = getattr(origen, "path", None)
         if isinstance(plantilla, str) and plantilla:
-            return PlantillaDeRuta(plantilla)
+            return TextoDelCodigo(plantilla)
     # Estáticos, 404 o cortada antes de enrutar (contraseña, base caída): solo la zona, de una lista cerrada.
     zona = str(scope.get("path", "")).split("/", 2)[1:2]
     if zona == ["static"]:
-        return PlantillaDeRuta("/static")
-    return PlantillaDeRuta(f"/{zona[0]}/(sin ruta)" if zona and zona[0] in _ZONAS else "(sin ruta)")
+        return TextoDelCodigo("/static")
+    return TextoDelCodigo(f"/{zona[0]}/(sin ruta)" if zona and zona[0] in _ZONAS else "(sin ruta)")
 
 
 def poner_plantilla(_logger: Any, _metodo: str, evento: dict[str, Any]) -> dict[str, Any]:

@@ -20,7 +20,7 @@ from typing import Any
 
 import structlog
 
-from zascarr.utils.observabilidad import PlantillaDeRuta
+from zascarr.utils.observabilidad import TextoDelCodigo
 from zascarr.utils.saneado_logs import sanear_evento, sanear_texto, sanear_traza
 
 MAX_EVENTOS = 500
@@ -73,7 +73,7 @@ def _sin_secretos(texto: str) -> str:
 def _sanear_campo(clave: str, valor: Any) -> Any:
     if _CLAVE_SENSIBLE.search(clave):
         return "[redactado]"
-    if isinstance(valor, PlantillaDeRuta):
+    if isinstance(valor, TextoDelCodigo):
         return valor
     if isinstance(valor, str):
         return _sin_secretos(valor)
@@ -146,9 +146,9 @@ def _linea(evento: dict[str, Any]) -> str:
     nombre = _texto(evento.get("event", "(sin evento)"))
     omitidas = {"timestamp", "log_level", "level", "logger", "logger_name", "event", "exc_info",
                 "exception"}
-    # La plantilla de la ruta es código, no un dato: todo lo demás se vuelve a sanear.
+    # Lo que sale del código (ruta y versión) no es un dato: todo lo demás se vuelve a sanear.
     extras = [
-        f"{clave}={valor}" if isinstance(valor, PlantillaDeRuta)
+        f"{clave}={valor}" if isinstance(valor, TextoDelCodigo)
         else sanear_texto(_sin_secretos(f"{clave}={_texto(valor)}"))
         for clave, valor in evento.items()
         if clave not in omitidas

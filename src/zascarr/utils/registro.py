@@ -16,7 +16,7 @@ import sys
 
 import structlog
 
-from zascarr.utils.observabilidad import poner_plantilla
+from zascarr.utils.observabilidad import TextoDelCodigo, poner_plantilla
 
 _RENDER_EXCEPCION = structlog.processors.ExceptionRenderer()
 
@@ -58,7 +58,9 @@ def _conectar_stdlib() -> None:
     uvicorn.propagate = True
 
 
-def _anadir_version(version: str):
+def _anadir_version(texto: str):
+    version = TextoDelCodigo(texto)
+
     def anadir_version(_logger, _metodo, evento):
         evento.setdefault("version", version)
         return evento
