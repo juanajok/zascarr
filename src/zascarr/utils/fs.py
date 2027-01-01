@@ -256,8 +256,8 @@ def copiar_en_raiz(src: str | Path, temp: str | Path, raiz: str | Path, *,
                     salida.write(bloque)
                 salida.flush()
                 os.fsync(salida.fileno())
-            os.close(src_fd)
-            os.close(src_parent)
+            # `src_fd` y `src_parent` solo se cierran en el `finally` (#1723): cerrarlos dos veces
+            # puede cortar lo que otro hilo haya abierto entre medias con el mismo número.
             if size is not None and total != size:
                 raise OSError("copia incompleta: el tamaño no coincide")
             if sha256 is not None and digest.hexdigest() != sha256:
