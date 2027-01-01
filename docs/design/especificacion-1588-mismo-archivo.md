@@ -17,6 +17,8 @@ La descarga de una serie en ZIP ya lee del archivo abierto (`services/descarga_s
 1. `preparar_descarga` abre el archivo una vez, lo comprueba y lo devuelve **abierto**, con su `stat`.
 2. La ruta entrega ese archivo abierto. El nombre en disco no se vuelve a usar.
 3. El archivo se cierra siempre al terminar: descarga completa, tramo, `416`, cliente que se va o error.
+   También si la base de datos falla al devolver la conexión, antes de empezar a enviar, y sin esperar al recolector de
+   Python (#1733, hallazgo H1 de SecOps).
 
 **Mecanismo.** Una subclase de `FileResponse` recibe el archivo abierto, sirve
 `/proc/self/fd/<n>` y lo cierra en un `finally`. Así se conservan `Range`, `If-Range` y `ETag` sin
@@ -70,7 +72,9 @@ En `tests/test_descarga_dispositivo.py`.
 | P7 | Acortado durante la descarga: no termina como si estuviera completa | Fija lo actual |
 | P8 | Autenticación Basic, con clave buena y mala | Fija lo actual |
 | P9 | `Host` no permitido: se rechaza sin bytes. Sin contraseña, que es cuando `services/auth.py` lo comprueba | Fija lo actual |
-| P10 | BD degradada: error claro, sin bytes ni ruta | Fija lo actual |
+| P10 | BD degradada: error claro, sin bytes ni ruta. Tanto si falla la consulta como si ZascArr arrancó sin ella (#1733) | Fija lo actual |
+| P11 | Falla el `commit` tras abrir el archivo: queda cerrado (#1733) | Rojo |
+| P12 | Al rechazar lo que no es un archivo normal no queda nada abierto (#1733) | Fija lo actual |
 
 La ruta solo admite `GET`: con `HEAD` responde `405` sin abrir el archivo, y así se queda.
 
