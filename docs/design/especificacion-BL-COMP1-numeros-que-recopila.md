@@ -21,6 +21,7 @@ desaparece, la ficha de la serie sigue contando esos números como tuyos; las sa
 | D-4 | Solo números de la misma serie | Cruzar series exige identificar ediciones |
 | D-5 | Un número creado al declararlo se retira al corregir la lista solo si nadie lo ha usado: lo creó un tomo, ya no lo recopila ninguno, sigue sin datos y ninguna tabla lo nombra (archivo, lectura, nota, saga, deseado…). Si no, se queda, sin contar como tuyo | Revisado el 2027-01-01 (#1729): antes no se borraba nunca y un «1-60» escrito por error dejaba 54 fichas vacías. Lo que tenga algo tuyo no se toca |
 | D-6 | Un «Tomo 1» que recopila el #1 cuenta ese número aunque no tenga ficha propia | El tomo ocupa el #1 del catálogo (`UNIQUE(series_id, issue_number, volume)`) y crear otro exigiría las ediciones |
+| D-7 | La lista sigue en el JSON del archivo; no se crea una tabla | Decidido el 2027-01-02 (#1729). Una tabla pediría migración y hoy no resuelve ningún problema: la consulta ignora lo que no es un número y P-11 vigila su coste. Se revisa si llega el modelo de ediciones |
 
 ## 3. Contrato
 
@@ -55,6 +56,7 @@ JIT de PostgreSQL y tardaba 7,5 s; así, 0,06 s (antes de esta historia, 0,24 s)
 | P-7 | La ficha del tomo y la de la serie lo enseñan; «Te faltan» cambia |
 | P-9 | Al acortar la lista se retiran las fichas vacías que creó el tomo; las usadas, las de otro tomo y las que no creó un tomo se quedan |
 | P-10 | Dos tomos recopilan un número y desaparece uno: las sagas y el porcentaje leído usan el otro. Un tomo que cambia de serie lleva su lista. Una marca antigua no cuenta |
+| P-11 | `tests/test_coste_de_tomos_pg.py`: con 300 series, ninguna pantalla llega al coste que activa el JIT ni abre las listas una vez por serie. Mira el plan, no el reloj |
 
 ## 5. Fuera
 
