@@ -16,7 +16,20 @@ from __future__ import annotations
 from dataclasses import dataclass
 from uuid import UUID
 
-from sqlalchemy import Integer, String, and_, case, cast, exists, func, or_, select, text
+from sqlalchemy import (
+    Integer,
+    String,
+    and_,
+    case,
+    cast,
+    exists,
+    func,
+    literal,
+    or_,
+    select,
+    text,
+    true,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -45,6 +58,7 @@ from zascarr.models import (
 from zascarr.services.busqueda_titulo import condicion_de_titulo
 from zascarr.services.idiomas import condicion_idioma
 from zascarr.services.numeros_fuente import CLAVE, Cuenta, contar, lista_vigente
+from zascarr.services.tomos import cubierto_por_tomo, numeros_sin_ficha
 
 
 def pagina_efectiva(page: int, total: int, page_size: int) -> int:
@@ -267,7 +281,7 @@ class SeriesService:
                     exists().where(
                         File.issue_id == Issue.id, File.is_missing.is_(False)
                     ),
-                    Issue.metadata_.has_key("cubierto_por_tomo"),
+                    cubierto_por_tomo(),
                 ),
             )
             .correlate(Series)
@@ -575,17 +589,26 @@ def condicion_estado_coleccion(tipo: str):
     numero = case((Issue.issue_number.op("~")("^[0-9]+$"), Issue.issue_number),
                   else_=None)
     numero_int = cast(numero, Integer)
-    esperado = case(
-        (con_lista, lista.op("@>")(func.to_jsonb(numero_int, type_=JSONB))),
-        else_=numero_int.between(1, Series.total_issues))
 
-    def _poseidos(condicion):
-        return (
+    def _esperado(n):
+        return case((con_lista, lista.bool_op("@>")(func.to_jsonb(n, type_=JSONB))),
+                    else_=n.between(1, Series.total_issues))
+
+    def _poseidos(es_esperado: bool):
+        condicion = _esperado(numero_int) if es_esperado else ~_esperado(numero_int)
+        sueltos, serie_del_tomo, n = numeros_sin_ficha()
+        sin_ficha = (
+            sueltos.with_only_columns(func.count(func.distinct(n)))
+            .where(serie_del_tomo == Series.id, _esperado(n) if es_esperado else ~_esperado(n))
+            .correlate(Series)
+            .scalar_subquery()
+        )
+        return sin_ficha + (
             select(func.count(func.distinct(numero_int)))
             .select_from(Issue)
             .where(Issue.series_id == Series.id,
                    or_(exists().where(File.issue_id == Issue.id, File.is_missing.is_(False)),
-                       Issue.metadata_.has_key("cubierto_por_tomo")),
+                       cubierto_por_tomo()),
                    Issue.format == IssueFormat.SINGLE_ISSUE,
                    numero_int.isnot(None),
                    condicion)
@@ -593,9 +616,9 @@ def condicion_estado_coleccion(tipo: str):
             .scalar_subquery()
         )
 
-    tienes = _poseidos(esperado)
+    tienes = _poseidos(True)
     faltan = total - tienes
-    otra_edicion = and_(con_lista, _poseidos(~esperado) > tienes)
+    otra_edicion = and_(con_lista, _poseidos(False) > tienes)
     computable = or_(and_(es_obra_unica, _tiene_publicacion()),
                      and_(~es_obra_unica, regular_computable, ~otra_edicion))
     no_computable = or_(and_(es_obra_unica, _sin_publicacion()),
@@ -680,11 +703,15 @@ def numero_de_grapa(issue_number: str | None, formato) -> int | None:
     return int(issue_number.strip())
 
 
+_GRAPA = literal(IssueFormat.SINGLE_ISSUE, Issue.format.type)
+
+
 async def numeros_poseidos_por_serie(db: AsyncSession) -> dict[UUID, set[int]]:
     """Números de grapa poseídos, para TODAS las series, en una sola consulta.
 
     Versión agregada de `numeros_poseidos` para el dashboard (no N+1).
     """
+    sueltos, serie_del_tomo, n = numeros_sin_ficha()
     filas = (await db.execute(
         select(Issue.series_id, Issue.issue_number, Issue.format,
                or_(
@@ -692,8 +719,10 @@ async def numeros_poseidos_por_serie(db: AsyncSession) -> dict[UUID, set[int]]:
                                   File.is_missing.is_(False)),
                    # Un tomo recopilatorio marca en el Issue que cubre ese número
                    # (2026-11-16): cuenta como poseído igual que un archivo real.
-                   Issue.metadata_.has_key("cubierto_por_tomo"),
+                   cubierto_por_tomo(),
                ).label("disponible"))
+        .union_all(sueltos.with_only_columns(
+            serie_del_tomo, cast(n, String), _GRAPA, true()))
     )).all()
     por_serie: dict[UUID, set[int]] = {}
     for series_id, numero, formato, disponible in filas:
@@ -718,14 +747,18 @@ async def numeros_poseidos(db: AsyncSession, series_id: UUID) -> set[int]:
     `is_missing=false`, el mismo criterio que ya usan los demás consumidores
     de "¿lo tengo?" (B7) — y del formato: solo una grapa cubre una grapa.
     """
+    sueltos, serie_del_tomo, n = numeros_sin_ficha()
     filas = (await db.execute(
         select(Issue.issue_number, Issue.format,
                or_(
                    exists().where(File.issue_id == Issue.id,
                                   File.is_missing.is_(False)),
-                   Issue.metadata_.has_key("cubierto_por_tomo"),
+                   cubierto_por_tomo(),
                ).label("disponible"))
         .where(Issue.series_id == series_id)
+        # Los que recopila un tomo y no tienen ficha donde poner la marca (BL-COMP1).
+        .union_all(sueltos.with_only_columns(cast(n, String), _GRAPA, true())
+                   .where(serie_del_tomo == series_id))
     )).all()
     poseidos: set[int] = set()
     for numero, formato, disponible in filas:

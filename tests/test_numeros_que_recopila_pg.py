@@ -14,7 +14,7 @@ from zascarr.models import File, FileFormat, Issue, IssueFormat, Series
 from zascarr.services import tomos
 from zascarr.services.especiales import EspecialSinNumeroError
 from zascarr.services.series import (
-    SeriesService,
+    condicion_estado_coleccion,
     numeros_poseidos,
     numeros_poseidos_por_serie,
 )
@@ -47,6 +47,10 @@ async def _tiene(entorno, sid):
     """El mismo conjunto por los tres caminos: ficha, todas las series y Biblioteca."""
     async with entorno.banco.fabrica() as s:
         uno = await numeros_poseidos(s, sid)
+        # La Biblioteca filtra con la misma cuenta escrita en SQL.
+        ids = (await s.execute(select(Series.id).where(
+            Series.id == sid, condicion_estado_coleccion("faltan")))).scalars().all()
+        assert bool(ids) is bool({1, 2, 3, 4, 5, 6} - uno)
         assert (await numeros_poseidos_por_serie(s)).get(sid, set()) == uno
         return uno
 
@@ -163,7 +167,7 @@ async def test_p5_donde_no_se_acepta(entorno):
 
 
 @pytest.mark.asyncio
-async def test_p6_se_ve_en_las_fichas_y_cambia_te_faltan(entorno):
+async def test_p7_se_ve_en_las_fichas_y_cambia_te_faltan(entorno):
     async with entorno.banco.fabrica() as s:
         sid = await _serie(s)
         await _publicacion(s, sid, "4", IssueFormat.SINGLE_ISSUE)
@@ -180,6 +184,24 @@ async def test_p6_se_ve_en_las_fichas_y_cambia_te_faltan(entorno):
         await c.post(f"/ui/series/{sid}/numero/{con_numero}/recopila", data={"numeros": "5,6"})
         html = (await c.get(f"/ui/series/{sid}")).text
         assert "Te faltan (1)" in html and "recopila 5-6" in html
+
+
+@pytest.mark.asyncio
+async def test_p6_tomo_uno_que_recopila_el_uno(entorno):
+    async with entorno.banco.fabrica() as s:
+        sid = await _serie(s)
+        iid, fid = await _publicacion(s, sid, "1")
+        (await s.get(Issue, iid)).volume = 1
+        await s.commit()
+    await _declara(entorno, sid, iid, "1-6")
+    assert await _tiene(entorno, sid) == {1, 2, 3, 4, 5, 6}
+    async with cliente() as c:
+        html = (await c.get(f"/ui/series/{sid}")).text
+    assert "Te faltan" not in html and "recopila 1-6" in html
+    async with entorno.banco.fabrica() as s:
+        (await s.get(File, fid)).is_missing = True
+        await s.commit()
+    assert await _tiene(entorno, sid) == set()
 
 
 def test_resumen_de_rangos():

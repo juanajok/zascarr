@@ -24,6 +24,7 @@ from zascarr.services.relacion_confirmada import (
     estado_de_relacion,
     relacion_actual,
 )
+from zascarr.services.tomos import en_rangos, numeros_de
 from zascarr.utils.naming import clave_de_coleccion
 
 
@@ -52,6 +53,8 @@ class NumeroConArchivos:
     titulo: str = ""
     #: BL-INF11: hay archivos con claves de colección distintas (posible mezcla).
     mezcla: bool = False
+    #: BL-COMP1: «1-3, 7» si es un tomo que dice qué números recopila.
+    recopila: str = ""
 
 
 async def archivos_por_numero(db: AsyncSession, series_id: UUID) -> list[NumeroConArchivos]:
@@ -68,6 +71,7 @@ async def archivos_por_numero(db: AsyncSession, series_id: UUID) -> list[NumeroC
         AsignacionOperacion.file_id.in_([f.id for f in filas]), AsignacionOperacion.estado.in_(ASIGNACION_ESTADOS_VIVOS)))).all()}
     por_numero: dict[str, NumeroConArchivos] = {}
     orden: dict[str, tuple] = {}
+    recopilan: dict[str, set[str]] = {}
     # `sort_order` casi nunca está escrito (ver `numeros_poseidos`): sin él, el orden es el NATURAL del número (2 antes que 10).
     for f in sorted(filas, key=lambda f: (f.sort_order is None, f.sort_order or 0.0, natural_key(f.issue_number or ""),
                                           natural_key(f.file_name))):
@@ -80,6 +84,7 @@ async def archivos_por_numero(db: AsyncSession, series_id: UUID) -> list[NumeroC
         if es_protegida(estado_de_relacion(archivo, issue)):
             visibles = pendientes(f.metadata_, relacion_actual(archivo, issue))
         meta = f.metadata_ if isinstance(f.metadata_, dict) else {}
+        recopilan.setdefault(str(f.issue_id), set()).update(numeros_de(meta))
         conversion = meta.get("conversion")
         puede_deshacer = (f.file_format.value == "cbz" and isinstance(conversion, dict)
                           and conversion.get("estado") == "convertida")
@@ -95,4 +100,5 @@ async def archivos_por_numero(db: AsyncSession, series_id: UUID) -> list[NumeroC
     for numero in por_numero.values():
         claves = {c for a in numero.archivos if (c := clave_de_coleccion(a.nombre))}
         numero.mezcla = len(claves) > 1
+        numero.recopila = en_rangos(recopilan[numero.issue_id])
     return [por_numero[k] for k in sorted(por_numero, key=lambda k: orden[k])]

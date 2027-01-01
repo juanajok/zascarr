@@ -9,8 +9,7 @@ import re
 from dataclasses import dataclass, field
 from uuid import UUID
 
-from sqlalchemy import and_, case, cast, exists, func, or_, select
-from sqlalchemy.dialects.postgresql import UUID as PG_UUID
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -37,10 +36,10 @@ from zascarr.services.lector import (
     orden_de_saga,
     terminado_para_seguir,
 )
+from zascarr.services.tomos import marca_de_tomo
 
 POR_PAGINA = 50
 SIN_NUMERO = "Sin número"
-_FORMA_DE_UUID = "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
 
 
 @dataclass(frozen=True)
@@ -150,13 +149,11 @@ def _leidos_en_un_tomo(arco_ids: list):
     Misma validez que `lecturas_por_numero`. Solo se convierte la marca que tiene forma de id:
     otra no casa con ninguno, en vez de romper la consulta, y `files.id` conserva su índice.
     """
-    texto = Issue.metadata_["cubierto_por_tomo"].astext
-    marca = case((texto.op("~*")(_FORMA_DE_UUID), cast(texto, PG_UUID(as_uuid=True))), else_=None)
     tomo, propio, del_tomo = aliased(Issue), aliased(ReadingProgress), aliased(ReadingProgress)
     return (
         select(StoryArcIssue.story_arc_id, func.count(func.distinct(Issue.id)))
         .join(Issue, Issue.id == StoryArcIssue.issue_id)
-        .join(File, File.id == marca)
+        .join(File, File.id == marca_de_tomo())
         .join(tomo, and_(tomo.id == File.issue_id, tomo.series_id == Issue.series_id))
         .join(del_tomo, and_(del_tomo.issue_id == tomo.id,
                              del_tomo.status == ReadingStatus.COMPLETED))
