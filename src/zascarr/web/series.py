@@ -37,6 +37,7 @@ from zascarr.models import (
     FieldProvenance,
     File,
     Issue,
+    IssueFormat,
     MotivoRar,
     ReadingStatus,
     Series,
@@ -213,6 +214,7 @@ from zascarr.services.vinculacion import (
     TokenCaducadoError,
     TokenInvalidoError,
 )
+from zascarr.services.wishlist import WishlistService
 from zascarr.utils.cover import (
     CACHE_VERSION,
     CACHE_VERSION_ANTERIOR,
@@ -606,6 +608,8 @@ def _fuentes_de_seguimiento_activas() -> bool:
          and getattr(settings, "forum_username", ""))
         or (getattr(settings, "prowlarr_enabled", False)
             and getattr(settings, "prowlarr_api_key", ""))
+        or (getattr(settings, "blog_feed_enabled", False)
+            and (getattr(settings, "blog_feed_url", "") or "").strip())
     )
 
 
@@ -700,6 +704,10 @@ def _otras_publicaciones(archivos, poseidos: set[int], formatos: dict[str, str])
             continue
         if numero.isdigit() and int(numero) in poseidos:
             continue
+        formatos_del_numero = {a.formato_publicacion for a in n.archivos}
+        if (numero.isdigit() and formatos_del_numero <= {None, "", IssueFormat.SINGLE_ISSUE.value}
+                and all(a.falta_en_disco for a in n.archivos)):
+            continue    # U46: una grapa desaparecida ya se cuenta en «Te faltan»
         formatos_publicacion = {
             a.formato_publicacion for a in n.archivos if a.formato_publicacion
         }
@@ -2002,6 +2010,7 @@ async def detalle_numero(series_id: UUID, issue_id: UUID, request: Request,
     preferido_invalido = bool(preferido_id) and not any(
         a.id == preferido_id for a in archivos_lectura)
     lector_pagina = lectura.current_page if lectura else 0
+    releer = lectura is not None and lectura.estado is ReadingStatus.COMPLETED
     if lector_archivo is not None and lector_pagina:
         try:
             lector_pagina = min(lector_pagina, await total_paginas(
@@ -2009,6 +2018,9 @@ async def detalle_numero(series_id: UUID, issue_id: UUID, request: Request,
         except Exception:  # noqa: BLE001 — el botón no puede romper la ficha
             lector_pagina = 0
     destino_volver = destino_de_volver_numero(volver, series_id)
+    # U54: solo se consulta si no hay nada que leer; con archivo, la respuesta ya se sabe.
+    pedido = ("en_biblioteca" if lector_archivo is not None
+              else await WishlistService(db).estado_de_numero(ficha.issue))
     respuesta = templates.TemplateResponse(request, "issue_detail.html", {
         "series": ficha.serie, "issue": ficha.issue, "ficha": ficha,
         "volver": destino_volver,
@@ -2022,7 +2034,7 @@ async def detalle_numero(series_id: UUID, issue_id: UUID, request: Request,
         "archivos_lectura": archivos_lectura,
         "preferido_id": preferido_id,
         "preferido_invalido": preferido_invalido,
-        "lector_pagina": lector_pagina,
+        "lector_pagina": lector_pagina, "releer": releer, "pedido": pedido,
         "explicar_http": explicar_aviso_de_http(request.url.hostname, get_settings().base_url),
         "estados_lectura": ((ReadingStatus.UNREAD, "Sin leer"),
                             (ReadingStatus.READING, "Leyendo"),
@@ -2033,6 +2045,7 @@ async def detalle_numero(series_id: UUID, issue_id: UUID, request: Request,
             "numero": "Guardado: el número muestra lo que has escrito.",
             "desbloqueado": "Ese dato vuelve a quedar a cargo del enriquecimiento; no se ha borrado.",
             "archivo": "Guardado: ese archivo abrirá «Leer».",
+            "pedido": "Añadido a Deseados.",
         }.get(guardado, ""),
         "nota_aviso": {
             "vacia": "La nota no puede estar vacía.",
@@ -2043,6 +2056,20 @@ async def detalle_numero(series_id: UUID, issue_id: UUID, request: Request,
     })
     respuesta.headers["Cache-Control"] = "no-store"
     return respuesta
+
+
+@router.post("/{series_id}/numero/{issue_id}/pedir",
+             dependencies=[Depends(require_legal_acknowledgment)])
+async def pedir_numero(series_id: UUID, issue_id: UUID,
+                       db: AsyncSession = Depends(get_db)) -> Response:
+    """U54: añade a Deseados un número que no está en la biblioteca."""
+    issue = await db.get(Issue, issue_id)
+    if issue is None or issue.series_id != series_id:
+        raise HTTPException(status_code=404, detail="Número no encontrado")
+    estado = await WishlistService(db).pedir_numero(issue)
+    await db.commit()
+    aviso = "?guardado=pedido" if estado == "se_puede_pedir" else ""
+    return RedirectResponse(f"/ui/series/{series_id}/numero/{issue_id}{aviso}", status_code=303)
 
 
 @router.post("/{series_id}/numero/{issue_id}/lectura")

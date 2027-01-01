@@ -16,12 +16,15 @@
     // El navegador puede restaurar marcas al volver por el historial.
     for (const casilla of marcadas.slice(maximo)) casilla.checked = false;
     const cuenta = Math.min(marcadas.length, maximo);
+    // U32: si hay menos deseos que el tope, el denominador es lo que hay,
+    // no el máximo de la tanda. El tope de 8 no cambia.
+    const total = Math.min(disponibles.length, maximo);
     const limite = cuenta === maximo;
     for (const casilla of disponibles) casilla.disabled = limite && !casilla.checked;
     if (disponibles.length) busqueda.hidden = false;
     formulario.hidden = disponibles.length === 0;
     marcar.textContent = disponibles.length > maximo ? "Marcar hasta " + maximo : "Marcar todos";
-    const texto = cuenta + " de " + maximo + " seleccionados."
+    const texto = cuenta + " de " + total + " seleccionados."
       + (limite ? " Has alcanzado el límite por tanda." : "");
     if (estado.textContent !== texto) estado.textContent = texto;
   }

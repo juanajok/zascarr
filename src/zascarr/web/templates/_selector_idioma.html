@@ -1,0 +1,7 @@
+{% set idiomas = [("es", "Español"), ("en", "Inglés"), ("fr", "Francés"), ("ja", "Japonés"), ("it", "Italiano"), ("pt", "Portugués"), ("de", "Alemán")] %}
+<label for="{{ idioma_id }}">Idioma</label>
+<select id="{{ idioma_id }}" name="idioma"{% if idioma_atributos is defined %} {{ idioma_atributos|safe }}{% endif %}>
+  <option value="">Todos los idiomas</option>
+  {% for codigo, nombre in idiomas %}<option value="{{ codigo }}"{% if idioma_actual == codigo %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+  {% if idioma_actual and idioma_actual not in idiomas|map(attribute=0)|list %}<option value="{{ idioma_actual }}" selected>{{ idioma_actual }}</option>{% endif %}
+</select>

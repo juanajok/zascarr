@@ -17,6 +17,7 @@ from sqlalchemy.pool import NullPool
 from tests._pg import bd_efimera_sync, migrar_a_head, url_asyncpg
 from zascarr.config import get_settings
 from zascarr.models import (
+    AliasImportado,
     ComicTradition,
     EstadoAlias,
     File,
@@ -25,12 +26,14 @@ from zascarr.models import (
     IssueFormat,
     LegalAcknowledgment,
     LocalAlias,
+    OrigenAlias,
     Series,
     SeriesKind,
     Wishlist,
     WishlistOrigin,
     WishlistStatus,
 )
+from zascarr.services.apartados import agrupar
 from zascarr.services.legal import current_legal_version
 from zascarr.services.orchestrator import Orchestrator
 from zascarr.services.prowlarr import SearchResult
@@ -407,8 +410,12 @@ async def test_buscar_ahora_ensena_las_dudosas(mundo):
     mundo.resultados = [resultado("Superman Batman 12.cbz"), resultado("Batman 01-12.cbz")]
     async with mundo.fab() as s:
         item = await s.get(Wishlist, deseo.id)
-        vistas = await mundo.orquestador(s).preview_candidates(item)
-    assert {c.title for c in vistas} == {"Superman Batman 12.cbz", "Batman 01-12.cbz"}
+        orquestador = mundo.orquestador(s)
+        vistas = await orquestador.preview_candidates(item)
+        grupos = agrupar(orquestador.apartados[item.id])
+    assert vistas == []
+    assert {c.title for g in grupos for c in g.visibles} == {
+        "Superman Batman 12.cbz", "Batman 01-12.cbz"}
     assert mundo.enviadas == []
 
 
@@ -457,3 +464,125 @@ async def test_orden_de_los_motivos(mundo, resultados, motivo):
     mundo.resultados = [resultado(r.split("|")[0], ed2k="|" in r) for r in resultados]
     await mundo.ciclo()
     assert (await mundo.ver(deseo)).last_error == getattr(o, motivo)
+
+
+# ── BL-ALIAS1: la consulta incorpora los alias activos ───────────────────────
+
+async def test_el_alias_local_activo_se_consulta_en_prowlarr(mundo):
+    from zascarr.core.matcher import normalize_title
+    serie = await mundo.serie("X-Men")
+    await mundo.guardar(LocalAlias(
+        id=uuid4(), series_id=serie.id, pattern_norm=normalize_title("La Patrulla-X"),
+        estado=EstadoAlias.ACTIVO))
+    await mundo.deseo(serie=serie, numero=12)
+    mundo.resultados = [resultado("La Patrulla-X 012.cbz")]
+    await mundo.ciclo()
+
+    assert mundo.buscadas == ["X-Men 12", "patrulla x"]
+    assert mundo.enviadas == ["La Patrulla-X 012.cbz"]
+
+
+async def test_el_alias_importado_activo_se_consulta(mundo):
+    from zascarr.core.matcher import normalize_title
+    serie = await mundo.serie("X-Men")
+    await mundo.guardar(AliasImportado(
+        id=uuid4(), alias_id=uuid4(), version=1,
+        patron_norm=normalize_title("The Uncanny X-Men"), series_id=serie.id,
+        origen=OrigenAlias.IMPORTADO, estado=EstadoAlias.ACTIVO))
+    await mundo.deseo(serie=serie, numero=12)
+    mundo.resultados = [resultado("The Uncanny X-Men 012.cbz")]
+    await mundo.ciclo()
+
+    assert mundo.buscadas == ["X-Men 12", "uncanny x men"]
+    assert mundo.enviadas == ["The Uncanny X-Men 012.cbz"]
+
+
+async def test_el_alias_importado_propuesto_no_se_consulta(mundo):
+    from zascarr.core.matcher import normalize_title
+    serie = await mundo.serie("X-Men")
+    await mundo.guardar(AliasImportado(
+        id=uuid4(), alias_id=uuid4(), version=1,
+        patron_norm=normalize_title("The Uncanny X-Men"), series_id=serie.id,
+        origen=OrigenAlias.IMPORTADO, estado=EstadoAlias.PROPUESTO))
+    await mundo.deseo(serie=serie, numero=12)
+    mundo.resultados = [resultado("X-Men 012.cbz")]
+    await mundo.ciclo()
+
+    assert mundo.buscadas == ["X-Men 12"]
+
+
+async def test_una_busqueda_a_mano_no_expande_alias(mundo):
+    from zascarr.core.matcher import normalize_title
+    serie = await mundo.serie("X-Men")
+    await mundo.guardar(LocalAlias(
+        id=uuid4(), series_id=serie.id, pattern_norm=normalize_title("La Patrulla-X"),
+        estado=EstadoAlias.ACTIVO))
+    await mundo.deseo(serie=serie, search_query="X-Men 12")
+    mundo.resultados = [resultado("X-Men 012.cbz")]
+    await mundo.ciclo()
+
+    assert mundo.buscadas == ["X-Men 12"]
+
+
+# ── BL-CAND1: un candidato guardado evita la segunda búsqueda ─────────────────
+
+async def test_un_deseo_con_candidato_guardado_se_envia_sin_buscar(mundo):
+    from zascarr.services.candidatos import serializar_candidato
+    serie = await mundo.serie("Batman")
+    candidato = resultado("Batman 012.cbz")
+    mundo.resultados = [candidato]
+    deseo = await mundo.deseo(serie=serie, numero=12,
+                              candidates=[serializar_candidato(candidato)])
+    await mundo.ciclo()
+
+    assert mundo.buscadas == []
+    assert mundo.enviadas == ["Batman 012.cbz"]
+    assert (await mundo.ver(deseo)).status is WishlistStatus.DOWNLOADING
+
+
+# ── BL-IDIOMA1: el idioma del deseo filtra el envío ──────────────────────────
+
+async def test_el_idioma_del_deseo_decide_que_release_se_envia(mundo):
+    serie = await mundo.serie("Batman")
+    await mundo.deseo(serie=serie, numero=12, language="es")
+    mundo.resultados = [
+        resultado("Batman 012 [ESP].cbz"),
+        resultado("Batman 012 [ENG].cbz"),
+    ]
+
+    await mundo.ciclo()
+
+    assert mundo.enviadas == ["Batman 012 [ESP].cbz"]
+
+
+# ── BL-CAD1: la cadencia se estira con la antigüedad ─────────────────────────
+
+async def _envejecer(mundo, deseo, *, dias: int, ultima_hace_horas: int) -> None:
+    async with mundo.fab() as s:
+        await s.execute(text(
+            "update wishlist set added_at = now() - make_interval(days => :d), "
+            "last_searched_at = now() - make_interval(hours => :h) where id = :i"),
+            {"d": dias, "h": ultima_hace_horas, "i": deseo.id})
+        await s.commit()
+
+
+async def test_un_deseo_de_tres_dias_espera_un_dia(mundo):
+    serie = await mundo.serie("Antigua")
+    deseo = await mundo.deseo(serie=serie, numero=12)
+    await _envejecer(mundo, deseo, dias=3, ultima_hace_horas=7)
+    await mundo.ciclo()
+    assert mundo.buscadas == []
+    await _envejecer(mundo, deseo, dias=3, ultima_hace_horas=25)
+    await mundo.ciclo()
+    assert mundo.buscadas == ["Antigua 12"]
+
+
+async def test_un_deseo_de_tres_semanas_espera_una_semana(mundo):
+    serie = await mundo.serie("Muy antigua")
+    deseo = await mundo.deseo(serie=serie, numero=12)
+    await _envejecer(mundo, deseo, dias=21, ultima_hace_horas=48)
+    await mundo.ciclo()
+    assert mundo.buscadas == []
+    await _envejecer(mundo, deseo, dias=21, ultima_hace_horas=8 * 24)
+    await mundo.ciclo()
+    assert mundo.buscadas == ["Muy antigua 12"]

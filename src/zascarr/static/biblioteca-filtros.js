@@ -35,8 +35,7 @@
     panel.open = false;
     boton.focus();
   });
-  // H-21: al aplicar, el panel deja de tapar los resultados. Si el foco estaba dentro,
-  // pasa a la rejilla; si estaba en la búsqueda, se conserva (la persona puede seguir afinando).
+  // H-21: al aplicar, el panel deja de tapar los resultados y el foco pasa a la rejilla si estaba dentro.
   document.addEventListener("htmx:before:swap", (evento) => {
     focoEnPanel = esDeLaRejilla(evento.detail && evento.detail.ctx) && panel.open
       && panel.contains(document.activeElement);
@@ -49,9 +48,8 @@
   });
 })();
 
-/* #1120: si una petición que actualiza la rejilla falla (red caída, 4xx/5xx), la lista anterior
-   no pasa por resultado: se avisa, se marca como anterior y se puede repetir la misma petición.
-   htmx 4 sustituye por defecto las respuestas 4xx/5xx, así que aquí se cancela ese intercambio. */
+/* #1120: si la petición que actualiza la rejilla falla, se avisa y se deja la lista anterior;
+   htmx 4 sustituiría las respuestas 4xx/5xx, así que aquí se cancela ese intercambio. */
 (() => {
   const region = document.getElementById("busqueda-fallo");
   const plantilla = document.getElementById("busqueda-fallo-plantilla");
@@ -117,26 +115,28 @@
   });
 })();
 
-/* UXA-08c (#1214): tras pulsar «Buscar», el resultado queda a la vista. En el móvil la lista empieza
-   bajo las acciones auxiliares y la persona creía que «Buscar» no había hecho nada hasta desplazarse.
-   Solo cuando la búsqueda se envía (botón o Intro): cambiar un filtro o el orden no mueve la página.
-   Solo se desplaza (sin mover el foco: la persona puede seguir afinando el título); el recuento ya se
-   anuncia en su región `role="status"`. */
+/* UXA-08c (#1214) + U41: al buscar, los resultados quedan a la vista; si el envío fue con Intro,
+   además reciben el foco. Un filtro, un clic en «Buscar» o un fallo no lo mueven. */
 (() => {
   const formulario = document.getElementById("filtros");
   const rejilla = document.getElementById("rejilla");
   if (!formulario || !rejilla || !window.htmx) return;
 
   let buscando = false;
+  let porTeclado = false;
   const esDeLaRejilla = (ctx) => {
     if (!ctx) return false;
     const destino = typeof ctx.target === "string" ? document.querySelector(ctx.target) : ctx.target;
     return destino === rejilla;
   };
 
+  formulario.addEventListener("keydown", (evento) => {
+    porTeclado = evento.key === "Enter" && evento.target?.id === "f-q";
+  });
   formulario.addEventListener("submit", () => { buscando = true; });
   document.addEventListener("htmx:after:swap", (evento) => {
     if (!buscando || !esDeLaRejilla(evento.detail && evento.detail.ctx)) return;
+    if (porTeclado) rejilla.focus({ preventScroll: true });
     const alto = window.innerHeight || document.documentElement.clientHeight;
     if (rejilla.getBoundingClientRect().top < alto * 0.55) return;   // ya se ve
     const sinMovimiento = window.matchMedia
@@ -145,6 +145,6 @@
   });
   // Una búsqueda que falla o se cancela no debe dejar la marca puesta para el siguiente cambio de filtro.
   document.addEventListener("htmx:finally:request", (evento) => {
-    if (esDeLaRejilla(evento.detail && evento.detail.ctx)) buscando = false;
+    if (esDeLaRejilla(evento.detail && evento.detail.ctx)) { buscando = false; porTeclado = false; }
   });
 })();

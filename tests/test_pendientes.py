@@ -21,11 +21,14 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
+import pytest
 from fastapi.testclient import TestClient
 
+from zascarr.config import get_settings
 from zascarr.database import get_db
 from zascarr.main import app
 from zascarr.models import ComicTradition, File, FileFormat, Series
+from zascarr.services import portada_numero
 from zascarr.web.pendientes import RECONTAR_MENU, RESPUESTA_INESPERADA, RESPUESTAS
 
 
@@ -66,7 +69,8 @@ def cola_de(files: list, hermanos: list | None = None) -> list:
     for f in files:
         f.imported_at = f.imported_at or ahora
     if not files:
-        return [FakeExecResult(0), FakeExecResult([])]
+        # U48: con la cola vacía se pregunta además si hay algún archivo registrado (aquí, sí).
+        return [FakeExecResult(0), FakeExecResult([]), FakeExecResult(True)]
     return [FakeExecResult(len(files)), FakeExecResult(files), FakeExecResult(0),
             FakeExecResult(hermanos or []), FakeExecResult([])]      # BL-UX10: vinculables
 
@@ -292,6 +296,10 @@ class TestLaAsignacionSeRotulaOrganizar:
         assert 'hx-post="/ui/pendientes/{{ file_id }}/asignar"' in previa
         assert "Confirmar y organizar" in previa
 
+    def test_no_muestra_la_carpeta_interna_unsorted(self):
+        html, _, _ = self._tarjeta()
+        assert "_unsorted" not in self._texto_visible(html)
+
     def test_el_recorrido_no_cambia_misma_ruta_y_mismos_campos(self):
         html, file, sid = self._tarjeta()
         assert f'hx-get="/ui/pendientes/{file.id}/asignar/previa"' in html
@@ -384,6 +392,12 @@ class TestAsignar:
 
 class TestPortada:
 
+    @pytest.fixture(autouse=True)
+    def _covers_en_tmp(self, tmp_path, monkeypatch):
+        ajustes = get_settings().model_copy(update={"covers_cache_path": tmp_path / "covers",
+                                                    "lector_rar_enabled": True})
+        monkeypatch.setattr(portada_numero, "get_settings", lambda: ajustes)
+
     def test_extraida_correctamente(self, tmp_path):
         path = tmp_path / "comic.cbz"
         with zipfile.ZipFile(path, "w") as zf:
@@ -402,9 +416,26 @@ class TestPortada:
         assert r.status_code == 200
         assert r.headers["content-type"] == "image/jpeg"
 
-    def test_regresion_240_sin_escribir_cache_y_etag_del_origen(self, tmp_path):
-        """AC-03 (FR-17): «Por revisar» sigue a 240, sin escribir en `covers/` y con el
-        ETag del `mtime` del fichero ORIGEN (no el de una caché)."""
+    def test_un_cbr_rar_se_sirve_desde_la_cache(self, tmp_path, monkeypatch):
+        path = tmp_path / "comic.cbr"
+        path.write_bytes(b"Rar!\x1a\x07\x00")
+        file = File(id=uuid4(), file_path=str(path), file_name="comic.cbr",
+                    file_format=FileFormat.CBR,
+                    metadata_={"formato_contenido": {"firma": "rar"}})
+        monkeypatch.setattr(portada_numero, "lector_rar_disponible", lambda: True)
+        monkeypatch.setattr(portada_numero, "portada_de_rar",
+                            lambda *_a, **_k: (b"\xff\xd8\xff\xd9", "image/jpeg"))
+
+        with use_fake_session(FakeSession(get_map={(File, file.id): file})) as client:
+            r = client.get(f"/ui/pendientes/{file.id}/portada")
+
+        assert r.status_code == 200
+        assert r.headers["content-type"] == "image/jpeg"
+        cache = tmp_path / "covers" / "v3" / "numero" / f"{file.id}.jpg"
+        assert cache.is_file()
+
+    def test_la_miniatura_240_se_cachea_y_el_etag_es_de_la_cache(self, tmp_path):
+        """BL-PORT8: «Por revisar» reutiliza la caché de 240 px de BL-INF4 y su ETag."""
         import io
 
         from PIL import Image
@@ -417,15 +448,18 @@ class TestPortada:
 
         file = File(id=uuid4(), file_path=str(path),
                     file_name="comic.cbz", file_format=FileFormat.CBZ)
-        antes = set(tmp_path.iterdir())
         with use_fake_session(FakeSession(get_map={(File, file.id): file})) as client:
             r = client.get(f"/ui/pendientes/{file.id}/portada")
+            assert r.status_code == 200
+            r304 = client.get(f"/ui/pendientes/{file.id}/portada",
+                              headers={"If-None-Match": r.headers["etag"]})
 
-        assert r.status_code == 200
         with Image.open(io.BytesIO(r.content)) as img:
             assert img.width <= 240
-        assert r.headers["etag"] == f'"{path.stat().st_mtime}"'
-        assert set(tmp_path.iterdir()) == antes, "«Por revisar» no escribe caché en disco"
+        cache = tmp_path / "covers" / "v3" / "numero" / f"{file.id}.jpg"
+        assert cache.is_file()
+        assert r.headers["etag"] == f'"{cache.stat().st_mtime_ns}"'
+        assert r304.status_code == 304
 
     def test_archivo_sin_miniatura_da_404(self, tmp_path):
         path = tmp_path / "roto.cbz"
@@ -435,11 +469,13 @@ class TestPortada:
         with use_fake_session(FakeSession(get_map={(File, file.id): file})) as client:
             r = client.get(f"/ui/pendientes/{file.id}/portada")
         assert r.status_code == 404
+        assert r.headers["Cache-Control"] == "no-store"
 
     def test_archivo_inexistente_da_404(self):
         with use_fake_session(FakeSession()) as client:
             r = client.get(f"/ui/pendientes/{uuid4()}/portada")
         assert r.status_code == 404
+        assert r.headers["Cache-Control"] == "no-store"
 
 
 class TestPreviaAsignacion:
@@ -465,6 +501,19 @@ class TestPreviaAsignacion:
         assert "Batman #012.cbz" in r.text
         assert "Confirmar y organizar" in r.text
         assert session.commit.await_count == 0
+
+    def test_la_previa_pinta_el_aviso_de_copia_identica(self):
+        from zascarr.web import pendientes
+
+        previa = SimpleNamespace(
+            estado="ok", serie="Batman", numero="12", carpeta="Batman (2011)",
+            nombre="Batman #012.cbz", tomo_unico=False,
+            aviso_duplicado="El archivo «copia.cbz» es idéntico y ya está en tu biblioteca (Otra #1).",
+        )
+        html = pendientes.templates.env.get_template("_previa_asignacion.html").render(
+            previa=previa, file_id=uuid4(), series_id=uuid4(), issue_number="12")
+        assert "copia.cbz" in html and "Otra #1" in html
+        assert "Confirmar y organizar" in html
 
     def test_numero_vacio_avisa_sin_consultar_ni_escribir(self):
         file = File(id=uuid4(), file_path="/no/existe.cbz", file_name="x.cbz",
@@ -497,7 +546,7 @@ def test_tamano_de_pagina_25_conserva_el_cursor_y_el_filtro():
 
 def test_si_el_filtro_queda_vacio_se_puede_quitar():
     # 1) total filtrado (0), 2) lista vacía, 3) total sin filtro para explicar el «0 de 5».
-    with use_fake_session(FakeSession(exec_queue=cola_de([]) + [FakeExecResult(5)])) as client:
+    with use_fake_session(FakeSession(exec_queue=cola_de([])[:2] + [FakeExecResult(5)])) as client:
         r = client.get("/ui/pendientes?solo_sugerencia=1")
     assert r.status_code == 200
     assert "0 de 5 pendientes con sugerencia" in r.text

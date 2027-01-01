@@ -23,7 +23,7 @@ from zascarr.config import get_settings
 from zascarr.core.matcher import normalize_title
 from zascarr.models import Issue, Publisher, Series, Wishlist, WishlistPolicy, WishlistStatus
 from zascarr.services.comic_vine import ComicVineClient
-from zascarr.services.novedades_es import cargar_novedades_es
+from zascarr.services.novedades_es import cargar_novedades_es, novedades_es_en_memoria
 from zascarr.services.portada_coleccion import portada_cacheada
 
 logger = structlog.get_logger()
@@ -258,6 +258,21 @@ async def _items_de_la_semana(inicio: date, *, cliente=None) -> list[dict[str, A
     return items
 
 
+def _comic_vine_configurado(ajustes) -> bool:
+    return bool(getattr(ajustes, "comicvine_enabled", False)
+                and getattr(ajustes, "comicvine_api_key", ""))
+
+
+def semana_en_memoria(inicio: date, *, hoy: date | None = None) -> bool:
+    """¿Se puede enseñar la semana sin salir a Internet? (U44)"""
+    if not novedades_es_en_memoria(hoy or date.today()):
+        return False
+    if not _comic_vine_configurado(get_settings()):
+        return True
+    guardado = _CACHE.get(inicio)
+    return guardado is not None and time.monotonic() - guardado[0] < _TTL_S
+
+
 async def cargar_semana(db: AsyncSession, inicio: date, *, cliente=None,
                         hoy: date | None = None) -> Semana:
     """Consulta la fuente y cruza con las series seguidas. Sin escrituras."""
@@ -265,8 +280,7 @@ async def cargar_semana(db: AsyncSession, inicio: date, *, cliente=None,
     items: list[dict[str, Any]] = []
     fuente_caida = None
     fallos: list[str] = []
-    cv_configurado = bool(getattr(ajustes, "comicvine_enabled", False)
-                          and getattr(ajustes, "comicvine_api_key", ""))
+    cv_configurado = _comic_vine_configurado(ajustes)
     if getattr(ajustes, "comicvine_enabled", False) and not cv_configurado:
         # Encendido pero sin clave: es una fuente que falta, no «cero novedades».
         fallos.append("Comic Vine")

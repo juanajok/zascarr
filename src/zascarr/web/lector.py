@@ -98,7 +98,7 @@ def espera_maxima_s() -> int:
 
 @router.get("/{file_id}", response_class=HTMLResponse)
 async def leer(request: Request, file_id: UUID, lista: str = Query(""),
-               saga: str = Query(""), en: str = Query(""),
+               saga: str = Query(""), en: str = Query(""), desde: str = Query(""),
                db: AsyncSession = Depends(get_db)) -> HTMLResponse:
     f = await db.get(File, file_id)
     if f is None or f.issue_id is None:
@@ -141,6 +141,8 @@ async def leer(request: Request, file_id: UUID, lista: str = Query(""),
             and total and actual >= total):
         # BL-SAGA1 (R-1): se vuelve a un tomo ya terminado para leer otro número; su final no sirve.
         actual = 1
+    if desde == "inicio":
+        actual = 1      # U47: «Volver a leer»; la página guardada no se toca hasta pasar página
     leido = progreso is not None and progreso.status is ReadingStatus.COMPLETED
     respuesta = templates.TemplateResponse(request, "lector.html", {
         "archivo": f, "numero": numero, "serie": serie, "total": total,

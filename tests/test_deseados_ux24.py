@@ -69,6 +69,11 @@ def test_ux24_aceptado_una_frase_con_enlace():
     assert m.start() < t.index('id="q-deseados"')
 
 
+def test_la_ayuda_de_deseados_menciona_blog_rss():
+    t = _texto(_pagina())
+    assert "blogs/RSS" in t
+
+
 def test_ux24_sin_aceptar_el_aviso_no_cambia():
     t = _pagina(aceptado=False)
     v = _texto(t)
@@ -152,7 +157,7 @@ def test_ux24_explica_el_tope_solo_si_hace_falta(monkeypatch):
     buscable = (WishlistStatus.WANTED, None)
     descargando = (WishlistStatus.DOWNLOADING, None)
     con_nueve = _pagina(*[buscable] * 9)
-    assert ("Se buscan uno tras otro y cada uno puede tardar hasta 2 minutos; por eso, 8 como "
+    assert ("Se buscan uno tras otro y las búsquedas se atienden por turno; por eso, 8 como "
             "máximo por tanda.") in _texto(con_nueve)
     ident = re.search(r'<button[^>]*id="marcar-lote"[^>]*aria-describedby="([^"]+)"', con_nueve)
     assert ident and f'id="{ident.group(1)}"' in con_nueve

@@ -43,6 +43,8 @@
 {% if solo_sugerencia %}
 {% set n_total = total_todos if total_todos is not none else 0 %}
 {{ ui.estado_vacio("0 de " ~ n_total ~ " pendientes con sugerencia", "Quita el filtro para ver todos los pendientes.") }}
+{% elif sin_registrar %}
+{{ ui.estado_vacio("Aún no has registrado tu biblioteca", "Registra los tebeos de tu disco y aquí saldrán los que haya que revisar.", ("Registrar mi biblioteca", "/ui/auditoria#registro")) }}
 {% else %}
 {{ ui.estado_vacio("Nada pendiente", "Todo lo importado se ha podido clasificar.") }}
 {% endif %}

@@ -859,6 +859,27 @@ async def safe_move_async(src: str | Path, dest: str | Path, *,
     return await asyncio.to_thread(safe_move, src, dest, raiz=raiz)
 
 
+def tiene_extension(nombre: str, extensiones) -> bool:
+    """¿Es su extensión una de `extensiones` (en minúsculas, con punto), venga en mayúsculas o
+    en minúsculas? Un nombre como `.cbr` no tiene extensión (BL-EXT1)."""
+    return os.path.splitext(nombre)[1].lower() in extensiones
+
+
+def buscar_por_extension(raiz, extensiones, onerror=None) -> Iterator[Path]:
+    """Archivos bajo `raiz` con una de esas extensiones, en una sola pasada. No entra en
+    `.zascarr/` (#478/#564: cuarentena y diario de conversión) ni sigue enlaces a carpetas.
+    `onerror` recibe cada carpeta que no se puede listar; sin él se salta.
+
+    Bloquea (E/S de disco): como los recorridos que la usan, desde un hilo."""
+    for carpeta, subcarpetas, nombres in os.walk(raiz, onerror=onerror):
+        subcarpetas[:] = [c for c in subcarpetas if c != ".zascarr"]
+        if ".zascarr" in Path(carpeta).parts:
+            continue
+        for nombre in nombres:
+            if tiene_extension(nombre, extensiones):
+                yield Path(carpeta) / nombre
+
+
 def listar_comics(dirs, extensiones) -> list[Path]:
     """Cómics bajo `dirs`, sin repetir el mismo fichero.
 
@@ -871,24 +892,7 @@ def listar_comics(dirs, extensiones) -> list[Path]:
     Bloquea (E/S de disco): llamarla siempre con `asyncio.to_thread` desde
     código async (CLAUDE.md §4).
     """
-    vistos: set[tuple[int, int]] = set()
-    archivos: list[Path] = []
-    for d in dirs:
-        if not d.exists():
-            continue
-        for ext in extensiones:
-            for f in d.rglob(f"*{ext}"):
-                if ".zascarr" in f.parts:
-                    continue
-                try:
-                    st = f.stat()
-                except OSError:
-                    continue
-                clave = (st.st_dev, st.st_ino)
-                if clave not in vistos:
-                    vistos.add(clave)
-                    archivos.append(f)
-    return archivos
+    return recorrer_comics([d for d in dirs if d.exists()], extensiones).archivos
 
 
 @dataclass(frozen=True)
@@ -904,14 +908,12 @@ class Recorrido:
 
 
 def recorrer_comics(dirs, extensiones) -> Recorrido:
-    """Como `listar_comics` (nombre que acaba en la extensión, sin repetir el inodo, sin seguir
-    enlaces a carpetas), pero DICE lo que no pudo mirar. `Path.rglob` salta en silencio una
-    subcarpeta sin permisos o un disco que falla a mitad; aquí cada carpeta que no se puede
-    listar, cada archivo que no se puede consultar y cada raíz que no existe suman a `ilegibles`.
+    """Como `listar_comics`, pero DICE lo que no pudo mirar: cada carpeta que no se puede
+    listar, cada archivo que no se puede consultar y cada raíz que no existe suman a
+    `ilegibles`.
 
     Bloquea (E/S de disco): llamarla siempre con `asyncio.to_thread` desde código async
     (CLAUDE.md §4)."""
-    exts = tuple(extensiones)
     vistos: set[tuple[int, int]] = set()
     archivos: list[Path] = []
     ilegibles = 0
@@ -924,23 +926,14 @@ def recorrer_comics(dirs, extensiones) -> Recorrido:
         if not d.is_dir():
             ilegibles += 1
             continue
-        for carpeta, subcarpetas, nombres in os.walk(d, onerror=_fallo):
-            # #478/#564: la cuarentena y el diario de conversión viven bajo
-            # `.zascarr/` dentro de la biblioteca; no son cómics que registrar.
-            subcarpetas[:] = [c for c in subcarpetas if c != ".zascarr"]
-            if ".zascarr" in Path(carpeta).parts:
+        for f in buscar_por_extension(d, extensiones, onerror=_fallo):
+            try:
+                st = f.stat()
+            except OSError:
+                ilegibles += 1
                 continue
-            for nombre in nombres:
-                if not nombre.endswith(exts):
-                    continue
-                f = Path(carpeta) / nombre
-                try:
-                    st = f.stat()
-                except OSError:
-                    ilegibles += 1
-                    continue
-                clave = (st.st_dev, st.st_ino)
-                if clave not in vistos:
-                    vistos.add(clave)
-                    archivos.append(f)
+            clave = (st.st_dev, st.st_ino)
+            if clave not in vistos:
+                vistos.add(clave)
+                archivos.append(f)
     return Recorrido(archivos, ilegibles)

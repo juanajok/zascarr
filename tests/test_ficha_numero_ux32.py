@@ -19,6 +19,14 @@ from zascarr.models import FileFormat
 from zascarr.web import series as web_series
 
 
+@pytest.fixture(autouse=True)
+def _sin_pedir(monkeypatch):
+    """Aquí no se mira si el número se puede pedir: U54 tiene sus pruebas con Postgres real."""
+    async def _estado(self, issue):
+        return "en_biblioteca"
+    monkeypatch.setattr("zascarr.services.wishlist.WishlistService.estado_de_numero", _estado)
+
+
 def _pedir(serie, issue) -> str:
     with use_fake_session(FakeSession([FakeExecResult([issue]), FakeExecResult([serie]),
                                        FakeExecResult([])])) as cliente:

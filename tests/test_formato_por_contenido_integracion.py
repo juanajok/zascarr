@@ -239,12 +239,16 @@ class TestReenlazarConservaElFormato:
 
 class TestTarjetaDePendientes:                                                              # U12 + #307
 
-    def test_la_tarjeta_usa_el_formato_guardado_para_decidir_si_hay_portada(self):
+    def test_la_tarjeta_usa_el_formato_guardado_y_el_lector_para_decidir_si_hay_portada(self, monkeypatch):
+        from zascarr.web import pendientes
         from zascarr.web.pendientes import _card
         base = dict(file_name="Serie 03.cbr", file_path="/x/Serie 03.cbr")
         cbr_zip = SimpleNamespace(**base, metadata_={"candidates": [], "formato_contenido": {"firma": "zip", "clase": "tebeo"}})
         cbr_rar = SimpleNamespace(**base, metadata_={"candidates": [], "formato_contenido": {"firma": "rar"}})
         sin = SimpleNamespace(**base, metadata_={"candidates": []})
+        monkeypatch.setattr(pendientes, "get_settings", lambda: SimpleNamespace(lector_rar_enabled=True))
+        assert _card(cbr_zip)["con_portada"] is True and _card(cbr_rar)["con_portada"] is True and _card(sin)["con_portada"] is True
+        monkeypatch.setattr(pendientes, "get_settings", lambda: SimpleNamespace(lector_rar_enabled=False))
         assert _card(cbr_zip)["con_portada"] is True and _card(cbr_rar)["con_portada"] is False and _card(sin)["con_portada"] is False
 
 

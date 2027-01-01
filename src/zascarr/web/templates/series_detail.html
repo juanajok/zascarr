@@ -188,6 +188,9 @@
 
 {% if present or sin_numero %}
 <h2>En tu biblioteca{% if present %} ({{ present|length }}){% endif %}</h2>
+{% if lecturas and lecturas.values()|selectattr("estado", "in", ("completed", "reading"))|list %}
+<p class="muted">Marcas: ✓ sin leer · i leyendo · sin marca, leído.</p>
+{% endif %}
 {% endif %}
 {#- BL-UX18: lo accionable es «Te faltan»; lo que ya tienes se consulta, así que con más de `limite` números va
     entero plegado (con el total en el resumen) y con `limite` o menos se enseña entero. -#}
@@ -373,7 +376,7 @@
     {% elif estado_coleccion.tipo == "completa" %}
       {{ ui.chip("neutro", "Completa") }}
     {% elif estado_coleccion.tipo == "faltan" %}
-      {{ ui.chip("neutro", "Te faltan " ~ (estado_coleccion.faltantes|length)) }}
+      {{ ui.chip("neutro", estado_coleccion.etiqueta) }}
     {% else %}
       {{ ui.chip("neutro", "No se puede calcular") }}
       {% if estado_coleccion.motivo %}{% set m = estado_coleccion.motivo %}<span class="muted">{{ m[:1]|upper ~ m[1:] }}{% if not m.endswith(".") %}.{% endif %}</span>{% endif %}

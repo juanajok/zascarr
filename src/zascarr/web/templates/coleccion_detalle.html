@@ -92,7 +92,7 @@
                   hx-trigger="click" hx-sync="closest .chip-previa:replace">Ver portada<span class="sr"> de {{ s.title }}</span></button>
           <span class="previa-numero" id="previa-m-{{ s.id }}" role="status" aria-live="polite" aria-atomic="true"></span>
         </span>
-        <span class="muted">{{ s.start_year or "Año no consta" }} · Guardada: {{ s.wishlist_policy_label }} · Efectiva: {{ s.politica_efectiva_label }}</span>
+        <span class="muted">{{ s.start_year or "Año no consta" }} · {% if s.politica_efectiva_label == s.wishlist_policy_label %}{{ s.wishlist_policy_label }}{% else %}Ahora: {{ s.politica_efectiva_label }} (por la colección){% endif %}</span>
       </div>
       <form method="post" action="/ui/colecciones/{{ coleccion.id }}/series/{{ s.id }}/quitar">
         <input type="hidden" name="q" value="{{ q|default('') }}">
@@ -113,7 +113,7 @@
 
 <section class="coleccion-panel">
   <h2>Datos y búsqueda</h2>
-  <form method="post" action="/ui/colecciones/{{ coleccion.id }}/editar" class="formulario">
+  <form method="post" action="/ui/colecciones/{{ coleccion.id }}/editar" class="formulario formulario-listas">
     <label for="name">Nombre</label>
     <input id="name" name="name" maxlength="120" required value="{{ valores.name if valores else coleccion.name }}">
     <label for="description">Descripción (opcional)</label>

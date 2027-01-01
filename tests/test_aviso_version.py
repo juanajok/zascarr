@@ -139,7 +139,9 @@ def test_estado_muestra_aviso_solo_lectura_sin_acciones(monkeypatch):
             assert fragmento.json() == {"estado": "actualizada"}
             monkeypatch.setattr(estado.aviso_version, "estado", lambda: "desconocida")
             assert client.get("/ui/version/estado").json() == {"estado": "desconocida"}
-            assert "consulta con quien lo instaló" in client.get("/estado").text
+            desconocida = client.get("/estado").text
+            assert "No se puede comprobar si hay una versión nueva. Puedes seguir usando ZascArr." in desconocida
+            assert "consulta con quien lo instaló" not in desconocida
             monkeypatch.setattr(estado.aviso_version, "estado", lambda: "comprobando")
             assert client.get("/ui/version/estado").json() == {"estado": "comprobando"}
             monkeypatch.setattr(estado.aviso_version, "estado", lambda: "disponible")

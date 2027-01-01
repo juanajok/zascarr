@@ -9,6 +9,7 @@ no aquí, mismo patrón que pendientes.py/ReviewService (B2).
 """
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from urllib.parse import quote, urlencode
 from uuid import UUID
 
@@ -20,18 +21,28 @@ from sqlalchemy.orm import selectinload
 
 from zascarr.config import get_settings
 from zascarr.database import get_db
-from zascarr.models import Issue, Series, Wishlist, WishlistStatus
+from zascarr.models import Issue, Series, Wishlist, WishlistOrigin, WishlistStatus
 from zascarr.services import quiero
 from zascarr.services.apartados import agrupar
+from zascarr.services.cadencia import proximo_intento, texto_de_proximo
+from zascarr.services.candidatos import desserializar_candidato
 from zascarr.services.causa_deseo import causa_de_motivo, cliente_de_descarga, motivo_visible
+from zascarr.services.cola_busqueda import cupo_de_busqueda
 from zascarr.services.estado_deseo import aspecto_de_deseo
+from zascarr.services.idiomas import (
+    OPCIONES_IDIOMA,
+    etiqueta_idioma,
+    idioma_declarado,
+)
 from zascarr.services.legal import is_acknowledged, require_legal_acknowledgment
 from zascarr.services.orchestrator import (
     Orchestrator,
     crear_token_candidato,
     prowlarr_configurado,
+    ultima_pasada,
     verificar_token_candidato,
 )
+from zascarr.services.primeros_pasos import hace_cuanto
 from zascarr.services.transmission import TransmissionClient
 from zascarr.services.wishlist import WishlistService
 from zascarr.web import quiero as web_quiero
@@ -80,6 +91,20 @@ def _row(item: Wishlist) -> dict:
         referencia = f"{referencia} #{numero}"
     causa = causa_de_motivo(item.last_error)
     buscable = item.status in (WishlistStatus.WANTED, WishlistStatus.FAILED)
+    secret = get_settings().secret_key
+    candidatos_guardados = []
+    if buscable:
+        for indice, dato in enumerate(getattr(item, "candidates", None) or []):
+            candidato = desserializar_candidato(dato)
+            if candidato is None:
+                continue
+            candidatos_guardados.append({
+                "c": candidato, "indice": indice,
+                "formato": _formato_de(candidato.title),
+                "idioma": etiqueta_idioma(idioma_declarado(candidato.title)),
+                "token": crear_token_candidato(item.id, candidato, secret),
+                "cliente": cliente_de_descarga(candidato.download_url),
+            })
     return {
         "item": item,
         "referencia": referencia,
@@ -107,6 +132,19 @@ def _row(item: Wishlist) -> dict:
         # BL-UX24: por buscar y con causa, una sola etiqueta con el detalle en un desplegable.
         "causa_plegable": buscable and causa is not None,
         "causa_abierta": causa is not None and causa.tipo in _CAUSAS_QUE_PIDEN_ALGO,
+        # BL-CAND1: los candidatos de la última búsqueda, para enviar sin volver a buscar.
+        "candidatos_guardados": candidatos_guardados,
+        # BL-CAD1: cuándo le toca al ciclo. La fila no lo inventa: usa la misma
+        # regla que `_elegibles`.
+        "proximo_intento_texto": texto_de_proximo(
+            proximo_intento(item, datetime.now(UTC),
+                            cooldown_horas=get_settings().orchestrator_retry_cooldown_hours),
+            datetime.now(UTC)),
+        # BL-IDIOMA1: idioma de descarga elegido para este deseo y para el selector.
+        "puede_cambiar_idioma": buscable,
+        "idioma_actual": getattr(item, "language", None) or "",
+        "idiomas": OPCIONES_IDIOMA,
+        "idioma_texto": etiqueta_idioma(getattr(item, "language", None)),
     }
 
 
@@ -119,7 +157,7 @@ async def _get_row(db: AsyncSession, item_id) -> dict:
 
 @router.get("", response_class=HTMLResponse)
 async def index(
-    request: Request, q: str = "", db: AsyncSession = Depends(get_db)
+    request: Request, q: str = "", idioma: str = "", db: AsyncSession = Depends(get_db)
 ) -> HTMLResponse:
     # UATP-01b (#1199): la consulta viaja en la URL para recuperarla al volver (p. ej. tras
     # el aviso legal). Más de 200 caracteres se ignora, igual que el retorno legal.
@@ -139,18 +177,51 @@ async def index(
     # una fila concreta) — se muestra como banner aparte, no se escribe
     # en Wishlist.last_error de cada item (ver services/orchestrator.py).
     aviso_legal_pendiente = not await is_acknowledged(db)
+    if aviso_legal_pendiente:
+        for row in rows:
+            row["proximo_intento_texto"] = None  # U56: sin aviso legal no se busca nada
     settings = get_settings()
     prowlarr_incompleto = bool(
         getattr(settings, "prowlarr_enabled", False) and not prowlarr_configurado(settings))
     en_descarga = sum(
         1 for r in rows
         if r["item"].status in (WishlistStatus.DOWNLOADING, WishlistStatus.DOWNLOADED))
-    series_list = await WishlistService(db).search_series(consulta) if consulta else None
+    idioma = idioma.strip().lower()[:10]
+    series_list = (await WishlistService(db).search_series(consulta, idioma=idioma)
+                   if consulta and idioma else
+                   await WishlistService(db).search_series(consulta) if consulta else None)
+    ahora = datetime.now(UTC)
+    cooldown = settings.orchestrator_retry_cooldown_hours
+    ultima_busqueda = max(
+        (i.last_searched_at for i in items if i.last_searched_at), default=None)
+    en_memoria = ultima_pasada()
+    if en_memoria is not None and (ultima_busqueda is None or en_memoria > ultima_busqueda):
+        ultima_busqueda = en_memoria
+    proximos = [proximo_intento(i, ahora, cooldown_horas=cooldown) for i in items]
+    proximos = [p for p in proximos if p is not None]
+    proximo = min(proximos) if proximos else None
+    cupo = settings.politica_busquedas_por_hora
+    usadas = sum(
+        1 for i in items
+        if i.origen == WishlistOrigin.POLICY and i.last_searched_at
+        and i.last_searched_at > ahora - timedelta(hours=1))
+    resumen_ciclo = {
+        "ultima": (f"{hace_cuanto(ultima_busqueda, ahora)}, "
+                   f"{ultima_busqueda.astimezone().strftime('%H:%M')}"
+                   if ultima_busqueda else "sin dato"),
+        "proximo": texto_de_proximo(proximo, ahora) or "no hay deseos en espera",
+        "cupo": ("desactivadas" if not cupo
+                 else f"{cupo} por hora ({usadas} "
+                      f"{'usada' if usadas == 1 else 'usadas'} en la última hora)"),
+    }
     return templates.TemplateResponse(
         request, "wishlist.html", {
             "consulta": consulta,
+            "idioma": idioma,
             "volver_legal": quote(
-                "/ui/wishlist?" + urlencode({"q": consulta}) if consulta else "/ui/wishlist",
+                "/ui/wishlist?" + urlencode(
+                    {"q": consulta, **({"idioma": idioma} if idioma else {})})
+                if consulta else "/ui/wishlist",
                 safe=""),
             "series_list": series_list,
             "rows": rows,
@@ -160,23 +231,26 @@ async def index(
             "en_descarga": en_descarga,
             "aviso_legal_pendiente": aviso_legal_pendiente,
             "prowlarr_incompleto": prowlarr_incompleto,
+            "resumen_ciclo": resumen_ciclo,
         }
     )
 
 
 @router.get("/buscar-serie", response_class=HTMLResponse)
 async def buscar_serie(
-    request: Request, q: str = "", db: AsyncSession = Depends(get_db)
+    request: Request, q: str = "", idioma: str = "", db: AsyncSession = Depends(get_db)
 ) -> HTMLResponse:
-    series_list = await WishlistService(db).search_series(q)
+    idioma = idioma.strip().lower()[:10]
+    series_list = (await WishlistService(db).search_series(q, idioma=idioma) if idioma
+                   else await WishlistService(db).search_series(q))
     respuesta = templates.TemplateResponse(
-        request, "_resultados_series_wishlist.html", {"series_list": series_list}
+        request, "_resultados_series_wishlist.html", {"series_list": series_list, "idioma": idioma}
     )
     # Reemplaza (no apila) la URL de la página con la consulta: recargar, un enlace y el
     # retorno del aviso legal la conservan sin llenar el historial de una entrada por tecla.
     consulta = q.strip()
     respuesta.headers["HX-Replace-Url"] = (
-        "/ui/wishlist?" + urlencode({"q": consulta})
+        "/ui/wishlist?" + urlencode({"q": consulta, **({"idioma": idioma} if idioma else {})})
         if consulta and len(q) <= _MAX_CONSULTA else "/ui/wishlist")
     return respuesta
 
@@ -236,26 +310,27 @@ async def pedir(
              dependencies=[Depends(require_legal_acknowledgment)])
 async def numeros_encontrados(
     request: Request, series_id: UUID = Form(...), buscar: bool = Form(default=False),
-    db: AsyncSession = Depends(get_db),
+    seguir: bool = Form(default=False), db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     serie = await web_quiero.serie_de(db, series_id)
     if serie is None:
         return web_quiero.error(request, web_quiero.SERIE_AUSENTE)
-    return await web_quiero.numeros(request, db, serie, buscar=buscar)
+    return await web_quiero.numeros(request, db, serie, buscar=buscar, seguir=seguir)
 
 
 @router.post("/pedir-numeros", response_class=HTMLResponse,
              dependencies=[Depends(require_legal_acknowledgment)])
 async def pedir_numeros(
     request: Request, series_id: UUID = Form(...), numeros: list[str] = Form(default=[]),
-    buscar: bool = Form(default=False), db: AsyncSession = Depends(get_db),
+    buscar: bool = Form(default=False), seguir: bool = Form(default=False),
+    db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     serie = await web_quiero.serie_de(db, series_id)
     if serie is None:
         return web_quiero.error(request, web_quiero.SERIE_AUSENTE)
     try:
         marcados = [quiero.validar_numero(n) for n in numeros]
-        pedido = await quiero.pedir_numeros(db, serie, marcados)
+        pedido = await quiero.pedir_numeros(db, serie, marcados, seguir=seguir)
     except quiero.PeticionNoValidaError as exc:
         return web_quiero.error_en_la_lista(request, series_id, str(exc))
     return await web_quiero.responder(request, db, pedido, series_id, buscar=buscar)
@@ -380,20 +455,39 @@ def _formato_de(titulo: str) -> str:
     return "?"
 
 
-@router.post("/{item_id}/buscar-ahora", response_class=HTMLResponse,
-             dependencies=[Depends(require_legal_acknowledgment)])
+@router.post("/{item_id}/idioma", response_class=HTMLResponse)
+async def cambiar_idioma(
+    item_id: UUID, request: Request, idioma: str = Form(default=""),
+    db: AsyncSession = Depends(get_db),
+) -> HTMLResponse:
+    """BL-IDIOMA1: elige el idioma de descarga de un deseo; no busca ni envía nada."""
+    try:
+        await WishlistService(db).set_language(item_id, idioma or None)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    row = await _get_row(db, item_id)
+    if row["proximo_intento_texto"] and not await is_acknowledged(db):
+        row["proximo_intento_texto"] = None      # U56: esta ruta no exige el aviso legal
+    return templates.TemplateResponse(request, "_fila_wishlist.html", {"row": row})
+
+
+@router.post("/{item_id}/buscar-ahora", response_class=HTMLResponse)
 async def buscar_ahora(
     item_id: UUID, request: Request, db: AsyncSession = Depends(get_db)
 ) -> HTMLResponse:
-    item = await db.get(Wishlist, item_id)
-    if not item:
-        raise HTTPException(status_code=404, detail="Item no encontrado")
-    orquestador = Orchestrator(db)
-    resultado = await orquestador.preview_candidates(item)
-    return templates.TemplateResponse(
-        request, "_candidatos_wishlist.html",
-        _panel_de_candidatos(item_id, item, resultado,
-                             orquestador.apartados.get(item.id, [])))
+    async with cupo_de_busqueda():
+        # BL-COLA1: la puerta legal consulta BD; va DESPUÉS del turno para no abrir
+        # 18 conexiones mientras las búsquedas esperan.
+        await require_legal_acknowledgment(request, db)
+        item = await db.get(Wishlist, item_id)
+        if not item:
+            raise HTTPException(status_code=404, detail="Item no encontrado")
+        orquestador = Orchestrator(db)
+        resultado = await orquestador.preview_candidates(item)
+        return templates.TemplateResponse(
+            request, "_candidatos_wishlist.html",
+            _panel_de_candidatos(item_id, item, resultado,
+                                 orquestador.apartados.get(item.id, [])))
 
 
 def _panel_de_candidatos(item_id: UUID, item: Wishlist, resultado: list | None,
@@ -407,6 +501,7 @@ def _panel_de_candidatos(item_id: UUID, item: Wishlist, resultado: list | None,
 
     def fila(candidato, indice: int, apartado=None) -> dict:
         return {"c": candidato, "indice": indice, "formato": _formato_de(candidato.title),
+                "idioma": etiqueta_idioma(idioma_declarado(candidato.title)),
                 "token": crear_token_candidato(item_id, candidato, secret),
                 "cliente": cliente_de_descarga(candidato.download_url), "apartado": apartado}
 
@@ -445,8 +540,7 @@ def _resultado_lote(request: Request, mensaje: str, parciales: list[str]):
     })
 
 
-@router.post("/buscar-lote", response_class=HTMLResponse,
-             dependencies=[Depends(require_legal_acknowledgment)])
+@router.post("/buscar-lote", response_class=HTMLResponse)
 async def buscar_lote(
     request: Request,
     item_id: list[UUID] = Form(default=[]),
@@ -460,40 +554,42 @@ async def buscar_lote(
     respuesta OOB conservando el mismo parcial que «Buscar ahora». No cambia el estado del
     deseo ni envía nada a los clientes de descarga.
     """
-    ids = list(dict.fromkeys(item_id))
-    if not ids:
-        return _resultado_lote(request, "No has seleccionado ningún deseo.", [])
-    if len(ids) > MAX_LOTE:
-        return _resultado_lote(
-            request,
-            f"Has seleccionado {len(ids)} deseos; el máximo por tanda es {MAX_LOTE}. "
-            "Marca menos y vuelve a intentarlo.", [])
-    orquestador = Orchestrator(db)
-    parciales: list[str] = []
-    buscados = 0
-    saltados = 0
-    plantilla = templates.env.get_template("_candidatos_wishlist.html")
-    for ident in ids:
-        item = await db.get(Wishlist, ident)
-        if item is None:
-            saltados += 1
-            continue
-        resultado = await orquestador.preview_candidates(item)
-        parcial = plantilla.render(**_panel_de_candidatos(
-            ident, item, resultado, orquestador.apartados.get(item.id, [])))
-        # El root del parcial ya tiene el id vivo: se le añade el swap OOB para que htmx
-        # sustituya ESE panel y no todo el contenedor del lote.
-        parcial = parcial.replace(
-            f'<div class="candidatos-wishlist" id="candidatos-{ident}">',
-            f'<div class="candidatos-wishlist" id="candidatos-{ident}" '
-            f'hx-swap-oob="outerHTML:#candidatos-{ident}">', 1)
-        parciales.append(parcial)
-        buscados += 1
-    mensaje = (f"Se buscaron {buscados} deseo{'s' if buscados != 1 else ''}; "
-               "cada resultado está en su fila.")
-    if saltados:
-        mensaje += f" {saltados} ya no estaban en la lista."
-    return _resultado_lote(request, mensaje, parciales)
+    async with cupo_de_busqueda():
+        await require_legal_acknowledgment(request, db)
+        ids = list(dict.fromkeys(item_id))
+        if not ids:
+            return _resultado_lote(request, "No has seleccionado ningún deseo.", [])
+        if len(ids) > MAX_LOTE:
+            return _resultado_lote(
+                request,
+                f"Has seleccionado {len(ids)} deseos; el máximo por tanda es {MAX_LOTE}. "
+                "Marca menos y vuelve a intentarlo.", [])
+        orquestador = Orchestrator(db)
+        parciales: list[str] = []
+        buscados = 0
+        saltados = 0
+        plantilla = templates.env.get_template("_candidatos_wishlist.html")
+        for ident in ids:
+            item = await db.get(Wishlist, ident)
+            if item is None:
+                saltados += 1
+                continue
+            resultado = await orquestador.preview_candidates(item)
+            parcial = plantilla.render(**_panel_de_candidatos(
+                ident, item, resultado, orquestador.apartados.get(item.id, [])))
+            # El root del parcial ya tiene el id vivo: se le añade el swap OOB para que htmx
+            # sustituya ESE panel y no todo el contenedor del lote.
+            parcial = parcial.replace(
+                f'<div class="candidatos-wishlist" id="candidatos-{ident}">',
+                f'<div class="candidatos-wishlist" id="candidatos-{ident}" '
+                f'hx-swap-oob="outerHTML:#candidatos-{ident}">', 1)
+            parciales.append(parcial)
+            buscados += 1
+        mensaje = (f"Se buscaron {buscados} deseo{'s' if buscados != 1 else ''}; "
+                   "cada resultado está en su fila.")
+        if saltados:
+            mensaje += f" {saltados} ya no estaban en la lista."
+        return _resultado_lote(request, mensaje, parciales)
 
 
 @router.post("/{item_id}/cancelar-busqueda", response_class=HTMLResponse)
