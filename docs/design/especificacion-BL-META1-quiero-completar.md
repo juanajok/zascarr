@@ -22,7 +22,8 @@ lo que persigo entre cientos de series.
 ## 3. Contrato
 
 ### R1. Apuntar y quitar
-- Botón neutro «Quiero completarla» en la ficha de una **serie** a la que le faltan números calculables y en la de una **saga** con números que
+- Botón neutro «Quiero completarla» en la ficha de una **serie** a la que le faltan números calculables (junto a «Te faltan (N)»: la cabecera
+  ya está en su presupuesto de palabras) y en la de una **saga** con números que
   no tienes. Apuntada, dice «Ya no quiero completarla» y sigue visible aunque deje de faltar nada.
 - Sin JavaScript. Repetir no duplica. Con cinco no guarda y lo dice.
 - El servidor no apunta una serie cuyo avance no se puede calcular, ni una marcada «No la voy a completar», y lo explica.

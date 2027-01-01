@@ -41,7 +41,7 @@
     <h1>Inicio</h1>
   </div>
   {% include "_aviso_busquedas_en_pausa.html" %}
-  {% if quitada %}{{ ui.aviso("ok", "Quitada de «Quiero leer».", foco=true) }}{% endif %}
+  {% if quitada %}{{ ui.aviso("ok", "Quitada de «" ~ quitada ~ "».", foco=true) }}{% endif %}
 
   {#- Una sola cuenta que cuadra (caso real, 2026-10-20: «encontramos 1542 · registrados 1325», paso 1 «Hecho»
       y «Revisa 1322» sin decir cómo encajaban): lo registrado y en qué punto está, con partes que suman el
@@ -117,6 +117,10 @@
     {% if v.objetivos %}
     {% set objetivos = v.objetivos %}
     {% include "_quiero_leer.html" %}
+    {% endif %}
+    {% if v.metas %}
+    {% set metas = v.metas %}
+    {% include "_quiero_completar.html" %}
     {% endif %}
 
     {#- Sin nada registrado no hay «colección» que medir: el subtítulo ya dice lo que se encontró. -#}

@@ -25,6 +25,9 @@ templates.env.filters["fecha_llana"] = fecha_llana
 
 router = APIRouter(prefix="/ui", tags=["ui"])
 
+#: De qué lista se acaba de quitar algo (`?quitada=`).
+_QUITADA = {"1": "Quiero leer", "2": "Quiero completar"}
+
 
 @router.get("/", response_class=HTMLResponse)
 async def dashboard(request: Request, quitada: str = Query(default=""),
@@ -32,7 +35,7 @@ async def dashboard(request: Request, quitada: str = Query(default=""),
     """Inicio: primeros pasos derivados del estado y las cifras de la colección."""
     vista = await cargar_inicio(db)
     return templates.TemplateResponse(request, "dashboard.html",
-                                      {"v": vista, "quitada": quitada == "1"})
+                                      {"v": vista, "quitada": _QUITADA.get(quitada)})
 
 
 def _descarga(contenido: str, ahora: str) -> Response:

@@ -1356,6 +1356,22 @@ class ReadingGoal(Base):
         DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
+class CompletionGoal(Base):
+    """BL-META1: serie o saga que la persona se propone completar («Quiero completar»)."""
+    __tablename__ = "completion_goals"
+    __table_args__ = (
+        CheckConstraint("num_nonnulls(series_id, story_arc_id) = 1",
+                        name="ck_completion_goals_un_destino"),
+    )
+    id: Mapped[str] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid4)
+    series_id: Mapped[str|None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("series.id", ondelete="CASCADE"), unique=True)
+    story_arc_id: Mapped[str|None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("story_arcs.id", ondelete="CASCADE"), unique=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class ReadingList(Base):
     __tablename__ = "reading_lists"
     id: Mapped[str] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid4)

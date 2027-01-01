@@ -145,6 +145,8 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 
 ### Añadido
 
+- **«Quiero completar» (BL-META1, 2027-01-01).** Apunta hasta cinco series o sagas que quieras completar y mira en el
+  Inicio cuántos números te faltan. Solo se ofrece donde se puede calcular. No busca ni descarga nada.
 - **Obra autoconclusiva / one-shot sin `#1` inventado (2026-11-17).** La ficha permite
   marcar una serie como **tomo único** (`SeriesKind.ONE_SHOT`) y Pendientes ofrece el alta
   «Es un tomo único / novela gráfica / one-shot»: crea la serie y su publicación (número solo

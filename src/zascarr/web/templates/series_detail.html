@@ -185,6 +185,7 @@
 {% elif huecos.computable and estado_coleccion.tipo != "no_completar" %}
 <p class="empty">Ningún hueco — la tienes completa.</p>
 {% endif %}
+{% if quiero_completar or estado_coleccion.tipo == "faltan" %}{% set quiero_ruta = "/ui/series/%s" % series.id %}{% include "_quiero_completar_boton.html" %}{% endif %}
 
 {% if present or sin_numero %}
 <h2>En tu biblioteca{% if present %} ({{ present|length }}){% endif %}</h2>

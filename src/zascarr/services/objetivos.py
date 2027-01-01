@@ -11,7 +11,7 @@ from uuid import UUID
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from zascarr.models import ReadingGoal, Series, StoryArc
+from zascarr.models import CompletionGoal, ReadingGoal, Series, StoryArc
 from zascarr.services.arcos import DetalleArco, detalle_arco
 from zascarr.services.lector import (
     ELEGIR,
@@ -25,7 +25,9 @@ from zascarr.services.lector import (
 MAXIMO = 5
 SERIE, SAGA = "serie", "saga"
 APUNTADA, LLENO, NO_EXISTE = "apuntada", "lleno", "no_existe"
-_DESTINOS = {SERIE: (ReadingGoal.series_id, Series), SAGA: (ReadingGoal.story_arc_id, StoryArc)}
+_DESTINOS = {SERIE: ("series_id", Series), SAGA: ("story_arc_id", StoryArc)}
+#: Las dos listas de la persona tienen la misma forma y las mismas reglas de apuntado.
+Lista = type[ReadingGoal] | type[CompletionGoal]
 
 
 @dataclass(frozen=True)
@@ -55,31 +57,34 @@ class Objetivo:
         return f"{texto} y {self.faltan} que no tienes" if self.faltan else texto
 
 
-async def esta_apuntada(db: AsyncSession, tipo: str, objeto_id: UUID) -> bool:
-    columna, _ = _DESTINOS[tipo]
+async def esta_apuntada(db: AsyncSession, tipo: str, objeto_id: UUID,
+                        lista: Lista = ReadingGoal) -> bool:
+    columna = getattr(lista, _DESTINOS[tipo][0])
     return (await db.execute(
-        select(ReadingGoal.id).where(columna == objeto_id))).scalar_one_or_none() is not None
+        select(lista.id).where(columna == objeto_id))).scalar_one_or_none() is not None
 
 
-async def apuntar(db: AsyncSession, tipo: str, objeto_id: UUID) -> str:
+async def apuntar(db: AsyncSession, tipo: str, objeto_id: UUID,
+                  lista: Lista = ReadingGoal) -> str:
     """Apunta una serie o saga; repetirlo no cambia nada. El commit es de quien llama."""
     # Dos pestañas a la vez no pueden dejar seis: la segunda espera al commit de la primera.
-    await db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('reading_goals', 0))"))
-    columna, modelo = _DESTINOS[tipo]
+    await db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:lista, 0))"),
+                     {"lista": lista.__tablename__})
+    campo, modelo = _DESTINOS[tipo]
     if await db.get(modelo, objeto_id) is None:
         return NO_EXISTE
-    if await esta_apuntada(db, tipo, objeto_id):
+    if await esta_apuntada(db, tipo, objeto_id, lista):
         return APUNTADA
-    if (await db.execute(select(func.count()).select_from(ReadingGoal))).scalar_one() >= MAXIMO:
+    if (await db.execute(select(func.count()).select_from(lista))).scalar_one() >= MAXIMO:
         return LLENO
-    db.add(ReadingGoal(**{columna.key: objeto_id}))
+    db.add(lista(**{campo: objeto_id}))
     await db.flush()
     return APUNTADA
 
 
-async def quitar(db: AsyncSession, tipo: str, objeto_id: UUID) -> None:
-    columna, _ = _DESTINOS[tipo]
-    await db.execute(delete(ReadingGoal).where(columna == objeto_id))
+async def quitar(db: AsyncSession, tipo: str, objeto_id: UUID,
+                 lista: Lista = ReadingGoal) -> None:
+    await db.execute(delete(lista).where(getattr(lista, _DESTINOS[tipo][0]) == objeto_id))
 
 
 def _accion(empezada: bool, que: str) -> str:
