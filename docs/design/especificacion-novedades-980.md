@@ -33,7 +33,7 @@
 |---|---|
 | NV-9 (P-8) | Los títulos de los tres estados vacíos van en minúsculas de frase (`titulo-frase`); los textos de BL-UX16 no cambian. |
 | NV-10 (P-8) | Una semana vacía ofrece «Ver la semana siguiente», conservando el alcance. |
-| NV-11 (P-8) | Si fallan todas las fuentes encendidas, es un error que las nombra y ofrece «Volver a intentarlo», también con Comic Vine apagado. Antes decía que las editoriales «no devolvieron novedades». |
+| NV-11 (P-8) | Si no llega nada y ha fallado alguna editorial (con Comic Vine apagado o sin clave) o Comic Vine, es un error que las nombra y ofrece «Volver a intentarlo», también con Comic Vine apagado. Antes decía que las editoriales «no devolvieron novedades». |
 | NV-12 (P-8) | Si falla una fuente y no hay nada que enseñar, el aviso dice que puede faltar algo, no que «el resto de la semana sí se muestra». |
 | NV-13 (P-12) | En la página, los enlaces sueltos y los de las tarjetas miden 24 px de alto o más. |
 
