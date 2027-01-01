@@ -161,7 +161,7 @@ def test_el_ejemplo_de_proxy_bloquea_mcp():
 
 
 def test_tras_revocar_el_foco_va_al_mensaje(web):
-    """El botón pulsado desaparece con la tarjeta: sin esto el foco vuelve al principio de la página."""
+    """El botón pulsado desaparece con la tarjeta: sin esto el foco vuelve al principio."""
     r = _post(web, f"claves/{uuid4()}/revocar")
     assert re.search(r'<p[^>]*tabindex="-1" autofocus[^>]*>Clave revocada', r.text)
     assert "autofocus" not in web.cliente.get("/ui/ajustes").text

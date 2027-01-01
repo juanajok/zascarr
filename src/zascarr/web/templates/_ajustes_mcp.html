@@ -56,7 +56,7 @@
       </div>{% endif %}
       {% endif %}
 
-      {% if mcp_revocada %}<p class="caption" role="status">Clave revocada: ya no sirve.</p>{% endif %}
+      {% if mcp_revocada %}<p class="caption" role="status" tabindex="-1" autofocus>Clave revocada: ya no sirve.</p>{% endif %}
       {% if mcp_claves is none %}<p class="ajustes-hint">No se ha podido leer la lista de claves.</p>{% endif %}
       {% if mcp_claves %}
       <ul>
