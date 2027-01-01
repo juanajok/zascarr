@@ -41,7 +41,7 @@ ejecutándose desde la propia actualización que usa esas claves.
 ## Vuelta atrás
 
 `rollback.sh` a una versión anterior a GR-1 devuelve la carpeta y los sockets al `PGID`, pero las claves siguen en `zascarr-ops`:
-los botones de copia y actualización quedan no disponibles (falla cerrado) hasta volver a actualizar. La biblioteca y las copias
+los botones de copia y actualización quedan no disponibles (falla cerrado). Para recuperarlos: volver a actualizar y **repetir el guion**. La biblioteca y las copias
 programadas no dependen de este grupo.
 
 ## Riesgo que queda
