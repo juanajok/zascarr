@@ -65,6 +65,22 @@ if [ "$(id -u zascarr)" != "${PUID}" ] || [ "$(id -g zascarr)" != "${PGID}" ]; t
     chown -R zascarr:zascarr /app /config/covers 2>/dev/null || true
 fi
 
+# #1420: las claves de mantenimiento pueden tener un grupo propio, distinto del de la biblioteca (PGID). Se toma de
+# la carpeta montada. No vale `group_add` en Compose: `setpriv --init-groups` (abajo) descarta los grupos de Docker.
+# SECURITY: solo si la carpeta es de root, que es quien elige el grupo; nunca el de root.
+adoptar_grupo_ops() {
+    [ -d "$1" ] && [ ! -L "$1" ] && [ "$(stat -c %u "$1")" = 0 ] || return 0
+    GID_OPS="$(stat -c %g "$1")"
+    { [ "${GID_OPS}" != 0 ] && [ "${GID_OPS}" != "${PGID}" ]; } || return 0
+    if getent group zascarr-ops >/dev/null 2>&1; then
+        groupmod -o -g "${GID_OPS}" zascarr-ops
+    else
+        groupadd -o -g "${GID_OPS}" zascarr-ops
+    fi && usermod -aG zascarr-ops zascarr
+}
+adoptar_grupo_ops "${OPS_DIR_MONTADO:-/run/zascarr-ops}" || \
+    echo "Aviso: ZascArr no puede usar las claves de mantenimiento; la copia y la actualización desde la web no estarán disponibles." >&2
+
 # Si una carpeta montada no existe en el host, Docker la crea como root y la app (que no lo es) no puede
 # escribir en ella. Se le cede solo si es de root y está VACÍA, como la deja Docker. Con algo dentro, o de otra
 # persona, es de quien la preparó: no se toca y la app explica qué pasa.
