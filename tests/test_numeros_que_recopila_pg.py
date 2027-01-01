@@ -126,7 +126,10 @@ async def test_p3_solo_cuenta_con_el_archivo_disponible(entorno):
             Issue.series_id == sid, Issue.issue_number == "1"))).scalar_one()
         uno.metadata_ = {"cubierto_por_tomo": "no-es-un-id"}
         await s.commit()
-    assert await _tiene(entorno, sid) == {2, 3}
+        # La cuenta sale de la lista del tomo; una marca rota no cuenta ni rompe la consulta.
+        marcados = (await s.execute(select(Issue.issue_number).where(
+            Issue.series_id == sid, tomos.cubierto_por_tomo()))).scalars().all()
+    assert sorted(marcados) == ["2", "3"] and await _tiene(entorno, sid) == {1, 2, 3}
 
 
 @pytest.mark.asyncio

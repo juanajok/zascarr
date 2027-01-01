@@ -33,7 +33,11 @@ desaparece, la ficha de la serie sigue contando esos números como tuyos; las sa
 
 ### R2. Qué cuenta
 Un número recopilado cuenta como tuyo solo si el archivo del tomo está disponible y sigue vinculado a una publicación de la misma serie: la regla de
-las sagas, ahora también en la ficha, la Biblioteca y el Inicio. Si el archivo vuelve, vuelve a contar. Una marca que no es un identificador no cuenta ni rompe la consulta.
+las sagas, ahora también en la ficha, la Biblioteca y el Inicio. Si el archivo vuelve, vuelve a contar. «Te faltan» y la Biblioteca leen la lista
+del tomo; las sagas y el porcentaje leído, la marca del número. Una marca rota no cuenta ni rompe la consulta.
+
+El filtro de la Biblioteca cuenta todas las series de una pasada. Contando serie a serie, con 300 series y 5.100 números, el coste estimado activaba el
+JIT de PostgreSQL y tardaba 7,5 s; así, 0,06 s (antes de esta historia, 0,24 s).
 
 ### R3. Verlo
 «Tomos y especiales» y las publicaciones sin número dicen «recopila 1-3, 7».
@@ -44,7 +48,7 @@ las sagas, ahora también en la ficha, la Biblioteca y el Inicio. Si el archivo 
 |---|---|
 | P-1 | Guardar, ampliar, reducir y vaciar; las marcas siguen a la lista |
 | P-2 | Dos tomos que se solapan: al corregir uno, el otro sigue cubriendo |
-| P-3 | Archivo desaparecido, desvinculado o marca inválida: no cuenta en ningún recuento; si vuelve, cuenta |
+| P-3 | Archivo desaparecido o desvinculado: no cuenta en ningún recuento; si vuelve, cuenta. Una marca rota no rompe la consulta |
 | P-4 | Texto no válido: no cambia nada y se explica |
 | P-5 | Grapa, otra serie o sin archivo: no se acepta |
 | P-6 | «Tomo 1» que recopila el #1: cuenta, y el tomo sigue en «Tomos y especiales» |

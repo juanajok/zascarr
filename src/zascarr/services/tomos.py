@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlalchemy import Integer, String, case, cast, func, literal, select, true
+from sqlalchemy import Integer, String, and_, case, cast, func, select, true
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,34 +31,36 @@ def cubierto_por_tomo():
     """Condición SQL sobre `Issue`: lo recopila un tomo disponible de su misma serie."""
     archivo, tomo = aliased(File), aliased(Issue)
     return (
-        select(literal(1)).select_from(archivo).join(tomo, tomo.id == archivo.issue_id)
-        .where(archivo.id == marca_de_tomo(), archivo.is_missing.is_(False),
-               tomo.series_id == Issue.series_id)
-        .correlate(Issue).exists()
+        select(tomo.series_id).select_from(archivo).join(tomo, tomo.id == archivo.issue_id)
+        .where(archivo.id == marca_de_tomo(), archivo.is_missing.is_(False))
+        .correlate(Issue).scalar_subquery() == Issue.series_id
     )
 
 
-def numeros_sin_ficha():
-    """(series_id, numero) recopilados que no tienen grapa en el catálogo donde poner la marca.
+def numeros_disponibles():
+    """(series_id, numero) de cada archivo disponible: el de la grapa, o los que recopila el tomo.
 
-    Pasa con un «Tomo 1»: ocupa el #1 de la serie y la grapa #1 no se puede crear.
+    Sale de la lista del tomo y no de las marcas: un «Tomo 1» ocupa el #1 de la serie y la grapa #1
+    no tiene ficha donde poner la marca. Es una sola pasada, sin repetir nada por serie: contado
+    serie a serie, el coste estimado activaba el JIT de PostgreSQL y el filtro de la Biblioteca
+    pasaba de 0,3 a 7,5 s.
     """
-    archivo, tomo, grapa = aliased(File), aliased(Issue), aliased(Issue)
-    lista = case((func.jsonb_typeof(archivo.metadata_[LISTA]) == "array", archivo.metadata_[LISTA]),
-                 else_=cast([], JSONB))
-    dichos = func.jsonb_array_elements_text(lista).table_valued("value", name="dichos")
-    valor = dichos.c.value
-    numero = cast(case((cast(valor, String).op("~")("^[0-9]{1,9}$"), cast(valor, String)),
-                       else_=None), Integer)
+    archivo, publicacion = aliased(File), aliased(Issue)
+    lista = archivo.metadata_[LISTA]
+    dichos = func.jsonb_array_elements_text(case(
+        (and_(publicacion.format == IssueFormat.SINGLE_ISSUE,
+              publicacion.issue_number.is_not(None)),
+         func.jsonb_build_array(func.trim(publicacion.issue_number))),
+        (func.jsonb_typeof(lista) == "array", lista),
+        else_=cast([], JSONB))).table_valued("value", name="dichos")
+    texto = cast(dichos.c.value, String)
+    numero = cast(case((texto.op("~")("^[0-9]{1,9}$"), texto), else_=None), Integer)
     return (
-        select(tomo.series_id.label("series_id"), numero.label("numero"))
-        .select_from(archivo).join(tomo, tomo.id == archivo.issue_id).join(dichos, true())
-        .where(archivo.metadata_.has_key(LISTA), archivo.is_missing.is_(False), numero.is_not(None),
-               ~select(literal(1)).where(
-                   grapa.series_id == tomo.series_id, grapa.format == IssueFormat.SINGLE_ISSUE,
-                   grapa.issue_number == cast(numero, grapa.issue_number.type),
-               ).correlate(tomo, dichos).exists())
-    ), tomo.series_id, numero
+        select(publicacion.series_id.label("series_id"), numero.label("numero"))
+        .select_from(archivo).join(publicacion, publicacion.id == archivo.issue_id)
+        .join(dichos, true())
+        .where(archivo.is_missing.is_(False), numero.is_not(None))
+    ), publicacion.series_id
 
 
 def en_rangos(numeros) -> str:
