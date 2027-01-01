@@ -1,0 +1,6 @@
+{#- BL-META1: `quiero_ruta` (ficha) y `quiero_completar` (¿ya apuntada?). Neutro, como «Quiero leerla». -#}
+<form method="post" action="{{ quiero_ruta }}/quiero-completar" class="quiero-leer-form">
+  <input type="hidden" name="accion" value="{{ 'quitar' if quiero_completar else 'apuntar' }}">
+  {% if volver %}<input type="hidden" name="volver" value="{{ volver }}">{% endif %}
+  <button type="submit" class="btn sm">{{ "Ya no quiero completarla" if quiero_completar else "Quiero completarla" }}</button>
+</form>

@@ -34,7 +34,7 @@ from zascarr.models import (
     File,
     ImportRun,
 )
-from zascarr.services import actividad, cobertura, objetivos
+from zascarr.services import actividad, cobertura, completar, objetivos
 from zascarr.services.lector import anotar_destinos
 from zascarr.services.legal import aceptacion_caducada, is_acknowledged
 from zascarr.services.library_adopter import LibraryAdopter
@@ -132,6 +132,8 @@ class VistaInicio:
     metadatos: cobertura.PasoMetadatos | None = None
     #: BL-OBJ1: «Quiero leer».
     objetivos: tuple[objetivos.Objetivo, ...] = ()
+    #: BL-META1: «Quiero completar».
+    metas: tuple[completar.Meta, ...] = ()
     #: BL-AVISO1: el aviso legal cambió después de aceptarlo y no se busca hasta aceptarlo otra vez.
     busquedas_en_pausa: bool = False
 
@@ -227,6 +229,15 @@ async def _quiero_leer(db: AsyncSession) -> tuple[objetivos.Objetivo, ...]:
         return ()
 
 
+async def _quiero_completar(db: AsyncSession) -> tuple[completar.Meta, ...]:
+    """Como «Quiero leer»: sin el bloque antes que sin Inicio."""
+    try:
+        return tuple(await completar.cargar(db))
+    except Exception as exc:  # noqa: BLE001 — un bloque opcional no puede romper el Inicio
+        logger.warning("inicio.metas_no_leidas", error=type(exc).__name__)
+        return ()
+
+
 async def cargar_inicio(db: AsyncSession) -> VistaInicio:
     resumen = await resumen_biblioteca(db)
     desglose = await desglose_registrados(db)
@@ -248,7 +259,8 @@ async def cargar_inicio(db: AsyncSession) -> VistaInicio:
     if continuar is not None:
         [continuar] = anotadas
     metadatos = await _aviso_metadatos(db)      # BL-UX23
-    quiero_leer = await _quiero_leer(db)        # BL-OBJ1: las últimas consultas del Inicio
+    quiero_leer = await _quiero_leer(db)        # BL-OBJ1
+    metas = await _quiero_completar(db)         # BL-META1: las últimas consultas del Inicio
     pasos = calcular_primeros_pasos(EstadoInicio(
         adopcion=adopcion,
         archivos_registrados=desglose.total,
@@ -266,5 +278,5 @@ async def cargar_inicio(db: AsyncSession) -> VistaInicio:
                        informe_hace=hace_cuanto(informe.fecha, ahora) if informe else None,
                        informe_antiguo=bool(informe and informe_antiguo(informe.fecha, ahora)),
                        continuar=continuar, continuar_fila=continuar_fila,
-                       metadatos=metadatos, objetivos=quiero_leer,
+                       metadatos=metadatos, objetivos=quiero_leer, metas=metas,
                        busquedas_en_pausa=en_pausa)
