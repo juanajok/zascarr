@@ -37,6 +37,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 
+from tests._uat import numero, serie
 from tests.test_vinculacion_previa_pg import (  # noqa: F401  (fixtures y ayudas compartidas)
     archivos,
     cliente,
@@ -167,6 +168,10 @@ class TestRangoYTotal:
         assert (await pedir()).total == await total_en_bd(entorno) == 7
 
     async def test_sin_pendientes_no_hay_rango_ni_enlaces_y_lo_dice(self, entorno):
+        # U48: «Nada pendiente» exige que haya algo registrado; sin nada, la pantalla guía.
+        async with entorno.banco.fabrica() as s:
+            await numero(s, await serie(s, "Flash"), "1")
+            await s.commit()
         p = await pedir()
         assert p.ids == [] and p.siguiente is None and p.anterior is None
         assert "Nada pendiente" in p.visible

@@ -37,7 +37,7 @@
   </button>
   <span class="htmx-indicator wishlist-buscando" id="buscando-{{ row.item.id }}"
         role="status" aria-live="polite">
-    Buscando en Prowlarr y en el foro… puede tardar hasta 2 minutos; no cierres la página.
+    Buscando en Prowlarr y en el foro… si hay otras búsquedas, se atienden por turno; no cierres la página.
     <button type="button" class="btn ghost sm"
             hx-get="/ui/wishlist/aviso-cancelado"
             hx-target="#aviso-cancelado-{{ row.item.id }}" hx-swap="innerHTML"
@@ -72,3 +72,4 @@
     Quitar
   </button>
 <div id="aviso-cancelado-{{ row.item.id }}" class="wishlist-aviso-cancelado" aria-live="polite"></div>
+{% if row.proximo_intento_texto %}<span class="muted wishlist-proximo">Próximo intento: {{ row.proximo_intento_texto }}.</span>{% endif %}

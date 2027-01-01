@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Borrar {{ lista.name }} — ZascArr{% endblock %}
+{% block content %}
+<a class="back-link" href="/ui/listas/{{ lista.id }}">← Volver a la lista</a>
+<h1>Borrar la lista</h1>
+<p>Vas a borrar <strong>{{ lista.name }}</strong>, con {{ total }} {{ "número" if total == 1 else "números" }} en su orden. No se puede deshacer.</p>
+<p class="caption">No se borra ningún tebeo: los números siguen en tu biblioteca.</p>
+<form method="post" action="/ui/listas/{{ lista.id }}/borrar">
+  <div class="edicion-acciones">
+    <button type="submit" class="btn primary">Sí, borrar la lista</button>
+    <a class="btn ghost" href="/ui/listas/{{ lista.id }}">Volver sin borrar</a>
+  </div>
+</form>
+{% endblock %}

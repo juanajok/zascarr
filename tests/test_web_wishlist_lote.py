@@ -267,7 +267,8 @@ async def test_buscar_ahora_sigue_si_el_cliente_desconecta(monkeypatch):
     item = _item()
     preview = AsyncMock(return_value=[_candidato()])
     monkeypatch.setattr(Orchestrator, "preview_candidates", preview)
-    sesion = FakeSession(get_map={(Wishlist, item.id): item})
+    # BL-COLA1: la ruta consulta el aviso legal dentro del turno de búsqueda.
+    sesion = FakeSession(get_map={(Wishlist, item.id): item}, exec_queue=[_accepted()])
     await buscar_ahora(item.id, _request_desconectado(), sesion)
     preview.assert_awaited_once()
 
@@ -278,7 +279,7 @@ async def test_buscar_lote_sigue_con_todos_si_el_cliente_desconecta(monkeypatch)
     preview = AsyncMock(return_value=[_candidato()])
     monkeypatch.setattr(Orchestrator, "preview_candidates", preview)
     sesion = FakeSession(get_map={(Wishlist, item1.id): item1,
-                                  (Wishlist, item2.id): item2})
+                                  (Wishlist, item2.id): item2}, exec_queue=[_accepted()])
     await buscar_lote(_request_desconectado(), [item1.id, item2.id], sesion)
     assert preview.await_count == 2
 

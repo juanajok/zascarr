@@ -62,13 +62,15 @@ def _deseo(numero: int | None = 17, **kw) -> Wishlist:
     return Wishlist(id=uuid4(), status=WishlistStatus.WANTED, numero=numero, **kw)
 
 
-def _orquestador(*, numero: int | None = 17, foro=DEL_FORO, prowlarr=()) -> Orchestrator:
+def _orquestador(*, numero: int | None = 17, foro=DEL_FORO, prowlarr=(),
+                 alias_consulta=(), alias=()) -> Orchestrator:
     """El foro simulado hace como el real: con el número en la consulta no encuentra nada."""
     orq = Orchestrator(db=Sesion())
 
     async def _objetivo(item):
         pedido = item.numero if item.numero is not None else numero
-        return ObjetivoDeDeseo(titulo="Absolute Batman", numero=pedido)
+        return ObjetivoDeDeseo(titulo="Absolute Batman", numero=pedido,
+                               alias=frozenset(alias), alias_consulta=tuple(alias_consulta))
 
     async def _consulta(item):
         if item.search_query:
@@ -170,10 +172,24 @@ async def test_una_espera_del_foro_no_se_comparte():
 
 # ── R4 ─────────────────────────────────────────────────────────────────────
 
-async def test_lo_encontrado_por_serie_no_se_envia_solo():
+async def test_lo_encontrado_por_serie_se_envia_si_es_seguro():
     orq = _orquestador()
     orq._send = AsyncMock(return_value="ref")
     item = _deseo()
+
+    assert await orq._process_item(item) is True
+
+    assert orq._send.await_args.args[1].title == "Absolute Batman 17.cbr"
+    assert item.status is WishlistStatus.DOWNLOADING
+    assert item.last_error is None
+    assert [c["title"] for c in item.candidates] == ["Absolute Batman 17.cbr"]
+
+
+async def test_lo_dudoso_sigue_sin_enviarse():
+    orq = _orquestador(foro=[_ed2k("Absolute Batman Especial 17.cbz")])
+    orq._send = AsyncMock(return_value="ref")
+    item = _deseo()
+
     assert await orq._process_item(item) is False
     orq._send.assert_not_awaited()
     assert item.status is WishlistStatus.WANTED
@@ -188,3 +204,50 @@ async def test_lo_de_prowlarr_se_sigue_enviando():
     assert await orq._process_item(item) is True
     assert orq._send.await_args.args[1] is torrent
     assert item.status is WishlistStatus.DOWNLOADING
+
+
+# ── BL-ALIAS1: los alias activos también se preguntan ───────────────────────
+
+async def test_alias_activo_se_pregunta_a_prowlarr_y_al_foro():
+    orq = _orquestador(alias_consulta=("patrulla x",), alias=("patrulla x",))
+
+    await orq._search_and_rank(_deseo())
+
+    assert [c.args[0] for c in orq._prowlarr.search.await_args_list] == [
+        "Absolute Batman 17", "patrulla x"]
+    assert _al_foro(orq) == ["Absolute Batman", "patrulla x"]
+
+
+async def test_la_respuesta_de_un_alias_se_comparte_entre_deseos():
+    orq = _orquestador(alias_consulta=("patrulla x",), alias=("patrulla x",))
+
+    await orq._search_and_rank(_deseo(numero=16))
+    await orq._search_and_rank(_deseo(numero=17))
+
+    assert _al_foro(orq) == ["Absolute Batman", "patrulla x"]
+    assert [c.args[0] for c in orq._prowlarr.search.await_args_list].count(
+        "patrulla x") == 1
+
+
+async def test_un_anual_no_expande_alias():
+    orq = _orquestador(numero=None, alias_consulta=("patrulla x",),
+                       alias=("patrulla x",))
+    orq._build_query = AsyncMock(return_value="Absolute Batman Annual")
+
+    await orq._search_and_rank(_deseo(numero=None))
+
+    assert _al_foro(orq) == ["Absolute Batman Annual"]
+    assert [c.args[0] for c in orq._prowlarr.search.await_args_list] == [
+        "Absolute Batman Annual"]
+
+
+# ── BL-CAND1: el hallazgo del foro se conserva ───────────────────────────────
+
+async def test_el_hallazgo_del_foro_queda_guardado_en_el_deseo():
+    orq = _orquestador(prowlarr=())
+    deseo = _deseo(17)
+
+    candidatos = await orq._search_and_rank(deseo)
+
+    assert [c.title for c in candidatos] == ["Absolute Batman 17.cbr"]
+    assert [c["title"] for c in deseo.candidates] == ["Absolute Batman 17.cbr"]

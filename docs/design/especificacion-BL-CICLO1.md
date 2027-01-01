@@ -157,3 +157,10 @@ deben seguir en verde sin tocarlas; si alguna choca, se para y se consulta.
 
 En la Pi, solo lectura: cuántos deseos no se han buscado nunca, antes y 48 h después, y cuántos en
 «Descargando…» tienen ya su archivo en la biblioteca.
+
+
+## Addendum BL-CAD1 (2026-12-29)
+
+La espera fija de 6 h se sustituye por una cadencia según la antigüedad del deseo: 6 h los dos
+primeros días, diaria hasta dos semanas y semanal después. El backoff de un fallo de envío y el
+resto de reglas de turno no cambian. Deseados enseña último paso, próximo intento y cupo.

@@ -41,6 +41,7 @@ from zascarr.services.colecciones import (
 from zascarr.services.legal import current_legal_version
 from zascarr.services.orchestrator import Orchestrator
 from zascarr.services.politica import politica_efectiva, querer_de_serie
+from zascarr.services.seguimiento import cargar_series_seguidas
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 pytestmark = pytest.mark.skipif(not TEST_DATABASE_URL, reason="requiere TEST_DATABASE_URL")
@@ -395,3 +396,17 @@ async def test_colecciones_solapadas_y_quitar_de_una_no_toca_la_otra(db):
     assert await quitar_serie(db, c1.coleccion.id, s.id)
     assert not await es_miembro(db, c1.coleccion.id, s.id)
     assert await es_miembro(db, c2.coleccion.id, s.id)
+
+
+async def test_el_veto_de_coleccion_alcanza_al_seguimiento(db):
+    c = await crear_coleccion(db, name="Vetada", description="",
+                              auto_search=CollectionAutoSearch.EXCLUIR.value)
+    vetada = await serie(db, "Vetada", collection=c.coleccion)
+    vetada.follow_new_issues = True
+    visible = await serie(db, "Visible")
+    visible.follow_new_issues = True
+    await db.flush()
+
+    series, _alias = await cargar_series_seguidas(db)
+
+    assert [s.id for s in series] == [visible.id]

@@ -100,6 +100,9 @@
       el selector de modo. -#}
   {% if hay_filtros %}
   {{ ui.estado_vacio("Sin resultados", "Cambia la búsqueda o quita algún filtro.", ("Limpiar filtros", url_limpiar), principal=false) }}
+  {% if filtros.q %}
+  <p>¿No la tienes todavía? <a href="/ui/descubrir?q={{ filtros.q | urlencode }}">Buscar «{{ filtros.q }}» en Descubrir</a>.</p>
+  {% endif %}
   {% else %}
   {#- El contador ya dice que no hay series: el título es la tarea (GitLab, «blank content»). -#}
   {{ ui.estado_vacio("Clasifica tus tebeos", "Las series aparecen aquí cuando clasificas los tebeos de tu disco.", ("Ir a Por revisar", "/ui/pendientes"), principal=false) }}
@@ -130,6 +133,7 @@
              hx-get="/ui/series/{{ series.id }}/previa"
              hx-target="#previa-l-{{ series.id }}" hx-swap="innerHTML"
              hx-trigger="focusin delay:150ms" hx-sync="closest .chip-previa:replace">{{ series.title }}</a>
+          {% if filtros.language and not (series.language or '')|trim %}<span>Idioma no indicado</span>{% endif %}
           <button type="button" class="btn ghost sm chip-previa-boton"
                   hx-get="/ui/series/{{ series.id }}/previa"
                   hx-target="next .previa-numero" hx-swap="innerHTML"
@@ -155,7 +159,7 @@
   {% set total_lectura = series.lectura_total|default(0, true) %}
   {% set en_curso = series.lectura_en_curso|default(false, true) %}
   {% set con_lectura = total_lectura and (leidos or en_curso) %}
-  <a class="library-card" id="serie-{{ series.id }}" href="{{ url_serie(series.id) }}" aria-label="{{ series.title }}{% if con_lectura %}{% if en_curso %}, en curso{% endif %}, {{ leidos }} de {{ total_lectura }} números leídos{% endif %}"{% if foco_objetivo and foco_objetivo == series.id|string %} autofocus{% endif %}>
+  <a class="library-card" id="serie-{{ series.id }}" href="{{ url_serie(series.id) }}" aria-label="{{ series.title }}{% if filtros.language and not (series.language or '')|trim %}, idioma no indicado{% endif %}{% if con_lectura %}{% if en_curso %}, en curso{% endif %}, {{ leidos }} de {{ total_lectura }} números leídos{% endif %}"{% if foco_objetivo and foco_objetivo == series.id|string %} autofocus{% endif %}>
     {#- Carga diferida salvo las dos primeras filas (benchmark-calidad-front, hallazgo 6): una página de
         200 series pedía 200 portadas a la Pi de golpe. -#}
     {{ ui.portada(series.title, series.id, "/ui/series/%s/portada?v=2" % series.id, carga="lazy" if loop.index > 12 else none) }}
@@ -170,6 +174,7 @@
     {% endif %}
     <div class="library-card-body">
       <div class="library-card-title" title="{{ series.title }}">{{ series.title }}</div>
+      {% if filtros.language and not (series.language or '')|trim %}<p class="caption">Idioma no indicado</p>{% endif %}
     </div>
   </a>
   {% if series.start_year or series.tradition %}

@@ -94,6 +94,7 @@ from zascarr.models import (
     series_genres,
     series_tags,
 )
+from zascarr.services.alias_comic_vine import importar_propuestas
 from zascarr.services.anilist import AniListClient, AniListTag
 from zascarr.services.comic_vine import ComicVineClient, CVCredit
 from zascarr.services.etiquetas import NAMESPACE, EtiquetaInvalida, validar_nombre
@@ -439,6 +440,7 @@ class EnrichmentService:
             con_clave = bool((getattr(settings, "comicvine_api_key", "") or "").strip())
             cv_con_clave = cv_client if con_clave else None
             await self._rellenar_sinopsis_cv(cv_con_clave, limit, report)
+            await self._importar_alias_cv(cv_con_clave, limit, report)
             await self._actualizar_numeros_cv(cv_con_clave, limit, report)
             await self._enrich_issues_batch(cv_client, limit, report)
             await self._enrich_issues_fandom(
@@ -630,6 +632,51 @@ class EnrichmentService:
             if aplicar_relleno(serie, fuente, ficha, ahora):
                 report.series_rellenadas.append(str(serie.id))
                 logger.info("enricher.sinopsis_cv_rellenada", serie=str(serie.id))
+            await self.db.flush()
+
+    async def _importar_alias_cv(self, client: ComicVineClient | None, limit: int,
+                                 report: EnrichmentReport) -> None:
+        """BL-ALIAS1: propuestas de alias por `comic_vine_id`, acotadas y con TTL.
+
+        Una ficha de volumen por serie; el enricher ya las lee para otras cosas.
+        Las propuestas nacen `propuesto`: este paso no activa nada.
+        """
+        if client is None:
+            return
+        from zascarr.services.relleno_huecos import (
+            MAX_PETICIONES_FUENTE_POR_CICLO,
+            TTL_RELLENO,
+        )
+
+        ahora = datetime.now(UTC)
+        entrada = Series.metadata_["alias_cv"]
+        # El intento con otro identificador no cuenta: la serie se volvió a asociar.
+        ultimo = case((entrada["volumen"].astext == cast(Series.comic_vine_id, String),
+                       entrada["ultimo_intento"].astext), else_=None)
+        series = (await self.db.execute(
+            select(Series)
+            .where(Series.comic_vine_id.is_not(None))
+            .where(or_(ultimo.is_(None), ultimo < (ahora - TTL_RELLENO).isoformat()))
+            .order_by(ultimo.asc().nulls_first(), Series.id)
+            .limit(min(limit, MAX_PETICIONES_FUENTE_POR_CICLO))
+        )).scalars().all()
+        for serie in series:
+            try:
+                ficha = await client.get_volume(int(serie.comic_vine_id))
+            except CuerpoDemasiadoGrande:
+                ficha = None
+            except (CortesiaEnEspera, FuenteApagada, ErrorDePeticion, httpx.HTTPError,
+                    RuntimeError, ValueError) as exc:
+                logger.warning("enricher.alias_cv_cortado", error=type(exc).__name__)
+                return
+            if ficha is not None:
+                await importar_propuestas(self.db, serie, ficha.aliases)
+            metadata = {**(serie.metadata_ or {})}
+            metadata["alias_cv"] = {
+                "volumen": str(serie.comic_vine_id),
+                "ultimo_intento": ahora.isoformat(),
+            }
+            serie.metadata_ = metadata
             await self.db.flush()
 
     async def _actualizar_numeros_cv(self, client: ComicVineClient | None, limit: int,

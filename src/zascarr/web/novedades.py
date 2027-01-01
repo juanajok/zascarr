@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import asdict
 from datetime import date, timedelta
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse
@@ -16,6 +17,7 @@ from zascarr.services.novedades import (
     etiqueta_dia,
     etiqueta_semana,
     filtrar_editorial,
+    semana_en_memoria,
     semana_iso,
     solo_propias,
 )
@@ -33,6 +35,7 @@ async def novedades(
     semana: str | None = Query(default=None),
     editorial: str | None = Query(default=None),
     todo: str | None = Query(default=None),
+    cargar: str | None = Query(default=None),
     db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     hoy = date.today()
@@ -40,8 +43,11 @@ async def novedades(
     error = None
     apagada = False
     completa = None
+    # U44: las fuentes tardan (hay cortesía entre peticiones); la página sale ya y las pide después.
+    en_espera = cargar != "1" and not semana_en_memoria(inicio, hoy=hoy)
     try:
-        completa = await cargar_semana(db, inicio, hoy=hoy)
+        if not en_espera:
+            completa = await cargar_semana(db, inicio, hoy=hoy)
     except NovedadesApagadaError as exc:
         apagada = True
         error = str(exc)
@@ -55,7 +61,14 @@ async def novedades(
     editoriales = list(alcance.editoriales) if alcance else []
     if editorial and editorial not in editoriales:
         editoriales.append(editorial)  # el filtro activo nunca se oculta
+    consulta = {"semana": inicio.isoformat()}
+    if ver_todo:
+        consulta["todo"] = "1"
+    if editorial:
+        consulta["editorial"] = editorial
     contexto = {
+        "en_espera": en_espera,
+        "url_cargar": "/ui/novedades?" + urlencode({**consulta, "cargar": "1"}),
         "hoy": hoy,
         "inicio": inicio,
         "semana": visible,

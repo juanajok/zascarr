@@ -47,6 +47,7 @@ from zascarr.services.etiquetas import (
     resolver_etiquetas,
     sugerencias_filtro,
 )
+from zascarr.services.idiomas import IDIOMAS
 from zascarr.services.series import SeriesService
 from zascarr.web.iconos import icono
 from zascarr.web.retorno import url_de_ficha
@@ -128,6 +129,7 @@ class Filtros:
 
     q: str = ""
     tradition: str = ""
+    genero: str = ""
     publisher_id: str = ""
     character_id: str = ""
     story_arc_id: str = ""
@@ -189,7 +191,7 @@ def _leer_filtros(
     modo: str = "",
     naturaleza: str = "",
     formato: str = "",
-    puntuacion: str = "",
+    puntuacion: str = "", genero: str = "",
 ) -> Filtros:
     """Normaliza y valida la entrada de la URL; nunca lanza por un valor inválido.
 
@@ -214,6 +216,20 @@ def _leer_filtros(
     if tradicion and tradicion not in _TRADICIONES_VALIDAS:
         avisos.append("La tradición de ese filtro no existe; se ha quitado.")
         tradicion = ""
+
+    # U36: el género es texto libre (nombres de las fuentes). Se limpia, se
+    # acota y se conserva tal como se escribió para el chip y el campo.
+    genero_bruto = genero or ""
+    if any(ord(caracter) < 32 or ord(caracter) == 127 for caracter in genero_bruto):
+        genero_bruto = "".join(
+            caracter for caracter in genero_bruto
+            if ord(caracter) >= 32 and ord(caracter) != 127
+        )
+        avisos.append("El género tenía caracteres no válidos; se han quitado.")
+    genero_limpio = re.sub(r"\s+", " ", genero_bruto).strip()
+    if len(genero_limpio) > 100:
+        genero_limpio = genero_limpio[:100]
+        avisos.append("El género era demasiado largo; se han usado los primeros 100 caracteres.")
 
     def _uuid(valor: str, nombre: str) -> str:
         limpio = (valor or "").strip()
@@ -251,7 +267,7 @@ def _leer_filtros(
         modo_limpio = ""
     modo_final = modo_limpio or "gestion"
     if modo_final == "escaparate" and (
-            any((texto, tradicion, publisher_id, character_id, story_arc_id,
+            any((texto, tradicion, genero_limpio, publisher_id, character_id, story_arc_id,
                  author_id, favoritos, (idioma or ""), (edicion or ""), etiquetas,
                  leido, coleccion, (anio_desde or ""), (anio_hasta or ""),
                  (naturaleza or ""), (formato or ""), (puntuacion or "")))
@@ -306,6 +322,7 @@ def _leer_filtros(
     return Filtros(
         q=texto,
         tradition=tradicion,
+        genero=genero_limpio,
         publisher_id=_uuid(publisher_id, "editorial"),
         character_id=_uuid(character_id, "personaje"),
         story_arc_id=_uuid(story_arc_id, "saga"),
@@ -340,6 +357,7 @@ def _qs(filtros: Filtros, *, page: int, omitir: str | None = None) -> str:
     valores = {
         "q": filtros.q,
         "tradition": filtros.tradition,
+        "genero": filtros.genero,
         "publisher_id": filtros.publisher_id,
         "character_id": filtros.character_id,
         "story_arc_id": filtros.story_arc_id,
@@ -409,6 +427,8 @@ def _filtros_activos(filtros: Filtros, nombres: dict[str, str | None]) -> list[F
         _anadir("q", f"Búsqueda: «{filtros.q}»")
     if filtros.tradition:
         _anadir("tradition", f"Tradición: {_TRADICION_LABEL[ComicTradition(filtros.tradition)]}")
+    if filtros.genero:
+        _anadir("genero", f"Género: {filtros.genero}")
     if filtros.publisher_id:
         _anadir("publisher_id", f"Editorial: {nombres.get('publisher') or 'desconocida'}")
     if filtros.character_id:
@@ -420,7 +440,7 @@ def _filtros_activos(filtros: Filtros, nombres: dict[str, str | None]) -> list[F
     if filtros.favorito:
         _anadir("favoritos", "Solo favoritas")
     if filtros.language:
-        _anadir("idioma", f"Idioma: {filtros.language}")
+        _anadir("idioma", f"Idioma: {dict(IDIOMAS).get(filtros.language, filtros.language)}")
     if filtros.puntuacion:
         _anadir("puntuacion", {
             "con": "Con valoración", "sin": "Sin valorar", "4-5": "Puntuación 4–5",
@@ -567,6 +587,7 @@ async def _contexto(
             puntuacion=filtros.puntuacion or None,
             search=filtros.q or None,
             publisher_id=filtros.uuid("publisher_id"),
+            genre=filtros.genero or None,
             character_id=filtros.uuid("character_id"),
             story_arc_id=filtros.uuid("story_arc_id"),
             author_id=filtros.uuid("author_id"),
@@ -629,6 +650,7 @@ async def _contexto(
         base = dict(
             page=1, page_size=1, tradition=filtros.tradition or None,
             search=filtros.q or None, publisher_id=filtros.uuid("publisher_id"),
+            genre=filtros.genero or None,
             character_id=filtros.uuid("character_id"), story_arc_id=filtros.uuid("story_arc_id"),
             etiquetas_positivas=positivas,
             etiquetas_negativas=negativas, con_issues=True,
@@ -650,6 +672,7 @@ async def _contexto(
     filtros_finales = Filtros(
         q=filtros.q,
         tradition=filtros.tradition,
+        genero=filtros.genero,
         publisher_id=filtros.publisher_id,
         character_id=filtros.character_id,
         story_arc_id=filtros.story_arc_id,
@@ -674,7 +697,8 @@ async def _contexto(
     )
     activos = _filtros_activos(filtros_finales, nombres)
     num_filtros = sum(bool(v) for v in (
-        filtros_finales.q, filtros_finales.tradition, filtros_finales.publisher_id,
+        filtros_finales.q, filtros_finales.tradition, filtros_finales.genero,
+        filtros_finales.publisher_id,
         filtros_finales.character_id, filtros_finales.story_arc_id,
         filtros_finales.author_id, filtros_finales.favorito,
         filtros_finales.language, filtros_finales.edition_kind,
@@ -754,13 +778,13 @@ async def _contexto(
         "url_vista_lista_fragmento": _url_fragmento(
             replace(filtros_finales, vista="lista"), page=pagina),
         "url_limpiar": _url_pagina(replace(
-            filtros_finales, q="", tradition="", publisher_id="", character_id="",
+            filtros_finales, q="", tradition="", genero="", publisher_id="", character_id="",
             story_arc_id="", author_id="", favorito="", language="",
             edition_kind="", year_from="", year_to="", etiquetas="", leido="",
             coleccion=""), page=1),
         "url_limpiar_fragmento": _url_fragmento(
-            replace(filtros_finales, q="", tradition="", publisher_id="", character_id="",
-                    story_arc_id="", author_id="", favorito="", language="",
+            replace(filtros_finales, q="", tradition="", genero="", publisher_id="",
+                    character_id="", story_arc_id="", author_id="", favorito="", language="",
                     edition_kind="", year_from="", year_to="", etiquetas="",
                     leido="", coleccion=""), page=1)
             + "&quitar=todos",
@@ -805,14 +829,15 @@ async def sugerir_etiquetas(
     vista: str = "", coleccion: str = "", author_id: str = "",
     favoritos: str = "", anio_desde: str = "", anio_hasta: str = "",
     idioma: str = "", edicion: str = "", densidad: str = "", modo: str = "",
-    naturaleza: str = "", formato: str = "", puntuacion: str = "",
+    naturaleza: str = "", formato: str = "", puntuacion: str = "", genero: str = "",
     db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     filtros = _leer_filtros(
         1, q, tradition, publisher_id, character_id, story_arc_id, vista, etiquetas,
         coleccion=coleccion, author_id=author_id, favoritos=favoritos,
         idioma=idioma, edicion=edicion, anio_desde=anio_desde, anio_hasta=anio_hasta,
-        densidad=densidad, modo=modo, naturaleza=naturaleza, formato=formato, puntuacion=puntuacion)
+        densidad=densidad, modo=modo, naturaleza=naturaleza, formato=formato,
+        puntuacion=puntuacion, genero=genero)
     tokens = etiquetas.strip().split()
     prefijo = tokens[-1].lstrip("-") if tokens else ""
     sin_prefijo = replace(filtros, etiquetas=" ".join(tokens[:-1]))
@@ -880,14 +905,15 @@ async def index(
     coleccion: str = "", author_id: str = "", favoritos: str = "",
     anio_desde: str = "", anio_hasta: str = "", idioma: str = "", edicion: str = "",
     densidad: str = "", modo: str = "", naturaleza: str = "", formato: str = "",
-    puntuacion: str = "", foco: str = "",
+    puntuacion: str = "", genero: str = "", foco: str = "",
     db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     filtros = _leer_filtros(
         page, q, tradition, publisher_id, character_id, story_arc_id, vista, etiquetas,
         leido, orden, coleccion, author_id=author_id, favoritos=favoritos,
         idioma=idioma, edicion=edicion, anio_desde=anio_desde, anio_hasta=anio_hasta,
-        densidad=densidad, modo=modo, naturaleza=naturaleza, formato=formato, puntuacion=puntuacion)
+        densidad=densidad, modo=modo, naturaleza=naturaleza, formato=formato,
+        puntuacion=puntuacion, genero=genero)
     publishers: list = []
     editoriales_error = False
     try:
@@ -903,7 +929,12 @@ async def index(
     ctx = await _contexto(db, filtros, publisher_conocido)
     if filtros.modo == "escaparate":
         try:
-            ctx.update(await escaparate.contexto(db))
+            datos = await escaparate.contexto(db)
+            ctx.update(datos)
+            # U33: el filtro y el Escaparate usan listas distintas. El panel
+            # de filtros necesita `tradiciones` con valores; los accesos
+            # rápidos necesitan el conteo con nombre.
+            ctx["tradiciones_escaparate"] = datos.get("tradiciones", [])
         except SQLAlchemyError as exc:
             logger.warning("biblioteca.escaparate_fallido", error=type(exc).__name__)
             ctx["modo"] = "gestion"
@@ -941,14 +972,15 @@ async def resultados(
     coleccion: str = "", author_id: str = "", favoritos: str = "",
     anio_desde: str = "", anio_hasta: str = "", idioma: str = "", edicion: str = "",
     densidad: str = "", modo: str = "", naturaleza: str = "", formato: str = "",
-    puntuacion: str = "",
+    puntuacion: str = "", genero: str = "",
     db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     filtros = _leer_filtros(
         page, q, tradition, publisher_id, character_id, story_arc_id, vista, etiquetas,
         leido, orden, coleccion, author_id=author_id, favoritos=favoritos,
         idioma=idioma, edicion=edicion, anio_desde=anio_desde, anio_hasta=anio_hasta,
-        densidad=densidad, modo=modo, naturaleza=naturaleza, formato=formato, puntuacion=puntuacion)
+        densidad=densidad, modo=modo, naturaleza=naturaleza, formato=formato,
+        puntuacion=puntuacion, genero=genero)
     return await _respuesta_fragmento(request, await _contexto(db, filtros), db)
 
 
@@ -957,6 +989,7 @@ def _enlace_con_filtro(filtros: Filtros, clave: str, valor: str) -> str:
     valores = {
         "q": filtros.q,
         "tradition": filtros.tradition,
+        "genero": filtros.genero,
         "publisher_id": filtros.publisher_id,
         "character_id": filtros.character_id,
         "story_arc_id": filtros.story_arc_id,
@@ -994,7 +1027,7 @@ async def buscar_personaje(
     vista: str = "", etiquetas: str = "", coleccion: str = "",
     author_id: str = "", favoritos: str = "", anio_desde: str = "", anio_hasta: str = "",
     idioma: str = "", edicion: str = "", densidad: str = "", modo: str = "",
-    naturaleza: str = "", formato: str = "", puntuacion: str = "",
+    naturaleza: str = "", formato: str = "", puntuacion: str = "", genero: str = "",
     db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     texto = _texto_buscador(personaje)
@@ -1005,7 +1038,8 @@ async def buscar_personaje(
         1, q, tradition, publisher_id, character_id, story_arc_id, vista, etiquetas,
         coleccion=coleccion, author_id=author_id, favoritos=favoritos,
         idioma=idioma, edicion=edicion, anio_desde=anio_desde, anio_hasta=anio_hasta,
-        densidad=densidad, modo=modo, naturaleza=naturaleza, formato=formato, puntuacion=puntuacion)
+        densidad=densidad, modo=modo, naturaleza=naturaleza, formato=formato,
+        puntuacion=puntuacion, genero=genero)
     service = SeriesService(db)
     encontrados: list = []
     try:
@@ -1027,7 +1061,7 @@ async def buscar_saga(
     vista: str = "", etiquetas: str = "", coleccion: str = "",
     author_id: str = "", favoritos: str = "", anio_desde: str = "", anio_hasta: str = "",
     idioma: str = "", edicion: str = "", densidad: str = "", modo: str = "",
-    naturaleza: str = "", formato: str = "", puntuacion: str = "",
+    naturaleza: str = "", formato: str = "", puntuacion: str = "", genero: str = "",
     db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     texto = _texto_buscador(saga)
@@ -1037,7 +1071,8 @@ async def buscar_saga(
         1, q, tradition, publisher_id, character_id, story_arc_id, vista, etiquetas,
         coleccion=coleccion, author_id=author_id, favoritos=favoritos,
         idioma=idioma, edicion=edicion, anio_desde=anio_desde, anio_hasta=anio_hasta,
-        densidad=densidad, modo=modo, naturaleza=naturaleza, formato=formato, puntuacion=puntuacion)
+        densidad=densidad, modo=modo, naturaleza=naturaleza, formato=formato,
+        puntuacion=puntuacion, genero=genero)
     service = SeriesService(db)
     encontrados: list = []
     try:
@@ -1059,7 +1094,7 @@ async def buscar_autor(
     vista: str = "", etiquetas: str = "", coleccion: str = "",
     author_id: str = "", favoritos: str = "", anio_desde: str = "", anio_hasta: str = "",
     idioma: str = "", edicion: str = "", densidad: str = "", modo: str = "",
-    naturaleza: str = "", formato: str = "", puntuacion: str = "",
+    naturaleza: str = "", formato: str = "", puntuacion: str = "", genero: str = "",
     db: AsyncSession = Depends(get_db),
 ) -> HTMLResponse:
     texto = _texto_buscador(autor)
@@ -1069,7 +1104,8 @@ async def buscar_autor(
         1, q, tradition, publisher_id, character_id, story_arc_id, vista, etiquetas,
         coleccion=coleccion, author_id=author_id, favoritos=favoritos,
         idioma=idioma, edicion=edicion, anio_desde=anio_desde, anio_hasta=anio_hasta,
-        densidad=densidad, modo=modo, naturaleza=naturaleza, formato=formato, puntuacion=puntuacion)
+        densidad=densidad, modo=modo, naturaleza=naturaleza, formato=formato,
+        puntuacion=puntuacion, genero=genero)
     service = SeriesService(db)
     encontrados: list = []
     try:
@@ -1137,6 +1173,7 @@ def consulta_canonica_de_biblioteca(query: str) -> str | None:
         naturaleza=valores.get("naturaleza", ""),
         formato=valores.get("formato", ""),
         puntuacion=valores.get("puntuacion", ""),
+        genero=valores.get("genero", ""),
     )
     return _qs(filtros, page=filtros.page)
 
@@ -1184,6 +1221,7 @@ def _filtros_de_consulta(consulta: str) -> Filtros:
         naturaleza=valores.get("naturaleza", ""),
         formato=valores.get("formato", ""),
         puntuacion=valores.get("puntuacion", ""),
+        genero=valores.get("genero", ""),
     )
 
 

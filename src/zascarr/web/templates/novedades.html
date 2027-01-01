@@ -5,6 +5,8 @@
 <p class="subtitle">Novedades de la semana según Comic Vine, Norma y Panini, comparadas con las series de tu biblioteca.</p>
 <p class="caption">«Anunciado» todavía no ha salido; «Publicado» sale hoy o ya ha salido. Comic Vine da la fecha de portada; Norma y Panini, su fecha de venta.</p>
 
+{#- U44: sin la semana en memoria, este bloque se cambia entero por el de la página completa. -#}
+<div id="novedades-semana"{% if en_espera %} hx-get="{{ url_cargar }}" hx-trigger="load" hx-select="#novedades-semana" hx-target="this" hx-swap="outerHTML"{% endif %}>
 {% if semana and semana.fuentes_fallidas %}
 {{ ui.aviso("amber", "No se pudo consultar: " ~ (semana.fuentes_fallidas | join(", ")) ~ ". El resto de la semana sí se muestra; vuelve a intentarlo más tarde.") }}
 {% endif %}
@@ -46,6 +48,10 @@
   <a class="btn ghost" href="/ui/novedades?semana={{ siguiente }}{{ q_todo }}{{ q_ed }}">Semana siguiente →</a>
 </div>
 
+{% if en_espera %}
+<p class="muted" role="status">Consultando las novedades de la semana… Puede tardar unos segundos.</p>
+<noscript><p><a class="btn" href="{{ url_cargar }}">Ver las novedades</a></p></noscript>
+{% endif %}
 {% if semana and semana.total %}
 {% if ver_todo %}
 <p class="muted">{{ semana.total }} novedad{{ "es" if semana.total != 1 }} · {{ semana.propias }} de tus series. <a href="/ui/novedades?semana={{ inicio.isoformat() }}{{ q_ed }}">Ver solo lo mío</a></p>
@@ -96,6 +102,8 @@
 {{ ui.estado_vacio("No hemos encontrado novedades de tus series esta semana.", "Hay %d novedades disponibles entre todas las series." % total_semana, ("Ver todas las novedades", "/ui/novedades?semana=" ~ inicio.isoformat() ~ "&todo=1")) }}
 {% endif %}
 {% endif %}
+
+</div>
 
 <p class="caption">Datos de Comic Vine, Norma y Panini. ZascArr no descarga nada desde esta pantalla; solo muestra fechas y enlaces.</p>
 {% endblock %}

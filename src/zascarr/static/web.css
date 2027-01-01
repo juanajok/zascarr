@@ -278,6 +278,7 @@ h1, h2, h3 {
   font-weight: 800;
   text-transform: none;
   letter-spacing: 0;
+  overflow-wrap: anywhere;
 }
 
 /* Foco visible, siempre */
@@ -785,6 +786,9 @@ button.primary,
   overflow: hidden;
   display: flex; flex-direction: column;
 }
+/* U53: como panel de una ficha de datos, el texto no toca el borde. */
+section.pending-card { padding: var(--space-3) var(--space-4); }
+section.pending-card + section.pending-card { margin-top: var(--space-4); }
 /* La fila horizontal es SOLO de la cola. `.pending-card` también es el panel de Estado (comprobaciones,
    cortesía), de las fichas de datos y de Sueltos: con la fila general, la tabla de comprobaciones de
    /estado salía en una línea apretada («Base / de / datos») y las secciones de datos, de lado. */
@@ -932,6 +936,11 @@ button[type="submit"].btn-sugerencia {
 /* El panel de candidatos de «Buscar ahora» ocupa su propia línea, pero solo cuando tiene
    contenido: vacío no debe forzar una línea (12 px de hueco) en cada fila. */
 .wishlist-row .candidatos-wishlist:not(:empty) { flex: 1 1 100%; }
+/* BL-IDIOMA1: selectores de idioma de la edición y de descarga. */
+.wishlist-idioma { flex: 1 1 100%; display: flex; align-items: center; gap: var(--space-2);
+  flex-wrap: wrap; }
+.wishlist-idioma label { font-size: var(--text-secundario); }
+.wishlist-idioma select { max-width: 14rem; }
 /* UX 2026-11-16: al añadir sin recargar, el texto de «lista vacía» desaparece
    en cuanto la lista tiene filas (selector de hermano siguiente). */
 p.empty:has(+ #wishlist-list:not(:empty)) { display: none; }
@@ -2193,6 +2202,12 @@ progress.progress::-moz-progress-bar { background: var(--yellow); }
   outline: 3px solid var(--cyan-t);
   outline-offset: 3px;
 }
+/* U40: `main` recibe foco programático al usar «Saltar al contenido»; el anillo va por dentro
+   para que se vea en una caja que ocupa todo el ancho. */
+#main:focus {
+  outline: 3px solid var(--cyan-t);
+  outline-offset: -3px;
+}
 /* La tabla recorta con `overflow: hidden`: el anillo de la fila va por dentro. */
 .library-lista tr:focus {
   outline: 3px solid var(--cyan-t);
@@ -2501,6 +2516,8 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
 .elegir-portada-panel { display: grid; gap: 10px; justify-items: start; }
 .elegir-portada-panel > p { margin: 0; max-width: 70ch; }
 .portada-actual { display: flex; gap: var(--space-3); align-items: flex-start; margin: 0; flex-wrap: wrap; }
+.portada-actual > figure { margin: 0; }
+.comparar-portada-insignia { margin: 0 0 var(--space-2); }
 .portada.portada-actual-img {
   width: 120px; flex: none;
   border: var(--border-panel) solid var(--ink); border-radius: var(--radius-panel);
@@ -3012,6 +3029,8 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
 
 /* BL-D3 (#154): mejoras de edición. */
 .mejoras-escanear { margin: var(--space-3) 0; }
+.mejora-ayuda { margin: 0 0 var(--space-3); }
+.mejora-ayuda summary { cursor: pointer; font-weight: 700; }
 .mejora-acciones { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
 .coleccion-fila { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: var(--space-3); align-items: start; padding: 10px var(--space-3); border: var(--border-panel) solid var(--ink); border-radius: var(--radius-panel); background: var(--paper-2); }
 .coleccion-portada-enlace { display: block; width: 88px; color: inherit; }
@@ -3213,6 +3232,11 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
   .tareas-fuera .tareas-panel[open] {
     width: min(360px, calc(100vw - var(--space-4))); max-height: min(60vh, 520px); overflow: auto;
   }
+  /* U55: con «Más» abierto la pastilla tapaba sus entradas; y al final de la página, los últimos botones.
+     Hueco: barra (60) + borde (3) + separación (8) + pastilla (44) + aire. */
+  body:has(.nav-mas[open]) .tareas-fuera { visibility: hidden; }
+  .contenido:has(#tareas-hay:not([hidden])):not(:has(.lector)) > main.content { padding-bottom: 164px; }
+  html:has(#tareas-hay:not([hidden])) { scroll-padding-bottom: 128px; }
 }
 @media (prefers-reduced-motion: reduce) { .tareas-panel, .tarea, .tareas-chip { transition: none !important; animation: none !important; } }
 
@@ -3618,6 +3642,8 @@ body:has(.lector-escena) .skip { display: none; }
 .lista-items form.inline, .lista-borrar { display: inline; }
 .lista-items .btn, .form-lista-opciones .btn, .lista-borrar .btn, .lista-opciones-gestion .btn { min-height: 44px; }
 .lista-borrar { display: block; margin-top: var(--space-4); }
+.lista-editar { margin-top: var(--space-4); }
+.lista-editar[open] > summary { margin-bottom: var(--space-3); }
 
 /* #1078: archivo preferido para leer */
 .archivo-preferido { margin: var(--space-2) 0; }
@@ -3647,7 +3673,6 @@ body:has(.lector-escena) .skip { display: none; }
 .form-lista-opciones select, .form-lista-opciones .btn { min-height: 44px; width: 100%; box-sizing: border-box; }
 .lista-item-acciones { display: flex; flex-wrap: wrap; gap: var(--space-1); align-items: center; flex: 1 1 100%; }
 .lista-item-acciones .btn { min-height: 44px; }
-@media (max-width: 480px) { .lista-item-acciones { flex-direction: column; align-items: stretch; } }
 
 /* BL-QUIERO1: «¿Qué quieres?». Cada opción y cada casilla, con 44 px de objetivo. */
 .quiero-opciones { border: 0; padding: 0; margin: var(--space-2) 0; min-width: 0; }

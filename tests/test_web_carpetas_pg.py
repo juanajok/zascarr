@@ -304,6 +304,7 @@ class TestSinLogicaPropia:
         monkeypatch.setattr(revision_carpetas.RevisionCarpetas, "carpetas", falso)
         t = visible((await pagina()).text)
         assert "TEXTO-ENLATADO-DEL-SERVICIO" in t and "Inventada 01.cbz" in t and "en conflicto" in t
+        assert "1 pendiente" in t and "1 pendientes" not in t
 
     async def test_no_hay_ninguna_accion_ni_javascript_nuevo(self, banco):
         sid = await banco.serie("BATMAN", 2025)

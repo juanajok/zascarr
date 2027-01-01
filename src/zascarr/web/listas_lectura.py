@@ -293,6 +293,16 @@ async def editar(request: Request, lista_id: UUID, name: str = Form(""),
     return _hecho(request, f"/ui/listas/{lista_id}?guardado=guardada")
 
 
+@router.get("/{lista_id}/borrar", response_class=HTMLResponse)
+async def confirmar_borrado(request: Request, lista_id: UUID,
+                            db: AsyncSession = Depends(get_db)):
+    """U50: borrar una lista no se puede deshacer; se pregunta antes."""
+    datos = await servicio.detalle(db, lista_id)
+    if datos is None:
+        return _respuesta(request, "lista_detalle.html", {"lista": None}, status=404)
+    return _respuesta(request, "lista_borrar.html", datos)
+
+
 @router.post("/{lista_id}/borrar")
 async def borrar(request: Request, lista_id: UUID, db: AsyncSession = Depends(get_db)):
     await servicio.borrar(db, lista_id)

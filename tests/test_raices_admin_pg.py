@@ -66,6 +66,25 @@ async def test_crear_mapear_y_desactivar_sin_mover_archivos(monkeypatch, tmp_pat
 
 
 @pytest.mark.asyncio
+async def test_ajustes_muestra_las_tradiciones_con_su_nombre(monkeypatch, tmp_path):
+    await _entorno(monkeypatch, tmp_path)
+    async with bd_efimera(URL) as url:
+        alembic(url, "upgrade", "head")
+        motor = create_async_engine(url_asyncpg(url), poolclass=NullPool)
+        fab = async_sessionmaker(motor, expire_on_commit=False)
+        try:
+            async with fab() as s:
+                from zascarr.web.ajustes import _contexto_raices
+
+                datos = await _contexto_raices(s)
+            assert datos["raices_admin"]
+            tradiciones = datos["raices_admin"][0]["tradiciones"]
+            assert "Grapa americana" in tradiciones
+            assert "american" not in tradiciones
+        finally:
+            await motor.dispose()
+
+
 async def test_la_raiz_por_defecto_se_cambia_sin_dejar_dos(monkeypatch, tmp_path):
     a, b = await _entorno(monkeypatch, tmp_path)
     async with bd_efimera(URL) as url:

@@ -13,7 +13,9 @@
 {% if sin_fuentes %}{{ ui.aviso("amber", sin_fuentes) }}{% endif %}
 {% if error %}{{ ui.aviso("amber", error) }}{% endif %}
 
-{% if not con_ficha %}
+{% if not roles %}
+{#- U53: sin identificadores no hay fichas que buscar; «De dónde vienen los datos» dice qué hacer. -#}
+{% elif not con_ficha %}
 <section class="pending-card">
   <h2 class="titulo-frase">Buscar fichas de fuentes</h2>
   <p class="muted">Todavía no hay fichas de las fuentes asociadas. Búscalas ahora: solo se consultan las fuentes encendidas en Ajustes y los identificadores ya asociados.</p>
@@ -57,12 +59,7 @@
   {% endif %}
 </section>
 
-{% if not con_ficha %}
-<section class="pending-card">
-  <h2 class="titulo-frase">Todavía no hay fichas</h2>
-  <p class="muted">Hay identificadores, pero aún no se ha recolectado su ficha. Usa «Buscar fichas en las fuentes» y vuelve a cargar esta pantalla.</p>
-</section>
-{% else %}
+{% if con_ficha %}
 <section class="pending-card" aria-labelledby="huecos-ccm">
   <h2 id="huecos-ccm" class="titulo-frase">Huecos listos para completar ({{ huecos|length }})</h2>
   {% if huecos %}
