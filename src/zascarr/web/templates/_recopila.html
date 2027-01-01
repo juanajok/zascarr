@@ -1,0 +1,11 @@
+{#- BL-COMP1: qué números recopila este tomo. Sin JavaScript. -#}
+<section aria-labelledby="recopila-titulo">
+  <h2 id="recopila-titulo" class="titulo-frase">Números que recopila</h2>
+  <form method="post" action="/ui/series/{{ series.id }}/numero/{{ issue.id }}/recopila">
+    <label>Números de esta serie
+      <input type="text" name="numeros" maxlength="300" value="{{ recopila }}" placeholder="p. ej. 1-12" aria-describedby="recopila-ayuda">
+    </label>
+    <p class="muted" id="recopila-ayuda">Dejarán de salir en «Te faltan» mientras tengas este archivo. Déjalo vacío si no recopila ninguno.</p>
+    <button type="submit" class="btn">Guardar</button>
+  </form>
+</section>

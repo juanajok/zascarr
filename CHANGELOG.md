@@ -149,6 +149,8 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 
 ### Añadido
 
+- **Números que recopila un tomo (BL-COMP1, 2027-01-01).** En la ficha de un tomo puedes decir, y corregir, qué números de la
+  serie trae. Dejan de salir en «Te faltan» mientras tengas el archivo; si desaparece, vuelven.
 - **«Quiero completar» (BL-META1, 2027-01-01).** Apunta hasta cinco series o sagas que quieras completar y mira en el
   Inicio cuántos números te faltan. Solo se ofrece donde se puede calcular. No busca ni descarga nada.
 - **Obra autoconclusiva / one-shot sin `#1` inventado (2026-11-17).** La ficha permite

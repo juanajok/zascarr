@@ -30,6 +30,7 @@
     {% set fecha_y_paginas = [ficha.fecha_larga, ficha.paginas_texto] | select | list %}
     {% if fecha_y_paginas %}<p class="series-intro">{{ fecha_y_paginas | join(" · ") }}</p>{% endif %}
     {% if aviso_guardado %}{{ ui.aviso("ok", aviso_guardado) }}{% endif %}
+    {% if recopila_mal %}{{ ui.aviso("warn", "No se ha guardado. Escribe números o rangos, por ejemplo 1-12 o 1,3,5-7, hasta 300.", foco=true) }}{% endif %}
   </div>
   {#- Todas las acciones en una fila, con el aspecto de las de la cabecera de Biblioteca; «Leer» es la
       principal y va primero. «Añadir a una lista» abre su panel debajo, sin mover la fila. -#}
@@ -98,6 +99,7 @@
   <p class="muted">{{ textos.sin_autores_numero }}</p>
   {% endif %}
 </section>
+{% if admite_recopila %}{% include "_recopila.html" %}{% endif %}
 <section aria-labelledby="issue-archivos-titulo">
   <h2 id="issue-archivos-titulo">{{ textos.archivos }}</h2>
   {% if ficha.archivos %}

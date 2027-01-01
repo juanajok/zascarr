@@ -16,7 +16,19 @@ from __future__ import annotations
 from dataclasses import dataclass
 from uuid import UUID
 
-from sqlalchemy import Integer, String, and_, case, cast, exists, func, or_, select, text
+from sqlalchemy import (
+    String,
+    and_,
+    case,
+    cast,
+    exists,
+    func,
+    literal,
+    or_,
+    select,
+    text,
+    true,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -45,6 +57,7 @@ from zascarr.models import (
 from zascarr.services.busqueda_titulo import condicion_de_titulo
 from zascarr.services.idiomas import condicion_idioma
 from zascarr.services.numeros_fuente import CLAVE, Cuenta, contar, lista_vigente
+from zascarr.services.tomos import cubierto_por_tomo, numeros_disponibles
 
 
 def pagina_efectiva(page: int, total: int, page_size: int) -> int:
@@ -267,7 +280,7 @@ class SeriesService:
                     exists().where(
                         File.issue_id == Issue.id, File.is_missing.is_(False)
                     ),
-                    Issue.metadata_.has_key("cubierto_por_tomo"),
+                    cubierto_por_tomo(),
                 ),
             )
             .correlate(Series)
@@ -532,8 +545,8 @@ UNIDAD_DE_GRAPA = {MetadataSource.COMIC_VINE.value}
 def condicion_estado_coleccion(tipo: str):
     """Condición SQL del estado derivado de #340, sin cargar la biblioteca.
 
-    La posesión se cuenta en subconsultas correladas por serie, con la misma
-    regla que `numeros_poseidos` (archivo disponible o cubierto por un tomo); la
+    La posesión se cuenta de una sola pasada para todas las series, con la misma
+    regla que `numeros_poseidos` (archivo disponible, propio o de un tomo); la
     lista de la fuente, el total y la unidad salen de la propia fila. Así el
     filtro entra en la misma query paginada y en su COUNT. Es `contar` (BL-NUM1)
     escrito en SQL: `test_cuenta_numeros_pg` comprueba que dicen lo mismo.
@@ -572,30 +585,19 @@ def condicion_estado_coleccion(tipo: str):
         lista != cast([], JSONB),
         ~Series.locked_fields.contains(["total_issues"])), False)
     total = case((con_lista, func.jsonb_array_length(lista)), else_=Series.total_issues)
-    numero = case((Issue.issue_number.op("~")("^[0-9]+$"), Issue.issue_number),
-                  else_=None)
-    numero_int = cast(numero, Integer)
-    esperado = case(
-        (con_lista, lista.op("@>")(func.to_jsonb(numero_int, type_=JSONB))),
-        else_=numero_int.between(1, Series.total_issues))
+    tuyos = numeros_disponibles()[0].distinct().subquery("tuyos")
+    esperado = case((con_lista, lista.bool_op("@>")(func.to_jsonb(tuyos.c.numero, type_=JSONB))),
+                    else_=tuyos.c.numero.between(1, Series.total_issues))
 
-    def _poseidos(condicion):
-        return (
-            select(func.count(func.distinct(numero_int)))
-            .select_from(Issue)
-            .where(Issue.series_id == Series.id,
-                   or_(exists().where(File.issue_id == Issue.id, File.is_missing.is_(False)),
-                       Issue.metadata_.has_key("cubierto_por_tomo")),
-                   Issue.format == IssueFormat.SINGLE_ISSUE,
-                   numero_int.isnot(None),
-                   condicion)
-            .correlate(Series)
-            .scalar_subquery()
-        )
+    def _segun_la_cuenta(condicion):
+        """Las series que cumplen una condición sobre sus números, contados de una vez."""
+        return Series.id.in_(
+            select(Series.id).outerjoin(tuyos, tuyos.c.series_id == Series.id)
+            .group_by(Series.id).having(condicion).correlate(None))
 
-    tienes = _poseidos(esperado)
+    tienes = func.count(tuyos.c.numero).filter(esperado)
     faltan = total - tienes
-    otra_edicion = and_(con_lista, _poseidos(~esperado) > tienes)
+    otra_edicion = and_(con_lista, func.count(tuyos.c.numero).filter(~esperado) > tienes)
     computable = or_(and_(es_obra_unica, _tiene_publicacion()),
                      and_(~es_obra_unica, regular_computable, ~otra_edicion))
     no_computable = or_(and_(es_obra_unica, _sin_publicacion()),
@@ -603,13 +605,14 @@ def condicion_estado_coleccion(tipo: str):
     if tipo == "no_completar":
         return decidida
     if tipo == "no_calculable":
-        return and_(no_decidida, no_computable)
+        return and_(no_decidida, _segun_la_cuenta(no_computable))
     if tipo == "completa":
         # La obra única no resta grapas: con publicación está completa aunque
         # `total_issues` sea 1 y no haya ninguna grapa numerada.
-        return and_(no_decidida, computable, or_(es_obra_unica, faltan <= 0))
+        return and_(no_decidida, _segun_la_cuenta(and_(
+            computable, or_(es_obra_unica, faltan <= 0))))
     if tipo == "faltan":
-        return and_(no_decidida, ~es_obra_unica, computable, faltan > 0)
+        return and_(no_decidida, ~es_obra_unica, _segun_la_cuenta(and_(computable, faltan > 0)))
     return None
 
 
@@ -680,27 +683,23 @@ def numero_de_grapa(issue_number: str | None, formato) -> int | None:
     return int(issue_number.strip())
 
 
+def _como_grapa(consulta):
+    """Número, formato y disponible: lo que espera `numero_de_grapa`."""
+    return (cast(consulta.selected_columns.numero, String),
+            literal(IssueFormat.SINGLE_ISSUE, Issue.format.type), true())
+
+
 async def numeros_poseidos_por_serie(db: AsyncSession) -> dict[UUID, set[int]]:
     """Números de grapa poseídos, para TODAS las series, en una sola consulta.
 
     Versión agregada de `numeros_poseidos` para el dashboard (no N+1).
     """
-    filas = (await db.execute(
-        select(Issue.series_id, Issue.issue_number, Issue.format,
-               or_(
-                   exists().where(File.issue_id == Issue.id,
-                                  File.is_missing.is_(False)),
-                   # Un tomo recopilatorio marca en el Issue que cubre ese número
-                   # (2026-11-16): cuenta como poseído igual que un archivo real.
-                   Issue.metadata_.has_key("cubierto_por_tomo"),
-               ).label("disponible"))
-    )).all()
+    consulta, serie = numeros_disponibles()
+    filas = (await db.execute(consulta.with_only_columns(
+        serie, *_como_grapa(consulta)))).all()
     por_serie: dict[UUID, set[int]] = {}
     for series_id, numero, formato, disponible in filas:
-        if not disponible:
-            continue
-        n = numero_de_grapa(numero, formato)
-        if n is not None:
+        if disponible and (n := numero_de_grapa(numero, formato)) is not None:
             por_serie.setdefault(series_id, set()).add(n)
     return por_serie
 
@@ -718,23 +717,11 @@ async def numeros_poseidos(db: AsyncSession, series_id: UUID) -> set[int]:
     `is_missing=false`, el mismo criterio que ya usan los demás consumidores
     de "¿lo tengo?" (B7) — y del formato: solo una grapa cubre una grapa.
     """
-    filas = (await db.execute(
-        select(Issue.issue_number, Issue.format,
-               or_(
-                   exists().where(File.issue_id == Issue.id,
-                                  File.is_missing.is_(False)),
-                   Issue.metadata_.has_key("cubierto_por_tomo"),
-               ).label("disponible"))
-        .where(Issue.series_id == series_id)
-    )).all()
-    poseidos: set[int] = set()
-    for numero, formato, disponible in filas:
-        if not disponible:
-            continue
-        n = numero_de_grapa(numero, formato)
-        if n is not None:
-            poseidos.add(n)
-    return poseidos
+    consulta, serie = numeros_disponibles()
+    filas = (await db.execute(consulta.with_only_columns(*_como_grapa(consulta))
+                              .where(serie == series_id))).all()
+    return {n for numero, formato, disponible in filas
+            if disponible and (n := numero_de_grapa(numero, formato)) is not None}
 
 
 #: C6 (V-B): cómo se nombra cada fuente en la frase del motivo (RESTRICCIÓN-4: el texto se construye AQUÍ y el valor

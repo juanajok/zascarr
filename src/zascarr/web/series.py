@@ -49,7 +49,7 @@ from zascarr.models import (
     WishlistStatus,
     collection_series,
 )
-from zascarr.services import actividad, completar, objetivos, tareas
+from zascarr.services import actividad, completar, objetivos, tareas, tomos
 from zascarr.services.archivos_por_numero import archivos_por_numero
 from zascarr.services.arcos import sagas_de_serie
 from zascarr.services.calidad import buscar_mejoras
@@ -106,6 +106,7 @@ from zascarr.services.enriquecimiento_plan import (
     EnriquecimientoPlanService,
     ErrorDePlan,
 )
+from zascarr.services.especiales import EspecialSinNumeroError
 from zascarr.services.etiquetas import (
     EtiquetaInvalida,
     anadir_etiqueta,
@@ -702,11 +703,12 @@ def _otras_publicaciones(archivos, poseidos: set[int], formatos: dict[str, str])
         numero = (n.numero or "").strip()
         if not numero or numero == "(sin número)":
             continue
-        if numero.isdigit() and int(numero) in poseidos:
+        es_grapa = numero.isdigit() and {a.formato_publicacion for a in n.archivos} <= {
+            None, "", IssueFormat.SINGLE_ISSUE.value}
+        # BL-COMP1: un tomo #1 no es la grapa #1, aunque la recopile y por eso cuente como tuya.
+        if es_grapa and int(numero) in poseidos:
             continue
-        formatos_del_numero = {a.formato_publicacion for a in n.archivos}
-        if (numero.isdigit() and formatos_del_numero <= {None, "", IssueFormat.SINGLE_ISSUE.value}
-                and all(a.falta_en_disco for a in n.archivos)):
+        if es_grapa and all(a.falta_en_disco for a in n.archivos):
             continue    # U46: una grapa desaparecida ya se cuenta en «Te faltan»
         formatos_publicacion = {
             a.formato_publicacion for a in n.archivos if a.formato_publicacion
@@ -717,6 +719,7 @@ def _otras_publicaciones(archivos, poseidos: set[int], formatos: dict[str, str])
             "numero": numero,
             "titulo": n.titulo,
             "formato": formatos.get(formato, formato).capitalize(),
+            "recopila": n.recopila,
         })
     return otras
 
@@ -2075,12 +2078,16 @@ async def detalle_numero(series_id: UUID, issue_id: UUID, request: Request,
                             (ReadingStatus.READING, "Leyendo"),
                             (ReadingStatus.COMPLETED, "Leído")),
         "nota_numero": await leer_numero(db, issue_id),
+        "admite_recopila": bool(ficha.archivos) and tomos.admite_lista(ficha.issue),
+        "recopila": tomos.de_la_publicacion(ficha.issue),
+        "recopila_mal": guardado == "recopila-no",
         "colecciones": await colecciones_de_serie(db, series_id),
         "aviso_guardado": {
             "numero": "Guardado: el número muestra lo que has escrito.",
             "desbloqueado": "Ese dato vuelve a quedar a cargo del enriquecimiento; no se ha borrado.",
             "archivo": "Guardado: ese archivo abrirá «Leer».",
             "pedido": "Añadido a Deseados.",
+            "recopila": "Guardado: «Te faltan» ya cuenta con los números que recopila.",
         }.get(guardado, ""),
         "nota_aviso": {
             "vacia": "La nota no puede estar vacía.",
@@ -2091,6 +2098,22 @@ async def detalle_numero(series_id: UUID, issue_id: UUID, request: Request,
     })
     respuesta.headers["Cache-Control"] = "no-store"
     return respuesta
+
+
+@router.post("/{series_id}/numero/{issue_id}/recopila")
+async def guardar_recopila(series_id: UUID, issue_id: UUID, numeros: str = Form(default=""),
+                           db: AsyncSession = Depends(get_db)) -> Response:
+    """BL-COMP1: qué números recopila este tomo. No mueve, no busca y no toca la lectura."""
+    try:
+        if not await tomos.declarar(db, series_id, issue_id, numeros[:300]):
+            raise HTTPException(status_code=404, detail="Número no encontrado")
+        await db.commit()
+        aviso = "recopila"
+    except EspecialSinNumeroError:
+        await db.rollback()
+        aviso = "recopila-no"
+    return RedirectResponse(
+        f"/ui/series/{series_id}/numero/{issue_id}?guardado={aviso}", status_code=303)
 
 
 @router.post("/{series_id}/numero/{issue_id}/pedir",
