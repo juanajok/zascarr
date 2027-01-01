@@ -60,13 +60,22 @@ class TestVacio:
         assert p.enlace is None and p.accion is None
 
 
+class TestDetalleDeSeries:
+
+    def test_el_detalle_de_las_series_habla_de_estas_series(self):
+        res = calcular_primeros_pasos(estado(series_seguidas=1))
+        p = paso(res, ClavePaso.SERIES)
+        assert "estas series" in p.detalle
+        assert "suyas" not in p.detalle
+
+
 class TestAdopcionYAuditoria:
 
     def test_pendiente_es_el_siguiente_y_el_principal(self):
         res = calcular_primeros_pasos(estado(adopcion=EstadoAdopcion.PENDIENTE))
         p = paso(res, ClavePaso.BIBLIOTECA)
         assert p.estado is EstadoPaso.SIGUIENTE and res.principal is p
-        assert p.enlace == "/ui/auditoria"
+        assert p.enlace == "/ui/auditoria#registro"
 
     def test_un_informe_no_equivale_a_biblioteca_registrada(self):
         """Mirar el disco (auditoría) y registrar la biblioteca (adopción) son hechos distintos."""
@@ -128,7 +137,7 @@ class TestAdopcionYAuditoria:
         Ahora se ofrece, dice que lo existente se conserva y no promete mover nada."""
         p = paso(calcular_primeros_pasos(estado(adopcion=EstadoAdopcion.CATALOGO_PREVIO)),
                  ClavePaso.BIBLIOTECA)
-        assert p is not None and p.estado is EstadoPaso.SIGUIENTE and p.enlace == "/ui/auditoria"
+        assert p is not None and p.estado is EstadoPaso.SIGUIENTE and p.enlace == "/ui/auditoria#registro"
         assert "se conservan" in p.detalle and "no mueve, renombra ni borra nada" in p.detalle
         assert "Antes de empezar verás cuántos son" in p.detalle   # inventario previo
 

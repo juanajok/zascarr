@@ -186,7 +186,8 @@ def test_la_leyenda_de_archivos_anuncia_la_misma_accion_que_el_boton():
     from pathlib import Path
     t = (Path(__file__).resolve().parents[1] / "src" / "zascarr" / "web"
          / "templates" / "issue_detail.html").read_text(encoding="utf-8")
-    assert '{% set accion_lectura = "Continuar" if lector_pagina > 1 else "Leer" %}' in t
+    assert ('{% set accion_lectura = "Volver a leer" if releer else '
+            '("Continuar" if lector_pagina > 1 else "Leer") %}') in t
     assert "El botón «{{ accion_lectura }}» abrirá" in t
     assert "Ahora «{{ accion_lectura }}» abrirá" in t
     assert "«{{ accion_lectura }}» abrirá {{ lector_archivo.nombre }}" in t
@@ -644,6 +645,11 @@ def _bloque_fin(html: str) -> str:
     return html.split('id="fin"', 1)[1].split("</section>", 1)[0]
 
 
+def _barra_lector(html: str) -> str:
+    """La barra superior del lector, sin el bloque de fin."""
+    return html.split('<header class="lector-barra"', 1)[1].split("</header>", 1)[0]
+
+
 def test_el_fin_llega_en_el_html_oculto_sin_contenido_visible(tmp_path, monkeypatch):
     """FR-1/FR-28: el servidor pinta la página de fin oculta; solo el JS la abre con intención."""
     f, db = _pantalla_con_siguiente(tmp_path, monkeypatch, "leer", pagina=3)
@@ -892,6 +898,13 @@ class TestUatp03AsaYFoco:
         with use_fake_session(db) as client:
             r = client.get(f"/ui/leer/{f.id}")
         assert "toca la lengüeta «Controles» o el centro de la página" in r.text
+
+    def test_la_ayuda_menciona_tocar_los_lados(self, tmp_path, monkeypatch):
+        f, db = _pantalla_con_siguiente(tmp_path, monkeypatch, "sin_siguiente")
+        with use_fake_session(db) as client:
+            r = client.get(f"/ui/leer/{f.id}")
+        ayuda = r.text.split('<details class="lector-ayuda">', 1)[1].split("</details>", 1)[0]
+        assert "Toca los lados" in ayuda
 
     def test_volver_al_numero_es_el_primer_control_y_no_desborda(self):
         from pathlib import Path
@@ -1145,6 +1158,36 @@ def test_lector_con_lista_propone_el_siguiente_de_la_lista(tmp_path, monkeypatch
     assert fin.count("btn primary") == 1
     assert llamadas == []
     assert db.commit.await_count == 0
+
+
+def test_lector_con_lista_muestra_la_lista_en_la_barra(tmp_path, monkeypatch):
+    """U37: la barra dice de qué lista viene antes de llegar al final."""
+    f, lista, _, sesion, _ = _lector_con_lista(
+        tmp_path, monkeypatch, siguientes=(("B", "7", True),))
+    with use_fake_session(sesion()) as client:
+        r = client.get(f"/ui/leer/{f.id}?lista={lista.id}")
+    barra = _barra_lector(r.text)
+    assert f'href="/ui/listas/{lista.id}">Lista «Crisis»</a>' in barra
+
+
+def test_lector_con_lista_muestra_la_barra_en_el_ultimo_numero(tmp_path, monkeypatch):
+    """U37: en el último número de la lista, el enlace sigue en la barra."""
+    f, lista, _, sesion, _ = _lector_con_lista(tmp_path, monkeypatch, siguientes=())
+    with use_fake_session(sesion()) as client:
+        r = client.get(f"/ui/leer/{f.id}?lista={lista.id}")
+    barra = _barra_lector(r.text)
+    assert f'href="/ui/listas/{lista.id}">Lista «Crisis»</a>' in barra
+    assert "Es el último número de la lista «Crisis»." in _bloque_fin(r.text)
+
+
+def test_lector_sin_lista_no_muestra_la_barra_de_lista(tmp_path, monkeypatch):
+    """U37: sin contexto de lista válido no se anuncia ninguna lista."""
+    f, lista, _, sesion, _ = _lector_con_lista(tmp_path, monkeypatch)
+    with use_fake_session(sesion(con_lista=False)) as client:
+        r = client.get(f"/ui/leer/{f.id}")
+    barra = _barra_lector(r.text)
+    assert f"/ui/listas/{lista.id}" not in barra
+    assert "Lista «Crisis»" not in barra
 
 
 def test_lector_con_lista_dice_cuantos_se_saltan(tmp_path, monkeypatch):

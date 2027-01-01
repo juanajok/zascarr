@@ -822,7 +822,7 @@ class TestPresupuestoYConcurrencia:
         assert wseries._GENERANDO == {}
 
 
-# ── «Por revisar» y formato intactos (AC-27, AC-28) ──────────────────────────────────────────────
+# ── «Por revisar» y formato intactos (AC-28; AC-27 revisado por BL-PORT8) ──────────────────────
 class TestSinEfectosColaterales:
     def test_por_revisar_no_gana_miniatura_de_rar_ni_lanza_el_lector(self, tmp_path, falso):
         rar = _rar(tmp_path / "01.cbr")
@@ -832,9 +832,14 @@ class TestSinEfectosColaterales:
         assert extract_cover_thumbnail(rar) is None
         assert falso.llamadas() == []
 
-    def test_pendientes_no_importa_el_lector(self):
+    def test_pendientes_no_importa_el_lector_rar_directamente(self):
+        # BL-PORT8 revisa AC-27: «Por revisar» ya puede pedir la miniatura de un RAR, pero lo hace
+        # a través del servicio cacheado, no importando el lector ni el extractor en el router.
         fuente = (Path(wseries.__file__).parent / "pendientes.py").read_text()
-        assert "lector_rar" not in fuente and "portada_rar" not in fuente
+        assert "from zascarr.utils.lector_rar" not in fuente
+        assert "from zascarr.utils.portada_rar" not in fuente
+        assert "extract_cover_thumbnail" not in fuente
+        assert "ruta_previa_de_archivo" in fuente
 
     def test_el_tratamiento_de_un_rar_sigue_siendo_solo_hash(self):
         assert tratamiento(".cbr", Firma.RAR) is Tratamiento.SOLO_HASH

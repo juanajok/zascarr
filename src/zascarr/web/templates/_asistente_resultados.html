@@ -1,7 +1,7 @@
 {% from "_asistente_macros.html" import eleccion_form with context %}
 {#- Resultado de una búsqueda a petición. El orden es por parecido (BL-UX3; los empates, el fijo de las fuentes); nada se marca como «mejor» y nada llega
     preseleccionado, aunque solo haya una candidata. Un fallo de fuente NO es «sin coincidencias». -#}
-{% macro tarjeta(c) %}
+{% macro tarjeta(c, slot) %}
   <li class="discovery-card">
   {{ ui.portada(c.titulo, src=c.portada) }}
   <div class="discovery-card-body">
@@ -47,9 +47,34 @@
     {{ eleccion_form(clave, c.token, etiqueta_de_tradicion(c.tradicion_sugerida) if c.tradicion_sugerida else none,
                      tradiciones, none, none, r.consulta, procedencia=c.procedencia, archivo=archivo) }}
     {% endif %}
+    {% if archivo and numero_leido and con_portada_archivo and c.fuente in fuentes_con_portada %}
+    <form class="comparar-portada" method="post"
+          action="{{ con_contexto('/ui/pendientes/carpetas/asistente/comparar-portada') }}"
+          hx-post="{{ con_contexto('/ui/pendientes/carpetas/asistente/comparar-portada') }}"
+          hx-target="#comparar-{{ slot }}" hx-swap="innerHTML"
+          hx-indicator="#comparar-espera-{{ slot }}">
+      <input type="hidden" name="clave" value="{{ clave }}">
+      <input type="hidden" name="archivo" value="{{ archivo }}">
+      <input type="hidden" name="candidata_comparar" value="{{ c.token }}">
+      <button type="submit" class="btn ghost sm"
+              title="Consulta la portada de este número en {{ nombre_fuente(c.fuente) }} y muéstrala junto a la del archivo.">Comparar con la portada del nº {{ numero_leido }}<span class="sr">: «{{ c.titulo }}»</span></button>
+      <span id="comparar-espera-{{ slot }}" class="caption htmx-indicator" role="status">Comparando portada…</span>
+    </form>
+    <div id="comparar-{{ slot }}" class="comparar-portada-resultado" aria-live="polite"></div>
+    {% endif %}
   </div>
 </li>
 {% endmacro %}
+{% if archivo and archivo_nombre %}
+<figure class="portada-actual">
+  {{ ui.portada(archivo_nombre, archivo, ("/ui/pendientes/" ~ archivo ~ "/portada") if con_portada_archivo else none,
+                "portada-actual-img", "lazy", "Portada de " ~ archivo_nombre) }}
+  <figcaption>
+    <span class="filename">{{ archivo_nombre }}</span>
+    {% if numero_leido %}<span class="muted">Número leído: {{ numero_leido }}{% if numero_por_comprobar %} (por confirmar){% endif %}</span>{% endif %}
+  </figcaption>
+</figure>
+{% endif %}
 {% if error %}
 {{ ui.aviso("warn", error ~ (" Vuelve a intentarlo en " ~ espera ~ " s." if espera else "")) }}
 {% else %}
@@ -83,13 +108,13 @@
 {% if pista %}<p class="caption">La carpeta «{{ pista.carpeta }}» suele guardar: {{ pista.etiquetas | join(", ") }}. Es solo una pista.</p>{% endif %}
 {% set primeras = r.candidatas[:3] %}{% set resto = r.candidatas[3:] %}
 <ul class="discovery-list">
-  {% for c in primeras %}{{ tarjeta(c) }}{% endfor %}
+  {% for c in primeras %}{{ tarjeta(c, loop.index) }}{% endfor %}
 </ul>
 {% if resto %}
 <details class="candidatas-restantes">
   <summary>Ver las {{ resto | length }} restantes</summary>
   <ul class="discovery-list">
-    {% for c in resto %}{{ tarjeta(c) }}{% endfor %}
+    {% for c in resto %}{{ tarjeta(c, (primeras | length) + loop.index) }}{% endfor %}
   </ul>
 </details>
 {% endif %}

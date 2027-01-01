@@ -1,0 +1,20 @@
+{#- BL-PORT9: resultado de pedir la portada del número a la fuente de una candidata.
+    Solo se muestra la pista positiva; sin ella se enseñan las dos portadas y no se afirma
+    que no se parezcan. La persona decide. -#}
+{% if portada_fuente %}
+{% if coincide %}<p class="comparar-portada-insignia">{{ ui.chip("ok", "La portada coincide con la del nº " ~ numero ~ ".") }}</p>{% endif %}
+<div class="portada-actual">
+  <figure>
+    {{ ui.portada(archivo_nombre, archivo, portada_local, "portada-actual-img", "lazy",
+                  "Portada de " ~ archivo_nombre) }}
+    <figcaption>Este archivo</figcaption>
+  </figure>
+  <figure>
+    {{ ui.portada(candidata_titulo, none, portada_fuente, "portada-actual-img", "lazy",
+                  "Portada del nº " ~ numero ~ " en " ~ fuente_nombre) }}
+    <figcaption>Portada del nº {{ numero }} en {{ fuente_nombre }}</figcaption>
+  </figure>
+</div>
+{% else %}
+<p class="caption" role="status">{{ mensaje }}</p>
+{% endif %}

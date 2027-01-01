@@ -31,6 +31,7 @@ import httpx
 import structlog
 
 from zascarr.config import get_settings
+from zascarr.services.idiomas import coincide_idioma
 from zascarr.utils.cortesia import CortesiaProceso, PoliticaFuente, politica_de
 from zascarr.utils.peticiones import (
     ErrorDePeticion,
@@ -319,16 +320,17 @@ class GCDClient:
         return str(nombre).strip() if nombre else None
 
     async def search_series(self, query: str, limit: int = 10,
-                            anio: int | None = None) -> list[GCDResult]:
-        """Busca series y devuelve hasta `limit`, paginando SOLO si no hay españolas suficientes.
+                            anio: int | None = None, *, idioma: str = "") -> list[GCDResult]:
+        """Busca series y devuelve hasta `limit`, paginando si faltan candidatas.
 
         - Página 1 siempre; páginas 2 y 3 como máximo (tope duro 3) cuando aún no hay `limit`
           resultados españoles y la respuesta indica que hay más.
-        - El filtro `es_edicion_espanola` se aplica en cada página ANTES de acumular: no se
-          recorta a `limit` hasta tener los españoles (incluidos los sin país/idioma).
+        - Por defecto se aplica `es_edicion_espanola`; si se elige idioma, se incluyen
+          coincidencias y resultados sin idioma, sin deducirlo del país. En ambos casos se
+          filtra cada página ANTES de acumular y recortar a `limit`.
         - Si se pasa `anio`, se intenta antes el path `/series/name/<q>/year/<y>/` (1
           petición); 404/fallo o `results: []` caen al path normal sin romper.
-        - Caché por consulta normalizada + `limit` + año en memoria del proceso, TTL 15 min,
+        - Caché por consulta normalizada + `limit` + año e idioma en memoria, TTL 15 min,
           máximo 128 entradas y poda de caducadas. Solo se cachean respuestas VÁLIDAS: un
           error de red/HTTP/JSON se propaga (el banco/discovery lo mapean a #133) y no deja
           «sin resultados» durante 15 minutos. En `uvicorn --workers 1` es la caché de toda
@@ -348,6 +350,9 @@ class GCDClient:
             except (TypeError, ValueError):
                 anio = None
         clave = _clave_cache(query) + f"|limit:{limit}"
+        idioma = idioma.strip().lower()
+        if idioma:
+            clave += f"|idioma:{idioma}"
         if anio is not None:
             clave += f"|anio:{anio}"
         ahora = time.monotonic()
@@ -369,6 +374,8 @@ class GCDClient:
                 site_url=f"https://www.comics.org/series/{gcd_id}/",
                 raw=item,
             )
+            if idioma:
+                return resultado if coincide_idioma(resultado.language, idioma) else None
             return None if es_edicion_espanola(resultado) is False else resultado
 
         async def _pedir(url: str) -> httpx.Response:

@@ -22,6 +22,14 @@ from zascarr.services.ficha_numero import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _sin_pedir(monkeypatch):
+    """Aquí no se mira si el número se puede pedir: U54 tiene sus pruebas con Postgres real."""
+    async def _estado(self, issue):
+        return "en_biblioteca"
+    monkeypatch.setattr("zascarr.services.wishlist.WishlistService.estado_de_numero", _estado)
+
+
 class _Res:
     def __init__(self, rows):
         self._rows = rows

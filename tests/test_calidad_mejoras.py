@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from uuid import uuid4
 
 from zascarr.services.calidad import (
+    archivos_actuales,
     calidad_de_archivo,
     calidad_de_titulo,
     filtrar_mejoras,
@@ -42,6 +44,12 @@ def test_solo_ofrece_mismo_numero_serie_y_calidad_estrictamente_mejor():
     mejores = filtrar_mejoras(resultados, [actual], "1", "Batman")
     assert [m.resultado.title for m in mejores] == ["Batman 001 (Digital).cbz"]
     assert mejores[0].calidad.etiqueta == "alta"
+
+
+def test_archivos_actuales_conservan_el_id_de_la_copia():
+    archivo = _archivo(id=uuid4())
+    actual = archivos_actuales([archivo])[0]
+    assert actual.file_id == archivo.id
 
 
 def test_digital_solo_por_origen_y_la_resolucion_no_lo_finge():

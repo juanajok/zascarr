@@ -14,6 +14,7 @@ La medida real (qué se pinta en mayúsculas o girado, en Chrome, claro y oscuro
 from __future__ import annotations
 
 import importlib
+import inspect
 import pkgutil
 import re
 from html.parser import HTMLParser
@@ -170,6 +171,13 @@ class TestFraseVisibleConEnlace:
 
 # ── 4. La aceptación legal protege lo mismo ─────────────────────────────────────────────────────
 
+def _exige_el_aviso_legal(ruta: APIRoute) -> bool:
+    """Como dependencia, o dentro de la ruta: las búsquedas manuales la piden ya con turno para no
+    retener una conexión a la BD mientras esperan (BL-COLA1)."""
+    return (any(getattr(d, "dependency", None) is require_legal_acknowledgment for d in ruta.dependencies)
+            or "await require_legal_acknowledgment(request, db)" in inspect.getsource(ruta.endpoint))
+
+
 def _acciones_protegidas() -> set[tuple[str, str, str]]:
     out: set[tuple[str, str, str]] = set()
     for paquete in (zascarr.web, zascarr.api):
@@ -178,7 +186,7 @@ def _acciones_protegidas() -> set[tuple[str, str, str]]:
             for v in vars(modulo).values():
                 if isinstance(v, APIRouter):
                     for r in v.routes:
-                        if isinstance(r, APIRoute) and any(getattr(d, "dependency", None) is require_legal_acknowledgment for d in r.dependencies):
+                        if isinstance(r, APIRoute) and _exige_el_aviso_legal(r):
                             out.add((m.name, ",".join(sorted(r.methods - {"HEAD"})), r.path))
     return out
 
@@ -202,6 +210,9 @@ class TestLaAceptacionProtegeLoMismo:
              "/ui/series/{series_id}/numero/{issue_id}/mejorar"),
             ("series", "POST",
              "/ui/series/{series_id}/numero/{issue_id}/mejorar/descargar"),
+            # U54: pedir un número desde su ficha añade a Deseados.
+            ("series", "POST",
+             "/ui/series/{series_id}/numero/{issue_id}/pedir"),
             ("mejoras", "POST", "/ui/mejoras/escanear"),
             ("mejoras", "POST", "/ui/mejoras/{propuesta_id}/descargar"),
             # Decisión del PO de 2026-12-24 (BL-SAGA1 §8): pedir una saga añade a Deseados.
@@ -211,6 +222,9 @@ class TestLaAceptacionProtegeLoMismo:
             ("wishlist", "POST", "/ui/wishlist/pedir"),
             ("wishlist", "POST", "/ui/wishlist/numeros-encontrados"),
             ("wishlist", "POST", "/ui/wishlist/pedir-numeros"),
+            # BL-REDESC1: las acciones que envían datos al proveedor de IA.
+            ("redescubrir", "POST", "/ui/redescubrir/activar"),
+            ("redescubrir", "POST", "/ui/redescubrir/proponer"),
         }
 
     def test_ni_el_asistente_ni_el_texto_legal_estan_protegidos(self):

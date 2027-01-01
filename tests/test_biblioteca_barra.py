@@ -55,11 +55,24 @@ def test_panel_tiene_labels_visibles_y_los_siete_filtros():
         ("Tradición", "f-tradition"), ("Editorial", "f-publisher"),
         ("Lectura", "f-leido"), ("Personaje", "f-personaje"),
         ("Saga", "f-saga"), ("Autor", "f-autor"), ("Idioma", "f-idioma"),
+        ("Género", "f-genero"),
         ("Edición", "f-edicion"), ("Desde el año", "f-anio-desde"),
         ("Hasta el año", "f-anio-hasta"), ("Etiquetas", "f-etiquetas"),
     ):
         assert f'<label for="{campo}">{etiqueta}</label>' in panel
     assert "<noscript>" in panel and "Aplicar filtros" in panel
+
+
+def test_idioma_seleccion_legible_y_desconocidos_en_resultados():
+    html = _index(path="/ui/biblioteca?idioma=es")
+    assert '<option value="es" selected>Español</option>' in html
+    assert "Idioma: Español" in html
+    assert "Idioma no indicado" in html
+
+
+def test_idioma_conserva_codigos_de_busquedas_existentes():
+    html = _index(path="/ui/biblioteca?idioma=ca")
+    assert '<option value="ca" selected>ca</option>' in html
 
 
 def test_fragmento_actualiza_contador_y_cuenta_por_oob():

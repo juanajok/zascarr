@@ -310,14 +310,17 @@ class Settings(BaseSettings):
     seguimiento_foro_id: int = Field(default=5, ge=1)
     seguimiento_max_temas: int = Field(default=10, ge=0, le=100)
     seguimiento_max_series_prowlarr: int = Field(default=10, ge=0, le=100)
+    # BL-RSS1: feeds de Prowlarr por indexador. La medición del 2026-12-29
+    # (24 soportan RSS, 10 respondieron 429 de golpe) obliga a rotar.
+    seguimiento_max_indexers_rss: int = Field(default=6, ge=0, le=100)
+    seguimiento_rss_ventana_dias: int = Field(default=2, ge=0, le=30)
     seguimiento_max_deseos: int = Field(default=10, ge=0, le=100)
     seguimiento_max_avisos: int = Field(default=5, ge=0, le=50)
     seguimiento_retencion_dias: int = Field(default=90, ge=1, le=3650)
     max_concurrent_downloads: int = 2
-    # D1: cuánto esperar antes de reintentar un item sin resultados o cuya
-    # descarga falló (mismo patrón que enrichment_attempted_at del enricher,
-    # pero mucho más corto: la disponibilidad en un indexer/foro cambia en
-    # horas, no en meses).
+    # D1/BL-CAD1: primer tramo de la cadencia (6 h los dos primeros días; después
+    # diario hasta dos semanas y semanal). El backoff de un fallo de envío sigue
+    # aparte (`BACKOFF_ENVIOS`).
     orchestrator_retry_cooldown_hours: int = 6
     # D8: cuántos items puede MATERIALIZAR la política en un ciclo. La
     # generación es declarativa (todo lo que la política quiere y no existe),

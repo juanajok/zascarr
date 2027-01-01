@@ -25,6 +25,16 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 
 ### Cambiado
 
+- **Remates de la ronda de aceptación (U55–U59, 2027-01-01).** En el móvil, la pastilla de tareas ya no tapa el menú «Más»
+  ni el final de la página; Deseados dice que las búsquedas están en pausa si falta el aviso legal; la saga enseña su orden
+  antes que el formulario de añadir; el Inicio lleva directo al registro de la biblioteca; y la ficha de serie explica las
+  marcas de los números.
+- **Ronda de aceptación simulada (U44–U54, 2027-01-01).** Novedades abre al momento y trae la semana después; la búsqueda
+  de series admite palabras sueltas, en cualquier orden, y el año; las listas empiezan por «Continuar la lista» y borrarlas
+  pide confirmación; un número leído ofrece «Volver a leer»; un número que no tienes se pide desde su ficha; a una saga se
+  le pueden añadir números de series con el mismo título; «Por revisar» guía a quien aún no ha registrado su biblioteca.
+  Además, una grapa desaparecida ya no sale en «Tomos y especiales», Deseados no pinta cajas vacías y varios textos dejan
+  de contradecirse. Sin migraciones ni dependencias.
 - **Vinculación: otra edición es otra serie; una copia no es una edición (UXA-12b, #1250).** El panel
   del número ocupado distingue el formato distinto (otra línea: enlaza a elegir o crear su serie) de
   la copia o calidad distinta (otro archivo del mismo número). Sin migración ni cambios de modelo;
@@ -86,6 +96,8 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 
 ### Corregido
 
+- **Búsqueda de series (U60).** Encuentra la serie aunque su artículo no se escriba delante: «sandman the» da con
+  «The Sandman».
 - **Seguimiento: parser del listado real del foro.** El primer enlace de cada fila es la
   imagen «nuevo mensaje» (sin título) y el foro sirve la última actividad en inglés
   (`5th August 2026 - 18:24`). El parser usa el ancla `tid-link` para el título y entiende

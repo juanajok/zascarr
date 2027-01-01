@@ -514,6 +514,12 @@ class TestCriterio7Senales:
 
 
 class TestTerminologiaPendientes:
+    async def test_un_solo_pendiente_concuerda(self, entorno):
+        await sembrar_flash(entorno.banco, 1)
+        t = visible((await abrir()).text)
+        assert "1 pendiente en esta carpeta" in t
+        assert "1 pendientes" not in t
+
     async def test_el_asistente_habla_de_pendientes_no_de_registros(self, entorno):
         await sembrar_flash(entorno.banco, 3)
         t = visible((await abrir()).text)

@@ -7,6 +7,7 @@ ciclo hace commits cortos (la marca se confirma antes de la petición externa), 
 from __future__ import annotations
 
 import os
+from datetime import datetime, timedelta
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
@@ -155,7 +156,7 @@ class TestVentana:
         class RelojAtrasado(mod.datetime):
             @classmethod
             def now(cls, tz=None):
-                return super().now(tz) - mod.timedelta(days=2)
+                return datetime.now(tz) - timedelta(days=2)
 
         for n in range(1, 6):
             await mundo.item(n)
@@ -228,7 +229,7 @@ class TestVentana:
         class RelojAdelantado(mod.datetime):
             @classmethod
             def now(cls, tz=None):
-                return super().now(tz) + mod.timedelta(days=30)
+                return datetime.now(tz) + timedelta(days=30)
 
         await mundo.item(1, hace_min=20)
         await mundo.item(2, hace_min=40)

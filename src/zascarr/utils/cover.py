@@ -8,6 +8,7 @@ primera página redimensionados para una miniatura, no todo el triaje
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import io
 import os
 import tempfile
@@ -81,6 +82,17 @@ CARPETA_EXTERNA = "externa"
 #: extensión, sin abrir el archivo. Esta constante y el extractor tienen que decir lo mismo,
 #: por eso el extractor la usa.
 EXTENSIONES_CON_PORTADA = frozenset({".cbz", ".zip"})
+
+
+def clave_portada_descubrir(url: str) -> str:
+    """Clave content-addressed de una portada de candidata (mismo orden que el proxy)."""
+    return hashlib.sha256(url.encode("utf-8")).hexdigest()[:32]
+
+
+def ruta_portada_descubrir(url: str, settings=None) -> Path:
+    """Ruta de la caché de una portada de descubrimiento; la comparten el proxy y BL-PORT9."""
+    ajustes = settings or get_settings()
+    return Path(ajustes.covers_cache_path) / "descubrir" / f"{clave_portada_descubrir(url)}.jpg"
 
 
 #: #435 (BL-PORT5): ancho mínimo, INCLUSIVO, de una portada previa para conservarla en vez de

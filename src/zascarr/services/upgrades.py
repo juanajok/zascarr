@@ -7,7 +7,8 @@ coleccionista confirma una propuesta.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections import defaultdict
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -18,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.config import get_settings
 from zascarr.models import File, Issue, Series, UpgradeProposal
-from zascarr.services.calidad import NIVELES, buscar_mejoras
+from zascarr.services.calidad import NIVELES, buscar_mejoras, calidad_de_archivo
 from zascarr.services.legal import is_acknowledged
 from zascarr.services.prowlarr import SearchResult
 
@@ -117,11 +118,14 @@ async def escanear_mejoras(db: AsyncSession,
         )).scalar_one_or_none()
         if ya_visto is not None:
             continue
-        actual = max((a.calidad.puntuacion for a in resultado.actual), default=0)
+        actual_file = max(resultado.actual, key=lambda a: a.calidad.puntuacion,
+                          default=None)
+        actual = actual_file.calidad.puntuacion if actual_file is not None else 0
         try:
             async with db.begin_nested():
                 db.add(UpgradeProposal(
                     issue_id=issue.id,
+                    file_id=getattr(actual_file, "file_id", None),
                     current_tier=actual,
                     candidate_title=mejor.resultado.title,
                     candidate_indexer=mejor.resultado.indexer,
@@ -152,6 +156,8 @@ class MejoraPendiente:
     propuesta: UpgradeProposal
     issue: Issue
     serie: Series
+    #: U38: el archivo que representaba la copia actual al crear la propuesta.
+    archivo: File | None = None
 
     @property
     def estado_label(self) -> str:
@@ -190,6 +196,14 @@ class PaginaMejoras:
     paginas: int
 
 
+def _mejor_archivo_actual(archivos: list[File]) -> File | None:
+    """U39: elige la copia actual sin inventarla; empata de forma estable por id."""
+    if not archivos:
+        return None
+    return max(sorted(archivos, key=lambda a: str(a.id)),
+               key=lambda a: calidad_de_archivo(a).puntuacion)
+
+
 async def listar_mejoras(db: AsyncSession, pagina: int = 1) -> PaginaMejoras:
     total = (await db.execute(
         select(func.count()).select_from(UpgradeProposal)
@@ -197,15 +211,29 @@ async def listar_mejoras(db: AsyncSession, pagina: int = 1) -> PaginaMejoras:
     paginas = max(1, (total + POR_PAGINA - 1) // POR_PAGINA)
     pagina = min(max(1, pagina), paginas)
     filas = (await db.execute(
-        select(UpgradeProposal, Issue, Series)
+        select(UpgradeProposal, Issue, Series, File)
         .join(Issue, Issue.id == UpgradeProposal.issue_id)
         .join(Series, Series.id == Issue.series_id)
+        .outerjoin(File, File.id == UpgradeProposal.file_id)
         .where(UpgradeProposal.status == "pendiente")
         .order_by(UpgradeProposal.created_at.desc())
         .offset((pagina - 1) * POR_PAGINA).limit(POR_PAGINA)
     )).all()
-    return PaginaMejoras([MejoraPendiente(p, i, s) for p, i, s in filas],
-                         total, pagina, paginas)
+    mejoras = [MejoraPendiente(p, i, s, f) for p, i, s, f in filas]
+    faltan = {m.issue.id for m in mejoras if m.archivo is None}
+    if faltan:
+        por_numero: dict[UUID, list[File]] = defaultdict(list)
+        archivos = (await db.execute(
+            select(File).where(File.issue_id.in_(faltan), File.is_missing.is_(False))
+        )).scalars()
+        for archivo in archivos:
+            por_numero[archivo.issue_id].append(archivo)
+        mejoras = [
+            replace(m, archivo=_mejor_archivo_actual(por_numero.get(m.issue.id, [])))
+            if m.archivo is None else m
+            for m in mejoras
+        ]
+    return PaginaMejoras(mejoras, total, pagina, paginas)
 
 
 async def obtener_mejora(db: AsyncSession, propuesta_id: UUID,

@@ -154,7 +154,7 @@ def test_las_acciones_son_botones_neutros_y_no_ghost_repintados():
     assert ".biblioteca-acciones .biblioteca-accion {" not in CSS
     numero = plantilla("issue_detail.html")
     fila = numero.split('<div class="issue-acciones">', 1)[1].split("</details>", 1)[0]
-    assert "ghost" not in fila and fila.count('class="btn sm"') == 4
+    assert "ghost" not in fila and fila.count('class="btn sm"') == 5   # U54: «Ya está en Deseados»
     assert "btn sm favorito-btn-ficha" in plantilla("_favorito_boton.html")
 
 

@@ -6,7 +6,7 @@ from uuid import uuid4
 
 import pytest
 
-from zascarr.models import ComicTradition, Series, SeguimientoVisto
+from zascarr.models import ComicTradition, SeguimientoVisto, Series
 from zascarr.services.seguimiento import (
     InformeSeguimiento,
     TemaForo,
@@ -98,6 +98,8 @@ async def test_un_tema_actualizado_si_se_procesa():
         max_temas=10, limite_deseos=10, desde_cache=0)
 
     assert [(h.serie_id, h.numero) for h in hallazgos] == [(serie.id, 12)]
+    assert hallazgos[0].candidate.title == "Batman 12.cbz"
+    assert hallazgos[0].candidate.download_url.startswith("ed2k://|file|")
 
 
 def test_fecha_de_actividad_entiende_el_formato_ingles_del_foro():
