@@ -1,6 +1,6 @@
 # Especificación #328: decir en Duplicados qué `.cbr` se leen como un `.cbz`
 
-**Estado:** pendiente de aprobación del PO.
+**Estado:** aprobada por el PO el 2027-01-01, con las cuatro propuestas de §2.3 y §2.4.
 **Contrato del que parte:** [formato por contenido](contrato-307-formato-por-contenido.md), §7 y §12.5.
 
 ## 1. Problema
