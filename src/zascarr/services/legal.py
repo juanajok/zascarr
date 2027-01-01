@@ -64,6 +64,13 @@ async def is_acknowledged(db: AsyncSession) -> bool:
     return await get_acknowledgment(db) is not None
 
 
+async def aceptacion_caducada(db: AsyncSession) -> bool:
+    """BL-AVISO1: ¿se aceptó una versión anterior del aviso y no la vigente?"""
+    versiones = set((await db.execute(
+        select(LegalAcknowledgment.legal_version).distinct())).scalars().all())
+    return bool(versiones) and current_legal_version() not in versiones
+
+
 async def acknowledge(db: AsyncSession) -> LegalAcknowledgment:
     ack = LegalAcknowledgment(
         accepted_at=datetime.now(UTC),

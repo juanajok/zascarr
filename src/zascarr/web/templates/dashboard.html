@@ -40,6 +40,7 @@
   <div class="dashboard-cabecera">
     <h1>Inicio</h1>
   </div>
+  {% include "_aviso_busquedas_en_pausa.html" %}
   {% if quitada %}{{ ui.aviso("ok", "Quitada de «Quiero leer».", foco=true) }}{% endif %}
 
   {#- Una sola cuenta que cuadra (caso real, 2026-10-20: «encontramos 1542 · registrados 1325», paso 1 «Hecho»
