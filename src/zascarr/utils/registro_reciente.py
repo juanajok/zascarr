@@ -20,13 +20,16 @@ from typing import Any
 
 import structlog
 
-from zascarr.utils.saneado_logs import sanear_evento, sanear_texto
+from zascarr.utils.observabilidad import TextoDelCodigo
+from zascarr.utils.saneado_logs import sanear_evento, sanear_texto, sanear_traza
 
 MAX_EVENTOS = 500
 MAX_BYTES = 256 * 1024
 _SIN_REGISTROS = "No hay registros recientes de la aplicación.\n"
 
-_lock = threading.Lock()
+#: Reentrante: el recolector de basura puede liberar una tarea fallida en mitad de un registro,
+#: y asyncio lo anota en el mismo hilo. Con un `Lock`, ese hilo se esperaría a sí mismo.
+_lock = threading.RLock()
 _eventos: deque[dict[str, Any]] = deque(maxlen=MAX_EVENTOS)
 _instalado = False
 
@@ -72,6 +75,8 @@ def _sin_secretos(texto: str) -> str:
 def _sanear_campo(clave: str, valor: Any) -> Any:
     if _CLAVE_SENSIBLE.search(clave):
         return "[redactado]"
+    if isinstance(valor, TextoDelCodigo):
+        return valor
     if isinstance(valor, str):
         return _sin_secretos(valor)
     if isinstance(valor, dict):
@@ -139,21 +144,24 @@ def limpiar() -> None:
 
 def _linea(evento: dict[str, Any]) -> str:
     fecha = _texto(evento.get("timestamp") or datetime.now(UTC).isoformat())
-    nivel = _texto(evento.get("log_level", "info")).upper()
+    nivel = _texto(evento.get("level") or evento.get("log_level") or "info").upper()
     nombre = _texto(evento.get("event", "(sin evento)"))
-    omitidas = {"timestamp", "log_level", "level", "logger", "logger_name", "event", "exc_info"}
+    omitidas = {"timestamp", "log_level", "level", "logger", "logger_name", "event", "exc_info",
+                "exception"}
+    # Lo que sale del código (ruta y versión) no es un dato: todo lo demás se vuelve a sanear.
     extras = [
-        f"{clave}={_texto(valor)}"
+        f"{clave}={valor}" if isinstance(valor, TextoDelCodigo)
+        else sanear_texto(_sin_secretos(f"{clave}={_texto(valor)}"))
         for clave, valor in evento.items()
         if clave not in omitidas
     ]
-    linea = f"{fecha} {nivel:<7} {nombre}"
+    linea = sanear_texto(_sin_secretos(f"{fecha} {nivel:<7} {nombre}"))
     if extras:
         linea += " " + " ".join(extras)
-    excepcion = _excepcion(evento)
-    if excepcion:
-        linea += "\n" + excepcion
-    return sanear_texto(_sin_secretos(linea))
+    for excepcion in (_texto(evento.get("exception") or ""), _excepcion(evento)):
+        if excepcion:
+            linea += "\n" + sanear_traza(_sin_secretos(excepcion))
+    return linea
 
 
 def texto_reciente() -> str:

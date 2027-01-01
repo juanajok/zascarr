@@ -17,6 +17,7 @@ from zascarr.services.ciclo_importador import ejecutar_ciclo_y_avisar
 from zascarr.utils import lector_rar
 from zascarr.utils.credenciales import CredencialesNoSegurasError, problema_de_credenciales
 from zascarr.utils.log_acceso import instalar_filtro_de_acceso
+from zascarr.utils.observabilidad import bucle_latido, ciclo
 from zascarr.utils.portada_rar import barrer_temporales
 from zascarr.utils.registro import configurar_logs
 from zascarr.utils.registro_archivo import instalar_archivo_logs
@@ -94,7 +95,7 @@ async def _import_loop(interval_minutes: int) -> None:
     from zascarr.services import comprobacion_disco
 
     while True:
-        try:
+        with ciclo("importador", al_fallar="importer.cycle_failed"):
             report = await comprobacion_disco.ejecutar_automatico(async_session_factory)
             # B7: la detección de desaparecidos revisa la biblioteca YA
             # importada, no las descargas — puede haber algo que avisar
@@ -113,8 +114,6 @@ async def _import_loop(interval_minutes: int) -> None:
                     reaparecidos=len(report.reappeared),
                     duracion_ms=_duracion_ms(report.started_at, report.finished_at),
                 )
-        except Exception:
-            logger.exception("importer.cycle_failed")
         await asyncio.sleep(interval_minutes * 60)
 
 
@@ -142,7 +141,7 @@ async def _rescan_loop() -> None:
     logger.info("rescan.scheduler_started")
     while True:
         await asyncio.sleep(60)
-        try:
+        with ciclo("rescan", al_fallar="rescan.cycle_failed") as vuelta:
             proxima = rescan_biblioteca.proxima_ejecucion(
                 max(0, int(get_settings().rescan_interval_minutes)))
             if proxima is None or datetime.now(UTC) < proxima:
@@ -161,8 +160,7 @@ async def _rescan_loop() -> None:
                     desaparecidos=informe.desaparecidos,
                     reaparecidos=informe.reaparecidos,
                 )
-        except Exception:
-            logger.exception("rescan.cycle_failed")
+        if vuelta.fallido:
             rescan_biblioteca.anotar_intento()
 
 
@@ -178,7 +176,7 @@ async def _ccm_comicinfo_loop() -> None:
 
     logger.info("ccm.comicinfo_scheduler_started")
     while True:
-        try:
+        with ciclo("comicinfo", al_fallar="ccm.comicinfo_cycle_failed"):
             async with async_session_factory() as db:
                 informe = await SincronizadorComicInfo(db).procesar_lote()
             if informe.escritos or informe.aplazados or informe.errores:
@@ -186,8 +184,6 @@ async def _ccm_comicinfo_loop() -> None:
                             escritos=informe.escritos,
                             aplazados=informe.aplazados,
                             errores=informe.errores)
-        except Exception:
-            logger.exception("ccm.comicinfo_cycle_failed")
         await asyncio.sleep(60)
 
 
@@ -206,7 +202,7 @@ async def _upgrades_loop() -> None:
     intervalo_previo = -1
     bucle = asyncio.get_running_loop()
     while True:
-        try:
+        with ciclo("mejoras", al_fallar="upgrades.cycle_failed"):
             settings = get_settings()
             intervalo = max(0, int(getattr(settings, "upgrade_scan_interval_minutes", 0)))
             perfil = getattr(settings, "quality_profile", "equilibrado")
@@ -227,8 +223,6 @@ async def _upgrades_loop() -> None:
                                         fallidos=informe.fallidos)
                     siguiente = bucle.time() + intervalo * 60
             intervalo_previo = intervalo
-        except Exception:
-            logger.exception("upgrades.cycle_failed")
         await asyncio.sleep(60)
 
 
@@ -245,7 +239,7 @@ async def _enrichment_loop(interval_minutes: int, batch_size: int) -> None:
     from zascarr.utils.cache_http import purgar_cache
 
     while True:
-        try:
+        with ciclo("metadatos", al_fallar="enricher.cycle_failed"):
             async with async_session_factory() as session:
                 report = await EnrichmentService(session).enrich_pending(limit=batch_size)
                 await session.commit()
@@ -267,8 +261,6 @@ async def _enrichment_loop(interval_minutes: int, batch_size: int) -> None:
                     sin_match=len(report.series_no_match) + len(report.issues_no_match),
                     errores=len(report.errors),
                 )
-        except Exception:
-            logger.exception("enricher.cycle_failed")
         await asyncio.sleep(interval_minutes * 60)
 
 
@@ -284,7 +276,7 @@ async def _orchestrator_loop(interval_minutes: int, limit: int) -> None:
     from zascarr.services.orchestrator import Orchestrator
 
     while True:
-        try:
+        with ciclo("deseados", al_fallar="orchestrator.cycle_failed"):
             async with async_session_factory() as session:
                 orchestrator = Orchestrator(session)
                 # D8: primero se decide qué números quiere la política (y se
@@ -307,8 +299,6 @@ async def _orchestrator_loop(interval_minutes: int, limit: int) -> None:
                     enviados=sent,
                     importados=imported,
                 )
-        except Exception:
-            logger.exception("orchestrator.cycle_failed")
         await asyncio.sleep(interval_minutes * 60)
 
 
@@ -322,11 +312,9 @@ async def _seguimiento_loop(interval_minutes: int) -> None:
     from zascarr.services.seguimiento import ejecutar_pasada
 
     while True:
-        try:
+        with ciclo("seguimiento", al_fallar="seguimiento.loop_failed"):
             async with async_session_factory() as session:
                 await ejecutar_pasada(session)
-        except Exception as exc:
-            logger.warning("seguimiento.loop_failed", error=type(exc).__name__)
         await asyncio.sleep(interval_minutes * 60)
 
 
@@ -495,14 +483,18 @@ async def lifespan(app: FastAPI):
             try:
                 async with asyncio.timeout(10):
                     await inicializar_bd()
-            except Exception:
-                logger.warning("zascarr.db_reintento_fallido", exc_info=True)
+            except Exception as exc:
+                # La traza ya salió en `zascarr.db_unavailable_at_startup`.
+                logger.warning("zascarr.db_reintento_fallido", error=type(exc).__name__,
+                               proximo_s=min(demora * 2, 60))
                 demora = min(demora * 2, 60)
                 continue
             await arrancar_tareas()
             logger.info("zascarr.db_recuperada")
             return
 
+    # Fuera de `background_tasks`: late también con la base caída.
+    latido = asyncio.create_task(bucle_latido())
     recuperacion = None
     try:
         async with asyncio.timeout(10):
@@ -522,9 +514,10 @@ async def lifespan(app: FastAPI):
             recuperacion.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await recuperacion
+        latido.cancel()
         for task in background_tasks:
             task.cancel()
-        await asyncio.gather(*background_tasks, return_exceptions=True)
+        await asyncio.gather(latido, *background_tasks, return_exceptions=True)
         app.state.db_degraded = False
         from zascarr.services.comprobacion_disco import detener as detener_comprobacion
         from zascarr.services.rescan_biblioteca import detener as detener_rescan
