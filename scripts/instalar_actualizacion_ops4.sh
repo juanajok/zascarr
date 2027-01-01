@@ -26,6 +26,10 @@ DEST_SBIN="/usr/local/sbin"
 DEST_UNITS="/etc/systemd/system"
 leer_env() { [[ -f "${ENV_FILE}" ]] && sed -n "s/^$1=//p" "${ENV_FILE}" | tail -1 | tr -d "\"'" || true; }
 GRUPO="${OPS4_GROUP:-${OPS_GROUP:-}}"
+# #1420: con el grupo propio ya puesto (separar_grupo_ops.sh), se conserva.
+if [[ -z "${GRUPO}" && "$(stat -c %G "${OPS_DIR}" 2>/dev/null)" == "zascarr-ops" ]]; then
+    GRUPO="zascarr-ops"
+fi
 if [[ -z "${GRUPO}" ]]; then
     gid="$(leer_env PGID)"; gid="${gid:-1000}"
     GRUPO="$(getent group "${gid}" 2>/dev/null | cut -d: -f1 || true)"
