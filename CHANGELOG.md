@@ -25,6 +25,8 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 
 ### Cambiado
 
+- **El instalador de «Hacer una copia ahora» no acepta ficheros a medias (#1420, 2027-01-01).** Si el disco se llena o un fichero
+  del repositorio está mal, se detiene con error y deja lo anterior como estaba. Antes podía instalar un fichero vacío y decir «Listo».
 - **Un código ya no es un género (U61, 2027-01-01).** Los códigos de Comic Vine que llevan algunos archivos, como `CVDB45955`, no
   se guardan como género ni como etiqueta. Al actualizar se quitan los géneros así guardados, y las fuentes pueden poner los buenos.
 - **Géneros en español (U43, 2027-01-01).** La ficha de serie y el filtro de Biblioteca reconocen los nombres de las fuentes:

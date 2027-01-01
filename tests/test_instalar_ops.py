@@ -192,8 +192,18 @@ def test_los_destinos_de_pruebas_no_valen_sin_zascarr_pruebas(entorno):
 
 def test_una_clave_que_aparece_durante_la_instalacion_no_se_pisa(entorno):
     """`mv -n`: si otra ejecución creó la clave entre la comprobación y el `mv`, no se sobrescribe."""
-    texto = SCRIPT.read_text()
-    assert "mv -n" in texto and "mv -f" not in texto
+    clave = entorno["datos"] / "ops" / "ops.key"
+    real = shutil.which("python3")
+    falso = entorno["bin"] / "python3"
+    falso.unlink()
+    falso.write_text('#!/bin/bash\n'
+                     f'[[ "$*" == *token_hex* ]] && echo "clave de otra ejecucion" > "{clave}"\n'
+                     f'exec "{real}" "$@"\n')
+    falso.chmod(0o755)
+    r = _correr(entorno, "--yes")
+    assert r.returncode == 0, r.stderr
+    assert clave.read_text() == "clave de otra ejecucion\n"
+    assert [p.name for p in clave.parent.iterdir()] == ["ops.key"]
 
 
 def test_restaurar_tiene_entorno_y_cerrojo_escribible():
