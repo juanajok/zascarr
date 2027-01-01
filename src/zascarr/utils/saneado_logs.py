@@ -32,8 +32,9 @@ _BEARER = re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._~+/=-]+")
 _EXT = r"(?:cbz|cbr|cb7|pdf|epub)"
 #: Un nombre de archivo no pasa de 255: sin tope, un texto raro y largo bloquea segundos.
 _SEG = r"[^\s\"'<>/]{1,255}"
-_ABS_COMIC = re.compile(rf"(?i)(?<![\w])/(?:{_SEG}/)+{_SEG}\.({_EXT})\b")
-_RUTA_RELATIVA = re.compile(rf"(?i)(?<![\w]){_SEG}(?:/{_SEG})+\.({_EXT})\b")
+_FIN = r"[^\s\"'<>/]{0,255}"  # vacío (`//`, `/.cbz`): si no, se reintenta en cada barra
+_ABS_COMIC = re.compile(rf"(?i)(?<![\w])/(?:{_FIN}/)+{_FIN}\.({_EXT})\b")
+_RUTA_RELATIVA = re.compile(rf"(?i)(?<![\w]){_SEG}/(?:{_FIN}/)*{_FIN}\.({_EXT})\b")
 _ARCHIVO_SIMPLE = re.compile(rf"(?i)\b{_SEG}\.({_EXT})\b")
 _TROZO = re.compile(r"[^\s\"'<>]+")
 _CON_EXT = re.compile(rf"(?i)\.{_EXT}\b")

@@ -425,10 +425,10 @@ print("TERMINA", file=sys.__stdout__)
 def test_h3_el_saneo_no_se_dispara_con_textos_raros(trozo):
     import time
     texto = (trozo * 8000)[:7900]
-    for cola in ("", ".cbz"):
-        inicio = time.perf_counter()
+    for cola in ("", ".cbz", "/.cbz", "//x.cbz"):
+        inicio = time.process_time()
         sanear_traza(texto + cola)
-        assert time.perf_counter() - inicio < 0.6
+        assert time.process_time() - inicio < 0.3
 
 
 def test_h4_una_ruta_entre_comillas_se_tapa_entera():
