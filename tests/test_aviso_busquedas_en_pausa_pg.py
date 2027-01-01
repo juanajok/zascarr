@@ -70,5 +70,5 @@ async def test_cuando_no_hay_aviso(fabrica, monkeypatch, versiones, fuente):
 async def test_mirar_inicio_no_acepta_nada(fabrica, monkeypatch):
     await _vista(fabrica, monkeypatch, [ANTERIOR])
     async with fabrica() as s:
-        filas = (await s.execute(select(func.count()).select_from(LegalAcknowledgment))).scalar_one()
+        filas = await s.scalar(select(func.count()).select_from(LegalAcknowledgment))
     assert filas == 1

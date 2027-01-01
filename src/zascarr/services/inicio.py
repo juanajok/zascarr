@@ -36,7 +36,7 @@ from zascarr.models import (
 )
 from zascarr.services import actividad, cobertura, objetivos
 from zascarr.services.lector import anotar_destinos
-from zascarr.services.legal import is_acknowledged
+from zascarr.services.legal import aceptacion_caducada, is_acknowledged
 from zascarr.services.library_adopter import LibraryAdopter
 from zascarr.services.orchestrator import hay_fuente_de_busqueda
 from zascarr.services.primeros_pasos import (
@@ -132,6 +132,8 @@ class VistaInicio:
     metadatos: cobertura.PasoMetadatos | None = None
     #: BL-OBJ1: «Quiero leer».
     objetivos: tuple[objetivos.Objetivo, ...] = ()
+    #: BL-AVISO1: el aviso legal cambió después de aceptarlo y no se busca hasta aceptarlo otra vez.
+    busquedas_en_pausa: bool = False
 
 
 async def ultimo_informe(db: AsyncSession) -> InformeDisco | None:
@@ -245,6 +247,8 @@ async def cargar_inicio(db: AsyncSession) -> VistaInicio:
         [continuar] = anotadas
     metadatos = await _aviso_metadatos(db)      # BL-UX23
     quiero_leer = await _quiero_leer(db)        # BL-OBJ1: las últimas consultas del Inicio
+    hay_fuente = hay_fuente_de_busqueda(get_settings())
+    en_pausa = hay_fuente and not legal and await aceptacion_caducada(db)
     pasos = calcular_primeros_pasos(EstadoInicio(
         adopcion=adopcion,
         archivos_registrados=desglose.total,
@@ -252,7 +256,7 @@ async def cargar_inicio(db: AsyncSession) -> VistaInicio:
         series_seguidas=seguidas,
         informe=informe,
         aviso_legal_aceptado=legal,
-        hay_fuente_de_busqueda=hay_fuente_de_busqueda(get_settings()),
+        hay_fuente_de_busqueda=hay_fuente,
         copias_registradas=await _copias_registradas(),
     ))
     ahora = datetime.now(UTC)
@@ -262,4 +266,5 @@ async def cargar_inicio(db: AsyncSession) -> VistaInicio:
                        informe_hace=hace_cuanto(informe.fecha, ahora) if informe else None,
                        informe_antiguo=bool(informe and informe_antiguo(informe.fecha, ahora)),
                        continuar=continuar, continuar_fila=continuar_fila,
-                       metadatos=metadatos, objetivos=quiero_leer)
+                       metadatos=metadatos, objetivos=quiero_leer,
+                       busquedas_en_pausa=en_pausa)

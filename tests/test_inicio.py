@@ -147,7 +147,8 @@ class TestCargarInicio:
         adopcion(EstadoAdopcion.HECHA)
         monkeypatch.setattr(inicio, "get_settings", lambda: SimpleNamespace(
             prowlarr_enabled=True, forum_enabled=False, forum_username="", forum_url=""))
-        sin = await inicio.cargar_inicio(FakeSession(_cola(legal=None)))
+        # La última consulta: ¿se aceptó una versión anterior? (BL-AVISO1)
+        sin = await inicio.cargar_inicio(FakeSession([*_cola(legal=None), FakeResult(scalars=[])]))
         con = await inicio.cargar_inicio(FakeSession(_cola(legal=object())))
         d = lambda v: next(p for p in v.pasos.pasos if p.clave is ClavePaso.DESCARGAS)  # noqa: E731
         assert d(sin).estado is EstadoPaso.OPCIONAL
