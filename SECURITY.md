@@ -234,6 +234,17 @@ auxiliar del host; la app **no** recibe Docker ni root y nunca sube un archivo.
   secretos ni fechas. `_fallida`/`_previa` sobrantes no se borran solas (pueden ser la única copia) y bloquean la siguiente restauración.
 - **Pendiente:** systemd real, restauración de punta a punta en la Pi y prueba C-10 con PostgreSQL real. **No desplegado.**
 
+## Descargar un tebeo al dispositivo (BL-LEC11, #1588)
+
+- **Quién puede:** quien entra en ZascArr. No hay enlaces públicos ni firmados. Con `AUTH_MODE=none`, cualquiera que
+  llegue a la interfaz puede llevarse archivos completos, también los PDF, EPUB y CBR que el lector no abre.
+- **Qué se entrega:** solo archivos de la base de datos vinculados a un número; la petición nunca lleva una ruta. El
+  archivo se abre una vez, se comprueba que es normal y que no es un enlace simbólico, y se entrega ese mismo archivo
+  abierto: cambiar lo que hay en su ruta no cambia lo que sale.
+- **Límites:** una carpeta intermedia sí puede ser un enlace simbólico, igual que en el lector; aprovecharlo exige
+  escribir en la biblioteca. Si otro programa modifica el archivo por dentro mientras se descarga, solo se detecta si
+  se acorta: entonces la descarga se corta.
+
 ## Registros de acceso (#361)
 
 El registro de acceso de uvicorn **no incluye la query** de las peticiones (`?clave=…&cursor=…&ref=…&q=…`): `zascarr.utils.log_acceso` deja método, ruta y estado, y sustituye lo demás por `?…`. En ZascArr la query puede llevar el nombre de una carpeta, un cursor que decodifica a un nombre de archivo, una referencia firmada al resultado (válida hasta 24 h desde que se firmó la vinculación) o lo que se busca. Tampoco se registra la query de una petición de `Upgrade` a WebSocket (la imagen arranca con `--ws none`, y la aplicación no tiene rutas WebSocket). Si una versión futura de uvicorn cambiara el formato del registro, el filtro **falla cerrado**: pierde esa línea en lugar de dejar pasar la query. Los registros de los contenedores rotan (`json-file`, 10 MB × 3 ficheros, 30 MB **nominales** por contenedor en disco; no es un límite global ni una medición); la rotación se aplica al recrear los contenedores (`update.sh` lo hace), y las líneas ya copiadas de `docker logs` antes siguen donde se copiaron.

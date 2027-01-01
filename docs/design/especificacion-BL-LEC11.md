@@ -107,7 +107,9 @@ La lógica va en `services/descarga_dispositivo.py` (resolver la fila y comproba
 - **Rutas:** salen solo de la BD. Ni la respuesta ni los registros muestran la ruta del disco. Los motivos del `404` no
   se distinguen.
 - **Sin contraseña** (`auth_mode="none"`), quien ya llega a ZascArr podrá llevarse archivos completos. Hoy ya puede ver
-  todas sus páginas; la exposición de red sigue gobernada por el ADR 0004.
+  todas las páginas de lo que abre el lector, pero no las de un PDF, un EPUB ni un CBR que el lector no pueda abrir
+  (corregido en #1588). La exposición de red sigue gobernada por el ADR 0004.
+- **Se entrega el archivo comprobado:** se abre una sola vez; ver [#1588](especificacion-1588-mismo-archivo.md).
 - **Puerta legal:** no se aplica. `services/legal.py` la reserva para lo que busca o descarga de fuentes externas.
 - **`LEGAL.md` no se modifica** (D5): cambiarlo invalida la aceptación vigente, porque su versión es el hash del fichero.
 - Antes de fusionar, SecOps dictamina el SHA final: es la primera ruta que entrega archivos completos de la biblioteca.
