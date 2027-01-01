@@ -453,6 +453,41 @@ def test_descarga_sin_base_de_datos_da_un_error_claro(tmp_path):
     assert "content-disposition" not in r.headers and str(tmp_path) not in r.text
 
 
+def test_descarga_con_zascarr_arrancado_sin_base_de_datos(tmp_path, monkeypatch):
+    """#1733: aquí responde `AuthMiddleware`, antes de llegar a la ruta."""
+    monkeypatch.setattr(app.state, "db_degraded", True, raising=False)
+    r = _pedir(_en_disco(tmp_path), Accept="text/html")
+    assert r.status_code == 503
+    assert DATOS[:256] not in r.content and "content-disposition" not in r.headers
+    assert str(tmp_path) not in r.text
+
+
+def test_descarga_cierra_el_archivo_si_falla_el_commit(tmp_path, al_comprobar):
+    """#1733: la respuesta ya existe, pero no llega a ejecutarse. `preparadas` la mantiene viva:
+    si se cierra, no es por el recolector."""
+    preparadas = al_comprobar()
+    f = _en_disco(tmp_path)
+
+    async def _get_db():
+        yield FakeSession(get_map={(File, f.id): f})
+        raise OperationalError("COMMIT", {}, OSError("connection reset"))
+
+    app.dependency_overrides[get_db] = _get_db
+    try:
+        r = TestClient(app).get(f"/ui/archivos/{f.id}/descargar", headers={"Accept": "text/html"})
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+    assert r.status_code == 503 and "content-disposition" not in r.headers
+    assert [d.archivo.closed for d in preparadas] == [True]
+
+
+def test_lo_que_se_rechaza_no_se_queda_abierto(tmp_path):
+    from zascarr.services.descarga_dispositivo import abrir_comprobado
+    with pytest.raises(OSError, match="no es un archivo normal"):
+        abrir_comprobado(str(tmp_path))
+    assert not any(_apunta_a(n, str(tmp_path)) for n in os.listdir("/proc/self/fd"))
+
+
 def test_descarga_solo_admite_get(tmp_path):
     f = _en_disco(tmp_path)
     with use_fake_session(FakeSession(get_map={(File, f.id): f})) as c:
