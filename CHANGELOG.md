@@ -96,6 +96,8 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 
 ### Corregido
 
+- **Búsqueda de series (U60).** Encuentra la serie aunque su artículo no se escriba delante: «sandman the» da con
+  «The Sandman».
 - **Seguimiento: parser del listado real del foro.** El primer enlace de cada fila es la
   imagen «nuevo mensaje» (sin título) y el foro sirve la última actividad en inglés
   (`5th August 2026 - 18:24`). El parser usa el ancla `tid-link` para el título y entiende
