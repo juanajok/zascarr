@@ -71,6 +71,9 @@ Criterios de parada:
 
 ## 3. Instalación sin activar (ventana de mantenimiento)
 
+> **Grupo propio para las claves.** Tras instalar, `sudo bash scripts/separar_grupo_ops.sh` pasa claves y sockets a `zascarr-ops`, rota
+> las claves y reinicia ZascArr. Es una sola vez: los instaladores conservan ese grupo.
+
 Una vez instalado, **`update.sh` refresca solo los ficheros de OPS4** en su
 paso 10 (ADR 0030): copia lo que cambió y solo entonces recarga systemd y
 reinicia el socket si estaba activo. No hay que reinstalar en cada versión.
