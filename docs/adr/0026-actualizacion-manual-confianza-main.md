@@ -96,3 +96,10 @@ ejemplo `zascarr-ops`, para las dos claves y los dos sockets
 (`group_add`) conservando `PGID=media` para la biblioteca. Al desplegarlo se
 rotan ambas claves. Es una historia aparte, con especificación, pruebas y
 pasada de SecOps.
+
+## Adenda (2027-01-01): la mitigación ya existe
+
+`scripts/separar_grupo_ops.sh` pasa las dos claves y los dos sockets al grupo `zascarr-ops`, sin miembros, y rota las claves
+(`docs/design/especificacion-ops-grupo-propio.md`). No se usa `group_add`, como se proponía arriba: el entrypoint arranca la app con
+`setpriv --init-groups`, que descarta los grupos de Docker; por eso adopta él el grupo de la carpeta montada. El riesgo aceptado el
+2026-12-05 sigue vigente en cada equipo hasta que se ejecute el guion.

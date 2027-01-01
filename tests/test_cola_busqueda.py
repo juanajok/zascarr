@@ -84,6 +84,7 @@ async def test_consultar_fuentes_usa_las_colas_de_fuente(monkeypatch):
 
     class Orq(Orchestrator):
         def __init__(self):
+            super().__init__(db=None)
             self.activas = 0
             self.maximo = 0
             self.foro = 0
@@ -95,7 +96,7 @@ async def test_consultar_fuentes_usa_las_colas_de_fuente(monkeypatch):
             self.activas -= 1
             return [], None
 
-        async def _forum_candidates(self, query):
+        async def _forum_candidates(self, query, numero=None):
             self.foro += 1
             return []
 
