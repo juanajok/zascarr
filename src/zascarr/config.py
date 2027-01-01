@@ -446,6 +446,12 @@ class Settings(BaseSettings):
     #: Tope de peticiones al mes en `cuota_fija`; 0 = sin fijar.
     ia_peticiones_mes: int = Field(default=0)
 
+    # ── Consultar desde otra aplicación (MCP, BL-IA11) ─────────────
+    # Como los `ia_*`, el `.env` no los gobierna: solo la tarjeta de Ajustes.
+    mcp_enabled: bool = Field(default=False)
+    #: El coleccionista declara que su proxy solo se alcanza desde casa; no se puede comprobar.
+    mcp_proxy_en_mi_red: bool = Field(default=False)
+
     # ── App ────────────────────────────────────────────────────────
     app_name: str = "ZascArr"
     app_version: str = "1.15.1"

@@ -77,6 +77,15 @@ def _limpiar_estado_auth():
 
 
 @pytest.fixture(autouse=True)
+def _limpiar_estado_mcp():
+    """Fallos de clave, cuota y huecos del MCP (BL-IA11) son estado de módulo."""
+    from zascarr.mcp.acceso import reiniciar_estado
+    reiniciar_estado()
+    yield
+    reiniciar_estado()
+
+
+@pytest.fixture(autouse=True)
 def _cerrojo_de_pruebas(monkeypatch, tmp_path_factory):
     """El cerrojo único de operaciones (BL-OPS1) vive en /run en producción y solo admite otra ruta con
     `ZASCARR_PRUEBAS=1` + `OPS_LOCK_FILE`. Sin esto, las pruebas que ejecutan los scripts reales (sin ser
