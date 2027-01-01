@@ -161,18 +161,24 @@ limpiar_temporales_env() {
     find "${dir}" -maxdepth 1 -type f -name '.env.tmp.*' -delete 2>/dev/null || true
 }
 
+# credenciales_perdidas FICHERO DIRECTORIO_DE_DATOS
+#   0 (verdadero) si ya hay una base de datos creada y DB_PASSWORD no vale: nadie conoce su contraseña. Solo lectura.
+#   Que «ya hay base de datos» se decide por PG_VERSION: lo escribe el initdb de la imagen de PostgreSQL al crearla.
+credenciales_perdidas() {
+    credencial_invalida "$(env_valor "$1" DB_PASSWORD)" && [[ -e "$2/postgres/PG_VERSION" ]]
+}
+
 # asegurar_credenciales FICHERO DIRECTORIO_DE_DATOS
 #   Códigos de salida (el llamador pone las palabras; aquí no se imprime nada):
 #     0   DB_PASSWORD ya era válida: se conserva tal cual
 #     10  no lo era y todavía no hay base de datos: se ha GENERADO y guardado una propia
 #     20  no lo era pero YA HAY una base de datos creada: no se toca nada (no se inventa otra contraseña)
 #     1   no se pudo generar o guardar (el .env queda como estaba)
-#   Que «ya hay base de datos» se decide por PG_VERSION: lo escribe el initdb de la imagen de PostgreSQL al crearla.
 asegurar_credenciales() {
     local fichero="$1" datos="$2" actual nueva
     actual="$(env_valor "${fichero}" DB_PASSWORD)"
     credencial_invalida "${actual}" || return 0
-    [[ ! -e "${datos}/postgres/PG_VERSION" ]] || return 20
+    ! credenciales_perdidas "${fichero}" "${datos}" || return 20
     nueva="$(generar_credencial)" || return 1
     env_escribir "${fichero}" DB_PASSWORD "${nueva}" || return 1
     return 10
