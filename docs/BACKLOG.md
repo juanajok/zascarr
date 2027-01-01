@@ -2743,6 +2743,15 @@ La épica #1297 se sigue en el Project; aquí solo lo decidido desde el cierre d
   cifra debe ser idéntico, `97cb48d9`). Sin cubrir: decimales, sufijos de
   portada (12A/12B), huecos documentados y numeración acumulada.
 
+- **Cinco capacidades pedidas por el PO (2026-12-28), sin esperar al umbral de la primera** ([ADR 0036](adr/0036-funciones-de-ia-sin-esperar-a-la-primera.md)):
+  BL-REDESC1 (#1651), BL-ITIN1 (#1652), BL-META1 (#1653), BL-GRAF1 (#1654) y BL-COMP1 (#1655).
+- **BL-ITIN1 — itinerarios de lectura. En revisión** (sobre la rama de BL-REDESC1). **Cómo:** `docs/design/especificacion-BL-ITIN1.md`;
+  `services/itinerarios.py` envía el texto escrito y los títulos disponibles (sin las sagas de guías), solo acepta referencias
+  enviadas, calcula las lagunas de cada saga y guarda la lista releyendo los ids. Permiso propio; sin migración.
+- **BL-REDESC1 — redescubrir la biblioteca. En revisión** (sin fusionar ni desplegar). **Cómo:** `docs/design/especificacion-BL-REDESC1.md`;
+  `services/redescubrir.py` elige candidatos en el código, hace una llamada por `ia_coste.llamar_con_reserva` y descarta lo no enviado;
+  permiso propio ligado al proveedor; sin migración. Pendiente: dictamen de SecOps y prueba en navegador.
+
 ### Línea BL-INT7 — archivos sin número reconocido (línea de investigación, 2026-12-14)
 
 BL-INT7 («función semántica de los números») está descrita, sin especificación aprobada y con numeración provisional, en

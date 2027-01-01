@@ -40,6 +40,8 @@ Nombres y ubicación canónica únicamente: **no** se copian definiciones mientr
 | **revisión de la biblioteca (Duplicados)** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **actualizar la biblioteca** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **ignorado** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
+| **redescubrir** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
+| **itinerario** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **duplicado** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **editorial** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **tradición** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |

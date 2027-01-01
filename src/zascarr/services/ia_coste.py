@@ -5,7 +5,8 @@ el libro `ia_gasto`, que se confirma en la BD antes de que salga la petición. D
 llamada, sin reintentos (R5). Por último se ajusta al real si el proveedor da las dos cifras de
 consumo. Un resultado desconocido (fallo, plazo, cancelación o consumo ausente) cuenta como gastado:
 se queda la reserva entera. Si el real supera la reserva, se apunta y la función queda detenida
-hasta el mes siguiente (R6, decisión E1).
+hasta el mes siguiente (R6, decisión E1). Si el cliente garantiza que la petición no salió
+(validación local antes de enviar), la reserva se devuelve.
 
 Los logs llevan solo cifras: nunca el cuerpo, la respuesta, la clave ni el host.
 """
@@ -46,7 +47,7 @@ class CosteNoCalculableError(ValueError):
 
 
 class GastoNoApuntadoError(Exception):
-    """El ajuste al coste real no se pudo apuntar. Sin importes ni el error original."""
+    """No se pudo apuntar el ajuste o la liberación. Sin importes ni el error original."""
 
 
 class PresupuestoAgotadoError(Exception):
@@ -95,6 +96,8 @@ class LibroGasto(Protocol):
                        tope_peticiones: int | None) -> Reserva | None: ...
 
     async def ajustar(self, reserva: Reserva, real_eur: Decimal) -> None: ...
+
+    async def liberar(self, reserva: Reserva) -> None: ...
 
     async def estado(self, mes: date) -> EstadoMes: ...
 
@@ -239,6 +242,19 @@ class LibroGastoPostgres:
                 logger.warning("ia.ajuste_fallido", paso="parada")
         raise GastoNoApuntadoError("ajuste") from None
 
+    async def liberar(self, reserva: Reserva) -> None:
+        """Devuelve al mes una reserva de una llamada que se sabe que no salió."""
+        try:
+            async with self._fabrica() as s:
+                await s.execute(update(IaGasto).where(IaGasto.mes == reserva.mes).values(
+                    reservado_eur=func.greatest(IaGasto.reservado_eur - reserva.eur, 0),
+                    peticiones=func.greatest(IaGasto.peticiones - reserva.peticiones, 0),
+                ))
+                await s.commit()
+        except Exception:
+            logger.warning("ia.ajuste_fallido", paso="liberacion")
+            raise GastoNoApuntadoError("liberacion") from None
+
     async def estado(self, mes: date) -> EstadoMes:
         async with self._fabrica() as s:
             return await leer_estado(s, mes)
@@ -260,7 +276,8 @@ async def llamar_con_reserva(
     cuerpo: bytes, *, settings: Any, libro: LibroGasto,
     reloj: Callable[[], datetime] | None = None,
     llamar: Callable[..., Awaitable[RespuestaModelo]] | None = None,
-    vigentes: Any = None,
+    vigentes: Any = None, funcion: str | None = None,
+    permitido: Callable[[], bool] | None = None,
 ) -> RespuestaModelo:
     """Reserva, UNA llamada y ajuste (§7.1). Única ruta de F y G hacia el proveedor."""
     llamar = llamar or _llamar_por_defecto()
@@ -279,10 +296,25 @@ async def llamar_con_reserva(
         raise PresupuestoAgotadoError("detenida" if detenida else "presupuesto_mensual")
     _log(mes, reserva.eur, reserva.peticiones, "reservada")
 
-    # Un fallo, el plazo o una cancelación salen de aquí con la reserva entera apuntada.
+    # Un fallo de red, el plazo o una cancelación salen de aquí con la reserva entera apuntada;
+    # una validación local que garantiza que no se envió la devuelve.
     # Con `vigentes`, el cliente comprueba los ajustes de ahora justo antes de enviar (§6.7.3).
     extra = {"vigentes": vigentes} if vigentes is not None else {}
-    respuesta = await llamar(cuerpo, settings=settings, **extra)
+    if funcion is not None:
+        extra["funcion"] = funcion  # solo para el registro
+    if permitido is not None:
+        extra["permitido"] = permitido
+    try:
+        respuesta = await llamar(cuerpo, settings=settings, **extra)
+    except ia_proveedor.ErrorProveedor as e:
+        if e.codigo in ia_proveedor.ERRORES_SIN_ENVIO:
+            try:
+                await libro.liberar(reserva)
+            except GastoNoApuntadoError:
+                pass
+            else:
+                _log(mes, reserva.eur, reserva.peticiones, "liberada")
+        raise
 
     entrada, salida = respuesta.tokens_entrada, respuesta.tokens_salida
     if estimacion.modo == "por_uso" and isinstance(entrada, int) and isinstance(salida, int):
