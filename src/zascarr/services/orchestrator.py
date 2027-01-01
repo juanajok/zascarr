@@ -90,6 +90,7 @@ from zascarr.services.candidatos import (
     serializar_candidatos,
 )
 from zascarr.services.cola_busqueda import cola_de_fuente
+from zascarr.services.enlace_torrent import EnlaceNoSirveError, FuenteSinRespuestaError
 from zascarr.services.idiomas import idioma_canonico, idioma_declarado
 from zascarr.services.legal import is_acknowledged
 from zascarr.services.politica import (
@@ -215,6 +216,11 @@ MOTIVO_TRANSMISSION_INACCESIBLE = (
 )
 MOTIVO_AMULE_INACCESIBLE = (
     "aMule no respondió — se reintentará más tarde"
+)
+
+#: BL-ENVIO1: el cliente respondió; lo que no funciona es el enlace que se encontró.
+MOTIVO_ENLACE_NO_SIRVE = (
+    "El enlace de esa descarga ya no funciona — se volverá a buscar más tarde"
 )
 
 
@@ -386,6 +392,8 @@ class Orchestrator:
         self._objetivos: dict[object, ObjetivoDeDeseo] = {}
         #: El foro falló (no «pidió esperar»): el ciclo lo omite; quien enseña resultados lo dice.
         self.foro_fallo = False
+        #: BL-ENVIO1: por qué falló el último `_send`, si no fue el cliente de descarga.
+        self._motivo_envio: str | None = None
         # BL-FORO1: lo que el foro ha devuelto para cada serie (dura lo que este orquestador, es
         # decir, un ciclo). BL-FORO2: sus candidatos seguros ya se envían solos.
         self._foro_por_serie: dict[str, list[SearchResult]] = {}
@@ -616,9 +624,12 @@ class Orchestrator:
 
         # D1 (Mylar3): si el mejor candidato falla al enviarse, se prueba
         # el siguiente del pool rankeado antes de rendirse.
+        motivos: set[str] = set()
         for candidate in candidates:
             backend = _detect_backend(candidate.download_url)
             ref = await self._send(backend, candidate)
+            if ref is None:
+                motivos.add(self._motivo_de_envio(backend))
             if ref is not None:
                 item.status = WishlistStatus.DOWNLOADING
                 item.download_backend = backend.value
@@ -634,7 +645,9 @@ class Orchestrator:
         # Hubo candidatos pero ninguno se pudo enviar (backend caído, etc.):
         # esto sí es un fallo real, distinto de "sin resultados todavía".
         item.status = WishlistStatus.FAILED
-        item.last_error = motivo_de_cliente(backend)
+        item.last_error = self._motivo_de_envio(backend)
+        if motivos == {MOTIVO_ENLACE_NO_SIRVE}:
+            item.candidates = []  # BL-ENVIO1: ninguno sirve; el próximo intento busca otra vez
         self._programar_reintento(item)
         await self.db.flush()
         return False
@@ -1001,7 +1014,7 @@ class Orchestrator:
                     return False
                 ref = await self._send(backend, candidate)
                 if ref is None:
-                    item.last_error = motivo_de_cliente(backend)
+                    item.last_error = self._motivo_de_envio(backend)
                     # T-62: el envío extra es auxiliar. Un fallo NO cambia el estado
                     # del deseo (la descarga principal sigue en DOWNLOADING) ni
                     # programa el backoff del ciclo (que solo mira WANTED/FAILED):
@@ -1054,7 +1067,7 @@ class Orchestrator:
         ref = await self._send(backend, candidate)
         if ref is None:
             item.status = WishlistStatus.FAILED
-            item.last_error = motivo_de_cliente(backend)
+            item.last_error = self._motivo_de_envio(backend)
             self._programar_reintento(item)
             await self.db.flush()
             return False
@@ -1081,22 +1094,35 @@ class Orchestrator:
 
         Devuelve True/False si había un candidato válido y se intentó su envío;
         None si no había ninguno válido (y limpia la lista para permitir la
-        búsqueda normal). Reutiliza `send_manual_candidate`: mismo cerrojo de
+        búsqueda normal). BL-ENVIO1: un enlace que no sirve pasa al siguiente; si no
+        sirve ninguno, la lista se vacía y el próximo intento vuelve a buscar.
+        Reutiliza `send_manual_candidate`: mismo cerrojo de
         estado, backend activo y aviso legal que la elección humana.
         """
         datos = getattr(item, "candidates", None) or []
         if not datos:
             return None
         objetivo = self._objetivos.pop(item.id, None) or await self._objetivo_de(item)
+        fallos_previos = item.retry_count
+        intentado = False
         for dato in datos:
             candidato = desserializar_candidato(dato)
-            if (candidato is not None and es_seguro(candidato.title, objetivo)
-                    and (not objetivo.language
-                         or idioma_declarado(candidato.title) == objetivo.language)):
-                return await self.send_manual_candidate(item, candidato)
+            if (candidato is None or not es_seguro(candidato.title, objetivo)
+                    or (objetivo.language
+                        and idioma_declarado(candidato.title) != objetivo.language)
+                    or _ya_enviado(item.id, candidato.download_url)):
+                continue
+            # BL-ENVIO1: toda la pasada cuenta como un solo fallo para la espera creciente.
+            item.retry_count = fallos_previos
+            intentado = True
+            self._motivo_envio = None
+            if await self.send_manual_candidate(item, candidato):
+                return True
+            if self._motivo_envio != MOTIVO_ENLACE_NO_SIRVE:
+                return False  # falla el cliente o la fuente: el siguiente fallaría igual
         item.candidates = []
         await self.db.flush()
-        return None
+        return False if intentado else None
 
     async def _build_query(self, item: Wishlist) -> str | None:
         if item.search_query:
@@ -1150,6 +1176,7 @@ class Orchestrator:
         caminos comparten, para que las dos rutas den MOTIVO_CLIENTE_
         INACCESIBLE en vez de un error sin explicar.
         """
+        self._motivo_envio = None
         try:
             if backend == DownloadBackend.TRANSMISSION:
                 added = await self._transmission.add_torrent(result.download_url)
@@ -1165,9 +1192,19 @@ class Orchestrator:
                     return None
                 return _extract_ed2k_hash(result.download_url) or result.download_url
             return None
+        except EnlaceNoSirveError:
+            self._motivo_envio = MOTIVO_ENLACE_NO_SIRVE  # ya registrado, con su código
+            return None
+        except FuenteSinRespuestaError:
+            self._motivo_envio = MOTIVO_FUENTE_INACCESIBLE
+            return None
         except Exception:
             logger.exception("orchestrator.send_failed", backend=backend.value)
             return None
+
+    def _motivo_de_envio(self, backend: DownloadBackend) -> str:
+        """Por qué falló el último envío: el enlace, la fuente o, si no, el cliente."""
+        return self._motivo_envio or motivo_de_cliente(backend)
 
     @staticmethod
     def _backend_enabled(backend: DownloadBackend, settings) -> bool:

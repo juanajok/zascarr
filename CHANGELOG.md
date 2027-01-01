@@ -25,6 +25,9 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 
 ### Cambiado
 
+- **Lo que ZascArr encuentra llega a Transmission (BL-ENVIO1, 2027-01-01).** Los archivos de Prowlarr los abre ZascArr y a
+  Transmission le llega el contenido: antes recibía una dirección que solo valía dentro del contenedor y la descarga se
+  perdía. Si un enlace guardado ya no funciona se prueba el siguiente, y si no sirve ninguno se vuelve a buscar.
 - **El instalador de «Hacer una copia ahora» no acepta ficheros a medias (#1420, 2027-01-01).** Si el disco se llena o un fichero
   del repositorio está mal, se detiene con error y deja lo anterior como estaba. Antes podía instalar un fichero vacío y decir «Listo».
 - **El filtro «Género» mira también tus etiquetas (U62, 2027-01-01).** Encuentra las series etiquetadas con ese género, aunque las

@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """BL-ENVIO1 (R2, R3) con Postgres real: qué se hace cuando un enlace guardado no sirve."""
 from __future__ import annotations
 

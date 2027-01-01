@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """BL-ENVIO1: el enlace de Prowlarr lo abre ZascArr, porque Transmission puede no llegar a él."""
 from __future__ import annotations
 
@@ -118,8 +119,9 @@ async def test_transmission_no_puede_abrir_el_enlace(resultado):
 async def test_ni_la_clave_ni_el_enlace_salen_en_el_registro():
     for respuesta in (httpx.Response(410), httpx.ConnectError(ENLACE), httpx.Response(200, content=b"x")):
         c, _ = cliente_con(respuesta)
-        with structlog.testing.capture_logs() as registros:
-            with pytest.raises(modulo.EnvioFallidoError) as error:
-                await c.add_torrent(ENLACE)
+        with (structlog.testing.capture_logs() as registros,
+              pytest.raises(modulo.EnvioFallidoError) as error):
+            await c.add_torrent(ENLACE)
         assert registros
-        assert CLAVE not in f"{registros}{error.value}" and "download?" not in f"{registros}{error.value}"
+        visible = f"{registros}{error.value}"
+        assert CLAVE not in visible and "download?" not in visible
