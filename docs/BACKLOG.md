@@ -2727,6 +2727,14 @@ La épica #1297 se sigue en el Project; aquí solo lo decidido desde el cierre d
   - **Pendiente:** E4-3 espera al cierre de BL-INT7b (especificación fusionada en la PR #1547, en borrador). El resto de la
     especificación de integración (adaptador desde BL-INT7) sigue como propuesta, sin programar. La guarda de la cantidad
     declarada (`candidata-guarda-cantidad-BL-IA08.md`) queda aplazada.
+- **BL-IA10 — Herramientas de solo lectura sobre la biblioteca (#1301). Hecho en la rama, pendiente de SecOps y fusión.**
+  **Cómo se cerró:** `docs/design/especificacion-BL-IA10.md` (aprobada por el PO, 2026-12-28), SDD + TDD. Paquete
+  `src/zascarr/tools/`: cinco herramientas y el recurso `taxonomia`, con un ejecutor único (ámbitos, cuota, entrada,
+  transacción `READ ONLY`, lista cerrada de campos) y todo texto saneado con `services/ia_saneado`. Sin transporte: no
+  cambia nada visible hasta BL-IA11. `/api/health` guarda además los códigos de cada comprobación (D1). La revisión
+  añadió a `ia_saneado` las rutas en mitad del texto (también afecta a lo que se envía a la IA: solo omite más).
+  **Antes de exponerlo (BL-IA11):** decidir el riesgo de nombres de servidor (`nas.local`) o IP con guiones bajos en un
+  título, y fijar los límites reales de la cuota.
 - **BL-IA08c — Números de una colección de Tebeosfera. Hecho y fusionado (PR #1552, `c367a2cf`); despliegue sin comprobar.**
   **Cómo se cerró:** `core/numeros_coleccion.py`, que usa `services/tebeosfera.py`, filtra enlaces ajenos y repetidos,
   conserva el número literal, clasifica cada registro y **nunca** declara una enumeración exhaustiva. La pertenencia por
@@ -2737,6 +2745,9 @@ La épica #1297 se sigue en el Project; aquí solo lo decidido desde el cierre d
 
 - **Cinco capacidades pedidas por el PO (2026-12-28), sin esperar al umbral de la primera** ([ADR 0036](adr/0036-funciones-de-ia-sin-esperar-a-la-primera.md)):
   BL-REDESC1 (#1651), BL-ITIN1 (#1652), BL-META1 (#1653), BL-GRAF1 (#1654) y BL-COMP1 (#1655).
+- **BL-ITIN1 — itinerarios de lectura. En revisión** (sobre la rama de BL-REDESC1). **Cómo:** `docs/design/especificacion-BL-ITIN1.md`;
+  `services/itinerarios.py` envía el texto escrito y los títulos disponibles (sin las sagas de guías), solo acepta referencias
+  enviadas, calcula las lagunas de cada saga y guarda la lista releyendo los ids. Permiso propio; sin migración.
 - **BL-REDESC1 — redescubrir la biblioteca. En revisión** (sin fusionar ni desplegar). **Cómo:** `docs/design/especificacion-BL-REDESC1.md`;
   `services/redescubrir.py` elige candidatos en el código, hace una llamada por `ia_coste.llamar_con_reserva` y descarta lo no enviado;
   permiso propio ligado al proveedor; sin migración. Pendiente: dictamen de SecOps y prueba en navegador.

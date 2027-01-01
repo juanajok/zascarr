@@ -225,6 +225,8 @@ class TestLaAceptacionProtegeLoMismo:
             # BL-REDESC1: las acciones que envían datos al proveedor de IA.
             ("redescubrir", "POST", "/ui/redescubrir/activar"),
             ("redescubrir", "POST", "/ui/redescubrir/proponer"),
+            ("itinerarios", "POST", "/ui/itinerarios/activar"),
+            ("itinerarios", "POST", "/ui/itinerarios/proponer"),
         }
 
     def test_ni_el_asistente_ni_el_texto_legal_estan_protegidos(self):

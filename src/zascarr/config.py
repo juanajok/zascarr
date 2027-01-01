@@ -447,6 +447,8 @@ class Settings(BaseSettings):
     ia_peticiones_mes: int = Field(default=0)
     #: BL-REDESC1: marca del aviso aceptado para «Redescubrir»; vacía = sin permiso.
     ia_redescubrir_permiso: str = Field(default="")
+    #: BL-ITIN1: lo mismo para «Itinerarios», que además envía texto escrito.
+    ia_itinerario_permiso: str = Field(default="")
 
     # ── App ────────────────────────────────────────────────────────
     app_name: str = "ZascArr"

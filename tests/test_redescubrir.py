@@ -412,3 +412,4 @@ def test_la_biblioteca_enlaza_la_pantalla_aunque_no_haya_actividad(monkeypatch, 
     finally:
         app.dependency_overrides.pop(get_db, None)
     assert ('href="/ui/redescubrir"' in html) is activada
+    assert ('href="/ui/itinerarios"' in html) is activada

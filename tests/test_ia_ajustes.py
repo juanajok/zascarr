@@ -283,19 +283,21 @@ async def test_cambiar_origen_borra_la_clave(espia, nueva):
 
 
 @pytest.mark.asyncio
-async def test_cambiar_origen_borra_el_permiso_de_redescubrir(espia):
+@pytest.mark.parametrize("permiso", ["ia_redescubrir_permiso", "ia_itinerario_permiso"])
+async def test_cambiar_origen_borra_el_permiso_de_cada_funcion(espia, permiso):
     marca = _marca(_configurada(), "https://api.a.example/v1")
-    s = _configurada(ia_enabled=False, ia_redescubrir_permiso=marca)
+    s = _configurada(ia_enabled=False, **{permiso: marca})
     r = await _guardar(s, _form_desde(s, base_url="https://api.b.example/v1", api_key=CLAVE_NUEVA))
     assert r.error is None
-    assert espia.borrados == ["ia_redescubrir_permiso"]
+    assert espia.borrados == [permiso]
     assert espia.guardados[0]["ia_api_key"] == CLAVE_NUEVA
 
 
 @pytest.mark.asyncio
-async def test_mismo_origen_conserva_el_permiso_de_redescubrir(espia):
+@pytest.mark.parametrize("permiso", ["ia_redescubrir_permiso", "ia_itinerario_permiso"])
+async def test_mismo_origen_conserva_el_permiso_de_cada_funcion(espia, permiso):
     marca = _marca(_configurada(), "https://api.a.example/v1")
-    s = _configurada(ia_enabled=False, ia_redescubrir_permiso=marca)
+    s = _configurada(ia_enabled=False, **{permiso: marca})
     r = await _guardar(s, _form_desde(s, base_url="https://api.a.example/v2", api_key=CLAVE_NUEVA))
     assert r.error is None and espia.borrados == []
 

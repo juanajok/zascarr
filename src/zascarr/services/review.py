@@ -88,8 +88,11 @@ _GRUPO = case((File.metadata_["candidates"][0]["score"].as_float() >= UMBRAL_FIA
 
 def sugerencia_fiable(archivo: File) -> bool:
     """Lo mismo que `_GRUPO`, en Python."""
-    candidatos = (archivo.metadata_ or {}).get("candidates") or []
-    return bool(candidatos) and (candidatos[0].get("score") or 0) >= UMBRAL_FIABLE
+    candidatos = (archivo.metadata_ or {}).get("candidates")
+    if not isinstance(candidatos, list) or not candidatos or not isinstance(candidatos[0], dict):
+        return False                # como el SQL de `_GRUPO`: ilegible es «sin sugerencia»
+    puntuacion = candidatos[0].get("score")
+    return isinstance(puntuacion, (int, float)) and puntuacion >= UMBRAL_FIABLE
 
 
 #: Un cursor es `[grupo|]imported_at|id` y cabe de sobra; más es un parámetro manipulado.
