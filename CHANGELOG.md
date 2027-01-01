@@ -25,6 +25,10 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 
 ### Cambiado
 
+- **Novedades enseña antes lo tuyo (#980, 2027-01-01).** En el móvil la primera
+  tarjeta se ve sin desplazarse; cada día van primero las
+  series que sigues; las que no tienes enlazan a Descubrir; y se avisa si Comic
+  Vine está apagado.
 - **Lo que ZascArr encuentra llega a Transmission (BL-ENVIO1, 2027-01-01).** Los archivos de Prowlarr los abre ZascArr y a
   Transmission le llega el contenido: antes recibía una dirección que solo valía dentro del contenedor y la descarga se
   perdía. Si un enlace guardado ya no funciona se prueba el siguiente, y si no sirve ninguno se vuelve a buscar.
