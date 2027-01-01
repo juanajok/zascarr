@@ -7,7 +7,7 @@
 {#- U44: sin la semana en memoria, este bloque se cambia entero por el de la página completa. -#}
 <div id="novedades-semana"{% if en_espera %} hx-get="{{ url_cargar }}" hx-trigger="load" hx-select="#novedades-semana" hx-target="this" hx-swap="outerHTML"{% endif %}>
 {% if semana and semana.fuentes_fallidas %}
-{{ ui.aviso("amber", "No se pudo consultar: " ~ (semana.fuentes_fallidas | join(", ")) ~ ". El resto de la semana sí se muestra; vuelve a intentarlo más tarde.") }}
+{{ ui.aviso("amber", "No se pudo consultar: " ~ (semana.fuentes_fallidas | join(", ")) ~ (". El resto de la semana sí se muestra; vuelve a intentarlo más tarde." if hay_semana else "; puede que falten novedades. Vuelve a intentarlo más tarde.")) }}
 {% endif %}
 
 {% if semana and semana.fuentes_apagadas %}
@@ -20,7 +20,7 @@
   {% if apagada %}
     {% call ui.aviso("nota") %}{{ error }} <a href="/ui/ajustes#ajustes-fuentes">Revisar fuentes en Ajustes</a>.{% endcall %}
   {% else %}
-    {{ ui.aviso("amber", error) }}
+    {% call ui.aviso("amber") %}{{ error }} <a href="/ui/novedades?semana={{ inicio.isoformat() }}{{ q_todo }}{{ q_ed }}">Volver a intentarlo</a>{% endcall %}
   {% endif %}
 {% endif %}
 
@@ -102,12 +102,12 @@
 {% endfor %}
 {% elif semana is not none and not error %}
 {% if not hay_semana %}
-{{ ui.estado_vacio("No hay novedades disponibles esta semana.", "Prueba otra semana.") }}
+{{ ui.estado_vacio("No hay novedades disponibles esta semana.", "Prueba otra semana.", ("Ver la semana siguiente", "/ui/novedades?semana=" ~ siguiente ~ q_todo), principal=false, frase=true) }}
 {% elif editorial %}
-{{ ui.estado_vacio("No hay novedades para esta editorial.", ("Hay %d novedades de esta editorial entre todas las series." % total_semana) if (not ver_todo and total_semana) else none, ("Quitar filtro de editorial", "/ui/novedades?semana=" ~ inicio.isoformat() ~ q_todo), principal=false) }}
+{{ ui.estado_vacio("No hay novedades para esta editorial.", ("Hay %d novedades de esta editorial entre todas las series." % total_semana) if (not ver_todo and total_semana) else none, ("Quitar filtro de editorial", "/ui/novedades?semana=" ~ inicio.isoformat() ~ q_todo), principal=false, frase=true) }}
 {% if not ver_todo and total_semana %}<p><a class="btn" href="/ui/novedades?semana={{ inicio.isoformat() }}&todo=1{{ q_ed }}">Ver todas las novedades</a></p>{% endif %}
 {% else %}
-{{ ui.estado_vacio("No hemos encontrado novedades de tus series esta semana.", "Hay %d novedades disponibles entre todas las series." % total_semana, ("Ver todas las novedades", "/ui/novedades?semana=" ~ inicio.isoformat() ~ "&todo=1")) }}
+{{ ui.estado_vacio("No hemos encontrado novedades de tus series esta semana.", "Hay %d novedades disponibles entre todas las series." % total_semana, ("Ver todas las novedades", "/ui/novedades?semana=" ~ inicio.isoformat() ~ "&todo=1"), frase=true) }}
 {% endif %}
 {% endif %}
 

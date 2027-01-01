@@ -83,9 +83,9 @@
     la pantalla (por defecto) y 3 dentro de una sección con `h2`, para no saltar niveles.
     Título de ≤ 5 palabras y sin punto; texto en frase completa; una sola acción; no se usa para
     errores (benchmark-designsystems-surf, B2 y B3). -#}
-{% macro estado_vacio(titulo, texto=none, accion=none, nivel=2, principal=true) -%}
+{% macro estado_vacio(titulo, texto=none, accion=none, nivel=2, principal=true, frase=false) -%}
 <div class="empty-state">
-  <h{{ nivel }}>{{ titulo }}</h{{ nivel }}>
+  <h{{ nivel }}{% if frase %} class="titulo-frase"{% endif %}>{{ titulo }}</h{{ nivel }}>
   {%- if texto is not none %}
   <p>{{ texto }}</p>
   {%- endif %}

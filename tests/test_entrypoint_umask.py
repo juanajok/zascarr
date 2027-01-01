@@ -77,6 +77,22 @@ def test_mover_en_el_mismo_disco_da_escritura_de_grupo_aunque_el_origen_no_la_te
         assert stat.S_IMODE(destino.parent.stat().st_mode) & stat.S_IWGRP
 
 
+def test_mover_lo_propio_en_el_mismo_disco_enlaza_y_no_copia(tmp_path):
+    """#1163: copiar daría el mismo resultado a la vista, pero con el doble de espacio y de E/S en
+    el disco USB. El inodo distingue el enlace de la copia."""
+    from zascarr.utils.fs import safe_move_en_raiz
+
+    raiz = tmp_path / "biblioteca"
+    raiz.mkdir()
+    origen = tmp_path / "descarga.cbz"
+    origen.write_bytes(b"x")
+    inodo = origen.stat().st_ino
+    with origen.open("rb"):   # abierto: su inodo no se puede reutilizar para una copia
+        destino = safe_move_en_raiz(origen, raiz / "Serie" / "n1.cbz", raiz)
+        assert destino.stat().st_ino == inodo
+    assert not origen.exists()
+
+
 def test_mover_a_otro_montaje_da_escritura_de_grupo(tmp_path, monkeypatch):
     """Rama de copia (EXDEV): el archivo final sale 0664 y no queda temporal."""
     from zascarr.utils import fs

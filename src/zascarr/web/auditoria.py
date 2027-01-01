@@ -33,6 +33,7 @@ from sqlalchemy.orm import selectinload
 
 from zascarr import database
 from zascarr.config import get_settings
+from zascarr.core.formato_contenedor import INFO_CBR_ES_ZIP
 from zascarr.database import get_db
 from zascarr.models import (
     ApartadoEstado,
@@ -133,6 +134,7 @@ def _motivo_apartado(motivo: str | None) -> str:
 
 templates.env.filters["motivo_apartado"] = _motivo_apartado
 templates.env.filters["fecha_llana"] = fecha_llana
+templates.env.globals["INFO_CBR_ES_ZIP"] = INFO_CBR_ES_ZIP
 
 router = APIRouter(prefix="/ui/auditoria", tags=["ui"])
 

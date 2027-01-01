@@ -23,6 +23,8 @@ Qué detecta, con el vocabulario del coleccionista:
                              archivos es justo la clase de sorpresa que
                              esta pantalla existe para evitar. Se avisa
                              en vez de adivinar.
+  - leído como ZIP         → un `.cbr`/`.cb7` que por dentro es un `.cbz`
+                             (#328). Solo informa: no es un hallazgo.
 
 Coste en la Pi (restricción dura, CLAUDE.md §1): hashear 2000 CBR de
 ~150MB serían ~300GB de lectura. Dos decisiones evitan eso:
@@ -49,12 +51,13 @@ from zascarr.config import get_settings
 from zascarr.core.formato_contenedor import (
     aviso_de_extension,
     aviso_de_formato,
+    clasificar_zip,
     firma_de,
     tratamiento,
 )
 from zascarr.core.importer_triage import sha256_streaming
 from zascarr.core.matcher import normalize_title
-from zascarr.models import ImportRun, Tratamiento
+from zascarr.models import ClaseZip, ImportRun, Tratamiento
 from zascarr.services.importer import COMIC_EXTS
 from zascarr.services.raices import FotoDeRaices
 from zascarr.utils.fs import buscar_por_extension, listar_comics
@@ -149,6 +152,7 @@ class AuditReport:
     carpetas_repetidas: list[CarpetaRepetida] = field(default_factory=list)
     carpetas_vacias: list[CarpetaVacia] = field(default_factory=list)
     no_reconocidos: list[NoReconocido] = field(default_factory=list)
+    leidos_como_zip: list[str] = field(default_factory=list)   # informativo: no es un hallazgo
 
     @property
     def bytes_recuperables(self) -> int:
@@ -369,8 +373,9 @@ class LibraryAudit:
                         motivo=f"doble extensión ({''.join(f.suffixes[-2:])}), sin descomprimir",
                     ))
 
-        # #307: por CONTENIDO (≤ 512 B de cada fichero, solo lectura). Nunca se renombra ni se
-        # registra nada.
+        # #307: por CONTENIDO (≤ 512 B de cada fichero y, en un .cbr/.cb7 que es un ZIP, su índice;
+        # solo lectura). Nunca se renombra ni se registra nada.
+        leidos_como_zip: list[str] = []
         ya = {h.ruta for h in hallados}
         for raiz in self._rutas_de_escaneo:
             for f in raiz.rglob("*"):
@@ -381,11 +386,16 @@ class LibraryAudit:
                 if ext not in ("", ".cbz", ".cbr", ".cb7"):
                     continue
                 firma = firma_de(f)
-                if tratamiento(ext, firma) is Tratamiento.AVISAR:
+                que_hacer = tratamiento(ext, firma)
+                if que_hacer is Tratamiento.AVISAR:
                     hallados.append(NoReconocido(
                         ruta=str(f), motivo=aviso_de_formato(ext, firma)))
+                elif (que_hacer is Tratamiento.LEER_COMO_ZIP and ext != ".cbz"
+                        and clasificar_zip(f).clase is ClaseZip.TEBEO):
+                    leidos_como_zip.append(str(f))
 
         report.no_reconocidos = sorted(hallados, key=lambda n: n.ruta)
+        report.leidos_como_zip = sorted(leidos_como_zip)
 
     # ── Persistencia del informe (no del catálogo) ───────────────────
 
@@ -432,6 +442,8 @@ class LibraryAudit:
                     {"ruta": n.ruta, "motivo": n.motivo}
                     for n in report.no_reconocidos[:tope]
                 ],
+                "leidos_como_zip": report.leidos_como_zip[:tope],
+                "total_leidos_como_zip": len(report.leidos_como_zip),
             },
         ))
         await self._db.flush()

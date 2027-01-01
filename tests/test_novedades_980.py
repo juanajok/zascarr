@@ -161,3 +161,60 @@ def test_nv8_entrada_breve_y_sin_leyenda(monkeypatch):
     entrada = re.search(r'<p class="subtitle">(.*?)</p>', pagina, re.S).group(1)
     assert len(entrada.split()) <= 17 and "biblioteca" in entrada
     assert "todavía no ha salido" not in pagina
+
+
+# ── NV-9 a NV-12: estados vacíos y de error ─────────────────────────────────
+@pytest.mark.parametrize(("lote", "extra", "titulo"), [
+    ([], "", "No hay novedades disponibles esta semana."),
+    ([_nov("Ajena")], "", "No hemos encontrado novedades de tus series esta semana."),
+    ([_nov("Ajena")], "&todo=1&editorial=Otra", "No hay novedades para esta editorial."),
+])
+def test_nv9_titulos_de_los_vacios_en_frase(monkeypatch, lote, extra, titulo):
+    html, _ = _html(monkeypatch, lote, URL + extra)
+    assert re.search(r'<h2 class="titulo-frase">' + re.escape(titulo), html)
+
+
+def test_nv10_la_semana_vacia_lleva_a_la_siguiente(monkeypatch):
+    html, _ = _html(monkeypatch, [], URL + "&todo=1")
+    vacio = html.split('class="empty-state"', 1)[1].split("</div>", 1)[0].replace("&amp;", "&")
+    assert 'href="/ui/novedades?semana=2026-11-23&todo=1"' in vacio
+    assert "Ver la semana siguiente" in vacio
+
+
+@pytest.mark.parametrize(("encendido", "clave", "fallidas"), [
+    (False, "", ("Norma", "Panini")), (True, "", ("Comic Vine", "Norma", "Panini"))])
+async def test_nv11_si_fallan_todas_es_un_error_que_las_nombra(
+        monkeypatch, encendido, clave, fallidas):
+    from zascarr.services.novedades_es import ResultadoES
+
+    async def _es(**kw):
+        return ResultadoES(fallos=("Norma", "Panini"))
+
+    _fuentes(monkeypatch, encendido=encendido, clave=clave)
+    monkeypatch.setattr(servicio, "cargar_novedades_es", _es)
+    with pytest.raises(servicio.NovedadesError) as exc:
+        await servicio.cargar_semana(_SinFilas(), INICIO)
+    assert all(f in str(exc.value) for f in fallidas)
+
+
+def test_nv11_el_error_ofrece_reintentar(monkeypatch):
+    from zascarr.main import app
+    from zascarr.web import novedades as web
+
+    async def _falla(db, inicio, **kw):
+        raise servicio.NovedadesError("No se pudo consultar: Norma.")
+
+    monkeypatch.setattr(web, "cargar_semana", _falla)
+    app.dependency_overrides[get_db] = lambda: object()
+    try:
+        r = TestClient(app).get(URL + "&todo=1&cargar=1")
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+    html = r.text.replace("&amp;", "&")
+    assert 'href="/ui/novedades?semana=2026-11-16&todo=1">Volver a intentarlo</a>' in html
+
+
+def test_nv12_fuente_caida_y_semana_vacia(monkeypatch):
+    html, _ = _html(monkeypatch, [], fuentes_fallidas=("Norma",))
+    assert "No se pudo consultar: Norma" in html and "puede que falten novedades" in html
+    assert "El resto de la semana sí se muestra" not in html
