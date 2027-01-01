@@ -6,6 +6,7 @@ BD, no cambia el archivo y no depende de que el lector sepa abrirlo. No depende 
 from __future__ import annotations
 
 import asyncio
+import io
 import os
 import re
 import stat
@@ -26,7 +27,8 @@ class NoDescargableError(Exception):
 
 @dataclass(frozen=True)
 class Descarga:
-    ruta: str
+    """`archivo` es el que se comprobó, abierto: quien lo entrega lo cierra (#1588)."""
+    archivo: io.FileIO
     nombre: str
     estado: os.stat_result
 
@@ -58,18 +60,28 @@ def abrir_archivo(ruta: str) -> int:
     return os.open(ruta, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
 
 
-def comprobar_archivo(ruta: str) -> os.stat_result:
-    """`stat` del archivo si es normal, legible y no un enlace simbólico; si no, `OSError`.
+def abrir_comprobado(ruta: str) -> tuple[io.FileIO, os.stat_result]:
+    """El archivo abierto y su `stat` si es normal, legible y no un enlace simbólico; si no,
+    `OSError`.
 
-    Se abre de verdad (y no con `os.access`) para que valga lo que diga el disco.
+    Una carpeta intermedia sí puede ser un enlace: la misma regla que el lector.
     """
     fd = abrir_archivo(ruta)
     try:
         estado = os.fstat(fd)
-    finally:
+        if not stat.S_ISREG(estado.st_mode):
+            raise OSError("no es un archivo normal")
+        return io.FileIO(fd, "rb"), estado
+    except BaseException:
         os.close(fd)
-    if not stat.S_ISREG(estado.st_mode):
-        raise OSError("no es un archivo normal")
+        raise
+
+
+def comprobar_archivo(ruta: str) -> os.stat_result:
+    """Solo el `stat` de `abrir_comprobado`: se abre de verdad (y no con `os.access`) para que
+    valga lo que diga el disco."""
+    archivo, estado = abrir_comprobado(ruta)
+    archivo.close()
     return estado
 
 
@@ -78,7 +90,7 @@ async def preparar_descarga(db: AsyncSession, file_id: UUID) -> Descarga:
     if file is None or file.issue_id is None or file.is_missing:
         raise NoDescargableError
     try:
-        estado = await asyncio.to_thread(comprobar_archivo, file.file_path)
+        archivo, estado = await asyncio.to_thread(abrir_comprobado, file.file_path)
     except (OSError, ValueError) as exc:
         raise NoDescargableError from exc
-    return Descarga(file.file_path, nombre_de_descarga(file), estado)
+    return Descarga(archivo, nombre_de_descarga(file), estado)

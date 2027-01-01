@@ -2,13 +2,20 @@
 from __future__ import annotations
 
 import asyncio
+import gc
+import http.client
 import os
+import threading
+import time
+from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import unquote
 from uuid import uuid4
 
 import pytest
+import uvicorn
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import OperationalError
 
 from tests.test_pendientes import FakeSession, use_fake_session
 from zascarr.config import get_settings
@@ -228,3 +235,225 @@ def test_cuando_se_explica_el_aviso_de_http(host, base_url, se_explica):
     from zascarr.services.descarga_dispositivo import explicar_aviso_de_http
 
     assert explicar_aviso_de_http(host, base_url) is se_explica
+
+
+# ── #1588: se entrega el mismo archivo que se comprobó ────────────────────────────────────────
+
+
+@pytest.fixture
+def al_comprobar(monkeypatch):
+    """Ejecuta algo justo después de comprobar el archivo y antes de entregarlo; guarda lo que
+    devolvió la comprobación."""
+    from zascarr.web import descarga_dispositivo as web
+    real = web.preparar_descarga
+    preparadas: list = []
+
+    def _usar(accion=lambda: None):
+        async def _preparar(db, file_id):
+            preparadas.append(await real(db, file_id))
+            accion()
+            return preparadas[-1]
+        monkeypatch.setattr(web, "preparar_descarga", _preparar)
+        return preparadas
+    return _usar
+
+
+def _sustituir(f: File) -> None:
+    nuevo = Path(f.file_path).with_suffix(".nuevo")
+    nuevo.write_bytes(b"AJENO" * 60_000)
+    nuevo.replace(f.file_path)
+
+
+@pytest.mark.parametrize("cambio", [_sustituir, lambda f: Path(f.file_path).unlink()],
+                         ids=["sustituido", "borrado"])
+@pytest.mark.parametrize("cabeceras", [{}, {"Range": "bytes=100-70000"}], ids=["entero", "tramo"])
+def test_descarga_entrega_lo_comprobado_aunque_cambie_la_ruta(
+        tmp_path, al_comprobar, cambio, cabeceras):
+    f = _en_disco(tmp_path)
+    al_comprobar(lambda: cambio(f))
+    r = _pedir(f, **cabeceras)
+    assert r.status_code == (206 if cabeceras else 200)
+    assert r.content == (DATOS[100:70001] if cabeceras else DATOS)
+
+
+@pytest.mark.parametrize(("rango", "estado"), [
+    (None, 200), ("bytes=0-9", 206), ("bytes=0-9,500-509", 206),
+    (f"bytes={len(DATOS)}-", 416), ("paginas=1-2", 400),
+])
+def test_descarga_cierra_el_archivo_al_terminar(tmp_path, al_comprobar, rango, estado):
+    preparadas = al_comprobar()
+    r = _pedir(_en_disco(tmp_path), **({"Range": rango} if rango else {}))
+    assert r.status_code == estado
+    assert [d.archivo.closed for d in preparadas] == [True]
+
+
+def test_descarga_que_no_llega_a_entregarse_tampoco_deja_el_archivo_abierto(tmp_path):
+    from zascarr.services.descarga_dispositivo import preparar_descarga
+    f = _en_disco(tmp_path)
+    descarga = asyncio.run(preparar_descarga(FakeSession(get_map={(File, f.id): f}), f.id))
+    fd = descarga.archivo.fileno()
+    assert os.readlink(f"/proc/self/fd/{fd}") == f.file_path
+    del descarga
+    gc.collect()
+    assert not any(_apunta_a(n, f.file_path) for n in os.listdir("/proc/self/fd"))
+
+
+def _apunta_a(fd: str, ruta: str) -> bool:
+    try:
+        return os.readlink(f"/proc/self/fd/{fd}") == ruta
+    except OSError:
+        return False
+
+
+def test_descarga_sigue_una_carpeta_enlazada_pero_no_un_archivo_enlazado(tmp_path):
+    """D1: la misma regla que el lector."""
+    otro_disco = tmp_path / "otro disco"
+    otro_disco.mkdir()
+    real = _en_disco(otro_disco)
+    (tmp_path / "Serie").symlink_to(otro_disco, target_is_directory=True)
+    assert _pedir(_file(tmp_path / "Serie" / Path(real.file_path).name)).content == DATOS
+    (tmp_path / "enlace.cbz").symlink_to(real.file_path)
+    assert _pedir(_file(tmp_path / "enlace.cbz")).status_code == 404
+
+
+def test_descarga_con_varios_tramos(tmp_path):
+    r = _pedir(_en_disco(tmp_path), Range="bytes=0-9,500-519")
+    assert r.status_code == 206
+    tipo, marca = r.headers["content-type"].split("; boundary=")
+    assert tipo == "multipart/byteranges"
+    assert int(r.headers["content-length"]) == len(r.content)
+    partes = r.content.split(f"--{marca}".encode())
+    assert partes[0] == b"" and partes[-1] == b"--" and len(partes) == 4
+    for parte, (inicio, fin) in zip(partes[1:3], [(0, 9), (500, 519)], strict=True):
+        cabecera, datos = parte.split(b"\r\n\r\n", 1)
+        assert f"Content-Range: bytes {inicio}-{fin}/{len(DATOS)}".encode() in cabecera
+        assert datos == DATOS[inicio:fin + 1] + b"\r\n"
+
+
+def test_descarga_de_un_archivo_vacio(tmp_path):
+    f = _en_disco(tmp_path)
+    Path(f.file_path).write_bytes(b"")
+    r = _pedir(f)
+    assert r.status_code == 200 and r.content == b"" and r.headers["content-length"] == "0"
+    assert _pedir(f, Range="bytes=0-").status_code == 416
+
+
+@contextmanager
+def _servidor(f: File):
+    """uvicorn de verdad: quien corta una respuesta incompleta es él, no la aplicación."""
+    async def _get_db():
+        yield FakeSession(get_map={(File, f.id): f})
+
+    servidor = uvicorn.Server(uvicorn.Config(
+        app, host="127.0.0.1", port=0, lifespan="off", log_config=None, ws="none"))
+    app.dependency_overrides[get_db] = _get_db
+    hilo = threading.Thread(target=servidor.run, daemon=True)
+    hilo.start()
+    try:
+        limite = time.monotonic() + 10
+        while not servidor.started:
+            assert time.monotonic() < limite and hilo.is_alive(), "uvicorn no arrancó"
+            time.sleep(0.02)
+        yield servidor.servers[0].sockets[0].getsockname()[1]
+    finally:
+        servidor.should_exit = True
+        hilo.join(10)
+        app.dependency_overrides.pop(get_db, None)
+
+
+def test_descarga_cierra_el_archivo_si_el_cliente_se_va(tmp_path, al_comprobar):
+    preparadas = al_comprobar()
+    f = _en_disco(tmp_path)
+    os.truncate(f.file_path, 64 * 1024 * 1024)
+    with _servidor(f) as puerto:
+        cliente = http.client.HTTPConnection("127.0.0.1", puerto, timeout=10)
+        cliente.request("GET", f"/ui/archivos/{f.id}/descargar")
+        r = cliente.getresponse()
+        r.read(1000)
+        assert [d.archivo.closed for d in preparadas] == [False]
+        r.close()
+        cliente.close()
+        limite = time.monotonic() + 10
+        while not preparadas[0].archivo.closed and time.monotonic() < limite:
+            time.sleep(0.02)
+        assert preparadas[0].archivo.closed
+
+
+@pytest.mark.asyncio
+async def test_la_respuesta_cierra_el_archivo_si_falla_el_envio(tmp_path):
+    from zascarr.services.descarga_dispositivo import preparar_descarga
+    from zascarr.web.descarga_dispositivo import RespuestaDeArchivo
+    f = _en_disco(tmp_path)
+    descarga = await preparar_descarga(FakeSession(get_map={(File, f.id): f}), f.id)
+
+    async def enviar(_mensaje):
+        raise OSError("se cortó la red")
+
+    with pytest.raises(OSError, match="se cortó la red"):
+        await RespuestaDeArchivo(descarga)(
+            {"type": "http", "method": "GET", "headers": [],
+             "asgi": {"version": "3.0", "spec_version": "2.4"}}, None, enviar)
+    assert descarga.archivo.closed
+
+
+def test_descarga_de_un_archivo_que_se_acorta_no_parece_completa(tmp_path):
+    """D2: si se acorta a mitad, el cliente ve una descarga rota, no un tebeo entero."""
+    f = _en_disco(tmp_path)
+    total = 64 * 1024 * 1024
+    os.truncate(f.file_path, total)       # hueco: no ocupa disco y no cabe en los búferes de red
+    with _servidor(f) as puerto:
+        cliente = http.client.HTTPConnection("127.0.0.1", puerto, timeout=10)
+        cliente.request("GET", f"/ui/archivos/{f.id}/descargar")
+        r = cliente.getresponse()
+        assert r.status == 200 and r.getheader("content-length") == str(total)
+        r.read(1000)
+        os.truncate(f.file_path, 1000)
+        with pytest.raises((http.client.IncompleteRead, ConnectionError)):
+            r.read()
+        cliente.close()
+
+
+def _con_contrasena(monkeypatch) -> str:
+    from zascarr.services.auth import hash_password
+    ajustes = get_settings().model_copy(update={
+        "auth_mode": "password", "auth_password_hash": hash_password("pw"),
+        "secret_key": "s", "auth_session_version": 0})
+    monkeypatch.setattr(auth_mod, "get_settings", lambda: ajustes)
+    return ajustes.auth_username
+
+
+def test_descarga_con_autenticacion_basic(tmp_path, monkeypatch):
+    usuario = _con_contrasena(monkeypatch)
+    f = _en_disco(tmp_path)
+    with use_fake_session(FakeSession(get_map={(File, f.id): f})) as c:
+        url = f"/ui/archivos/{f.id}/descargar"
+        assert c.get(url, auth=(usuario, "pw")).content == DATOS
+        mala = c.get(url, auth=(usuario, "otra"), follow_redirects=False)
+    assert mala.status_code == 303 and mala.headers["location"].startswith("/login")
+    assert mala.content == b""
+
+
+def test_descarga_rechaza_un_host_no_permitido(tmp_path):
+    r = _pedir(_en_disco(tmp_path), Host="malo.example")
+    assert r.status_code == 403
+    assert DATOS[:256] not in r.content and "content-disposition" not in r.headers
+
+
+def test_descarga_sin_base_de_datos_da_un_error_claro(tmp_path):
+    f = _en_disco(tmp_path)
+    db = FakeSession()
+
+    async def _caida(*_a):
+        raise OperationalError("SELECT 1", {}, OSError("connection refused"))
+
+    db.get = _caida
+    with use_fake_session(db) as c:
+        r = c.get(f"/ui/archivos/{f.id}/descargar", headers={"Accept": "text/html"})
+    assert r.status_code == 503 and "no puede conectar con su base de datos" in r.text
+    assert "content-disposition" not in r.headers and str(tmp_path) not in r.text
+
+
+def test_descarga_solo_admite_get(tmp_path):
+    f = _en_disco(tmp_path)
+    with use_fake_session(FakeSession(get_map={(File, f.id): f})) as c:
+        assert c.head(f"/ui/archivos/{f.id}/descargar").status_code == 405

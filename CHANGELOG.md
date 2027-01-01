@@ -140,6 +140,8 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 
 ### Corregido
 
+- **Al descargar al dispositivo sale el archivo que se comprobó (#1588, 2027-01-01).** ZascArr lo abre una sola vez y
+  entrega ese mismo, aunque otro programa lo cambie o lo borre en ese momento.
 - **Búsqueda de series (U60).** Encuentra la serie aunque su artículo no se escriba delante: «sandman the» da con
   «The Sandman».
 - **Seguimiento: parser del listado real del foro.** El primer enlace de cada fila es la
