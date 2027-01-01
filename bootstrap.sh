@@ -440,7 +440,7 @@ info "Creando estructura de directorios..."
 # Datos de los contenedores (Postgres, estado de VPN, portadas),
 # separados del código (ZASCARR_ROOT) — mismo patrón que el resto de la
 # suite *arr: código en /opt, datos en /var/lib.
-mkdir -p "${ZASCARR_DATA_DIR}/"{postgres,covers,lector,vpn-state} || die \
+mkdir -p "${ZASCARR_DATA_DIR}/"{postgres,covers,lector,logs,vpn-state} || die \
     "No puedo crear ${ZASCARR_DATA_DIR}/. ¿Tienes permisos de escritura?"
 
 # Biblioteca (donde el coleccionista haya dicho que vive).
@@ -502,6 +502,9 @@ chown -R "${RESOLVED_UID}:${RESOLVED_GID}" "${ZASCARR_DATA_DIR}/covers" 2>/dev/n
 # BL-LEC4 (#827): caché de extracción de CBR, también en el volumen de datos.
 chown -R "${RESOLVED_UID}:${RESOLVED_GID}" "${ZASCARR_DATA_DIR}/lector" 2>/dev/null || \
     warn "Sin permisos para ajustar propietario de ${ZASCARR_DATA_DIR}/lector"
+# #1696: registros de la app. Si no se crea aquí, la crea Docker como root y no se guarda ninguno.
+chown -R "${RESOLVED_UID}:${RESOLVED_GID}" "${ZASCARR_DATA_DIR}/logs" 2>/dev/null || \
+    warn "Sin permisos para ajustar propietario de ${ZASCARR_DATA_DIR}/logs"
 success "Directorios creados en ${LIBRARY}"
 
 info "Validando .env..."

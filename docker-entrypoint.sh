@@ -65,16 +65,23 @@ if [ "$(id -u zascarr)" != "${PUID}" ] || [ "$(id -g zascarr)" != "${PGID}" ]; t
     chown -R zascarr:zascarr /app /config/covers 2>/dev/null || true
 fi
 
-# BL-EXP1: si la carpeta de exportación no existe en el host, Docker la crea como root y la app (que no lo es)
-# no podía escribir en ella: exportar a Kavita fallaba. Se le cede solo si es de root y está VACÍA, como la deja
-# Docker. Con algo dentro, o de otra persona, es de quien la preparó: no se toca y la app explica qué pasa.
-EXPORTACION="${EXPORT_PATH:-/media/export}"
-if [ -d "${EXPORTACION}" ] && [ ! -L "${EXPORTACION}" ] \
-    && [ "$(stat -c %u "${EXPORTACION}")" = 0 ] \
-    && CONTENIDO="$(ls -A "${EXPORTACION}")" && [ -z "${CONTENIDO}" ]; then
-    { chown zascarr:zascarr "${EXPORTACION}" && chmod 2775 "${EXPORTACION}"; } 2>/dev/null || \
-        echo "Aviso: no se pudo dar a ZascArr la carpeta de exportación; exportar a Kavita puede fallar." >&2
-fi
+# Si una carpeta montada no existe en el host, Docker la crea como root y la app (que no lo es) no puede
+# escribir en ella. Se le cede solo si es de root y está VACÍA, como la deja Docker. Con algo dentro, o de otra
+# persona, es de quien la preparó: no se toca y la app explica qué pasa.
+# $1 carpeta · $2 permisos · $3 aviso si no se puede (sin la ruta)
+ceder_si_la_creo_docker() {
+    if [ -d "$1" ] && [ ! -L "$1" ] \
+        && [ "$(stat -c %u "$1")" = 0 ] \
+        && CONTENIDO="$(ls -A "$1")" && [ -z "${CONTENIDO}" ]; then
+        { chown zascarr:zascarr "$1" && chmod "$2" "$1"; } 2>/dev/null || echo "Aviso: $3" >&2
+    fi
+}
+# BL-EXP1: sin esto, exportar a Kavita fallaba.
+ceder_si_la_creo_docker "${EXPORT_PATH:-/media/export}" 2775 \
+    "no se pudo dar a ZascArr la carpeta de exportación; exportar a Kavita puede fallar."
+# #1696: sin esto, los registros no se guardaban en disco. Solo los lee ZascArr (700, como `registro_archivo.py`).
+ceder_si_la_creo_docker "${LOG_DIR:-/config/logs}" 700 \
+    "no se pudo dar a ZascArr la carpeta de registros; los registros no se guardarán en disco."
 
 # Permisos de lo que ZascArr crea en la biblioteca: con la umask 022 por defecto las carpetas nacían
 # 2755 y dueño zascarr, y el coleccionista (otro usuario del mismo grupo, p. ej. por Samba) no podía
