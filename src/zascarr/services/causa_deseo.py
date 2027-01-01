@@ -75,6 +75,8 @@ _POR_MOTIVO: dict[str, CausaDeDeseo] = {
     o.MOTIVO_AMULE_INACCESIBLE: _fallo(
         "Comprueba que aMule esté encendido y que la URL de Ajustes sea correcta.",
         AMULE, "Ir a Ajustes"),
+    o.MOTIVO_ENLACE_NO_SIRVE: _fallo(
+        "No hace falta hacer nada. Si no quieres esperar, pulsa «Buscar ahora» y elige otra opción."),
     o.MOTIVO_ERROR_INESPERADO: _fallo("Pulsa «Reintentar»; si se repite, mira Estado.", "/estado", "Ver Estado"),
     o.MOTIVO_CANDIDATO_INVALIDO: _fallo("Pulsa «Buscar ahora» y elige uno de la lista nueva."),
     o.MOTIVO_SIN_RESULTADOS: _sin_resultados(
