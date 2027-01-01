@@ -615,6 +615,7 @@ def create_app() -> FastAPI:
     from zascarr.web.objetivos import router as objetivos_ui_router
     from zascarr.web.pendientes import router as pendientes_router
     from zascarr.web.recuperar_numeros import router as recuperar_numeros_ui_router
+    from zascarr.web.redescubrir import router as redescubrir_ui_router
     from zascarr.web.retirada_serie import router as retirada_serie_ui_router
     from zascarr.web.routes import router as ui_router
     from zascarr.web.series import router as series_ui_router
@@ -690,6 +691,7 @@ def create_app() -> FastAPI:
     app.include_router(retirada_serie_ui_router)
     app.include_router(recuperar_numeros_ui_router)
     app.include_router(objetivos_ui_router)
+    app.include_router(redescubrir_ui_router)
     app.include_router(series_ui_router)
     app.include_router(datos_ui_router)
     app.include_router(asociar_fuente_ui_router)

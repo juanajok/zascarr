@@ -53,6 +53,8 @@ def etiqueta_de_vuelta(destino: str) -> str:
         return "a Deseados"
     if ruta == "/ui/mejoras":
         return "a Mejoras"
+    if ruta == "/ui/redescubrir":
+        return "a Redescubrir"
     if ruta == "/ui/descubrir" or ruta.startswith("/ui/descubrir/"):
         return "a Descubrir"
     if _RUTA_NUMERO.fullmatch(ruta):

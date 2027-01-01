@@ -222,6 +222,9 @@ class TestLaAceptacionProtegeLoMismo:
             ("wishlist", "POST", "/ui/wishlist/pedir"),
             ("wishlist", "POST", "/ui/wishlist/numeros-encontrados"),
             ("wishlist", "POST", "/ui/wishlist/pedir-numeros"),
+            # BL-REDESC1: las acciones que envían datos al proveedor de IA.
+            ("redescubrir", "POST", "/ui/redescubrir/activar"),
+            ("redescubrir", "POST", "/ui/redescubrir/proponer"),
         }
 
     def test_ni_el_asistente_ni_el_texto_legal_estan_protegidos(self):

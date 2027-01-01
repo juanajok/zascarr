@@ -11,6 +11,9 @@
 </header>
 
 {% include "_selector_modo.html" %}
+{% if ia_redescubrir %}
+<p><a href="/ui/redescubrir">Pedir propuestas razonadas</a></p>
+{% endif %}
 {% if modo == "escaparate" %}
 {% include "_biblioteca_auxiliar.html" %}
 {% include "_escaparate.html" %}
