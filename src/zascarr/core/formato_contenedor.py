@@ -374,9 +374,10 @@ _POR_DENTRO = {
 }
 _FINAL_SUGERIDO = {Firma.ZIP: ".cbz", Firma.RAR: ".cbr", Firma.SIETE_Z: ".cb7"}
 
-#: Informativo (no es un aviso): un .cbr que por dentro es un ZIP con imágenes ya se lee. Solo para
-# la auditoría, con chip neutro.
-INFO_CBR_ES_ZIP = "Se lee como un .cbz aunque se llame .cbr. Todo bien: no hace falta hacer nada."
+#: Informativo (no es un aviso): un .cbr/.cb7 que por dentro es un ZIP con imágenes ya se lee. Solo
+# para la auditoría, con chip neutro (#328).
+INFO_CBR_ES_ZIP = ("Se leen como un .cbz aunque se llamen .cbr o .cb7. Todo bien: no hace falta "
+                   "hacer nada.")
 
 
 def aviso_de_formato(ext: str, firma: Firma) -> str:
