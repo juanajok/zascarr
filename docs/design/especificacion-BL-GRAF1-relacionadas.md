@@ -36,7 +36,7 @@ razón y «y N más».
 Debajo, enlaces «Todo lo de …» a la Biblioteca filtrada por ese autor o personaje, solo si lo comparten dos o más series de R1. Seis como mucho, autores antes.
 
 ### R4. Coste
-Una consulta, en lugar de la que había. Sin relaciones no se pinta el bloque.
+Una consulta. El bloque se carga después de la ficha, como «Sagas», para no retrasarla (#1729). Sin relaciones no queda ningún bloque.
 
 ## 4. Pruebas (`tests/test_relacionadas_pg.py`)
 
@@ -47,7 +47,7 @@ Una consulta, en lugar de la que había. Sin relaciones no se pinta el bloque.
 | P-3 | El género solo rellena hasta cuatro |
 | P-4 | «Todo lo de …» con dos o más, y el enlace filtra la Biblioteca |
 | P-5 | Topes de series, nombres y enlaces; una sola consulta |
-| P-6 | La ficha lo enseña; sin relaciones, no hay bloque |
+| P-6 | La ficha lo pide aparte y no lo calcula; sin relaciones, la respuesta va vacía; una serie que no existe da 404 |
 
 ## 5. Fuera
 

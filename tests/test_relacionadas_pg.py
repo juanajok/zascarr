@@ -107,7 +107,8 @@ async def test_p2_lo_que_no_sale(entorno):
     r = await _de(entorno, sid)
     assert r.series == () and r.hilos == ()
     async with cliente() as c:
-        assert "Relacionadas en tu biblioteca" not in (await c.get(f"/ui/series/{sid}")).text
+        vacia = await c.get(f"/ui/series/{sid}/relacionadas")
+        assert vacia.status_code == 200 and vacia.text.strip() == ""
 
 
 @pytest.mark.asyncio
@@ -140,7 +141,7 @@ async def test_p4_tirar_del_hilo(entorno):
     r = await _de(entorno, sid)
     assert [h.nombre for h in r.hilos] == ["Ana Molina", "El Farero"]
     async with cliente() as c:
-        ficha = (await c.get(f"/ui/series/{sid}")).text
+        ficha = (await c.get(f"/ui/series/{sid}/relacionadas")).text
         for h in r.hilos:
             assert f'href="{h.enlace.replace("&", "&amp;")}"' in ficha
             html = (await c.get(h.enlace)).text
@@ -169,7 +170,11 @@ async def test_p6_la_ficha_lo_ensena(entorno):
         otra = await _serie(s, "Los faros", autores=[(a, GUION)])
         await s.commit()
     async with cliente() as c:
-        html = (await c.get(f"/ui/series/{sid}")).text
+        ficha = (await c.get(f"/ui/series/{sid}")).text
+        # La ficha no lo calcula: lo pide aparte.
+        assert f'hx-get="/ui/series/{sid}/relacionadas"' in ficha and "Los faros" not in ficha
+        html = (await c.get(f"/ui/series/{sid}/relacionadas")).text
+        assert (await c.get(f"/ui/series/{uuid4()}/relacionadas")).status_code == 404
     bloque = html.split('aria-labelledby="relacionadas-titulo"', 1)[1].split("</section>", 1)[0]
     assert "Relacionadas en tu biblioteca" in bloque and f'href="/ui/series/{otra}"' in bloque
     assert "Autor: &lt;Ana&gt; Molina" in bloque and "Todo lo de" not in bloque
