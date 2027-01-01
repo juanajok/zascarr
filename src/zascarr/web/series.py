@@ -49,7 +49,7 @@ from zascarr.models import (
     WishlistStatus,
     collection_series,
 )
-from zascarr.services import actividad, completar, objetivos, tareas, tomos
+from zascarr.services import completar, objetivos, tareas, tomos
 from zascarr.services.archivos_por_numero import archivos_por_numero
 from zascarr.services.arcos import sagas_de_serie
 from zascarr.services.calidad import buscar_mejoras
@@ -198,6 +198,7 @@ from zascarr.services.relacion_confirmada import (
     estado_de_relacion,
     relacion_actual,
 )
+from zascarr.services.relacionadas import relacionadas
 from zascarr.services.series import Huecos, alternar_favorita, razon_de_no_calculable
 from zascarr.services.tagger import _LOCK_DE
 from zascarr.services.tokens_revision import (
@@ -863,7 +864,7 @@ async def detalle(series_id: UUID, request: Request, volver: str = Query(default
         "serie_vacia": serie_vacia,
         "missing": huecos.faltantes, "huecos": huecos, "extras": _frase_de_extras(huecos),
         "nota_serie": nota_serie,
-        "mas_serie": await actividad.mas_de_la_serie(db, series_id),
+        "relacionadas": await relacionadas(db, series_id),
         "notas_numeros": notas_numeros,
         "nota_aviso": {
             "vacia": "La nota no puede estar vacía.",

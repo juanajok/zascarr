@@ -149,6 +149,8 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 
 ### Añadido
 
+- **Relacionadas en tu biblioteca (BL-GRAF1, 2027-01-01).** La ficha de una serie dice qué otras series tuyas comparten saga,
+  autor o personaje, y cuál. Desde ahí puedes ver todo lo de ese autor o personaje. Sustituye a «Más en tu biblioteca».
 - **Números que recopila un tomo (BL-COMP1, 2027-01-01).** En la ficha de un tomo puedes decir, y corregir, qué números de la
   serie trae. Dejan de salir en «Te faltan» mientras tengas el archivo; si desaparece, vuelven.
 - **«Quiero completar» (BL-META1, 2027-01-01).** Apunta hasta cinco series o sagas que quieras completar y mira en el

@@ -92,12 +92,10 @@ async def test_escaparate_pinta_tradiciones_con_nombre_y_conteo(entorno):
 
 
 @pytest.mark.asyncio
-async def test_tradiciones_y_mas_de_la_serie(entorno):
+async def test_tradiciones_y_relacionadas(entorno):
     from zascarr.models import ComicTradition, Genre, series_genres
-    from zascarr.services.actividad import (
-        mas_de_la_serie,
-        tradiciones_con_conteo,
-    )
+    from zascarr.services.actividad import tradiciones_con_conteo
+    from zascarr.services.relacionadas import relacionadas
 
     async with entorno.banco.fabrica() as s:
         sid, iid = await _serie_con_archivo(s, "Favorita")
@@ -118,9 +116,9 @@ async def test_tradiciones_y_mas_de_la_serie(entorno):
         await s.commit()
     async with entorno.banco.fabrica() as s:
         trad = await tradiciones_con_conteo(s)
-        mas = await mas_de_la_serie(s, sid)
+        mas = await relacionadas(s, sid)
     assert any(t.tradition == "tebeo" and t.total == 1 for t in trad)
-    assert any(x["series_id"] == str(sid2) for x in mas)
+    assert any(x.id == str(sid2) for x in mas.series)
 
 
 @pytest.mark.asyncio

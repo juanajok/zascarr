@@ -29,7 +29,6 @@ from zascarr.models import (
     Series,
     SeriesKind,
     SeriesRecentView,
-    series_genres,
 )
 from zascarr.services.lector import terminado_para_seguir
 from zascarr.services.primeros_pasos import hace_cuanto
@@ -390,26 +389,3 @@ async def tradiciones_con_conteo(db: AsyncSession) -> list[TradicionConConteo]:
     )).all()
     return [TradicionConConteo(str(t.value if hasattr(t, "value") else t), int(n))
             for t, n in filas]
-
-
-async def mas_de_la_serie(db: AsyncSession, series_id, limite: int = 4) -> list[dict]:
-    """Otras series del mismo autor o género, con archivos (una consulta)."""
-    autores = (select(IssueCreator.creator_id).join(Issue, Issue.id == IssueCreator.issue_id)
-               .where(Issue.series_id == series_id))
-    generos = (select(series_genres.c.genre_id).where(series_genres.c.series_id == series_id))
-    por_autor = (select(Series.id, Series.title, sa.literal("Mismo autor"))
-                 .where(Series.id.in_(select(Issue.series_id).join(
-                     IssueCreator, IssueCreator.issue_id == Issue.id)
-                     .where(IssueCreator.creator_id.in_(autores)))))
-    por_genero = (select(Series.id, Series.title, sa.literal("Mismo género"))
-                  .where(Series.id.in_(select(series_genres.c.series_id)
-                                       .where(series_genres.c.genre_id.in_(generos)))))
-    union = por_autor.union_all(por_genero).subquery()
-    filas = (await db.execute(
-        select(union.c.id, union.c.title, union.c[2])
-        .where(union.c.id != series_id)
-        .where(union.c.id.in_(select(Issue.series_id).join(
-            File, File.issue_id == Issue.id).where(File.is_missing.is_(False))))
-        .distinct().limit(limite)
-    )).all()
-    return [{"series_id": str(i), "title": t, "motivo": str(m)} for i, t, m in filas]
