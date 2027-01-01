@@ -12,7 +12,7 @@
 | NV-2 (P-2, P-11) | Cabecera de semana en una fila: «←», «16–22 nov» y «→», con botones de 44 px o más y nombre accesible. El contador va justo debajo. Fecha y editorial, plegadas en un `<details>`, que se abre solo si hay un filtro de editorial activo. |
 | NV-3 (P-2) | En 375×812, la primera tarjeta empieza por debajo de 450 px como mucho, sin avisos y con novedades propias. |
 | NV-4 (P-3) | «Anunciado» o «Publicado» sale una vez, junto al título del día, y no en cada tarjeta. |
-| NV-5 (P-4) | Dentro de cada día van primero las series que sigues (`interes`), después las demás de tu biblioteca y después el resto. El orden de la API no cambia. |
+| NV-5 (P-4) | Dentro de cada día van primero las series que sigues (`interes`), después las demás de tu biblioteca y después el resto. El orden de la API no cambia; sus elementos ganan el campo `venta`. |
 | NV-6 (P-5) | Las tarjetas de series que no tienes enlazan a «Buscar en Descubrir» con el título. Es un enlace: no descarga nada ni pasa por la puerta legal. Las tuyas no lo llevan. |
 | NV-7 (P-10) | El pie explica que Comic Vine da la fecha de **portada** y que Norma y Panini dan la de **venta**. Si Comic Vine trae `store_date`, la tarjeta dice «A la venta el 12 de noviembre». Un `store_date` ausente o inválido no pinta nada. |
 | NV-8 (P-9) | La entrada es una frase de 17 palabras o menos y desaparece la leyenda de «Anunciado/Publicado». |

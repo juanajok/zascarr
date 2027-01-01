@@ -25,6 +25,10 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 
 ### Cambiado
 
+- **Novedades enseña antes lo tuyo (#980, 2027-01-01).** En el móvil la primera
+  tarjeta empieza en la primera mitad de la pantalla; cada día van primero las
+  series que sigues; las que no tienes enlazan a Descubrir; y se avisa si Comic
+  Vine está apagado.
 - **Las claves de mantenimiento pueden tener su propio grupo (#1420, 2027-01-01).** Nuevo `scripts/separar_grupo_ops.sh`: las claves
   de «Hacer una copia ahora» y «Actualizar ZascArr» dejan de ser legibles por el grupo `media`. Hay que ejecutarlo una vez; actualizar
   no lo hace solo.

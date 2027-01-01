@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -57,6 +57,7 @@ class Novedad:
     series_id: UUID | None
     fuente: str = "Comic Vine"
     tiene_portada: bool = False
+    venta: date | None = None  # `store_date` de Comic Vine, cuando existe
 
 
 @dataclass(frozen=True)
@@ -65,6 +66,7 @@ class Semana:
     fin: date
     novedades: list[Novedad] = field(default_factory=list)
     fuentes_fallidas: tuple[str, ...] = ()
+    fuentes_apagadas: tuple[str, ...] = ()
 
     @property
     def editoriales(self) -> list[str]:
@@ -72,10 +74,12 @@ class Semana:
 
     @property
     def dias(self) -> list[tuple[date, list[Novedad]]]:
+        """Por día; dentro de cada uno, lo que sigues, lo demás de tu biblioteca y el resto."""
         salida: list[tuple[date, list[Novedad]]] = []
         actual = self.inicio
         while actual <= self.fin:
-            del_dia = [n for n in self.novedades if n.fecha == actual]
+            del_dia = sorted((n for n in self.novedades if n.fecha == actual),
+                             key=lambda n: (not n.interes, n.series_id is None))
             if del_dia:
                 salida.append((actual, del_dia))
             actual += timedelta(days=1)
@@ -118,6 +122,25 @@ def etiqueta_semana(inicio: date) -> str:
     fin = inicio + timedelta(days=6)
     return (f"del {inicio.day} de {_MESES[inicio.month - 1]} "
             f"al {fin.day} de {_MESES[fin.month - 1]} de {fin.year}")
+
+
+def etiqueta_semana_corta(inicio: date) -> str:
+    """«16–22 nov»; con el mes o el año en los dos extremos solo si cambian."""
+    fin = inicio + timedelta(days=6)
+    mes_inicio, mes_fin = _MESES[inicio.month - 1][:3], _MESES[fin.month - 1][:3]
+    if inicio.year != fin.year:
+        return (f"{inicio.day} {mes_inicio} {inicio.year} – "
+                f"{fin.day} {mes_fin} {fin.year}")
+    if inicio.month != fin.month:
+        return f"{inicio.day} {mes_inicio} – {fin.day} {mes_fin}"
+    return f"{inicio.day}–{fin.day} {mes_fin}"
+
+
+def _fecha_o_nada(valor: Any) -> date | None:
+    try:
+        return date.fromisoformat(str(valor))
+    except ValueError:
+        return None
 
 
 def _filas_de_series(series: list[Any]) -> tuple[dict[int, Any], dict[str, list[Any]]]:
@@ -185,7 +208,7 @@ def _buscar_por_titulo(titulo: str, por_titulo: dict[str, list[Any]]) -> Any | N
 def construir_semana(
     items: list[dict[str, Any]], *, inicio: date, series: list[Any],
     wishlist_series: set[UUID], hoy: date | None = None,
-    fuentes_fallidas: tuple[str, ...] = (),
+    fuentes_fallidas: tuple[str, ...] = (), fuentes_apagadas: tuple[str, ...] = (),
 ) -> Semana:
     """Cruce puro entre lo que publica la fuente y la biblioteca local."""
     hoy = hoy or date.today()
@@ -238,10 +261,11 @@ def construir_semana(
             tiene_portada=bool(
                 series_id is not None
                 and portada_cacheada(Path(get_settings().covers_cache_path), series_id)),
+            venta=_fecha_o_nada(item.get("store_date")),
         ))
     novedades.sort(key=lambda n: (n.fecha, n.serie.casefold(), n.numero))
     return Semana(inicio=inicio, fin=fin, novedades=novedades,
-                  fuentes_fallidas=fuentes_fallidas)
+                  fuentes_fallidas=fuentes_fallidas, fuentes_apagadas=fuentes_apagadas)
 
 
 async def _items_de_la_semana(inicio: date, *, cliente=None) -> list[dict[str, Any]]:
@@ -330,22 +354,19 @@ async def cargar_semana(db: AsyncSession, inicio: date, *, cliente=None,
     }
     return construir_semana(
         items, inicio=inicio, series=filas, wishlist_series=wishlist_series, hoy=hoy,
-        fuentes_fallidas=tuple(sorted(set(fallos))))
+        fuentes_fallidas=tuple(sorted(set(fallos))),
+        fuentes_apagadas=() if getattr(ajustes, "comicvine_enabled", False) else ("Comic Vine",))
 
 
 def filtrar_editorial(semana: Semana, editorial: str | None) -> Semana:
     if not editorial:
         return semana
-    return Semana(inicio=semana.inicio, fin=semana.fin,
-                  novedades=[n for n in semana.novedades if n.editorial == editorial],
-                  fuentes_fallidas=semana.fuentes_fallidas)
+    return replace(semana, novedades=[n for n in semana.novedades if n.editorial == editorial])
 
 
 def solo_propias(semana: Semana) -> Semana:
     """Solo las novedades de series de la biblioteca (BL-UX16, D8)."""
-    return Semana(inicio=semana.inicio, fin=semana.fin,
-                  novedades=[n for n in semana.novedades if n.series_id is not None],
-                  fuentes_fallidas=semana.fuentes_fallidas)
+    return replace(semana, novedades=[n for n in semana.novedades if n.series_id is not None])
 
 
 def limpiar_cache() -> None:

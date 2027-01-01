@@ -93,7 +93,7 @@ def test_nv2_etiqueta_corta_de_semana():
 
 def test_nv2_la_semana_va_en_una_fila_y_los_filtros_plegados(monkeypatch):
     html, _ = _html(monkeypatch, [_nov("Batman", propia=True)])
-    nav = html.split('class="semana-nav"', 1)[1].split("</nav>", 1)[0]
+    nav = html.split('class="semana-nav"', 1)[1].split("</div>", 1)[0]
     assert "16–22 nov" in nav
     assert 'aria-label="Semana anterior"' in nav and 'aria-label="Semana siguiente"' in nav
     filtros = re.search(r'<details class="novedades-filtros"([^>]*)>(.*?)</details>', html, re.S)
