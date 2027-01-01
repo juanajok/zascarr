@@ -180,7 +180,7 @@
   {% else %}
     {% include "_disponibilidad_aviso.html" %}
     {% if no_disponibles %}
-      <p><a class="btn ghost sm" href="/ui/no-disponibles">Ver los {{ no_disponibles }} {{ "archivo" if no_disponibles == 1 else "archivos" }} no {{ "disponible" if no_disponibles == 1 else "disponibles" }}</a></p>
+      <p><a class="btn ghost sm" href="/ui/no-disponibles">{% if no_disponibles == 1 %}Ver el archivo no disponible{% else %}Ver los {{ no_disponibles }} archivos no disponibles{% endif %}</a></p>
     {% else %}
       <p class="muted">Ningún archivo figura como no disponible.</p>
       <p><a class="btn ghost sm" href="/ui/no-disponibles">Ver la lista</a></p>

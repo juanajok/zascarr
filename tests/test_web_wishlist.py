@@ -140,7 +140,7 @@ class TestIndex:
 
         assert "Última pasada:" in r.text
         assert "Próximo intento:" in r.text
-        assert "Cupo de política:" in r.text
+        assert "Búsquedas automáticas para completar series:" in r.text
         assert "1 usada en la última hora" in r.text
         assert "Próximo intento: " in r.text
 
@@ -1050,7 +1050,7 @@ class TestIdiomaDeseo:
         item.candidates = [{"title": "Batman 012.cbz"}]
         item.language = None
         sesion = FakeSession(get_map={(Wishlist, item.id): item},
-                             exec_queue=[FakeExecResult([item])])
+                             exec_queue=[FakeExecResult([item]), _accepted()])   # U56
         with use_fake_session(sesion) as client:
             r = client.post(f"/ui/wishlist/{item.id}/idioma", data={"idioma": "es"})
 

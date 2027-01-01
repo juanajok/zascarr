@@ -69,7 +69,8 @@ def cola_de(files: list, hermanos: list | None = None) -> list:
     for f in files:
         f.imported_at = f.imported_at or ahora
     if not files:
-        return [FakeExecResult(0), FakeExecResult([])]
+        # U48: con la cola vacía se pregunta además si hay algún archivo registrado (aquí, sí).
+        return [FakeExecResult(0), FakeExecResult([]), FakeExecResult(True)]
     return [FakeExecResult(len(files)), FakeExecResult(files), FakeExecResult(0),
             FakeExecResult(hermanos or []), FakeExecResult([])]      # BL-UX10: vinculables
 
@@ -545,7 +546,7 @@ def test_tamano_de_pagina_25_conserva_el_cursor_y_el_filtro():
 
 def test_si_el_filtro_queda_vacio_se_puede_quitar():
     # 1) total filtrado (0), 2) lista vacía, 3) total sin filtro para explicar el «0 de 5».
-    with use_fake_session(FakeSession(exec_queue=cola_de([]) + [FakeExecResult(5)])) as client:
+    with use_fake_session(FakeSession(exec_queue=cola_de([])[:2] + [FakeExecResult(5)])) as client:
         r = client.get("/ui/pendientes?solo_sugerencia=1")
     assert r.status_code == 200
     assert "0 de 5 pendientes con sugerencia" in r.text

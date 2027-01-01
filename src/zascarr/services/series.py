@@ -43,6 +43,7 @@ from zascarr.models import (
     series_genres,
     series_tags,
 )
+from zascarr.services.busqueda_titulo import condicion_de_titulo
 from zascarr.services.idiomas import condicion_idioma
 from zascarr.services.numeros_fuente import CLAVE, Cuenta, contar, lista_vigente
 
@@ -149,9 +150,10 @@ class SeriesService:
             # encontraban sus raíces. La búsqueda principal es subcadena sobre
             # la columna normalizada (`f_title_norm`, mismo criterio que
             # `normalize_title`), insensible a tildes/mayúsculas y con parciales.
-            normalizado = normalize_title(search)
-            if normalizado:
-                query = query.where(Series.title_norm.like(f"%{normalizado}%"))
+            # U49: palabra a palabra, no el texto seguido.
+            condicion_titulo = condicion_de_titulo(search)
+            if condicion_titulo is not None:
+                query = query.where(condicion_titulo)
         if publisher_id:
             query = query.where(Series.publisher_id == publisher_id)
         if genre:

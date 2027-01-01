@@ -100,6 +100,9 @@
       el selector de modo. -#}
   {% if hay_filtros %}
   {{ ui.estado_vacio("Sin resultados", "Cambia la búsqueda o quita algún filtro.", ("Limpiar filtros", url_limpiar), principal=false) }}
+  {% if filtros.q %}
+  <p>¿No la tienes todavía? <a href="/ui/descubrir?q={{ filtros.q | urlencode }}">Buscar «{{ filtros.q }}» en Descubrir</a>.</p>
+  {% endif %}
   {% else %}
   {#- El contador ya dice que no hay series: el título es la tarea (GitLab, «blank content»). -#}
   {{ ui.estado_vacio("Clasifica tus tebeos", "Las series aparecen aquí cuando clasificas los tebeos de tu disco.", ("Ir a Por revisar", "/ui/pendientes"), principal=false) }}

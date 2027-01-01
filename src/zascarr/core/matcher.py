@@ -209,6 +209,11 @@ def normalize_title(title: str) -> str:
     return _WS.sub(" ", no_punct).strip().lower()
 
 
+def es_articulo(palabra: str) -> bool:
+    """¿Es uno de los artículos que `normalize_title` quita del principio o del final?"""
+    return re.fullmatch(_ARTICLE_WORDS, palabra, re.IGNORECASE) is not None
+
+
 class MatchStatus(StrEnum):
     DIRECT = "direct"
     FUZZY = "fuzzy"

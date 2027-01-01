@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ lista.name if lista else "Lista" }} — ZascArr{% endblock %}
 {% block content %}
-<a class="back-link" href="/ui/listas">Volver a las listas</a>
+<a class="back-link" href="/ui/listas">← Volver a las listas</a>
 {% if not lista %}
 <h1>Lista</h1>
 {{ ui.aviso("amber", error or "La lista ya no existe.") }}
@@ -12,17 +12,13 @@
 </header>
 {% if aviso %}{{ ui.aviso("ok", aviso) }}{% endif %}
 {% if error %}{{ ui.aviso("amber", error) }}{% endif %}
-<section aria-labelledby="lista-editar-titulo">
-  <h2 id="lista-editar-titulo">Nombre y descripción</h2>
-  <form method="post" action="/ui/listas/{{ lista.id }}/editar" class="tarjeta formulario formulario-listas">
-    <label for="lista-nombre">Nombre</label>
-    <input id="lista-nombre" name="name" maxlength="120" required
-           value="{{ (valores.name if valores else lista.name) }}">
-    <label for="lista-descripcion">Descripción</label>
-    <textarea id="lista-descripcion" name="description" maxlength="2000">{{ (valores.description if valores else lista.description) or "" }}</textarea>
-    <button type="submit" class="btn">Guardar</button>
-  </form>
-</section>
+{#- U51: lo primero es leer; el nombre se cambia pocas veces y va plegado al final. -#}
+{% if destino %}
+<p class="arco-lectura">
+  <a class="btn primary" href="/ui/leer/{{ destino.archivo_id }}?lista={{ lista.id }}">{{ "Continuar la lista" if leidos else "Empezar la lista" }}</a>
+  <span class="arco-destino">{{ destino.nombre }}</span>
+</p>
+{% endif %}
 <section aria-labelledby="lista-numeros-titulo">
   <h2 id="lista-numeros-titulo">Números</h2>
   {% if items %}
@@ -30,7 +26,7 @@
     {% for x in items %}
     <li class="archivo-fila">
       <span class="lista-item-orden">{{ x.position }}</span>
-      <a href="/ui/series/{{ x.serie_id }}/numero/{{ x.issue_id }}">{{ x.serie }}{% if x.numero %} #{{ x.numero }}{% endif %}</a>
+      <a href="/ui/series/{{ x.serie_id }}/numero/{{ x.issue_id }}">{{ x.nombre }}</a>
       {% if x.leido %}{{ ui.chip("ok", "Leído") }}{% endif %}
       <div class="lista-item-acciones">
       {#- BL-LEC9: abre el lector con la lista; el siguiente será el de la lista. -#}
@@ -56,12 +52,21 @@
   <p class="muted" role="status">Esta lista está vacía. Añade números desde la ficha de cada número.</p>
   {% endif %}
 </section>
+<details class="lista-editar"{% if valores %} open{% endif %}>
+  <summary class="btn sm">Cambiar nombre o descripción</summary>
+  <form method="post" action="/ui/listas/{{ lista.id }}/editar" class="tarjeta formulario formulario-listas">
+    <label for="lista-nombre">Nombre</label>
+    <input id="lista-nombre" name="name" maxlength="120" required
+           value="{{ (valores.name if valores else lista.name) }}">
+    <label for="lista-descripcion">Descripción</label>
+    <textarea id="lista-descripcion" name="description" maxlength="2000">{{ (valores.description if valores else lista.description) or "" }}</textarea>
+    <button type="submit" class="btn">Guardar</button>
+  </form>
+</details>
 <p class="acciones-fila">
   <a class="btn ghost sm" href="/ui/listas?destino={{ lista.id }}#importar">Añadir desde un fichero CBL</a>
   <a class="btn ghost sm" href="/ui/listas/{{ lista.id }}/exportar.cbl" download>Exportar a CBL</a>
 </p>
-<form method="post" action="/ui/listas/{{ lista.id }}/borrar" class="lista-borrar">
-  <button type="submit" class="btn ghost sm">Borrar lista</button>
-</form>
+<p class="lista-borrar"><a class="btn ghost sm" href="/ui/listas/{{ lista.id }}/borrar">Borrar lista</a></p>
 {% endif %}
 {% endblock %}

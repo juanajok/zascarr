@@ -9,7 +9,7 @@
 {{ f.serie }}{% if f.start_year %} ({{ f.start_year }}){% elif f.volume %} vol. {{ f.volume }}{% endif %} #{{ f.numero }}
 {%- endmacro %}
 {% block content %}
-<a class="back-link" href="/ui/listas">Volver a las listas</a>
+<a class="back-link" href="/ui/listas">← Volver a las listas</a>
 <h1>Importar una lista</h1>
 {% if solo_error %}
 {{ ui.aviso("amber", solo_error, foco=true) }}

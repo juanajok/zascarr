@@ -51,8 +51,9 @@
 {% endif %}
 <p class="muted wishlist-ciclo" role="status">
   Última pasada: {{ resumen_ciclo.ultima }}.
-  Próximo intento: {{ resumen_ciclo.proximo }}.
-  Cupo de política: {{ resumen_ciclo.cupo }}.
+  {% if aviso_legal_pendiente %}Búsquedas en pausa hasta que aceptes el aviso legal.{% else %}Próximo intento: {{ resumen_ciclo.proximo }}.{% endif %}
+
+  Búsquedas automáticas para completar series: {{ resumen_ciclo.cupo }}.
 </p>
 
 <div id="busqueda-lote"{% if not rows %} hidden{% endif %}>
@@ -68,7 +69,7 @@
     <p class="muted" id="porque-tope-lote">Se buscan uno tras otro y las búsquedas se atienden por turno; por eso, {{ max_lote }} como máximo por tanda.</p>
     {% endif %}
   </div>
-  <button type="submit" class="btn ghost" id="boton-buscar-lote">Buscar seleccionados</button>
+  <button type="submit" class="btn" id="boton-buscar-lote">Buscar seleccionados</button>
 </form>
 <span id="buscando-lote" class="htmx-indicator caption" role="status" aria-live="polite">
   Buscando seleccionados… cada deseo puede tardar y se atienden por turno; puedes dejar de esperar.

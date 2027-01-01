@@ -32,7 +32,8 @@ def _pedir(monkeypatch, novedades, url="/ui/novedades?semana=2026-11-16", fallid
     monkeypatch.setattr(web, "cargar_semana", _cargar)
     app.dependency_overrides[get_db] = lambda: object()
     try:
-        return TestClient(app).get(url)
+        # U44: la semana completa (la primera respuesta puede ser solo «Consultando…»).
+        return TestClient(app).get(f"{url}&cargar=1")
     finally:
         app.dependency_overrides.pop(get_db, None)
 

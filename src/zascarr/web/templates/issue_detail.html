@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{% if issue.issue_number %}Número {{ issue.issue_number }}{% else %}Número{% endif %} — {{ series.title }} — ZascArr{% endblock %}
 {% block content %}
-{% set accion_lectura = "Continuar" if lector_pagina > 1 else "Leer" %}
+{% set accion_lectura = "Volver a leer" if releer else ("Continuar" if lector_pagina > 1 else "Leer") %}
 {% from "_atribucion_fandom.html" import aviso_de_atribucion %}
 {#- BL-UX32: con sinopsis, va tras la cabecera (con el aviso de Fandom, si toca); sin ella, tras los datos. -#}
 {% macro bloque_sinopsis() %}
@@ -35,9 +35,16 @@
       principal y va primero. «Añadir a una lista» abre su panel debajo, sin mover la fila. -#}
   <div class="issue-acciones">
     {% if lector_archivo %}
-    <a class="btn primary sm" href="/ui/leer/{{ lector_archivo.id }}">
-      {% if lector_pagina > 1 %}Continuar (pág. {{ lector_pagina }}){% else %}Leer{% endif %}
+    <a class="btn primary sm" href="/ui/leer/{{ lector_archivo.id }}{% if releer %}?desde=inicio{% endif %}">
+      {% if releer %}Volver a leer{% elif lector_pagina > 1 %}Continuar (pág. {{ lector_pagina }}){% else %}Leer{% endif %}
     </a>
+    {% endif %}
+    {% if pedido == "se_puede_pedir" %}
+    <form method="post" action="/ui/series/{{ series.id }}/numero/{{ issue.id }}/pedir">
+      <button type="submit" class="btn primary sm">Añadir a Deseados</button>
+    </form>
+    {% elif pedido == "pedido" %}
+    <a class="btn sm" href="/ui/wishlist">Ya está en Deseados</a>
     {% endif %}
     <a class="btn sm" href="/ui/series/{{ series.id }}/numero/{{ issue.id }}/editar">Editar el número</a>
     <a class="btn sm" href="/ui/series/{{ series.id }}/numero/{{ issue.id }}/datos">Completar datos</a>

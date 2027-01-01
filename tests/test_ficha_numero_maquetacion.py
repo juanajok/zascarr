@@ -47,7 +47,10 @@ def test_ninguna_accion_va_corrida_ni_con_otro_alto():
 
 def test_leer_es_la_principal_y_va_primero():
     bloque = acciones()
-    assert bloque.count("primary") == 1
+    # U54: «Añadir a Deseados» ocupa su sitio solo cuando no hay nada que leer.
+    assert bloque.count("primary") == 2
+    assert bloque.index("{% if lector_archivo %}") < bloque.index("primary")
+    assert bloque.index("Leer") < bloque.index('{% if pedido == "se_puede_pedir" %}')
     assert bloque.index("primary") < bloque.index("Editar el número")
 
 

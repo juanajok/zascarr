@@ -92,8 +92,7 @@ def test_fuera_de_root_no_queda_ningun_font_size_literal():
     # +1 por la lengüeta de ayuda de avance del lector (U27).
     # -1 al retirar `.library-card-meta`: el año y la tradición van solo en las píldoras (BL-UX22).
     # +1 por el título del aviso de sinopsis del Inicio (`.aviso-metadatos h2`, BL-UX23).
-    # +1 por la etiqueta del selector de idioma de Deseados (BL-IDIOMA1, 2026-12-29);
-    # la integración de main la trajo sin actualizar este inventario.
+    # +1 por la etiqueta del idioma de descarga de cada deseo (`.wishlist-idioma label`, BL-IDIOMA1).
     assert len(tam) == 152, f"declaraciones font-size: {len(tam)}"
     malas = [(sel, v) for sel, v in tam if not re.fullmatch(r"var\(--text-[\w-]+\)", v)]
     assert not malas, "font-size sin token:\n" + "\n".join(f"{s}: {v}" for s, v in malas)
