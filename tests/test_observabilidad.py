@@ -350,3 +350,115 @@ async def test_la_base_caida_no_repite_la_traza(fichero, monkeypatch):
     await health._database_status(Viva())
     await health._database_status(Viva())
     assert len(fichero("health.db_recuperada")) == 1
+
+
+# ── Dictamen de SecOps sobre 7e548dfd (H1–H6) ─────────────────
+
+_PIE = "\n[SQL: INSERT INTO series (title) VALUES ($1)]\n(Background on this error at: https://sqlalche.me/e/20/gkpj)"
+
+
+@pytest.mark.parametrize("mensaje", [
+    "DETAIL:  Key (title)=(a\nPRIVADA) already exists.",
+    "DETAIL:  Failing row contains (1, a\n\nsinopsis PRIVADA, null).",
+    "DETAIL:  Ya existe la llave (title)=(PRIVADA).",
+    "DETALLE:  La fila que falla contiene (1, PRIVADA).",
+    "Failing row contains (1, a\nPRIVADA).",
+    "invalid input for query argument $1: 'Serie\nPRIVADA' ('str' object cannot be interpreted as an integer)",
+    'invalid input syntax for type uuid: "PRIVADA tomo"',
+    'invalid input value for enum tipo: "PRIVADA"',
+    'la sintaxis de entrada no es válida para tipo uuid: «PRIVADA»',
+])
+def test_h1_los_errores_de_la_base_no_llevan_valores(mensaje):
+    for texto in (mensaje, mensaje + _PIE, "Traceback\n" * 1500 + mensaje + _PIE
+                  + "\n\nThe above exception was the direct cause of the following exception:\n\nValueError: causa"):
+        saneado = sanear_traza(texto)
+        assert "PRIVADA" not in saneado
+        if _PIE in texto:
+            assert "INSERT INTO series (title)" in saneado, "la consulta se conserva"
+        if "causa" in texto:
+            assert saneado.endswith("ValueError: causa")
+
+
+def test_h1_los_literales_de_la_consulta_se_tapan():
+    saneado = sanear_traza("error\n[SQL: SELECT id FROM s WHERE title = 'L''Incal\nPRIVADA' AND a = 'PRIVADA']\n(Background on this)")
+    assert "PRIVADA" not in saneado and "SELECT id FROM s WHERE title = " in saneado
+
+
+@pytest.mark.parametrize("donde", ["fichero", "stdout", "bufer"])
+def test_h2_registrar_mientras_se_registra_no_bloquea(donde, tmp_path):
+    """El recolector de basura puede avisar de una tarea muerta en mitad de otro registro, en el mismo hilo."""
+    import subprocess
+    guion = f"""
+import logging, sys, zascarr.main, structlog
+from zascarr.utils import registro_archivo as ra, registro_reciente as rr
+visto = []
+def otra(*a, **k):
+    if not visto:
+        visto.append(1)
+        logging.getLogger("asyncio").error("Task exception was never retrieved")
+class Salida:
+    def write(self, t): otra(); return sys.__stdout__.write(t)
+    def flush(self): sys.__stdout__.flush()
+class Cola(type(rr._eventos)):
+    def append(self, x): otra(); super().append(x)
+if {donde!r} == "fichero":
+    abrir = ra.os.open
+    ra.os.open = lambda *a, **k: (otra(), abrir(*a, **k))[1]
+elif {donde!r} == "stdout":
+    sys.stdout = Salida()
+else:
+    rr._eventos = Cola(maxlen=10)
+structlog.get_logger().info("prueba.fuera")
+assert visto
+print("TERMINA", file=sys.__stdout__)
+"""
+    import os
+    r = subprocess.run([sys.executable, "-c", guion], capture_output=True, text=True, timeout=40,
+                       env={**os.environ, "LOG_DIR": str(tmp_path)})
+    assert "TERMINA" in r.stdout, r.stderr[-600:]
+    escrito = "".join(p.read_text() for p in tmp_path.glob("*.jsonl"))
+    assert "prueba.fuera" in escrito and "lib.asyncio" in escrito
+
+
+@pytest.mark.parametrize("trozo", ["a.", "www.", "-/", "a/", "a.b/", "/a ", "x=", "a+", "[SQL: '", "DETAIL: "])
+def test_h3_el_saneo_no_se_dispara_con_textos_raros(trozo):
+    import time
+    texto = (trozo * 8000)[:7900]
+    for cola in ("", ".cbz"):
+        inicio = time.perf_counter()
+        sanear_traza(texto + cola)
+        assert time.perf_counter() - inicio < 0.6
+
+
+def test_h4_una_ruta_entre_comillas_se_tapa_entera():
+    from zascarr.utils.saneado_logs import sanear_texto
+    for ruta in ("/library/L'Incal PRIVADA/a b.cbz", "/library/Tomo (1987) PRIVADA/a b.cbz"):
+        saneado = sanear_texto(str(FileNotFoundError(2, "No such file", ruta)), raices=("/library",))
+        assert "PRIVADA" not in saneado and "No such file" in saneado
+
+
+def test_h5_el_recorte_no_separa_la_clave_de_su_valor():
+    for n in range(0, 300):
+        texto = "x\n" * 4000 + "password=\nSECRETO\n" + "y\n" * (2950 + n)
+        assert "SECRETO" not in sanear_traza(texto)
+
+
+def test_h6_tras_una_escritura_a_medias_se_lee_lo_siguiente(tmp_path, monkeypatch):
+    escritor = EscritorJsonl(tmp_path, retencion_dias=3650)
+    real = registro_archivo.os.write
+    escritor.escribir(_linea(0))
+    monkeypatch.setattr(registro_archivo.os, "write", lambda fd, b: real(fd, b[:10]))
+    escritor.escribir(_linea(1))
+    monkeypatch.setattr(registro_archivo.os, "write", real)
+    escritor.escribir(_linea(2))
+    assert [e["i"] for e in logs_persistidos.leer_eventos(_ajustes(escritor))] == [2, 0]
+    assert escritor.perdidos == 1
+
+
+def test_h6_un_enlace_roto_no_impide_recortar(tmp_path):
+    (tmp_path / "zascarr-2026-11-01.jsonl").symlink_to(tmp_path / "no-existe")
+    for dia in ("2026-11-02", "2026-11-03"):
+        (tmp_path / f"zascarr-{dia}.jsonl").write_text("x" * 5000)
+    EscritorJsonl(tmp_path, max_bytes=2048, retencion_dias=3650, max_total=6000).escribir(_linea(1))
+    assert not (tmp_path / "zascarr-2026-11-02.jsonl").exists()
+    assert (tmp_path / "zascarr-2026-11-03.jsonl").exists()
