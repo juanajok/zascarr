@@ -50,6 +50,11 @@
 </div>
 {% endif %}
 <div class="filtro-campo">
+  <label for="f-genero">Género</label>
+  <input type="search" id="f-genero" name="genero" value="{{ filtros.genero }}"
+         maxlength="100" placeholder="Ciencia ficción, Misterio…" autocomplete="off">
+</div>
+<div class="filtro-campo">
   <label for="f-leido">Lectura</label>
   <select name="leido" id="f-leido">
     <option value="">Toda la lectura</option>
@@ -73,9 +78,9 @@
   <div id="resultados-saga" class="series-results" aria-live="polite"></div>
 </div>
 <div class="filtro-campo">
-  <label for="f-idioma">Idioma</label>
-  <input type="text" id="f-idioma" name="idioma" value="{{ filtros.language }}"
-         maxlength="10" placeholder="es, en…" autocomplete="off">
+  {% set idioma_id = "f-idioma" %}{% set idioma_actual = filtros.language %}
+  {% include "_selector_idioma.html" %}
+  <p class="caption">También se muestran series con idioma no indicado.</p>
 </div>
 <div class="filtro-campo">
   <label for="f-edicion">Edición</label>

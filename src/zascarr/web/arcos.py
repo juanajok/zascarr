@@ -466,6 +466,7 @@ async def arco(arco_id: UUID, request: Request, guardado: str = Query(default=""
         # El formulario de «Añadir un número» pinta siempre sus errores/valores: en el GET,
         # vacíos; el POST de error los rellena para no perder lo escrito.
         "errores": {}, "valores": {"serie": "", "numero": "", "orden": ""},
+        "anadir_abierto": guardado == "numero",
         "importada": {"enlazados": enlazados, "omitidos": omitidos,
                       "motivos": motivos[:400]} if importada == "1" else None,
         "pedido": {"anadidos": anadidos, "ya_pedidos": ya_pedidos,
@@ -543,6 +544,12 @@ async def eliminar_arco_confirmar(arco_id: UUID,
         raise HTTPException(status_code=404, detail="Arco no encontrado")
     await db.commit()
     return _redirigir("/ui/arcos?guardado=borrada")
+
+
+@router.get("/{arco_id}/numeros")
+async def numeros_de_arco(arco_id: UUID) -> Response:
+    """U52: recargar la dirección que deja un error al añadir lleva a la saga, no a un 405."""
+    return _redirigir(f"/ui/arcos/{arco_id}")
 
 
 @router.post("/{arco_id}/numeros")

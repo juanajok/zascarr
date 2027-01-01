@@ -9,9 +9,18 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
+import pytest
 from tests.test_web_series import FakeExecResult, FakeSession, make_series, use_fake_session
 from zascarr.models import CreatorRole, FileFormat
 from zascarr.services.series import Huecos
+
+
+@pytest.fixture(autouse=True)
+def _sin_pedir(monkeypatch):
+    """Aquí no se mira si el número se puede pedir: U54 tiene sus pruebas con Postgres real."""
+    async def _estado(self, issue):
+        return "en_biblioteca"
+    monkeypatch.setattr("zascarr.services.wishlist.WishlistService.estado_de_numero", _estado)
 
 
 def _issue(**extra):

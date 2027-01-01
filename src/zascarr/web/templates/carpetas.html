@@ -159,7 +159,7 @@
     {% if v.sugerida_para_serie %}{{ ui.chip("info", "Sugerida para esta serie") }}{% endif %}
   </p>
 
-  <p class="carpeta-resumen">{{ g.n_archivos }} pendientes{% if g.serie_sugerida %} · Serie sugerida: {{ g.serie_sugerida.titulo }}{% else %} · Sin serie sugerida{% endif %}</p>
+  <p class="carpeta-resumen">{{ g.n_archivos }} pendiente{{ "s" if g.n_archivos != 1 }}{% if g.serie_sugerida %} · Serie sugerida: {{ g.serie_sugerida.titulo }}{% else %} · Sin serie sugerida{% endif %}</p>
   {% set borrador = borradores_guardados.get(g.clave) %}
   {% if borrador %}
   <p class="carpeta-borrador" role="status">{{ ui.chip("info", "Revisión guardada · " ~ borrador.total_marcados ~ " marcados") }}

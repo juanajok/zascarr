@@ -4,13 +4,18 @@
 <h1>Descubrir</h1>
 <p class="subtitle">Busca una serie y añádela a tu biblioteca.</p>
 
-{#- BL-UX26: el campo va primero; lo demás (otras formas de añadirla y las fuentes) va plegado tras los resultados. -#}
+{#- BL-UX26: el campo va primero; lo demás va plegado tras los resultados. -#}
+{% set idioma_id = "idioma-descubrir" %}{% set idioma_actual = idioma|default('') %}
+{% set idioma_atributos = 'hx-get="/ui/descubrir/buscar" hx-trigger="change" hx-include="#q-descubrir" hx-target="#resultados-descubrir" hx-swap="innerHTML" hx-sync="#resultados-descubrir:replace"' %}
+{% include "_selector_idioma.html" %}
+<p class="caption">Al elegir un idioma también se muestran resultados con idioma no indicado.</p>
 <input type="search" class="series-search" id="q-descubrir" placeholder="Título de la serie…"
        name="q" aria-label="Título de la serie"{% if q %} value="{{ q }}"{% endif %}
        hx-get="/ui/descubrir/buscar"{% if buscando_en %}
        hx-indicator="#buscando-descubrir"{% endif %}
        hx-trigger="input changed delay:400ms, search{% if q %}, load{% endif %}"
-       hx-target="#resultados-descubrir"
+       hx-target="#resultados-descubrir" hx-include="#idioma-descubrir"
+       hx-sync="#resultados-descubrir:replace"
        hx-swap="innerHTML">
 {#- U14: el progreso se ve a los 400 ms (solo CSS) y NO se anuncia: lo único que anuncia el lector de pantalla es la
     región viva de abajo, UNA vez por búsqueda (la respuesta cambia su CONTENIDO con `hx-swap-oob="innerHTML"`; el nodo es siempre el mismo). La región NO es el destino

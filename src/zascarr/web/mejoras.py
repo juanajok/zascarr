@@ -42,10 +42,19 @@ async def _contexto(db: AsyncSession, *, pagina: int = 1,
                     aviso: str = "", error: str = "") -> dict:
     datos = await listar_mejoras(db, pagina)
     historial = await historial_mejoras(db)
-    secret = get_settings().secret_key
+    settings = get_settings()
+    secret = settings.secret_key
+    aviso_descarga = ""
+    if not (getattr(settings, "transmission_enabled", False)
+            or getattr(settings, "amule_enabled", False)):
+        aviso_descarga = (
+            "No hay ningún cliente de descarga activo; puedes revisar la propuesta, "
+            "pero no descargarla hasta configurar Transmission o aMule en Ajustes.")
     return {
         "pagina": datos,
         "historial": historial,
+        "aviso_escaneo": motivo_sin_escaneo() or "",
+        "aviso_descarga": aviso_descarga,
         "mejoras": [
             # El token se liga a la PROPUESTA, no al número (SecOps F-2).
             {"m": m,

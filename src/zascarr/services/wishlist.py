@@ -11,10 +11,13 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.models import Issue, Series, Wishlist, WishlistStatus
+from zascarr.services.busqueda_titulo import condicion_de_titulo
+from zascarr.services.idiomas import condicion_idioma, idioma_canonico
+from zascarr.services.lector import lecturas_por_numero
 
 
 class WishlistService:
@@ -52,27 +55,76 @@ class WishlistService:
             .where(Wishlist.status != WishlistStatus.RETIRADO)
         )).scalar_one()
 
-    async def search_series(self, query: str, limit: int = 20) -> list[Series]:
-        """Búsqueda manual para elegir qué añadir — mismo criterio simple
-        (ilike parcial) que ReviewService.search_series (B2); no se
-        comparte código entre ambas por ser 4 líneas sin relación real
-        entre features."""
-        query = (query or "").strip()
-        if not query:
+    async def search_series(self, query: str, limit: int = 20, idioma: str = "") -> list[Series]:
+        """Búsqueda manual para elegir qué añadir, con la regla común de títulos (U49)."""
+        condicion = condicion_de_titulo(query)
+        if condicion is None:
             return []
+        consulta = select(Series).where(condicion)
+        if idioma:
+            consulta = consulta.where(condicion_idioma(Series.language, idioma))
         return list((await self.db.execute(
-            select(Series)
-            .where(Series.title.ilike(f"%{query}%"))
-            .order_by(Series.title)
-            .limit(limit)
+            consulta.order_by(Series.title).limit(limit)
         )).scalars().all())
 
     async def add(self, series_id: UUID | None = None, issue_id: UUID | None = None,
-                   priority: int = 5, notes: str | None = None) -> Wishlist:
+                   priority: int = 5, notes: str | None = None,
+                   language: str | None = None) -> Wishlist:
         if not series_id and not issue_id:
             raise ValueError("Indica series_id o issue_id.")
-        item = Wishlist(series_id=series_id, issue_id=issue_id, priority=priority, notes=notes)
+        item = Wishlist(series_id=series_id, issue_id=issue_id, priority=priority,
+                        notes=notes, language=idioma_canonico(language) if language else None)
         self.db.add(item)
+        await self.db.flush()
+        return item
+
+    async def estado_de_numero(self, issue: Issue) -> str:
+        """`en_biblioteca`, `pedido` o `se_puede_pedir` (U54).
+
+        Un tomo que lo recopila ya cuenta como tenerlo. Un deseo retirado o ya conseguido no
+        impide volver a pedirlo: aquí lo pide una persona, no un pedido masivo.
+        """
+        lectura = (await lecturas_por_numero(self.db, [issue.id])).get(issue.id)
+        if lectura is not None and lectura.disponible:
+            return "en_biblioteca"
+        suyo = Wishlist.issue_id == issue.id
+        numero = (issue.issue_number or "").strip()
+        if numero.isdecimal() and len(numero) <= 6:
+            # Los deseos de la política van por (serie, número), sin `issue_id` (D8).
+            suyo = or_(suyo, and_(Wishlist.series_id == issue.series_id,
+                                  Wishlist.numero == int(numero)))
+        pedido = (await self.db.execute(select(select(Wishlist.id).where(
+            suyo, Wishlist.status.not_in((WishlistStatus.RETIRADO, WishlistStatus.IMPORTED)),
+        ).exists()))).scalar_one()
+        return "pedido" if pedido else "se_puede_pedir"
+
+    async def pedir_numero(self, issue: Issue) -> str:
+        """Pide el número si procede y devuelve el estado en que estaba; repetirlo no duplica."""
+        # Dos pulsaciones a la vez esperan turno en la fila del número.
+        await self.db.execute(select(Issue.id).where(Issue.id == issue.id).with_for_update())
+        estado = await self.estado_de_numero(issue)
+        if estado == "se_puede_pedir":
+            await self.add(issue_id=issue.id)
+        return estado
+
+    async def set_language(self, item_id: UUID, language: str | None) -> Wishlist:
+        """Cambia el idioma de descarga de un deseo accionable y le da turno nuevo."""
+        item = await self.db.get(Wishlist, item_id)
+        if not item:
+            raise ValueError("Item no encontrado")
+        if item.status not in (WishlistStatus.WANTED, WishlistStatus.FAILED):
+            raise ValueError(
+                "Solo se puede cambiar el idioma de un deseo que aún no se ha enviado.")
+        codigo = idioma_canonico(language) if language else None
+        if language and codigo is None:
+            raise ValueError("Ese idioma no es válido.")
+        item.language = codigo
+        item.candidates = []
+        item.last_searched_at = None
+        item.next_retry_at = None
+        item.last_error = None
+        if item.status == WishlistStatus.FAILED:
+            item.status = WishlistStatus.WANTED
         await self.db.flush()
         return item
 
@@ -111,5 +163,8 @@ class WishlistService:
         item.last_searched_at = None
         item.retry_count = 0
         item.next_retry_at = None
+        # BL-CAND1: reintentar es una búsqueda explícita; se descarta el candidato
+        # guardado para que el ciclo pueda volver a buscar.
+        item.candidates = []
         await self.db.flush()
         return item

@@ -74,6 +74,24 @@ async def test_pagina_escaparate_y_sugerencias_http(entorno):
 
 
 @pytest.mark.asyncio
+async def test_escaparate_pinta_tradiciones_con_nombre_y_conteo(entorno):
+    from zascarr.models import ComicTradition
+    from zascarr.models import Series as Serie
+
+    async with entorno.banco.fabrica() as s:
+        sid, _ = await _serie_con_archivo(s, "Tebeo en el escaparate")
+        serie = (await s.execute(select(Serie).where(Serie.id == sid))).scalar_one()
+        serie.tradition = ComicTradition.TEBEO
+        await s.commit()
+    async with cliente() as c:
+        r = await c.get("/ui/biblioteca?modo=escaparate")
+    assert r.status_code == 200
+    assert 'href="/ui/biblioteca?modo=gestion&tradition=tebeo"' in r.text
+    assert "Tebeo español" in r.text
+    assert 'href="/ui/biblioteca?modo=gestion&tradition="' not in r.text
+
+
+@pytest.mark.asyncio
 async def test_tradiciones_y_mas_de_la_serie(entorno):
     from zascarr.models import ComicTradition, Genre, series_genres
     from zascarr.services.actividad import (

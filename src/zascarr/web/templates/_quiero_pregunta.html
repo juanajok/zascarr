@@ -16,6 +16,7 @@
       <div class="quiero-opcion">
         <label><input type="radio" name="alcance" value="{{ o }}"{% if o == elegida %} checked{% endif %}>
           {% if o == "todos" %}Todos los números ({{ p.total }}) y los que salgan
+          {%- elif o == "ahora_y_salgan" %}Lo que haya ahora y lo que salga: eliges lo de ahora y se pedirán los nuevos
           {%- elif o == "encontrados" %}Los que haya ahora: los eliges en el paso siguiente
           {%- elif o == "nuevos" %}Solo los que salgan desde ahora
           {%- elif o == "numero" %}Un número:

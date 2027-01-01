@@ -20,6 +20,7 @@ from zascarr.models import (
     Series,
 )
 from zascarr.services.series import SeriesService
+from zascarr.services.wishlist import WishlistService
 
 URL = os.environ.get("TEST_DATABASE_URL")
 pytestmark = pytest.mark.skipif(not URL, reason="requiere TEST_DATABASE_URL (Postgres real)")
@@ -108,6 +109,37 @@ async def test_filtros_idioma_y_edicion_pg(entorno):
         items, total = await SeriesService(s).list_series(
             language="es", edition_kind=EditionKind.OFICIAL.value)
         assert total == 1 and [i.title for i in items] == ["Español"]
+
+
+@pytest.mark.asyncio
+async def test_idioma_incluye_desconocidos_antes_de_contar_y_paginar(entorno):
+    async with entorno.fabrica() as s:
+        s.add_all([
+            Series(id=uuid4(), title="A", tradition=ComicTradition.AMERICAN, language=" ES "),
+            Series(id=uuid4(), title="B", tradition=ComicTradition.AMERICAN, language=None),
+            Series(id=uuid4(), title="C", tradition=ComicTradition.AMERICAN, language=" "),
+            Series(id=uuid4(), title="D", tradition=ComicTradition.AMERICAN, language="en"),
+        ])
+        await s.commit()
+    async with entorno.fabrica() as s:
+        items, total, pagina = await SeriesService(s).list_series_paginado(
+            language="es", page=2, page_size=2)
+    assert total == 3 and pagina == 2
+    assert [serie.title for serie in items] == ["C"]
+
+
+@pytest.mark.asyncio
+async def test_idioma_deseados_filtra_antes_del_limite(entorno):
+    async with entorno.fabrica() as s:
+        s.add_all([
+            Series(id=uuid4(), title="Serie A", tradition=ComicTradition.AMERICAN, language="en"),
+            Series(id=uuid4(), title="Serie B", tradition=ComicTradition.AMERICAN, language=None),
+            Series(id=uuid4(), title="Serie C", tradition=ComicTradition.AMERICAN, language="es"),
+        ])
+        await s.commit()
+    async with entorno.fabrica() as s:
+        items = await WishlistService(s).search_series("Serie", limit=2, idioma="es")
+    assert [serie.title for serie in items] == ["Serie B", "Serie C"]
 
 
 @pytest.mark.asyncio

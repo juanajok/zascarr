@@ -7,6 +7,7 @@ de lanzamiento.
 """
 from __future__ import annotations
 
+import asyncio
 import re
 import time
 from dataclasses import dataclass, field
@@ -181,27 +182,43 @@ async def cargar_panini(hoy: date | None = None, *, cache=None, robots=None) -> 
         return ResultadoES(fallos=["Panini"])
 
 
+#: Dos pestañas a la vez (o una recarga) esperan a la misma consulta: no se repiten peticiones.
+_TURNO = asyncio.Lock()
+
+
+def _guardado(hoy: date) -> ResultadoES | None:
+    guardado = _CACHE.get(hoy)
+    if guardado is not None and time.monotonic() - guardado[0] < _TTL_S:
+        return guardado[1]
+    return None
+
+
+def novedades_es_en_memoria(hoy: date) -> bool:
+    """¿Están ya las editoriales españolas, sin salir a Internet? (U44)"""
+    return _guardado(hoy) is not None
+
+
 async def cargar_novedades_es(hoy: date | None = None, *, cache=None,
                               robots=None) -> ResultadoES:
     """Norma y Panini."""
     hoy = hoy or date.today()
-    guardado = _CACHE.get(hoy)
-    if guardado is not None and time.monotonic() - guardado[0] < _TTL_S:
-        return guardado[1]
-    try:
-        norma = await cargar_norma(hoy, cache=cache, robots=robots)
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("novedades_es.norma_fallida", error=type(exc).__name__)
-        norma = ResultadoES(fallos=["Norma"])
-    try:
-        panini = await cargar_panini(hoy, cache=cache, robots=robots)
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("novedades_es.panini_fallida", error=type(exc).__name__)
-        panini = ResultadoES(fallos=["Panini"])
-    resultado = ResultadoES(filas=[*norma.filas, *panini.filas],
-                            fallos=sorted({*norma.fallos, *panini.fallos}))
-    _CACHE[hoy] = (time.monotonic(), resultado)
-    return resultado
+    async with _TURNO:
+        if (guardado := _guardado(hoy)) is not None:
+            return guardado
+        try:
+            norma = await cargar_norma(hoy, cache=cache, robots=robots)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("novedades_es.norma_fallida", error=type(exc).__name__)
+            norma = ResultadoES(fallos=["Norma"])
+        try:
+            panini = await cargar_panini(hoy, cache=cache, robots=robots)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("novedades_es.panini_fallida", error=type(exc).__name__)
+            panini = ResultadoES(fallos=["Panini"])
+        resultado = ResultadoES(filas=[*norma.filas, *panini.filas],
+                                fallos=sorted({*norma.fallos, *panini.fallos}))
+        _CACHE[hoy] = (time.monotonic(), resultado)
+        return resultado
 
 
 def limpiar_cache() -> None:

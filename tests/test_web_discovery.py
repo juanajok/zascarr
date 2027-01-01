@@ -124,6 +124,23 @@ def _resultado(**kw):
 @pytest.mark.usefixtures("con_clave_de_firma")
 class TestBuscar:
 
+    def test_idioma_seleccionado_conserva_desconocidos_y_excluye_otro(self):
+        resultados = [
+            _resultado(title="En español", idioma="es", external_id="1"),
+            _resultado(title="Sin dato", idioma=None, external_id="2"),
+            _resultado(title="En inglés", idioma="en", external_id="3"),
+        ]
+        buscar = AsyncMock(return_value=Busqueda(resultados, [], {"comic_vine": "ok"}))
+        with use_fake_session(FakeSession()) as client, \
+             patch("zascarr.web.discovery.DiscoveryService.search_detallada", buscar):
+            respuesta = client.get("/ui/descubrir/buscar", params={"q": "serie", "idioma": "es"})
+        assert respuesta.status_code == 200
+        assert "En español" in respuesta.text and "Sin dato" in respuesta.text
+        assert "En inglés" not in respuesta.text
+        assert "Idioma no indicado" in respuesta.text
+        assert "idioma=es" in respuesta.headers["HX-Replace-Url"]
+        buscar.assert_awaited_once_with("serie", idioma="es")
+
     def test_busca_y_renderiza_resultados(self):
         with use_fake_session(FakeSession()) as client, \
              patch("zascarr.web.discovery.DiscoveryService.search_detallada",
@@ -367,6 +384,28 @@ class TestPortada:
             "source": "comic_vine",
         })
         assert r.status_code == 400
+
+    @pytest.mark.parametrize("source", ["fandom_dc", "fandom_marvel"])
+    def test_host_de_fandom_sirve_su_portada(self, tmp_path, monkeypatch, source):
+        """BL-PORT9: la portada del número de Fandom usa el CDN permitido de las dos wikis."""
+        from zascarr.config import get_settings
+        get_settings.cache_clear()
+        monkeypatch.setenv("COVERS_CACHE_PATH", str(tmp_path))
+
+        async def fake_fetch(url, dest, **kwargs):
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(b"\xff\xd8\xff")
+            return True
+
+        with patch("zascarr.web.discovery.fetch_and_cache_cover", fake_fetch):
+            client = TestClient(app)
+            r = client.get("/ui/descubrir/portada", params={
+                "url": "https://static.wikia.nocookie.net/marvel_dc/images/x.jpg",
+                "source": source,
+            })
+
+        get_settings.cache_clear()
+        assert r.status_code == 200
 
     def test_host_permitido_sirve_la_imagen_cacheada(self, tmp_path, monkeypatch):
         from zascarr.config import get_settings

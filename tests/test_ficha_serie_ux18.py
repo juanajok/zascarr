@@ -92,6 +92,11 @@ def test_ux18_te_faltan_sigue_a_la_vista():  # R3
     assert visibles.count("chip-falta") == 30
 
 
+def test_ux18_completitud_singular():
+    html = _pagina(3, 2)
+    assert "Te falta 1" in html and "Te faltan 1" not in html
+
+
 def test_ux18_chips_de_numero_44px_solo_en_estrecho_o_tactil():  # R4
     assert not re.search(r"(?m)^\.chip-enlace\s*\{[^}]*min-height", CSS)
     bloque = re.search(

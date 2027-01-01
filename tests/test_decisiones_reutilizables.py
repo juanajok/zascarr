@@ -114,6 +114,8 @@ async def test_inventario_muestra_tipos_estados_efectos_y_acciones(monkeypatch):
     assert aprendido.precedencia.startswith("Capa 3")
     importado = next(f for f in filas if f.tipo == "alias_importado")
     assert importado.precedencia.startswith("Capa 2")
+    assert "patrulla x" in importado.alcance
+    assert "No se usa" in importado.efectos
 
 
 @pytest.mark.asyncio
@@ -162,3 +164,14 @@ async def test_los_titulos_se_piden_en_una_sola_consulta(monkeypatch):
                      importados=[_importado(), _importado(estado=EstadoAlias.ACTIVO)])
     await inv.listar_decisiones(sesion)
     assert sesion.llamadas == 1
+
+
+@pytest.mark.asyncio
+async def test_alias_importado_activo_dice_que_se_usa(monkeypatch):
+    sid = uuid4()
+    sesion = _montar(monkeypatch, importados=[
+        _importado(estado=EstadoAlias.ACTIVO, series_id=sid)])
+    importado = next(f for f in await inv.listar_decisiones(sesion)
+                     if f.tipo == "alias_importado")
+
+    assert "Se usa" in importado.efectos

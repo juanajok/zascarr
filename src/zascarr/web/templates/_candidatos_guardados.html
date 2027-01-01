@@ -1,0 +1,22 @@
+{%- if filas %}
+<p class="candidatos-resumen"><strong>{% if filas | length == 1 %}Encontrado{% else %}Encontrados{% endif %}</strong>
+  <span class="muted">— pulsa «Enviar este» para descargarlo; no hace falta buscar otra vez.</span></p>
+<ul class="candidatos-lista candidatos-guardados" aria-label="Candidatos encontrados">
+  {% for fila in filas %}
+  <li class="candidato-fila" id="candidato-{{ item_id }}-{{ fila.indice }}">
+    <span class="candidato-titulo">{{ fila.c.title }}</span>
+    <span class="candidato-detalle">
+      {{ fila.c.indexer }} · {{ fila.formato }} · {% if fila.idioma %}{{ fila.idioma }} · {% endif %}{% if fila.c.size_bytes %}{{ fila.c.size_bytes | filesizeformat }}{% else %}tamaño desconocido{% endif %}
+      {% if fila.c.seeders %}· {{ fila.c.seeders }} seeders{% endif %}
+    </span>
+    <form hx-post="/ui/wishlist/{{ item_id }}/enviar-candidato"
+          hx-target="closest li" hx-swap="outerHTML">
+      <input type="hidden" name="token" value="{{ fila.token }}">
+      <input type="hidden" name="indice" value="{{ fila.indice }}">
+      <button type="submit" class="btn ghost sm" hx-disable="this"
+              aria-label="Enviar {{ fila.c.title }} a descargas">Enviar este</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% endif -%}

@@ -215,6 +215,10 @@ class MatchStatus(StrEnum):
     UNSORTED = "unsorted"
 
 
+class AliasAmbiguoError(Exception):
+    """El mismo patrón activo apunta a más de una serie: no se elige sola."""
+
+
 @dataclass
 class SeriesHit:
     series_id: UUID
@@ -417,21 +421,35 @@ class SeriesMatcher:
         return hits
 
     async def find_alias(self, raw_title: str) -> SeriesHit | None:
-        """B13: alias local aprendido de una asignación manual anterior
-        en Pendientes (ver ReviewService.assign_to_series). Se consulta
-        ANTES del fuzzy de la capa 2 — si el coleccionista ya corrigió
-        este patrón una vez, no vuelve a preguntarse."""
+        """B13/BL-ALIAS1: alias activo, aprendido o importado, antes del fuzzy.
+
+        Si el mismo patrón activo apunta a dos series distintas, no se elige sola:
+        levanta `AliasAmbiguoError`; `decide` lo convierte en revisión. Los alias
+        importados se usan solo activos, vigentes y globales.
+        """
         pattern = normalize_title(raw_title)
         if not pattern:
             return None
-        row = (await self.db.execute(sa.text("""
+        filas = (await self.db.execute(sa.text("""
             SELECT s.id, s.title, s.start_year, s.volume
             FROM local_aliases la
             JOIN series s ON s.id = la.series_id
             WHERE la.pattern_norm = :pattern AND la.estado = 'activo'
-        """), {"pattern": pattern})).first()
-        if not row:
+            UNION ALL
+            SELECT s.id, s.title, s.start_year, s.volume
+            FROM alias_importado ai
+            JOIN series s ON s.id = ai.series_id
+            WHERE ai.patron_norm = :pattern AND ai.estado = 'activo'
+              AND ai.vigente_hasta IS NULL AND ai.scope_path IS NULL
+        """), {"pattern": pattern})).fetchall()
+        series: dict[str, object] = {}
+        for fila in filas:
+            series.setdefault(str(fila.id), fila)
+        if len(series) > 1:
+            raise AliasAmbiguoError(pattern)
+        if not series:
             return None
+        row = next(iter(series.values()))
         return SeriesHit(UUID(str(row.id)), row.title, row.start_year, 1.0, row.volume)
 
     async def find_issue(self, series_id: UUID, number: str,
@@ -546,7 +564,11 @@ class SeriesMatcher:
             # adivina el número, pero SÍ se guarda la serie reconocida para que
             # «Por revisar» la ofrezca y el coleccionista solo tenga que poner el
             # número (UX 2026-11-16: Sector Lejano sin sugerencia).
-            alias_hit = await self.find_alias(title)
+            try:
+                alias_hit = await self.find_alias(title)
+                conflicto_alias = False
+            except AliasAmbiguoError:
+                alias_hit, conflicto_alias = None, True
             hits = await self.find_series(title, year, volume, ajeno)
             candidatos: list[SeriesHit] = []
             vistos: set[UUID] = set()
@@ -554,10 +576,13 @@ class SeriesMatcher:
                 if hit.series_id not in vistos:
                     vistos.add(hit.series_id)
                     candidatos.append(hit)
+            notas_sin_numero = ["sin número en el nombre: la serie se reconoce, elige el número"]
+            if conflicto_alias:
+                notas_sin_numero.append("el patrón activo apunta a más de una serie")
             return MatchResult(
                 MatchStatus.UNSORTED,
                 candidates=candidatos,
-                notes=["sin número en el nombre: la serie se reconoce, elige el número"],
+                notes=notas_sin_numero,
             )
 
         if especial:
@@ -565,7 +590,15 @@ class SeriesMatcher:
 
         # B13: alias local (corrección manual previa en Pendientes) manda
         # sobre el fuzzy — se salta capa 2 por completo si hay uno.
-        alias_hit = await self.find_alias(title)
+        try:
+            alias_hit = await self.find_alias(title)
+        except AliasAmbiguoError:
+            return MatchResult(
+                MatchStatus.UNSORTED,
+                notes=["el patrón activo de un alias apunta a más de una serie: no se enlaza solo"],
+                motivo_revision="Un alias activo apunta a dos series distintas. "
+                                "Desactiva el que no quieras en «Decisiones reutilizables».",
+            )
         if alias_hit and annual and not es_titulo_de_anual(alias_hit.title):
             # Un alias aprendido antes de esta regla pudo apuntar a la serie
             # madre. Para un anual no vale: se ignora y se sigue por la vía

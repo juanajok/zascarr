@@ -382,12 +382,14 @@ def make_session_mock(series_hits: list[SeriesHit],
                 issue_rows.extend(MagicMock(id=str(uuid4()), format=f) for f in issue_formats)
             result_mock.fetchall = MagicMock(return_value=list(issue_rows))
             return result_mock
-        elif "local_aliases" in str(query):  # find_alias (B13)
-            row = None
+        elif "local_aliases" in str(query):  # find_alias (B13/BL-ALIAS1)
+            filas = []
             if alias_hit is not None:
-                row = MagicMock(id=str(alias_hit.series_id), title=alias_hit.title,
-                                 start_year=alias_hit.start_year)
-            result_mock.first = MagicMock(return_value=row)
+                filas.append(MagicMock(id=str(alias_hit.series_id), title=alias_hit.title,
+                                       start_year=alias_hit.start_year,
+                                       volume=alias_hit.volume))
+            result_mock.first = MagicMock(return_value=filas[0] if filas else None)
+            result_mock.fetchall = MagicMock(return_value=filas)
             return result_mock
         else:  # find_series query
             rows = [

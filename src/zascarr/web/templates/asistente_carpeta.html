@@ -23,7 +23,7 @@
   {% if archivo %}
   <p class="carpeta-resumen">{{ g.archivo_nombre }} · 1 archivo{% if g.carpeta_contextual %} · {{ g.carpeta_contextual }}{% endif %}</p>
   {% else %}
-  <p class="carpeta-resumen">{{ g.n_archivos }} pendientes en esta carpeta{% if g.carpeta_contextual %} · {{ g.carpeta_contextual }}{% endif %}</p>
+  <p class="carpeta-resumen">{{ g.n_archivos }} pendiente{{ "s" if g.n_archivos != 1 }} en esta carpeta{% if g.carpeta_contextual %} · {{ g.carpeta_contextual }}{% endif %}</p>
   {% endif %}
   {% if buscar_al_abrir %}
   <p class="caption" role="status">Buscando «{{ apertura.consulta_propuesta }}» en las fuentes. Puedes cambiar el título y buscar otra vez.</p>

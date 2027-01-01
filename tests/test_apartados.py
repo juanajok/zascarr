@@ -16,12 +16,14 @@ import pytest
 from fastapi.testclient import TestClient
 
 from zascarr.config import get_settings
+from zascarr.core.identidad_descarga import ObjetivoDeDeseo
 from zascarr.database import get_db
 from zascarr.main import app
 from zascarr.models import ComicTradition, LegalAcknowledgment, Series, Wishlist, WishlistStatus
 from zascarr.services import orchestrator as o
 from zascarr.services.causa_deseo import causa_de_motivo
 from zascarr.services.orchestrator import (
+    MOTIVO_ELIGE_TU,
     Orchestrator,
     crear_token_candidato,
     verificar_token_candidato,
@@ -59,7 +61,7 @@ SIN_FUENTES = _r("Batman 012", n=3, seeders=0)
 ENORME = _r("Batman 012", n=4, size=600 * MB)
 TOMO = _r("Batman Omnibus 1", n=5)
 OTRO_NUMERO = _r("Batman 011", n=6)
-SIN_NUMERO = _r("Batman El regreso.cbr", n=7)
+SIN_NUMERO = _r("Batman.cbz", n=7)
 OTRA_SERIE = _r("Superman Batman 12", n=8)
 SIN_NOMBRE = _r("Manual de ginecologia 12", n=9)
 MEZCLA = [BUENO_CBZ, BUENO_CBR, SIN_FUENTES, ENORME, TOMO, OTRO_NUMERO, SIN_NUMERO, OTRA_SERIE,
@@ -99,10 +101,12 @@ def _orquestador(resultados) -> Orchestrator:
     return orq
 
 
-async def _grupos(resultados):
+async def _grupos(resultados, objetivo: ObjetivoDeDeseo | None = None):
     from zascarr.services.apartados import agrupar
 
     orq, deseo = _orquestador(resultados), _deseo()
+    if objetivo is not None:
+        orq._objetivo_de = AsyncMock(return_value=objetivo)
     await orq.preview_candidates(deseo)
     return agrupar(orq.apartados[deseo.id])
 
@@ -145,6 +149,19 @@ async def test_cada_apartado_cae_en_su_grupo():
 
 
 @pytest.mark.asyncio
+async def test_volumen_y_subtitulo_van_a_otra_edicion():
+    volumen = _r("Batman Vol 2 012.cbz", n=10)
+    subtitulo = _r("Batman - Hush 01.cbz", n=11)
+
+    grupos = await _grupos(
+        [volumen, subtitulo], ObjetivoDeDeseo(titulo="Batman", numero=12, volumen=1))
+
+    assert [(g.titulo, g.visibles) for g in grupos] == [
+        ("Otra edición o versión", [volumen, subtitulo]),
+    ]
+
+
+@pytest.mark.asyncio
 async def test_tope_por_grupo_y_cbz_primero():
     otros = [_r(f"Batman {n:03d}", n=n) for n in (1, 2, 3, 4, 5, 6)]
     con_extension = [_r("Batman 007.cbr", n=7), _r("Batman 008.cbz", n=8)]
@@ -181,6 +198,13 @@ async def test_el_motivo_no_dice_que_no_hay_nada_si_lo_hay(resultados, motivo):
     await _orquestador(resultados).preview_candidates(deseo)
 
     assert deseo.last_error == motivo
+
+
+def test_todos_los_motivos_de_identidad_tienen_grupo():
+    from zascarr.core.identidad_descarga import MotivoIdentidad
+    from zascarr.services.apartados import MotivoApartado, motivo_de_identidad
+
+    assert {motivo_de_identidad(m) for m in MotivoIdentidad} <= set(MotivoApartado)
 
 
 def test_el_motivo_nuevo_pide_elegir_y_dice_donde():
@@ -373,3 +397,59 @@ def test_un_enlace_ajeno_con_la_marca_no_recibe_la_clave():
                                   SECRETO)
 
     assert CLAVE not in verificar_token_candidato(token, "item", SECRETO).download_url
+
+
+# ── BL-IDIOMA1: el idioma del deseo filtra los releases ───────────────────────
+
+def _motivo(titulo, idioma):
+    from zascarr.services.orchestrator import Orchestrator
+
+    objetivo = ObjetivoDeDeseo(titulo="Batman", numero=12, language=idioma)
+    return Orchestrator._motivo_de_apartado(_r(titulo), "Batman", objetivo)
+
+
+def test_el_release_en_el_idioma_pedido_es_seguro():
+    assert _motivo("Batman 012 [ESP].cbz", "es") is None
+
+
+def test_el_release_de_otro_idioma_se_aparta_y_no_se_envia_solo():
+    from zascarr.services.apartados import MotivoApartado
+
+    assert _motivo("Batman 012 [ENG].cbz", "es") is MotivoApartado.OTRO_IDIOMA
+    assert _motivo("Batman 012.cbz", "es") is MotivoApartado.IDIOMA_SIN_DECLARAR
+
+
+def test_sin_idioma_en_el_deseo_no_se_filtra_por_idioma():
+    from zascarr.services.apartados import MotivoApartado
+
+    assert _motivo("Batman 012 [ENG].cbz", None) is None
+    assert _motivo("Batman 012.cbz", None) is None
+    assert MotivoApartado.IDIOMA_SIN_DECLARAR.titulo == "Idioma sin declarar"
+
+
+@pytest.mark.asyncio
+async def test_el_ciclo_no_envia_un_release_de_otro_idioma():
+    objetivo = ObjetivoDeDeseo(titulo="Batman", numero=12, language="es")
+    orq = _orquestador([_r("Batman 012 [ESP].cbz", n=1), _r("Batman 012 [ENG].cbz", n=2)])
+    orq._objetivo_de = AsyncMock(return_value=objetivo)
+    deseo = _deseo()
+    deseo.language = "es"
+
+    assert await orq._process_item(deseo) is True
+
+    orq._transmission.add_torrent.assert_awaited_once()
+    assert orq._transmission.add_torrent.await_args.args[0] == "magnet:?xt=urn:btih:1"
+    orq._amule.add_ed2k_link.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_un_release_de_otro_idioma_deja_el_deseo_a_eleccion():
+    orq = _orquestador([_r("Batman 012 [ENG].cbz")])
+    orq._objetivo_de = AsyncMock(return_value=ObjetivoDeDeseo(
+        titulo="Batman", numero=12, language="es"))
+    deseo = _deseo()
+    deseo.language = "es"
+
+    assert await orq._process_item(deseo) is False
+    assert deseo.last_error == MOTIVO_ELIGE_TU
+    orq._transmission.add_torrent.assert_not_awaited()

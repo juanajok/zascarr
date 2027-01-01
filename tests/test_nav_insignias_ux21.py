@@ -68,6 +68,14 @@ def test_ux21_el_texto_para_lector_dice_que_cuenta(con_fabrica, monkeypatch):  #
     assert re.search(r'id="cnt-deseados"[^>]*>3<span class="sr"> deseados sin resultados</span>', r.text)
 
 
+def test_ux21_el_texto_para_lector_dice_que_cuenta_si_hay_uno(con_fabrica, monkeypatch):
+    _sin_seguridad(monkeypatch)
+    with con_fabrica(FabricaFalsa([7, 1])) as client:
+        r = client.get(FRAGMENTO)
+    assert re.search(
+        r'id="cnt-deseados"[^>]*>1<span class="sr"> deseo sin resultados</span>', r.text)
+
+
 def test_ux21_el_fragmento_pide_los_sin_resultados(monkeypatch):  # R2
     import inspect
 

@@ -1,6 +1,7 @@
 """#993: toggle de seguimiento en la ficha, independiente de la política y con puerta legal."""
 from __future__ import annotations
 
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from tests.test_web_series import FakeExecResult, FakeSession, make_series, use_fake_session
@@ -82,3 +83,13 @@ def test_activar_sin_legal_conserva_el_volver_anidado(monkeypatch):
     assert r.status_code == 200
     assert (f"/ui/series/{serie.id}%3Fvolver%3D"
             f"/ui/biblioteca%2523serie-{serie.id}") in r.text
+
+
+def test_el_blog_cuenta_como_fuente_de_seguimiento(monkeypatch):
+    from zascarr.web.series import _fuentes_de_seguimiento_activas
+
+    monkeypatch.setattr("zascarr.web.series.get_settings", lambda: SimpleNamespace(
+        forum_enabled=False, prowlarr_enabled=False,
+        blog_feed_enabled=True, blog_feed_url="https://blog.example/feed"))
+
+    assert _fuentes_de_seguimiento_activas() is True

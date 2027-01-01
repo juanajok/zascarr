@@ -72,6 +72,8 @@ class CVVolume:
     last_issue: dict | None = None
     #: Sinopsis tal como la da la API (con HTML); si no hay, el resumen corto (`deck`).
     description: str | None = None
+    #: BL-ALIAS1: nombres alternativos tal como los declara CV (ya separados, sin normalizar).
+    aliases: list[str] = field(default_factory=list)
     raw: dict | None = None
     peticiones: int = 1
 
@@ -199,7 +201,7 @@ class ComicVineClient:
                 f"/volume/4050-{int(volume_id)}/",
                 {"field_list": ("id,name,publisher,start_year,count_of_issues,"
                                 "first_issue,last_issue,description,deck,image,"
-                                "site_detail_url")},
+                                "site_detail_url,aliases")},
             )
         except RespuestaNoTransitoria as exc:
             if exc.codigo == 404:
@@ -365,9 +367,17 @@ def _parse_cv_volume(item: dict) -> CVVolume:
         first_issue=first if isinstance(first, dict) else None,
         last_issue=last if isinstance(last, dict) else None,
         description=item.get("description") or item.get("deck") or None,
+        aliases=_parse_cv_aliases(item.get("aliases")),
         raw=item,
         peticiones=1,
     )
+
+
+def _parse_cv_aliases(valor: Any) -> list[str]:
+    """Comic Vine devuelve `aliases` como una cadena con saltos de línea (o None)."""
+    if not isinstance(valor, str):
+        return []
+    return [alias.strip() for alias in valor.splitlines() if alias.strip()]
 
 
 def _nombres(valor: Any) -> list[str]:
