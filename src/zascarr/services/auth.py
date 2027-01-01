@@ -656,6 +656,18 @@ class AuthMiddleware(BaseHTTPMiddleware):
     autenticación por cookie/Basic, que es no-op con `auth_mode="none"`."""
 
     async def dispatch(self, request: Request, call_next):
+        # BL-IA11 §3: la ruta exacta `/mcp` tiene su propio acceso y no pasa por cookie, Basic ni
+        # CSRF. Import tardío: `mcp.acceso` usa las comprobaciones de Host y Origin de aquí.
+        if request.url.path == "/mcp":
+            from zascarr.mcp import acceso
+            if getattr(request.app.state, "db_degraded", False):
+                return acceso.rechazo(503, "Base de datos no disponible.")
+            conexion = await acceso.comprobar(request)
+            if isinstance(conexion, Response):
+                return conexion
+            request.state.mcp = conexion
+            return await call_next(request)
+
         # E6: arranque degradado — con configuración/credenciales desconocidas
         # se falla cerrado y solo se sirve diagnóstico.
         if getattr(request.app.state, "db_degraded", False):

@@ -1,8 +1,10 @@
 """Asociar otra fuente — entrega A: formulario y comparación de solo lectura (#129)."""
 from __future__ import annotations
 
+import asyncio
 from uuid import UUID
 
+import structlog
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from sqlalchemy import select
@@ -21,6 +23,7 @@ from zascarr.services.asociar_fuente import (
     comparar,
     normalizar_consulta,
 )
+from zascarr.services.consolidacion import adaptadores, recolector
 from zascarr.services.retirar_asociacion import (
     ResultadoRetirarAsociacion,
     RetirarAsociacionDeFuente,
@@ -35,6 +38,10 @@ from zascarr.web.routes import crear_templates
 
 templates = crear_templates()
 router = APIRouter(prefix="/ui/series/{series_id}", tags=["ui"])
+logger = structlog.get_logger(__name__)
+
+#: Lo que puede alargar la confirmación la consulta de la ficha.
+PLAZO_EVIDENCIA_S = 15.0
 
 _FUENTES = (
     (MetadataSource.COMIC_VINE, "Comic Vine", "1 petición"),
@@ -160,6 +167,26 @@ async def previsualizar(series_id: UUID, request: Request,
         status_code=400 if error else 200))
 
 
+async def _guardar_evidencia(db: AsyncSession, series_id: UUID) -> None:
+    """La ficha de la fuente recién asociada, en el mismo flujo. La asociación ya está guardada:
+    si la fuente falla o tarda, no se cae nada y «Completar datos» la pedirá después."""
+    try:
+        async with asyncio.timeout(PLAZO_EVIDENCIA_S):
+            abierto = await adaptadores.abrir_adaptadores()
+            try:
+                serie = (await db.execute(
+                    select(Series).where(Series.id == series_id))).scalar_one_or_none()
+                if abierto["adaptadores"] and serie is not None:
+                    await recolector.Recolector(db, abierto["adaptadores"]).recolectar_serie(serie)
+                    await db.commit()
+            finally:
+                await abierto["pila"].aclose()
+    except Exception as exc:  # noqa: BLE001 — la asociación no se cae por la evidencia
+        await db.rollback()
+        logger.warning("asociar.evidencia_fallida", series_id=str(series_id),
+                       error=type(exc).__name__)
+
+
 @router.post("/asociar/confirmar", response_class=HTMLResponse)
 async def confirmar(series_id: UUID, request: Request,
                     token: str = Form(..., max_length=MAX_TOKEN_ASOCIACION),
@@ -179,9 +206,14 @@ async def confirmar(series_id: UUID, request: Request,
             request, "asociar_fuente_resultado.html",
             {**_contexto(serie), "resultado": None, "incierto": False, "token": token,
              "error": str(exc)}, status_code=400))
+    # Antes de la evidencia: si esta falla, se deshace la transacción y la serie deja de estar
+    # cargada.
+    contexto = _contexto(serie)
+    if resultado.resultado != "omitida":
+        await _guardar_evidencia(db, series_id)
     return _sin_cache(templates.TemplateResponse(
         request, "asociar_fuente_resultado.html",
-        {**_contexto(serie), "resultado": resultado, "incierto": False, "token": token,
+        {**contexto, "resultado": resultado, "incierto": False, "token": token,
          "error": None}))
 
 

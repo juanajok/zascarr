@@ -59,6 +59,11 @@ class _Libro:
         if real_eur > reserva.eur:
             self.detenida = True
 
+    async def liberar(self, reserva):
+        self.eventos.append(("liberar", reserva.eur))
+        self.reservado = max(self.reservado - reserva.eur, Decimal("0"))
+        self.peticiones = max(self.peticiones - reserva.peticiones, 0)
+
     async def estado(self, mes):
         return ia_coste.EstadoMes(self.reservado, self.peticiones, self.detenida, existe=True)
 
@@ -201,6 +206,33 @@ async def test_llamada_fallida_o_plazo_se_queda_la_reserva_y_el_error_sigue(erro
     assert e.value is error
     assert [ev[0] for ev in libro.eventos] == ["reservar"]
     assert libro.reservado == Decimal("0.0091")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("codigo", ["no_configurada", "ajustes_cambiados"])
+async def test_error_local_sin_envio_devuelve_la_reserva(codigo):
+    libro, error = _Libro(), ErrorProveedor(codigo)
+    with pytest.raises(ErrorProveedor) as e:
+        await ia_coste.llamar_con_reserva(CUERPO, settings=_s(), libro=libro, reloj=_reloj,
+                                          llamar=_llamar(error=error))
+    assert e.value is error
+    assert [ev[0] for ev in libro.eventos] == ["reservar", "liberar"]
+    assert libro.reservado == Decimal("0") and libro.peticiones == 0
+
+
+@pytest.mark.asyncio
+async def test_pasa_funcion_y_permitido_a_la_llamada():
+    visto = {}
+
+    async def llamar(cuerpo, *, settings, **kw):
+        visto.update(kw)
+        return RespuestaModelo("{}", None, None)
+
+    await ia_coste.llamar_con_reserva(CUERPO, settings=_s(), libro=_Libro(), reloj=_reloj,
+                                      llamar=llamar, funcion="redescubrir",
+                                      permitido=lambda: True)
+    assert set(visto) == {"funcion", "permitido"}
+    assert visto["funcion"] == "redescubrir" and visto["permitido"]() is True
 
 
 @pytest.mark.asyncio

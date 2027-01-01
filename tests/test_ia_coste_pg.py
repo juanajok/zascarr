@@ -92,6 +92,14 @@ async def test_ajuste_a_la_baja_devuelve_la_diferencia(fabrica):
 
 
 @pytest.mark.asyncio
+async def test_liberar_devuelve_la_reserva(fabrica):
+    libro = ia_coste.LibroGastoPostgres(fabrica)
+    reserva = await libro.reservar(_estimacion("0.5"), mes=MES, tope_eur=Decimal("5"), tope_peticiones=None)
+    await libro.liberar(reserva)
+    assert await libro.estado(MES) == ia_coste.EstadoMes(Decimal("0"), 0, False, True)
+
+
+@pytest.mark.asyncio
 async def test_usage_mayor_que_la_reserva_se_apunta_y_detiene_la_funcion(fabrica):
     """I33 en el libro (E1): se apunta el real aunque pase del tope y la parada no la levanta
     subir el presupuesto; el mes siguiente empieza de cero."""

@@ -40,11 +40,27 @@ _URL = re.compile(r"(?i)\b[a-z][a-z0-9+.-]*://\S*|\bwww\.\S+")
 #: También seguida de «.» o de una extensión («192.168.1.10.cbz»); no dentro de un número (H1).
 _IPV4 = re.compile(r"(?<!\d)(?<!\d\.)(?:\d{1,3}\.){3}\d{1,3}(?!\d)(?!\.\d)")
 _IPV6 = re.compile(r"(?i)(?<![\w:])(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}(?:%\w+)?(?![\w:])")
+#: Lo que puede ir tras un nombre de equipo: fin, espacio, puntuación o una extensión de tebeo. Así
+#: «The.Long.Way.Home.01.cbz» no cambia (BL-IA11 §5).
+_TRAS_EQUIPO = r"(?=$|[^\w.-]|\.(?:$|\W|(?:cb[zr7t]|pdf|epub|zip|rar|7z)\b))"
+_EQUIPO = re.compile(
+    r"(?i)(?<![\w.-])(?:[\w-]+\.(?:local|home|internal)|(?:[\w-]+\.)+(?:lan|home\.arpa))"
+    + _TRAS_EQUIPO)
+#: IP privadas con «_» o «-». Las de `10` solo con «_»: «Números 10-11-12-13» es un intervalo.
+_IP_CON_GUIONES = re.compile(
+    r"(?<!\d)(?<!\d[_-])(?:(?:192[_-]168|172[_-](?:1[6-9]|2\d|3[01]))(?:[_-]\d{1,3}){2}"
+    r"|10(?:_\d{1,3}){3})(?![_-]?\d)")
 _ESPACIOS = re.compile(r"\s+")
 _SALTOS = re.compile(r"[\t\n\r\v\f\x85\u2028\u2029]")
 #: Direcciones de correo (observación (b)): salen siempre del texto enviado.
 _CORREO = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _UNIDAD = re.compile(r"^[A-Za-z]:[\\/]")
+#: En mitad del texto: una unidad, `~/` o una ruta de un solo tramo («copia en /srv»). Exige algo
+#: pegado tras la barra, así que «Batman / Superman» no cuenta.
+_RUTA_EN_EL_TEXTO = re.compile(
+    r"""(?:^|[\s=:,;|<(\[{"'«“‘])(?:[A-Za-z]:[\\/]|~[\\/]|/(?=[^\s/])|\\+(?=[^\s\\]))""")
+#: `../x` y `..\\x`, también en mitad del texto; «Fin.../Principio» no.
+_RUTA_RELATIVA_ARRIBA = re.compile(r"(?<!\.)\.\.[\\/]")
 
 
 def _valores_de_ruta(valor: Any) -> Iterable[str]:
@@ -111,12 +127,13 @@ def contiene_valor_de_la_instalacion(texto: str, valores: frozenset[str]) -> boo
 
 def parece_ruta(texto: str) -> bool:
     """Una ruta o un fragmento de ruta (§4.4). «Batman/Superman» no lo es."""
-    t = texto.strip()
+    t = unicodedata.normalize("NFKC", texto).strip()      # «／home» en ancho completo también
     if not t:
         return False
     if t[0] in "/~\\" or _UNIDAD.match(t):
         return True
-    if t.count("/") + t.count("\\") >= 2:
+    if t.count("/") + t.count("\\") >= 2 or _RUTA_EN_EL_TEXTO.search(t) or (
+            _RUTA_RELATIVA_ARRIBA.search(t)):
         return True
     for patron in (saneado_logs._ABS_COMIC, saneado_logs._RUTA_RELATIVA, saneado_logs._FILE_URL):
         if patron.search(t):
@@ -134,6 +151,7 @@ def _limpiar(texto: str, valores: frozenset[str]) -> str:
     texto = _CORREO.sub(" ", texto)
     texto = _IPV4.sub(" ", texto)
     texto = _IPV6.sub(lambda m: m.group(0) if _no_es_ipv6(m.group(0)) else " ", texto)
+    texto = _IP_CON_GUIONES.sub(" ", _EQUIPO.sub(" ", texto))
     for valor in sorted(valores, key=len, reverse=True):
         texto = _patron_valor(valor).sub(" ", texto)
     return _ESPACIOS.sub(" ", texto).strip()
@@ -171,7 +189,9 @@ def sanear_campo(texto: Any, tope: int, valores: frozenset[str]) -> str | None:
         if not limpio or parece_ruta(limpio):
             return None
         # Lo que la limpieza no vio (p. ej. en ancho completo) omite el campo entero.
-        if contiene_valor_de_la_instalacion(limpio, valores) or _tiene_ip(_plegar(limpio)):
+        plegado = _plegar(limpio)
+        if (contiene_valor_de_la_instalacion(limpio, valores) or _tiene_ip(plegado)
+                or _EQUIPO.search(plegado) or _IP_CON_GUIONES.search(plegado)):
             return None
         limpio = limpio[:tope].strip()
         return limpio or None

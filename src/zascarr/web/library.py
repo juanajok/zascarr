@@ -30,8 +30,10 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import zascarr.web.escaparate as escaparate
+from zascarr.config import get_settings
 from zascarr.database import get_db
 from zascarr.models import ComicTradition, IssueFormat, SeriesKind
+from zascarr.services import ia_ajustes
 from zascarr.services.coleccion import TIPOS as COLECCION_TIPOS
 from zascarr.services.comicinfo import (
     TEXTOS_COMICINFO,
@@ -951,6 +953,8 @@ async def index(
     ctx.update({
         "publishers": publishers,
         "tradiciones": [(t.value, _TRADICION_LABEL[t]) for t in ComicTradition],
+        # BL-REDESC1: sin IA configurada no se enseña nada de ella (ADR 0031).
+        "ia_redescubrir": ia_ajustes.ia_configurada(get_settings()),
         "foco_tarjeta": foco_uuid if en_pagina else "",
         "foco_ausente": (bool(foco) and not en_pagina
                          and filtros.modo != "escaparate"),

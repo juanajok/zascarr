@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from zascarr.config import get_settings
 from zascarr.database import get_db
 from zascarr.models import ComicTradition
-from zascarr.services import ia_coste
+from zascarr.services import ia_coste, mcp_ajustes, mcp_credenciales
 from zascarr.services import raices as servicio_raices
 from zascarr.services.amule import AMuleClient
 from zascarr.services.auth import (
@@ -316,11 +316,40 @@ async def _contexto_gasto_ia(db: AsyncSession) -> dict:
             "ia_gasto_aviso_tipo": resumen.aviso_tipo}
 
 
+def _direccion_mcp(request: Request, settings) -> tuple[str, bool]:
+    """(dirección para copiar, ¿solo vale en este equipo?), según cómo se ha abierto Ajustes."""
+    origen = f"{request.url.scheme}://{request.url.netloc}"
+    try:
+        base = urlsplit(getattr(settings, "base_url", "") or "")
+        if base.hostname and base.hostname == request.url.hostname:
+            origen = f"{base.scheme}://{base.netloc}"      # tras un proxy, aquí solo se ve http
+    except ValueError:
+        pass
+    host = request.url.hostname or ""
+    return f"{origen}/mcp", host in ("localhost", "::1") or host.startswith("127.")
+
+
+async def _contexto_mcp(request: Request, db: AsyncSession) -> dict:
+    """BL-IA11 §6: «Consultar desde otra aplicación». Nunca lleva una clave ya creada."""
+    s = get_settings()
+    try:
+        claves = await mcp_credenciales.listar(db)
+    except Exception:  # noqa: BLE001 — la tarjeta no puede tumbar Ajustes si la BD no responde
+        logger.warning("ajustes.claves_mcp_no_disponibles", exc_info=False)
+        claves = None
+    direccion, solo_este_equipo = _direccion_mcp(request, s)
+    return {"mcp_enabled": bool(getattr(s, "mcp_enabled", False)),
+            "mcp_proxy": bool(getattr(s, "mcp_proxy_en_mi_red", False)), "mcp_claves": claves,
+            "mcp_direccion": direccion, "mcp_solo_este_equipo": solo_este_equipo,
+            "hay_contrasena": hay_contrasena(s)}
+
+
 @router.get("", response_class=HTMLResponse)
 async def index(request: Request, db: AsyncSession = Depends(get_db)) -> HTMLResponse:
     contexto = _contexto()
     contexto.update(await _contexto_raices(db))
     contexto.update(await _contexto_gasto_ia(db))
+    contexto.update(await _contexto_mcp(request, db))
     return _sin_cache(templates.TemplateResponse(request, "ajustes.html", contexto))
 
 
@@ -1121,6 +1150,48 @@ async def guardar_ia(
         "ia_clave_configurada": bool(getattr(s, "ia_api_key", "")),
         "hay_contrasena": hay_contrasena(s),
     }))
+
+
+# ── Consultar desde otra aplicación (BL-IA11 §6) ────────────────────
+# Campos `str` sin restricciones, como arriba: un 422 devolvería lo escrito (la contraseña).
+
+async def _tarjeta_mcp(request: Request, db: AsyncSession, **extra) -> HTMLResponse:
+    return _sin_cache(templates.TemplateResponse(
+        request, "_ajustes_mcp.html", await _contexto_mcp(request, db) | extra))
+
+
+@router.post("/mcp/guardar", response_class=HTMLResponse)
+async def guardar_mcp(
+    request: Request, enabled: str = Form(default=""), proxy: str = Form(default=""),
+    contrasena_actual: str = Form(default=""), db: AsyncSession = Depends(get_db),
+) -> HTMLResponse:
+    error = await mcp_ajustes.guardar(db, enabled=enabled == "true", proxy=proxy == "true",
+                                      contrasena=contrasena_actual)
+    logger.info("ajustes.mcp_rechazado" if error else "ajustes.mcp_guardado",
+                activo=get_settings().mcp_enabled)
+    return await _tarjeta_mcp(request, db, mcp_error=error, mcp_guardado=not error)
+
+
+@router.post("/mcp/claves", response_class=HTMLResponse)
+async def crear_clave_mcp(
+    request: Request, label: str = Form(default=""), incluir_pendientes: str = Form(default=""),
+    contrasena_actual: str = Form(default=""), db: AsyncSession = Depends(get_db),
+) -> HTMLResponse:
+    clave, error = await mcp_ajustes.crear_clave(
+        db, label=label, incluir_pendientes=incluir_pendientes == "true",
+        contrasena=contrasena_actual)
+    # El nombre no se registra; la clave, menos.
+    logger.info("ajustes.mcp_clave_rechazada" if error else "ajustes.mcp_clave_creada")
+    return await _tarjeta_mcp(request, db, mcp_error_clave=error, mcp_clave_nueva=clave,
+                              mcp_label=label if error else "")
+
+
+@router.post("/mcp/claves/{ident}/revocar", response_class=HTMLResponse)
+async def revocar_clave_mcp(request: Request, ident: UUID,
+                            db: AsyncSession = Depends(get_db)) -> HTMLResponse:
+    await mcp_credenciales.revocar(db, ident)
+    logger.info("ajustes.mcp_clave_revocada")
+    return await _tarjeta_mcp(request, db, mcp_revocada=True)
 
 
 # ── Probar conexión: valores DEL FORMULARIO, con fallback al secreto ya
