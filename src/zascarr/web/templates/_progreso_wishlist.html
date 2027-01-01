@@ -11,6 +11,9 @@
       {% else %}
       <span class="muted">{{ fila.detalle }}</span>
       {% endif %}
+      {% if fila.dias %}
+      <p class="caption">Lleva {{ fila.dias }} días sin terminar. Si prefieres otra, pulsa «Volver a buscar» y después «Buscar ahora» para elegirla.</p>
+      {% endif %}
     </li>
     {% endfor %}
   </ul>

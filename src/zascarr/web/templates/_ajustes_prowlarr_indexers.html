@@ -8,6 +8,9 @@
       hx-target="#prowlarr-indexers" hx-swap="innerHTML">
   <p class="ajustes-hint">Marca solo los indexers que quieres que use ZascArr. Si no marcas ninguno, usa todos los activos de Prowlarr. Solo se muestran las categorías de cómic/libros; el resto se oculta.</p>
   <p class="caption">{{ indexers | selectattr("enabled") | list | length }} activos · {{ seleccionados | length }} marcados</p>
+  {% if indexers | selectattr("enabled") | selectattr("en_pausa") | list %}
+  <p class="ajustes-hint">«En pausa en Prowlarr»: ha fallado varias veces y Prowlarr no lo usa durante un tiempo. Vuelve solo; si se repite, revísalo en Prowlarr.</p>
+  {% endif %}
   <ul class="prowlarr-indexers-lista">
     {% for i in indexers if i.enabled %}
     <li>
@@ -17,6 +20,7 @@
         <span class="prowlarr-indexer-nombre">{{ i.name }}</span>
       </label>
       <span class="prowlarr-indexer-cats">
+        {% if i.en_pausa %}{{ ui.chip("amber", "En pausa en Prowlarr") }}{% endif %}
         {% if i.relevantes %}
           {% for categoria in i.relevantes[:2] %}{{ ui.chip("info", categoria) }}{% endfor %}
           {% set total = i.categories | length %}{% set rel = i.relevantes | length %}{% if total > rel %}<span class="rotulo">+{{ total - rel }}</span>{% endif %}

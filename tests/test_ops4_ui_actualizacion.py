@@ -376,7 +376,7 @@ def _estado_intento(
     assert leer_ultimo_intento(ruta) is not None
 
 
-async def _post_operacion_en_curso(monkeypatch, ruta):
+async def _respuesta_operacion_en_curso(monkeypatch, ruta):
     from starlette.requests import Request
 
     monkeypatch.setattr(actualizacion, "get_settings", lambda: config(
@@ -394,7 +394,11 @@ async def _post_operacion_en_curso(monkeypatch, ruta):
         "query_string": b"", "headers": [], "client": ("test", 1),
         "server": ("test", 80), "scheme": "http", "root_path": "",
     })
-    respuesta = await actualizacion.actualizar(request, "clave", "si")
+    return await actualizacion.actualizar(request, "clave", "si")
+
+
+async def _post_operacion_en_curso(monkeypatch, ruta) -> str:
+    respuesta = await _respuesta_operacion_en_curso(monkeypatch, ruta)
     assert respuesta.status_code == 200
     cuerpo = respuesta.body.decode("utf-8")
     assert "espera un momento" not in cuerpo
@@ -403,17 +407,15 @@ async def _post_operacion_en_curso(monkeypatch, ruta):
 
 
 @pytest.mark.asyncio
-async def test_operacion_en_curso_con_actualizacion_activa(monkeypatch, tmp_path) -> None:
-    """OC-2 a)."""
+@pytest.mark.parametrize(("estado", "fase"), [("aceptada", "aceptada"), ("en_curso", "build")])
+async def test_doble_pulsacion_lleva_al_progreso(monkeypatch, tmp_path, estado, fase) -> None:
+    """PR-8b: la segunda petición de un doble clic no tapa el progreso con un aviso."""
     ahora = int(time.time())
     ruta = tmp_path / "actualizar-status.json"
-    _estado_intento(
-        ruta, estado="en_curso", fase="build", inicio=ahora - 60, actualizado=ahora - 30,
-    )
-    cuerpo = await _post_operacion_en_curso(monkeypatch, ruta)
-    assert "Ya hay una actualización en marcha desde el" in cuerpo
-    assert "no vuelvas a pulsar" in cuerpo
-    assert "no terminará sola" in cuerpo
+    _estado_intento(ruta, estado=estado, fase=fase, inicio=ahora - 60, actualizado=ahora - 30)
+    respuesta = await _respuesta_operacion_en_curso(monkeypatch, ruta)
+    assert respuesta.status_code == 303
+    assert respuesta.headers["location"] == "/estado#actualizacion"
 
 
 @pytest.mark.asyncio
