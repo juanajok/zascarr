@@ -74,7 +74,7 @@ async def test_u54_c02_un_deseo_de_la_serie_por_numero_tambien_cuenta(entorno):
     url, iid = await _caso(entorno)
     async with entorno.banco.fabrica() as s:
         sid = (await s.get(Issue, iid)).series_id
-        s.add(Wishlist(series_id=sid, numero=1, origen=WishlistOrigin.POLITICA))
+        s.add(Wishlist(series_id=sid, numero=1, origen=WishlistOrigin.POLICY))
         await s.commit()
     async with cliente() as c:
         assert "Ya está en Deseados" in (await c.get(url)).text
