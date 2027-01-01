@@ -36,7 +36,7 @@ from zascarr.services.lector import (
     orden_de_saga,
     terminado_para_seguir,
 )
-from zascarr.services.tomos import marca_de_tomo
+from zascarr.services.tomos import numeros_en_tomos
 
 POR_PAGINA = 50
 SIN_NUMERO = "Sin número"
@@ -146,19 +146,18 @@ class DetalleArco:
 def _leidos_en_un_tomo(arco_ids: list):
     """Por saga, números sin «Leído» propio recopilados en un tomo válido ya leído (BL-SAGA1).
 
-    Misma validez que `lecturas_por_numero`. Solo se convierte la marca que tiene forma de id:
-    otra no casa con ninguno, en vez de romper la consulta, y `files.id` conserva su índice.
+    Misma validez que `lecturas_por_numero`. Cuenta una vez el número que recopilan varios tomos.
     """
-    tomo, propio, del_tomo = aliased(Issue), aliased(ReadingProgress), aliased(ReadingProgress)
+    propio, del_tomo = aliased(ReadingProgress), aliased(ReadingProgress)
+    en_tomos = numeros_en_tomos().subquery()
     return (
         select(StoryArcIssue.story_arc_id, func.count(func.distinct(Issue.id)))
         .join(Issue, Issue.id == StoryArcIssue.issue_id)
-        .join(File, File.id == marca_de_tomo())
-        .join(tomo, and_(tomo.id == File.issue_id, tomo.series_id == Issue.series_id))
-        .join(del_tomo, and_(del_tomo.issue_id == tomo.id,
+        .join(en_tomos, en_tomos.c.issue_id == Issue.id)
+        .join(del_tomo, and_(del_tomo.issue_id == en_tomos.c.tomo_id,
                              del_tomo.status == ReadingStatus.COMPLETED))
         .outerjoin(propio, propio.issue_id == Issue.id)
-        .where(StoryArcIssue.story_arc_id.in_(arco_ids), File.is_missing.is_(False),
+        .where(StoryArcIssue.story_arc_id.in_(arco_ids),
                or_(propio.id.is_(None), propio.status != ReadingStatus.COMPLETED))
         .group_by(StoryArcIssue.story_arc_id)
     )
