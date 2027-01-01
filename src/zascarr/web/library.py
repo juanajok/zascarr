@@ -26,7 +26,7 @@ from uuid import UUID
 import structlog
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, Response
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import InterfaceError, OperationalError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import zascarr.web.escaparate as escaparate
@@ -54,6 +54,10 @@ from zascarr.web.retorno import url_de_ficha
 from zascarr.web.routes import crear_templates
 
 logger = structlog.get_logger()
+
+#: Sin base no hay nada que enseñar: se deja pasar al 503 común (`web/errores.py`). Un buscador
+#: que lo callara diría «sin resultados».
+_SIN_CONEXION = (OperationalError, InterfaceError)
 templates = crear_templates()
 templates.env.globals["icono"] = icono
 
@@ -918,6 +922,8 @@ async def index(
     editoriales_error = False
     try:
         publishers = await SeriesService(db).list_publishers_with_series()
+    except _SIN_CONEXION:
+        raise
     except SQLAlchemyError as exc:
         logger.warning("biblioteca.editoriales_fallidas", error=type(exc).__name__)
         editoriales_error = True
@@ -1045,6 +1051,8 @@ async def buscar_personaje(
     try:
         if texto:
             encontrados = [(c, c.name) for c in await service.search_characters(texto)]
+    except _SIN_CONEXION:
+        raise
     except SQLAlchemyError as exc:
         logger.warning("biblioteca.busqueda_personaje_fallida", error=type(exc).__name__)
     return _respuesta_auxiliar(
@@ -1078,6 +1086,8 @@ async def buscar_saga(
     try:
         if texto:
             encontrados = [(s, s.title) for s in await service.search_story_arcs(texto)]
+    except _SIN_CONEXION:
+        raise
     except SQLAlchemyError as exc:
         logger.warning("biblioteca.busqueda_saga_fallida", error=type(exc).__name__)
     return _respuesta_auxiliar(
@@ -1111,6 +1121,8 @@ async def buscar_autor(
     try:
         if texto:
             encontrados = [(c, c.name) for c in await service.search_creators(texto)]
+    except _SIN_CONEXION:
+        raise
     except SQLAlchemyError as exc:
         logger.warning("biblioteca.busqueda_autor_fallida", error=type(exc).__name__)
     return _respuesta_auxiliar(
