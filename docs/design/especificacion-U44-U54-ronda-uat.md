@@ -119,6 +119,8 @@ Issue [1681](https://github.com/juanajok/zascarr/issues/1681) · P1 · S
 - **U51-C02.** Si no queda ninguno por leer, no hay acción principal.
 - **U51-C03.** Los números van antes que «Nombre y descripción», que queda plegado y se abre si hay un error al guardar.
 - **U51-C04.** Cada número lleva el año de su serie cuando se conoce.
+- **U51-C05.** En el móvil, las acciones de cada número van en una fila que salta de línea, no apiladas
+  (revisa lo fijado en #1080; botones de 44 px como hasta ahora).
 
 **Pruebas.** `tests/test_uat_listas.py`, una por criterio, con el criterio en el nombre o en la descripción.
 

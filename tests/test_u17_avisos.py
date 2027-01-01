@@ -202,6 +202,9 @@ class TestLaAceptacionProtegeLoMismo:
              "/ui/series/{series_id}/numero/{issue_id}/mejorar"),
             ("series", "POST",
              "/ui/series/{series_id}/numero/{issue_id}/mejorar/descargar"),
+            # U54: pedir un número desde su ficha añade a Deseados.
+            ("series", "POST",
+             "/ui/series/{series_id}/numero/{issue_id}/pedir"),
             ("mejoras", "POST", "/ui/mejoras/escanear"),
             ("mejoras", "POST", "/ui/mejoras/{propuesta_id}/descargar"),
             # Decisión del PO de 2026-12-24 (BL-SAGA1 §8): pedir una saga añade a Deseados.
