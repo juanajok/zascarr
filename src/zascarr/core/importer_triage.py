@@ -165,6 +165,10 @@ def _text(el: ElementTree.Element | None) -> str | None:
     return None
 
 
+#: U61: marca que dejan algunos programas para apuntar el número de Comic Vine.
+_CODIGO_COMIC_VINE = re.compile(r"\[?CVDB[0-9]+\]?", re.IGNORECASE)
+
+
 def _leer_lista(root: ElementTree.Element, etiqueta: str, *,
                 avisos: list[str], restantes: int) -> list[str]:
     """Valores separados por coma de `<Tags>`/`<Genre>`, con los topes de §7.4.
@@ -182,6 +186,10 @@ def _leer_lista(root: ElementTree.Element, etiqueta: str, *,
         avisos.append(f"<{etiqueta}> supera 32 KiB; se recorta")
     valores = [v.strip() for v in bruto.split(",")]
     valores = [v for v in valores if v]
+    utiles = [v for v in valores if not _CODIGO_COMIC_VINE.fullmatch(v)]
+    if len(utiles) < len(valores):
+        valores = utiles
+        avisos.append(f"<{etiqueta}> trae un código de Comic Vine; se ignora")
     if len(valores) > MAX_TOKENS_POR_CAMPO:
         valores = valores[:MAX_TOKENS_POR_CAMPO]
         avisos.append(f"<{etiqueta}> trae más de 200 valores; se usan los primeros")
