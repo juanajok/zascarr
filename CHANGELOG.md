@@ -25,6 +25,9 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 
 ### Cambiado
 
+- **Redescubrir e Itinerarios (BL-REDESC1 y BL-ITIN1, 2027-01-01).** Con «Investigar con IA» configurado, la Biblioteca puede
+  proponer qué leer entre lo que ya tienes y ordenar un recorrido de lectura, que se guarda como lista. Vienen apagados, cada
+  uno con su permiso, y solo envían datos al pulsar. Cambia el aviso legal: se vuelve a pedir la aceptación.
 - **Remates de la ronda de aceptación (U55–U59, 2027-01-01).** En el móvil, la pastilla de tareas ya no tapa el menú «Más»
   ni el final de la página; Deseados dice que las búsquedas están en pausa si falta el aviso legal; la saga enseña su orden
   antes que el formulario de añadir; el Inicio lleva directo al registro de la biblioteca; y la ficha de serie explica las

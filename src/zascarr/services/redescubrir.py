@@ -31,6 +31,8 @@ from zascarr.services.seguridad import (
 MAXIMO_CANDIDATOS = 30
 MAXIMO_PROPUESTAS = 4
 MAXIMO_RECIENTES = 8
+#: Únicos permisos que estas funciones pueden guardar o borrar (defensa en profundidad).
+CLAVES_DE_PERMISO = frozenset({"ia_redescubrir_permiso", "ia_itinerario_permiso"})
 
 
 @dataclass(frozen=True)
@@ -67,7 +69,7 @@ _MAX_MOTIVO = 200
 _MAX_TOKENS_SALIDA = 4000
 _SITUACIONES = ("sin_empezar", "a_medias", "terminada")
 #: Códigos del cliente que significan que la IA no está configurada o que el proveedor cambió.
-_ERRORES_NO_DISPONIBLE = frozenset({"no_configurada", "ajustes_cambiados"})
+ERRORES_NO_DISPONIBLE = frozenset({"no_configurada", "ajustes_cambiados"})
 
 SIN_CANDIDATOS = "Todavía no hay nada que redescubrir: vuelve cuando lleves un tiempo leyendo."
 SIN_PRESUPUESTO = "Se ha llegado al presupuesto del mes. Se reanuda el mes que viene."
@@ -191,17 +193,20 @@ def leer_respuesta(texto: str, refs: dict[str, Candidato],
     return propuestas[:MAXIMO_PROPUESTAS]
 
 
-def permiso_vigente(settings: Any) -> bool:
+def permiso_vigente(settings: Any, clave: str = "ia_redescubrir_permiso") -> bool:
     """¿Hay permiso, y es para el proveedor configurado ahora?"""
     if not ia_ajustes.ia_configurada(settings):
         return False
     direccion = ia_ajustes.direccion_de(getattr(settings, "ia_base_url", "") or "")
     return ia_ajustes.marca_valida(
-        settings, getattr(settings, "ia_redescubrir_permiso", "") or "", direccion)
+        settings, getattr(settings, clave, "") or "", direccion)
 
 
-async def activar(db: AsyncSession, *, contrasena: str, marca: str, settings: Any) -> str | None:
+async def activar(db: AsyncSession, *, contrasena: str, marca: str, settings: Any,
+                  clave: str = "ia_redescubrir_permiso") -> str | None:
     """Guarda el permiso. Devuelve el texto del rechazo, o `None` si queda activado."""
+    if clave not in CLAVES_DE_PERMISO:
+        raise ValueError("Permiso desconocido.")
     if not ia_ajustes.ia_configurada(settings):
         return NO_DISPONIBLE
     direccion = ia_ajustes.direccion_de(settings.ia_base_url)
@@ -218,12 +223,19 @@ async def activar(db: AsyncSession, *, contrasena: str, marca: str, settings: An
             return MENSAJE_COLA_LLENA
         if reauth.resultado is not Reauth.OK:
             return MENSAJE_ACTUAL_INCORRECTA
-    await RuntimeSettingsService(db).save({"ia_redescubrir_permiso": marca.strip()})
+    # Claves literales: la prueba estática de seguridad exige ver qué se guarda.
+    ajustes = RuntimeSettingsService(db)
+    if clave == "ia_itinerario_permiso":
+        await ajustes.save({"ia_itinerario_permiso": marca.strip()})
+    else:
+        await ajustes.save({"ia_redescubrir_permiso": marca.strip()})
     return None
 
 
-async def desactivar(db: AsyncSession) -> None:
-    await RuntimeSettingsService(db).borrar_secreto("ia_redescubrir_permiso")
+async def desactivar(db: AsyncSession, clave: str = "ia_redescubrir_permiso") -> None:
+    if clave not in CLAVES_DE_PERMISO:
+        raise ValueError("Permiso desconocido.")
+    await RuntimeSettingsService(db).borrar_secreto(clave)
 
 
 def _leidos_o_no():
@@ -299,7 +311,7 @@ async def proponer(db: AsyncSession, *, settings: Any, libro: Any, vigentes: Any
         except (ia_coste.CosteNoCalculableError, ia_coste.GastoNoApuntadoError):
             return Resultado(error=NO_DISPONIBLE)
         except ia_proveedor.ErrorProveedor as e:
-            if e.codigo in _ERRORES_NO_DISPONIBLE:
+            if e.codigo in ERRORES_NO_DISPONIBLE:
                 return Resultado(error=NO_DISPONIBLE)
             return Resultado(error=SIN_RESPUESTA)
         propuestas = leer_respuesta(respuesta.texto, refs, valores)
