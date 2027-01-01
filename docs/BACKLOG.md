@@ -1354,7 +1354,8 @@ del PO**.
 **Remates de la misma ronda (U55–U59).** Lo que la auditoría dejó «observado y no corregido»; contrato en la
 [especificación](design/especificacion-U55-U59-remates-uat.md). Fusionadas
 ([PR 1691](https://github.com/juanajok/zascarr/pull/1691)) y desplegadas en la Pi el 2027-01-01: **pendientes de la comprobación del PO**.
-U60 sale de comprobar U49 allí ([especificación](design/especificacion-U60-articulo-en-la-busqueda.md)) y está pendiente de fusión.
+U60 sale de comprobar U49 allí ([especificación](design/especificacion-U60-articulo-en-la-busqueda.md)) y está fusionada (PR #1693) y desplegada en la Pi el 2027-01-01,
+pendiente de la comprobación del PO.
 
 | ID | Historia | Aceptación | P | Est |
 |---|---|---|---|---|
@@ -2727,14 +2728,14 @@ La épica #1297 se sigue en el Project; aquí solo lo decidido desde el cierre d
   - **Pendiente:** E4-3 espera al cierre de BL-INT7b (especificación fusionada en la PR #1547, en borrador). El resto de la
     especificación de integración (adaptador desde BL-INT7) sigue como propuesta, sin programar. La guarda de la cantidad
     declarada (`candidata-guarda-cantidad-BL-IA08.md`) queda aplazada.
-- **BL-IA11 — Servidor MCP de solo lectura en la red de casa (#1302). Hecho en la rama, pendiente de SecOps, pruebas a mano
-  y fusión.** **Cómo se cerró:** `docs/design/especificacion-BL-IA11.md` (aprobada por el PO, 2027-01-01, D1–D6), SDD + TDD.
+- **BL-IA11 — Servidor MCP de solo lectura en la red de casa (#1302). Fusionado (PR #1694), sin desplegar; falta
+  probarlo con un cliente real desde otro equipo y medir la memoria en la Pi.** **Cómo se cerró:** `docs/design/especificacion-BL-IA11.md` (aprobada por el PO, 2027-01-01, D1–D6), SDD + TDD.
   `/mcp` propio, sin SDK ni dependencias nuevas, apagado por defecto y solo con contraseña; claves de conexión que caducan al
   año (migración 0058); tarjeta «Consultar desde otra aplicación» en Ajustes. `ia_saneado` quita además nombres de equipo e IP
   con guiones, también en lo que se envía a la IA. `LEGAL.md` cambia: al desplegar se vuelve a pedir la aceptación.
   **Pendiente:** dictamen de SecOps, cliente real desde otro equipo, SDK oficial desde un entorno aparte y G1 (memoria e
   imagen ARM64). No se fusiona antes que BL-IA10.
-- **BL-IA10 — Herramientas de solo lectura sobre la biblioteca (#1301). Hecho en la rama, pendiente de SecOps y fusión.**
+- **BL-IA10 — Herramientas de solo lectura sobre la biblioteca (#1301). Fusionado (PR #1661), sin desplegar.**
   **Cómo se cerró:** `docs/design/especificacion-BL-IA10.md` (aprobada por el PO, 2026-12-28), SDD + TDD. Paquete
   `src/zascarr/tools/`: cinco herramientas y el recurso `taxonomia`, con un ejecutor único (ámbitos, cuota, entrada,
   transacción `READ ONLY`, lista cerrada de campos) y todo texto saneado con `services/ia_saneado`. Sin transporte: no
@@ -2752,10 +2753,10 @@ La épica #1297 se sigue en el Project; aquí solo lo decidido desde el cierre d
 
 - **Cinco capacidades pedidas por el PO (2026-12-28), sin esperar al umbral de la primera** ([ADR 0036](adr/0036-funciones-de-ia-sin-esperar-a-la-primera.md)):
   BL-REDESC1 (#1651), BL-ITIN1 (#1652), BL-META1 (#1653), BL-GRAF1 (#1654) y BL-COMP1 (#1655).
-- **BL-ITIN1 — itinerarios de lectura. En revisión** (sobre la rama de BL-REDESC1). **Cómo:** `docs/design/especificacion-BL-ITIN1.md`;
+- **BL-ITIN1 — itinerarios de lectura. Fusionada** (PR #1665), sin desplegar. **Cómo:** `docs/design/especificacion-BL-ITIN1.md`;
   `services/itinerarios.py` envía el texto escrito y los títulos disponibles (sin las sagas de guías), solo acepta referencias
   enviadas, calcula las lagunas de cada saga y guarda la lista releyendo los ids. Permiso propio; sin migración.
-- **BL-REDESC1 — redescubrir la biblioteca. En revisión** (sin fusionar ni desplegar). **Cómo:** `docs/design/especificacion-BL-REDESC1.md`;
+- **BL-REDESC1 — redescubrir la biblioteca. Fusionada** (PR #1659), sin desplegar. **Cómo:** `docs/design/especificacion-BL-REDESC1.md`;
   `services/redescubrir.py` elige candidatos en el código, hace una llamada por `ia_coste.llamar_con_reserva` y descarta lo no enviado;
   permiso propio ligado al proveedor; sin migración. Pendiente: dictamen de SecOps y prueba en navegador.
 

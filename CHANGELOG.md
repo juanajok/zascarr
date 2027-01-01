@@ -25,6 +25,9 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 
 ### Cambiado
 
+- **Ajustes de revisión y asociación (2027-01-01).** «Por revisar» ya no sugiere una serie que se borró: usa la actual si es
+  una sola y clara. Al asociar una fuente se guarda también su ficha y se ve si es colección, one-shot o saga. «Completar
+  datos» avisa cuando una fuente trae datos de edición que no se usan.
 - **Consultar desde otra aplicación (BL-IA10 y BL-IA11, 2027-01-01).** Un programa de tu red, por ejemplo uno de IA, puede leer
   datos de tu biblioteca por MCP con una clave que creas en Ajustes. No puede cambiar nada. Viene apagado y exige contraseña.
   Cambia el aviso legal: se vuelve a pedir la aceptación.
