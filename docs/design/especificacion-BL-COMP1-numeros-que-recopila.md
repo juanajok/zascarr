@@ -1,0 +1,53 @@
+# Especificación BL-COMP1 (primera entrega): números que recopila un tomo
+
+> **Estado:** 2027-01-01. El PO pidió la historia el 2026-12-28 ([ADR 0036](../adr/0036-funciones-de-ia-sin-esperar-a-la-primera.md)) y delegó los
+> detalles; las decisiones de §2 son de quien implementa y las valida en la PR. **Sin IA:** que proponga la relación es otra entrega, con
+> permiso propio y dictamen de SecOps.
+
+## 1. Historia
+
+Como coleccionista que tiene tomos, quiero decir qué números recopila cada uno, y corregirlo, para que «Te faltan» no me pida lo que ya puedo leer.
+
+**Hoy:** solo se puede decir al guardar el archivo como especial desde Por revisar. Después no se ve ni se corrige. Además, si el archivo del tomo
+desaparece, la ficha de la serie sigue contando esos números como tuyos; las sagas no (`lecturas_por_numero`).
+
+## 2. Decisiones
+
+| D | Decisión | Por qué |
+|---|---|---|
+| D-1 | Se conserva que un número recopilado cuenta como tuyo | Decisión del PO del 2026-11-16 |
+| D-2 | Lo dicho se guarda donde ya estaba: `numeros_cubiertos` en el archivo y `cubierto_por_tomo` en cada número. Sin migración | El modelo de ediciones de `identidad-editorial-cobertura.md` es un cambio de catálogo aparte; esto no lo impide |
+| D-3 | La lista del archivo manda; las marcas se recalculan | Dos tomos pueden recopilar el mismo número: al corregir uno, lo sigue cubriendo el otro |
+| D-4 | Solo números de la misma serie | Cruzar series exige identificar ediciones |
+| D-5 | Un número creado al declararlo no se borra al corregir | Puede tener ya lectura, nota o saga. Sin archivo ni tomo, no cuenta como tuyo |
+
+## 3. Contrato
+
+### R1. Decirlo y corregirlo
+- En la ficha de una publicación que no es una grapa (un tomo o especial, con o sin número) y que tiene archivo: bloque «Números que recopila», con lo guardado
+  («1-3, 7») y un formulario de texto. Vacío y guardar: no recopila ninguno.
+- Mismo formato y límites que al darlo de alta («1-12», «1,3,5-7»; 300 como mucho). Si no se entiende, no cambia nada y lo dice.
+- No mueve ni renombra, no busca y no toca la lectura.
+- En una grapa, una publicación de otra serie o una sin archivo, el servidor no lo acepta.
+
+### R2. Qué cuenta
+Un número recopilado cuenta como tuyo solo si el archivo del tomo está disponible y sigue vinculado a una publicación de la misma serie: la regla de
+las sagas, ahora también en la ficha, la Biblioteca y el Inicio. Si el archivo vuelve, vuelve a contar. Una marca que no es un identificador no cuenta ni rompe la consulta.
+
+### R3. Verlo
+«Tomos y especiales» y las publicaciones sin número dicen «recopila 1-3, 7».
+
+## 4. Pruebas (`tests/test_numeros_que_recopila_pg.py`)
+
+| P | Comprueba |
+|---|---|
+| P-1 | Guardar, ampliar, reducir y vaciar; las marcas siguen a la lista |
+| P-2 | Dos tomos que se solapan: al corregir uno, el otro sigue cubriendo |
+| P-3 | Archivo desaparecido, desvinculado o marca inválida: no cuenta en ningún recuento; si vuelve, cuenta |
+| P-4 | Texto no válido: no cambia nada y se explica |
+| P-5 | Grapa, otra serie o sin archivo: no se acepta |
+| P-6 | La ficha del tomo y la de la serie lo enseñan; «Te faltan» cambia |
+
+## 5. Fuera
+
+Propuestas de IA, coberturas entre series, ediciones como entidad, y deducir lo que recopila un tomo a partir de su nombre.
