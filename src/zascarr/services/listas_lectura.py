@@ -52,6 +52,15 @@ class ItemLista:
     #: BL-LEC9: archivo por defecto del número (misma regla que la ficha); `None` si no
     #: tiene archivo legible.
     archivo_id: str | None = None
+    anio: int | None = None
+
+    @property
+    def nombre(self) -> str:
+        """Serie, año y número: dos series pueden llamarse igual (U51)."""
+        serie = self.serie
+        if self.anio and f"({self.anio})" not in serie:
+            serie = f"{serie} ({self.anio})"
+        return f"{serie} #{self.numero}" if self.numero else serie
 
 
 def _nombre(valor: str) -> str:
@@ -103,9 +112,11 @@ async def detalle(db: AsyncSession, lista_id: UUID) -> dict | None:
         items.append(ItemLista(
             str(r.issue_id), i.issue_number or "", i.title, s.title, str(s.id), r.position,
             p is not None and p.status is ReadingStatus.COMPLETED,
-            archivo.id if archivo is not None else None))
+            archivo.id if archivo is not None else None, s.start_year))
     return {"lista": lista, "items": items,
-            "total": len(items), "leidos": sum(1 for x in items if x.leido)}
+            "total": len(items), "leidos": sum(1 for x in items if x.leido),
+            # U51: por dónde seguir: el primero sin leer que se pueda abrir.
+            "destino": next((x for x in items if not x.leido and x.archivo_id), None)}
 
 
 async def crear(db: AsyncSession, nombre: str, descripcion: str = "") -> ReadingList:
