@@ -136,14 +136,13 @@ async def test_p3_solo_cuenta_con_el_archivo_disponible(entorno):
     assert await cambia(issue_id=None) == set()
     assert await cambia(issue_id=iid) == {1, 2, 3}
     async with entorno.banco.fabrica() as s:
-        uno = (await s.execute(select(Issue).where(
-            Issue.series_id == sid, Issue.issue_number == "1"))).scalar_one()
-        uno.metadata_ = {"cubierto_por_tomo": "no-es-un-id"}
-        await s.commit()
-        # La cuenta sale de la lista del tomo; una marca rota no cuenta ni rompe la consulta.
-        marcados = (await s.execute(select(Issue.issue_number).where(
-            Issue.series_id == sid, tomos.cubierto_por_tomo()))).scalars().all()
-    assert sorted(marcados) == ["2", "3"] and await _tiene(entorno, sid) == {1, 2, 3}
+        # El mismo criterio para lo que cuenta fila a fila (porcentaje leído).
+        cubiertos = (await s.execute(select(Issue.issue_number).where(
+            Issue.series_id == sid, tomos.recopilado_en_un_tomo()))).scalars().all()
+        fichas = (await s.execute(select(Issue.metadata_).where(
+            Issue.series_id == sid, Issue.issue_number.is_not(None)))).scalars().all()
+    assert sorted(cubiertos) == ["1", "2", "3"]
+    assert fichas == [{"origen": "tomo"}] * 3          # #1729: no se escribe ninguna marca
 
 
 @pytest.mark.asyncio
@@ -256,3 +255,21 @@ def test_p9_mira_todas_las_tablas_que_nombran_un_numero():
     tablas = {c.table.name for c in tomos.referencias_a_numeros()}
     assert {"files", "story_arc_issues", "reading_progress", "issue_creators",
             "issue_characters"} <= tablas
+
+
+@pytest.mark.asyncio
+async def test_p10_un_tomo_que_cambia_de_serie_lleva_su_lista(entorno):
+    async with entorno.banco.fabrica() as s:
+        sid, otra = await _serie(s), await _serie(s)
+        iid, fid = await _publicacion(s, sid)
+        destino, _ = await _publicacion(s, otra, archivo=False)
+        s.add(Issue(series_id=otra, issue_number="2", metadata_={}))
+        await s.commit()
+    await _declara(entorno, sid, iid, "1-3")
+    async with entorno.banco.fabrica() as s:
+        (await s.get(File, fid)).issue_id = destino
+        await s.commit()
+        assert (await s.execute(select(Issue.series_id, Issue.issue_number).where(
+            tomos.recopilado_en_un_tomo(), Issue.series_id.in_([sid, otra])))).all() == [
+                (otra, "2")]
+    assert await _tiene(entorno, sid) == set() and await _tiene(entorno, otra) == {1, 2, 3}

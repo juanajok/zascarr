@@ -57,7 +57,7 @@ from zascarr.models import (
 from zascarr.services.busqueda_titulo import condicion_de_titulo
 from zascarr.services.idiomas import condicion_idioma
 from zascarr.services.numeros_fuente import CLAVE, Cuenta, contar, lista_vigente
-from zascarr.services.tomos import cubierto_por_tomo, numeros_disponibles
+from zascarr.services.tomos import numeros_disponibles, recopilado_en_un_tomo
 
 
 def pagina_efectiva(page: int, total: int, page_size: int) -> int:
@@ -280,7 +280,7 @@ class SeriesService:
                     exists().where(
                         File.issue_id == Issue.id, File.is_missing.is_(False)
                     ),
-                    cubierto_por_tomo(),
+                    recopilado_en_un_tomo(),
                 ),
             )
             .correlate(Series)

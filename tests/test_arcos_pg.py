@@ -272,8 +272,8 @@ async def _mundo_con_tomo(s, propios=(), total=3, prefijo=""):
     s.add(tomo)
     await s.flush()
     archivo = _cbz(tomo, f"{prefijo}tomo")
-    numeros = [Issue(id=uuid4(), series_id=serie.id, issue_number=str(n), volume=1,
-                     metadata_={"cubierto_por_tomo": str(archivo.id)} if n <= 2 else {})
+    archivo.metadata_ = {"numeros_cubiertos": ["1", "2"]}
+    numeros = [Issue(id=uuid4(), series_id=serie.id, issue_number=str(n), volume=1)
                for n in range(1, total + 1)]
     arco = StoryArc(id=uuid4(), title="Crisis")
     s.add_all([archivo, arco, *numeros])
@@ -296,15 +296,18 @@ async def test_saga_reconoce_un_numero_en_un_tomo_pg():
         assert d.destino.archivo_id == str(m.archivo.id)
 
 
-@pytest.mark.parametrize("caso", ["no_uuid", "inexistente", "desaparecido", "desvinculado",
+@pytest.mark.parametrize("caso", ["marca_antigua", "lista_rota", "desaparecido", "desvinculado",
                                   "otra_serie"])
-async def test_marca_de_tomo_obsoleta_no_cuenta_pg(caso):
-    """CA-12: se ignora, sin error y sin tocar la marca."""
+async def test_un_tomo_que_ya_no_vale_no_cuenta_pg(caso):
+    """CA-12: se ignora, sin error y sin escribir nada."""
     async with _sesion() as (s, _):
         m = await _mundo_con_tomo(s)
-        if caso in ("no_uuid", "inexistente"):
+        if caso == "marca_antigua":      # #1729: solo vale la lista del archivo
+            m.archivo.metadata_ = {}
             for i in m.numeros[:2]:
-                i.metadata_ = {"cubierto_por_tomo": "abc" if caso == "no_uuid" else str(uuid4())}
+                i.metadata_ = {"cubierto_por_tomo": str(m.archivo.id)}
+        elif caso == "lista_rota":
+            m.archivo.metadata_ = {"numeros_cubiertos": {"1": "2"}}
         elif caso == "desaparecido":
             m.archivo.is_missing = True
         elif caso == "desvinculado":
@@ -457,18 +460,25 @@ async def test_un_numero_abandonado_no_empieza_la_saga_pg():
         assert (await detalle_arco(s, m.arco.id)).destino.tipo == "continuar"
 
 
-async def test_leidos_en_un_tomo_puede_usar_la_clave_de_files_pg():
-    """R-5: se compara `files.id` sin convertirlo; convertido a texto no usa su clave primaria."""
-    from sqlalchemy.dialects import postgresql
-
-    from zascarr.services.arcos import _leidos_en_un_tomo
-
-    sql = str(_leidos_en_un_tomo([uuid4()]).compile(dialect=postgresql.dialect()))
-    assert "JOIN files ON files.id = " in sql and "CAST(files.id" not in sql
+@pytest.mark.parametrize("queda", ["primero", "segundo"])
+async def test_si_desaparece_un_tomo_vale_el_otro_que_lo_recopila_pg(queda):
+    """#1729: antes la marca nombraba un solo tomo y el número se daba por perdido."""
     async with _sesion() as (s, _):
         m = await _mundo_con_tomo(s)
-        # Una marca que no es un id no rompe el listado, y la válida sigue contando.
-        m.numeros[1].metadata_ = {"cubierto_por_tomo": "abc"}
-        s.add(ReadingProgress(issue_id=m.tomo.id, status=ReadingStatus.COMPLETED))
+        tomo = Issue(id=uuid4(), series_id=m.serie.id, issue_number=None, title="Integral",
+                     volume=1, format=IssueFormat.OMNIBUS)
+        s.add(tomo)
+        await s.flush()
+        otro = _cbz(tomo, "integral")
+        otro.metadata_ = {"numeros_cubiertos": ["1", "x", "2"]}      # lo que no es número no rompe
+        s.add_all([otro, ReadingProgress(issue_id=tomo.id, status=ReadingStatus.COMPLETED)])
         await s.commit()
-        assert (await listar_arcos(s)).filas[0].leidos == 1
+        # Leído en cualquiera de los dos, y cada número una sola vez.
+        assert (await listar_arcos(s)).filas[0].leidos == 2
+        assert [f.leido for f in (await detalle_arco(s, m.arco.id)).filas] == [True, True, False]
+        vale, falta = (m.archivo, otro) if queda == "primero" else (otro, m.archivo)
+        falta.is_missing = True
+        await s.commit()
+        d = await detalle_arco(s, m.arco.id)
+        assert [f.archivo_id for f in d.filas] == [str(vale.id), str(vale.id), None]
+        assert (await listar_arcos(s)).filas[0].leidos == (0 if queda == "primero" else 2)

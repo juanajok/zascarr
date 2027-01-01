@@ -1,65 +1,81 @@
 """BL-COMP1: qué números recopila un tomo, dicho por la persona. Sin IA, sin red y sin mover nada.
 
-La lista del archivo (`File.metadata_["numeros_cubiertos"]`) manda. La marca `cubierto_por_tomo`
-de cada número se recalcula a partir de ella y solo vale si el archivo sigue disponible y vinculado
-a una publicación de la misma serie: la regla de `lector.lecturas_por_numero`.
+La lista del archivo (`File.metadata_["numeros_cubiertos"]`) es lo único que se guarda (#1729). Vale
+mientras el archivo esté disponible y vinculado a una publicación de la serie que no sea una grapa.
 """
 from __future__ import annotations
 
 from uuid import UUID
 
-from sqlalchemy import Integer, String, and_, case, cast, delete, func, select, true
+from sqlalchemy import Integer, String, and_, case, cast, delete, func, or_, select, true
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from zascarr.models import Base, File, Issue, IssueFormat, Series
 
 LISTA = "numeros_cubiertos"
-MARCA = "cubierto_por_tomo"
+#: La escribían versiones anteriores en cada número. Ya no se lee; se limpia al pasar.
+MARCA_ANTIGUA = "cubierto_por_tomo"
 CREADA_POR_TOMO = {"origen": "tomo"}
 #: Lo que no es un dato de la ficha: identidad, orden y apuntes internos de las tareas.
 _SIN_DATOS_PROPIOS = {"id", "series_id", "issue_number", "number_key", "volume", "format",
                       "metadata", "locked_fields", "sort_order", "enrichment_attempted_at",
                       "upgrade_scanned_at", "created_at", "updated_at"}
-FORMA_DE_UUID = "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
 
 
-def marca_de_tomo():
-    """La marca como id. La que no tiene forma de id no casa con ninguno, en vez de romper."""
-    texto = Issue.metadata_[MARCA].astext
-    return case((texto.op("~*")(FORMA_DE_UUID), cast(texto, PG_UUID(as_uuid=True))), else_=None)
+def _enteros(lista):
+    """(elementos de la lista, el valor como entero). Lo que no es un número queda a NULL."""
+    dichos = func.jsonb_array_elements_text(lista).table_valued("value", name="dichos")
+    texto = cast(dichos.c.value, String)
+    return dichos, _entero(texto)
 
 
-def cubierto_por_tomo():
-    """Condición SQL sobre `Issue`: lo recopila un tomo disponible de su misma serie."""
-    archivo, tomo = aliased(File), aliased(Issue)
+def _entero(texto):
+    return cast(case((texto.op("~")("^[0-9]{1,9}$"), texto), else_=None), Integer)
+
+
+def numeros_en_tomos():
+    """(issue_id, file_id, tomo_id): cada número suelto y los tomos válidos que lo recopilan.
+
+    Parte de los pocos archivos con lista, no de cada número: se resuelve en una pasada.
+    """
+    archivo, tomo, numero = aliased(File), aliased(Issue), aliased(Issue)
+    lista = archivo.metadata_[LISTA]
+    dichos, valor = _enteros(case((func.jsonb_typeof(lista) == "array", lista),
+                                  else_=cast([], JSONB)))
     return (
-        select(tomo.series_id).select_from(archivo).join(tomo, tomo.id == archivo.issue_id)
-        .where(archivo.id == marca_de_tomo(), archivo.is_missing.is_(False))
-        .correlate(Issue).scalar_subquery() == Issue.series_id
+        select(numero.id.label("issue_id"), archivo.id.label("file_id"), tomo.id.label("tomo_id"))
+        .select_from(archivo).join(tomo, tomo.id == archivo.issue_id).join(dichos, true())
+        .join(numero, and_(numero.series_id == tomo.series_id,
+                           numero.format == IssueFormat.SINGLE_ISSUE,
+                           _entero(func.trim(numero.issue_number)) == valor))
+        .where(archivo.is_missing.is_(False), archivo.metadata_.has_key(LISTA),
+               or_(tomo.format != IssueFormat.SINGLE_ISSUE, tomo.issue_number.is_(None)))
     )
+
+
+def recopilado_en_un_tomo():
+    """Condición SQL sobre `Issue`. No depende de la fila: PostgreSQL la calcula una vez."""
+    return Issue.id.in_(select(numeros_en_tomos().subquery().c.issue_id))
 
 
 def numeros_disponibles():
     """(series_id, numero) de cada archivo disponible: el de la grapa, o los que recopila el tomo.
 
-    Sale de la lista del tomo y no de las marcas: un «Tomo 1» ocupa el #1 de la serie y la grapa #1
-    no tiene ficha donde poner la marca. Es una sola pasada, sin repetir nada por serie: contado
+    No pide que el número tenga ficha: un «Tomo 1» ocupa el #1 de la serie y la grapa #1 no puede
+    tener la suya. Es una sola pasada, sin repetir nada por serie: contado
     serie a serie, el coste estimado activaba el JIT de PostgreSQL y el filtro de la Biblioteca
     pasaba de 0,3 a 7,5 s.
     """
     archivo, publicacion = aliased(File), aliased(Issue)
     lista = archivo.metadata_[LISTA]
-    dichos = func.jsonb_array_elements_text(case(
+    dichos, numero = _enteros(case(
         (and_(publicacion.format == IssueFormat.SINGLE_ISSUE,
               publicacion.issue_number.is_not(None)),
          func.jsonb_build_array(func.trim(publicacion.issue_number))),
         (func.jsonb_typeof(lista) == "array", lista),
-        else_=cast([], JSONB))).table_valued("value", name="dichos")
-    texto = cast(dichos.c.value, String)
-    numero = cast(case((texto.op("~")("^[0-9]{1,9}$"), texto), else_=None), Integer)
+        else_=cast([], JSONB)))
     return (
         select(publicacion.series_id.label("series_id"), numero.label("numero"))
         .select_from(archivo).join(publicacion, publicacion.id == archivo.issue_id)
@@ -96,37 +112,28 @@ def admite_lista(issue: Issue) -> bool:
     return formato != IssueFormat.SINGLE_ISSUE or not issue.issue_number
 
 
-async def recalcular(db: AsyncSession, series_id) -> None:
-    """Deja las marcas de la serie como dicen las listas de sus archivos. Solo hace flush."""
-    archivos = (await db.execute(
-        select(File.id, File.metadata_).join(Issue, Issue.id == File.issue_id)
-        .where(Issue.series_id == series_id, File.metadata_.has_key(LISTA))
-        .order_by(File.is_missing, File.id))).all()
-    tomo_de: dict[int, str] = {}
-    for file_id, meta in archivos:      # los disponibles primero
-        for n in numeros_de(meta):
-            tomo_de.setdefault(int(n), str(file_id))
+async def crear_fichas(db: AsyncSession, series_id) -> set[str]:
+    """Da ficha a cada número recopilado que no la tenga. Devuelve los recopilados. Solo flush."""
+    listas = (await db.execute(
+        select(File.metadata_).join(Issue, Issue.id == File.issue_id)
+        .where(Issue.series_id == series_id, File.metadata_.has_key(LISTA)))).scalars().all()
+    recopilados = {int(n) for meta in listas for n in numeros_de(meta)}
     ocupados: set[str] = set()
     for issue in (await db.execute(
             select(Issue).where(Issue.series_id == series_id))).scalars():
         texto = (issue.issue_number or "").strip()
         if issue.volume in (None, 1):
             ocupados.add(texto)
-        if issue.format != IssueFormat.SINGLE_ISSUE or not texto.isdigit():
-            marca = None
-        else:
+        if issue.format == IssueFormat.SINGLE_ISSUE and texto.isdigit():
             ocupados.add(str(int(texto)))
-            marca = tomo_de.get(int(texto))
-        meta = issue.metadata_ or {}
-        if meta.get(MARCA) != marca:
-            issue.metadata_ = {**{k: v for k, v in meta.items() if k != MARCA},
-                               **({MARCA: marca} if marca else {})}
-    for n, file_id in sorted(tomo_de.items()):
+        if MARCA_ANTIGUA in (issue.metadata_ or {}):
+            issue.metadata_ = {k: v for k, v in issue.metadata_.items() if k != MARCA_ANTIGUA}
+    for n in sorted(recopilados):
         if str(n) not in ocupados:
             db.add(Issue(series_id=series_id, issue_number=str(n), format=IssueFormat.SINGLE_ISSUE,
-                         metadata_={**CREADA_POR_TOMO, MARCA: file_id},
-                         locked_fields=["series_id"]))
+                         metadata_=dict(CREADA_POR_TOMO), locked_fields=["series_id"]))
     await db.flush()
+    return {str(n) for n in recopilados}
 
 
 def referencias_a_numeros() -> list:
@@ -176,7 +183,7 @@ async def declarar(db: AsyncSession, series_id: UUID, issue_id: UUID, texto: str
         archivo.metadata_ = {**{k: v for k, v in (archivo.metadata_ or {}).items() if k != LISTA},
                              **({LISTA: numeros} if numeros else {})}
     await db.flush()
-    await recalcular(db, series_id)
+    quitados -= await crear_fichas(db, series_id)
     if quitados:
         await _retirar_sin_uso(db, series_id, quitados)
     return True

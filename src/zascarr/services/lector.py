@@ -48,6 +48,7 @@ from zascarr.models import (
 )
 from zascarr.services.cache_lectura import CacheError, CacheLectura
 from zascarr.services.series import huecos_de_serie, numero_de_grapa, numeros_poseidos
+from zascarr.services.tomos import admite_lista, numeros_en_tomos
 from zascarr.utils.cover import puede_dar_portada
 
 
@@ -262,51 +263,42 @@ class LecturaDeNumero:
     origen_total: str | None = None
 
 
-def _uuid_o_none(valor: object) -> UUID | None:
-    try:
-        return UUID(valor) if isinstance(valor, str) else None
-    except ValueError:
-        return None
-
-
 async def lecturas_por_numero(db: AsyncSession,
                               issue_ids: list) -> dict[UUID, LecturaDeNumero]:
     """Regla única de disponibilidad y lectura de un número en una saga; cuatro consultas.
 
-    Primero el archivo propio legible (`_por_defecto`); si no, el tomo que lo recopila. La marca
-    `cubierto_por_tomo` puede haber quedado obsoleta: solo vale si su archivo existe, no está
-    desaparecido y sigue vinculado a un número de la misma serie. No la corrige.
+    Primero el archivo propio legible (`_por_defecto`); si no, un tomo válido que lo recopile
+    (`tomos.numeros_en_tomos`): el primero que se pueda abrir o, si no hay, el primero.
     """
     ids = list(dict.fromkeys(UUID(str(i)) for i in issue_ids))
     if not ids:
         return {}
     lote = await _cargar_lote(db, ids)
-    marcas = {i: marca for i, issue in lote.numeros.items()
-              if (marca := _uuid_o_none((issue.metadata_ or {}).get("cubierto_por_tomo")))}
-    tomos: dict[UUID, tuple[File, Issue, ReadingProgress | None]] = {}
-    legibles: set[UUID] = set()
-    if marcas:
-        filas = (await db.execute(
-            select(File, Issue, ReadingProgress)
-            .join(Issue, Issue.id == File.issue_id)
-            .outerjoin(ReadingProgress, ReadingProgress.issue_id == Issue.id)
-            .where(File.id.in_(set(marcas.values())), File.is_missing.is_(False))
-        )).all()
-        tomos = {f.id: (f, issue, progreso) for f, issue, progreso in filas}
-        legibles = {f.id for f in await _solo_legibles([f for f, _, _ in filas])}
+    en_tomos = numeros_en_tomos().subquery()
+    tomos: dict[UUID, list[tuple[File, Issue, ReadingProgress | None]]] = {}
+    # Un tomo o una publicación sin número no los recopila otro: no hay nada que preguntar.
+    sueltos = [i for i, n in lote.numeros.items() if n.issue_number and not admite_lista(n)]
+    for issue_id, *tomo in [] if not sueltos else (await db.execute(
+        select(en_tomos.c.issue_id, File, Issue, ReadingProgress)
+        .join(File, File.id == en_tomos.c.file_id).join(Issue, Issue.id == en_tomos.c.tomo_id)
+        .outerjoin(ReadingProgress, ReadingProgress.issue_id == Issue.id)
+        .where(en_tomos.c.issue_id.in_(sueltos)).order_by(File.id)
+    )).all():
+        tomos.setdefault(issue_id, []).append(tuple(tomo))
+    archivos = {f.id: f for de_uno in tomos.values() for f, _, _ in de_uno}
+    legibles = {f.id for f in await _solo_legibles(list(archivos.values()))}
     resultado = {}
     for issue_id in ids:
         issue = lote.numeros.get(issue_id)
         if issue is None:
             continue
-        tomo = tomos.get(marcas.get(issue_id))
-        if tomo is not None and tomo[1].series_id != issue.series_id:
-            tomo = None
+        suyos = tomos.get(issue_id, [])
+        tomo = next((t for t in suyos if t[0].id in legibles), suyos[0] if suyos else None)
         propio = issue_id in lote.con_archivo
         archivo = lote.por_defecto(issue_id)
         progreso, fuente = lote.progresos.get(issue_id), issue
         leido = any(p is not None and p.status is ReadingStatus.COMPLETED
-                    for p in (progreso, tomo[2] if tomo else None))
+                    for p in (progreso, *(t[2] for t in suyos)))
         por_tomo = False
         if archivo is None and tomo is not None:
             por_tomo = tomo[0].id in legibles or not propio

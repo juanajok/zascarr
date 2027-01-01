@@ -16,8 +16,8 @@ desaparece, la ficha de la serie sigue contando esos números como tuyos; las sa
 | D | Decisión | Por qué |
 |---|---|---|
 | D-1 | Se conserva que un número recopilado cuenta como tuyo | Decisión del PO del 2026-11-16 |
-| D-2 | Lo dicho se guarda donde ya estaba: `numeros_cubiertos` en el archivo y `cubierto_por_tomo` en cada número. Sin migración | El modelo de ediciones de `identidad-editorial-cobertura.md` es un cambio de catálogo aparte; esto no lo impide |
-| D-3 | La lista del archivo manda; las marcas se recalculan | Dos tomos pueden recopilar el mismo número: al corregir uno, lo sigue cubriendo el otro |
+| D-2 | Lo dicho se guarda donde ya estaba: `numeros_cubiertos` en el archivo. Sin migración | El modelo de ediciones de `identidad-editorial-cobertura.md` es un cambio de catálogo aparte; esto no lo impide |
+| D-3 | La lista del archivo es lo único que se guarda. Qué tomo recopila cada número se calcula al leer; la marca `cubierto_por_tomo` ya no se escribe ni se mira | Revisado el 2027-01-01 (#1729): la marca solo nombraba un tomo. Si su archivo desaparecía, las sagas daban el número por perdido aunque otro tomo lo recopilara; y no seguía a un tomo que cambiaba de serie |
 | D-4 | Solo números de la misma serie | Cruzar series exige identificar ediciones |
 | D-5 | Un número creado al declararlo se retira al corregir la lista solo si nadie lo ha usado: lo creó un tomo, ya no lo recopila ninguno, sigue sin datos y ninguna tabla lo nombra (archivo, lectura, nota, saga, deseado…). Si no, se queda, sin contar como tuyo | Revisado el 2027-01-01 (#1729): antes no se borraba nunca y un «1-60» escrito por error dejaba 54 fichas vacías. Lo que tenga algo tuyo no se toca |
 | D-6 | Un «Tomo 1» que recopila el #1 cuenta ese número aunque no tenga ficha propia | El tomo ocupa el #1 del catálogo (`UNIQUE(series_id, issue_number, volume)`) y crear otro exigiría las ediciones |
@@ -33,8 +33,8 @@ desaparece, la ficha de la serie sigue contando esos números como tuyos; las sa
 
 ### R2. Qué cuenta
 Un número recopilado cuenta como tuyo solo si el archivo del tomo está disponible y sigue vinculado a una publicación de la misma serie: la regla de
-las sagas, ahora también en la ficha, la Biblioteca y el Inicio. Si el archivo vuelve, vuelve a contar. «Te faltan» y la Biblioteca leen la lista
-del tomo; las sagas y el porcentaje leído, la marca del número. Una marca rota no cuenta ni rompe la consulta.
+las sagas, ahora también en la ficha, la Biblioteca y el Inicio. Si el archivo vuelve, vuelve a contar. Todas las pantallas leen la lista
+del tomo. Si varios tomos recopilan un número, se lee en el primero que se pueda abrir, y está leído si lo está en cualquiera.
 
 El filtro de la Biblioteca cuenta todas las series de una pasada. Contando serie a serie, con 300 series y 5.100 números, el coste estimado activaba el
 JIT de PostgreSQL y tardaba 7,5 s; así, 0,06 s (antes de esta historia, 0,24 s).
@@ -54,6 +54,7 @@ JIT de PostgreSQL y tardaba 7,5 s; así, 0,06 s (antes de esta historia, 0,24 s)
 | P-6 | «Tomo 1» que recopila el #1: cuenta, y el tomo sigue en «Tomos y especiales» |
 | P-7 | La ficha del tomo y la de la serie lo enseñan; «Te faltan» cambia |
 | P-9 | Al acortar la lista se retiran las fichas vacías que creó el tomo; las usadas, las de otro tomo y las que no creó un tomo se quedan |
+| P-10 | Dos tomos recopilan un número y desaparece uno: las sagas y el porcentaje leído usan el otro. Un tomo que cambia de serie lleva su lista. Una marca antigua no cuenta |
 
 ## 5. Fuera
 
