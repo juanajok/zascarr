@@ -35,11 +35,12 @@ RAIZ2="${W}/opt2/zascarr"; mkdir -p "${RAIZ2}"; copiar_repo "${RAIZ2}"
 mkdir -p "${W}/datos/postgres" && echo 15 > "${W}/datos/postgres/PG_VERSION"
 : > "${W}/docker.log"
 ejecutar_instalador "${RAIZ2}"
-if [[ "${RC}" -ne 0 ]] && ! llego_a_postgres && grep -q 'No he cambiado ninguna contraseña' "${W}/salida.err"; then
+if [[ "${RC}" -eq 20 ]] && ! llego_a_postgres && grep -q 'No he cambiado ninguna contraseña' "${W}/salida.err"; then
     pass I05 "con una base ya creada y sin contraseña, el instalador se detiene con mensaje de recuperación"
 else fail I05 "rc=${RC}; llegó a Postgres=$(llego_a_postgres && echo si || echo no)"; fi
-if grep -q '^DB_PASSWORD=cambia_esto_ahora$' "${RAIZ2}/.env"; then pass I05b "y no inventó una contraseña nueva en el .env"
-else fail I05b "el .env cambió"; fi
+# BL-INST1 R0: se para en la fase de comprobación, antes de copiar .env.example: no queda ningún .env.
+if [[ ! -e "${RAIZ2}/.env" ]]; then pass I05b "y no creó un .env ni inventó una contraseña"
+else fail I05b "dejó un .env que no estaba"; fi
 rm -rf "${W}/datos/postgres"
 
 # ── I06: una credencial válida y existente se conserva ───────────────────────────────────────────
