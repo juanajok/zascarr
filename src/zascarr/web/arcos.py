@@ -545,6 +545,12 @@ async def eliminar_arco_confirmar(arco_id: UUID,
     return _redirigir("/ui/arcos?guardado=borrada")
 
 
+@router.get("/{arco_id}/numeros")
+async def numeros_de_arco(arco_id: UUID) -> Response:
+    """U52: recargar la dirección que deja un error al añadir lleva a la saga, no a un 405."""
+    return _redirigir(f"/ui/arcos/{arco_id}")
+
+
 @router.post("/{arco_id}/numeros")
 async def anadir_numero(arco_id: UUID, request: Request,
                         serie: str = Form(default=""), numero: str = Form(default=""),

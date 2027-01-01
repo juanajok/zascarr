@@ -112,8 +112,8 @@ def test_detalle_muestra_series_y_selector():
     # Sin imágenes masivas: la portada de cada serie se pide solo al fragmento.
     assert 'src="/ui/series/s1/portada"' not in r.text
     assert 'src="/ui/series/s2/portada"' not in r.text
-    assert "Guardada: Buscar los números que faltan" in r.text
-    assert "Efectiva: No buscar automáticamente" in r.text
+    # U53: se dice qué pasa con la serie, no los dos valores internos.
+    assert "Ahora: No buscar automáticamente (por la colección)" in r.text
     assert "No buscar automáticamente" in r.text
     assert "Borrar esta colección" in r.text
     assert "confirm(" not in r.text

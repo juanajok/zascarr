@@ -42,6 +42,7 @@ from zascarr.models import (
     SeriesKind,
 )
 from zascarr.services.alias_decisiones import aprender_alias
+from zascarr.services.busqueda_titulo import condicion_de_titulo
 from zascarr.services.importer import build_library_path
 from zascarr.services.raices import FotoDeRaices, RaizNoDisponibleError
 from zascarr.utils.fs import safe_move_en_raiz_async, sanear_excepcion
@@ -175,6 +176,10 @@ class ReviewService:
             .where(*self._condiciones_pendientes(solo_sugerencia=solo_sugerencia))
         )).scalar_one()
 
+    async def hay_archivos(self) -> bool:
+        """¿Hay algún archivo registrado? Distingue «todo clasificado» de «sin empezar» (U48)."""
+        return bool((await self.db.execute(select(select(File.id).exists()))).scalar_one())
+
     async def pending_files(self, limit: int = 50, *, solo_sugerencia: bool = False) -> list[File]:
         """Archivos sin match fiable que nadie ha resuelto ni descartado.
 
@@ -279,10 +284,10 @@ class ReviewService:
         """Búsqueda manual para el selector de la bandeja: coincidencia
         parcial de título, no la lógica estricta de SeriesMatcher (esa es
         para decidir sola; aquí decide una persona mirando la pantalla)."""
-        query = (query or "").strip()
-        if not query:
+        condicion = condicion_de_titulo(query)
+        if condicion is None:
             return []
-        consulta = select(Series).where(Series.title.ilike(f"%{query}%"))
+        consulta = select(Series).where(condicion)
         if not incluir_one_shot:
             # #1027: los tomos únicos no se ofrecen para asignar un número por
             # defecto; siguen en biblioteca y búsquedas. El selector tiene su

@@ -5,6 +5,7 @@ modifica arcos, no consulta fuentes y no toca archivos.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from uuid import UUID
 
@@ -13,6 +14,7 @@ from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from zascarr.core.matcher import normalize_title
 from zascarr.models import (
     File,
     Issue,
@@ -24,6 +26,7 @@ from zascarr.models import (
     Wishlist,
     WishlistOrigin,
 )
+from zascarr.services.ficha_numero import fecha_larga
 from zascarr.services.lector import (
     CONTINUAR,
     RELEER,
@@ -296,7 +299,7 @@ async def detalle_arco(db: AsyncSession, arco_id: UUID) -> DetalleArco | None:
             orden=int(f.reading_order), issue_id=str(f.issue_id),
             series_id=str(f.series_id), series=f.series_title,
             numero=f.issue_number or SIN_NUMERO, titulo=f.issue_title,
-            fecha=f.release_date.isoformat() if f.release_date else None,
+            fecha=fecha_larga(f.release_date),
             disponible=x.disponible, leido=x.leido,
             terminado=x.leido or terminado_para_seguir(
                 x.estado, x.pagina, x.total_paginas, x.origen_total),
@@ -475,19 +478,45 @@ async def eliminar_arco(db: AsyncSession, arco_id: UUID) -> bool:
     return True
 
 
-async def _serie_por_texto(db: AsyncSession, texto: str) -> Series | None:
-    """Una serie por id (UUID) o por título exacto; ambigüedad → None (se avisa)."""
+_ANIO_AL_FINAL = re.compile(r"\s*\((\d{4})\)\s*$")
+
+
+def _con_anio(serie: Series) -> str:
+    return f"{serie.title} ({serie.start_year})" if serie.start_year else serie.title
+
+
+async def _serie_por_texto(db: AsyncSession, texto: str) -> tuple[Series | None, str]:
+    """Una serie por id (UUID) o por título, con su año si hace falta; si no, el motivo (U52).
+
+    Sin tildes ni mayúsculas. Nunca elige por su cuenta entre dos series que se llaman igual.
+    """
     texto = (texto or "").strip()
     if not texto:
-        return None
+        return None, "Escribe la serie."
     try:
-        return await db.get(Series, UUID(texto))
+        serie = await db.get(Series, UUID(texto))
+        return serie, "" if serie is not None else "Esa serie ya no existe."
     except (ValueError, TypeError):
         pass
-    filas = (await db.execute(
-        select(Series).where(func.lower(Series.title) == texto.casefold())
-        .order_by(Series.start_year, Series.id).limit(2))).scalars().all()
-    return filas[0] if len(filas) == 1 else None
+    filas = await _series_con_titulo(db, texto)
+    if not filas and (anio := _ANIO_AL_FINAL.search(texto)):
+        filas = [s for s in await _series_con_titulo(db, texto[:anio.start()])
+                 if s.start_year == int(anio.group(1))]
+    if len(filas) == 1:
+        return filas[0], ""
+    if not filas:
+        return None, f"No hay ninguna serie llamada «{texto}» en tu biblioteca."
+    nombres = ", ".join(f"«{_con_anio(s)}»" for s in filas[:5])
+    return None, f"Hay {len(filas)} series con ese título. Escribe una de estas: {nombres}."
+
+
+async def _series_con_titulo(db: AsyncSession, titulo: str) -> list[Series]:
+    normalizado = normalize_title(titulo)
+    if not normalizado:
+        return []
+    return list((await db.execute(
+        select(Series).where(Series.title_norm == normalizado)
+        .order_by(Series.start_year, Series.id))).scalars().all())
 
 
 async def agregar_numero(db: AsyncSession, arco_id: UUID, *, serie: str,
@@ -498,10 +527,9 @@ async def agregar_numero(db: AsyncSession, arco_id: UUID, *, serie: str,
     numero = (numero or "").strip()
     if not numero:
         return ResultadoArco(False, {"numero": "Escribe el número."})
-    serie_obj = await _serie_por_texto(db, serie)
+    serie_obj, motivo = await _serie_por_texto(db, serie)
     if serie_obj is None:
-        return ResultadoArco(False, {
-            "serie": "No encuentro una única serie con ese nombre. Escribe el título exacto."})
+        return ResultadoArco(False, {"serie": motivo})
     issue = (await db.execute(select(Issue).where(
         Issue.series_id == serie_obj.id, Issue.issue_number == numero))).scalar_one_or_none()
     if issue is None:

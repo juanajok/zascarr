@@ -186,7 +186,8 @@ def test_la_leyenda_de_archivos_anuncia_la_misma_accion_que_el_boton():
     from pathlib import Path
     t = (Path(__file__).resolve().parents[1] / "src" / "zascarr" / "web"
          / "templates" / "issue_detail.html").read_text(encoding="utf-8")
-    assert '{% set accion_lectura = "Continuar" if lector_pagina > 1 else "Leer" %}' in t
+    assert ('{% set accion_lectura = "Volver a leer" if releer else '
+            '("Continuar" if lector_pagina > 1 else "Leer") %}') in t
     assert "El botón «{{ accion_lectura }}» abrirá" in t
     assert "Ahora «{{ accion_lectura }}» abrirá" in t
     assert "«{{ accion_lectura }}» abrirá {{ lector_archivo.nombre }}" in t

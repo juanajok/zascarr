@@ -25,6 +25,12 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 
 ### Cambiado
 
+- **Ronda de aceptación simulada (U44–U54, 2027-01-01).** Novedades abre al momento y trae la semana después; la búsqueda
+  de series admite palabras sueltas, en cualquier orden, y el año; las listas empiezan por «Continuar la lista» y borrarlas
+  pide confirmación; un número leído ofrece «Volver a leer»; un número que no tienes se pide desde su ficha; a una saga se
+  le pueden añadir números de series con el mismo título; «Por revisar» guía a quien aún no ha registrado su biblioteca.
+  Además, una grapa desaparecida ya no sale en «Tomos y especiales», Deseados no pinta cajas vacías y varios textos dejan
+  de contradecirse. Sin migraciones ni dependencias.
 - **Vinculación: otra edición es otra serie; una copia no es una edición (UXA-12b, #1250).** El panel
   del número ocupado distingue el formato distinto (otra línea: enlaza a elegir o crear su serie) de
   la copia o calidad distinta (otro archivo del mismo número). Sin migración ni cambios de modelo;

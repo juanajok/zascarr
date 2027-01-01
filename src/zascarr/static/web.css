@@ -786,6 +786,9 @@ button.primary,
   overflow: hidden;
   display: flex; flex-direction: column;
 }
+/* U53: como panel de una ficha de datos, el texto no toca el borde. */
+section.pending-card { padding: var(--space-3) var(--space-4); }
+section.pending-card + section.pending-card { margin-top: var(--space-4); }
 /* La fila horizontal es SOLO de la cola. `.pending-card` también es el panel de Estado (comprobaciones,
    cortesía), de las fichas de datos y de Sueltos: con la fila general, la tabla de comprobaciones de
    /estado salía en una línea apretada («Base / de / datos») y las secciones de datos, de lado. */
@@ -3634,6 +3637,8 @@ body:has(.lector-escena) .skip { display: none; }
 .lista-items form.inline, .lista-borrar { display: inline; }
 .lista-items .btn, .form-lista-opciones .btn, .lista-borrar .btn, .lista-opciones-gestion .btn { min-height: 44px; }
 .lista-borrar { display: block; margin-top: var(--space-4); }
+.lista-editar { margin-top: var(--space-4); }
+.lista-editar[open] > summary { margin-bottom: var(--space-3); }
 
 /* #1078: archivo preferido para leer */
 .archivo-preferido { margin: var(--space-2) 0; }
@@ -3663,7 +3668,6 @@ body:has(.lector-escena) .skip { display: none; }
 .form-lista-opciones select, .form-lista-opciones .btn { min-height: 44px; width: 100%; box-sizing: border-box; }
 .lista-item-acciones { display: flex; flex-wrap: wrap; gap: var(--space-1); align-items: center; flex: 1 1 100%; }
 .lista-item-acciones .btn { min-height: 44px; }
-@media (max-width: 480px) { .lista-item-acciones { flex-direction: column; align-items: stretch; } }
 
 /* BL-QUIERO1: «¿Qué quieres?». Cada opción y cada casilla, con 44 px de objetivo. */
 .quiero-opciones { border: 0; padding: 0; margin: var(--space-2) 0; min-width: 0; }

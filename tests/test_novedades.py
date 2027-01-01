@@ -94,7 +94,7 @@ def test_la_pantalla_pinta_la_semana(monkeypatch):
     monkeypatch.setattr(web, "cargar_semana", _cargar)
     app.dependency_overrides[get_db] = lambda: object()
     try:
-        r = TestClient(app).get("/ui/novedades?semana=2026-11-18")
+        r = TestClient(app).get("/ui/novedades?semana=2026-11-18&cargar=1")
     finally:
         app.dependency_overrides.pop(get_db, None)
     assert r.status_code == 200
@@ -150,7 +150,7 @@ def test_la_pantalla_vacia_usa_el_estado_vacio(monkeypatch):
     monkeypatch.setattr(web, "cargar_semana", _vacia)
     app.dependency_overrides[get_db] = lambda: object()
     try:
-        r = TestClient(app).get("/ui/novedades?semana=2026-11-18")
+        r = TestClient(app).get("/ui/novedades?semana=2026-11-18&cargar=1")
     finally:
         app.dependency_overrides.pop(get_db, None)
     assert r.status_code == 200 and "empty-state" in r.text
@@ -168,7 +168,7 @@ def test_la_vista_y_la_api_no_se_cachean(monkeypatch):
     monkeypatch.setattr(web, "cargar_semana", _cargar)
     app.dependency_overrides[get_db] = lambda: object()
     try:
-        r_ui = TestClient(app).get("/ui/novedades")
+        r_ui = TestClient(app).get("/ui/novedades?cargar=1")
         r_api = TestClient(app).get("/api/novedades")
     finally:
         app.dependency_overrides.pop(get_db, None)
@@ -216,7 +216,7 @@ def test_la_pantalla_muestra_fuente_espanola_y_sin_numero(monkeypatch):
     monkeypatch.setattr(web, "cargar_semana", _cargar)
     app.dependency_overrides[get_db] = lambda: object()
     try:
-        r = TestClient(app).get("/ui/novedades?semana=2026-11-23&todo=1")
+        r = TestClient(app).get("/ui/novedades?semana=2026-11-23&todo=1&cargar=1")
     finally:
         app.dependency_overrides.pop(get_db, None)
     assert r.status_code == 200
@@ -321,7 +321,7 @@ def test_las_tarjetas_usan_portada_local_y_marcador_si_no_hay_serie(monkeypatch)
     monkeypatch.setattr(web, "cargar_semana", _cargar)
     app.dependency_overrides[get_db] = lambda: object()
     try:
-        r = TestClient(app).get("/ui/novedades?semana=2026-11-23&todo=1")
+        r = TestClient(app).get("/ui/novedades?semana=2026-11-23&todo=1&cargar=1")
     finally:
         app.dependency_overrides.pop(get_db, None)
     assert r.status_code == 200
@@ -349,7 +349,7 @@ def test_si_la_serie_casa_pero_no_tiene_portada_no_se_pide_la_imagen(monkeypatch
     monkeypatch.setattr(web, "cargar_semana", _cargar)
     app.dependency_overrides[get_db] = lambda: object()
     try:
-        r = TestClient(app).get("/ui/novedades?semana=2026-11-23")
+        r = TestClient(app).get("/ui/novedades?semana=2026-11-23&cargar=1")
     finally:
         app.dependency_overrides.pop(get_db, None)
     assert f"/ui/series/{sid}/portada" not in r.text
