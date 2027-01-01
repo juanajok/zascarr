@@ -313,7 +313,7 @@ class TestPurgaResuelveComoCompose:
 
         assert salida.returncode == 1
         assert "sigue ahí: lector logs" in texto(salida)
-        # El comando que propone tiene que valer tal cual (antes: `{lector logs}`, que no borra nada).
+        # El comando propuesto tiene que valer tal cual (antes: `{lector logs}`, que no borra).
         assert f"sudo rm -rf {datos}/lector {datos}/logs" in texto(salida)
         assert "Datos de la app borrados" not in texto(salida)
 

@@ -90,7 +90,10 @@ class TestScripts:
     def test_la_purga_sigue_limpiando_el_directorio_heredado(self):
         """`redis/` puede existir en instalaciones anteriores: `--purge` tiene que seguir borrándolo."""
         t = (RAIZ / "scripts" / "uninstall.sh").read_text(encoding="utf-8")
-        assert "/purgar/redis" in t and "--remove-orphans" in t
+        # El borrado en sí lo comprueba `test_uninstall.py`; aquí, que `redis` no se caiga de la lista.
+        lista = next(li for li in t.splitlines() if li.startswith("SUBCARPETAS_APP=("))
+        assert "redis" in lista.partition("(")[2].rstrip(")").split()
+        assert "--remove-orphans" in t
 
 
 class TestDocumentacionViva:
