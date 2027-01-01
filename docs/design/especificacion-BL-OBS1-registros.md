@@ -27,7 +27,8 @@
 `timestamp` (ISO 8601 UTC), `level`, `event` (`dominio.accion`) y `version`, siempre. Además:
 
 - En una petición: `request_id`, `method`, `path`. **`path` es la plantilla de la ruta** (`/ui/series/{series_id}`), no
-  la URL: agrupa y no puede llevar nombres. Sin ruta que case: `(sin ruta)`; estáticos: `/static`.
+  la URL: agrupa y no puede llevar nombres. Sin ruta que case, o cortada antes de
+  enrutar (contraseña, base caída): `/ui/(sin ruta)`, `/api/(sin ruta)` o `(sin ruta)`; estáticos: `/static`.
 - En un trabajo periódico: `tarea` y `ciclo_id`, iguales en todas las líneas de la misma vuelta.
 - De una biblioteca: `event=lib.<logger>` y `mensaje`. Las ajenas, desde WARNING; uvicorn, desde INFO.
 

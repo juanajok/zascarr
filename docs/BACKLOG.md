@@ -2448,6 +2448,15 @@ como importado con «recuperado»).
 - ~~El rango `1..total_issues` sigue asumiendo numeración que arranca en el #1.~~ **Cerrado por BL-NUM1**
   para las series con la lista de Comic Vine; sin lista (fuente apagada, total a mano) sigue el rango.
 
+## BL-OBS1: registros fiables para diagnosticar (2027-01-01) — hecho en la rama, sin desplegar
+
+Once fallos reproducidos y corregidos en la cadena común, sin reescribir las llamadas a `logger`: visor al revés, trazas sin
+su causa, 500 y bibliotecas fuera del fichero, `path` siempre `[ruta]`, `X-Request-ID` sin validar, nivel perdido en el búfer,
+acceso sin duración, trabajos parados indistinguibles de ociosos, pérdidas de disco mudas y traza repetida con la base caída.
+Mecanismo: `utils/observabilidad.py` (contadores de memoria constante, `ciclo()` y latido), un `Handler` que lleva `logging` a
+structlog y un middleware ASGI puro. Contrato: `docs/design/especificacion-BL-OBS1-registros.md`. **Falta** la pasada de SecOps
+(toca el saneo #369: `sanear_traza` y `PlantillaDeRuta`) y medirlo en arm64.
+
 ## Deuda técnica registrada (observabilidad del logging, 2026-09-30) — resuelta parcialmente 2026-11-17
 
 > `LOG_LEVEL`/`LOG_JSON` ya se cablean a structlog, stdout es JSON y las peticiones llevan

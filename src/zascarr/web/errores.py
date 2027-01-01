@@ -25,6 +25,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Res
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from zascarr.middleware_cabeceras import aplicar_a_respuesta
+from zascarr.utils.observabilidad import CLAVE_REQUEST_ID
 from zascarr.web.routes import crear_templates
 
 logger = structlog.get_logger()
@@ -63,13 +64,13 @@ def _es_frase(detalle: object, status: int) -> bool:
 
 def pagina_error(request: Request, status: int, *, titulo: str | None = None,
                  mensaje: str | None = None, detalle: str | None = None,
-                 headers: dict[str, str] | None = None) -> HTMLResponse:
+                 codigo: str | None = None, headers: dict[str, str] | None = None) -> HTMLResponse:
     rotulo, frase = _TEXTOS.get(status, _GENERICO)
     titulo, mensaje = titulo or rotulo, mensaje or frase
     try:
         return templates.TemplateResponse(request, "error.html", {
             "titulo": titulo, "mensaje": mensaje, "detalle": detalle,
-            "enlace_estado": status >= 500,
+            "enlace_estado": status >= 500, "codigo": codigo,
         }, status_code=status, headers=headers)
     except Exception:
         # La página de error no puede convertirse en otro error: HTML mínimo, sin plantilla.
@@ -116,8 +117,11 @@ async def manejar_bd_no_disponible(
 
 async def manejar_inesperado(request: Request, exc: Exception) -> Response:
     """500. Starlette lo registra y lo vuelve a lanzar después: aquí solo se decide qué se ve."""
+    codigo = request.scope.get(CLAVE_REQUEST_ID)
     respuesta = (PlainTextResponse("Internal Server Error", status_code=500)
-                 if not quiere_pagina(request) else pagina_error(request, 500))
+                 if not quiere_pagina(request) else pagina_error(request, 500, codigo=codigo))
+    if codigo:  # este 500 se envía por fuera del middleware que pone la cabecera
+        respuesta.headers["X-Request-ID"] = codigo
     # #1229: este 500 lo envía `ServerErrorMiddleware`, por fuera del middleware de cabeceras.
     aplicar_a_respuesta(respuesta)
     return respuesta

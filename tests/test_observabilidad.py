@@ -27,8 +27,10 @@ log = structlog.get_logger()
 @pytest.fixture
 def fichero(tmp_path, monkeypatch):
     """La cadena REAL de la app escribiendo en un directorio temporal."""
-    escritor = EscritorJsonl(tmp_path / "logs")
-    monkeypatch.setattr(registro_archivo, "_writer", escritor)
+    antes = structlog.get_config()
+    monkeypatch.setattr(registro_archivo, "_writer", None)
+    assert registro_archivo.instalar_archivo_logs(SimpleNamespace(log_dir=tmp_path / "logs"))
+    escritor = registro_archivo._writer
     obs.reiniciar()
     registro_reciente.limpiar()
 
@@ -38,6 +40,7 @@ def fichero(tmp_path, monkeypatch):
         return [x for x in lineas if evento is None or x["event"] == evento]
     leer.escritor = escritor
     yield leer
+    structlog.configure(**antes)
     obs.reiniciar()
     registro_reciente.limpiar()
 
@@ -70,7 +73,7 @@ def _linea(i: int, **extra) -> dict:
 
 
 def test_el_visor_da_lo_mas_reciente(tmp_path, monkeypatch):
-    escritor = EscritorJsonl(tmp_path, max_bytes=4096, backups=12, retencion_dias=3650)
+    escritor = EscritorJsonl(tmp_path, max_bytes=2048, backups=30, retencion_dias=3650)
     for i in range(400):
         escritor.escribir(_linea(i))
     assert len(list(tmp_path.glob("*.jsonl"))) > 10   # también con «.10», que como texto va antes que «.2»
@@ -176,12 +179,15 @@ def test_path_es_la_plantilla(fichero):
     assert "path=/cosas/{nombre}" in registro_reciente.texto_reciente()
 
 
-def test_path_de_la_app_real(fichero):
-    """Los routers se montan con prefijo: la plantilla tiene que salir entera."""
+def test_path_de_la_app_real(fichero, monkeypatch):
+    """Los routers se montan con prefijo: la plantilla tiene que salir entera, no `/health`."""
+    monkeypatch.setattr(obs, "UMBRAL_LENTA_MS", 0)   # para que también se escriban las lecturas correctas
     c = TestClient(app, base_url="http://localhost", raise_server_exceptions=False)
-    c.post("/api/series/no-es-uuid/no-existe-esto")
-    c.get("/ui/logs?limite=0")
-    assert fichero("http.peticion")[-1] | {"path": "/ui/logs", "status": 422} == fichero("http.peticion")[-1]
+    c.get("/api/health")
+    c.get("/static/web.css")
+    c.get("/ui/no-existe/Privada")
+    assert [e["path"] for e in fichero("http.peticion")] == ["/api/health", "/static", "/ui/(sin ruta)"]
+    assert fichero("http.peticion")[0]["lenta"] is True
 
 
 def test_un_log_con_una_ruta_de_disco_en_path_se_sigue_saneando(fichero):

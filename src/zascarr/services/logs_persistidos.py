@@ -12,11 +12,15 @@ from datetime import datetime
 from pathlib import Path
 
 from zascarr.config import get_settings
+from zascarr.utils.registro_archivo import ordenar_recientes
 
 _NOMBRE = re.compile(r"^zascarr-(\d{4}-\d{2}-\d{2})(?:\.(\d+))?\.jsonl$")
 _FECHA = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _HORA = re.compile(r"^\d{2}(?::\d{2})?$")
+_CODIGO = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 _MAX = 1000
+#: Gravedad mínima del filtro → niveles que incluye.
+GRAVEDADES = {"warning": ("warning", "error", "critical"), "error": ("error", "critical")}
 
 
 def directorio(settings=None) -> Path:
@@ -36,7 +40,7 @@ def _archivos(directorio_logs: Path, fecha: str | None = None) -> list[Path]:
         if fecha is not None and m.group(1) != fecha:
             continue
         salida.append(entrada)
-    return sorted(salida, key=lambda p: p.name, reverse=True)
+    return ordenar_recientes(salida)
 
 
 def dias_disponibles(settings=None) -> list[dict]:
@@ -70,37 +74,42 @@ def _hora(evento: dict) -> str:
 
 
 def leer_eventos(settings=None, *, fecha: str = "", hora: str = "",
-                 evento: str = "", limite: int = 300) -> list[dict]:
-    """Eventos más recientes que cumplen los filtros; nunca devuelve más de `_MAX`."""
-    if fecha and not _FECHA.match(fecha):
+                 evento: str = "", nivel: str = "", codigo: str = "",
+                 limite: int = 300) -> list[dict]:
+    """Los eventos más recientes que cumplen los filtros, del más nuevo al más antiguo.
+
+    `nivel` es la gravedad mínima; `codigo`, un `request_id` o `ciclo_id` exacto. Un filtro
+    con formato inválido no devuelve nada. Nunca más de `_MAX`.
+    """
+    if (fecha and not _FECHA.match(fecha)) or (hora and not _HORA.match(hora)):
         return []
-    if hora and not _HORA.match(hora):
+    if (nivel and nivel not in GRAVEDADES) or (codigo and not _CODIGO.match(codigo)):
         return []
     limite = max(1, min(int(limite), _MAX))
     encontrados: list[dict] = []
     for archivo in _archivos(directorio(settings), fecha or None):
         try:
-            with archivo.open("r", encoding="utf-8", errors="replace") as fh:
-                for linea in fh:
-                    dato = _evento(linea)
-                    if dato is None:
-                        continue
-                    if hora:
-                        h = _hora(dato)
-                        if not (h == hora or (len(hora) == 2 and h.startswith(hora + ":"))):
-                            continue
-                    if evento and str(dato.get("event", "")) != evento:
-                        continue
-                    encontrados.append(dato)
-                    if len(encontrados) >= limite:
-                        break
+            lineas = archivo.read_text(encoding="utf-8", errors="replace").split("\n")
         except OSError:
             continue
-        if len(encontrados) >= limite:
-            break
-    # Los ficheros se recorren de más nuevo a más viejo; dentro de un fichero se
-    # conserva el orden de escritura. El visor muestra lo más reciente primero.
-    return encontrados[:limite]
+        # Cada fichero está acotado por LOG_MAX_BYTES; se recorre desde el final.
+        for linea in reversed(lineas):
+            if (codigo and codigo not in linea) or (dato := _evento(linea)) is None:
+                continue
+            if hora:
+                h = _hora(dato)
+                if not (h == hora or (len(hora) == 2 and h.startswith(hora + ":"))):
+                    continue
+            if evento and str(dato.get("event", "")) != evento:
+                continue
+            if nivel and dato.get("level") not in GRAVEDADES[nivel]:
+                continue
+            if codigo and codigo not in (dato.get("request_id"), dato.get("ciclo_id")):
+                continue
+            encontrados.append(dato)
+            if len(encontrados) >= limite:
+                return encontrados
+    return encontrados
 
 
 def eventos_disponibles(settings=None, *, fecha: str = "") -> list[str]:

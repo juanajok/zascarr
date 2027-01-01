@@ -24,12 +24,20 @@
       {% for e in eventos %}<option value="{{ e }}" {% if e == evento %}selected{% endif %}>{{ e }}</option>{% endfor %}
     </select>
   </label>
+  <label>Gravedad
+    <select name="nivel">
+      <option value="">Todas</option>
+      <option value="warning" {% if nivel == "warning" %}selected{% endif %}>Avisos y errores</option>
+      <option value="error" {% if nivel == "error" %}selected{% endif %}>Solo errores</option>
+    </select>
+  </label>
+  <label>Código <input type="text" name="codigo" value="{{ codigo }}" placeholder="El que da la página de error" maxlength="64"></label>
   <button type="submit">Filtrar</button>
-  <a class="btn ghost sm" href="/ui/logs?fecha={{ fecha | urlencode }}&amp;hora={{ hora | urlencode }}&amp;evento={{ evento | urlencode }}">Descargar este filtro</a>
+  <a class="btn ghost sm" href="/ui/logs?fecha={{ fecha | urlencode }}&amp;hora={{ hora | urlencode }}&amp;evento={{ evento | urlencode }}&amp;nivel={{ nivel | urlencode }}&amp;codigo={{ codigo | urlencode }}">Descargar este filtro</a>
 </form>
 
 {% if filas %}
-<p class="muted">{{ filas | length }} eventos (máximo 300 en pantalla; la descarga incluye hasta 1.000).</p>
+<p class="muted">{{ filas | length }} eventos, lo más reciente primero (máximo 300 en pantalla; la descarga incluye hasta 1.000).</p>
 <div class="tabla-logs">
   {% for e in filas %}
   <article class="log-linea">

@@ -15,6 +15,8 @@ from typing import Any
 
 import structlog
 
+from zascarr.utils.observabilidad import PlantillaDeRuta, ya_registrada
+
 _CLAVE_SECRETA = re.compile(
     r"(?i)(password|passwd|contrase(?:n|ñ)a|secret|token|api[_-]?key|authorization|cookie|bearer|session)")
 _FILE_URL = re.compile(r"(?i)file://[^\s\"'<>]+")
@@ -38,6 +40,10 @@ _RUTA_ABS = re.compile(
 #: plantilla no puede cambiar su número, o `record.getMessage()` revienta.
 _FORMATO = re.compile(r"%(?:\([^)]+\))?[#0\- +]?\d*(?:\.\d+)?[hlL]?[diouxXeEfFgGcrsa%]")
 _MAX = 2000
+#: Una traza se recorta por el medio: el principio dice dónde empezó y el final, la causa.
+_MAX_TRAZA = 8000
+_CABEZA_TRAZA = 1800
+_MARCA_RECORTE = "[… traza recortada …]"
 #: Prefiltro barato: si no hay nada con pinta sensible, no se recorren los regex.
 _SOSPECHOSO = re.compile(
     r"[/:@=.#'\"\\]|(?i:bearer|password|passwd|contrase|secret|token|api[_-]?key|authorization|cookie|session)")
@@ -95,6 +101,30 @@ def sanear_texto(texto: str, *, raices: tuple[str, ...] | None = None) -> str:
         return texto
     if len(texto) > _MAX:
         texto = texto[:_MAX] + "…"
+    return _redactar(texto, raices)
+
+
+def sanear_traza(texto: str) -> str:
+    """Como `sanear_texto`, pero conserva el final de la traza, que es donde está la causa.
+
+    El corte cae siempre en un salto de línea: a mitad de línea podría separar un secreto de la
+    clave que permite reconocerlo, o una carpeta de su raíz. Una última línea que no quepa
+    entera se descarta.
+    """
+    if not isinstance(texto, str) or not texto:
+        return texto
+    texto = texto.rstrip()
+    if len(texto) > _MAX_TRAZA:
+        cabeza = texto[:_CABEZA_TRAZA]
+        margen = _MAX_TRAZA - _CABEZA_TRAZA - len(_MARCA_RECORTE) - 2
+        _, salto, cola = texto[-margen:].partition("\n")
+        cabeza = cabeza.rpartition("\n")[0] or cabeza
+        texto = f"{cabeza}\n{_MARCA_RECORTE}" + (f"\n{cola}" if salto else "")
+    # Redactar puede alargar un poco (`/a` → `[ruta]`); lo que sobre se quita ya saneado.
+    return _redactar(texto, None)[:_MAX_TRAZA]
+
+
+def _redactar(texto: str, raices: tuple[str, ...] | None) -> str:
     if not _SOSPECHOSO.search(texto):
         return texto
     try:
@@ -134,6 +164,8 @@ def sanear_valor(valor: Any, *, clave: str = "", profundidad: int = 0) -> Any:
     try:
         if _CLAVE_SECRETA.search(clave):
             return "[credencial]"
+        if isinstance(valor, PlantillaDeRuta):
+            return valor
         if isinstance(valor, str):
             return sanear_texto(valor)
         if isinstance(valor, dict):
@@ -163,7 +195,9 @@ def sanear_evento(_logger: Any, _metodo: str, evento: dict[str, Any]) -> dict[st
         salida: dict[str, Any] = {}
         for clave, valor in evento.items():
             k = sanear_texto(str(clave))
-            if k in {"event", "exception", "exc_text"} and isinstance(valor, str):
+            if k in {"exception", "exc_text", "stack"} and isinstance(valor, str):
+                salida[k] = sanear_traza(valor)
+            elif k == "event" and isinstance(valor, str):
                 salida[k] = sanear_texto(valor)
             else:
                 salida[k] = sanear_valor(valor, clave=str(clave))
@@ -229,10 +263,10 @@ class FiltroSaneado(logging.Filter):
             if record.stack_info:
                 record.stack_info = sanear_texto(record.stack_info)
             if record.exc_info and not record.exc_text:
-                record.exc_text = sanear_texto(
+                record.exc_text = sanear_traza(
                     "".join(traceback.format_exception(*record.exc_info)))
             elif record.exc_text:
-                record.exc_text = sanear_texto(record.exc_text)
+                record.exc_text = sanear_traza(record.exc_text)
             record.exc_info = None  # un formatter de %(exc_info)s no ve la tupla cruda
             return True
         except Exception:  # noqa: BLE001
@@ -301,11 +335,13 @@ def _sanear_record_en_origen(record: logging.LogRecord) -> None:
             record.__dict__[nombre] = sanear_valor(valor, clave=nombre)
         if record.stack_info:
             record.stack_info = sanear_texto(record.stack_info)
+        if record.exc_info:
+            record.ya_registrada = ya_registrada(record.exc_info[1])
         if record.exc_info and not record.exc_text:
-            record.exc_text = sanear_texto(
+            record.exc_text = sanear_traza(
                 "".join(traceback.format_exception(*record.exc_info)))
         elif record.exc_text:
-            record.exc_text = sanear_texto(record.exc_text)
+            record.exc_text = sanear_traza(record.exc_text)
         # Un formatter que use %(exc_info)s no debe poder imprimir la tupla cruda.
         record.exc_info = None
         record._sec_log_saneado = True
