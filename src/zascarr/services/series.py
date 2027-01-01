@@ -20,7 +20,7 @@ from sqlalchemy import Integer, String, and_, case, cast, exists, func, or_, sel
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from zascarr.core.matcher import normalize_title
+from zascarr.core.generos import patrones_de_genero
 from zascarr.models import (
     Character,
     Creator,
@@ -156,16 +156,22 @@ class SeriesService:
         if publisher_id:
             query = query.where(Series.publisher_id == publisher_id)
         if genre:
-            # U36: el género es un nombre libre de las fuentes. Se compara con
-            # las mismas reglas de plegado que la búsqueda de títulos (sin
-            # mayúsculas, tildes ni signos); el nombre lo sigue mostrando la
-            # ficha, no se toca ni se convierte en taxonomía.
-            normalizado = normalize_title(genre)
-            if normalizado:
+            # U43: se busca el texto tal cual (U36) y las etiquetas/alias de los
+            # géneros conocidos. La ficha y el filtro comparten
+            # `core/generos.py`; no se reescriben filas ni se inventan géneros.
+            patrones = patrones_de_genero(genre)
+            if patrones:
+                condiciones = []
+                for patron in patrones:
+                    like = f"%{patron}%"
+                    condiciones.extend((
+                        func.f_title_norm(Genre.name).like(like),
+                        func.f_title_norm(func.coalesce(Genre.name_es, "")).like(like),
+                    ))
                 query = query.where(Series.id.in_(
                     select(series_genres.c.series_id)
                     .join(Genre, Genre.id == series_genres.c.genre_id)
-                    .where(func.f_title_norm(Genre.name).like(f"%{normalizado}%"))
+                    .where(or_(*condiciones))
                 ))
         # #665: nunca JOIN + DISTINCT. El ORDER BY usa `coalesce(...)`, que no
         # está en el SELECT de `series`; PostgreSQL rechaza esa combinación con

@@ -1,4 +1,4 @@
-"""U36: la Biblioteca filtra por el género que ya muestra la ficha."""
+"""U36/U43: la Biblioteca filtra por el género que ya muestra la ficha."""
 from __future__ import annotations
 
 import os
@@ -25,10 +25,11 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-async def _serie_con_genero(s, titulo: str, genero: str, numero: str):
+async def _serie_con_genero(s, titulo: str, genero: str, numero: str, *,
+                             name_es: str | None = None):
     fila = (await s.execute(select(Genre).where(Genre.name == genero))).scalar_one_or_none()
     if fila is None:
-        fila = Genre(id=uuid4(), name=genero)
+        fila = Genre(id=uuid4(), name=genero, name_es=name_es)
         s.add(fila)
         await s.flush()
     serie = Series(id=uuid4(), title=titulo, tradition=ComicTradition.AMERICAN,
@@ -44,6 +45,7 @@ async def _serie_con_genero(s, titulo: str, genero: str, numero: str):
     await s.execute(series_genres.insert().values(
         series_id=serie.id, genre_id=fila.id))
     await s.flush()
+    return serie
 
 
 @pytest.mark.asyncio
@@ -84,3 +86,47 @@ async def test_un_genero_sin_tilde_encuentra_el_nombre_con_tilde(entorno):
     assert "Ciencia ficción: Las estrellas" in r.text
     assert 'value="CIENCIA FICCION"' in r.text
     assert "Género: CIENCIA FICCION" in r.text
+
+
+@pytest.mark.asyncio
+async def test_ciencia_ficcion_y_terror_por_sus_alias(entorno):
+    """U43: se filtra por la etiqueta española aunque la fuente diga Sci-Fi u horror."""
+    from sqlalchemy import func
+
+    from zascarr.models import Genre
+
+    async with entorno.banco.fabrica() as s:
+        await _serie_con_genero(s, "AKIRA", "Sci-Fi", "1")
+        await _serie_con_genero(s, "Noche de terror", "horror", "2")
+        await s.commit()
+        generos_antes = (await s.execute(select(func.count()).select_from(Genre))).scalar_one()
+
+    async with cliente() as c:
+        ciencia = await c.get("/ui/biblioteca?genero=ciencia+ficcion")
+        fuente = await c.get("/ui/biblioteca?genero=sci_fi")
+        terror = await c.get("/ui/biblioteca?genero=terror")
+        misterio = await c.get("/ui/biblioteca?genero=misterio")
+
+    assert "AKIRA" in ciencia.text and "Noche de terror" not in ciencia.text
+    assert "AKIRA" in fuente.text
+    assert "Noche de terror" in terror.text and "AKIRA" not in terror.text
+    assert "AKIRA" not in misterio.text and "Noche de terror" not in misterio.text
+
+    async with entorno.banco.fabrica() as s:
+        generos_despues = (await s.execute(select(func.count()).select_from(Genre))).scalar_one()
+    assert generos_despues == generos_antes
+
+
+@pytest.mark.asyncio
+async def test_ficha_muestra_la_etiqueta_espaniola(entorno):
+    """U43: la ficha también usa el mapa compartido, no el nombre crudo de la fuente."""
+    async with entorno.banco.fabrica() as s:
+        serie = await _serie_con_genero(s, "AKIRA", "Sci-Fi", "1")
+        await s.commit()
+
+    async with cliente() as c:
+        ficha = await c.get(f"/ui/series/{serie.id}")
+
+    assert ficha.status_code == 200
+    assert "Ciencia ficción" in ficha.text
+    assert "Sci-Fi" not in ficha.text

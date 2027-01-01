@@ -54,7 +54,7 @@
     <h1>{{ series.title }}{% if series.start_year %} <span class="subtitle anio-titulo">({{ series.start_year }})</span>{% endif %}</h1>
     {% if series.publisher %}<p class="series-meta"><a class="chip chip-filtro" href="/ui/biblioteca?publisher_id={{ series.publisher.id }}">{{ series.publisher.name }}</a></p>{% endif %}
     {% if series.genres %}
-    <p class="series-meta">{{ series.genres|map(attribute="name")|join(", ") }}</p>
+    <p class="series-meta">{{ series.genres|generos }}</p>
     {% endif %}
     {#- UXA-09: una sola acción principal, junto al título para que se vea sin desplazarse en el móvil.
         «Continuar» si hay progreso, «Leer» si hay destino claro, y «Añadir números del disco» solo

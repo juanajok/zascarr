@@ -49,7 +49,7 @@ tareas 4–5. Los demás perfiles completaron su recorrido.
 
 La ronda anotó **71 hallazgos de sesión**: 4 de nivel **A**, 34 **M** y 33 **B**. Varios
 perfiles repiten la misma causa; el informe los agrupa por problema. Las tarjetas nuevas son
-**U30–U42**; el resto queda como observación o descarte con su motivo.
+**U30–U43**; el resto queda como observación o descarte con su motivo.
 
 ### Altos
 
@@ -190,7 +190,7 @@ perfiles repiten la misma causa; el informe los agrupa por problema. Las tarjeta
 
 ## 5. Backlog y SDD/TDD
 
-Las tarjetas **U30–U42** están en la
+Las tarjetas **U30–U43** están en la
 [Épica U](../BACKLOG.md#ampliación-de-la-épica-u-ronda-masiva-con-subagentes-2026-12-28) y cada
 una enlaza a su especificación:
 
@@ -207,6 +207,7 @@ una enlaza a su especificación:
 - [U40 — El destino de «Saltar al contenido» muestra el foco](especificacion-U40-foco-salto-visible.md)
 - [U41 — Al buscar con teclado, el foco pasa a los resultados](especificacion-U41-foco-resultados-teclado.md)
 - [U42 — El selector de tema muestra la palabra «Tema»](especificacion-U42-etiqueta-tema-visible.md)
+- [U43 — Los géneros conocidos se leen y filtran en español](especificacion-U43-genero-en-espanol.md)
 
 Cada especificación tiene un contrato con criterios C01… y una prueba prevista por criterio.
 El orden de trabajo es el de CLAUDE.md §9: **spec → test rojo por el motivo esperado →
@@ -232,7 +233,9 @@ con su motivo; no se crean filas duplicadas en el backlog.
 ## 7. Correcciones y verificación (2026-12-28)
 
 Se implementaron U30–U42 con sus specs, sus pruebas rojas y la implementación mínima. La
-verificación se ejecutó sobre el árbol de la rama:
+verificación se ejecutó sobre el árbol de la rama. La validación real posterior añadió
+U43 (etiquetas y alias de género), en la rama `feat/u43-genero-en-espanol`, pendiente de
+revisión:
 
 - **Suite unitaria (sin `TEST_DATABASE_URL`, como usuario no root):** 14.155 passed, 2 failed,
   3.164 skipped, 11 xfailed y 382 subtests en 15:49. Los dos fallos son los mismos ajenos que
@@ -271,8 +274,10 @@ del contenedor:
   `Green Lantern` 30 (33 filas, 30 disponibles), coherente con el criterio de la ficha.
 - **U36:** la tabla `genres` tiene 17 nombres y solo 5 están enlazados a series. El filtro
   devuelve `AKIRA` con «Sci-Fi» y con «sci_fi», pero **0 series con «Ciencia ficción»**: usa
-  `Genre.name` y las series están enlazadas a nombres de la fuente; no usa `Genre.name_es`.
-  Queda como hallazgo de validación real para decidir si se normaliza o se traduce el género.
+  `Genre.name` y las series están enlazadas a nombres de la fuente; no usa
+  `Genre.name_es`. [U43](especificacion-U43-genero-en-espanol.md) lo aborda en la rama
+  `feat/u43-genero-en-espanol` con etiquetas y alias compartidos; queda pendiente de revisión
+  y despliegue.
 - **U37:** no hay listas de lectura en la base real; no se pudo validar el enlace con una lista
   real. La plantilla desplegada contiene el enlace «Lista «Nombre»».
 - **U38/U39:** hay una propuesta pendiente con `file_id` nulo; `listar_mejoras` resuelve como
