@@ -31,6 +31,9 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 - **El foro se lee entero y dice si falla (BL-FORO3, 2027-01-01).** Se reconocen los enlaces con espacios y los magnets
   completos, se abren primero los temas con el número pedido y, si el foro pide esperar a mitad, se usa lo ya leído. Si el
   foro falla o no acepta tu usuario, Deseados lo dice.
+- **Las claves de mantenimiento pueden tener su propio grupo (#1420, 2027-01-01).** Nuevo `scripts/separar_grupo_ops.sh`: las claves
+  de «Hacer una copia ahora» y «Actualizar ZascArr» dejan de ser legibles por el grupo `media`. Hay que ejecutarlo una vez; actualizar
+  no lo hace solo.
 - **El instalador de «Hacer una copia ahora» no acepta ficheros a medias (#1420, 2027-01-01).** Si el disco se llena o un fichero
   del repositorio está mal, se detiene con error y deja lo anterior como estaba. Antes podía instalar un fichero vacío y decir «Listo».
 - **El filtro «Género» mira también tus etiquetas (U62, 2027-01-01).** Encuentra las series etiquetadas con ese género, aunque las

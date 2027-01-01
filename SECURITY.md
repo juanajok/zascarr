@@ -203,6 +203,9 @@ Es opcional y **no está activado por defecto**: lo instala quien opera el equip
   firmada con HMAC-SHA256 (clave de 32 bytes en `ops.key`, `0440`, creada por el instalador y nunca impresa). Caducidad de ±120 s,
   `id` de un solo uso, 300 s entre copias y 6 al día, y un único cerrojo de operaciones compartido con `update.sh`, `rollback.sh` y
   las restauraciones. La respuesta es un código de lista cerrada, nunca texto libre.
+- **Grupo de las claves:** por defecto es el de la biblioteca (`PGID`), que suele compartirse con otros servicios del equipo.
+  `sudo bash scripts/separar_grupo_ops.sh` pasa las claves y los sockets de copia y actualización a `zascarr-ops`, sin miembros, y
+  crea claves nuevas.
 - **Quién puede pedirla:** `POST /ui/copias/pedir` solo existe bajo `/ui` (nada en `/api/*`), con el mismo Origen/Sesión que el
   resto. **Sin contraseña en ZascArr, cualquiera que pueda abrir ZascArr puede pedir una copia**; una copia solo ocupa disco.
   Quien tenga el grupo del socket puede agotar el límite diario o saturar el socket: solo afecta a la disponibilidad de esta
