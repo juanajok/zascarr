@@ -153,6 +153,8 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 
 ### Añadido
 
+- **Autores con otra grafía (2027-01-02).** Si una fuente escribe «Jose Ortiz» y ya tienes a «José Ortiz», se reutiliza. Antes la
+  base rechazaba el segundo y se cortaba el enriquecimiento de números.
 - **Dos tomos con el mismo número (BL-COMP1, 2027-01-01).** Si desaparece el archivo de uno, las sagas y el porcentaje leído usan
   el otro. Antes daban el número por perdido.
 - **Corregir un tomo no deja números vacíos (BL-COMP1, 2027-01-01).** Al acortar los números que recopila un tomo, se retiran
