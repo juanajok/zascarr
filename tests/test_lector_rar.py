@@ -244,8 +244,11 @@ def test_se_extrae_por_indice_sin_comodines(falso, rar, base):
 
 
 @pytest.mark.parametrize("modo", ["nada", "otro_tamano", "crc", "enlace", "dos"])
-def test_codigo_cero_no_prueba_nada(falso, rar, base, modo):
+def test_codigo_cero_no_prueba_nada(falso, rar, base, modo, monkeypatch):
     """Mutación: aceptar `rc 0` sin verificar tamaño, CRC, enlaces ni nº de ficheros."""
+    # #1727: dos copias pasan del tope de tamaño; si el vigilante llegaba a medirlas, el rechazo era suyo
+    # y no de lo que se comprueba aquí al terminar. El vigilante tiene su propia prueba (`enorme`).
+    monkeypatch.setattr("zascarr.utils.lector_rar._tamano_directorio", lambda _carpeta: 0)
     crc = falso.contenido(JPEG)
     falso.modo(unar=modo)
     with pytest.raises(ErrorRar) as exc:
