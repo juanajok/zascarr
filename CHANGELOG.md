@@ -25,6 +25,10 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 
 ### Cambiado
 
+- **Remates de la ronda de aceptación (U55–U59, 2027-01-01).** En el móvil, la pastilla de tareas ya no tapa el menú «Más»
+  ni el final de la página; Deseados dice que las búsquedas están en pausa si falta el aviso legal; la saga enseña su orden
+  antes que el formulario de añadir; el Inicio lleva directo al registro de la biblioteca; y la ficha de serie explica las
+  marcas de los números.
 - **Ronda de aceptación simulada (U44–U54, 2027-01-01).** Novedades abre al momento y trae la semana después; la búsqueda
   de series admite palabras sueltas, en cualquier orden, y el año; las listas empiezan por «Continuar la lista» y borrarlas
   pide confirmación; un número leído ofrece «Volver a leer»; un número que no tienes se pide desde su ficha; a una saga se
