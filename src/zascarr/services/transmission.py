@@ -6,11 +6,22 @@ import structlog
 
 from zascarr.config import get_settings
 from zascarr.services.compartidos import carpeta_para_transmission, dentro_de
+from zascarr.services.enlace_torrent import EnlaceNoSirveError, abrir_enlace
 
 logger = structlog.get_logger()
 
 #: BL-CICLO2: lo que pueden durar, todas juntas, las preguntas sobre la carpeta.
 PLAZO_PREGUNTAS_S = 10.0
+
+#: BL-ENVIO1: lo que contesta Transmission (3.x y 4.x) si el problema es el enlace o el torrent.
+_RECHAZOS_DEL_ENLACE = (
+    "couldn't fetch torrent", "gotmetadatafromurl", "invalid or corrupt torrent",
+    "unrecognized info")
+
+
+def _culpa_del_enlace(resultado: object) -> bool:
+    texto = str(resultado or "").casefold()
+    return any(frase in texto for frase in _RECHAZOS_DEL_ENLACE)
 
 
 class TransmissionClient:
@@ -24,6 +35,7 @@ class TransmissionClient:
         self._rpc_url = f"{url}/transmission/rpc"
         self._auth = auth
         self._session_id = ""
+        self._transporte_enlaces: httpx.AsyncBaseTransport | None = None  # solo en pruebas
 
     async def _rpc(self, method: str, arguments: dict | None = None,
                    *, timeout: float = 30.0) -> dict:
@@ -82,6 +94,9 @@ class TransmissionClient:
         return None, False
 
     async def add_torrent(self, url: str, download_dir: str | None = None) -> dict | None:
+        """Envía la descarga. `None` si Transmission no la acepta; si lo que falla es el enlace o la
+        fuente que lo sirve, `EnvioFallidoError` (BL-ENVIO1)."""
+        enlace = await abrir_enlace(url, transporte=self._transporte_enlaces)
         s = get_settings()
         configurada = str(download_dir or s.transmission_download_dir or "")
         # BL-CICLO2: Transmission acepta una carpeta que no existe y falla al terminar, con
@@ -89,7 +104,9 @@ class TransmissionClient:
         carpeta, sirve = await self.elegir_carpeta(configurada) if configurada else (None, None)
         if sirve is False:
             logger.warning("transmission.download_dir_invalido", resultado="no existe")
-        envio = {"filename": url, "paused": False}
+        contenido = ({"metainfo": enlace.metainfo} if enlace.metainfo
+                     else {"filename": enlace.url})
+        envio = {**contenido, "paused": False}
         data = await self._rpc(
             "torrent-add", {**envio, "download-dir": carpeta} if carpeta else envio)
         agregado = data.get("arguments", {}) or {}
@@ -102,7 +119,7 @@ class TransmissionClient:
         # fallo que antes se perdía en silencio (2026-11-16): se reintenta con la
         # carpeta por defecto de Transmission, que el importador también ve a
         # través del montaje de descargas, en vez de dejar el deseo colgado.
-        if carpeta:
+        if carpeta and not _culpa_del_enlace(data.get("result")):
             logger.warning("transmission.download_dir_invalido",
                            resultado=str(data.get("result"))[:80])
             data = await self._rpc("torrent-add", envio)
@@ -116,6 +133,8 @@ class TransmissionClient:
         logger.warning("transmission.add_failed",
                        resultado=str(data.get("result"))[:80],
                        claves=sorted(agregado.keys())[:10])
+        if _culpa_del_enlace(data.get("result")):
+            raise EnlaceNoSirveError("rechazado_por_transmission")
         return None
 
     async def list_torrents(self) -> list[dict]:

@@ -1,0 +1,4 @@
+{#- BL-AVISO1: el aviso legal cambió después de aceptarlo. `v`: la vista del Inicio. -#}
+{% if v.busquedas_en_pausa %}
+{% call ui.aviso("amber") %}<b>Las búsquedas están en pausa.</b> El aviso legal ha cambiado: hasta que lo leas y lo aceptes no se busca ni se descarga nada. <a href="/ui/legal">Leer y aceptar</a>{% endcall %}
+{% endif %}
