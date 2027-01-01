@@ -10,7 +10,17 @@ from sqlalchemy import select
 
 from tests.test_asociar_fuente_b_pg import url_bd
 from tests.test_vinculacion_previa_pg import cliente, entorno
-from zascarr.models import File, FileFormat, Issue, IssueFormat, Series
+from zascarr.models import (
+    File,
+    FileFormat,
+    Issue,
+    IssueFormat,
+    ReadingProgress,
+    ReadingStatus,
+    Series,
+    StoryArc,
+    StoryArcIssue,
+)
 from zascarr.services import tomos
 from zascarr.services.especiales import EspecialSinNumeroError
 from zascarr.services.series import (
@@ -61,6 +71,12 @@ async def _declara(entorno, sid, iid, texto):
         await s.commit()
 
 
+async def _numeros(entorno, sid):
+    async with entorno.banco.fabrica() as s:
+        return sorted((await s.execute(select(Issue.issue_number).where(
+            Issue.series_id == sid, Issue.issue_number.is_not(None)))).scalars().all())
+
+
 @pytest.mark.asyncio
 async def test_p1_guardar_ampliar_reducir_y_vaciar(entorno):
     async with entorno.banco.fabrica() as s:
@@ -73,10 +89,8 @@ async def test_p1_guardar_ampliar_reducir_y_vaciar(entorno):
     async with entorno.banco.fabrica() as s:
         f = await s.get(File, fid)
         assert f.metadata_ == {"otra": "clave"}
-        # D-5: los números creados siguen en el catálogo, sin repetirse.
-        numeros = (await s.execute(select(Issue.issue_number).where(
-            Issue.series_id == sid, Issue.issue_number.is_not(None)))).scalars().all()
-        assert sorted(numeros) == ["1", "2", "3", "5"]
+    # D-5: los números que creó el tomo y nadie ha usado se retiran con la lista.
+    assert await _numeros(entorno, sid) == []
 
 
 @pytest.mark.asyncio
@@ -210,3 +224,35 @@ async def test_p6_tomo_uno_que_recopila_el_uno(entorno):
 def test_resumen_de_rangos():
     assert tomos.en_rangos(["1", "2", "3", "7", "9", "10"]) == "1-3, 7, 9-10"
     assert tomos.en_rangos([]) == "" and tomos.en_rangos(["4"]) == "4"
+
+
+@pytest.mark.asyncio
+async def test_p9_solo_se_retira_la_ficha_que_nadie_ha_usado(entorno):
+    async with entorno.banco.fabrica() as s:
+        sid = await _serie(s, total=9)
+        iid, _ = await _publicacion(s, sid)
+        otro, _ = await _publicacion(s, sid)
+        s.add(Issue(series_id=sid, issue_number="9", metadata_={}))      # no la creó un tomo
+        await s.commit()
+    await _declara(entorno, sid, iid, "1-9")
+    await _declara(entorno, sid, otro, "8")
+    async with entorno.banco.fabrica() as s:
+        por_numero = {i.issue_number: i for i in (await s.execute(select(Issue).where(
+            Issue.series_id == sid, Issue.issue_number.is_not(None)))).scalars()}
+        saga = StoryArc(id=uuid4(), title="Saga")
+        s.add(saga)
+        await s.flush()
+        s.add(StoryArcIssue(story_arc_id=saga.id, issue_id=por_numero["3"].id, reading_order=1))
+        s.add(ReadingProgress(issue_id=por_numero["4"].id, status=ReadingStatus.READING))
+        por_numero["5"].title = "Con título"
+        por_numero["6"].metadata_ = {**por_numero["6"].metadata_, "dato": "de una fuente"}
+        await s.commit()
+    await _declara(entorno, sid, iid, "1")
+    assert await _numeros(entorno, sid) == ["1", "3", "4", "5", "6", "8", "9"]
+    assert await _tiene(entorno, sid) == {1, 8}
+
+
+def test_p9_mira_todas_las_tablas_que_nombran_un_numero():
+    tablas = {c.table.name for c in tomos.referencias_a_numeros()}
+    assert {"files", "story_arc_issues", "reading_progress", "issue_creators",
+            "issue_characters"} <= tablas

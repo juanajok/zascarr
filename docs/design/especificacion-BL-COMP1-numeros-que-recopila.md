@@ -19,7 +19,7 @@ desaparece, la ficha de la serie sigue contando esos números como tuyos; las sa
 | D-2 | Lo dicho se guarda donde ya estaba: `numeros_cubiertos` en el archivo y `cubierto_por_tomo` en cada número. Sin migración | El modelo de ediciones de `identidad-editorial-cobertura.md` es un cambio de catálogo aparte; esto no lo impide |
 | D-3 | La lista del archivo manda; las marcas se recalculan | Dos tomos pueden recopilar el mismo número: al corregir uno, lo sigue cubriendo el otro |
 | D-4 | Solo números de la misma serie | Cruzar series exige identificar ediciones |
-| D-5 | Un número creado al declararlo no se borra al corregir | Puede tener ya lectura, nota o saga. Sin archivo ni tomo, no cuenta como tuyo |
+| D-5 | Un número creado al declararlo se retira al corregir la lista solo si nadie lo ha usado: lo creó un tomo, ya no lo recopila ninguno, sigue sin datos y ninguna tabla lo nombra (archivo, lectura, nota, saga, deseado…). Si no, se queda, sin contar como tuyo | Revisado el 2027-01-01 (#1729): antes no se borraba nunca y un «1-60» escrito por error dejaba 54 fichas vacías. Lo que tenga algo tuyo no se toca |
 | D-6 | Un «Tomo 1» que recopila el #1 cuenta ese número aunque no tenga ficha propia | El tomo ocupa el #1 del catálogo (`UNIQUE(series_id, issue_number, volume)`) y crear otro exigiría las ediciones |
 
 ## 3. Contrato
@@ -53,6 +53,7 @@ JIT de PostgreSQL y tardaba 7,5 s; así, 0,06 s (antes de esta historia, 0,24 s)
 | P-5 | Grapa, otra serie o sin archivo: no se acepta |
 | P-6 | «Tomo 1» que recopila el #1: cuenta, y el tomo sigue en «Tomos y especiales» |
 | P-7 | La ficha del tomo y la de la serie lo enseñan; «Te faltan» cambia |
+| P-9 | Al acortar la lista se retiran las fichas vacías que creó el tomo; las usadas, las de otro tomo y las que no creó un tomo se quedan |
 
 ## 5. Fuera
 
