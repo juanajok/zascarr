@@ -18,9 +18,11 @@
 #
 # Con --purge ("make uninstall-purge") además se borra lo que es de la APP
 # (nunca lo tuyo):
-#   - ZASCARR_DATA_DIR (postgres/, covers/, vpn-state/ y, si es una instalación anterior a ADR 0011, redis/): catálogo,
-#     wishlist, ajustes y caché de portadas. Se reconstruye solo volviendo a
-#     apuntar a tu biblioteca — no es información que solo exista ahí.
+#   - De ZASCARR_DATA_DIR, las carpetas de SUBCARPETAS_APP (abajo): catálogo,
+#     wishlist, ajustes, registros y cachés de portadas y del lector. Se reconstruye
+#     solo volviendo a apuntar a tu biblioteca — no es información que solo exista ahí.
+#     Lo demás que haya en esa carpeta (ops/, backup-status/… de los servicios del
+#     equipo, que se instalan aparte y siguen activos) se conserva y se nombra al final.
 #   - El propio .env (en ZASCARR_ROOT, el padre del repo): la próxima
 #     instalación tendrá que volver a responder el asistente.
 #
@@ -35,6 +37,10 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_comun.sh"
 # mount, anidamiento por componentes). No se reimplementan aquí.
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_rutas.sh"
 
+# Lo que la APP guarda en ZASCARR_DATA_DIR. Es la única lista: de aquí salen el borrado y su comprobación.
+# Una carpeta nueva de la app en docker-compose.yml se añade aquí. `redis` es de instalaciones anteriores a ADR 0011.
+SUBCARPETAS_APP=(postgres redis covers lector logs vpn-state)
+
 PURGE=false
 for arg in "$@"; do
     case "$arg" in
@@ -44,8 +50,8 @@ for arg in "$@"; do
             echo ""
             echo "  (sin opciones)  Borra contenedores, red e imagen de ZascArr."
             echo "                  Conserva ZASCARR_DATA_DIR y el .env."
-            echo "  --purge         Además borra ZASCARR_DATA_DIR (catálogo/wishlist/ajustes/"
-            echo "                  portadas) y el .env."
+            echo "  --purge         Además borra de ZASCARR_DATA_DIR los datos de la app"
+            echo "                  (catálogo/wishlist/ajustes/portadas/registros) y el .env."
             echo ""
             echo "Tu biblioteca (HOST_LIBRARY_DIR) y tus carpetas de descargas NUNCA se"
             echo "tocan, con o sin --purge."
@@ -297,13 +303,13 @@ if $PURGE; then
     if $PURGE_SIN_DATOS; then
         echo "  - No hay datos de la app que borrar en ${RESOLVED_DATA} (no existe)."
     else
-        echo "  - Borrar también los datos de la app en ${RESOLVED_DATA} (catálogo, wishlist, ajustes, portadas)."
+        echo "  - Borrar también los datos de la app en ${RESOLVED_DATA} (catálogo, wishlist, ajustes, portadas, registros)."
     fi
     if [[ -f "${ENV_FILE}" ]]; then
         echo "  - Borrar también ${ENV_FILE} (la próxima instalación repetirá el asistente)."
     fi
 else
-    echo "  - CONSERVAR ${RESOLVED_DATA} (catálogo, wishlist, ajustes, portadas)."
+    echo "  - CONSERVAR ${RESOLVED_DATA} (catálogo, wishlist, ajustes, portadas, registros)."
     [[ -f "${ENV_FILE}" ]] && echo "  - CONSERVAR ${ENV_FILE}."
 fi
 echo ""
@@ -358,7 +364,7 @@ if $PURGE && ! $PURGE_SIN_DATOS; then
         IMAGEN_PG="postgres:15-alpine"   # reserva explícita
     fi
     docker run --rm -v "${RESOLVED_DATA:?}:/purgar" "${IMAGEN_PG}" \
-        sh -c 'rm -rf /purgar/postgres /purgar/redis /purgar/covers /purgar/vpn-state' \
+        rm -rf "${SUBCARPETAS_APP[@]/#//purgar/}" \
         || true  # el veredicto real es la comprobación de abajo, no el código de salida
 
     # Revisión de PR (2026-09-26): un código de salida 0 no demuestra que
@@ -368,7 +374,7 @@ if $PURGE && ! $PURGE_SIN_DATOS; then
     # dentro del contenedor), solo sobre su carpeta padre, de la que el
     # usuario del host sí es dueño.
     RESTOS=()
-    for sub in postgres redis covers vpn-state; do
+    for sub in "${SUBCARPETAS_APP[@]}"; do
         # -e sigue symlinks: un enlace colgante (destino ya borrado) da
         # -e falso aunque la propia entrada del enlace siga ahí. -L
         # detecta la entrada exista o no su destino — revisión de PR
@@ -382,7 +388,7 @@ if $PURGE && ! $PURGE_SIN_DATOS; then
     else
         PURGE_DATA_OK=false
         warn "No se borró del todo ${RESOLVED_DATA} — sigue ahí: ${RESTOS[*]} (revisa permisos). Bórralo a mano:
-    sudo rm -rf ${RESOLVED_DATA}/{${RESTOS[*]// /,}}"
+    sudo rm -rf$(printf ' %q' "${RESTOS[@]/#/${RESOLVED_DATA}/}")"
     fi
 fi
 
@@ -413,6 +419,20 @@ if command -v systemctl >/dev/null 2>&1; then
     done
 fi
 
+# Lo que sigue en ZASCARR_DATA_DIR y no es de la app: no se borra (las copias programadas y los servicios
+# del equipo se instalan aparte, y puede haber algo del usuario), pero el resumen no puede callarlo.
+decir_lo_que_queda() {
+    local nombre lista=""
+    [[ -d "${RESOLVED_DATA}" ]] || return 0
+    while IFS= read -r nombre; do
+        [[ " ${SUBCARPETAS_APP[*]} " == *" ${nombre} "* ]] && continue
+        lista+="${lista:+, }${nombre}"
+    done < <(find "${RESOLVED_DATA}/" -mindepth 1 -maxdepth 1 -printf '%f\n' | LC_ALL=C sort)
+    [[ -n "${lista}" ]] || return 0
+    echo "    - En ${RESOLVED_DATA} queda sin tocar: ${lista}."
+    echo "      No son datos del catálogo: suelen ser de las copias y de los servicios del equipo."
+}
+
 # Revisión de PR (2026-09-26): el titular final ya no da un "completada"
 # genérico si el --purge se quedó a medias — PURGE_DATA_OK/PURGE_ENV_OK
 # reflejan la comprobación real de arriba, no el código de salida a ciegas.
@@ -440,9 +460,11 @@ if ! $PURGE; then
     echo "  Para reinstalar sin perder nada de esto, clona el repo de nuevo en"
     echo "  ${ZASCARR_ROOT}/zascarr y ejecuta bootstrap.sh — reconocerá el .env que ya tienes."
 elif $PURGE_TOTAL_OK; then
+    decir_lo_que_queda
     echo ""
     echo "  Los datos de la app y la configuración se han borrado también."
 else
+    decir_lo_que_queda
     echo ""
     echo "  Aviso: el purgado no terminó limpio, revisa los mensajes de arriba."
     $PURGE_DATA_OK || echo "    - Quedan restos en ${RESOLVED_DATA} (detalle arriba)."

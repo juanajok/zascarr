@@ -39,12 +39,15 @@ FICHEROS_DEL_SCRIPT = (
     "scripts/uninstall.sh",
 )
 
+#: Lo que es de la app dentro de ZASCARR_DATA_DIR: `--purge` lo borra entero.
+SUBCARPETAS = ("postgres", "redis", "covers", "lector", "logs", "vpn-state")
+
 # El doble de docker responde por forma del argumento:
 #   - `config --environment` imprime el entorno ya resuelto (STUB_ENV), o falla
 #     si se pide (para probar el lector de reserva);
 #   - `compose … down/version` no hace nada;
 #   - `run --rm -v HOST:/purgar IMAGEN …` emula lo único que hace el contenedor
-#     de purga: borrar las cuatro subcarpetas bajo HOST (o no, según STUB_PURGA).
+#     de purga: borrar bajo HOST las subcarpetas que se le piden (o no, según STUB_PURGA).
 DOCKER_STUB = r"""#!/usr/bin/env bash
 args="$*"
 [[ -n "${STUB_REGISTRO:-}" ]] && echo "docker $args" >> "${STUB_REGISTRO}"
@@ -82,7 +85,14 @@ if [[ "${1:-}" == "run" ]]; then
         # nada de la máquina. Se registra el intento, que es lo que interesa.
         case "${host}" in
             "${STUB_RAIZ:?}"/*)
-                rm -rf "${host}/postgres" "${host}/redis" "${host}/covers" "${host}/vpn-state"
+                # Borra lo que PIDE el script, no una lista propia: si el script se deja
+                # una carpeta, aquí también se queda.
+                for palabra in $args; do
+                    sub="${palabra#/purgar/}"
+                    if [[ "${palabra}" == /purgar/* && "${sub}" =~ ^[a-z0-9-]+$ ]]; then
+                        rm -rf "${host:?}/${sub}"
+                    fi
+                done
                 ;;
             *)
                 if [[ -n "${STUB_REGISTRO:-}" ]]; then
@@ -129,7 +139,7 @@ def entorno(tmp_path: Path):
     script = repo / "scripts" / "uninstall.sh"
 
     datos = tmp_path / "datos"
-    for sub in ("postgres", "redis", "covers", "vpn-state"):
+    for sub in SUBCARPETAS:
         (datos / sub).mkdir(parents=True, exist_ok=True)
     for nombre in ("biblioteca", "descargas", "amule"):
         (tmp_path / nombre).mkdir(exist_ok=True)
@@ -230,7 +240,7 @@ class TestPurgaResuelveComoCompose:
 
         assert salida.returncode == 0, salida.stderr
         assert "Datos de la app borrados" in texto(salida)
-        for sub in ("postgres", "redis", "covers", "vpn-state"):
+        for sub in SUBCARPETAS:
             assert not (datos / sub).exists(), f"{sub} debería haberse borrado"
 
     @pytest.mark.parametrize("forma", ["comillas", "comentario", "export", "crlf"])
@@ -256,7 +266,7 @@ class TestPurgaResuelveComoCompose:
         assert "Datos de la app borrados" in texto(salida)
         # Y de verdad se borró: sin esto, el test pasaría en vacío (que es
         # justo el fallo que se está arreglando).
-        for sub in ("postgres", "redis", "covers", "vpn-state"):
+        for sub in SUBCARPETAS:
             assert not (datos / sub).exists(), f"{sub} debería haberse borrado ({forma})"
 
     def test_almohadilla_pegada_al_valor_no_es_comentario(self, entorno, tmp_path):
@@ -264,7 +274,7 @@ class TestPurgaResuelveComoCompose:
         ruta como `/media/Comics#1` no se trunca. Truncarla apuntaría a otra
         carpeta (que puede existir) y la red de seguridad no saltaría."""
         con_almohadilla = tmp_path / "Comics#1"
-        for sub in ("postgres", "redis", "covers", "vpn-state"):
+        for sub in SUBCARPETAS:
             (con_almohadilla / sub).mkdir(parents=True, exist_ok=True)
         sin_cola = tmp_path / "Comics"
         sin_cola.mkdir(exist_ok=True)   # existe: si se truncara, purgaría aquí
@@ -277,9 +287,50 @@ class TestPurgaResuelveComoCompose:
         )
 
         assert salida.returncode == 0, salida.stderr
-        for sub in ("postgres", "redis", "covers", "vpn-state"):
+        for sub in SUBCARPETAS:
             assert not (con_almohadilla / sub).exists(), f"{sub}: debería borrarse en Comics#1"
         assert sin_cola.exists(), "no debería haberse tocado la carpeta truncada"
+
+    def test_purge_borra_los_registros_y_la_cache_del_lector(self, entorno):
+        """Regresión: decía «borrados» y dejaba `logs` y `lector` con su contenido."""
+        datos = entorno.datos
+        (datos / "logs" / "zascarr-2027-01-01.jsonl").write_text("{}")
+        (datos / "lector" / "pagina.jpg").write_text("x")
+
+        salida = entorno(env_compose=_env_compose(datos), args=["--purge"])
+
+        assert salida.returncode == 0, texto(salida)
+        assert list(datos.iterdir()) == []
+        assert "queda sin tocar" not in texto(salida)
+
+    def test_si_los_registros_no_se_borran_lo_dice_y_falla(self, entorno):
+        """Regresión: un resto en `logs` o `lector` no se comprobaba."""
+        datos = entorno.datos
+        for sub in ("postgres", "redis", "covers", "vpn-state"):
+            (datos / sub).rmdir()
+
+        salida = entorno(env_compose=_env_compose(datos), args=["--purge"], STUB_PURGA="no")
+
+        assert salida.returncode == 1
+        assert "sigue ahí: lector logs" in texto(salida)
+        # El comando propuesto tiene que valer tal cual (antes: `{lector logs}`, que no borra).
+        assert f"sudo rm -rf {datos}/lector {datos}/logs" in texto(salida)
+        assert "Datos de la app borrados" not in texto(salida)
+
+    def test_lo_que_no_es_de_la_app_se_conserva_y_se_nombra(self, entorno):
+        """Las copias y el auxiliar del equipo se instalan aparte y siguen activos: sus carpetas
+        no se borran, pero el resumen no puede callar que siguen ahí."""
+        datos = entorno.datos
+        for sub in ("ops", "backup-status", "algo mío"):
+            (datos / sub).mkdir()
+            (datos / sub / "fichero").write_text("x")
+
+        salida = entorno(env_compose=_env_compose(datos), args=["--purge"])
+
+        assert salida.returncode == 0, texto(salida)
+        for sub in ("ops", "backup-status", "algo mío"):
+            assert (datos / sub / "fichero").exists(), sub
+        assert f"En {datos} queda sin tocar: algo mío, backup-status, ops." in texto(salida)
 
     def test_la_imagen_de_purga_sale_de_compose(self, entorno):
         """`config --images` resuelve el nombre real (entrecomillado o con
@@ -379,7 +430,7 @@ class TestSeNiegaCuandoNoDebe:
 
         assert salida.returncode != 0
         assert "me niego a borrar ahí" in texto(salida)
-        for sub in ("postgres", "redis", "covers", "vpn-state"):
+        for sub in SUBCARPETAS:
             assert (entorno.datos / sub).exists(), "no debería haber borrado nada"
 
     def test_sin_purge_sigue_con_enlace_roto_en_la_biblioteca(self, entorno, tmp_path):
