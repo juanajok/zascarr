@@ -148,6 +148,8 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
   imagen «nuevo mensaje» (sin título) y el foro sirve la última actividad en inglés
   (`5th August 2026 - 18:24`). El parser usa el ancla `tid-link` para el título y entiende
   fechas inglesas/españolas; sin esto `showforum=5` devolvía 0 temas.
+- **Con la base de datos parada, ZascArr lo dice (BL-BD1, 2027-01-01).** Biblioteca y otras pantallas mostraban «Algo ha
+  fallado» si PostgreSQL se paraba con la app en marcha. Ahora dicen que no pueden conectar con la base, y la API responde 503.
 
 ### Añadido
 

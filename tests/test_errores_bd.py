@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """OCTA-C1: con la base de datos caída, la UI responde 503, no 500."""
 from __future__ import annotations
 
@@ -137,3 +138,16 @@ def test_un_fallo_de_disco_no_se_confunde_con_la_base():
         raise OSError("no se puede leer")
 
     assert TestClient(app, raise_server_exceptions=False).get("/ui/prueba-disco").status_code == 500
+
+
+def test_la_lista_filtrada_conserva_su_aviso(cliente_sin_base):
+    """htmx no pinta un 5xx: el fragmento lleva su propio mensaje (#283)."""
+    r = cliente_sin_base.get("/ui/biblioteca/resultados")
+    assert r.status_code == 200 and "No se pudo cargar la biblioteca" in r.text
+
+
+@pytest.mark.parametrize("url", ["buscar-personaje?personaje=x", "buscar-saga?saga=x",
+                                 "buscar-autor?autor=x"])
+def test_un_buscador_sin_base_no_dice_que_no_hay_resultados(cliente_sin_base, url):
+    r = cliente_sin_base.get(f"/ui/biblioteca/{url}", headers={"HX-Request": "true"})
+    assert r.status_code == 503
