@@ -26,6 +26,10 @@ if [[ "${ZASCARR_PRUEBAS:-}" == "1" ]]; then
 fi
 DEST_RESTAURAR="${OPS_DEST_RESTAURAR:-${DEST_AUXILIAR%/*}/restaurar-produccion}"
 
+# Recarga de systemd pendiente (FR-38c): existe desde antes de sustituir el primer fichero hasta que
+# systemd ha recargado, para que un fallo a medias se complete en la siguiente pasada.
+MARCA="${DEST_AUXILIAR%/*}/ops1-sincronizacion-pendiente"
+
 DRY_RUN=0
 YES=0
 MODO="instalar"
@@ -90,7 +94,7 @@ sustituir() {
     # Sustitución con expansión de bash (no `sed`): ningún carácter de la ruta hace de delimitador ni de `&`.
     shopt -u patsub_replacement 2>/dev/null || true
     local texto
-    texto="$(cat "$1"; printf x)"
+    texto="$(cat "$1" && printf x)" || return 1
     texto="${texto%x}"
     texto="${texto//@ZASCARR_DATA_DIR@/${DATA_DIR}}"
     texto="${texto//@GRUPO@/${GRUPO}}"
@@ -103,22 +107,44 @@ sustituir() {
     printf '%s' "${texto}"
 }
 
-# Copia `origen` (ya sustituido si es una unidad) a `destino` solo si cambia. Devuelve 0 si cambió algo.
-instalar_si_cambia() {
-    local origen="$1" destino="$2" modo="$3" tmp
-    tmp="$(mktemp)"
+# Ficheros que se instalan: «origen relativo al repo|destino|modo».
+artefactos() {
+    printf '%s\n' \
+        "deploy/ops/zascarr_ops.py|${DEST_AUXILIAR}|0755" \
+        "deploy/ops/restaurar-produccion.sh|${DEST_RESTAURAR}|0755" \
+        "deploy/systemd/zascarr-restaurar@.service|${DEST_UNIDADES}/zascarr-restaurar@.service|0644" \
+        "deploy/systemd/zascarr-ops@.service|${DEST_UNIDADES}/zascarr-ops@.service|0644" \
+        "deploy/systemd/zascarr-ops.socket|${DEST_UNIDADES}/zascarr-ops.socket|0644" \
+        "deploy/systemd/zascarr-ops.tmpfiles.conf|${DEST_TMPFILES}|0644"
+}
+
+# Deja en `preparado` el contenido definitivo de `origen`. Falla si no es un fichero normal, no se puede
+# leer o escribir entero, deja marcadores o queda vacío (FR-38a).
+preparar() {
+    local origen="$1" preparado="$2"
+    [[ -f "${origen}" && ! -L "${origen}" ]] || return 1
     if [[ "${origen}" == *.service || "${origen}" == *.socket ]]; then
-        sustituir "${origen}" > "${tmp}"
+        sustituir "${origen}" > "${preparado}" || return 1
     else
-        cat "${origen}" > "${tmp}"
+        cat "${origen}" > "${preparado}" || return 1
+        cmp -s "${origen}" "${preparado}" || return 1
     fi
-    if [[ -f "${destino}" ]] && cmp -s "${tmp}" "${destino}"; then
+    [[ -s "${preparado}" ]]
+}
+
+# Sustituye `destino` de forma atómica: temporal en el mismo directorio y `mv` (FR-38b). Cada paso se
+# comprueba a mano porque se llama dentro de un `if`, donde `set -e` no actúa.
+sustituir_fichero() {
+    local preparado="$1" destino="$2" modo="$3" tmp
+    mkdir -p "${destino%/*}" || return 1
+    tmp="$(mktemp "${destino%/*}/.${destino##*/}.XXXXXX")" || return 1
+    if ! cat "${preparado}" > "${tmp}" \
+        || ! cmp -s "${preparado}" "${tmp}" \
+        || ! chmod "${modo}" "${tmp}" \
+        || ! mv -f "${tmp}" "${destino}"; then
         rm -f "${tmp}"
         return 1
     fi
-    run install -D -m "${modo}" "${tmp}" "${destino}"
-    rm -f "${tmp}"
-    return 0
 }
 
 instalado() { [[ -f "${DEST_AUXILIAR}" && -f "${DEST_UNIDADES}/zascarr-ops.socket" ]]; }
@@ -128,7 +154,7 @@ if [[ "${MODO}" == "quitar" ]]; then
     run systemctl disable --now zascarr-ops.socket 2>/dev/null || true
     run rm -f "${DEST_UNIDADES}/zascarr-ops.socket" "${DEST_UNIDADES}/zascarr-ops@.service" \
         "${DEST_UNIDADES}/zascarr-restaurar@.service" "${DEST_TMPFILES}" \
-        "${DEST_AUXILIAR}" "${DEST_RESTAURAR}"
+        "${DEST_AUXILIAR}" "${DEST_RESTAURAR}" "${MARCA}"
     run systemctl daemon-reload
     # FR-37: las instalaciones anteriores dejaban el fichero de socket al pararlo. Solo se borra si de
     # verdad es un socket: nunca un fichero normal, un directorio ni un enlace.
@@ -155,15 +181,31 @@ command -v docker >/dev/null 2>&1 || { echo "No encuentro docker: el auxiliar lo
 command -v python3 >/dev/null 2>&1 || { echo "No encuentro python3 (hace falta 3.9 o superior)." >&2; exit 1; }
 python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' \
     || { echo "Hace falta python3 3.9 o superior." >&2; exit 1; }
-for f in deploy/ops/zascarr_ops.py deploy/ops/restaurar-produccion.sh \
-         deploy/systemd/zascarr-ops.socket deploy/systemd/zascarr-ops@.service \
-         deploy/systemd/zascarr-restaurar@.service deploy/systemd/zascarr-ops.tmpfiles.conf; do
-    [[ -f "${REPO_DIR}/${f}" ]] || { echo "Falta ${REPO_DIR}/${f}" >&2; exit 1; }
-done
 GRUPO="$(resolver_grupo)" || {
     echo "No encuentro el grupo del usuario de servicio (PGID del .env, o OPS_GROUP). No se instala nada." >&2
     exit 1
 }
+
+# Se preparan y comprueban TODOS los ficheros antes de sustituir ninguno (FR-38a).
+PREPARACION="$(mktemp -d)"
+trap 'rm -rf "${PREPARACION}"' EXIT
+CAMBIO=0
+n=0
+while IFS='|' read -r origen destino modo; do
+    n=$((n + 1))
+    if ! preparar "${REPO_DIR}/${origen}" "${PREPARACION}/${n}"; then
+        echo "No se instala nada: ${origen} falta, está vacío o no se pudo preparar (¿disco lleno?)." >&2
+        exit 1
+    fi
+    if [[ ! -f "${destino}" ]] || ! cmp -s "${PREPARACION}/${n}" "${destino}"; then
+        CAMBIO=1
+    fi
+done < <(artefactos)
+# SECURITY: la marca nunca se sigue si es un enlace.
+if [[ -L "${MARCA}" ]]; then
+    echo "No se instala nada: ${MARCA} es un enlace; bórralo y vuelve a ejecutarlo." >&2
+    exit 1
+fi
 
 say "Repo: ${REPO_DIR}"
 say "Carpeta del canal: ${OPS_DIR} (grupo ${GRUPO})"
@@ -174,7 +216,6 @@ if [[ "${MODO}" == "instalar" ]] && (( ! YES && ! DRY_RUN )); then
     [[ "${respuesta}" == "s" || "${respuesta}" == "S" ]] || { echo "Cancelado."; exit 1; }
 fi
 
-CAMBIO=0
 run install -d -m 0750 -o root -g "${GRUPO}" "${OPS_DIR}"
 
 # La clave: solo si no existe. 32 bytes aleatorios en hexadecimal; escritura atómica; nunca se imprime.
@@ -194,27 +235,46 @@ else
     say "La clave ya existe: se conserva."
 fi
 
-instalar_si_cambia "${REPO_DIR}/deploy/ops/zascarr_ops.py" "${DEST_AUXILIAR}" 0755 && CAMBIO=1
-instalar_si_cambia "${REPO_DIR}/deploy/ops/restaurar-produccion.sh" "${DEST_RESTAURAR}" 0755 && CAMBIO=1
-instalar_si_cambia "${REPO_DIR}/deploy/systemd/zascarr-restaurar@.service" "${DEST_UNIDADES}/zascarr-restaurar@.service" 0644 && CAMBIO=1
-instalar_si_cambia "${REPO_DIR}/deploy/systemd/zascarr-ops@.service" "${DEST_UNIDADES}/zascarr-ops@.service" 0644 && CAMBIO=1
-instalar_si_cambia "${REPO_DIR}/deploy/systemd/zascarr-ops.socket" "${DEST_UNIDADES}/zascarr-ops.socket" 0644 && CAMBIO=1
-instalar_si_cambia "${REPO_DIR}/deploy/systemd/zascarr-ops.tmpfiles.conf" "${DEST_TMPFILES}" 0644 && CAMBIO=1
+if (( CAMBIO && ! DRY_RUN )) && ! { mkdir -p "${MARCA%/*}" && : > "${MARCA}"; }; then
+    echo "No se instala nada: no se pudo anotar la recarga pendiente de systemd (${MARCA})." >&2
+    exit 1
+fi
+n=0
+while IFS='|' read -r origen destino modo; do
+    n=$((n + 1))
+    if [[ -f "${destino}" ]] && cmp -s "${PREPARACION}/${n}" "${destino}"; then
+        continue
+    fi
+    if (( DRY_RUN )); then
+        say "[dry-run] instalar ${destino} (${modo})"
+    elif ! sustituir_fichero "${PREPARACION}/${n}" "${destino}" "${modo}"; then
+        echo "La instalación se detuvo: no se pudo escribir ${destino} (¿disco lleno?)." >&2
+        echo "No se ha recargado systemd; vuelve a ejecutarlo cuando haya espacio." >&2
+        exit 1
+    fi
+done < <(artefactos)
 
-if (( CAMBIO )) || [[ "${MODO}" == "instalar" ]]; then
-    if (( CAMBIO )); then
+PENDIENTE=0
+if (( CAMBIO )) || [[ -f "${MARCA}" ]]; then
+    PENDIENTE=1
+fi
+if (( PENDIENTE )) || [[ "${MODO}" == "instalar" ]]; then
+    if (( PENDIENTE )); then
         run systemctl daemon-reload
     fi
     # `/run` es tmpfs: el directorio de ids vistos hay que crearlo ya, no esperar al arranque (M-4a).
     run systemd-tmpfiles --create "${DEST_TMPFILES}"
     run systemctl enable --now zascarr-ops.socket
-    if (( CAMBIO )) && [[ "${MODO}" == "refrescar" ]]; then
+    if (( PENDIENTE )) && [[ "${MODO}" == "refrescar" ]]; then
         run systemctl restart zascarr-ops.socket
     fi
+    run rm -f "${MARCA}"
 fi
 
 if (( CAMBIO )); then
     say "Listo: «Hacer una copia ahora» queda instalado y actualizado."
+elif (( PENDIENTE )); then
+    say "Sin cambios en los ficheros; se completó la recarga de systemd pendiente."
 else
     say "Sin cambios: ya estaba al día."
 fi

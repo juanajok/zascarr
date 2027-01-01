@@ -192,8 +192,18 @@ def test_los_destinos_de_pruebas_no_valen_sin_zascarr_pruebas(entorno):
 
 def test_una_clave_que_aparece_durante_la_instalacion_no_se_pisa(entorno):
     """`mv -n`: si otra ejecución creó la clave entre la comprobación y el `mv`, no se sobrescribe."""
-    texto = SCRIPT.read_text()
-    assert "mv -n" in texto and "mv -f" not in texto
+    clave = entorno["datos"] / "ops" / "ops.key"
+    real = shutil.which("python3")
+    falso = entorno["bin"] / "python3"
+    falso.unlink()
+    falso.write_text('#!/bin/bash\n'
+                     f'[[ "$*" == *token_hex* ]] && echo "clave de otra ejecucion" > "{clave}"\n'
+                     f'exec "{real}" "$@"\n')
+    falso.chmod(0o755)
+    r = _correr(entorno, "--yes")
+    assert r.returncode == 0, r.stderr
+    assert clave.read_text() == "clave de otra ejecucion\n"
+    assert [p.name for p in clave.parent.iterdir()] == ["ops.key"]
 
 
 def test_restaurar_tiene_entorno_y_cerrojo_escribible():
@@ -310,3 +320,145 @@ def test_quitar_no_borra_lo_que_no_es_un_socket(entorno, tipo):  # FR-37, AC-51
     assert os.path.lexists(ruta)
     if tipo == "enlace":
         assert ruta.is_symlink() and stat.S_ISSOCK(otro.lstat().st_mode)
+
+
+# ── FR-38 (v1.8, issue #1420): ni ficheros a medias ni recargas olvidadas ────────────────────────
+AUXILIAR = "deploy/ops/zascarr_ops.py"
+SERVICIO = "deploy/systemd/zascarr-ops@.service"
+MARCA = "ops1-sincronizacion-pendiente"
+
+
+@pytest.fixture()
+def refrescable(entorno):
+    """OPS1 instalado desde una copia del repositorio, con el auxiliar y una unidad ya anticuados."""
+    repo = entorno["tmp"] / "repo"
+    for parte in ("scripts", "deploy"):
+        shutil.copytree(REPO / parte, repo / parte)
+    temporales = entorno["tmp"] / "temporales"
+    temporales.mkdir()
+    entorno["env"]["TMPDIR"] = str(temporales)
+    entorno.update(repo=repo, temporales=temporales)
+    r = _correr_copia(entorno, "--yes")
+    assert r.returncode == 0, r.stderr
+    entorno["registro"].unlink()
+    (entorno["tmp"] / "lib" / "zascarr-ops").write_text("viejo\n")
+    (entorno["tmp"] / "units" / "zascarr-ops@.service").write_text("viejo\n")
+    return entorno
+
+
+def _correr_copia(e, *args):
+    return subprocess.run(["bash", str(e["repo"] / "scripts" / "instalar_ops.sh"), *args], env=e["env"],
+                          capture_output=True, text=True, timeout=60)
+
+
+def _instalados(e) -> dict[str, tuple[int, bytes]]:
+    return {str(p.relative_to(e["tmp"])): (p.stat().st_ino, p.read_bytes())
+            for raiz in ("lib", "units", "tmpfiles") for p in (e["tmp"] / raiz).rglob("*") if p.is_file()}
+
+
+def _cat_que_falla(e, patron: str) -> None:
+    """Disco lleno: `cat` escribe 10 bytes y falla cuando su salida es un fichero que cumple `patron`."""
+    real, head, readlink = (shutil.which(x) for x in ("cat", "head", "readlink"))
+    f = e["bin"] / "cat"
+    f.unlink()
+    f.write_text("#!/bin/bash\n"
+                 f'if [[ "$({readlink} /proc/$$/fd/1)" == {patron} ]]; then "{real}" "$@" | {head} -c 10; exit 1; fi\n'
+                 f'exec "{real}" "$@"\n')
+    f.chmod(0o755)
+
+
+def _systemctl_que_falla(e, verbo: str) -> None:
+    f = e["bin"] / "systemctl"
+    f.write_text(f'#!/bin/bash\necho "systemctl $*" >> "{e["registro"]}"\n[[ "$1" != "{verbo}" ]]\n')
+    f.chmod(0o755)
+
+
+def _ausente(ruta: Path) -> None:
+    ruta.unlink()
+
+
+def _vacio(ruta: Path) -> None:
+    ruta.write_text("")
+
+
+def _enlace(ruta: Path) -> None:
+    otro = ruta.with_name("otro")
+    ruta.rename(otro)
+    ruta.symlink_to(otro)
+
+
+def _marcador(ruta: Path) -> None:
+    ruta.write_text(ruta.read_text() + "\n# @SIN_SUSTITUIR@\n")
+
+
+@pytest.mark.parametrize("origen, estropear", [
+    (SERVICIO, _ausente), (SERVICIO, _vacio), (SERVICIO, _enlace), (SERVICIO, _marcador),
+    (AUXILIAR, _vacio), (AUXILIAR, _enlace)])
+def test_refrescar_con_un_origen_malo_no_cambia_nada(refrescable, origen, estropear):  # AC-52
+    estropear(refrescable["repo"] / origen)
+    antes = _instalados(refrescable)
+    r = _correr_copia(refrescable, "--refrescar")
+    assert r.returncode == 1, (r.stdout, r.stderr)
+    assert origen.rsplit("/", 1)[1] in r.stderr and "Listo" not in r.stdout
+    assert _instalados(refrescable) == antes
+    assert _llamadas(refrescable) == [] and list(refrescable["temporales"].iterdir()) == []
+
+
+@pytest.mark.parametrize("args", [("--refrescar",), ("--yes",)])
+@pytest.mark.parametrize("patron", ['*/lib/.zascarr-ops.*', '*/temporales/*'])
+def test_disco_lleno_no_instala_un_fichero_a_medias(refrescable, args, patron):  # AC-53
+    _cat_que_falla(refrescable, patron)
+    antes = _instalados(refrescable)
+    r = _correr_copia(refrescable, *args)
+    assert r.returncode == 1, (r.stdout, r.stderr)
+    assert "Listo" not in r.stdout and "Sin cambios" not in r.stdout
+    despues = _instalados(refrescable)
+    despues.pop(f"lib/{MARCA}", None)
+    assert despues == antes
+    assert _llamadas(refrescable) == [] and list(refrescable["temporales"].iterdir()) == []
+
+
+def test_tras_el_disco_lleno_la_siguiente_pasada_lo_completa(refrescable):  # AC-53, AC-54
+    _cat_que_falla(refrescable, "*/units/.zascarr-ops@.service.*")
+    assert _correr_copia(refrescable, "--refrescar").returncode == 1
+    lib = refrescable["tmp"] / "lib"
+    assert (lib / "zascarr-ops").read_bytes() == (REPO / AUXILIAR).read_bytes()
+    assert (refrescable["tmp"] / "units" / "zascarr-ops@.service").read_text() == "viejo\n"
+    assert _llamadas(refrescable) == []
+    (refrescable["bin"] / "cat").unlink()
+    (refrescable["bin"] / "cat").symlink_to(shutil.which("cat"))
+    r = _correr_copia(refrescable, "--refrescar")
+    assert r.returncode == 0 and "Listo" in r.stdout, r.stderr
+    assert "systemctl restart zascarr-ops.socket" in _llamadas(refrescable)
+    assert not (lib / MARCA).exists()
+
+
+@pytest.mark.parametrize("verbo", ["daemon-reload", "enable", "restart"])
+def test_un_fallo_de_systemd_se_repite_en_la_siguiente_pasada(refrescable, verbo):  # AC-54
+    _systemctl_que_falla(refrescable, verbo)
+    assert _correr_copia(refrescable, "--refrescar").returncode != 0
+    _systemctl_que_falla(refrescable, "ninguno")
+    refrescable["registro"].unlink()
+    r = _correr_copia(refrescable, "--refrescar")
+    assert r.returncode == 0, r.stderr
+    llamadas = _llamadas(refrescable)
+    assert "systemctl daemon-reload" in llamadas and "systemctl restart zascarr-ops.socket" in llamadas
+    refrescable["registro"].unlink()
+    r = _correr_copia(refrescable, "--refrescar")
+    assert r.returncode == 0 and "Sin cambios" in r.stdout and _llamadas(refrescable) == []
+
+
+def test_marca_que_es_un_enlace_no_cambia_nada(refrescable):  # AC-54
+    ajeno = refrescable["tmp"] / "ajeno"
+    (refrescable["tmp"] / "lib" / MARCA).symlink_to(ajeno)
+    antes = _instalados(refrescable)
+    r = _correr_copia(refrescable, "--refrescar")
+    assert r.returncode == 1 and MARCA in r.stderr
+    assert _instalados(refrescable) == antes and not ajeno.exists() and _llamadas(refrescable) == []
+
+
+def test_quitar_borra_la_marca(refrescable):  # FR-38c
+    marca = refrescable["tmp"] / "lib" / MARCA
+    marca.write_text("")
+    assert _correr_copia(refrescable, "--quitar").returncode == 0
+    assert not marca.exists()
