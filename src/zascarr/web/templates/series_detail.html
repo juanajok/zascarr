@@ -411,14 +411,17 @@
 
 {% include "_nota_serie.html" %}
 
-{% if mas_serie %}
-<section class="mas-serie card ficha-bloque" aria-labelledby="mas-serie-titulo">
-  <h2 id="mas-serie-titulo" class="titulo-frase">Más en tu biblioteca</h2>
-  <ul class="escaparate-lista" tabindex="0" aria-label="Más en tu biblioteca">
-    {% for x in mas_serie %}
-    <li><a class="escaparate-tarjeta" href="/ui/series/{{ x.series_id }}"><span class="escaparate-titulo">{{ x.title }}</span><span class="muted">{{ x.motivo }}</span></a></li>
+{% if relacionadas.series %}
+<section class="mas-serie card ficha-bloque" aria-labelledby="relacionadas-titulo">
+  <h2 id="relacionadas-titulo" class="titulo-frase">Relacionadas en tu biblioteca</h2>
+  <ul class="escaparate-lista" tabindex="0" aria-label="Series relacionadas">
+    {% for x in relacionadas.series %}
+    <li><a class="escaparate-tarjeta" href="/ui/series/{{ x.id }}"><span class="escaparate-titulo">{{ x.titulo }}</span>{% for r in x.razones %}<span class="muted">{{ r }}</span>{% endfor %}</a></li>
     {% endfor %}
   </ul>
+  {% if relacionadas.hilos %}
+  <p class="relacionadas-hilos">{% for h in relacionadas.hilos %}<a class="chip chip-filtro" href="{{ h.enlace }}">Todo lo de {{ h.nombre }}</a> {% endfor %}</p>
+  {% endif %}
 </section>
 {% endif %}
 

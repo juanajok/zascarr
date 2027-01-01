@@ -52,7 +52,7 @@ def test_selector_aria_css_y_vacio():
 
 def test_ficha_mas_de_la_serie_plantilla():
     ficha = Path("src/zascarr/web/templates/series_detail.html").read_text()
-    assert "mas-serie" in ficha and "mas_serie" in ficha and "escaparate-tarjeta" in ficha
+    assert "mas-serie" in ficha and "relacionadas.series" in ficha and "escaparate-tarjeta" in ficha
 
 
 def test_flechas_funcionan_con_lista_anidada_y_tras_swap():
