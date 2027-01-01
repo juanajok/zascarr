@@ -236,6 +236,8 @@ async def cargar_inicio(db: AsyncSession) -> VistaInicio:
     informe = await ultimo_informe(db)
     copias = await copias_descartadas(db)
     legal = await is_acknowledged(db)
+    hay_fuente = hay_fuente_de_busqueda(get_settings())
+    en_pausa = hay_fuente and not legal and await aceptacion_caducada(db)
     # BL-UX20: una lectura se pinta como tarjeta grande; dos o más, en fila.
     lecturas = await actividad.continuar_leyendo(db)
     varias = len(lecturas) > 1
@@ -247,8 +249,6 @@ async def cargar_inicio(db: AsyncSession) -> VistaInicio:
         [continuar] = anotadas
     metadatos = await _aviso_metadatos(db)      # BL-UX23
     quiero_leer = await _quiero_leer(db)        # BL-OBJ1: las últimas consultas del Inicio
-    hay_fuente = hay_fuente_de_busqueda(get_settings())
-    en_pausa = hay_fuente and not legal and await aceptacion_caducada(db)
     pasos = calcular_primeros_pasos(EstadoInicio(
         adopcion=adopcion,
         archivos_registrados=desglose.total,

@@ -42,7 +42,7 @@ class _Fila:
 
 
 def _cola(*, archivos=0, sin_clasificar=0, seguidas=0, informe=None, legal=None, desglose=None,
-          registro=None):
+          registro=None, aceptados=None):
     """Orden de consultas de `cargar_inicio` (la adopción se sustituye aparte).
 
     `desglose` = (total, clasificados, por revisar presentes, descartados, por revisar ausentes);
@@ -57,6 +57,8 @@ def _cola(*, archivos=0, sin_clasificar=0, seguidas=0, informe=None, legal=None,
         _Fila(first=informe),         # último informe de duplicados
         _Fila(first=registro),        # último registro de la biblioteca (copias descartadas)
         _Fila(uno=legal),             # aviso legal
+        # BL-AVISO1: versiones aceptadas; solo se miran con una fuente y el aviso pendiente
+        *([] if aceptados is None else [FakeResult(scalars=aceptados)]),
         FakeResult(rows=[]),          # continuar leyendo (sin lectura en curso)
     ]
 
@@ -147,8 +149,7 @@ class TestCargarInicio:
         adopcion(EstadoAdopcion.HECHA)
         monkeypatch.setattr(inicio, "get_settings", lambda: SimpleNamespace(
             prowlarr_enabled=True, forum_enabled=False, forum_username="", forum_url=""))
-        # La última consulta: ¿se aceptó una versión anterior? (BL-AVISO1)
-        sin = await inicio.cargar_inicio(FakeSession([*_cola(legal=None), FakeResult(scalars=[])]))
+        sin = await inicio.cargar_inicio(FakeSession(_cola(legal=None, aceptados=[])))
         con = await inicio.cargar_inicio(FakeSession(_cola(legal=object())))
         d = lambda v: next(p for p in v.pasos.pasos if p.clave is ClavePaso.DESCARGAS)  # noqa: E731
         assert d(sin).estado is EstadoPaso.OPCIONAL
