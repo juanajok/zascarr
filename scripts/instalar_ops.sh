@@ -83,6 +83,11 @@ resolver_grupo() {
         getent group "${OPS_GROUP}" >/dev/null 2>&1 && { printf '%s' "${OPS_GROUP}"; return 0; }
         return 1
     fi
+    # #1420: con el grupo propio ya puesto (separar_grupo_ops.sh), se conserva.
+    if [[ "$(stat -c %G "${OPS_DIR}" 2>/dev/null)" == "zascarr-ops" ]]; then
+        printf 'zascarr-ops'
+        return 0
+    fi
     gid="$(leer_env PGID)"
     gid="${gid:-1000}"
     grupo="$(getent group "${gid}" | cut -d: -f1)"
