@@ -3232,6 +3232,11 @@ body:has(.chip-previa:focus-within > .previa-numero:not(:empty))
   .tareas-fuera .tareas-panel[open] {
     width: min(360px, calc(100vw - var(--space-4))); max-height: min(60vh, 520px); overflow: auto;
   }
+  /* U55: con «Más» abierto la pastilla tapaba sus entradas; y al final de la página, los últimos botones.
+     Hueco: barra (60) + borde (3) + separación (8) + pastilla (44) + aire. */
+  body:has(.nav-mas[open]) .tareas-fuera { visibility: hidden; }
+  .contenido:has(#tareas-hay:not([hidden])):not(:has(.lector)) > main.content { padding-bottom: 164px; }
+  html:has(#tareas-hay:not([hidden])) { scroll-padding-bottom: 128px; }
 }
 @media (prefers-reduced-motion: reduce) { .tareas-panel, .tarea, .tareas-chip { transition: none !important; animation: none !important; } }
 

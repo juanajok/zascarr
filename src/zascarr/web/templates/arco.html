@@ -56,37 +56,6 @@
   <a class="btn btn-ignorar sm" href="/ui/arcos/{{ arco.id }}/eliminar">Eliminar la saga</a>
 </div>
 
-{#- Añadir un número a mano: la ruta POST ya existía pero no había formulario. Es una acción
-    secundaria (botón neutro, no `.primary`) para no competir con el recorrido de la saga. -#}
-<section class="edicion-manuales" aria-labelledby="arco-anadir-titulo">
-  <h2 id="arco-anadir-titulo" class="titulo-frase">Añadir un número</h2>
-  {% if errores.general %}{{ ui.aviso("amber", errores.general) }}{% endif %}
-  {% set orden_campos = ["serie", "numero", "orden"] %}
-{{ ui.resumen_errores(errores, orden_campos) }}
-<form method="post" action="/ui/arcos/{{ arco.id }}/numeros" class="edicion-form">
-    <div class="edicion-dos">
-      <label>Serie
-        <input type="text" name="serie"{{ ui.invalido(errores, "serie", orden_campos, "arco-anadir-ayuda") }} value="{{ valores.serie }}" maxlength="500" required
-               placeholder="Tal como aparece en tu biblioteca">
-        {% if errores.serie %}<span class="campo-error" id="error-serie">{{ errores.serie }}</span>{% endif %}
-      </label>
-      <label>Número
-        <input type="text" name="numero"{{ ui.invalido(errores, "numero", orden_campos) }} value="{{ valores.numero }}" maxlength="20" required>
-        {% if errores.numero %}<span class="campo-error" id="error-numero">{{ errores.numero }}</span>{% endif %}
-      </label>
-      <label>Posición
-        <input type="number" name="orden"{{ ui.invalido(errores, "orden", orden_campos) }} value="{{ valores.orden }}" min="1" max="1000"
-               inputmode="numeric" placeholder="Vacía = al final">
-        {% if errores.orden %}<span class="campo-error" id="error-orden">{{ errores.orden }}</span>{% endif %}
-      </label>
-    </div>
-    <p class="muted" id="arco-anadir-ayuda">Si hay dos series con el mismo título, añade el año: «Título (2021)». La posición es opcional: si la dejas vacía, el número va al final.</p>
-    <p class="caption">Solo cambia el orden de lectura en ZascArr: no se toca ningún número ni archivo.</p>
-    <div class="edicion-acciones">
-      <button type="submit" class="btn ghost">Añadir número</button>
-    </div>
-  </form>
-</section>
 <p class="muted">{{ arco.filas | length }} {{ "número" if arco.filas | length == 1 else "números" }} · {{ arco.series }} {{ "serie" if arco.series == 1 else "series" }}</p>
 {% if not arco.filas %}
 {{ ui.estado_vacio("Esta saga no tiene números enlazados", "No hay un orden de lectura que mostrar todavía.") }}
@@ -119,4 +88,36 @@
   {% endfor %}
 </ol>
 {% endif %}
+{#- Añadir un número a mano: la ruta POST ya existía pero no había formulario. Es una acción
+    secundaria (botón neutro, no `.primary`) para no competir con el recorrido de la saga. U57: plegada
+    y detrás del orden de lectura, que es a lo que se viene. -#}
+<details class="lista-editar" id="anadir-numero"{% if errores or anadir_abierto or not arco.filas %} open{% endif %}>
+  <summary class="btn sm">Añadir un número</summary>
+  {% if errores.general %}{{ ui.aviso("amber", errores.general) }}{% endif %}
+  {% set orden_campos = ["serie", "numero", "orden"] %}
+{{ ui.resumen_errores(errores, orden_campos) }}
+<form method="post" action="/ui/arcos/{{ arco.id }}/numeros" class="edicion-form">
+    <div class="edicion-dos">
+      <label>Serie
+        <input type="text" name="serie"{{ ui.invalido(errores, "serie", orden_campos, "arco-anadir-ayuda") }} value="{{ valores.serie }}" maxlength="500" required
+               placeholder="Tal como aparece en tu biblioteca">
+        {% if errores.serie %}<span class="campo-error" id="error-serie">{{ errores.serie }}</span>{% endif %}
+      </label>
+      <label>Número
+        <input type="text" name="numero"{{ ui.invalido(errores, "numero", orden_campos) }} value="{{ valores.numero }}" maxlength="20" required>
+        {% if errores.numero %}<span class="campo-error" id="error-numero">{{ errores.numero }}</span>{% endif %}
+      </label>
+      <label>Posición
+        <input type="number" name="orden"{{ ui.invalido(errores, "orden", orden_campos) }} value="{{ valores.orden }}" min="1" max="1000"
+               inputmode="numeric" placeholder="Vacía = al final">
+        {% if errores.orden %}<span class="campo-error" id="error-orden">{{ errores.orden }}</span>{% endif %}
+      </label>
+    </div>
+    <p class="muted" id="arco-anadir-ayuda">Si hay dos series con el mismo título, añade el año: «Título (2021)». La posición es opcional: si la dejas vacía, el número va al final.</p>
+    <p class="caption">Solo cambia el orden de lectura en ZascArr: no se toca ningún número ni archivo.</p>
+    <div class="edicion-acciones">
+      <button type="submit" class="btn ghost">Añadir número</button>
+    </div>
+  </form>
+</details>
 {% endblock %}

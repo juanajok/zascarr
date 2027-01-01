@@ -49,18 +49,20 @@ Ninguna de las pantallas barridas se desborda a 320 px, deja campos sin etiqueta
 los 404 vistos son portadas que no existen. El alta desde una carpeta, el lector, las etiquetas, el aviso legal con vuelta
 a donde se estaba y los mensajes sin fuentes configuradas hacen lo que dicen.
 
-## 4. Observado y no corregido
+## 4. Observado y no corregido en U44–U54
+
+Cinco de estos puntos se corrigieron después en [U55–U59](especificacion-U55-U59-remates-uat.md).
 
 | Observación | Por qué se deja |
 |---|---|
-| En móvil, la pastilla «1 tarea» tapa botones y el menú «Más» mientras dura una descarga | Cambia la posición decidida para las tareas; necesita diseño |
-| En la ficha de serie, «✓» marca los números sin leer y los leídos van sin marca | Es lo decidido en V1 y BL-INF10; revisarlo es del PO |
-| Deseados dice «Próximo intento: ahora» con las búsquedas paradas por el aviso legal, y «Cupo de política» | Toca el resumen del ciclo; historia propia |
-| «Reintentar» y «Buscar ahora» se parecen demasiado; «Buscar seleccionados» parece un enlace | Cruza con UXA-13 ([#1254](https://github.com/juanajok/zascarr/issues/1254)) |
-| «Añadir un número» a una saga va antes que el propio orden de lectura | Se comprueba mejor con sagas largas reales |
+| En móvil, la pastilla «1 tarea» tapa botones y el menú «Más» mientras dura una descarga | Corregido en U55 sin mover la pastilla: se oculta con «Más» abierto y la página le deja sitio al final |
+| En la ficha de serie, «✓» marca los números sin leer y los leídos van sin marca | Las marcas siguen como se decidió en V1 y BL-INF10; U59 añade una línea que las explica |
+| Deseados dice «Próximo intento: ahora» con las búsquedas paradas por el aviso legal, y «Cupo de política» | Corregido en U56 |
+| «Reintentar» y «Buscar ahora» se parecen demasiado; «Buscar seleccionados» parece un enlace | U56 convierte «Buscar seleccionados» en botón; lo demás cruza con UXA-13 ([#1254](https://github.com/juanajok/zascarr/issues/1254)) |
+| «Añadir un número» a una saga va antes que el propio orden de lectura | Corregido en U57; falta verlo con sagas largas reales |
 | `?etiquetas=ciencia ficcion` separa por espacios | Limitación conocida del filtro |
-| Registrar desde Inicio lleva a «Duplicados», con el bloque al final | «Por revisar» ya enlaza al bloque; falta Inicio |
-| El formulario «Datos y búsqueda» de una colección va apretado en una línea | Estético; sin pérdida de función |
+| Registrar desde Inicio lleva a «Duplicados», con el bloque al final | Corregido en U58 |
+| El formulario «Datos y búsqueda» de una colección va apretado en una línea | Corregido en U58 |
 | Novedades: fuentes apagadas, ruido por tarjeta | Ya recogido en [#980](https://github.com/juanajok/zascarr/issues/980) |
 | Género en español | Ya en curso como U43 |
 
