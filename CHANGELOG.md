@@ -25,6 +25,9 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 
 ### Cambiado
 
+- **Instalar sin terminal (BL-INST1, 2027-01-01).** `bootstrap.sh` admite `--no-interactivo`, `--comprobar` y
+  `--cambiar-configuracion`, con las respuestas en variables `ZASCARR_*` y códigos de salida propios. Reinstalar sin terminal ya
+  no cambia tus carpetas. Las respuestas ya no se pueden pasar por una tubería.
 - **Remates de la ronda de aceptación (U55–U59, 2027-01-01).** En el móvil, la pastilla de tareas ya no tapa el menú «Más»
   ni el final de la página; Deseados dice que las búsquedas están en pausa si falta el aviso legal; la saga enseña su orden
   antes que el formulario de añadir; el Inicio lleva directo al registro de la biblioteca; y la ficha de serie explica las

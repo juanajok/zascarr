@@ -372,13 +372,7 @@ asegurar_credenciales "${ENV_FILE}" "${ZASCARR_DATA_DIR}" || CREDENCIALES_RC=$?
 case "${CREDENCIALES_RC}" in
     0)  ;;
     10) success "He generado una contraseña propia para la base de datos y la he guardado en ${ENV_FILE} (no se muestra)." ;;
-    20) salir "${SALIDA_CREDENCIALES}" "Ya existe una base de datos de ZascArr en ${ZASCARR_DATA_DIR}/postgres, pero no encuentro su contraseña
-  en ${ENV_FILE} (falta, está vacía o conserva el valor de ejemplo).
-  No he cambiado ninguna contraseña ni he tocado la base: inventar otra la dejaría inaccesible.
-  Qué hacer (detalle en docs/adr/0012-credenciales-del-env.md):
-    · Si tienes copia del .env, restáurala en ${ENV_FILE} y vuelve a ejecutar el instalador.
-    · Si no hay datos que conservar, aparta (no la borro yo) la carpeta ${ZASCARR_DATA_DIR}/postgres y vuelve a
-      ejecutar el instalador: se creará una base nueva con una contraseña nueva." ;;
+    20) salir "${SALIDA_CREDENCIALES}" "$(mensaje_credenciales_perdidas "${ENV_FILE}" "${ZASCARR_DATA_DIR}")" ;;
     *)  die "No pude generar o guardar la contraseña de la base de datos. No he cambiado ${ENV_FILE}." ;;
 esac
 # El .env recién creado o reescrito queda root:root 600 (idempotente; la ubicación ya se comprobó antes de escribir).

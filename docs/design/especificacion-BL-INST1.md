@@ -139,7 +139,8 @@ a `config.py`. `ZASCARR_ROOT` y `ZASCARR_DATA_DIR` siguen como hoy.
 
   Sin `ZASCARR_REF`, el instalador sigue `main` como hoy.
 - **R6. Solo comprobar (`--comprobar`).** Es la fase de R0 y nada más. Da los mismos códigos: root,
-  clon, R5, R1, R3, R4, solapamiento y si las rutas existen. **Nunca hace `fetch` ni `merge`**, con
+  clon, R5, R1, R3, R4, la contraseña de la base de datos (20, solo lectura; añadido el 2027-01-01 tras la prueba
+  con Confiraspa), solapamiento y si las rutas existen. **Nunca hace `fetch` ni `merge`**, con
   `ZASCARR_REF` o sin ella: mover el código ya es escribir en el disco, y el `HEAD` tiene que ser el mismo
   antes y después. Después enseña el plan y sale
   con **0** si una instalación real seguiría adelante. **No** instala paquetes ni Docker (dice si faltan),
@@ -151,7 +152,7 @@ a `config.py`. `ZASCARR_ROOT` y `ZASCARR_DATA_DIR` siguen como hoy.
   entre paréntesis cuando no lo escribió la persona: «(de la instalación anterior)» o «(indicada al
   instalar)». Nunca se muestra una credencial.
 - **R8. Garantía A3 intacta.** Ningún camino nuevo borra, mueve ni cambia el propietario de lo que ya
-  había. En un clon, las salidas 30–35 (y la 2) se producen en la fase de R0: **antes** de
+  había. En un clon, las salidas 20 y 30–35 (y la 2) se producen en la fase de R0: **antes** de
   `instalar_requisitos_si_faltan`, `instalar_docker_si_falta`, `mkdir`,
   `proteger_configuracion`, la copia de `.env.example`, `asegurar_credenciales`, `env_escribir` y `docker`.
 

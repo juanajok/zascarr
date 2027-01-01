@@ -3,13 +3,13 @@
 # _respuestas.sh — BL-INST1: de dónde salen las respuestas del instalador y qué
 # se comprueba antes de tocar nada.
 #
-# NO se ejecuta solo: se carga con `source`, después de `_rutas.sh`. La fase de
+# NO se ejecuta solo: se carga con `source`, después de `_rutas.sh` y `_credenciales.sh`. La fase de
 # comprobación (`fase_de_comprobacion`) NO escribe nada: ni el .env, ni
 # carpetas, ni usuarios, ni Git, ni Docker. Lee el .env solo para leer y, si
 # algo falta o choca con lo instalado, devuelve un código de salida propio
 # (contrato en docs/design/especificacion-BL-INST1.md §5).
 #
-# Entrada (variables del que llama): ENV_FILE, SCRIPT_DIR, INTERACTIVO (1/0),
+# Entrada (variables del que llama): ENV_FILE, ZASCARR_DATA_DIR, SCRIPT_DIR, INTERACTIVO (1/0),
 # CAMBIAR_CONFIGURACION (1/0), COMPROBAR (1/0) y las del entorno ZASCARR_*.
 # Salida: LIBRARY, DOWNLOADS_ROOT, HOST_AMULE_INCOMING_DIR, APP_LOCALE,
 # ZASCARR_USER, ZASCARR_GROUP y el origen de cada respuesta (ORIGEN_*).
@@ -184,12 +184,29 @@ _amule_para() {
     fi
 }
 
+# mensaje_credenciales_perdidas FICHERO DATOS — el mismo texto en la fase y en la barrera del instalador.
+mensaje_credenciales_perdidas() {
+    local fichero="$1" datos="$2"
+    printf '%s' "Ya existe una base de datos de ZascArr en ${datos}/postgres, pero no encuentro su contraseña
+  en ${fichero} (falta, está vacía o conserva el valor de ejemplo).
+  No he cambiado ninguna contraseña ni he tocado la base: inventar otra la dejaría inaccesible.
+  Qué hacer (detalle en docs/adr/0012-credenciales-del-env.md):
+    · Si tienes copia del .env, restáurala en ${fichero} y vuelve a ejecutar el instalador.
+    · Si no hay datos que conservar, aparta (no la borro yo) la carpeta ${datos}/postgres y vuelve a
+      ejecutar el instalador: se creará una base nueva con una contraseña nueva."
+}
+
 # fase_de_comprobacion — R0. Devuelve 0 o un código del contrato; no escribe nada.
 fase_de_comprobacion() {
     local rc=0 g_lib g_desc g_amule g_locale g_user g_group defecto_user estado_rutas=0
 
     _comprobar_ref || return $?
     _validar_entorno || return $?
+    # CA11 y CA12: sin esto, `--comprobar` daba por buena una instalación que se pararía más adelante.
+    if credenciales_perdidas "${ENV_FILE}" "${ZASCARR_DATA_DIR:-/var/lib/zascarr}"; then
+        _fallo "$(mensaje_credenciales_perdidas "${ENV_FILE}" "${ZASCARR_DATA_DIR:-/var/lib/zascarr}")"
+        return "${SALIDA_CREDENCIALES}"
+    fi
 
     g_lib="$(_leer_guardado HOST_LIBRARY_DIR)"
     g_desc="$(_leer_guardado HOST_DOWNLOADS_DIR)"
