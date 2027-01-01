@@ -33,6 +33,8 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
   foro falla o no acepta tu usuario, Deseados lo dice.
 - **Un indexador lento no deja sin resultados a los demás (BL-PROW1, 2027-01-01).** ZascArr pregunta a Prowlarr por grupos y
   usa lo que llega. Un resultado incompleto ya no anula la búsqueda y Ajustes enseña qué indexadores tiene Prowlarr en pausa.
+- **Se ve qué descarga no avanza (BL-DESC1, 2027-01-01).** «Descargas en curso» dice cuántos días lleva una descarga de
+  Transmission que no termina en una semana y cómo elegir otra.
 - **El instalador de «Hacer una copia ahora» no acepta ficheros a medias (#1420, 2027-01-01).** Si el disco se llena o un fichero
   del repositorio está mal, se detiene con error y deja lo anterior como estaba. Antes podía instalar un fichero vacío y decir «Listo».
 - **El filtro «Género» mira también tus etiquetas (U62, 2027-01-01).** Encuentra las series etiquetadas con ese género, aunque las
