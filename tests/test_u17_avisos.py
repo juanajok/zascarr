@@ -14,6 +14,7 @@ La medida real (qué se pinta en mayúsculas o girado, en Chrome, claro y oscuro
 from __future__ import annotations
 
 import importlib
+import inspect
 import pkgutil
 import re
 from html.parser import HTMLParser
@@ -170,6 +171,13 @@ class TestFraseVisibleConEnlace:
 
 # ── 4. La aceptación legal protege lo mismo ─────────────────────────────────────────────────────
 
+def _exige_el_aviso_legal(ruta: APIRoute) -> bool:
+    """Como dependencia, o dentro de la ruta: las búsquedas manuales la piden ya con turno para no
+    retener una conexión a la BD mientras esperan (BL-COLA1)."""
+    return (any(getattr(d, "dependency", None) is require_legal_acknowledgment for d in ruta.dependencies)
+            or "await require_legal_acknowledgment(request, db)" in inspect.getsource(ruta.endpoint))
+
+
 def _acciones_protegidas() -> set[tuple[str, str, str]]:
     out: set[tuple[str, str, str]] = set()
     for paquete in (zascarr.web, zascarr.api):
@@ -178,7 +186,7 @@ def _acciones_protegidas() -> set[tuple[str, str, str]]:
             for v in vars(modulo).values():
                 if isinstance(v, APIRouter):
                     for r in v.routes:
-                        if isinstance(r, APIRoute) and any(getattr(d, "dependency", None) is require_legal_acknowledgment for d in r.dependencies):
+                        if isinstance(r, APIRoute) and _exige_el_aviso_legal(r):
                             out.add((m.name, ",".join(sorted(r.methods - {"HEAD"})), r.path))
     return out
 
