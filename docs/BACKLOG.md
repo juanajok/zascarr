@@ -1334,7 +1334,8 @@ está en el [informe](design/auditoria-ux-masiva-2026-12-28.md#8-despliegue-y-va
 
 Diez perfiles simulados con datos inventados; **no es una prueba con personas**. Método, descartes y límites en la
 [auditoría](design/auditoria-uat-2027-01-01.md); contrato en la [especificación](design/especificacion-U44-U54-ronda-uat.md).
-Implementadas en la rama `feat/uat-2027-01`: **pendientes de revisión, fusión y despliegue**.
+Fusionadas ([PR 1685](https://github.com/juanajok/zascarr/pull/1685)) y desplegadas en la Pi el 2027-01-01: **pendientes de la comprobación
+del PO**.
 
 | ID | Historia | Aceptación | P | Est |
 |---|---|---|---|---|
@@ -1351,8 +1352,9 @@ Implementadas en la rama `feat/uat-2027-01`: **pendientes de revisión, fusión 
 | U54 | Como coleccionista, quiero pedir un número que no tengo desde su propia ficha, para no salir a Deseados y buscar la serie | Sin archivo ni tomo que lo contenga, la ficha ofrece «Añadir a Deseados»; exige el aviso legal como el resto de peticiones. Si ya está en Deseados, lo dice y enlaza allí; repetir la petición no crea otro deseo. Con el número en la biblioteca no aparece ninguna de las dos cosas. ([issue](https://github.com/juanajok/zascarr/issues/1684)) | P1 | M |
 
 **Remates de la misma ronda (U55–U59).** Lo que la auditoría dejó «observado y no corregido»; contrato en la
-[especificación](design/especificacion-U55-U59-remates-uat.md). Implementadas en la rama `feat/uat-2027-01-remates`:
-**pendientes de revisión, fusión y despliegue**.
+[especificación](design/especificacion-U55-U59-remates-uat.md). Fusionadas
+([PR 1691](https://github.com/juanajok/zascarr/pull/1691)) y desplegadas en la Pi el 2027-01-01: **pendientes de la comprobación del PO**.
+U60 sale de comprobar U49 allí ([especificación](design/especificacion-U60-articulo-en-la-busqueda.md)) y está pendiente de fusión.
 
 | ID | Historia | Aceptación | P | Est |
 |---|---|---|---|---|
@@ -1361,6 +1363,7 @@ Implementadas en la rama `feat/uat-2027-01`: **pendientes de revisión, fusión 
 | U57 | Como lector, quiero ver el orden de la saga nada más abrirla, para no pasar por un formulario que casi nunca uso | El orden de lectura va antes que «Añadir un número», que queda plegado al final. Si al añadir hay un error, el formulario sale abierto con lo escrito. En una saga sin números, el formulario sale abierto. ([issue](https://github.com/juanajok/zascarr/issues/1688)) | P2 | S |
 | U58 | Como persona que empieza, quiero que «Preparar mi biblioteca» me deje en el sitio exacto, para no buscarlo en una pantalla que se llama «Duplicados» | Los enlaces del Inicio para registrar llevan a `/ui/auditoria#registro`. En «Datos y búsqueda», cada etiqueta va sobre su campo. ([issue](https://github.com/juanajok/zascarr/issues/1689)) | P2 | XS |
 | U59 | Como lector, quiero saber qué significan las marcas de los números, para distinguir lo leído de lo que no | Si hay algún número leído o empezado, una línea explica las marcas: «✓ sin leer · i leyendo · sin marca, leído». Sin ninguno leído ni empezado, la línea no aparece. Las marcas y sus textos para lector de pantalla no cambian (V1, BL-INF10). ([issue](https://github.com/juanajok/zascarr/issues/1690)) | P2 | XS |
+| U60 | Como coleccionista, quiero encontrar una serie escriba donde escriba su artículo, para no tener que recordar cómo está guardado el título | Un artículo (the, el, la, los, las, le, les, il, lo, die, der, das) en cualquier posición no impide encontrar la serie si hay más palabras. Una búsqueda hecha solo de artículos se comporta como hasta ahora. Las demás palabras y el año siguen siendo obligatorios. La normalización que enlaza archivos con series no cambia. ([issue](https://github.com/juanajok/zascarr/issues/1692)) | P2 | XS |
 
 ### Épica V — "La UI nueva llega a casa" (migración a la maqueta)
 
@@ -2746,6 +2749,15 @@ La épica #1297 se sigue en el Project; aquí solo lo decidido desde el cierre d
   (`docs/design/especificacion-BL-IA08c-parser-colecciones-tebeosfera.md`, §10–§11) y C2b (todo tramo del slug con alguna
   cifra debe ser idéntico, `97cb48d9`). Sin cubrir: decimales, sufijos de
   portada (12A/12B), huecos documentados y numeración acumulada.
+
+- **Cinco capacidades pedidas por el PO (2026-12-28), sin esperar al umbral de la primera** ([ADR 0036](adr/0036-funciones-de-ia-sin-esperar-a-la-primera.md)):
+  BL-REDESC1 (#1651), BL-ITIN1 (#1652), BL-META1 (#1653), BL-GRAF1 (#1654) y BL-COMP1 (#1655).
+- **BL-ITIN1 — itinerarios de lectura. En revisión** (sobre la rama de BL-REDESC1). **Cómo:** `docs/design/especificacion-BL-ITIN1.md`;
+  `services/itinerarios.py` envía el texto escrito y los títulos disponibles (sin las sagas de guías), solo acepta referencias
+  enviadas, calcula las lagunas de cada saga y guarda la lista releyendo los ids. Permiso propio; sin migración.
+- **BL-REDESC1 — redescubrir la biblioteca. En revisión** (sin fusionar ni desplegar). **Cómo:** `docs/design/especificacion-BL-REDESC1.md`;
+  `services/redescubrir.py` elige candidatos en el código, hace una llamada por `ia_coste.llamar_con_reserva` y descarta lo no enviado;
+  permiso propio ligado al proveedor; sin migración. Pendiente: dictamen de SecOps y prueba en navegador.
 
 ### Línea BL-INT7 — archivos sin número reconocido (línea de investigación, 2026-12-14)
 

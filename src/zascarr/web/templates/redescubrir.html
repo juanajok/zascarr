@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Redescubrir — ZascArr{% endblock %}
+{% block content %}
+<p><a class="back-link" href="/ui/biblioteca">← Volver a Biblioteca</a></p>
+<h1>Redescubrir</h1>
+<p class="subtitle">Te propongo qué leer o releer entre los tebeos que ya tienes.</p>
+{% if error %}{{ ui.aviso("amber", error) }}{% endif %}
+{% if not permiso %}
+<p>Se enviarán a <strong>{{ proveedor }}</strong> hasta 30 series con su título, editorial, año, tradición, cuántos números tienes, cuáles has leído y hace cuánto, y favoritas, y hasta 8 títulos que has leído hace poco.</p>
+<p class="muted">No se envían archivos, nombres de archivo, carpetas ni portadas. ZascArr intenta quitar rutas y datos de la instalación, sin poder garantizarlo.</p>
+{% if ia_http %}<p class="muted">Con http:// los datos viajan sin cifrar por tu red.</p>{% endif %}
+<form method="post" action="/ui/redescubrir/activar">
+  <input type="hidden" name="marca" value="{{ marca }}">
+  {% if hay_contrasena %}
+  <label>Tu contraseña actual
+    <input type="password" name="contrasena_actual" autocomplete="current-password" required>
+  </label>
+  {% endif %}
+  <button type="submit" class="primary">Activar las propuestas</button>
+</form>
+{% else %}
+<p class="muted">Al pulsar, se envían a {{ proveedor }} hasta 30 series con su título, editorial, año, tradición, cuántos números tienes, cuáles has leído y hace cuánto, y favoritas, y hasta 8 títulos que has leído hace poco. ZascArr intenta quitar rutas y datos de la instalación, sin poder garantizarlo.</p>
+{% if ia_http %}<p class="muted">Con http:// los datos viajan sin cifrar por tu red.</p>{% endif %}
+<form method="post" action="/ui/redescubrir/proponer">
+  <button type="submit" class="primary">Proponme qué leer</button>
+</form>
+{% if propuestas %}
+<h2>Propuestas</h2>
+<ul class="mejoras-lista">
+  {% for p in propuestas %}
+  <li class="mejora-fila">
+    <div>
+      <a href="/ui/series/{{ p.series_id }}">{{ p.titulo }}</a>
+      <p>{{ p.motivo }}</p>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+<p class="muted">Las ha escrito un servicio de IA: pueden equivocarse. No se ha cambiado nada en tu biblioteca.</p>
+{% endif %}
+<details>
+  <summary>Desactivar las propuestas</summary>
+  <form method="post" action="/ui/redescubrir/desactivar">
+    <button type="submit">Desactivar las propuestas</button>
+  </form>
+</details>
+{% endif %}
+{% endblock %}

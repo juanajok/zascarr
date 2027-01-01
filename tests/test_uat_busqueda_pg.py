@@ -65,6 +65,37 @@ async def test_u49_c04_la_misma_regla_en_las_demas_pantallas(entorno):
         assert await WishlistService(s).search_series("%") == []
 
 
+async def _con_articulos(entorno):
+    async with entorno.banco.fabrica() as s:
+        for t, a in (("The Sandman", 1989), ("ESPADA DEL INMORTAL, LA", 1997), ("Fury", 2001)):
+            await numero(s, await serie(s, t, a), "1")
+        await s.commit()
+
+
+@pytest.mark.parametrize("texto", ["sandman the", "The Sandman", "Sandman, The", "sandman the 1989", "1989 THE sandman"])
+async def test_u60_c01_el_articulo_vale_en_cualquier_sitio(entorno, texto):
+    await _con_articulos(entorno)
+    assert await _buscar(entorno, texto) == [("The Sandman", 1989)]
+
+
+@pytest.mark.parametrize("texto", ["ESPADA DEL INMORTAL, LA 1997", "inmortal la espada"])
+async def test_u60_c01_el_articulo_pospuesto_con_anio(entorno, texto):
+    await _con_articulos(entorno)
+    assert await _buscar(entorno, texto) == [("ESPADA DEL INMORTAL, LA", 1997)]
+
+
+async def test_u60_c02_solo_articulos_como_hasta_ahora(entorno):
+    await _con_articulos(entorno)
+    assert await _buscar(entorno, "the") == [("The Sandman", 1989)]
+    assert await _buscar(entorno, "la the") == []
+
+
+async def test_u60_c03_lo_demas_sigue_siendo_obligatorio(entorno):
+    await _con_articulos(entorno)
+    assert await _buscar(entorno, "sandman the 1997") == []
+    assert await _buscar(entorno, "sandman the fury") == []
+
+
 async def test_u49_c05_sin_resultados_ofrece_descubrir(entorno):
     await _sembrar(entorno)
     async with cliente() as c:

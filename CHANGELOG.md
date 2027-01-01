@@ -25,6 +25,12 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 
 ### Cambiado
 
+- **Consultar desde otra aplicación (BL-IA10 y BL-IA11, 2027-01-01).** Un programa de tu red, por ejemplo uno de IA, puede leer
+  datos de tu biblioteca por MCP con una clave que creas en Ajustes. No puede cambiar nada. Viene apagado y exige contraseña.
+  Cambia el aviso legal: se vuelve a pedir la aceptación.
+- **Redescubrir e Itinerarios (BL-REDESC1 y BL-ITIN1, 2027-01-01).** Con «Investigar con IA» configurado, la Biblioteca puede
+  proponer qué leer entre lo que ya tienes y ordenar un recorrido de lectura, que se guarda como lista. Vienen apagados, cada
+  uno con su permiso, y solo envían datos al pulsar. Cambia el aviso legal: se vuelve a pedir la aceptación.
 - **Remates de la ronda de aceptación (U55–U59, 2027-01-01).** En el móvil, la pastilla de tareas ya no tapa el menú «Más»
   ni el final de la página; Deseados dice que las búsquedas están en pausa si falta el aviso legal; la saga enseña su orden
   antes que el formulario de añadir; el Inicio lleva directo al registro de la biblioteca; y la ficha de serie explica las
@@ -96,6 +102,8 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 
 ### Corregido
 
+- **Búsqueda de series (U60).** Encuentra la serie aunque su artículo no se escriba delante: «sandman the» da con
+  «The Sandman».
 - **Seguimiento: parser del listado real del foro.** El primer enlace de cada fila es la
   imagen «nuevo mensaje» (sin título) y el foro sirve la última actividad en inglés
   (`5th August 2026 - 18:24`). El parser usa el ancla `tid-link` para el título y entiende

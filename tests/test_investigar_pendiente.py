@@ -60,6 +60,10 @@ class _Libro:
             raise ia_coste.GastoNoApuntadoError("ajuste")
         self.ajustes.append((reserva, real_eur))
 
+    async def liberar(self, reserva):
+        self.reservas = [r for r in self.reservas if r is not reserva]
+        self.eventos.append("liberar")
+
     async def estado(self, mes):
         return ia_coste.EstadoMes(Decimal("0"), 0, self.detenida, True)
 

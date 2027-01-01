@@ -445,6 +445,10 @@ class Settings(BaseSettings):
     ia_presupuesto_mensual_eur: str = Field(default="5")
     #: Tope de peticiones al mes en `cuota_fija`; 0 = sin fijar.
     ia_peticiones_mes: int = Field(default=0)
+    #: BL-REDESC1: marca del aviso aceptado para «Redescubrir»; vacía = sin permiso.
+    ia_redescubrir_permiso: str = Field(default="")
+    #: BL-ITIN1: lo mismo para «Itinerarios», que además envía texto escrito.
+    ia_itinerario_permiso: str = Field(default="")
 
     # ── Consultar desde otra aplicación (MCP, BL-IA11) ─────────────
     # Como los `ia_*`, el `.env` no los gobierna: solo la tarjeta de Ajustes.

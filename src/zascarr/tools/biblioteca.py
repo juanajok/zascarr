@@ -55,7 +55,7 @@ class SerieBreve(Salida):
     editorial: str | None
 
 
-class Series_(Salida):
+class SeriesEncontradas(Salida):
     series: list[SerieBreve]
     total: int
     siguiente: str | None
@@ -177,7 +177,7 @@ async def taxonomia(db: AsyncSession, entrada: Pagina, avisos: Avisos) -> dict:
 HERRAMIENTAS = (
     ToolSpec(name="buscar_series", title="Buscar series",
              description="Busca series de la biblioteca por título.",
-             input_model=BuscarSeries, output_model=Series_,
+             input_model=BuscarSeries, output_model=SeriesEncontradas,
              scopes=_LEER, handler=buscar_series),
     ToolSpec(name="detalle_serie", title="Detalle de una serie",
              description="Datos de una serie, por su identificador, y los números que le faltan.",

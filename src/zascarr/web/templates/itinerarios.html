@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Itinerarios — ZascArr{% endblock %}
+{% block content %}
+<p><a class="back-link" href="/ui/biblioteca">← Volver a Biblioteca</a></p>
+<h1>Itinerarios</h1>
+<p class="subtitle">Di qué te apetece leer y te ordeno un recorrido con lo que tienes.</p>
+{% if error %}{{ ui.aviso("amber", error) }}{% endif %}
+{% if not permiso %}
+<p>Se enviarán a <strong>{{ proveedor }}</strong> lo que escribas y los títulos de tus series y sagas, con su editorial y año.</p>
+<p class="muted">No escribas datos personales. No se envía qué has leído, ni archivos, nombres de archivo, carpetas ni portadas.</p>
+{% if ia_http %}<p class="muted">Con http:// los datos viajan sin cifrar por tu red.</p>{% endif %}
+<form method="post" action="/ui/itinerarios/activar">
+  <input type="hidden" name="marca" value="{{ marca }}">
+  {% if hay_contrasena %}
+  <label>Tu contraseña actual
+    <input type="password" name="contrasena_actual" autocomplete="current-password" required>
+  </label>
+  {% endif %}
+  <button type="submit" class="primary">Activar los itinerarios</button>
+</form>
+{% else %}
+{% if ia_http %}<p class="muted">Con http:// los datos viajan sin cifrar por tu red.</p>{% endif %}
+<form method="post" action="/ui/itinerarios/proponer">
+  <label>Qué te apetece leer
+    <input type="text" name="interes" value="{{ interes }}" maxlength="{{ maximo }}" required>
+  </label>
+  <p class="muted">Se envía a {{ proveedor }}: no escribas datos personales.</p>
+  <button type="submit" class="primary">Proponme un recorrido</button>
+</form>
+{% if resultado %}
+<h2 class="titulo-frase">{{ resultado.titulo }}</h2>
+<ol class="mejoras-lista">
+  {% for p in resultado.pasos %}
+  <li class="mejora-fila">
+    <div>
+      <a href="/ui/{{ 'series' if p.tipo == 'serie' else 'arcos' }}/{{ p.id }}">{{ p.titulo }}</a>
+      <span class="muted">· {{ 'Serie' if p.tipo == 'serie' else 'Saga' }} de tu biblioteca</span>
+      <p>{{ p.motivo }}</p>
+      {% if p.faltan %}<p class="muted">De esta saga te faltan: {{ p.faltan | join(", ") }}.</p>{% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ol>
+<p class="muted">El orden lo propone un servicio de IA y puede equivocarse. No se ha cambiado nada en tu biblioteca.</p>
+<form method="post" action="/ui/itinerarios/guardar">
+  {% for p in resultado.pasos %}<input type="hidden" name="paso" value="{{ p.tipo }}:{{ p.id }}">{% endfor %}
+  <label>Nombre de la lista
+    <input type="text" name="nombre" value="Itinerario de lectura" maxlength="120" required>
+  </label>
+  <button type="submit">Guardar como lista de lectura</button>
+</form>
+{% endif %}
+<details>
+  <summary>¿Qué se envía y a quién?</summary>
+  <p>Al pedir un recorrido, a {{ proveedor }}: lo que escribas y los títulos de series y sagas, con editorial y año.</p>
+  <form method="post" action="/ui/itinerarios/desactivar">
+    <button type="submit">Desactivar los itinerarios</button>
+  </form>
+</details>
+{% endif %}
+{% endblock %}
