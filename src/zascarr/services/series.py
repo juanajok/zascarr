@@ -168,10 +168,20 @@ class SeriesService:
                         func.f_title_norm(Genre.name).like(like),
                         func.f_title_norm(func.coalesce(Genre.name_es, "")).like(like),
                     ))
-                query = query.where(Series.id.in_(
-                    select(series_genres.c.series_id)
-                    .join(Genre, Genre.id == series_genres.c.genre_id)
-                    .where(or_(*condiciones))
+                # U62: también la etiqueta visible que es ese género, comparada entera:
+                # son texto libre y una coincidencia parcial traería series ajenas.
+                query = query.where(or_(
+                    Series.id.in_(
+                        select(series_genres.c.series_id)
+                        .join(Genre, Genre.id == series_genres.c.genre_id)
+                        .where(or_(*condiciones))
+                    ),
+                    Series.id.in_(
+                        select(series_tags.c.series_id)
+                        .join(Tag, Tag.id == series_tags.c.tag_id)
+                        .where(func.f_title_norm(Tag.name).in_(patrones),
+                               series_tags.c.oculta.is_(False))
+                    ),
                 ))
         # #665: nunca JOIN + DISTINCT. El ORDER BY usa `coalesce(...)`, que no
         # está en el SELECT de `series`; PostgreSQL rechaza esa combinación con

@@ -25,6 +25,8 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 
 ### Cambiado
 
+- **El filtro «Género» mira también tus etiquetas (U62, 2027-01-01).** Encuentra las series etiquetadas con ese género, aunque las
+  fuentes no lo den. La etiqueta cuenta entera y las ocultas no cuentan. No cambia ningún dato.
 - **Géneros en español (U43, 2027-01-01).** La ficha de serie y el filtro de Biblioteca reconocen los nombres de las fuentes:
   «Sci-Fi» se lee «Ciencia ficción» y «horror», «Terror», y se encuentran escribiéndolos de cualquiera de las dos formas.
   No cambia ningún dato guardado.
