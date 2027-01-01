@@ -28,6 +28,7 @@ pytestmark = pytest.mark.skipif(
 
 RAIZ = Path(__file__).resolve().parents[1]
 RUTAS_SH = RAIZ / "scripts" / "_rutas.sh"
+CREDENCIALES_SH = RAIZ / "scripts" / "_credenciales.sh"
 RESPUESTAS_SH = RAIZ / "scripts" / "_respuestas.sh"
 BOOTSTRAP = RAIZ / "bootstrap.sh"
 ESPEC = RAIZ / "docs" / "design" / "especificacion-BL-INST1.md"
@@ -97,6 +98,7 @@ def _fase(tmp_path: Path, *, env_previo: str | None = None, stdin: str = "", int
     guion = (
         "set -uo pipefail\n"
         f'source "{RUTAS_SH}"\n'
+        f'source "{CREDENCIALES_SH}"\n'
         f'source "{RESPUESTAS_SH}"\n'
         "fase_de_comprobacion\n"
         "rc=$?\n"
@@ -104,6 +106,7 @@ def _fase(tmp_path: Path, *, env_previo: str | None = None, stdin: str = "", int
         + 'echo "RC=${rc}"\n'
         + imprimir
     )
+    variables.setdefault("DATA_DIR", str(tmp_path / "datos"))
     env = _entorno_limpio(
         ENV_FILE=str(env_file), SCRIPT_DIR=str(repo), INTERACTIVO=interactivo,
         CAMBIAR_CONFIGURACION=cambiar, COMPROBAR=comprobar,
@@ -520,6 +523,31 @@ def test_comprobar_mismos_codigos(tmp_path, caso, esperado):
         r = _fase(tmp_path, interactivo="0", comprobar="1", plan=True, LIBRARY_DIR=str(tmp_path / "otra"),
                   env_previo=f"HOST_LIBRARY_DIR={lib}\nHOST_DOWNLOADS_DIR={dl}\n")
     assert r.rc == esperado, r.todo
+
+
+@pytest.mark.parametrize("linea", ["", "DB_PASSWORD=\n", "DB_PASSWORD=cambia_esto_ahora\n"])
+@pytest.mark.parametrize("comprobar", ["0", "1"])
+def test_base_de_datos_sin_su_contrasena_sale_20_en_la_fase(tmp_path, linea, comprobar):
+    """CA12: `--comprobar` no puede dar por buena una instalación que se pararía después."""
+    lib, dl = _rutas(tmp_path)
+    pg = tmp_path / "datos" / "postgres"
+    pg.mkdir(parents=True)
+    (pg / "PG_VERSION").write_text("15\n", encoding="utf-8")
+    previo = f"HOST_LIBRARY_DIR={lib}\nHOST_DOWNLOADS_DIR={dl}\n{linea}"
+    r = _fase(tmp_path, env_previo=previo, comprobar=comprobar)
+    assert r.rc == 20, r.todo
+    assert "no encuentro su contraseña" in r.errores
+    assert (tmp_path / "root" / ".env").read_text(encoding="utf-8") == previo
+
+
+def test_base_de_datos_con_su_contrasena_sigue(tmp_path):
+    lib, dl = _rutas(tmp_path)
+    pg = tmp_path / "datos" / "postgres"
+    pg.mkdir(parents=True)
+    (pg / "PG_VERSION").write_text("15\n", encoding="utf-8")
+    r = _fase(tmp_path, env_previo=f"HOST_LIBRARY_DIR={lib}\nHOST_DOWNLOADS_DIR={dl}\nDB_PASSWORD='una propia'\n")
+    assert r.rc == 0, r.todo
+    assert "una propia" not in r.todo
 
 
 def test_comprobar_termina_antes_de_tocar_nada():
