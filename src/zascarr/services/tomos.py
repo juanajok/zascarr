@@ -8,16 +8,21 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlalchemy import Integer, String, and_, case, cast, func, select, true
+from sqlalchemy import Integer, String, and_, case, cast, delete, func, select, true
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from zascarr.models import File, Issue, IssueFormat, Series
+from zascarr.models import Base, File, Issue, IssueFormat, Series
 
 LISTA = "numeros_cubiertos"
 MARCA = "cubierto_por_tomo"
+CREADA_POR_TOMO = {"origen": "tomo"}
+#: Lo que no es un dato de la ficha: identidad, orden y apuntes internos de las tareas.
+_SIN_DATOS_PROPIOS = {"id", "series_id", "issue_number", "number_key", "volume", "format",
+                      "metadata", "locked_fields", "sort_order", "enrichment_attempted_at",
+                      "upgrade_scanned_at", "created_at", "updated_at"}
 FORMA_DE_UUID = "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
 
 
@@ -119,8 +124,34 @@ async def recalcular(db: AsyncSession, series_id) -> None:
     for n, file_id in sorted(tomo_de.items()):
         if str(n) not in ocupados:
             db.add(Issue(series_id=series_id, issue_number=str(n), format=IssueFormat.SINGLE_ISSUE,
-                         metadata_={"origen": "tomo", MARCA: file_id}, locked_fields=["series_id"]))
+                         metadata_={**CREADA_POR_TOMO, MARCA: file_id},
+                         locked_fields=["series_id"]))
     await db.flush()
+
+
+def referencias_a_numeros() -> list:
+    """Cada columna de la base que nombra un número. Sale del modelo: una tabla nueva ya cuenta."""
+    return [fk.parent for tabla in Base.metadata.sorted_tables for fk in tabla.foreign_keys
+            if fk.column is Issue.__table__.c.id]
+
+
+async def _retirar_sin_uso(db: AsyncSession, series_id, numeros: set[str]) -> None:
+    """Quita las fichas vacías que creó un tomo y que nadie ha usado (D-5).
+
+    RISK: borra filas del catálogo. Solo las que creó un tomo, sin ningún dato y sin que otra tabla
+    las nombre. Se bloquean antes de mirar: si alguien las estaba usando, el DELETE ya lo ve.
+    """
+    tabla = Issue.__table__
+    vacias = [tabla.c[col.name].is_(None) for col in tabla.c if col.name not in _SIN_DATOS_PROPIOS]
+    ids = (await db.execute(
+        select(Issue.id).where(Issue.series_id == series_id, Issue.issue_number.in_(numeros),
+                               Issue.metadata_ == CREADA_POR_TOMO, *vacias)
+        .with_for_update())).scalars().all()
+    if ids:
+        await db.execute(delete(Issue).where(
+            Issue.id.in_(ids), Issue.metadata_ == CREADA_POR_TOMO, *vacias,
+            *(~select(col).where(col == Issue.id).correlate(Issue).exists()
+              for col in referencias_a_numeros())))
 
 
 async def declarar(db: AsyncSession, series_id: UUID, issue_id: UUID, texto: str) -> bool:
@@ -140,9 +171,12 @@ async def declarar(db: AsyncSession, series_id: UUID, issue_id: UUID, texto: str
     if not archivos:
         raise EspecialSinNumeroError("Esta publicación no tiene ningún archivo")
     numeros = parsear_rango_de_numeros(texto)
+    quitados = {n for a in archivos for n in numeros_de(a.metadata_)} - set(map(str, numeros))
     for archivo in archivos:        # las copias de un tomo recopilan lo mismo
         archivo.metadata_ = {**{k: v for k, v in (archivo.metadata_ or {}).items() if k != LISTA},
                              **({LISTA: numeros} if numeros else {})}
     await db.flush()
     await recalcular(db, series_id)
+    if quitados:
+        await _retirar_sin_uso(db, series_id, quitados)
     return True
