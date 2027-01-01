@@ -30,8 +30,11 @@ from pathlib import Path
 import structlog
 
 _NOMBRE = re.compile(r"^zascarr-(\d{4}-\d{2}-\d{2})(?:\.(\d+))?\.jsonl$")
-_lock = threading.Lock()
+#: Reentrante: el recolector de basura puede liberar una tarea fallida en mitad de un registro,
+#: y asyncio lo anota en el mismo hilo. Con un `Lock`, ese hilo se esperaría a sí mismo.
+_lock = threading.RLock()
 _writer: EscritorJsonl | None = None
+_MODO_ESCRITURA = os.O_APPEND | os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW
 
 
 class EscritorJsonl:
@@ -96,16 +99,16 @@ class EscritorJsonl:
             return
 
     def _recortar_total(self) -> None:
-        """Borra de más antiguo a más nuevo hasta caber; el que se está escribiendo, nunca."""
+        """Borra de más antiguo a más nuevo, guardando sitio para el que se está escribiendo."""
         actual = self._ruta(self._dia).name if self._dia else None
-        archivos = ordenar_recientes(self.directorio.glob("zascarr-*.jsonl"))
+        archivos = [a for a in ordenar_recientes(self.directorio.glob("zascarr-*.jsonl"))
+                    if a.name != actual and not a.is_symlink()]
         total = sum(a.stat().st_size for a in archivos)
         for archivo in reversed(archivos):
-            if total <= self.max_total:
+            if total <= self.max_total - self.max_bytes:
                 return
-            if archivo.name != actual:
-                total -= archivo.stat().st_size
-                archivo.unlink(missing_ok=True)
+            total -= archivo.stat().st_size
+            archivo.unlink(missing_ok=True)
 
     def escribir(self, evento: dict) -> None:
         try:
@@ -128,9 +131,11 @@ class EscritorJsonl:
                 with contextlib.suppress(OSError):  # si no se puede borrar, se sigue escribiendo
                     self._recortar_total()
             try:
-                fd = os.open(str(ruta), os.O_APPEND | os.O_CREAT | os.O_WRONLY, 0o600)
+                fd = os.open(str(ruta), _MODO_ESCRITURA, 0o600)
                 try:
+                    previo = os.fstat(fd).st_size
                     if os.write(fd, linea) != len(linea):
+                        os.ftruncate(fd, previo)  # si no, estropea la línea siguiente
                         raise OSError("escritura incompleta")
                 finally:
                     os.close(fd)

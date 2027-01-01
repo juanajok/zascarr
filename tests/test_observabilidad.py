@@ -366,6 +366,7 @@ _PIE = "\n[SQL: INSERT INTO series (title) VALUES ($1)]\n(Background on this err
     "invalid input for query argument $1: 'Serie\nPRIVADA' ('str' object cannot be interpreted as an integer)",
     'invalid input syntax for type uuid: "PRIVADA tomo"',
     'invalid input value for enum tipo: "PRIVADA"',
+    'syntax error in tsquery: "a\nPRIVADA"',
     'la sintaxis de entrada no es válida para tipo uuid: «PRIVADA»',
 ])
 def test_h1_los_errores_de_la_base_no_llevan_valores(mensaje):
@@ -413,7 +414,7 @@ assert visto
 print("TERMINA", file=sys.__stdout__)
 """
     import os
-    r = subprocess.run([sys.executable, "-c", guion], capture_output=True, text=True, timeout=40,
+    r = subprocess.run([sys.executable, "-c", guion], capture_output=True, text=True, timeout=20,
                        env={**os.environ, "LOG_DIR": str(tmp_path)})
     assert "TERMINA" in r.stdout, r.stderr[-600:]
     escrito = "".join(p.read_text() for p in tmp_path.glob("*.jsonl"))
@@ -459,6 +460,6 @@ def test_h6_un_enlace_roto_no_impide_recortar(tmp_path):
     (tmp_path / "zascarr-2026-11-01.jsonl").symlink_to(tmp_path / "no-existe")
     for dia in ("2026-11-02", "2026-11-03"):
         (tmp_path / f"zascarr-{dia}.jsonl").write_text("x" * 5000)
-    EscritorJsonl(tmp_path, max_bytes=2048, retencion_dias=3650, max_total=6000).escribir(_linea(1))
+    EscritorJsonl(tmp_path, max_bytes=2048, retencion_dias=3650, max_total=8000).escribir(_linea(1))
     assert not (tmp_path / "zascarr-2026-11-02.jsonl").exists()
     assert (tmp_path / "zascarr-2026-11-03.jsonl").exists()

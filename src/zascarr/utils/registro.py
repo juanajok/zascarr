@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 import sys
+import threading
 
 import structlog
 
@@ -46,6 +47,16 @@ class PuenteStructlog(logging.Handler):
                 f"lib.{record.name}", mensaje=record.getMessage(), **extra)
         except Exception:  # noqa: BLE001 — contrato de logging: un handler no tumba a quien registra
             self.handleError(record)
+
+
+#: Reentrante, por lo mismo que los del fichero y el visor: el de structlog no lo es.
+_CERROJO_SALIDA = threading.RLock()
+
+
+class SalidaEstandar(structlog.PrintLogger):
+    def __init__(self) -> None:
+        super().__init__()
+        self._lock = _CERROJO_SALIDA
 
 
 def _conectar_stdlib() -> None:
@@ -116,7 +127,7 @@ def configurar_logs(settings=None) -> None:
             renderer,
         ],
         wrapper_class=structlog.make_filtering_bound_logger(nivel),
-        logger_factory=structlog.PrintLoggerFactory(),
+        logger_factory=lambda *_: SalidaEstandar(),
         # False a propósito: `capture_logs` de las pruebas y una
         # reconfiguración en caliente deben ver los procesadores nuevos.
         cache_logger_on_first_use=False,

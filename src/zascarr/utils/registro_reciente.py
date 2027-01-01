@@ -27,7 +27,9 @@ MAX_EVENTOS = 500
 MAX_BYTES = 256 * 1024
 _SIN_REGISTROS = "No hay registros recientes de la aplicación.\n"
 
-_lock = threading.Lock()
+#: Reentrante: el recolector de basura puede liberar una tarea fallida en mitad de un registro,
+#: y asyncio lo anota en el mismo hilo. Con un `Lock`, ese hilo se esperaría a sí mismo.
+_lock = threading.RLock()
 _eventos: deque[dict[str, Any]] = deque(maxlen=MAX_EVENTOS)
 _instalado = False
 

@@ -80,6 +80,18 @@ Un fallo se registra con el evento de siempre (`importer.cycle_failed`…) y no 
 de una racha y luego como mucho una vez por hora; los demás llevan `error` (tipo) y `fallos_seguidos`. Al volver a ir
 bien, `tarea.recuperada`. Lo mismo para la base caída en `/api/health`: traza al caer, `health.db_recuperada` al volver.
 
+### 2.7 Lo que pidió SecOps (dictamen sobre `7e548dfd`)
+
+- **H1, valores en errores de la base:** se tapan hasta el final del mensaje, aunque lleven saltos de línea, y también en
+  `invalid input…`, en los literales de `[SQL: …]` y en los avisos en español. Se conservan la consulta y las columnas.
+- **H2, bloqueo:** los cerrojos del fichero, del visor y de stdout son reentrantes. El recolector de basura puede hacer que
+  asyncio registre algo en mitad de otro registro, en el mismo hilo.
+- **H3, coste:** los patrones de archivo tienen tope de 255 por segmento y solo miran trozos con extensión de cómic.
+- **H4, rutas entre comillas:** se tapan hasta la comilla de cierre, con apóstrofos, paréntesis y espacios.
+- **H5, recorte:** credenciales y valores de la base se tapan antes de cortar la traza.
+- **H6, disco:** una escritura a medias se deshace, no se siguen enlaces y el tope total reserva sitio al fichero en uso.
+- **Límite conocido:** un título suelto en el mensaje de una biblioteca, sin nada que lo delate, no se puede reconocer.
+
 ## 3. Descartado
 
 - **Prometheus, OpenTelemetry, Loki**: otro servicio en una Pi con 512 MiB por contenedor. El JSON ya lo puede leer
@@ -96,3 +108,4 @@ Una por fallo: F1 `test_el_visor_da_lo_mas_reciente`; F2 `test_la_traza_conserva
 `test_un_request_id_invalido_se_sustituye`; F7 `test_el_bufer_conserva_el_nivel`; F8 `test_nivel_de_cada_peticion`; F9
 `test_un_ciclo_fallido_se_cuenta_y_no_sale` y `test_el_latido_resume`; F10 `test_el_disco_lleno_se_dice_una_vez` y
 `test_tope_total`; F11 `test_la_base_caida_no_repite_la_traza`. Filtros: `test_filtros_de_gravedad_y_codigo`.
+Dictamen de SecOps: `test_h1_…` a `test_h6_…`.
