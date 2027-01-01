@@ -3598,8 +3598,9 @@ body:has(.lector-escena) .skip { display: none; }
 .escaparate-bloque h2 { margin: 0 0 var(--space-2); }
 .escaparate-lista { display: flex; gap: var(--space-2); min-width: 0; width: 100%; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: var(--space-1) var(--space-1) var(--space-2); margin: 0; list-style: none; }
 .escaparate-lista::-webkit-scrollbar { display: none; }
-#sugerencias, .mas-serie { min-width: 0; width: 100%; max-width: 100%; }
+#sugerencias, .relacionadas { min-width: 0; width: 100%; max-width: 100%; }
 .relacionadas-hilos { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-2) 0 0; }
+.relacionadas-hilos .chip { min-height: 44px; }
 .escaparate-nav { display: flex; gap: var(--space-2); justify-content: flex-end; margin: 0 0 var(--space-1); }
 .escaparate-nav button { min-width: 44px; min-height: 44px; }
 .escaparate-nav button[data-dir="prev"] svg { transform: rotate(90deg); }
