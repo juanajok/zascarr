@@ -2454,14 +2454,25 @@ como importado con «recuperado»).
 - ~~El rango `1..total_issues` sigue asumiendo numeración que arranca en el #1.~~ **Cerrado por BL-NUM1**
   para las series con la lista de Comic Vine; sin lista (fuente apagada, total a mano) sigue el rango.
 
-## BL-OBS1: registros fiables para diagnosticar (2027-01-01) — hecho en la rama, sin desplegar
+## BL-BD1: con la base parada, decirlo (2027-01-01) — hecho en la rama, sin desplegar
+
+**Fallo.** Si PostgreSQL se para con la app en marcha, Biblioteca y otras pantallas daban 500 «Algo ha fallado». `asyncpg` lanza
+el error de red (`ConnectionRefusedError`, `gaierror`, `TimeoutError`) tal cual al abrir la conexión, SQLAlchemy no lo convierte y
+el 503 de OCTA-C1 solo miraba `OperationalError`/`InterfaceError`.
+
+**Contrato.** El motor convierte esos errores en `OperationalError`, solo al abrir la conexión: un fallo de disco sigue siendo un
+500. Página → 503 «no puede conectar con su base de datos»; API → 503 en JSON; htmx → 503 en texto. La lista filtrada de
+Biblioteca conserva su aviso propio (#283). Los buscadores de personaje, saga y autor no dicen «sin resultados». El registro
+`bd_no_disponible` lleva la `causa` (solo el tipo). Pruebas: `tests/test_errores_bd.py`.
+
+## BL-OBS1: registros fiables para diagnosticar (2027-01-01) — fusionado (PR 1718) y en la Pi
 
 Once fallos reproducidos y corregidos en la cadena común, sin reescribir las llamadas a `logger`: visor al revés, trazas sin
 su causa, 500 y bibliotecas fuera del fichero, `path` siempre `[ruta]`, `X-Request-ID` sin validar, nivel perdido en el búfer,
 acceso sin duración, trabajos parados indistinguibles de ociosos, pérdidas de disco mudas y traza repetida con la base caída.
 Mecanismo: `utils/observabilidad.py` (contadores de memoria constante, `ciclo()` y latido), un `Handler` que lleva `logging` a
-structlog y un middleware ASGI puro. Contrato: `docs/design/especificacion-BL-OBS1-registros.md`. **Falta** la pasada de SecOps
-(toca el saneo #369: `sanear_traza` y `TextoDelCodigo`) y medirlo en arm64.
+structlog y un middleware ASGI puro. Contrato: `docs/design/especificacion-BL-OBS1-registros.md`. SecOps:
+favorable sobre `4cd4d341`. Medido en la Pi (arm64): latido con 0 errores, p95 ≤ 50 ms y 162 MB. Quedan sus hallazgos menores N1–N5.
 
 ## Deuda técnica registrada (observabilidad del logging, 2026-09-30) — resuelta parcialmente 2026-11-17
 

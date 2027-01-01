@@ -99,7 +99,9 @@ async def manejar_bd_no_disponible(
     (no se intercambia una página completa dentro de un fragmento); quien navega
     ve la página de error propia con enlace a Estado.
     """
-    logger.warning("bd_no_disponible", tipo=type(exc).__name__)
+    causa = getattr(getattr(exc, "orig", None), "__cause__", None)
+    logger.warning("bd_no_disponible", tipo=type(exc).__name__,
+                   **({"causa": type(causa).__name__} if causa else {}))
     if request.url.path.startswith("/api/"):
         return JSONResponse(
             status_code=503,
