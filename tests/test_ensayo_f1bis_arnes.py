@@ -650,11 +650,14 @@ class TestElCorteTerminaElGrupoEntero:
 
     def test_lider_muere_con_term_y_un_hijo_lo_ignora(self, tmp_path):
         hijo = tmp_path / "hijo.pid"
+        # #1727: el consumo no pasa del umbral hasta que el hijo está en marcha; con el equipo cargado, el
+        # corte llegaba antes de que arrancara.
         r = _lib(self.CONTADOR.format(c=tmp_path / "rx") + f"""
+            contador_rx_bytes() {{ if [ -s {hijo} ]; then cat "$C"; else echo 0; fi; }}
             ORDEN='bash -c "trap \\"\\" TERM; echo \\$\\$ > {hijo}; while :; do sleep 0.2; done" & while [ ! -s {hijo} ]; do sleep 0.1; done; wait'
             ESPERA_TERM_S=1 INTERVALO_S=0.1 con_limite_de_descarga 100 20 -- bash -c "$ORDEN"
             echo "rc=$?"
-        """, timeout=40)
+        """, timeout=150)      # solo frena un cuelgue: se recorren todos los procesos del equipo varias veces
         assert "rc=4" in r.stdout, r.stdout + r.stderr
         assert hijo.exists(), "el hijo que ignora TERM no llegó a arrancar: la prueba no demuestra nada"
         assert not _vivo(int(hijo.read_text())), "el hijo que ignora TERM sigue vivo tras el corte"
