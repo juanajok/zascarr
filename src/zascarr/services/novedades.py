@@ -330,8 +330,10 @@ async def cargar_semana(db: AsyncSession, inicio: date, *, cliente=None,
         fallos.append("Norma/Panini")
         if fuente_caida is None:
             fuente_caida = exc
-    if not items and fuente_caida is not None:
-        raise NovedadesError("No se pudo consultar ninguna fuente de novedades.") from fuente_caida
+    es_fallidas = any(f != "Comic Vine" for f in fallos)
+    if not items and (fuente_caida is not None or (es_fallidas and not cv_configurado)):
+        raise NovedadesError(
+            f"No se pudo consultar: {', '.join(sorted(set(fallos)))}.") from fuente_caida
     if not items and not cv_configurado:
         raise NovedadesApagadaError(
             "Comic Vine está apagado o sin clave y las editoriales españolas "
