@@ -258,11 +258,14 @@ async def index(
     total_todos = None
     if not pagina.archivos and solo_sugerencia:
         total_todos = await ReviewService(db).count_pending()
+    # U48: una cola vacía no significa «todo clasificado» si aún no se ha registrado nada.
+    sin_registrar = (not pagina.archivos and not solo_sugerencia
+                     and not await ReviewService(db).hay_archivos())
     contexto: dict = {
         "cards": await _cards(db, pagina.archivos),
         "rango": _rango(pagina.desde, pagina.hasta, pagina.total),
         "solo_sugerencia": solo_sugerencia,
-        "total_todos": total_todos,
+        "total_todos": total_todos, "sin_registrar": sin_registrar,
         "tamano": limite,
         "url_solo": _url_inicio(solo_sugerencia=True, tamano=limite),
         "url_todos": _url_inicio(solo_sugerencia=False, tamano=limite),

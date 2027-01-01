@@ -23,9 +23,10 @@
   {% endif %}
   {% if row.puede_buscar_ahora %}
   <div class="candidatos-wishlist" id="candidatos-{{ row.item.id }}">
-    {% set filas = row.candidatos_guardados %}
-    {% set item_id = row.item.id %}
-    {% include "_candidatos_guardados.html" %}
+    {#- U45: sin resultados no puede quedar ni un espacio, o `:not(:empty)` pinta una caja vacía. -#}
+    {%- set filas = row.candidatos_guardados -%}
+    {%- set item_id = row.item.id -%}
+    {%- include "_candidatos_guardados.html" -%}
   </div>
   {% endif %}
 </div>

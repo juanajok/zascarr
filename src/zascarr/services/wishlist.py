@@ -11,11 +11,13 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from zascarr.models import Issue, Series, Wishlist, WishlistStatus
+from zascarr.services.busqueda_titulo import condicion_de_titulo
 from zascarr.services.idiomas import condicion_idioma, idioma_canonico
+from zascarr.services.lector import lecturas_por_numero
 
 
 class WishlistService:
@@ -54,14 +56,11 @@ class WishlistService:
         )).scalar_one()
 
     async def search_series(self, query: str, limit: int = 20, idioma: str = "") -> list[Series]:
-        """Búsqueda manual para elegir qué añadir — mismo criterio simple
-        (ilike parcial) que ReviewService.search_series (B2); no se
-        comparte código entre ambas por ser 4 líneas sin relación real
-        entre features."""
-        query = (query or "").strip()
-        if not query:
+        """Búsqueda manual para elegir qué añadir, con la regla común de títulos (U49)."""
+        condicion = condicion_de_titulo(query)
+        if condicion is None:
             return []
-        consulta = select(Series).where(Series.title.ilike(f"%{query}%"))
+        consulta = select(Series).where(condicion)
         if idioma:
             consulta = consulta.where(condicion_idioma(Series.language, idioma))
         return list((await self.db.execute(
@@ -78,6 +77,35 @@ class WishlistService:
         self.db.add(item)
         await self.db.flush()
         return item
+
+    async def estado_de_numero(self, issue: Issue) -> str:
+        """`en_biblioteca`, `pedido` o `se_puede_pedir` (U54).
+
+        Un tomo que lo recopila ya cuenta como tenerlo. Un deseo retirado o ya conseguido no
+        impide volver a pedirlo: aquí lo pide una persona, no un pedido masivo.
+        """
+        lectura = (await lecturas_por_numero(self.db, [issue.id])).get(issue.id)
+        if lectura is not None and lectura.disponible:
+            return "en_biblioteca"
+        suyo = Wishlist.issue_id == issue.id
+        numero = (issue.issue_number or "").strip()
+        if numero.isdecimal() and len(numero) <= 6:
+            # Los deseos de la política van por (serie, número), sin `issue_id` (D8).
+            suyo = or_(suyo, and_(Wishlist.series_id == issue.series_id,
+                                  Wishlist.numero == int(numero)))
+        pedido = (await self.db.execute(select(select(Wishlist.id).where(
+            suyo, Wishlist.status.not_in((WishlistStatus.RETIRADO, WishlistStatus.IMPORTED)),
+        ).exists()))).scalar_one()
+        return "pedido" if pedido else "se_puede_pedir"
+
+    async def pedir_numero(self, issue: Issue) -> str:
+        """Pide el número si procede y devuelve el estado en que estaba; repetirlo no duplica."""
+        # Dos pulsaciones a la vez esperan turno en la fila del número.
+        await self.db.execute(select(Issue.id).where(Issue.id == issue.id).with_for_update())
+        estado = await self.estado_de_numero(issue)
+        if estado == "se_puede_pedir":
+            await self.add(issue_id=issue.id)
+        return estado
 
     async def set_language(self, item_id: UUID, language: str | None) -> Wishlist:
         """Cambia el idioma de descarga de un deseo accionable y le da turno nuevo."""

@@ -1,4 +1,4 @@
-{% if filas %}
+{%- if filas %}
 <p class="candidatos-resumen"><strong>{% if filas | length == 1 %}Encontrado{% else %}Encontrados{% endif %}</strong>
   <span class="muted">— pulsa «Enviar este» para descargarlo; no hace falta buscar otra vez.</span></p>
 <ul class="candidatos-lista candidatos-guardados" aria-label="Candidatos encontrados">
@@ -19,4 +19,4 @@
   </li>
   {% endfor %}
 </ul>
-{% endif %}
+{% endif -%}
