@@ -247,3 +247,32 @@ async def test_el_interes_y_la_respuesta_no_se_registran(biblioteca):
     texto = json.dumps(registros, ensure_ascii=False, default=str)
     assert any(x.get("event") == "ia.reserva" for x in registros)
     assert "dato-privado-7f3a" not in texto and "Búhos" not in texto
+
+
+def test_activar_y_proponer_exigen_aceptacion_legal(web, monkeypatch):
+    from zascarr.services import legal
+    from zascarr.web import itinerarios as vista
+
+    async def no_aceptado(_db):
+        return False
+
+    monkeypatch.setattr(legal, "is_acknowledged", no_aceptado)
+    monkeypatch.setattr(vista, "get_settings", _perm)
+    for ruta in ("/ui/itinerarios/activar", "/ui/itinerarios/proponer"):
+        r = web(_perm()).post(ruta, data={}, headers={"accept": "text/html"})
+        assert r.status_code == 303 and r.headers["location"].startswith("/ui/legal")
+
+
+def test_avisa_si_el_proveedor_va_sin_cifrar(web, monkeypatch):
+    from zascarr.web import itinerarios as vista
+    for s in (_s(ia_base_url="http://api.a.example/v1", ia_base_url_clase="privada"),
+              _perm(ia_base_url="http://api.a.example/v1", ia_base_url_clase="privada")):
+        monkeypatch.setattr(vista, "get_settings", lambda s=s: s)
+        assert "Con http:// los datos viajan sin cifrar por tu red." in web(s).get("/ui/itinerarios").text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("codigo", ["no_configurada", "ajustes_cambiados"])
+async def test_fallos_locales_se_presentan_como_no_disponible(biblioteca, codigo):
+    r = await _proponer(_perm(), _proveedor(error=redescubrir.ia_proveedor.ErrorProveedor(codigo)))
+    assert r.error == redescubrir.NO_DISPONIBLE
