@@ -1,8 +1,10 @@
 """Cliente Prowlarr REST API."""
 from __future__ import annotations
 
+import asyncio
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 import httpx
 import structlog
@@ -14,6 +16,10 @@ logger = structlog.get_logger()
 #: Categorías de Prowlarr que interesan a ZascArr (cómic/libros). Viven aquí
 #: para que el job de seguimiento no tenga que importar el orquestador.
 COMIC_CATEGORIES = [7030, 7020]
+
+#: BL-PROW1: indexadores por petición. Prowlarr no contesta hasta que acaban todos los de una
+#: petición, así que uno lento solo retrasa a los de su grupo.
+INDEXADORES_POR_PETICION = 4
 
 
 def prowlarr_indexers_seleccionados(settings) -> list[int]:
@@ -34,6 +40,8 @@ class IndexerProwlarr:
     enabled: bool
     categories: list[str]
     supports_rss: bool = True
+    #: BL-PROW1: Prowlarr lo ha apartado un tiempo porque falla.
+    en_pausa: bool = False
 
     @property
     def relevantes(self) -> list[str]:
@@ -85,6 +93,35 @@ def _url_de_descarga(item: dict) -> str:
             ("http://", "https://", "magnet:", "ed2k://")):
         return magnet.strip()
     return ""
+
+
+def _resultado_de(item: dict) -> SearchResult | None:
+    """Una fila de la búsqueda; los campos que faltan quedan vacíos. `None` si no es un torrent."""
+    if str(item.get("protocol") or "torrent").lower() != "torrent":
+        return None
+    categorias = item.get("categories") or [{}]
+    return SearchResult(
+        title=item.get("title") or "",
+        indexer=item.get("indexer") or "",
+        download_url=_url_de_descarga(item),
+        size_bytes=_entero(item.get("size")),
+        seeders=_entero(item.get("seeders")),
+        category=str(categorias[0].get("name") or ""),
+        publish_date=item.get("publishDate"),
+    )
+
+
+def _ids_en_pausa(data: object, ahora: datetime) -> set[int]:
+    """Indexadores con `disabledTill` en el futuro; lo que no se entiende no cuenta."""
+    ids: set[int] = set()
+    for fila in data if isinstance(data, list) else []:
+        try:
+            hasta = datetime.fromisoformat(fila["disabledTill"])
+            if (hasta if hasta.tzinfo else hasta.replace(tzinfo=UTC)) > ahora:
+                ids.add(int(fila["indexerId"]))
+        except (KeyError, TypeError, ValueError):
+            continue
+    return ids
 
 
 def _local(tag: str) -> str:
@@ -185,27 +222,46 @@ class ProwlarrClient:
         params: dict = {"query": query, "type": "search"}
         if categories:
             params["categories"] = categories
-        if indexer_ids:
-            # Lista repetida (`indexerIds=1&indexerIds=2`): el modelo List<int> de Prowlarr
-            # la enlaza así. Vacío = todos los indexers activos.
-            params["indexerIds"] = list(indexer_ids)
+        ids = list(indexer_ids or ())
+        # Lista repetida (`indexerIds=1&indexerIds=2`): el modelo List<int> de Prowlarr
+        # la enlaza así. Vacío = todos los indexers activos, en una sola petición.
+        grupos = [{**params, "indexerIds": ids[i:i + INDEXADORES_POR_PETICION]}
+                  for i in range(0, len(ids), INDEXADORES_POR_PETICION)] or [params]
         async with httpx.AsyncClient(timeout=30.0, transport=self._transporte) as client:
-            r = await client.get(f"{self._base}/api/v1/search", params=params,
-                                 headers={"X-Api-Key": self._api_key})
-            r.raise_for_status()
-            data = r.json()
-        results = [SearchResult(
-            title=item.get("title", ""),
-            indexer=item.get("indexer", ""),
-            download_url=_url_de_descarga(item),
-            size_bytes=item.get("size", 0),
-            seeders=item.get("seeders", 0),
-            category=str(item.get("categories", [{}])[0].get("name", "")),
-            publish_date=item.get("publishDate"),
-        ) for item in data]
+            respuestas = await asyncio.gather(
+                *(self._buscar_grupo(client, grupo) for grupo in grupos), return_exceptions=True)
+        for respuesta in respuestas:
+            if isinstance(respuesta, BaseException) and not isinstance(respuesta, Exception):
+                raise respuesta  # cancelación: no es un fallo de la fuente
+        fallos = [r for r in respuestas if isinstance(r, Exception)]
+        if len(fallos) == len(grupos):
+            raise fallos[0]
+        if fallos:
+            # BL-PROW1: un indexador lento o roto no deja sin resultados a los demás.
+            logger.warning("prowlarr.indexadores_sin_respuesta", grupos=len(fallos),
+                           de=len(grupos), errores=sorted({type(f).__name__ for f in fallos}))
+        results = [resultado for respuesta in respuestas if not isinstance(respuesta, Exception)
+                   for item in respuesta if (resultado := _resultado_de(item)) is not None]
         results.sort(key=lambda r: r.seeders, reverse=True)
         return results
 
+    async def _buscar_grupo(self, client: httpx.AsyncClient, params: dict) -> list[dict]:
+        r = await client.get(f"{self._base}/api/v1/search", params=params,
+                             headers={"X-Api-Key": self._api_key})
+        r.raise_for_status()
+        return r.json()
+
+    async def _en_pausa(self) -> set[int]:
+        """Los que Prowlarr ha apartado por fallar; vacío si no se puede saber."""
+        try:
+            async with httpx.AsyncClient(timeout=5.0, transport=self._transporte) as client:
+                r = await client.get(f"{self._base}/api/v1/indexerstatus",
+                                     headers={"X-Api-Key": self._api_key})
+                r.raise_for_status()
+                return _ids_en_pausa(r.json(), datetime.now(UTC))
+        except Exception as exc:  # noqa: BLE001 — es un aviso: nunca impide elegir indexadores
+            logger.info("prowlarr.estado_no_disponible", error=type(exc).__name__)
+            return set()
 
     async def recent(self, indexer_id: int, limit: int = 100) -> list[SearchResult]:
         """Novedades de un indexador concreto vía su RSS Torznab.
@@ -235,6 +291,7 @@ class ProwlarrClient:
             data = r.json()
         if not isinstance(data, list):
             raise ValueError("respuesta inválida de Prowlarr")
+        en_pausa = await self._en_pausa()
         indexers: list[IndexerProwlarr] = []
         for item in data:
             if not isinstance(item, dict) or "id" not in item:
@@ -247,7 +304,8 @@ class ProwlarrClient:
             indexers.append(IndexerProwlarr(
                 id=int(item["id"]), name=str(item.get("name") or f"Indexer {item['id']}"),
                 enabled=bool(item.get("enable", True)), categories=categorias,
-                supports_rss=bool(item.get("supportsRss", False))))
+                supports_rss=bool(item.get("supportsRss", False)),
+                en_pausa=int(item["id"]) in en_pausa))
         # Los que declaran cómic/libros primero: son los útiles para ZascArr.
         indexers.sort(key=lambda i: (
             not i.tiene_categorias_relevantes, not i.enabled, i.name.casefold()))

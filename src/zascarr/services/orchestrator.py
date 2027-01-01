@@ -1257,8 +1257,9 @@ class Orchestrator:
                 logger.info("orchestrator.prowlarr_duplicados",
                             descartados=len(encontrados) - len(sin_repetir))
             return sin_repetir, None
-        except Exception:
-            logger.exception("orchestrator.prowlarr_search_failed")
+        except Exception as exc:
+            # BL-PROW1: el tipo basta para distinguir una espera agotada de una clave rechazada.
+            logger.warning("orchestrator.prowlarr_search_failed", error=type(exc).__name__)
             return [], MOTIVO_FUENTE_INACCESIBLE
 
     async def _prowlarr_variantes(

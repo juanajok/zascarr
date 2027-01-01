@@ -124,7 +124,7 @@ async def test_sin_estado_la_lista_sale_igual(estado):
 
 
 def test_ajustes_ensena_la_pausa():
-    from zascarr.web.routes import templates
+    from zascarr.web.ajustes import templates
 
     def pinta(en_pausa: bool) -> str:
         return templates.get_template("_ajustes_prowlarr_indexers.html").render(
