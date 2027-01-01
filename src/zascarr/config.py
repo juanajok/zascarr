@@ -470,9 +470,9 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _ia_solo_desde_ajustes(self) -> "Settings":
-        """El `.env` no gobierna la IA (BL-IA03 §3.1): cada `ia_*` vuelve a su valor por defecto."""
+        """El `.env` no gobierna la IA (BL-IA03 §3.1) ni el MCP (BL-IA11): vuelven a su defecto."""
         for nombre, campo in type(self).model_fields.items():
-            if nombre.startswith("ia_"):
+            if nombre.startswith(("ia_", "mcp_")):
                 setattr(self, nombre, campo.default)
         return self
 

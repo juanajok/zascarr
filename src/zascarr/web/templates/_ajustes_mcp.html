@@ -1,0 +1,73 @@
+{#- BL-IA11: «Consultar desde otra aplicación». Especificación §6. Se sustituye entera tras cada acción.
+    La contraseña NUNCA lleva `value` y la clave solo aparece en la respuesta que la crea. -#}
+    <div id="tarjeta-mcp">
+      <p class="ajustes-desc">Deja que un programa de tu red, por ejemplo uno de IA, consulte tu biblioteca. No puede cambiar nada.</p>
+      <p class="ajustes-hint">Ese programa verá los títulos y datos de tu biblioteca. Si usa un servicio de Internet, puede enviárselos. ZascArr intenta quitar rutas y datos de tu red, pero no puede garantizarlo.</p>
+      {% if not hay_contrasena %}<p class="ajustes-hint">Primero ponle una contraseña a ZascArr (Seguridad).</p>{% endif %}
+      <form hx-post="/ui/ajustes/mcp/guardar" hx-target="#tarjeta-mcp" hx-swap="outerHTML">
+        <div class="ajustes-campos">
+          <label class="legal-checkbox">
+            <input type="checkbox" name="enabled" value="true" {% if mcp_enabled %}checked{% endif %}>
+            Permitir consultas desde otra aplicación
+          </label>
+          <p class="ajustes-hint">Úsalo solo en tu red. ZascArr no puede comprobar si se puede abrir desde Internet.</p>
+          <details {% if mcp_proxy %}open{% endif %}>
+            <summary>Si usas un proxy</summary>
+            <label class="legal-checkbox">
+              <input type="checkbox" name="proxy" value="true" {% if mcp_proxy %}checked{% endif %}>
+              Mi proxy solo se puede abrir desde mi red
+            </label>
+            <p class="ajustes-hint">ZascArr no puede comprobar si tu router o tu proxy lo publican en Internet. Sin marcar esta casilla, rechaza las consultas que llegan por un proxy.</p>
+          </details>
+          {% if hay_contrasena %}
+          <label>Tu contraseña actual
+            <input id="mcp-contrasena-guardar" type="password" name="contrasena_actual" autocomplete="current-password">
+          </label>
+          <p class="ajustes-hint">Se pide al activar y al marcar el proxy.</p>
+          {% endif %}
+        </div>
+        <div class="ajustes-actions"><button type="submit" id="mcp-guardar">Guardar</button></div>
+      </form>
+      {% if mcp_error %}<p class="ajustes-error" role="alert">{{ mcp_error }}</p>
+      {% elif mcp_guardado %}<p class="caption" role="status">Guardado: las consultas están {{ "permitidas" if mcp_enabled else "apagadas" }}.</p>{% endif %}
+
+      {% if hay_contrasena %}
+      <p class="ajustes-hint">Dirección para el otro programa: <code>{{ mcp_direccion }}</code></p>
+      {% if mcp_solo_este_equipo %}<p class="ajustes-hint">Esa dirección solo vale en este equipo. Para usarlo desde otro, abre ZascArr a tu red con el instalador y entra en Ajustes con su IP.</p>{% endif %}
+      <form hx-post="/ui/ajustes/mcp/claves" hx-target="#tarjeta-mcp" hx-swap="outerHTML">
+        <div class="ajustes-campos">
+          <label>Nombre
+            <input id="mcp-label" type="text" name="label" value="{{ mcp_label or '' }}" maxlength="60" autocomplete="off" placeholder="Portátil">
+          </label>
+          <label class="legal-checkbox">
+            <input type="checkbox" name="incluir_pendientes" value="true">
+            Incluir también «Por revisar», con los nombres de los archivos
+          </label>
+          <label>Tu contraseña actual
+            <input id="mcp-contrasena-clave" type="password" name="contrasena_actual" autocomplete="current-password">
+          </label>
+        </div>
+        <div class="ajustes-actions"><button type="submit" id="mcp-crear">Crear una clave de conexión</button></div>
+      </form>
+      {% if mcp_error_clave %}<p class="ajustes-error" role="alert">{{ mcp_error_clave }}</p>{% endif %}
+      {% if mcp_clave_nueva %}<div role="status">
+        <p><strong>Cópiala ahora: no se volverá a mostrar.</strong></p>
+        <p><code style="overflow-wrap:anywhere">{{ mcp_clave_nueva }}</code></p>
+      </div>{% endif %}
+      {% endif %}
+
+      {% if mcp_revocada %}<p class="caption" role="status">Clave revocada: ya no sirve.</p>{% endif %}
+      {% if mcp_claves is none %}<p class="ajustes-hint">No se ha podido leer la lista de claves.</p>{% endif %}
+      {% if mcp_claves %}
+      <ul>
+        {% for c in mcp_claves %}
+        <li>
+          <strong>{{ c.label }}</strong>{% if c.con_pendientes %} (con «Por revisar»){% endif %}.
+          Creada el {{ c.created_at | fecha_llana }}; último uso: {{ (c.last_used_at | fecha_llana) if c.last_used_at else "nunca" }}; caduca el {{ c.expires_at | fecha_llana }}.
+          <button type="button" class="btn ghost" hx-post="/ui/ajustes/mcp/claves/{{ c.id }}/revocar" hx-target="#tarjeta-mcp" hx-swap="outerHTML"
+                  hx-confirm="¿Revocar esta clave? El programa que la usa dejará de poder consultar." aria-label="Revocar la clave {{ c.label }}">Revocar</button>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>

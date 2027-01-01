@@ -138,14 +138,17 @@ Tarjeta nueva tras «Investigar con IA». Crear una clave, encender y marcar el 
 - **Entrada:** «Deja que un programa de tu red, por ejemplo uno de IA, consulte tu biblioteca. No puede cambiar nada.»
 - **Aviso:** «Ese programa verá los títulos y datos de tu biblioteca. Si usa un servicio de Internet, puede enviárselos.
   ZascArr intenta quitar rutas y datos de tu red, pero no puede garantizarlo.»
-- **Red:** «Úsalo solo en tu red. ZascArr no puede comprobar si tu router o tu proxy lo publican en Internet.»
+- **Red:** «Úsalo solo en tu red. ZascArr no puede comprobar si se puede abrir desde Internet.» Plegado, en «Si usas un
+  proxy»: «ZascArr no puede comprobar si tu router o tu proxy lo publican en Internet.» (Cambiado al implementar: la regla
+  de texto de Ajustes no deja «proxy» a la vista.)
 - **Interruptor:** «Permitir consultas desde otra aplicación».
 - **Clave:** «Nombre», «Crear una clave de conexión», «Cópiala ahora: no se volverá a mostrar.»
 - **Casilla, sin marcar (D3):** «Incluir también «Por revisar», con los nombres de los archivos».
 - **Lista:** nombre, creada, último uso, caduca y «Revocar».
 - **Sin contraseña:** «Primero ponle una contraseña a ZascArr (Seguridad).»
-- **Solo en este equipo:** «ZascArr solo se abre desde este equipo. Para usarlo desde otro, ábrelo a tu red con el
-  instalador.»
+- **Solo en este equipo:** «Esa dirección solo vale en este equipo. Para usarlo desde otro, abre ZascArr a tu red con el
+  instalador y entra en Ajustes con su IP.» (Cambiado al implementar: la app no sabe si el puerto está abierto a la red;
+  solo con qué dirección se ha abierto Ajustes.)
 
 La dirección para copiar sale de la que se usa en ese momento para abrir Ajustes. La guía se escribe con los pasos
 comprobados en el cliente real (§8); si exige editar un archivo, se dice. La respuesta con la clave lleva `no-store`.

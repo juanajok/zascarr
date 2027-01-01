@@ -2724,6 +2724,13 @@ La épica #1297 se sigue en el Project; aquí solo lo decidido desde el cierre d
   - **Pendiente:** E4-3 espera al cierre de BL-INT7b (especificación fusionada en la PR #1547, en borrador). El resto de la
     especificación de integración (adaptador desde BL-INT7) sigue como propuesta, sin programar. La guarda de la cantidad
     declarada (`candidata-guarda-cantidad-BL-IA08.md`) queda aplazada.
+- **BL-IA11 — Servidor MCP de solo lectura en la red de casa (#1302). Hecho en la rama, pendiente de SecOps, pruebas a mano
+  y fusión.** **Cómo se cerró:** `docs/design/especificacion-BL-IA11.md` (aprobada por el PO, 2027-01-01, D1–D6), SDD + TDD.
+  `/mcp` propio, sin SDK ni dependencias nuevas, apagado por defecto y solo con contraseña; claves de conexión que caducan al
+  año (migración 0058); tarjeta «Consultar desde otra aplicación» en Ajustes. `ia_saneado` quita además nombres de equipo e IP
+  con guiones, también en lo que se envía a la IA. `LEGAL.md` cambia: al desplegar se vuelve a pedir la aceptación.
+  **Pendiente:** dictamen de SecOps, cliente real desde otro equipo, SDK oficial desde un entorno aparte y G1 (memoria e
+  imagen ARM64). No se fusiona antes que BL-IA10.
 - **BL-IA10 — Herramientas de solo lectura sobre la biblioteca (#1301). Hecho en la rama, pendiente de SecOps y fusión.**
   **Cómo se cerró:** `docs/design/especificacion-BL-IA10.md` (aprobada por el PO, 2026-12-28), SDD + TDD. Paquete
   `src/zascarr/tools/`: cinco herramientas y el recurso `taxonomia`, con un ejecutor único (ámbitos, cuota, entrada,

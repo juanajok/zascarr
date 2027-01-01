@@ -26,6 +26,8 @@ async def estado_sistema(_db: AsyncSession, _entrada: SinArgumentos, _avisos: Av
 
 
 HERRAMIENTAS = (
-    ToolSpec(name="estado_sistema", input_model=SinArgumentos, output_model=EstadoSistema,
+    ToolSpec(name="estado_sistema", title="Estado de ZascArr",
+             description="Si ZascArr funciona bien o tiene algún problema.",
+             input_model=SinArgumentos, output_model=EstadoSistema,
              scopes=frozenset({"system:read"}), handler=estado_sistema),
 )

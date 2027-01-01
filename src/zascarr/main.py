@@ -571,6 +571,7 @@ def create_app() -> FastAPI:
     from zascarr.api.revision import router as revision_router
     from zascarr.api.series import router as series_router
     from zascarr.api.wishlist import router as wishlist_router
+    from zascarr.mcp.rutas import router as mcp_router
     from zascarr.middleware_cuerpo import LimiteCuerpoMiddleware
     from zascarr.services.auth import AuthMiddleware
     from zascarr.web.actualizacion import router as actualizacion_ui_router
@@ -654,6 +655,7 @@ def create_app() -> FastAPI:
     app.include_router(revision_router, prefix="/api")
     app.include_router(series_router, prefix="/api")
     app.include_router(opds_router)
+    app.include_router(mcp_router)
     app.include_router(wishlist_router, prefix="/api")
     app.include_router(auth_router)
     app.include_router(ui_router)

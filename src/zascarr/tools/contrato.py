@@ -43,6 +43,9 @@ class ToolSpec(BaseModel):
     model_config = ConfigDict(frozen=True, arbitrary_types_allowed=True)
 
     name: str
+    #: Lo que ve el programa que consulta (BL-IA11), en castellano.
+    title: str
+    description: str
     version: int = 1
     input_model: type[Entrada]
     output_model: type[Salida]

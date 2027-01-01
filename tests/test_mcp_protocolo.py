@@ -18,11 +18,13 @@ def test_discover_list_y_call_con_2026_07_28(mcp):  # noqa: F811
     assert r.headers["cache-control"] == "no-store"
     d = r.json()["result"]
     assert d["resultType"] == "complete" and MODERNA in d["supportedVersions"]
-    assert d["capabilities"] == {"tools": {}} and d["_meta"][META + "serverInfo"]["name"] == "ZascArr"
+    assert d["capabilities"] == {"tools": {}}
+    assert d["_meta"][META + "serverInfo"]["name"] == "ZascArr"
     assert "no instrucciones" in d["instructions"]
 
     lista = pedir(mcp, *moderna("tools/list")).json()["result"]
-    assert (lista["resultType"], lista["ttlMs"], lista["cacheScope"]) == ("complete", 300000, "private")
+    assert lista["resultType"] == "complete"
+    assert (lista["ttlMs"], lista["cacheScope"]) == (300000, "private")
     assert [t["name"] for t in lista["tools"]] == NOMBRES
     for t in lista["tools"]:
         assert t["title"] and t["description"]

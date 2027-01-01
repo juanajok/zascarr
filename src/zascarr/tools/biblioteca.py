@@ -175,12 +175,20 @@ async def taxonomia(db: AsyncSession, entrada: Pagina, avisos: Avisos) -> dict:
 
 
 HERRAMIENTAS = (
-    ToolSpec(name="buscar_series", input_model=BuscarSeries, output_model=Series_,
+    ToolSpec(name="buscar_series", title="Buscar series",
+             description="Busca series de la biblioteca por título.",
+             input_model=BuscarSeries, output_model=Series_,
              scopes=_LEER, handler=buscar_series),
-    ToolSpec(name="detalle_serie", input_model=DetalleSerie, output_model=Detalle,
+    ToolSpec(name="detalle_serie", title="Detalle de una serie",
+             description="Datos de una serie, por su identificador, y los números que le faltan.",
+             input_model=DetalleSerie, output_model=Detalle,
              scopes=_LEER, max_results=HUECOS_POR_PAGINA, handler=detalle_serie),
-    ToolSpec(name="estadisticas_biblioteca", input_model=SinArgumentos,
+    ToolSpec(name="estadisticas_biblioteca", title="Estadísticas de la biblioteca",
+             description="Recuentos generales de la biblioteca.",
+             input_model=SinArgumentos,
              output_model=Estadisticas, scopes=_LEER, handler=estadisticas_biblioteca),
-    ToolSpec(name="taxonomia", input_model=Pagina, output_model=Taxonomia,
+    ToolSpec(name="taxonomia", title="Editoriales y tradiciones",
+             description="Los valores con los que se clasifican las series de la biblioteca.",
+             input_model=Pagina, output_model=Taxonomia,
              scopes=_LEER, handler=taxonomia),
 )

@@ -83,6 +83,8 @@ OVERRIDABLE_FIELDS: dict[str, tuple[str, ...]] = {
         "ia_modo_coste", "ia_tarifa_entrada_eur_mtok", "ia_tarifa_salida_eur_mtok",
         "ia_tarifas_fecha", "ia_presupuesto_mensual_eur", "ia_peticiones_mes",
     ),
+    # BL-IA11: «Consultar desde otra aplicación». La regla vive en services/mcp_ajustes.py.
+    "mcp": ("mcp_enabled", "mcp_proxy_en_mi_red"),
 }
 # Nunca se devuelven en claro tras guardarse (D11): la UI los muestra
 # como "configurado"/"no configurado", nunca con el valor real.
