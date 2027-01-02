@@ -1,0 +1,57 @@
+# Especificación BL-AUT1 (primera entrega): unir autores repetidos
+
+> **Estado:** 2027-01-02. Issue #1739, encargada por el PO empezando por los autores. Las decisiones de §2 son de quien implementa y las valida
+> en la PR. Sin IA. Los personajes son la segunda entrega.
+
+## 1. Historia
+
+Como coleccionista, quiero unir dos autores que son la misma persona, para ver juntas todas sus obras.
+
+**Hoy:** «Frank Miller» y «Miller, Frank» son dos autores. Parten el filtro por autor de la Biblioteca y «Relacionadas en tu biblioteca».
+
+## 2. Decisiones
+
+| D | Decisión | Por qué |
+|---|---|---|
+| D-1 | El repetido no se borra: queda como **otro nombre** del que eliges (`creators.unido_a_id`) | Su nombre y su identidad en Comic Vine siguen reservados, así que una fuente que lo traiga encuentra al unido y no lo crea de nuevo. Evita una tabla de alias |
+| D-2 | Sus créditos pasan al elegido y se anotan en el repetido | Todas las pantallas leen los créditos: ninguna tiene que saber de uniones |
+| D-3 | Deshacer devuelve los créditos anotados. Los que lleguen después de unir se quedan en el elegido | No se sabe de cuál de los dos nombres vinieron |
+| D-4 | Un solo nivel: quien ya tiene otros nombres puede recibir más, pero no unirse a un tercero sin deshacerlos antes | Encadenar uniones hace imposible deshacer una sola |
+| D-5 | ZascArr propone los que tienen las mismas palabras en otro orden o con otra puntuación, y nunca une solo | «Juan Giménez» y «Juan Gimenez Martín» pueden ser dos personas |
+| D-6 | No toca los archivos. El ComicInfo de un CBZ cambia solo si guardas sus datos, como hasta ahora | Unir es del catálogo |
+
+## 3. Contrato
+
+### R1. La página del autor: `/ui/autores/{id}`
+Nombre, sus series con enlace, sus otros nombres con «Separar» y el buscador para unirlo a otro. Propone primero los parecidos (D-5). Se llega desde la
+Biblioteca filtrada por un autor («Unir con otro autor»). La página de un nombre ya unido lleva a la del elegido.
+
+### R2. Confirmar
+Antes de unir se ven los dos, con sus series, y se elige qué nombre queda. Nada cambia hasta confirmar.
+
+### R3. Unir y separar
+En una sola transacción. Un crédito que ya tenían los dos no se duplica y, al separar, los dos lo conservan. Repetir la petición no cambia nada.
+Un autor que no existe da 404; unir un autor consigo mismo o saltarse D-4 se rechaza y se explica.
+
+### R4. Las fuentes
+Comic Vine, Fandom y ComicInfo, al traer un nombre unido o su identidad, usan el elegido.
+
+### R5. Buscar
+El filtro por autor encuentra al elegido también por sus otros nombres y no ofrece los unidos.
+Una búsqueda guardada o un enlace que apunte al repetido sigue funcionando: filtra por el elegido.
+
+## 4. Pruebas (`tests/test_unir_autores_pg.py`)
+
+| P | Comprueba |
+|---|---|
+| P-1 | Unir mueve los créditos sin duplicar y separar los devuelve, con créditos comunes |
+| P-2 | Dos repetidos del mismo autor con el mismo crédito: separar uno y luego el otro |
+| P-3 | Comic Vine, Fandom y ComicInfo usan el elegido; no nace un repetido |
+| P-4 | Uno mismo, encadenar, repetir la petición y no existir |
+| P-5 | Buscar por el otro nombre; propuestas con las mismas palabras; el filtro con el repetido lleva al elegido |
+| P-6 | La página, la confirmación, unir y separar por la web; la Biblioteca enlaza; los nombres se escapan |
+| P-7 | La migración sube y baja |
+
+## 5. Fuera
+
+Personajes, unir más de dos a la vez, y propuestas con IA.
