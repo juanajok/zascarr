@@ -198,7 +198,7 @@ async def test_lo_dudoso_sigue_sin_enviarse():
 
 async def test_lo_de_prowlarr_se_sigue_enviando():
     torrent = _torrent("Absolute Batman 17.cbz")
-    orq = _orquestador(prowlarr=[torrent])
+    orq = _orquestador(prowlarr=[torrent], foro=())  # BL-FORO4: si lo tiene el foro, va antes
     orq._send = AsyncMock(return_value="ref")
     item = _deseo()
     assert await orq._process_item(item) is True
