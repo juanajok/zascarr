@@ -93,6 +93,7 @@ from zascarr.services.cola_busqueda import cola_de_fuente
 from zascarr.services.enlace_torrent import EnlaceNoSirveError, FuenteSinRespuestaError
 from zascarr.services.idiomas import idioma_canonico, idioma_declarado
 from zascarr.services.legal import is_acknowledged
+from zascarr.services.memoria_foro import EDAD_CICLO_S, EDAD_MANUAL_S, MEMORIA_DEL_FORO
 from zascarr.services.politica import (
     ESTADOS_REACTIVABLES,
     Querer,
@@ -397,6 +398,8 @@ class Orchestrator:
         #: BL-FORO3: la última respuesta del foro se cortó por una espera o dejó temas sin abrir.
         self._foro_a_medias = False
         self._foro_sin_abrir = False
+        #: BL-FORO5: cuánto vale lo ya leído; «Buscar ahora» pide algo más reciente.
+        self._foro_edad_max_s = EDAD_CICLO_S
         #: BL-ENVIO1: por qué falló el último `_send`, si no fue el cliente de descarga.
         self._motivo_envio: str | None = None
         # BL-FORO1: lo que el foro ha devuelto para cada serie (dura lo que este orquestador, es
@@ -968,6 +971,7 @@ class Orchestrator:
         para siempre al ciclo automático (que solo mira WANTED/FAILED).
         Por eso se revierte a WANTED en cuanto hay candidatos que mostrar.
         """
+        self._foro_edad_max_s = EDAD_MANUAL_S
         candidates = await self._search_and_rank(item)
         if candidates:
             item.status = WishlistStatus.WANTED
@@ -1349,7 +1353,11 @@ class Orchestrator:
             from zascarr.services.forum_scraper import ForumFloodControl, ForumScraper
             from zascarr.utils.cortesia import CortesiaEnEspera, FuenteApagada
             scraper = ForumScraper(base_url=s.forum_url, rate_limit=s.forum_rate_limit)
-            if not await scraper.login(s.forum_username, s.forum_password):
+            # BL-FORO5: lo leído hace poco sirve también a otro deseo y a otro ciclo.
+            scraper.memoria, scraper.edad_max_s = MEMORIA_DEL_FORO, self._foro_edad_max_s
+            necesita_red = getattr(scraper, "necesita_red", None)
+            hay_que_entrar = necesita_red is None or necesita_red(query, numero)
+            if hay_que_entrar and not await scraper.login(s.forum_username, s.forum_password):
                 logger.info("orchestrator.forum_login_fallido",
                             host=self._host_para_log_foro(s.forum_url))
                 self.foro_fallo = True

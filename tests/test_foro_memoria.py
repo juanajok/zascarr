@@ -198,3 +198,14 @@ async def test_buscar_ahora_no_usa_lo_viejo(conectado):
     await orq.preview_candidates(object())
     assert conectado.edades == [EDAD_CICLO_S, EDAD_MANUAL_S]
     assert conectado.buscadas == ["Viento"] * 2
+
+
+@pytest.mark.parametrize("href", [
+    "https://atacante.example/x?showtopic=1", "index.php?showtopic=1\tx"])
+async def test_un_enlace_hostil_ni_se_abre_ni_se_recuerda(href):
+    foro = Foro(f'<a href="{href}">Viento 1</a>')
+    scraper = foro.scraper()
+    scraper.memoria = memoria = MemoriaDelForo()
+    assert await scraper.use_ipb_search("Viento") == []
+    assert foro.hosts == ["foro.example"]
+    assert memoria.lista(scraper._base, "Viento", 60) == []

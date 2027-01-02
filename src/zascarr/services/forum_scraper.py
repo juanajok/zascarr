@@ -42,6 +42,7 @@ from lxml import etree
 from lxml.html import HTMLParser, document_fromstring
 
 from zascarr.config import get_settings
+from zascarr.services.memoria_foro import EDAD_CICLO_S, MemoriaDelForo
 from zascarr.utils.cortesia import (
     CortesiaEnEspera,
     CortesiaProceso,
@@ -50,6 +51,7 @@ from zascarr.utils.cortesia import (
     cortesia_de_proceso,
     origen_normalizado,
 )
+from zascarr.utils.naming import normalize_series_name, palabras_de_nombre
 from zascarr.utils.peticiones import (
     DemasiadasRedirecciones,
     RedireccionNoPermitida,
@@ -119,6 +121,35 @@ def _lleva_el_numero(titulo: str, numero: int) -> bool:
         return True
     return any(int(a) <= numero <= int(b) for a, b in re.findall(
         r"(?<!\d)(\d{1,4})\s*(?:-|–|a|al)\s*#?(\d{1,4})(?!\d)", texto))
+
+
+#: BL-FORO5: cómo se nombra un anual en el título de una serie o de un tema.
+_ANUAL = re.compile(r"\s+(?:annual|anual)\s*$", re.IGNORECASE)
+_PALABRAS_DE_ANUAL = frozenset({"annual", "annuals", "anual", "anuales"})
+
+
+def _serie_del_anual(consulta: str) -> str | None:
+    """«Flash» si se pide «Flash Annual»; `None` si no es un anual."""
+    serie = _ANUAL.sub("", consulta).strip()
+    return serie if serie and serie != consulta.strip() else None
+
+
+def _terminos(consulta: str) -> list[str]:
+    return [t for t in normalize_series_name(_serie_del_anual(consulta) or consulta).split()
+            if len(t) > 1]
+
+
+def _por_interes(temas: list[tuple[str, str]], consulta: str,
+                 numero: int | None) -> list[tuple[str, str]]:
+    """Los temas que más probablemente tienen lo pedido, delante; a igualdad, el orden del foro."""
+    anual, terminos = _serie_del_anual(consulta) is not None, _terminos(consulta)
+
+    def clave(tema: tuple[str, str]) -> tuple[bool, bool, bool]:
+        palabras = palabras_de_nombre(tema[1])
+        return (anual and not palabras & _PALABRAS_DE_ANUAL,
+                not all(t in palabras for t in terminos),
+                numero is not None and not _lleva_el_numero(tema[1], numero))
+    return sorted(temas, key=clave)
 
 
 def _texto_plano(html: str) -> str:
@@ -452,6 +483,9 @@ class ForumScraper:
         self._cookies: dict = {}
         # BL-FORO3: cómo acabó la última búsqueda (ver `use_ipb_search`).
         self.sin_abrir, self.a_medias, self.fallo = 0, False, False
+        #: BL-FORO5: lo ya leído. `None`: no se recuerda nada; la pone el orquestador.
+        self.memoria: MemoriaDelForo | None = None
+        self.edad_max_s = EDAD_CICLO_S
         self._charset: str | None = None
         #: `(cabecera, meta, usado)` del último GET de entrada; lo usa el script de diagnóstico.
         self.charset_entrada: tuple[str | None, str | None, str] | None = None
@@ -700,16 +734,72 @@ class ForumScraper:
         self._comprobar_flood(texto)
         return texto
 
+    # ── BL-FORO5: lo ya leído ───────────────────────────────────────────────────────────────
+    def _lista_recordada(self, consulta: str) -> list[tuple[str, str]] | None:
+        if self.memoria is None:
+            return None
+        return self.memoria.lista(self._base, consulta, self.edad_max_s)
+
+    def _tema_recordado(self, url: str) -> ForumResult | None:
+        return None if self.memoria is None else self.memoria.tema(url, self.edad_max_s)
+
+    async def _listar(self, consulta: str) -> list[tuple[str, str]]:
+        """`(enlace, título)` de los temas que da el foro, o lo que se recuerde.
+
+        El enlace recién leído va tal cual: lo valida `_resolver_enlace`, y retocarlo antes podría
+        esconder lo que debe rechazar. Solo se recuerdan los que valida, ya sin sesión.
+        """
+        temas = self._lista_recordada(consulta)
+        if temas is not None:
+            return temas
+        html = await self._buscar_ipb(consulta)
+        # Los `&amp;` del HTML no son parte de la ruta ni del título.
+        temas = [(unescape(href), unescape(titulo).strip())
+                 for href, titulo in temas_de_busqueda(html)]
+        terminos = _terminos(consulta)
+        if terminos and not RESULTADO_PATTERN.search(html):
+            # Sin filas de resultados puede ser la página vacía: solo queda la navegación.
+            temas = [t for t in temas
+                     if any(w in normalize_series_name(t[1]) for w in terminos)]
+        if self.memoria is not None:
+            validos = []
+            for href, titulo in temas:
+                try:
+                    validos.append((self._resolver_enlace(href), titulo))
+                except OrigenNoPermitidoError:
+                    continue  # lo registra quien intente abrirlo
+            self.memoria.guardar_lista(self._base, consulta, validos)
+        return temas
+
+    async def _listar_con_anuales(self, consulta: str) -> list[tuple[str, str]]:
+        """El foro suele tener los anuales dentro del tema de su serie."""
+        temas = await self._listar(consulta)
+        serie = _serie_del_anual(consulta)
+        return await self._listar(serie) if not temas and serie else temas
+
+    def necesita_red(self, query: str, numero: int | None = None) -> bool:
+        """¿Hay que pedirle algo al foro, o basta con lo que se recuerda?"""
+        temas = self._lista_recordada(query)
+        serie = _serie_del_anual(query)
+        if temas is not None and not temas and serie:
+            temas = self._lista_recordada(serie)
+        if temas is None:
+            return True
+        for href, _titulo in _por_interes(temas, query, numero)[:MAX_TEMAS]:
+            if self._tema_recordado(href) is None:
+                return True
+        return False
+
     async def use_ipb_search(self, query: str, *, abrir_temas: bool = True,
                              numero: int | None = None) -> list[ForumResult]:
         """Busca en el foro. Un flood lanza; un vacío real devuelve `[]`.
 
-        BL-FORO3: con `numero` se abren primero los temas que lo llevan en el título. Deja dicho
+        BL-FORO3/5: se abren primero los temas que más encajan (`_por_interes`). Deja dicho
         cuántos temas quedaron `sin_abrir`, si se paró `a_medias` por una espera y si hubo `fallo`.
         """
         self.sin_abrir, self.a_medias, self.fallo = 0, False, False
         try:
-            html = await self._buscar_ipb(query)
+            temas = _por_interes(await self._listar_con_anuales(query), query, numero)
         except OrigenNoPermitidoError as exc:
             logger.warning("forum.search_rechazada", motivo=str(exc))
             self.fallo = True
@@ -723,28 +813,26 @@ class ForumScraper:
             self.fallo = True
             return []
         results: list[ForumResult] = []
-        temas = temas_de_busqueda(html)
-        if numero is not None:
-            temas.sort(key=lambda tema: not _lleva_el_numero(tema[1], numero))  # orden estable
         self.sin_abrir = max(0, len(temas) - MAX_TEMAS)
         ilegibles = 0
         for href, title in temas[:MAX_TEMAS]:
-            href = unescape(href)  # `&amp;` del HTML, no parte de la ruta
-            # El título viene del HTML de una página de resultados: `&lt;`/`&amp;` deben
-            # quedar como texto (si no, la UI muestra «&lt; Superman &gt;»).
             try:
                 url_tema = self._resolver_enlace(href)
             except OrigenNoPermitidoError as exc:
                 logger.warning("forum.enlace_rechazado", host=_host_para_log(href),
                                motivo=str(exc))
                 continue
-            title = unescape(title).strip()
             if not abrir_temas:
                 results.append(ForumResult(title, url_tema))
+                continue
+            if (recordado := self._tema_recordado(url_tema)) is not None:
+                results.append(recordado)
                 continue
             try:
                 topic_html = await self._get(url_tema)
                 results.append(self._enlaces_del_tema(topic_html, url_tema, title))
+                if self.memoria is not None:
+                    self.memoria.guardar_tema(url_tema, results[-1])
             except OrigenNoPermitidoError as exc:
                 logger.warning("forum.tema_rechazado", motivo=str(exc))
             except (CortesiaEnEspera, FuenteApagada) as exc:

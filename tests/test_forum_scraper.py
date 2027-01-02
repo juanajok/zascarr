@@ -40,7 +40,7 @@ ED2K = "ed2k://|file|Tebeo_01.cbr|1234|ABCDEF0123456789ABCDEF0123456789|/"
 
 
 def _busqueda(*hrefs: str) -> str:
-    return "<html>" + "".join(f'<a href="{h}">Tema {i}</a>' for i, h in enumerate(hrefs)) + "</html>"
+    return "<html>" + "".join(f'<a href="{h}">Tebeo {i}</a>' for i, h in enumerate(hrefs)) + "</html>"
 
 
 def _tema() -> str:
@@ -385,7 +385,7 @@ class TestTemaConSesionEnLaQuery:
         foro = Foro(_busqueda(href))
         resultados = await foro.scraper().use_ipb_search("tebeo")
         assert len(resultados) == 1
-        assert resultados[0].topic_title == "Tema 0"
+        assert resultados[0].topic_title == "Tebeo 0"
         assert resultados[0].topic_url.startswith(f"{BASE}/index.php?showtopic=5")
         assert resultados[0].ed2k_links == [ED2K]
         # La cookie viaja solo al origen del foro, también al abrir el tema.

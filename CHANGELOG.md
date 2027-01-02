@@ -29,6 +29,8 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
   ganaba siempre el torrent. Si aMule no responde se prueba con Transmission, y al revés.
 - **Se comprueba que aMule ha añadido la descarga (BL-AMULE1, 2027-01-02).** Si aMule ignora un enlace, se prueba el
   siguiente. Antes el deseo se quedaba en «Descargando» sin que hubiera nada descargándose.
+- **Cada visita al foro se aprovecha mejor (BL-FORO5, 2027-01-02).** Lo leído sirve durante 6 horas para los demás números de
+  la serie, los anuales se buscan también en el tema de su serie y se abren primero los temas que más encajan.
 - **Novedades enseña antes lo tuyo (#980, 2027-01-01).** En el móvil la primera
   tarjeta se ve sin desplazarse; cada día van primero las
   series que sigues; las que no tienes enlazan a Descubrir; y se avisa si Comic
