@@ -37,6 +37,15 @@ def _limpiar_cortesia():
 
 
 @pytest.fixture(autouse=True)
+def _limpiar_memoria_del_foro():
+    """Lo leído en el foro (BL-FORO5) es estado de módulo: no debe filtrarse entre tests."""
+    from zascarr.services.memoria_foro import MEMORIA_DEL_FORO
+    MEMORIA_DEL_FORO.olvidar()
+    yield
+    MEMORIA_DEL_FORO.olvidar()
+
+
+@pytest.fixture(autouse=True)
 def _limpiar_resumen_de_salud():
     """El resumen de salud del menú (UXA-08d) es estado de módulo: no debe filtrarse entre tests."""
     from zascarr.services import salud_resumen
