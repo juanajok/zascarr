@@ -27,6 +27,8 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 
 - **El foro va primero (BL-FORO4, 2027-01-02).** Si lo que pides está en el foro y en Prowlarr, se descarga lo del foro. Antes
   ganaba siempre el torrent. Si aMule no responde se prueba con Transmission, y al revés.
+- **Se comprueba que aMule ha añadido la descarga (BL-AMULE1, 2027-01-02).** Si aMule ignora un enlace, se prueba el
+  siguiente. Antes el deseo se quedaba en «Descargando» sin que hubiera nada descargándose.
 - **Novedades enseña antes lo tuyo (#980, 2027-01-01).** En el móvil la primera
   tarjeta se ve sin desplazarse; cada día van primero las
   series que sigues; las que no tienes enlazan a Descubrir; y se avisa si Comic
