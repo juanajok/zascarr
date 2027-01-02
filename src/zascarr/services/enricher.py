@@ -1306,10 +1306,18 @@ class EnrichmentService:
                 vistos.add(clave)
                 self.db.add(IssueCreator(issue_id=issue.id, creator_id=creador.id, role=rol))
 
-    async def _get_or_create_creator_fandom(self, nombre: str, fuente: str) -> Creator:
-        existente = (await self.db.execute(
-            select(Creator).where(Creator.name == nombre)
+    async def _creador_por_nombre(self, nombre: str) -> Creator | None:
+        """El autor con ese nombre, sin contar tildes, mayúsculas ni espacios.
+
+        Es la regla del índice único `name_norm`: buscarlo por el nombre exacto no lo encontraba y
+        al crearlo la base lo rechazaba (#1729).
+        """
+        return (await self.db.execute(
+            select(Creator).where(Creator.name_norm == func.f_creator_name_norm(nombre))
         )).scalar_one_or_none()
+
+    async def _get_or_create_creator_fandom(self, nombre: str, fuente: str) -> Creator:
+        existente = await self._creador_por_nombre(nombre)
         if existente is not None:
             return existente
         creador = Creator(name=nombre, metadata_source=fuente)
@@ -1604,9 +1612,7 @@ class EnrichmentService:
             if existing:
                 return existing
 
-        existing = (await self.db.execute(
-            select(Creator).where(Creator.name == credit.name)
-        )).scalar_one_or_none()
+        existing = await self._creador_por_nombre(credit.name)
         if existing:
             if credit.cv_id and not existing.comic_vine_id:
                 existing.comic_vine_id = credit.cv_id
