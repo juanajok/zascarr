@@ -2454,6 +2454,16 @@ como importado con «recuperado»).
 - ~~El rango `1..total_issues` sigue asumiendo numeración que arranca en el #1.~~ **Cerrado por BL-NUM1**
   para las series con la lista de Comic Vine; sin lista (fuente apagada, total a mano) sigue el rango.
 
+## BL-RSS2: el seguimiento se salta los indexadores en pausa (2027-01-02) — hecho en la rama, sin desplegar
+
+**Fallo.** Medido en la Pi: 11 de los 24 indexadores elegidos estaban en pausa en Prowlarr y el seguimiento les preguntaba igual.
+Con 6 turnos por pasada, los fallos se comían parte de la rotación (280 avisos `seguimiento.prowlarr_rss_fallido` en 5 días).
+
+**Contrato.** Antes de rotar se descartan los que tienen `disabledTill` vigente. No se toca su cursor: al volver van los primeros
+y con su ventana intacta. Si el estado no se puede leer, se pregunta a todos como antes. Con todos en pausa no se pregunta ni es un
+error. El registro dice cuántos se saltan y el aviso de fallo lleva el `codigo` HTTP, nunca la URL. La búsqueda de Deseados no
+cambia. Pruebas: `tests/test_seguimiento_prowlarr.py`.
+
 ## BL-BD1: con la base parada, decirlo (2027-01-01) — hecho en la rama, sin desplegar
 
 **Fallo.** Si PostgreSQL se para con la app en marcha, Biblioteca y otras pantallas daban 500 «Algo ha fallado». `asyncpg` lanza
