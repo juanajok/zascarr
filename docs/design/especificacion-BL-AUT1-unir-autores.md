@@ -50,7 +50,7 @@ Una búsqueda guardada o un enlace que apunte al repetido sigue funcionando: fil
 | P-4 | Uno mismo, encadenar, repetir la petición y no existir |
 | P-5 | Buscar por el otro nombre; propuestas con las mismas palabras; el filtro con el repetido lleva al elegido |
 | P-6 | La página, la confirmación, unir y separar por la web; la Biblioteca enlaza; los nombres se escapan |
-| P-7 | La migración sube y baja |
+| P-7 | La migración sube y baja; bajarla separa a los unidos y devuelve sus créditos |
 
 ## 5. Fuera
 
