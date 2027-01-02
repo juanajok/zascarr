@@ -75,6 +75,7 @@ En `tests/test_descarga_dispositivo.py`.
 | P10 | BD degradada: error claro, sin bytes ni ruta. Tanto si falla la consulta como si ZascArr arrancó sin ella (#1733) | Fija lo actual |
 | P11 | Falla el `commit` tras abrir el archivo: queda cerrado (#1733) | Rojo |
 | P12 | Al rechazar lo que no es un archivo normal no queda nada abierto (#1733) | Fija lo actual |
+| P13 | Se cancela la petición durante el `commit`: queda cerrado (#1733, nota N1 de SecOps) | Fija lo actual |
 
 La ruta solo admite `GET`: con `HEAD` responde `405` sin abrir el archivo, y así se queda.
 
