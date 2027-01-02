@@ -1,16 +1,16 @@
-{#- BL-AUT1: los dos autores, antes de unirlos. Nada cambia hasta confirmar. -#}
+{#- BL-AUT1: los dos autores o personajes, antes de unirlos. Nada cambia hasta confirmar. -#}
 {% extends "base.html" %}
-{% block title %}Unir dos autores — ZascArr{% endblock %}
+{% block title %}Unir dos {{ 'autores' if s.uno == 'autor' else 'personajes' }} — ZascArr{% endblock %}
 {% block content %}
-<p><a class="back-link" href="/ui/autores/{{ autor_id }}">← Volver sin unir</a></p>
-<h1>Unir dos autores</h1>
-<form method="post" action="/ui/autores/{{ autor_id }}/unir">
+<p><a class="back-link" href="{{ s.base }}/{{ quien }}">← Volver sin unir</a></p>
+<h1>Unir dos {{ 'autores' if s.uno == 'autor' else 'personajes' }}</h1>
+<form method="post" action="{{ s.base }}/{{ quien }}/unir">
   <input type="hidden" name="con" value="{{ con }}">
   <fieldset>
     <legend>¿Qué nombre se queda?</legend>
     {% for f in fichas %}
     <div>
-      <label><input type="radio" name="queda" value="{{ f.autor.id }}" aria-describedby="series-{{ loop.index }}"{% if f.autor.id == marcado %} checked{% endif %}> {{ f.autor.name }}</label>
+      <label><input type="radio" name="queda" value="{{ f.quien.id }}" aria-describedby="series-{{ loop.index }}"{% if f.quien.id == marcado %} checked{% endif %}> {{ f.quien.name }}</label>
       <p class="muted" id="series-{{ loop.index }}">{% if f.series %}{{ f.total }} {{ "serie" if f.total == 1 else "series" }}: {{ f.series[:5] | map(attribute=1) | join(", ") }}{% if f.total > 5 %}…{% endif %}{% else %}Ninguna serie{% endif %}</p>
     </div>
     {% endfor %}

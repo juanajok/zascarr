@@ -50,7 +50,7 @@ Nombres y ubicación canónica únicamente: **no** se copian definiciones mientr
 | **Quiero completar** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **Números que recopila** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **Relacionadas** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
-| **Otros nombres (de un autor)** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
+| **Otros nombres** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **lista de lectura** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **orden de lectura (CBL)** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |
 | **edición** | [CLAUDE.md](../CLAUDE.md), sección 14.1 |

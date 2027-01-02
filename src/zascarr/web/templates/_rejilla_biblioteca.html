@@ -70,7 +70,8 @@
          hx-swap="innerHTML">Limpiar filtros</a>
     </li>
   </ul>
-  {% if filtros.author_id %}<p><a href="/ui/autores/{{ filtros.author_id }}">Unir con otro autor</a></p>{% endif %}
+  {% if filtros.author_id %}<p><a class="union-enlace" href="/ui/autores/{{ filtros.author_id }}">Unir con otro autor</a></p>{% endif %}
+  {% if filtros.character_id %}<p><a class="union-enlace" href="/ui/personajes/{{ filtros.character_id }}">Unir con otro personaje</a></p>{% endif %}
   {% endif %}
   {% if forma_guardable and not error and modo != "escaparate" %}{% include "_guardar_busqueda.html" %}{% endif %}
   {% if recuento_lectura %}<p class="caption" id="detalle-lectura">{{ recuento_lectura }}</p>{% endif %}

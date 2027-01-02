@@ -13,7 +13,7 @@ from tests.test_asociar_fuente_b_pg import url_bd
 from tests.test_vinculacion_previa_pg import Banco, cliente, entorno
 from zascarr.core.importer_triage import ComicInfo
 from zascarr.models import Creator, CreatorRole, Issue, IssueCreator, Series
-from zascarr.services import autores
+from zascarr.services import uniones
 from zascarr.services.comic_vine import CVCredit
 from zascarr.services.comicinfo import _aplicar_creditos
 from zascarr.services.enricher import EnrichmentService
@@ -22,6 +22,7 @@ from zascarr.services.series import SeriesService
 pytestmark = pytest.mark.skipif(
     not os.environ.get("TEST_DATABASE_URL"), reason="requiere TEST_DATABASE_URL")
 
+AUTOR = uniones.AUTOR
 GUION, DIBUJO = CreatorRole.WRITER, CreatorRole.PENCILER
 
 
@@ -59,13 +60,13 @@ async def test_p1_unir_y_separar(entorno):
         _, previo = await _numero(s, "300", (bueno, GUION))
         antes = await _creditos(s, bueno), await _creditos(s, malo)
 
-        assert await autores.unir(s, malo, bueno) == autores.UNIDO
+        assert await uniones.unir(s, AUTOR, malo, bueno) == uniones.UNIDO
         assert await _creditos(s, bueno) == antes[0] | antes[1]
         assert await _creditos(s, malo) == set()
 
         # Uno que llega después se queda con el elegido al separar (D-3).
         _, nuevo = await _numero(s, "Elektra", (bueno, GUION))
-        assert await autores.separar(s, malo) == bueno
+        assert await uniones.separar(s, AUTOR, malo) == bueno
         assert await _creditos(s, bueno) == antes[0] | {(nuevo, GUION)}
         assert await _creditos(s, malo) == antes[1]
         assert comun and suyo and previo
@@ -79,10 +80,10 @@ async def test_p2_dos_repetidos_con_el_mismo_credito(entorno, orden):
         malos = [await _autor(s, "Ruiz, Ana"), await _autor(s, "A. Ruiz")]
         _, iid = await _numero(s, "Faros", *((m, GUION) for m in malos))
         for m in malos:
-            assert await autores.unir(s, m, bueno) == autores.UNIDO
-        await autores.separar(s, malos[orden[0]])
+            assert await uniones.unir(s, AUTOR, m, bueno) == uniones.UNIDO
+        await uniones.separar(s, AUTOR, malos[orden[0]])
         assert await _creditos(s, bueno) == {(iid, GUION)}, "el otro repetido aún lo aporta"
-        await autores.separar(s, malos[orden[1]])
+        await uniones.separar(s, AUTOR, malos[orden[1]])
         assert await _creditos(s, bueno) == set(), "nunca fue suyo"
         assert [await _creditos(s, m) for m in malos] == [{(iid, GUION)}] * 2
 
@@ -93,10 +94,10 @@ async def test_separar_tras_borrar_un_numero(entorno):
         bueno, malo = await _autor(s, "Ana Ruiz"), await _autor(s, "Ruiz, Ana")
         _, a = await _numero(s, "Uno", (malo, GUION))
         _, b = await _numero(s, "Dos", (malo, GUION))
-        await autores.unir(s, malo, bueno)
+        await uniones.unir(s, AUTOR, malo, bueno)
         await s.delete(await s.get(Issue, a))
         await s.flush()
-        assert await autores.separar(s, malo) == bueno
+        assert await uniones.separar(s, AUTOR, malo) == bueno
         assert await _creditos(s, malo) == {(b, GUION)}
 
 
@@ -106,7 +107,7 @@ async def test_p3_las_fuentes_usan_el_elegido(entorno, fuente):
     async with entorno.banco.fabrica() as s:
         bueno = await _autor(s, "Frank Miller")
         malo = await _autor(s, "Miller, Frank", comic_vine_id=9 if fuente == "cv_id" else None)
-        await autores.unir(s, malo, bueno)
+        await uniones.unir(s, AUTOR, malo, bueno)
         _, iid = await _numero(s, "Ronin")
         issue = await s.get(Issue, iid)
         # Los dos nombres en el mismo número: un solo crédito.
@@ -133,18 +134,18 @@ async def test_p3_las_fuentes_usan_el_elegido(entorno, fuente):
 async def test_p4_lo_que_no_se_puede(entorno):
     async with entorno.banco.fabrica() as s:
         a, b, c = [await _autor(s, n) for n in ("Uno", "Dos", "Tres")]
-        assert await autores.unir(s, a, a) == autores.EL_MISMO
-        assert await autores.unir(s, uuid4(), a) == autores.NO_EXISTE
-        assert await autores.unir(s, a, uuid4()) == autores.NO_EXISTE
-        assert await autores.unir(s, a, b) == autores.UNIDO
-        assert await autores.unir(s, a, b) == autores.UNIDO, "repetir no cambia nada"
-        assert await autores.unir(s, a, c) == autores.ENCADENADO
-        assert await autores.unir(s, c, a) == autores.ENCADENADO
-        assert await autores.unir(s, b, c) == autores.ENCADENADO
-        assert await autores.unir(s, c, b) == autores.UNIDO, "el elegido puede recibir más"
-        assert await autores.separar(s, a) == b
-        assert await autores.separar(s, a) is None
-        assert await autores.separar(s, uuid4()) is None
+        assert await uniones.unir(s, AUTOR, a, a) == uniones.EL_MISMO
+        assert await uniones.unir(s, AUTOR, uuid4(), a) == uniones.NO_EXISTE
+        assert await uniones.unir(s, AUTOR, a, uuid4()) == uniones.NO_EXISTE
+        assert await uniones.unir(s, AUTOR, a, b) == uniones.UNIDO
+        assert await uniones.unir(s, AUTOR, a, b) == uniones.UNIDO, "repetir no cambia nada"
+        assert await uniones.unir(s, AUTOR, a, c) == uniones.ENCADENADO
+        assert await uniones.unir(s, AUTOR, c, a) == uniones.ENCADENADO
+        assert await uniones.unir(s, AUTOR, b, c) == uniones.ENCADENADO
+        assert await uniones.unir(s, AUTOR, c, b) == uniones.UNIDO, "el elegido puede recibir más"
+        assert await uniones.separar(s, AUTOR, a) == b
+        assert await uniones.separar(s, AUTOR, a) is None
+        assert await uniones.separar(s, AUTOR, uuid4()) is None
 
 
 @pytest.mark.asyncio
@@ -153,8 +154,8 @@ async def test_p5_buscar_y_proponer(entorno):
         bueno, malo = await _autor(s, "José Ortiz"), await _autor(s, "Ortiz Moya, J.")
         girado, otro = await _autor(s, "Ortiz, Jose"), await _autor(s, "José Ortiz Gil")
         sid, _ = await _numero(s, "Hombre", (malo, DIBUJO))
-        assert [a.id for a in await autores.parecidos(s, await s.get(Creator, bueno))] == [girado]
-        await autores.unir(s, malo, bueno)
+        assert [a.id for a in await uniones.parecidos(s, AUTOR, await s.get(Creator, bueno))] == [girado]
+        await uniones.unir(s, AUTOR, malo, bueno)
         servicio = SeriesService(s)
         assert [a.id for a in await servicio.search_creators("moya")] == [bueno]
         assert {a.id for a in await servicio.search_creators("ortiz")} == {bueno, girado, otro}
@@ -210,7 +211,7 @@ async def test_p6_por_la_web(entorno):
 async def test_p6_rechazos_por_la_web(entorno):
     async with entorno.banco.fabrica() as s:
         a, b, d = [await _autor(s, n) for n in ("Uno", "Dos", "Tres")]
-        await autores.unir(s, a, b)
+        await uniones.unir(s, AUTOR, a, b)
         await s.commit()
     nadie = uuid4()
     async with cliente() as c:
@@ -249,7 +250,7 @@ async def test_p7_migracion():
             await con.close()
         banco = Banco(url)
         async with banco.fabrica() as s:
-            assert await autores.unir(s, b, a) == autores.UNIDO
+            assert await uniones.unir(s, AUTOR, b, a) == uniones.UNIDO
             await s.commit()
         await banco.cerrar()
         con = await asyncpg.connect(url)

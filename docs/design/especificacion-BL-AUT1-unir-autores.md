@@ -1,7 +1,7 @@
 # Especificación BL-AUT1 (primera entrega): unir autores repetidos
 
 > **Estado:** 2027-01-02. Issue #1739, encargada por el PO empezando por los autores. Las decisiones de §2 son de quien implementa y las valida
-> en la PR. Sin IA. Los personajes son la segunda entrega.
+> en la PR. Sin IA. La segunda entrega, los personajes, está en §6.
 
 ## 1. Historia
 
@@ -54,4 +54,25 @@ Una búsqueda guardada o un enlace que apunte al repetido sigue funcionando: fil
 
 ## 5. Fuera
 
-Personajes, unir más de dos a la vez, y propuestas con IA.
+Unir más de dos a la vez, y propuestas con IA.
+
+## 6. Segunda entrega: personajes
+
+**Hoy:** «Spider-Man» y «Spiderman» son dos personajes y parten el filtro y «Relacionadas», igual que los autores.
+
+| D | Decisión | Por qué |
+|---|---|---|
+| D-7 | Mismas reglas y pantallas que los autores, con un solo código (`services/uniones.py`, `web/uniones.py`) | Dos copias se separarían con el tiempo |
+| D-8 | También se proponen los que solo cambian en espacios o guiones («Spider-Man», «Spiderman»), en los dos casos | Es la variante más común en personajes |
+| D-9 | No se proponen los que comparten solo una parte («Flash (Barry Allen)», «Flash (Wally West)») | Son personajes distintos. Se pueden buscar y unir a mano |
+| D-10 | Si los dos salen en un número, el elegido conserva su marca de protagonista; al separar, cada uno recupera la suya | La unión no debe perder datos |
+
+Contrato: R1 a R5 con `/ui/personajes/{id}` y el filtro por personaje. La única fuente que los crea es Comic Vine.
+
+| P | Comprueba (`tests/test_unir_personajes_pg.py`) |
+|---|---|
+| P-8 | Unir y separar, con un número en común y su marca de protagonista |
+| P-9 | Comic Vine usa el elegido, también si trae los dos nombres en un número |
+| P-10 | Buscar, proponer y filtrar |
+| P-11 | La web; un autor no se abre como personaje |
+| P-12 | La migración sube y baja, y bajarla separa |

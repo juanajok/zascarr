@@ -1,19 +1,19 @@
-{#- BL-AUT1: un autor, sus series y sus otros nombres. Sin JavaScript. -#}
+{#- BL-AUT1: un autor o personaje, sus series y sus otros nombres. Sin JavaScript. -#}
 {% extends "base.html" %}
-{% set autor = ficha.autor %}
-{% block title %}{{ autor.name }} — ZascArr{% endblock %}
+{% set quien = ficha.quien %}
+{% block title %}{{ quien.name }} — ZascArr{% endblock %}
 {% block content %}
-<p><a class="back-link" href="/ui/biblioteca?author_id={{ autor.id }}">← Ver en la Biblioteca</a></p>
+<p><a class="back-link" href="/ui/biblioteca?{{ s.filtro }}={{ quien.id }}">← Ver en la Biblioteca</a></p>
 {% if aviso %}{{ ui.aviso(aviso[0], aviso[1], foco=true) }}{% endif %}
-<h1 class="titulo-frase">{{ autor.name }}</h1>
+<h1 class="titulo-frase">{{ quien.name }}</h1>
 
 {% if ficha.otros %}
 <section aria-labelledby="otros-titulo">
   <h2 id="otros-titulo">Otros nombres</h2>
-  <ul class="series-list">
+  <ul class="union-lista">
     {% for otro in ficha.otros %}
     <li>
-      <form method="post" action="/ui/autores/{{ otro.id }}/separar">
+      <form method="post" action="{{ s.base }}/{{ otro.id }}/separar">
         {{ otro.name }}
         <button type="submit" class="btn ghost">Separar<span class="sr"> «{{ otro.name }}»</span></button>
       </form>
@@ -26,28 +26,28 @@
 <section aria-labelledby="series-titulo">
   <h2 id="series-titulo">Sus series ({{ ficha.total }})</h2>
   {% if ficha.series %}
-  <ul class="series-list">
+  <ul class="union-lista">
     {% for id, titulo in ficha.series %}<li><a href="/ui/series/{{ id }}">{{ titulo }}</a></li>{% endfor %}
   </ul>
-  {% if ficha.total > ficha.series | length %}<p class="muted">Las primeras {{ ficha.series | length }}. <a href="/ui/biblioteca?author_id={{ autor.id }}">Ver todas</a></p>{% endif %}
+  {% if ficha.total > ficha.series | length %}<p class="muted">Las primeras {{ ficha.series | length }}. <a href="/ui/biblioteca?{{ s.filtro }}={{ quien.id }}">Ver todas</a></p>{% endif %}
   {% else %}
   <p class="muted">Ninguna serie de tu biblioteca lo cita.</p>
   {% endif %}
 </section>
 
 <section aria-labelledby="unir-titulo">
-  <h2 id="unir-titulo" class="titulo-frase">Unir con otro autor</h2>
-  <p class="muted" id="unir-ayuda">Si la misma persona está con dos nombres, únelos para ver juntas sus series. Podrás separarlos.</p>
-  <form method="get" action="/ui/autores/{{ autor.id }}">
-    <label>Buscar al otro autor
+  <h2 id="unir-titulo" class="titulo-frase">Unir con otro {{ s.uno }}</h2>
+  <p class="muted" id="unir-ayuda">{{ s.ayuda }} Podrás separarlos.</p>
+  <form method="get" action="{{ s.base }}/{{ quien.id }}">
+    <label>Buscar al otro {{ s.uno }}
       <input type="search" name="q" maxlength="100" value="{{ q }}" aria-describedby="unir-ayuda">
     </label>
     <button type="submit" class="btn">Buscar</button>
   </form>
   {% if candidatos %}
-  <h3>{{ "Resultados" if q else "Podrían ser la misma persona" }}</h3>
-  <ul class="series-list">
-    {% for c in candidatos %}<li><a href="/ui/autores/{{ autor.id }}/unir?con={{ c.id }}">{{ c.name }}</a></li>{% endfor %}
+  <h3>{{ "Resultados" if q else "Podrían ser el mismo" }}</h3>
+  <ul class="union-lista">
+    {% for c in candidatos %}<li><a href="{{ s.base }}/{{ quien.id }}/unir?con={{ c.id }}">{{ c.name }}</a></li>{% endfor %}
   </ul>
   {% elif q %}
   <p role="status">Sin coincidencias.</p>
