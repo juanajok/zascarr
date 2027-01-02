@@ -251,7 +251,7 @@ class ProwlarrClient:
         r.raise_for_status()
         return r.json()
 
-    async def _en_pausa(self) -> set[int]:
+    async def ids_en_pausa(self) -> set[int]:
         """Los que Prowlarr ha apartado por fallar; vacío si no se puede saber."""
         try:
             async with httpx.AsyncClient(timeout=5.0, transport=self._transporte) as client:
@@ -291,7 +291,7 @@ class ProwlarrClient:
             data = r.json()
         if not isinstance(data, list):
             raise ValueError("respuesta inválida de Prowlarr")
-        en_pausa = await self._en_pausa()
+        en_pausa = await self.ids_en_pausa()
         indexers: list[IndexerProwlarr] = []
         for item in data:
             if not isinstance(item, dict) or "id" not in item:

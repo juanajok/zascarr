@@ -37,6 +37,8 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
   foro falla o no acepta tu usuario, Deseados lo dice.
 - **Un indexador lento no deja sin resultados a los demás (BL-PROW1, 2027-01-01).** ZascArr pregunta a Prowlarr por grupos y
   usa lo que llega. Un resultado incompleto ya no anula la búsqueda y Ajustes enseña qué indexadores tiene Prowlarr en pausa.
+- **El seguimiento no pierde turnos con indexadores en pausa (BL-RSS2, 2027-01-02).** Al buscar novedades de tus series,
+  ZascArr se salta los que Prowlarr ha apartado por fallar y pregunta a los que responden. Cuando vuelven, van los primeros.
 - **Se ve qué descarga no avanza (BL-DESC1, 2027-01-01).** «Descargas en curso» dice cuántos días lleva una descarga de
   Transmission que no termina en una semana y cómo elegir otra.
 - **Inicio avisa si las búsquedas están en pausa (BL-AVISO1, 2027-01-01).** Pasa cuando cambia el aviso legal después de

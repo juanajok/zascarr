@@ -461,21 +461,32 @@ async def _procesar_prowlarr(
     Cada indexador tiene su cursor: `visto_en` es la última tentativa (para no
     repetirlo en la rotación) y `procesado_en` la última lectura correcta (para
     la ventana). Un 429 o un fallo mueven la tentativa pero no la ventana.
+
+    BL-RSS2: los que Prowlarr tiene en pausa se saltan sin tocar su cursor, así que no
+    gastan turno y, al volver, van los primeros con su ventana intacta.
     """
     if prowlarr is None or max_indexers <= 0 or limite_deseos <= 0:
         return []
     settings = get_settings()
     ids = prowlarr_indexers_seleccionados(settings)
-    if not ids:
+    if ids:
+        en_pausa = await prowlarr.ids_en_pausa()
+    else:
         try:
-            ids = [i.id for i in await prowlarr.list_indexers()
-                   if getattr(i, "supports_rss", False)]
+            con_rss = [i for i in await prowlarr.list_indexers()
+                       if getattr(i, "supports_rss", False)]
+            ids = [i.id for i in con_rss]
+            en_pausa = {i.id for i in con_rss if getattr(i, "en_pausa", False)}
         except Exception as exc:
             informe.errores.append(f"prowlarr-rss:{type(exc).__name__}")
             logger.warning("seguimiento.prowlarr_rss_indexers_fallido",
                            error=type(exc).__name__)
             return []
-    if not ids:
+    disponibles = [i for i in ids if i not in en_pausa]
+    if len(disponibles) < len(ids):
+        logger.info("seguimiento.prowlarr_rss_en_pausa",
+                    en_pausa=len(ids) - len(disponibles), de=len(ids))
+    if not disponibles:
         return []
 
     filas = (await db.execute(
@@ -491,7 +502,7 @@ async def _procesar_prowlarr(
         fila = cursor.get(f"indexer:{indexer_id}")
         return fila.visto_en if fila is not None and fila.visto_en is not None else minimo
 
-    ordenados = sorted(ids, key=lambda i: (_ultima_tentativa(i), i))[:max_indexers]
+    ordenados = sorted(disponibles, key=lambda i: (_ultima_tentativa(i), i))[:max_indexers]
     hallazgos: list[Hallazgo] = []
     for indexer_id in ordenados:
         if len(hallazgos) >= limite_deseos:
@@ -505,7 +516,8 @@ async def _procesar_prowlarr(
         except Exception as exc:
             informe.errores.append(f"prowlarr-rss:{type(exc).__name__}")
             logger.warning("seguimiento.prowlarr_rss_fallido", indexer=indexer_id,
-                           error=type(exc).__name__)
+                           error=type(exc).__name__,
+                           codigo=getattr(getattr(exc, "response", None), "status_code", None))
             if fila is None:
                 db.add(SeguimientoVisto(
                     fuente="prowlarr-rss", clave=clave_cursor, visto_en=ahora,
