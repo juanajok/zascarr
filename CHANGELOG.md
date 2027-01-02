@@ -153,6 +153,8 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 
 ### Añadido
 
+- **Unir personajes repetidos (BL-AUT1, 2027-01-02).** Lo mismo que con los autores: filtra la Biblioteca por un personaje y pulsa
+  «Unir con otro personaje». ZascArr propone también los que solo cambian en espacios o guiones, como «Spider-Man» y «Spiderman».
 - **Unir autores repetidos (BL-AUT1, 2027-01-02).** Si la misma persona está con dos nombres, filtra la Biblioteca por uno y pulsa
   «Unir con otro autor»: eliges qué nombre se queda y sus series se ven juntas. Se puede separar, las fuentes no vuelven a crear el
   repetido y tus archivos no cambian. ZascArr propone los que tienen las mismas palabras, pero nunca une solo.

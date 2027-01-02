@@ -96,6 +96,7 @@ _PREFIJOS: tuple[tuple[str, str], ...] = (
     ("/ui/listas", "listas"),
     ("/ui/series", "biblioteca"),
     ("/ui/autores", "biblioteca"),
+    ("/ui/personajes", "biblioteca"),
     ("/ui/arcos", "biblioteca"),   # Sagas cuelga de Biblioteca (biblioteca.html)
     ("/ui/vistas", "revisar"),     # Vistas de trabajo cuelga de Por revisar (pendientes.html)
     ("/ui/auditoria", "duplicados"),

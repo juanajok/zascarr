@@ -54,11 +54,11 @@ from zascarr.models import (
     series_genres,
     series_tags,
 )
-from zascarr.services.autores import con_ese_nombre, id_elegido
 from zascarr.services.busqueda_titulo import condicion_de_titulo
 from zascarr.services.idiomas import condicion_idioma
 from zascarr.services.numeros_fuente import CLAVE, Cuenta, contar, lista_vigente
 from zascarr.services.tomos import numeros_disponibles, recopilado_en_un_tomo
+from zascarr.services.uniones import AUTOR, PERSONAJE, con_ese_nombre, id_elegido
 
 
 def pagina_efectiva(page: int, total: int, page_size: int) -> int:
@@ -204,7 +204,7 @@ class SeriesService:
             query = query.where(Series.id.in_(
                 select(Issue.series_id)
                 .join(issue_characters, issue_characters.c.issue_id == Issue.id)
-                .where(issue_characters.c.character_id == character_id)
+                .where(issue_characters.c.character_id == id_elegido(PERSONAJE, character_id))
             ))
         if story_arc_id:
             query = query.where(Series.id.in_(
@@ -216,7 +216,7 @@ class SeriesService:
             query = query.where(Series.id.in_(
                 select(Issue.series_id)
                 .join(IssueCreator, IssueCreator.issue_id == Issue.id)
-                .where(IssueCreator.creator_id == id_elegido(author_id))
+                .where(IssueCreator.creator_id == id_elegido(AUTOR, author_id))
             ))
         if solo_favoritas:
             query = query.where(Series.favorite.is_(True))
@@ -487,7 +487,7 @@ class SeriesService:
             )).scalar()
         if character_id is not None:
             nombres["character"] = (await self.db.execute(
-                select(Character.name).where(Character.id == character_id)
+                select(Character.name).where(Character.id == id_elegido(PERSONAJE, character_id))
             )).scalar()
         if story_arc_id is not None:
             nombres["story_arc"] = (await self.db.execute(
@@ -495,7 +495,7 @@ class SeriesService:
             )).scalar()
         if author_id is not None:
             nombres["author"] = (await self.db.execute(
-                select(Creator.name).where(Creator.id == id_elegido(author_id))
+                select(Creator.name).where(Creator.id == id_elegido(AUTOR, author_id))
             )).scalar()
         return nombres
 
@@ -504,7 +504,8 @@ class SeriesService:
         if not query:
             return []
         return list((await self.db.execute(
-            select(Character).where(Character.name.ilike(f"%{query}%")).order_by(Character.name).limit(limit)
+            select(Character).where(con_ese_nombre(PERSONAJE, query))
+            .order_by(Character.name).limit(limit)
         )).scalars().all())
 
     async def search_story_arcs(self, query: str, limit: int = 20) -> list[StoryArc]:
@@ -521,7 +522,7 @@ class SeriesService:
         if not texto:
             return []
         return list((await self.db.execute(
-            select(Creator).where(con_ese_nombre(texto))
+            select(Creator).where(con_ese_nombre(AUTOR, texto))
             .order_by(Creator.name).limit(limit)
         )).scalars().all())
 

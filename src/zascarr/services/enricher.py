@@ -67,6 +67,7 @@ from __future__ import annotations
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
+from uuid import UUID
 
 import httpx
 import structlog
@@ -96,7 +97,6 @@ from zascarr.models import (
 )
 from zascarr.services.alias_comic_vine import importar_propuestas
 from zascarr.services.anilist import AniListClient, AniListTag
-from zascarr.services.autores import elegido_de
 from zascarr.services.comic_vine import ComicVineClient, CVCredit
 from zascarr.services.etiquetas import NAMESPACE, EtiquetaInvalida, validar_nombre
 from zascarr.services.fandom import (
@@ -107,6 +107,7 @@ from zascarr.services.fandom import (
     titulo_base,
 )
 from zascarr.services.tebeosfera import TebeosferaClient
+from zascarr.services.uniones import elegido_de
 from zascarr.utils.cortesia import CortesiaEnEspera, FuenteApagada
 from zascarr.utils.peticiones import CuerpoDemasiadoGrande, ErrorDePeticion
 from zascarr.utils.texto_html import sinopsis_de_fuente, texto_de_wiki, texto_plano
@@ -1564,6 +1565,7 @@ class EnrichmentService:
         if ya is not None:
             return 0
         creados = 0
+        vistos: set[UUID] = set()
         for nombre in _nombres_limpios(personajes, maximo=255):
             personaje = (await self.db.execute(
                 select(Character).where(func.lower(Character.name) == nombre.casefold())
@@ -1573,6 +1575,10 @@ class EnrichmentService:
                 self.db.add(personaje)
                 await self.db.flush()
                 creados += 1
+            personaje = await elegido_de(self.db, personaje)
+            if personaje.id in vistos:
+                continue  # dos nombres del mismo personaje en un número
+            vistos.add(personaje.id)
             await self.db.execute(issue_characters.insert().values(
                 issue_id=issue.id, character_id=personaje.id, is_main=False))
             creados += 1

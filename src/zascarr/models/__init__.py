@@ -499,6 +499,16 @@ class Character(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+    #: BL-AUT1 (#1739): como en `Creator`; aquí se anota `numero`, `principal` y `ya_era_suyo`.
+    unido_a_id: Mapped[str | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("characters.id", ondelete="RESTRICT",
+                                       name="fk_characters_unido_a"))
+    creditos_unidos: Mapped[list | None] = mapped_column(JSONB(none_as_null=True))
+    __table_args__ = (
+        CheckConstraint("unido_a_id <> id", name="ck_characters_no_unido_a_si_mismo"),
+        Index("ix_characters_unido_a_id", "unido_a_id",
+              postgresql_where=text("unido_a_id IS NOT NULL")),
+    )
     universe: Mapped["Universe|None"] = relationship(back_populates="characters")
 
 
