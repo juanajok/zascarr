@@ -339,13 +339,14 @@ def test_descarga_de_un_archivo_vacio(tmp_path):
 
 
 @contextmanager
-def _servidor(f: File):
+def _servidor(f: File, **opciones):
     """uvicorn de verdad: quien corta una respuesta incompleta es él, no la aplicación."""
     async def _get_db():
         yield FakeSession(get_map={(File, f.id): f})
 
     servidor = uvicorn.Server(uvicorn.Config(
-        app, host="127.0.0.1", port=0, lifespan="off", log_config=None, ws="none"))
+        app, host="127.0.0.1", port=0, lifespan="off", log_config=None, ws="none",
+        **opciones))
     app.dependency_overrides[get_db] = _get_db
     hilo = threading.Thread(target=servidor.run, daemon=True)
     hilo.start()

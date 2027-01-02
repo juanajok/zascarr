@@ -44,6 +44,12 @@ def test_apagado_limita_los_archivos_abiertos_como_antes():
     assert "ulimit -Sn 1024 2>/dev/null || true" in ordenes[:-1]
 
 
+def test_conexion_parada_el_arranque_usa_el_bucle_con_limite():
+    """#1703: sin este argumento, el límite de las conexiones paradas no se aplica."""
+    cmd = _cmd_del_dockerfile()
+    assert cmd[cmd.index("--loop") + 1] == "zascarr.bucle:crear"
+
+
 def test_apagado_uvicorn_corta_antes_que_docker():
     """Si Docker no espera bastante más que uvicorn, mata la app a mitad del cierre."""
     cmd = _cmd_del_dockerfile()
