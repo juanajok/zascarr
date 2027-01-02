@@ -142,6 +142,8 @@ versionado según [SemVer](https://semver.org/lang/es/). Fechas en `AAAA-MM-DD`.
 
 ### Corregido
 
+- **Una descarga parada ya no deja la conexión abierta (#1703, 2027-01-02).** Si el navegador no recibe nada durante 6
+  minutos, la conexión se cierra. Una descarga lenta que avanza no se corta.
 - **Al descargar al dispositivo sale el archivo que se comprobó (#1588, 2027-01-01).** ZascArr lo abre una sola vez y
   entrega ese mismo, aunque otro programa lo cambie o lo borre en ese momento.
 - **Búsqueda de series (U60).** Encuentra la serie aunque su artículo no se escriba delante: «sandman the» da con

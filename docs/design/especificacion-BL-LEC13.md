@@ -125,8 +125,8 @@ La lógica va en `services/descarga_serie.py`; el router queda fino y reutiliza 
    serie y el motivo, sin rutas.
 6. **El hueco de D5 se libera siempre:** al acabar, al fallar y cuando el navegador corta. Se toma al empezar a enviar,
    no antes, para que un fallo intermedio no lo deje ocupado. Si el navegador deja de recibir durante 5 minutos seguidos (descarga en pausa,
-   móvil sin red), ZascArr deja de enviar, el hueco queda libre y hay que repetir esa parte. La conexión puede seguir
-   abierta hasta que el navegador la cancele o la red la dé por perdida (B2, juanajok/zascarr#1589). Una descarga lenta
+   móvil sin red), ZascArr deja de enviar, el hueco queda libre y hay que repetir esa parte. La conexión se cierra
+   sola al minuto siguiente (juanajok/zascarr#1703). Una descarga lenta
    que avanza no se corta, salvo a muy pocos KB/s: el servidor no ve cada byte que recibe el navegador (N5 de SecOps,
    umbral estimado de 4–8 KB/s).
 7. **Sin ZIP64:** ninguna parte supera 1 GiB más las cabeceras.

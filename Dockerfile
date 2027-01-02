@@ -129,7 +129,7 @@ CMD ["python", "-m", "uvicorn", \
      "--host", "0.0.0.0", \
      "--port", "8000", \
      "--workers", "1", \
-     "--loop", "uvloop", \
+     "--loop", "zascarr.bucle:crear", \
      "--ws", "none", \
      "--log-level", "info", \
      "--timeout-graceful-shutdown", "5"]

@@ -107,6 +107,9 @@ parar_bien() {
 }
 
 comprobar_proceso 1000 1000
+# #1703: el socket de escucha lleva el límite de las conexiones paradas (lo que dice el sistema, no el código).
+grep -q '"event": "red.limite_conexion_parada".*"segundos": 360' <<< "$(docker logs "$app" 2>&1)" \
+    || fallo "La app no limita las conexiones paradas"
 parar_bien 4 1
 
 # Con una descarga lenta en curso (archivo disperso: no ocupa disco).
