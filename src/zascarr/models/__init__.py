@@ -463,6 +463,17 @@ class Creator(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+    #: BL-AUT1 (#1739): si es otro nombre de alguien, de quién. Sus créditos están en el elegido y
+    #: aquí quedan anotados (`numero`, `papel`, `ya_era_suyo`) para poder separarlos.
+    unido_a_id: Mapped[str | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("creators.id", ondelete="RESTRICT",
+                                       name="fk_creators_unido_a"))
+    creditos_unidos: Mapped[list | None] = mapped_column(JSONB(none_as_null=True))
+    __table_args__ = (
+        CheckConstraint("unido_a_id <> id", name="ck_creators_no_unido_a_si_mismo"),
+        Index("ix_creators_unido_a_id", "unido_a_id",
+              postgresql_where=text("unido_a_id IS NOT NULL")),
+    )
     issue_credits: Mapped[list["IssueCreator"]] = relationship(back_populates="creator")
 
 

@@ -122,7 +122,7 @@ async def _aplicar_creditos(db: AsyncSession, issue: Issue, info: ComicInfo, *,
                 # Paridad con la columna generada: normaliza el mismo nombre que insertamos
                 # (NFC y espacios colapsados) y deja que Postgres aplique su función.
                 creator_id = (await db.execute(
-                    select(Creator.id).where(
+                    select(func.coalesce(Creator.unido_a_id, Creator.id)).where(
                         Creator.name_norm == func.f_creator_name_norm(nombre_insert)))).scalar_one()
             clave = (str(creator_id), rol)
             if clave in existentes:
