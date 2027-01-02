@@ -1,4 +1,5 @@
 """Cliente aMule vía amuleweb HTTP."""
+import asyncio
 import hashlib
 import re
 from urllib.parse import unquote
@@ -7,8 +8,17 @@ import httpx
 import structlog
 
 from zascarr.config import get_settings
+from zascarr.services.enlace_torrent import EnlaceNoSirveError
 
 logger = structlog.get_logger()
+
+#: BL-AMULE1: dónde se ve si aMule tiene un archivo (una descarga pequeña pasa enseguida a
+#: compartidos) y qué identifica la plantilla de serie.
+PAGINAS_DE_ARCHIVOS = ("/amuleweb-main-dload.php", "/amuleweb-main-shared.php")
+MARCA_DE_PLANTILLA = "formCommandSubmit"
+INTENTOS_DE_CONFIRMACION = 3
+ESPERA_CONFIRMACION_S = 1.0
+_ENLACE_ED2K = re.compile(r"ed2k://\|file\|[^|]+\|\d+\|([0-9a-f]{32})\|", re.IGNORECASE)
 
 
 def hash_contrasena_amuleweb(password: str) -> str:
@@ -102,13 +112,41 @@ class AMuleClient:
     async def add_ed2k_link(self, link: str) -> bool:
         if not link.startswith("ed2k://"):
             return False
+        enlace = _ENLACE_ED2K.match(link)
+        if enlace is None:
+            raise EnlaceNoSirveError("ed2k_mal_formado")
         try:
             await self._post("/footer.php", self._datos_de_enlace(link))
-            logger.info("amule.ed2k_added", link=link[:80])
-            return True
         except Exception:
             logger.exception("amule.add_failed")
             return False
+        if not await self._lo_tiene(enlace.group(1)):
+            logger.warning("amule.no_lo_anadio")
+            raise EnlaceNoSirveError("amule_no_lo_anadio")
+        logger.info("amule.ed2k_added")
+        return True
+
+    async def _lo_tiene(self, hash_ed2k: str) -> bool:
+        """BL-AMULE1: ¿está el archivo en aMule? amuleweb responde 200 aunque ignore el enlace.
+
+        Si no se puede saber (otra plantilla, o la página no responde) se da por bueno.
+        """
+        casilla = f'name="{hash_ed2k}"'.lower()
+        for intento in range(INTENTOS_DE_CONFIRMACION):
+            if intento:
+                await asyncio.sleep(ESPERA_CONFIRMACION_S)
+            for ruta in PAGINAS_DE_ARCHIVOS:
+                try:
+                    html = await self._get(ruta)
+                except httpx.HTTPError as exc:
+                    logger.warning("amule.sin_confirmar", motivo=type(exc).__name__)
+                    return True
+                if MARCA_DE_PLANTILLA not in html:
+                    logger.warning("amule.sin_confirmar", motivo="plantilla_desconocida")
+                    return True
+                if casilla in html.lower():
+                    return True
+        return False
 
     async def list_completed_comics(self) -> list[dict]:
         try:
