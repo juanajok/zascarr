@@ -28,7 +28,8 @@ escucha al crear el servidor; las conexiones la heredan. Se activa cambiando un 
 `--loop uvloop` pasa a `--loop zascarr.bucle:crear`. Uvicorn admite un bucle propio en esa opción, así que no se toca nada
 interno suyo, y el resto del arranque queda igual.
 
-Si el sistema rechaza la opción, ZascArr arranca igualmente y lo anota como aviso en el registro.
+Al arrancar, el registro anota el límite que el sistema ha aceptado. Si lo rechaza, ZascArr arranca igualmente y lo anota como
+aviso.
 
 **Por qué 6 minutos.** Uno más que el límite de la serie (`SIN_AVANCE`, 5 minutos), para que sea la app quien libere el hueco y
 anote el motivo antes de que se cierre la conexión.
@@ -66,7 +67,7 @@ En `tests/test_conexion_parada.py`, salvo P5 y P6.
 | P3 | Si el sistema rechaza la opción, el servidor arranca y queda un aviso | Rojo |
 | P4 | El límite es mayor que `SIN_AVANCE` | Rojo |
 | P5 | El `CMD` del `Dockerfile` usa `zascarr.bucle:crear` (`tests/test_apagado.py`) | Rojo |
-| P6 | Imagen real: el socket de escucha lleva el límite (`scripts/ci_arranque_imagen.sh`) | Rojo |
+| P6 | Imagen real: el registro de arranque dice que el sistema ha aceptado los 360 s (`scripts/ci_arranque_imagen.sh`) | Rojo |
 
 Las pruebas que ya usan el `CMD` (registro de acceso y apagado) deben seguir pasando sin cambiarlas.
 

@@ -83,6 +83,9 @@ cancele o la red la dé por perdida: unos 400 KB cada una y, como mucho, unas 12
 
 **Recomendación: A.** Si se elige B o C, irá en una especificación propia con su prueba.
 
+> **Actualizado el 2027-01-02:** el PO aprueba la opción C, ya probada. Ver
+> [#1703](especificacion-1703-descarga-parada.md).
+
 ## 5. Pruebas
 
 | # | Prueba | Qué demuestra |
@@ -122,4 +125,4 @@ seguir abierta, y que una descarga de muy pocos KB/s sí puede cortarse (N5).
 | D1 | Cambiar `runuser` por `setpriv` en el arranque | **Sí.** Sin esto, lo demás no tiene efecto |
 | D2 | Cuánto se espera a las descargas al parar | **5 s.** Una descarga grande no acabaría tampoco en 15 s, y alargaría cada actualización |
 | D3 | Plazo de Docker | **20 s.** Con 10 s bastó en el portátil (5,4 s); el margen es para la Pi, sin medir |
-| D4 | Conexiones de descargas en pausa (B2) | **Dejarlas como deuda** (opción A) |
+| D4 | Conexiones de descargas en pausa (B2) | **Dejarlas como deuda** (opción A). Sustituida el 2027-01-02 por la C, en juanajok/zascarr#1703 |
