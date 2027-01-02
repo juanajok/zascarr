@@ -160,7 +160,7 @@ async def test_p5_buscar_y_proponer(entorno):
         assert {a.id for a in await servicio.search_creators("ortiz")} == {bueno, girado, otro}
         # Una búsqueda guardada con el repetido filtra por el elegido.
         for autor in (bueno, malo):
-            series, total = await servicio.list_series_paginado(author_id=autor)
+            series, total, _ = await servicio.list_series_paginado(author_id=autor)
             assert ([x.id for x in series], total) == ([sid], 1)
             assert (await servicio.nombres_de_filtros(author_id=autor))["author"] == "José Ortiz"
 
@@ -197,8 +197,9 @@ async def test_p6_por_la_web(entorno):
 
         r = await c.get(f"/ui/autores/{malo}")
         assert (r.status_code, r.headers["location"]) == (303, f"/ui/autores/{bueno}")
-        assert f"/ui/autores/{bueno}" in (
-            await c.get("/ui/biblioteca", params={"author_id": str(malo)})).text
+        # Una dirección guardada con el repetido sigue valiendo; su enlace lleva al elegido.
+        guardada = (await c.get("/ui/biblioteca", params={"author_id": str(malo)})).text
+        assert f'href="/ui/autores/{malo}"' in guardada and f"/ui/series/{sid}" in guardada
 
         r = await c.post(f"/ui/autores/{malo}/separar")
         assert (r.status_code, r.headers["location"]) == (303, f"/ui/autores/{bueno}?guardado=separado")

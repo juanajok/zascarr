@@ -54,6 +54,7 @@ from zascarr.models import (
     series_genres,
     series_tags,
 )
+from zascarr.services.autores import con_ese_nombre, id_elegido
 from zascarr.services.busqueda_titulo import condicion_de_titulo
 from zascarr.services.idiomas import condicion_idioma
 from zascarr.services.numeros_fuente import CLAVE, Cuenta, contar, lista_vigente
@@ -215,7 +216,7 @@ class SeriesService:
             query = query.where(Series.id.in_(
                 select(Issue.series_id)
                 .join(IssueCreator, IssueCreator.issue_id == Issue.id)
-                .where(IssueCreator.creator_id == author_id)
+                .where(IssueCreator.creator_id == id_elegido(author_id))
             ))
         if solo_favoritas:
             query = query.where(Series.favorite.is_(True))
@@ -494,7 +495,7 @@ class SeriesService:
             )).scalar()
         if author_id is not None:
             nombres["author"] = (await self.db.execute(
-                select(Creator.name).where(Creator.id == author_id)
+                select(Creator.name).where(Creator.id == id_elegido(author_id))
             )).scalar()
         return nombres
 
@@ -520,7 +521,7 @@ class SeriesService:
         if not texto:
             return []
         return list((await self.db.execute(
-            select(Creator).where(Creator.name.ilike(f"%{texto}%"))
+            select(Creator).where(con_ese_nombre(texto))
             .order_by(Creator.name).limit(limit)
         )).scalars().all())
 

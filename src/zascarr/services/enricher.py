@@ -96,6 +96,7 @@ from zascarr.models import (
 )
 from zascarr.services.alias_comic_vine import importar_propuestas
 from zascarr.services.anilist import AniListClient, AniListTag
+from zascarr.services.autores import elegido_de
 from zascarr.services.comic_vine import ComicVineClient, CVCredit
 from zascarr.services.etiquetas import NAMESPACE, EtiquetaInvalida, validar_nombre
 from zascarr.services.fandom import (
@@ -1319,7 +1320,7 @@ class EnrichmentService:
     async def _get_or_create_creator_fandom(self, nombre: str, fuente: str) -> Creator:
         existente = await self._creador_por_nombre(nombre)
         if existente is not None:
-            return existente
+            return await elegido_de(self.db, existente)
         creador = Creator(name=nombre, metadata_source=fuente)
         self.db.add(creador)
         await self.db.flush()
@@ -1610,13 +1611,13 @@ class EnrichmentService:
                 select(Creator).where(Creator.comic_vine_id == credit.cv_id)
             )).scalar_one_or_none()
             if existing:
-                return existing
+                return await elegido_de(self.db, existing)
 
         existing = await self._creador_por_nombre(credit.name)
         if existing:
             if credit.cv_id and not existing.comic_vine_id:
                 existing.comic_vine_id = credit.cv_id
-            return existing
+            return await elegido_de(self.db, existing)
 
         creator = Creator(
             name=credit.name,
