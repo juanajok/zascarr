@@ -468,7 +468,7 @@ class TestBusquedaConjunta:
         candidatos = await orch._search_and_rank(item)
 
         assert {c.indexer for c in candidatos} == {"test", "forum:crg"}
-        assert candidatos[0] == torrent                    # torrents antes que eD2K
+        assert candidatos[0] == ed2k                       # BL-FORO4: el foro va primero
         assert orch._prowlarr.search.await_count == 1
         assert orch._forum_fallback.await_count == 1
 

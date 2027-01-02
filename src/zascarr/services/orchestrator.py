@@ -1113,6 +1113,8 @@ class Orchestrator:
         objetivo = self._objetivos.pop(item.id, None) or await self._objetivo_de(item)
         fallos_previos = item.retry_count
         intentado = False
+        sin_respuesta: set[DownloadBackend] = set()
+        motivo_cliente: str | None = None
         for dato in datos:
             candidato = desserializar_candidato(dato)
             if (candidato is None or not es_seguro(candidato.title, objetivo)
@@ -1120,14 +1122,25 @@ class Orchestrator:
                         and idioma_declarado(candidato.title) != objetivo.language)
                     or _ya_enviado(item.id, candidato.download_url)):
                 continue
+            backend = _detect_backend(candidato.download_url)
+            if backend in sin_respuesta:
+                continue
             # BL-ENVIO1: toda la pasada cuenta como un solo fallo para la espera creciente.
             item.retry_count = fallos_previos
             intentado = True
             self._motivo_envio = None
             if await self.send_manual_candidate(item, candidato):
                 return True
+            if item.status != WishlistStatus.FAILED:
+                return False  # otra petición se quedó con este deseo
             if self._motivo_envio != MOTIVO_ENLACE_NO_SIRVE:
-                return False  # falla el cliente o la fuente: el siguiente fallaría igual
+                # BL-FORO4: con este cliente el siguiente fallaría igual; con otro, quizá no.
+                sin_respuesta.add(backend)
+                motivo_cliente = motivo_cliente or item.last_error
+        if sin_respuesta:
+            item.last_error = motivo_cliente  # la lista se conserva: el cliente puede volver
+            await self.db.flush()
+            return False
         item.candidates = []
         await self.db.flush()
         return False if intentado else None
@@ -1409,21 +1422,15 @@ class Orchestrator:
     def _ranked_candidates(self, results: list[SearchResult], query: str) -> list[SearchResult]:
         """Todo el pool rankeado, no solo el ganador — D1 prueba el
         siguiente si el primero falla al enviarse, en vez de rendirse.
-        Preferencia torrents-antes-que-ed2k se conserva concatenando los
-        pools en ese orden, cada uno ordenado por score descendente."""
+        BL-FORO4: lo del foro va primero; dentro de cada fuente, torrents
+        antes que ed2k y cada grupo por score descendente."""
         norm = normalize_series_name(query)
-        torrents, ed2k = [], []
-        for r in results:
-            if self._motivo_de_descarga(r):
-                continue
-            score = self._score(r, norm)
-            if _detect_backend(r.download_url) == DownloadBackend.TRANSMISSION:
-                torrents.append((score, r))
-            else:
-                ed2k.append((score, r))
-        torrents.sort(key=lambda x: x[0], reverse=True)
-        ed2k.sort(key=lambda x: x[0], reverse=True)
-        return [r for _, r in torrents] + [r for _, r in ed2k]
+        return sorted(
+            (r for r in results if not self._motivo_de_descarga(r)),
+            key=lambda r: (
+                not r.indexer.startswith("forum:"),
+                _detect_backend(r.download_url) != DownloadBackend.TRANSMISSION,
+                -self._score(r, norm)))
 
     @staticmethod
     def _motivo_de_descarga(r: SearchResult) -> MotivoApartado | None:
