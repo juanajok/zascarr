@@ -1,6 +1,6 @@
 # Especificación #1703: cerrar la conexión de una descarga parada
 
-**Estado:** propuesta. Pendiente de que el PO apruebe D1 a D3 (§6).
+**Estado:** aprobada por el PO el 2027-01-02, con D1 a D3 según lo recomendado.
 **Origen:** hallazgo B2 de SecOps en [BL-LEC13](especificacion-BL-LEC13.md) y H2 en [#1588](especificacion-1588-mismo-archivo.md).
 **Revisa:** la decisión D4 de [BL-LEC11-D2](especificacion-BL-LEC11-D2-apagado.md), que lo dejó como deuda. La opción C se
 descartó entonces porque «no está probado aquí». Ya está probada (§3).
@@ -85,9 +85,9 @@ Además se actualizan `especificacion-BL-LEC13.md` §5.6, `especificacion-BL-LEC
 
 **Antes de fusionar:** dictamen de SecOps sobre el SHA final, porque cambia el arranque y cierra un hallazgo suyo.
 
-## 6. Decisiones que necesitan al PO
+## 6. Decisiones del PO (aprobadas el 2027-01-02)
 
-| # | Decisión | Recomendación |
+| # | Decisión | Aprobado |
 |---|---|---|
 | D1 | ¿Se hace ahora, en vez de seguir como deuda? | **Sí.** El motivo para aplazarlo era que no estaba probado |
 | D2 | ¿Cuánto se espera? | **6 minutos**, uno más que el límite de la serie |
